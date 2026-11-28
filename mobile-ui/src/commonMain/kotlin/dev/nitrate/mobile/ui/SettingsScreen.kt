@@ -79,6 +79,7 @@ enum class SettingsPage(val title: String) {
     SUBTITLES("Subtitles"),
     DISPLAY("Display"),
     SHOWN("What's shown"),
+    DETAILS("Details pages"),
     WATCHING("While watching"),
     NOTIFICATIONS("Notifications"),
     BACKUP("Device backup"),
@@ -204,6 +205,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.SOUND_ADVANCED -> page(SettingsPage.ADVANCED)
         dev.nitrate.core.settings.SettingsPlace.SUBTITLES -> page(SettingsPage.SUBTITLES)
         dev.nitrate.core.settings.SettingsPlace.DISPLAY_SHOWN -> page(SettingsPage.SHOWN)
+        dev.nitrate.core.settings.SettingsPlace.DISPLAY_DETAILS -> page(SettingsPage.DETAILS)
         dev.nitrate.core.settings.SettingsPlace.WATCHING, dev.nitrate.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> page(SettingsPage.WATCHING)
         dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS -> page(SettingsPage.NOTIFICATIONS)
         dev.nitrate.core.settings.SettingsPlace.BACKUP -> page(SettingsPage.BACKUP)

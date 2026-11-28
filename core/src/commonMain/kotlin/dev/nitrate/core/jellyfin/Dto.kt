@@ -104,6 +104,10 @@ internal data class ItemDto(
     val specialFeatureCount: Int? = null,
     val extraType: String? = null,
     val studios: List<NameIdDto>? = null,
+    /** A show's "Continuing"/"Ended", the days it airs and the time. */
+    val status: String? = null,
+    val airDays: List<String>? = null,
+    val airTime: String? = null,
     val mediaSources: List<MediaSourceDto>? = null,
     val width: Int? = null,
     val height: Int? = null,

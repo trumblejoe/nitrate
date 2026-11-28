@@ -102,6 +102,25 @@ internal fun ItemDto.toMediaItem(): MediaItem {
         extraType = extraType?.let(::extraLabel),
         isMissing = locationType == "Virtual",
         studios = studios.orEmpty().mapNotNull { it.name },
+        airing = if (kind == ItemKind.SERIES && (status != null || !airDays.isNullOrEmpty() || airTime != null)) dev.nitrate.core.model.Airing(status, airDays.orEmpty(), airTime?.takeIf { it.isNotBlank() }) else null,
+        facts = mediaFacts(),
+    )
+}
+
+/** The default version's file as a details page describes it; null for a listing (no media sources asked for). */
+internal fun ItemDto.mediaFacts(): dev.nitrate.core.model.MediaFacts? {
+    val source = mediaSources?.firstOrNull() ?: return null
+    val streams = source.mediaStreams.orEmpty()
+    val v = streams.firstOrNull { it.type == "Video" }
+    return dev.nitrate.core.model.MediaFacts(
+        container = source.container?.substringBefore(',')?.lowercase(),
+        sizeBytes = source.size,
+        bitrate = source.bitrate,
+        video = v?.let {
+            dev.nitrate.core.model.VideoFacts(it.codec, it.width, it.height, it.videoRangeType, it.dvProfile, it.bitDepth, it.realFrameRate ?: it.averageFrameRate, it.isInterlaced)
+        },
+        audio = streams.filter { it.type == "Audio" }.map { dev.nitrate.core.model.AudioFacts(it.codec, it.profile, it.displayTitle, it.channels, it.language, it.isDefault) },
+        subtitles = streams.filter { it.type == "Subtitle" }.map { s -> s.language?.takeIf { it.isNotBlank() } ?: s.displayTitle.orEmpty() }.filter { it.isNotBlank() },
     )
 }
 

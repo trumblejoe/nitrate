@@ -38,12 +38,21 @@ class FakeServer : MediaServer {
     val series = MediaItem(
         "series-1", "The Night Reel", ItemKind.SERIES, productionYear = 2021, endYear = 2024, officialRating = "TV-14",
         communityRating = 8.4f, genres = listOf("Thriller"), overview = "Three seasons inside a cinema that never closes.", tags = listOf("haunted", "mystery"),
-        people = listOf(Person("p1", "Maya Ortiz", "Iris Vale", type = "Actor"), Person("p2", "Sam Reel", "The Projectionist", type = "Actor"), Person("p3", "Ana Bell", "Director", type = "Director")),
+        people = listOf(Person("p1", "Maya Ortiz", "Iris Vale", type = "Actor"), Person("p2", "Sam Reel", "The Projectionist", type = "Actor"), Person("p3", "Ana Bell", "Director", type = "Director"), Person("p4", "Lena Frame", null, type = "Creator")),
+        studios = listOf("Nitrate Pictures"), airing = dev.nitrate.core.model.Airing("Continuing", listOf("Sunday"), "21:00"),
     )
 
     private fun episode(season: Int, n: Int, played: Boolean) = MediaItem(
         "s${season}e$n", "Episode title $n", ItemKind.EPISODE, seriesId = series.id, seriesName = series.name, seasonId = "season-$season", seasonNumber = season,
         indexNumber = n, runtimeMs = 2_700_000, overview = "Something flickers in booth $n.", user = UserState(played = played),
+        // A week apart from 3 Jan 2021, each with its own rating.
+        premiereDateMs = 1_609_632_000_000L + ((season - 1) * 6 + n - 1) * 604_800_000L, communityRating = 7.4f + n * 0.2f,
+    )
+
+    /** A special that aired before season 2 (where viewing order puts it). */
+    private val special = MediaItem(
+        "s0e1", "The Lost Reel", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonId = "season-0", seasonNumber = 0, indexNumber = 1,
+        runtimeMs = 1_500_000, airsBeforeSeason = 2, premiereDateMs = 1_612_656_000_000L,
     )
 
     // Six episodes each, as episodes() gives them: season 1 watched, season 2 three in, season 3 not started.
@@ -159,12 +168,26 @@ class FakeServer : MediaServer {
             episode(m.groupValues[1].toInt(), m.groupValues[2].toInt(), false).copy(
                 chapters = listOf("Cold open" to 0L, "The booth" to 420_000L, "Reel change" to 1_260_000L, "Projection" to 2_100_000L)
                     .map { (n, at) -> dev.nitrate.core.model.Chapter(at, n) },
+                // Its own credits and what the file holds, as a single lookup gives them.
+                people = listOf(Person("d1", "Ana Bell", null, type = "Director"), Person("w1", "Lena Frame", null, type = "Writer"), Person("g1", "Theo Grain", "The Usher", type = "GuestStar")),
+                facts = dev.nitrate.core.model.MediaFacts(
+                    container = "mkv", sizeBytes = 4_200_000_000, bitrate = 12_000_000,
+                    video = dev.nitrate.core.model.VideoFacts("hevc", 3840, 2160, "HDR10", null, 10, 23.976f),
+                    audio = listOf(dev.nitrate.core.model.AudioFacts("eac3", "Dolby Digital Plus + Dolby Atmos", null, 6, "eng", isDefault = true)),
+                    subtitles = listOf("eng", "spa"),
+                ),
             )
         } ?: films.firstOrNull { it.id == id } ?: films[0]
     }
     override suspend fun seasons(seriesId: String) = seasonList
     override suspend fun episodes(seriesId: String, seasonId: String) = (seasonId.removePrefix("season-").toIntOrNull() ?: 2).let { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }
-    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2) } }
+    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } } + special
+    /** The next new episode: S3:E7, on 4 Jan 2030. */
+    override suspend fun nextAiring(seriesId: String) = episode(3, 7, false).copy(premiereDateMs = 1_893_715_200_000L, isMissing = true)
+    /** Maya from the start; Sam first turns up in S2:E4, the first episode not watched yet. */
+    override suspend fun episodePeople(seriesId: String) = (1..3).flatMap { s -> (1..6).map { s to it } }.associate { (s, e) ->
+        "s${s}e$e" to if (s == 1 || (s == 2 && e < 4)) listOf(series.people[0]) else listOf(series.people[0], series.people[1])
+    }
     override suspend fun nextUpFor(seriesId: String) = episode(2, 4, false)
     override suspend fun similar(itemId: String) = films
     /** "Rainy day" is a video playlist in watch order: a film, a few episodes, another film, then the rest of the show. */

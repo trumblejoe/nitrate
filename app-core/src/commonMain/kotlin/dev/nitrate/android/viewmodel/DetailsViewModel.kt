@@ -32,6 +32,12 @@ data class DetailsState(
     val issues: List<MediaItem> = emptyList(),
     /** A film's collection (a saga: films only, in release order, this one included); empty when it's in none. */
     val collection: List<MediaItem> = emptyList(),
+    /** A show's (or an episode's own show's) episodes in viewing order, for the page's progress, specials and previous/next; empty until asked for. */
+    @kotlinx.serialization.Transient val allEpisodes: List<MediaItem> = emptyList(),
+    /** A show's next episode still to air ("Next: S3:E5 · Fri 12 Dec"). */
+    @kotlinx.serialization.Transient val nextAiring: MediaItem? = null,
+    /** Who is in each of the show's episodes, for "Cast so far" (asked only with spoilers hidden). */
+    @kotlinx.serialization.Transient val episodePeople: Map<String, List<dev.nitrate.core.model.Person>> = emptyMap(),
     /** Why the last change didn't happen ("Couldn't mark it watched: …"); the marks stay as the server has them. Not kept. */
     @kotlinx.serialization.Transient val actionError: String? = null,
 )
@@ -47,6 +53,10 @@ class DetailsViewModel(
      * one of the costliest things it's asked for, so it isn't asked when the section is off.
      */
     private val wantsSimilar: suspend () -> Boolean = { true },
+    /** Whether the page shows a part (`DisplayPrefs.shows`): what a part needs is asked for only when it shows. */
+    private val wants: suspend (dev.nitrate.core.details.DetailsPart) -> Boolean = { true },
+    /** Whether spoilers are hidden (only then is each episode's cast asked for, for "Cast so far"). */
+    private val spoilersHidden: suspend () -> Boolean = { false },
 ) : ViewModel() {
     private val _state = MutableStateFlow(DetailsState())
     val state: StateFlow<DetailsState> = _state
@@ -90,6 +100,7 @@ class DetailsViewModel(
             if (item.localTrailerCount + item.specialFeatureCount > 0) {
                 _state.update { it.copy(extras = runCatching { repository.extras(itemId) }.getOrDefault(it.extras)) }
             }
+            loadShowExtras(item)
             val similar = if (runCatching { wantsSimilar() }.getOrDefault(true)) runCatching { repository.similar(itemId) }.getOrDefault(emptyList()) else emptyList()
             _state.update { it.copy(similar = similar) }
             cache?.write(account, key, _state.value.copy(error = null), DetailsState.serializer())
@@ -108,7 +119,7 @@ class DetailsViewModel(
             repository.stopsSettled()
             val item = runCatching { repository.getItem(itemId) }.getOrNull() ?: return@launch
             val shown = _state.value
-            val ids = (shown.episodes + shown.collection + shown.contents + shown.issues + shown.similar).map { it.id }.distinct()
+            val ids = (shown.episodes + shown.collection + shown.contents + shown.issues + shown.similar + shown.allEpisodes).map { it.id }.distinct()
             val states = if (ids.isEmpty()) emptyMap() else runCatching { repository.userStates(ids) }.getOrDefault(emptyMap())
             fun List<MediaItem>.fresh() = map { e -> states[e.id]?.let { e.copy(user = it) } ?: e }
             // A show's next episode may have moved on.
@@ -117,11 +128,41 @@ class DetailsViewModel(
                 it.copy(
                     item = item, error = null, nextUp = nextUp,
                     episodes = it.episodes.fresh(), collection = it.collection.fresh(), contents = it.contents.fresh(),
-                    issues = it.issues.fresh(), similar = it.similar.fresh(),
+                    issues = it.issues.fresh(), similar = it.similar.fresh(), allEpisodes = it.allEpisodes.fresh(),
                 )
             }
             cache?.write(account, key, _state.value.copy(error = null), DetailsState.serializer())
         }
+    }
+
+    /**
+     * What the show's and episode's extra parts need, each only when it shows: the show's episodes in
+     * viewing order (progress, time left, specials in their season, previous/next, cast so far), the
+     * next episode to air, and who is in each episode (cast so far, with spoilers hidden).
+     */
+    /**
+     * Asks for what a part turned on since the page loaded needs (the page calls this as the
+     * display settings change); what's already here isn't asked again.
+     */
+    fun partsChanged() {
+        val item = _state.value.item ?: return
+        viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) { loadShowExtras(item) }
+    }
+
+    private suspend fun loadShowExtras(item: MediaItem) {
+        if (item.kind != ItemKind.SERIES && item.kind != ItemKind.EPISODE) return
+        val series = if (item.kind == ItemKind.SERIES) item.id else item.seriesId ?: return
+        suspend fun on(part: dev.nitrate.core.details.DetailsPart) = runCatching { wants(part) }.getOrDefault(true)
+        val castSoFar = item.kind == ItemKind.SERIES && on(dev.nitrate.core.details.DetailsPart.CAST_SO_FAR) && runCatching { spoilersHidden() }.getOrDefault(false)
+        val needsAll = if (item.kind == ItemKind.SERIES) on(dev.nitrate.core.details.DetailsPart.PROGRESS) || on(dev.nitrate.core.details.DetailsPart.TIME_LEFT) || on(dev.nitrate.core.details.DetailsPart.SPECIALS) || on(dev.nitrate.core.details.DetailsPart.HISTORY) || castSoFar else on(dev.nitrate.core.details.DetailsPart.NEIGHBOURS)
+        if (needsAll && _state.value.allEpisodes.isEmpty()) {
+            val all = runCatching { dev.nitrate.core.episodes.UpNext.inOrder(repository.allEpisodes(series)) }.getOrNull()
+            if (all != null) _state.update { it.copy(allEpisodes = all) }
+        }
+        if (item.kind == ItemKind.SERIES && item.airing?.ended != true && _state.value.nextAiring == null && on(dev.nitrate.core.details.DetailsPart.AIRING)) {
+            _state.update { it.copy(nextAiring = runCatching { repository.nextAiring(series) }.getOrNull()) }
+        }
+        if (castSoFar && _state.value.episodePeople.isEmpty()) _state.update { it.copy(episodePeople = runCatching { repository.episodePeople(series) }.getOrDefault(emptyMap())) }
     }
 
     /** Tracks like this album or artist, for "Instant mix". */
@@ -196,6 +237,7 @@ class DetailsViewModel(
                 item = s.item?.copy(user = item.user.marked(played, now)),
                 episodes = s.episodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
                 contents = s.contents.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
+                allEpisodes = s.allEpisodes.map { e -> if (inside(e)) e.copy(user = e.user.marked(played, now)) else e },
             )
         }
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {

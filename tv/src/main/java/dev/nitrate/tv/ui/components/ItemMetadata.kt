@@ -30,7 +30,8 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
     // The user's display choices decide which facts appear; a row can also turn ratings off.
     val prefs = LocalDisplayPrefs.current.let { if (showRatings) it else it.copy(communityRating = false, criticRating = false) }
     val parts = prefs.facts(item).toMutableList()
-    if (prefs.runtime) item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }?.let { runtime ->
+    // The finish time is its own switch (Display → Details pages → Finish time).
+    if (prefs.runtime && prefs.shows(dev.nitrate.core.details.DetailsPart.FINISH)) item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }?.let { runtime ->
         val remainingMs = runtime - item.user.positionMs
         val endsAt = Date(System.currentTimeMillis() + remainingMs)
         val at = parts.indexOf(formatRuntime(runtime)) + 1

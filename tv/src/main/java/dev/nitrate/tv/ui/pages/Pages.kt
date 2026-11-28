@@ -210,13 +210,13 @@ fun CustomPageScreen(
 }
 
 /** Settings pages over the display profile: Display (how things look), While watching, What's shown. */
-enum class DisplayPage { LOOK, WATCHING, SHOWN }
+enum class DisplayPage { LOOK, WATCHING, SHOWN, DETAILS }
 
 private typealias PrefToggle = Triple<String, (DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>
 
 /** Display settings, in this TV's display profile and synced for the user; [page] picks which. */
 @Composable
-fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
+fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPage.LOOK, onMenuStops: () -> Unit = {}, onShown: () -> Unit = {}, onDetails: () -> Unit = {}, onPages: () -> Unit = {}, onEffects: () -> Unit = {}, onPrerolls: () -> Unit = {}) {
     val prefs = LocalDisplayPrefs.current
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
@@ -569,6 +569,15 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                     )
                 }
+                item(key = "details") {
+                    ListItem(
+                        selected = false,
+                        onClick = onDetails,
+                        headlineContent = { Text("Details pages") },
+                        supportingContent = { Text(dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: "Your own") },
+                        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    )
+                }
                 item { Heading("Your server account", dev.nitrate.core.settings.SettingScope.EVERYWHERE) }
                 item { MissingEpisodesToggle(container) }
             }
@@ -592,6 +601,38 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         supportingContent = { Text("How far into something you are: a bar, a small circle in the corner, or none") },
                         trailingContent = { Text("${prefs.progress.label}  ›", color = MaterialTheme.colorScheme.primary) },
                     )
+                }
+            }
+            DisplayPage.DETAILS -> {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Details pages", style = MaterialTheme.typography.displaySmall)
+                        dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
+                    }
+                }
+                // Three ready-made sets, then each part on its own (spoilers still apply to all of them).
+                item(key = "presets") {
+                    val matching = dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
+                        dev.nitrate.core.details.DetailsPreset.entries.forEachIndexed { i, preset ->
+                            FilterChip(
+                                selected = matching == preset,
+                                onClick = { update { it.copy(detailsOff = preset.off) } },
+                                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                            ) { Text(preset.label) }
+                        }
+                    }
+                }
+                dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->
+                    val parts = dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }
+                    item(key = "heading-${kind.name}") { Heading(kind.label) }
+                    parts.forEach { part ->
+                        item(key = "part-${part.name}") {
+                            Toggle(part.label, part.detail, prefs.shows(part)) {
+                                update { p -> p.copy(detailsOff = if (p.shows(part)) p.detailsOff + part else p.detailsOff - part) }
+                            }
+                        }
+                    }
                 }
             }
             DisplayPage.WATCHING -> {

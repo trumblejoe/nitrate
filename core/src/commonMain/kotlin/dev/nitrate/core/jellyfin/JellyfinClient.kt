@@ -1419,6 +1419,16 @@ class JellyfinClient(
         return (all + specials).distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() }
     }
 
+    override suspend fun nextAiring(seriesId: String): MediaItem? =
+        items("Items", query = mapOf(
+            "parentId" to seriesId, "recursive" to true, "includeItemTypes" to "Episode", "isUnaired" to true,
+            "sortBy" to "PremiereDate", "sortOrder" to "Ascending", "limit" to 1, "enableImages" to false, "enableUserData" to false,
+        )).firstOrNull()
+
+    override suspend fun episodePeople(seriesId: String): Map<String, List<dev.nitrate.core.model.Person>> =
+        get("Shows", seriesId, "Episodes", query = mapOf("fields" to "People", "enableImages" to false, "enableUserData" to false))
+            .decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }.associate { it.id to it.people }
+
     override suspend fun nextUpFor(seriesId: String): MediaItem? =
         items("Shows", "NextUp", query = mapOf("seriesId" to seriesId, "limit" to 1, "enableResumable" to true)).firstOrNull()
 
@@ -2209,14 +2219,17 @@ class JellyfinClient(
 
     override suspend fun userStates(ids: List<String>): Map<String, dev.nitrate.core.model.UserState> {
         if (ids.isEmpty()) return emptyMap()
-        // Asked straight (never a kept answer): this is for marks that may have just changed.
-        return get(
-            "Items",
-            query = mapOf(
-                "ids" to dashless(ids.distinct()), "userId" to userId, "enableImages" to false,
-                "enableTotalRecordCount" to false,
-            ),
-        ).decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }.associate { it.id to it.user }
+        // Asked straight (never a kept answer): this is for marks that may have just changed. A long
+        // show's episodes go in parts, so no address grows too long.
+        return ids.distinct().chunked(150).flatMap { part ->
+            get(
+                "Items",
+                query = mapOf(
+                    "ids" to dashless(part), "userId" to userId, "enableImages" to false,
+                    "enableTotalRecordCount" to false,
+                ),
+            ).decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }
+        }.associate { it.id to it.user }
     }
 
     override suspend fun genres(libraryId: String?): List<String> =

@@ -119,6 +119,7 @@ internal fun Header(
                 if (safe.spoiler) safe.name else listOfNotNull(item.indexNumber?.let { "$it." }, item.name).joinToString(" "),
                 style = MaterialTheme.typography.displaySmall, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            EpisodeNeighbours(item, state, onOpen)
         } else if (season != null) {
             // A season's page: the show (opening its own page), the season, and how far through it the user is.
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -127,11 +128,7 @@ internal fun Header(
                 Text(season.name, style = MaterialTheme.typography.titleMedium)
             }
             Text(season.name.ifBlank { "Season ${season.indexNumber}" }, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val episodes = state.episodes.filter { !it.isMissing }
-            if (episodes.isNotEmpty()) Text(
-                "${episodes.size} ${if (episodes.size == 1) "episode" else "episodes"} · ${episodes.count { it.user.played }} watched",
-                style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            SeasonFactsLine(state.episodes)
         } else {
             TitleOrLogo(item, repository.logoUrl(item))
             item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
@@ -141,6 +138,12 @@ internal fun Header(
         if (season == null) {
             ItemMetaLine(item)
             GenreLine(item)
+            // A show's airing, network and how far through it; a film's or episode's credits and history.
+            if (item.kind == ItemKind.SERIES) ShowFacts(item, state)
+            else if (item.isPlayable) {
+                CreditsLine(item)
+                HistoryLine(item)
+            }
         }
         val prefs = LocalDisplayPrefs.current
         item.tagline?.takeIf { prefs.tagline && season == null }?.let {
@@ -208,6 +211,8 @@ internal fun Header(
                     modifier = Modifier.focusRequester(playFocus),
                 ) { Text(playLabel) }
                 if (resumeMs > 0 && playTarget != null) OutlinedButton(onClick = { onPlay(playTarget, true) }) { Text("From start") }
+                // A show or season: when what Play starts would end (a film's or episode's is in its meta line).
+                if (item.kind == ItemKind.SERIES) FinishTime(playTarget)
                 if (trailer != null || item.remoteTrailers.isNotEmpty()) OutlinedButton(onClick = {
                     if (trailer != null) onPlay(trailer, true)
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
@@ -238,6 +243,7 @@ internal fun Header(
             actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             // What Play starts with: sound, subtitles and which version, in one quiet line.
             StartsWithLine(item, playTarget, trackSetup, pickTrack, chat)
+            if (item.isPlayable) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
                 places = placesOf(item, season, state, onOpen)) { moreOpen = false }
         }

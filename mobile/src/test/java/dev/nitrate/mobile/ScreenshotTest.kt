@@ -1,5 +1,6 @@
 package dev.nitrate.mobile
 
+import androidx.compose.ui.test.performScrollToKey
 import dev.nitrate.mobile.ui.LowerQualityPrompt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
@@ -521,6 +522,7 @@ class ScreenshotTest {
     @Test fun details() {
         shoot("phone-series") { DetailsScreen(it, "series-1", null) }
         compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        scrollTo("season-cards")
         compose.onAllNodesWithText("Seasons").onFirst().assertExists()
         compose.onAllNodesWithText("3 of 6 watched").onFirst().assertExists()
         check(compose.onAllNodesWithText("Episode title 1", substring = true).fetchSemanticsNodes().isEmpty()) { "no episodes on the show's page" }
@@ -559,9 +561,10 @@ class ScreenshotTest {
     @Test fun season() {
         shoot("phone-season") { DetailsScreen(it, "series-1", "season-2") }
         compose.onAllNodesWithText("Season 2").onFirst().assertExists()
-        compose.onAllNodesWithText("6 episodes").onFirst().assertExists()
-        compose.onAllNodesWithText("Episodes").onFirst().assertExists()
+        compose.onAllNodesWithText("6 episodes", substring = true).onFirst().assertExists()
         compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
+        scrollTo("seasons")
+        compose.onAllNodesWithText("Episodes").onFirst().assertExists()
     }
 
     /** A tablet's details page: the picture, title and actions on the left, the season's episodes beside them. */
@@ -601,7 +604,7 @@ class ScreenshotTest {
         }) { DetailsScreen(it, "s1e2", null, group = "g1") }
         compose.onAllNodesWithText("Watching with Will", substring = true).onFirst().assertExists()
         org.junit.Assert.assertTrue("only the group it was entered from", compose.onAllNodesWithText("Frank", substring = true).fetchSemanticsNodes().isEmpty())
-        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).onFirst().performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         org.junit.Assert.assertTrue(server.groupMarks.toString(), "[g1] [s1e2]" in server.groupMarks)
         // Down the page, the episodes the group has carry its mark.
@@ -618,7 +621,70 @@ class ScreenshotTest {
 
     @Test fun episode() {
         shoot("phone-episode") { DetailsScreen(it, "s1e2", null) }
+        scrollTo("seasons")
         compose.onAllNodesWithText("In this season").onFirst().assertExists()
+    }
+
+    private fun scrollTo(key: String) = compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey(key)
+
+    /** A show's page with every part on: airing and the next new episode, network and creators, how far through it. */
+    @Test fun seriesParts() {
+        shoot("phone-series-parts") { DetailsScreen(it, "series-1", null) }
+        compose.onAllNodesWithText("Continuing · Sundays 21:00").onFirst().assertExists()
+        compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan").onFirst().assertExists()
+        compose.onAllNodesWithText("Nitrate Pictures · Created by Lena Frame").onFirst().assertExists()
+        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Ends", substring = true).onFirst().assertExists()
+    }
+
+    /** Minimal: none of the parts. */
+    @Test fun seriesMinimal() {
+        shoot("phone-series-minimal", setup = { c ->
+            c.displaySettings.savePrefs("user-1", DisplayPrefs(detailsOff = dev.nitrate.core.details.DetailsPreset.MINIMAL.off))
+        }) { DetailsScreen(it, "series-1", null) }
+        listOf("Continuing", "Created by", "watched", "left", "Ends").forEach { gone ->
+            check(compose.onAllNodesWithText(gone, substring = true).fetchSemanticsNodes().isEmpty()) { "Minimal still shows \"$gone\"" }
+        }
+    }
+
+    /** Spoilers hidden: the show's cast is only who's been met. */
+    @Test fun seriesCastSoFar() {
+        shoot("phone-series-cast-so-far", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { DetailsScreen(it, "series-1", null) }
+        scrollTo("cast")
+        compose.onAllNodesWithText("Cast so far").onFirst().assertExists()
+        check(compose.onAllNodesWithText("Sam Reel").fetchSemanticsNodes().isEmpty()) { "someone not met yet is listed" }
+    }
+
+    /** A season's page: its facts, the special that aired before it, air dates and ratings. */
+    @Test fun seasonParts() {
+        shoot("phone-season-parts") { DetailsScreen(it, "series-1", "season-2") }
+        compose.onAllNodesWithText("2021 · 6 episodes · 4h 30m", substring = true).onFirst().assertExists()
+        scrollTo("ep-s0e1")
+        compose.onAllNodesWithText("Special · The Lost Reel").onFirst().assertExists()
+        compose.onAllNodesWithText("Aired", substring = true).onFirst().assertExists()
+    }
+
+    /** An episode's page: previous and next, credits, the file, chapters and who's in it. */
+    @Test fun episodeParts() {
+        shoot("phone-episode-parts") { DetailsScreen(it, "s1e2", null) }
+        compose.onAllNodesWithText("◀  S1:E1").onFirst().assertExists()
+        compose.onAllNodesWithText("S1:E3  ▶").onFirst().assertExists()
+        compose.onAllNodesWithText("Directed by Ana Bell · Written by Lena Frame").onFirst().assertExists()
+        compose.onAllNodesWithText("4K · HDR10 · HEVC 10-bit · 23.976 fps").onFirst().assertExists()
+        scrollTo("chapters")
+        compose.onAllNodesWithText("Chapters").onFirst().assertExists()
+        scrollTo("cast")
+        compose.onAllNodesWithText("In this episode").onFirst().assertExists()
+    }
+
+    /** Settings → Display → Details pages: the presets and a switch for each part. */
+    @Test fun detailsPagesSettings() {
+        shoot("phone-settings-details-pages") { SettingsPageScreen(it, SettingsPage.DETAILS) }
+        listOf("Minimal", "Standard", "Everything", "Show pages", "Airing").forEach { compose.onAllNodesWithText(it).onFirst().assertExists() }
+        // Time left off: the switch flips and the preset no longer matches.
+        scrollTo("part-TIME_LEFT")
+        compose.onNodeWithText("Time left").performClick()
+        compose.waitForIdle()
     }
 
     /** An episode's More: Go to show and Go to season. */

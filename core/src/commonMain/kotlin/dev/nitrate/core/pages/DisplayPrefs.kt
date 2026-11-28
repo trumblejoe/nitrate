@@ -33,6 +33,8 @@ data class DisplayPrefs(
     val logos: Boolean = true,
     val cast: Boolean = true,
     val similar: Boolean = true,
+    /** The details-page parts turned off (core `details/DetailsPart`); empty: all of them show. */
+    val detailsOff: Set<dev.nitrate.core.details.DetailsPart> = emptySet(),
     /** Blurs unwatched episode stills and hides their descriptions. */
     val hideSpoilers: Boolean = false,
     /** Theme music on details pages; null: the device's default (on for TV, off for phones). */
@@ -148,6 +150,9 @@ data class DisplayPrefs(
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */
     val menuPlaylists: Map<String, String> = emptyMap(),
 ) {
+    /** Whether a details page shows [part] (Settings → Display → Details pages). */
+    fun shows(part: dev.nitrate.core.details.DetailsPart): Boolean = part !in detailsOff
+
     /** How progress shows on cards (from the old [progressBars] switch until a style is chosen). */
     val progress: ProgressStyle get() = progressStyle ?: if (progressBars) ProgressStyle.BAR else ProgressStyle.NONE
 

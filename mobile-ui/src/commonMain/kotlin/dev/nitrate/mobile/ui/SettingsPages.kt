@@ -234,12 +234,17 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { DisplayProfileRow(actions) }
                 displayLook(prefs, updatePrefs)
                 item { Link("What's shown", "Ratings, year, genres, descriptions, logos, progress and the rest on cards and pages") { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
+                item { Link("Details pages", dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: "Your own") { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
                 heading("Your server account", dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
             }
             SettingsPage.SHOWN -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }
                 shownSettings(prefs, updatePrefs)
+            }
+            SettingsPage.DETAILS -> {
+                item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }
+                detailsSettings(prefs, updatePrefs)
             }
             SettingsPage.WATCHING -> {
                 heading("Your display profile", dev.nitrate.core.settings.SettingScope.PROFILE, profile)
@@ -410,6 +415,32 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         ) { v -> update { it.copy(describedAudio = v) } }
     }
     item(key = "theme") { Toggle("Theme music", "Plays a title's theme quietly on its details page", prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
+}
+
+/** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
+internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+    item(key = "details-presets") {
+        val matching = dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)
+        androidx.compose.foundation.layout.Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            dev.nitrate.core.details.DetailsPreset.entries.forEach { preset ->
+                androidx.compose.material3.FilterChip(
+                    selected = matching == preset,
+                    onClick = { update { it.copy(detailsOff = preset.off) } },
+                    label = { Text(preset.label) },
+                )
+            }
+        }
+    }
+    dev.nitrate.core.details.DetailsPageKind.entries.forEach { kind ->
+        heading(kind.label)
+        dev.nitrate.core.details.DetailsPart.entries.filter { it.page == kind }.forEach { part ->
+            item(key = "part-${part.name}") {
+                Toggle(part.label, part.detail, prefs.shows(part)) { on ->
+                    update { p -> p.copy(detailsOff = if (on) p.detailsOff - part else p.detailsOff + part) }
+                }
+            }
+        }
+    }
 }
 
 /** What's shown about titles on cards and pages. */

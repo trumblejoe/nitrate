@@ -47,7 +47,10 @@ object ShowPages {
         return (seen.toFloat() / total).takeIf { it > 0f && it < 1f }
     }
 
-    /** [season] as its card draws it: the bar at how far through it is. */
-    fun seasonCard(season: MediaItem): MediaItem =
-        season.copy(user = season.user.copy(playedPercentage = seasonProgress(season)?.let { it * 100.0 }))
+    /** [season] as its card draws it: the bar at how far through it is ([withProgress] off: no bar). */
+    fun seasonCard(season: MediaItem, withProgress: Boolean = true): MediaItem =
+        season.copy(user = season.user.copy(playedPercentage = seasonProgress(season)?.takeIf { withProgress }?.let { it * 100.0 }))
+
+    /** A season card's line without how far through it is: "6 episodes" (or nothing when not known). */
+    fun seasonSize(season: MediaItem): String = season.childCount?.takeIf { it > 0 }?.let { if (it == 1) "1 episode" else "$it episodes" }.orEmpty()
 }

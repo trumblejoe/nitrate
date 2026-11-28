@@ -323,6 +323,15 @@ interface MediaServer {
     /** Every episode the library has, specials included, without placeholder "missing" items. */
     suspend fun allEpisodes(seriesId: String): List<MediaItem>
     suspend fun nextUpFor(seriesId: String): MediaItem?
+
+    /** A show's next episode still to air (the earliest unaired one the server knows of), for its page's airing line. */
+    suspend fun nextAiring(seriesId: String): MediaItem? = null
+
+    /**
+     * Who is in each of a show's episodes (episode id → its people), for "Cast so far" with spoilers
+     * hidden. One request, asked only then.
+     */
+    suspend fun episodePeople(seriesId: String): Map<String, List<dev.nitrate.core.model.Person>> = emptyMap()
     suspend fun similar(itemId: String): List<MediaItem>
     suspend fun playlistItems(playlistId: String): List<MediaItem>
 

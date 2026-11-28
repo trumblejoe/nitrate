@@ -90,6 +90,10 @@ data class MediaItem(
     val isMissing: Boolean = false,
     /** Studios or networks that made it. */
     val studios: List<String> = emptyList(),
+    /** A show's airing: still running or ended, and when it airs (only from a single-item lookup). */
+    val airing: Airing? = null,
+    /** What the file holds: picture, sound, subtitles, size (only from a single-item lookup). */
+    val facts: MediaFacts? = null,
     /**
      * Not from the server: on Home's Watching together row, the watch group this card is for (one
      * card per group and title, so the same part can stand for two groups); playing it starts from
@@ -216,3 +220,45 @@ enum class ImageKind { PRIMARY, THUMB, BACKDROP, LOGO }
 data class ThemeMusicInfo(val songs: List<MediaItem>, val ownerId: String?) {
     fun inheritedFrom(itemId: String) = ownerId?.takeIf { it != itemId }
 }
+
+/** A show's airing as the server has it: "Continuing"/"Ended", the days ("Sunday") and the time ("21:00"). */
+@Serializable
+data class Airing(val status: String? = null, val days: List<String> = emptyList(), val time: String? = null) {
+    val continuing get() = status.equals("Continuing", ignoreCase = true)
+    val ended get() = status.equals("Ended", ignoreCase = true)
+}
+
+/** What a video file holds, for a details page's technical line (the version that plays by default). */
+@Serializable
+data class MediaFacts(
+    val container: String? = null,
+    val sizeBytes: Long? = null,
+    val bitrate: Int? = null,
+    val video: VideoFacts? = null,
+    val audio: List<AudioFacts> = emptyList(),
+    /** Each subtitle track's language or name, in the file's order. */
+    val subtitles: List<String> = emptyList(),
+)
+
+@Serializable
+data class VideoFacts(
+    val codec: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Jellyfin's VideoRangeType: SDR, HDR10, HDR10Plus, HLG, DOVI, DOVIWithHDR10… */
+    val range: String? = null,
+    val dvProfile: Int? = null,
+    val bitDepth: Int? = null,
+    val fps: Float? = null,
+    val interlaced: Boolean = false,
+)
+
+@Serializable
+data class AudioFacts(
+    val codec: String? = null,
+    val profile: String? = null,
+    val title: String? = null,
+    val channels: Int? = null,
+    val language: String? = null,
+    val isDefault: Boolean = false,
+)

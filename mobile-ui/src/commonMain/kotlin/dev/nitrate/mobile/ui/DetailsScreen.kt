@@ -95,7 +95,13 @@ fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey
 private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, artKey: String?) {
     // "More like this" off: the server isn't asked for similar titles at all.
     val similarOn = LocalDisplayPrefs.current.similar
-    val vm = viewModel(key = "details-$itemId") { DetailsViewModel(actions.server, itemId, seasonId, actions.container.dataCache, wantsSimilar = { similarOn }) }
+    // What the page's parts need is asked for only when they show (Display → Details pages).
+    val shownParts = androidx.compose.runtime.rememberUpdatedState(LocalDisplayPrefs.current)
+    val vm = viewModel(key = "details-$itemId") {
+        DetailsViewModel(actions.server, itemId, seasonId, actions.container.dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers })
+    }
+    // A part turned on (or spoilers hidden) after the page opened: what it needs is asked for then.
+    androidx.compose.runtime.LaunchedEffect(shownParts.value.detailsOff, shownParts.value.hideSpoilers) { vm.partsChanged() }
     val state by vm.state.collectAsStateWithLifecycle()
     // Entered from a watch group: its own marks beside the user's (GroupMarks), one question at most.
     val marker = rememberGroupMarker(actions)
@@ -183,13 +189,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             }
         val facts: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    // A season: how many episodes and how many watched, in place of the show's facts.
-                    val chips = if (season != null && seasonEpisodes.isNotEmpty()) {
-                        val shown = seasonEpisodes.filter { !it.isMissing }
-                        listOfNotNull("${shown.size} ${if (shown.size == 1) "episode" else "episodes"}", shown.count { it.user.played }.takeIf { it > 0 }?.let { "$it watched" })
-                    } else prefs.facts(item)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { chips.forEach { GlassChip(it) } }
-                    if (item.genres.isNotEmpty() && prefs.genres) Text(item.genres.take(4).joinToString("  •  "), color = accentColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    // A season: its own facts line in place of the show's facts.
+                    if (season != null) SeasonFactsLine(seasonEpisodes)
+                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { prefs.facts(item).forEach { GlassChip(it) } }
+                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    // The parts each user can turn off: a show's airing, network and progress; an episode's
+                    // neighbours; a film's or episode's credits and history.
+                    if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state)
+                    if (item.kind == ItemKind.EPISODE) EpisodeNeighbours(actions, item, state)
+                    if (item.isPlayable) { CreditsLine(item); HistoryLine(item) }
                     val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
                     if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { artist ->
                         val artistId = item.albumArtistId
@@ -210,9 +218,11 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         )
                     }
                     if (!music) PlaySection(actions, item, playTarget)
+                    if (!music) FinishTime(if (item.kind == ItemKind.SERIES) playTarget else item.takeIf { it.isPlayable })
                     if (item.versions.size > 1) VersionChooser(item)
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).
                     if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(actions.groupOf(item))) }
+                    if (item.isPlayable && !music) TechnicalLines(item)
                     // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
@@ -253,6 +263,12 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
+        // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
+        // hidden, only those met so far ("Cast so far").
+        val episodeHidden = item.kind == ItemKind.EPISODE && (!prefs.shows(dev.nitrate.core.details.DetailsPart.CREDITS) || spoilerSafe(item).spoiler)
+        val safeAll = spoilerSafe(state.allEpisodes)
+        val castSoFar = if (item.kind == ItemKind.SERIES && season == null && prefs.shows(dev.nitrate.core.details.DetailsPart.CAST_SO_FAR) && safeAll.any { it.spoiler })
+            dev.nitrate.core.details.DetailsFacts.castSoFar(item, state.allEpisodes, state.episodePeople) { e -> safeAll.firstOrNull { it.id == e.id }?.spoiler == false } else null
         fun androidx.compose.foundation.lazy.LazyListScope.rows() {
             // A show's page: its seasons, as cards, each with how far through it the user is.
             if (item.kind == ItemKind.SERIES && season == null && state.seasons.isNotEmpty()) {
@@ -260,11 +276,14 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     Column(Modifier.padding(top = 12.dp)) {
                         SectionHeader("Seasons")
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            // How far through each season goes with "Watched so far" (off: just its size).
+                            val progress = prefs.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
                             items(state.seasons, key = { it.id }) { s ->
                                 MediaCard(
-                                    dev.nitrate.core.details.ShowPages.seasonCard(s), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
+                                    dev.nitrate.core.details.ShowPages.seasonCard(s, withProgress = progress), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
                                     onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
-                                    title = s.name.ifBlank { "Season ${s.indexNumber}" }, subtitle = dev.nitrate.core.details.ShowPages.seasonLine(s).ifEmpty { null },
+                                    title = s.name.ifBlank { "Season ${s.indexNumber}" },
+                                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).ifEmpty { null },
                                 )
                             }
                         }
@@ -311,7 +330,9 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         DownloadDialog(actions, missing, "${item.name} · $season") { picking = false }
                     }
                 }
-                items(state.episodes, key = { "ep-${it.id}" }) { episode -> EpisodeCard(actions, episode, episode.id in downloaded, thisOne = episode.id == item.id, marker = marker) }
+                // A season's page: the specials that aired in it among its episodes, where they aired (when wanted).
+                val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
+                items(listed, key = { "ep-${it.id}" }) { episode -> EpisodeCard(actions, episode, episode.id in downloaded, thisOne = episode.id == item.id, marker = marker) }
             }
             // A film's collection (its saga), in release order, this one marked.
             if (state.collection.isNotEmpty()) {
@@ -334,11 +355,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
-            val people = item.people.filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast }.orEmpty()
+            // A film's or episode's chapters (Display → Details pages → Chapters).
+            if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
+                item(key = "chapters") { ChaptersRow(actions, item) }
+            }
+            val people = (castSoFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
             if (people.isNotEmpty()) {
                 item(key = "cast") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("Cast & crew")
+                        SectionHeader(if (castSoFar != null) "Cast so far" else if (item.kind == ItemKind.EPISODE) "In this episode" else "Cast & crew")
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
                                 PersonBubble(person, actions) { actions.nav.navigate(PersonRoute(person.id, person.name)) }
@@ -588,10 +613,30 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
                 // An episode not seen yet goes by "Episode 5" (core Spoilers).
                 val safe = spoilerSafe(episode)
-                Text(if (safe.spoiler) safe.name else "${episode.indexNumber ?: "–"}. ${episode.name}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val status = if (thisOne) "This one" else dev.nitrate.core.model.AirDates.status(episode, dev.nitrate.android.nowMs())
+                val special = dev.nitrate.core.details.DetailsFacts.isSpecial(episode)
+                Text(
+                    when {
+                        // A special placed in this season: marked, by its own number.
+                        special -> listOfNotNull("Special", episode.name.takeIf { !safe.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
+                        safe.spoiler -> safe.name
+                        else -> "${episode.indexNumber ?: "–"}. ${episode.name}"
+                    },
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                val now = dev.nitrate.android.nowMs()
+                val status = if (thisOne) "This one" else dev.nitrate.core.model.AirDates.status(episode, now)
                 if (status != null) Text(status, style = MaterialTheme.typography.labelMedium, color = accentColor(), modifier = Modifier.padding(top = 2.dp))
-                else episode.runtimeMs?.let { Text(formatRuntime(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp)) }
+                else {
+                    // Runtime, the air date and its own rating, each only when wanted; no rating on a spoiler.
+                    val prefs = LocalDisplayPrefs.current
+                    listOfNotNull(
+                        episode.runtimeMs?.let(::formatRuntime),
+                        dev.nitrate.core.details.DetailsFacts.airDate(episode, now).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
+                        dev.nitrate.core.details.DetailsFacts.rating(safe).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) },
+                    ).joinToString("  ·  ").ifBlank { null }?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
             }
             // The group's own mark for this episode (entered from a group), beside its title.
             if (marker != null && episode.isPlayable) GroupMarkToggle(actions, episode, marker, Modifier.padding(start = 8.dp))

@@ -19,6 +19,7 @@ import kotlinx.serialization.Serializable
 @Serializable object WhileWatchingRoute
 @Serializable object PrerollSettingsRoute
 @Serializable object ShownSettingsRoute
+@Serializable object DetailsSettingsRoute
 @Serializable object UpdatesRoute
 @Serializable object PlaybackTestRoute
 @Serializable object AudioChannelTestRoute

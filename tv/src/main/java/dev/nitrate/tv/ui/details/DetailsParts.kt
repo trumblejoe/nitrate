@@ -1,0 +1,161 @@
+package dev.nitrate.tv.ui.details
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Card
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.Text
+import coil3.compose.AsyncImage
+import dev.nitrate.android.viewmodel.DetailsState
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.details.DetailsFacts
+import dev.nitrate.core.details.DetailsPart
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.model.formatClock
+import dev.nitrate.tv.ui.components.LocalDisplayPrefs
+
+/*
+ * The parts of a details page each user can turn off (Display → Details pages, core
+ * `details/DetailsPart`); every line here comes from core `details/DetailsFacts`, and anything
+ * about an episode goes through the spoiler rules first.
+ */
+
+@Composable
+private fun Quiet(text: String, modifier: Modifier = Modifier, maxLines: Int = 1) =
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = maxLines, overflow = TextOverflow.Ellipsis, modifier = modifier)
+
+/** A show page's lines: airing and the next new episode, network and creators, how far through it the user is. */
+@Composable
+internal fun ShowFacts(show: MediaItem, state: DetailsState) {
+    val prefs = LocalDisplayPrefs.current
+    if (prefs.shows(DetailsPart.AIRING)) {
+        listOfNotNull(DetailsFacts.airingLine(show, state.seasons), DetailsFacts.nextAiringLine(state.nextAiring)).joinToString("   ·   ").ifBlank { null }?.let { Quiet(it) }
+    }
+    if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it) }
+    val progress = DetailsFacts.progress(state.allEpisodes) ?: return
+    val line = listOfNotNull(
+        DetailsFacts.progressLine(progress).takeIf { prefs.shows(DetailsPart.PROGRESS) },
+        DetailsFacts.leftLine(progress.leftMs).takeIf { prefs.shows(DetailsPart.TIME_LEFT) && progress.watched > 0 },
+        DetailsFacts.lastWatchedLine(progress.lastWatchedMs, System.currentTimeMillis(), offset()).takeIf { prefs.shows(DetailsPart.HISTORY) },
+    )
+    if (line.isEmpty() && !prefs.shows(DetailsPart.PROGRESS)) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (line.isNotEmpty()) Quiet(line.joinToString("   ·   "))
+        if (prefs.shows(DetailsPart.PROGRESS) && progress.watched in 1 until progress.total) {
+            Box(Modifier.width(260.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))) {
+                Box(Modifier.fillMaxWidth(progress.share).height(4.dp).background(MaterialTheme.colorScheme.primary))
+            }
+        }
+    }
+}
+
+/** The device's offset from UTC now, so "today" and "yesterday" are the viewer's. */
+internal fun offset(): Long = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
+
+/** A season page's line: "2018–2019 · 10 episodes · 7h 30m · 3 watched", time left when wanted. */
+@Composable
+internal fun SeasonFactsLine(episodes: List<MediaItem>) {
+    val prefs = LocalDisplayPrefs.current
+    if (!prefs.shows(DetailsPart.SEASON_FACTS)) return
+    val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
+    val watched = episodes.count { !it.isMissing && it.user.played }
+    Text(
+        listOfNotNull(facts, "$watched watched".takeIf { watched > 0 }).joinToString(" · "),
+        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** An episode's line under its title: "Directed by … · Written by …" (nothing for an episode still a spoiler). */
+@Composable
+internal fun CreditsLine(item: MediaItem) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.CREDITS)) return
+    if (dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler) return
+    DetailsFacts.creditLine(DetailsFacts.credits(item))?.let { Quiet(it) }
+}
+
+/** "◀ S2:E3" and "S2:E5 ▶": the episodes either side in viewing order, by number only. */
+@Composable
+internal fun EpisodeNeighbours(item: MediaItem, state: DetailsState, onOpen: (MediaItem) -> Unit) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.NEIGHBOURS)) return
+    val (before, after) = DetailsFacts.neighbours(item, state.allEpisodes)
+    if (before == null && after == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        before?.let { b -> OutlinedButton(onClick = { onOpen(b) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(36.dp)) { Text("◀  " + DetailsFacts.label(b), style = MaterialTheme.typography.titleSmall) } }
+        after?.let { a -> OutlinedButton(onClick = { onOpen(a) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp), modifier = Modifier.height(36.dp)) { Text(DetailsFacts.label(a) + "  ▶", style = MaterialTheme.typography.titleSmall) } }
+    }
+}
+
+/** A film's or episode's file in a few quiet lines. */
+@Composable
+internal fun TechnicalLines(item: MediaItem) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.TECHNICAL)) return
+    val lines = item.facts?.let(DetailsFacts::technical).orEmpty()
+    if (lines.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    }
+}
+
+/** "Watched twice · last 12 Mar 2025" for a film or episode. */
+@Composable
+internal fun HistoryLine(item: MediaItem) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.HISTORY)) return
+    DetailsFacts.historyLine(item.user, System.currentTimeMillis(), offset())?.let { Quiet(it) }
+}
+
+/** "Ends 22:42" for what Play starts, from where it was left. */
+@Composable
+internal fun FinishTime(target: MediaItem?) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.FINISH)) return
+    val at = DetailsFacts.endsAtMs(target, System.currentTimeMillis()) ?: return
+    Quiet("Ends " + android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at)))
+}
+
+/** A film's or episode's chapters: OK plays from one. An episode still a spoiler shows them blurred and numbered only. */
+@Composable
+internal fun ChaptersRow(item: MediaItem, repository: MediaServer, onPlayFrom: (MediaItem, Long) -> Unit) {
+    if (!LocalDisplayPrefs.current.shows(DetailsPart.CHAPTERS) || item.chapters.size < 2) return
+    val hidden = dev.nitrate.tv.ui.partners.spoilerStill(item) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler || dev.nitrate.tv.ui.partners.descriptionHidden(item)
+    Column {
+        RowTitle("Chapters")
+        LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            itemsIndexed(item.chapters) { i, chapter ->
+                val name = if (hidden || chapter.name.isBlank()) "Chapter ${i + 1}" else chapter.name
+                Column(Modifier.width(220.dp)) {
+                    Card(onClick = { onPlayFrom(item, chapter.startMs) }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                            val url = chapter.imageTag?.let { repository.chapterImageUrl(item, i, 440) }
+                            if (url != null) AsyncImage(url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(20.dp) else Modifier))
+                            else Text("${i + 1}", style = MaterialTheme.typography.headlineSmall)
+                        }
+                    }
+                    Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    Text(formatClock(chapter.startMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}

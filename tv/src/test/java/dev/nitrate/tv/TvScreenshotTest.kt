@@ -3313,6 +3313,91 @@ class TvScreenshotTest {
         check(opened.lastOrNull().let { it?.id == "season-3" && it.kind == ItemKind.SEASON && it.seriesId == "series-1" }) { "a season card opens its season's page" }
     }
 
+    /** A show's page with every part on: airing and the next new episode, network and creators, how far through it. */
+    @Test fun showDetailsParts() {
+        shoot("tv-series-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("Continuing · Sundays 21:00", substring = true).onFirst().assertExists()
+        // The next one by number and day only, never its title.
+        compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Nitrate Pictures · Created by Lena Frame").onFirst().assertExists()
+        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("left", substring = true).onFirst().assertExists()
+    }
+
+    /** Minimal: none of the parts; Time left alone off: the rest stay. */
+    @Test fun showDetailsMinimal() {
+        shoot("tv-series-minimal", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsOff = dev.nitrate.core.details.DetailsPreset.MINIMAL.off))
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        listOf("Continuing", "Created by", "watched", "left", "Ends").forEach { gone ->
+            check(compose.onAllNodesWithText(gone, substring = true).fetchSemanticsNodes().isEmpty()) { "Minimal still shows \"$gone\"" }
+        }
+    }
+
+    @Test fun showDetailsWithoutTimeLeft() {
+        shoot("tv-series-no-time-left", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsOff = setOf(dev.nitrate.core.details.DetailsPart.TIME_LEFT)))
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        check(compose.onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isEmpty()) { "time left still shown" }
+    }
+
+    /** Spoilers hidden: the show's cast is only who's been met (Sam first turns up in an episode not watched yet). */
+    @Test fun showCastSoFar() {
+        shoot("tv-series-cast-so-far", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideSpoilers = true))
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("cast")
+        compose.onAllNodesWithText("Cast so far").onFirst().assertExists()
+        compose.onAllNodesWithText("Maya Ortiz").onFirst().assertExists()
+        check(compose.onAllNodesWithText("Sam Reel").fetchSemanticsNodes().isEmpty()) { "someone not met yet is listed" }
+    }
+
+    /** A season's page: its facts, the special that aired before it at the top, air dates and ratings on each episode. */
+    @Test fun seasonDetailsParts() {
+        shoot("tv-season-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("2021 · 6 episodes · 4h 30m", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Special · The Lost Reel").onFirst().assertExists()
+        compose.onAllNodesWithText("Aired", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("★", substring = true).onFirst().assertExists()
+    }
+
+    /** Spoilers hidden: an unwatched episode's line has no rating. */
+    @Test fun seasonRatingsRespectSpoilers() {
+        shoot("tv-season-spoilers", setup = { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideSpoilers = true))
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-3", onPlay = { _, _ -> }, onOpen = {}) }
+        check(compose.onAllNodesWithText("★", substring = true).fetchSemanticsNodes().isEmpty()) { "an unwatched episode's rating shows" }
+        check(compose.onAllNodesWithText("Episode title", substring = true).fetchSemanticsNodes().isEmpty()) { "an unwatched episode's name shows" }
+    }
+
+    /** An episode's page: previous and next, its credits, the file, chapters and who's in it. */
+    @Test fun episodeDetailsParts() {
+        val opened = mutableListOf<MediaItem>()
+        shoot("tv-episode-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = { opened += it }, onManage = {}) }
+        compose.onAllNodesWithText("Directed by Ana Bell · Written by Lena Frame").onFirst().assertExists()
+        compose.onAllNodesWithText("4K · HDR10 · HEVC 10-bit · 23.976 fps").onFirst().assertExists()
+        compose.onAllNodesWithText("English · Dolby Digital Plus Atmos · 5.1").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("chapters")
+        compose.onAllNodesWithText("Chapters").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("cast")
+        compose.onAllNodesWithText("In this episode").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("header")
+        compose.onNode(androidx.compose.ui.test.hasText("S1:E3  ▶") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(opened.lastOrNull()?.id == "s1e3") { "next opens the next episode" }
+        compose.onAllNodesWithText("◀  S1:E1").onFirst().assertExists()
+    }
+
+    /** Display → Details pages: the presets and a switch for each part, grouped by page. */
+    @Test fun detailsPagesSettings() {
+        shoot("tv-settings-details-pages") { c -> dev.nitrate.tv.ui.pages.DisplaySettingsScreen(c, dev.nitrate.tv.ui.pages.DisplayPage.DETAILS) }
+        listOf("Minimal", "Standard", "Everything", "Show pages", "Airing").forEach {
+            compose.onAllNodesWithText(it).onFirst().assertExists()
+        }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey("part-TIME_LEFT")
+        compose.onAllNodesWithText("Time left").onFirst().assertExists()
+    }
+
     /** An episode's More: Go to show and Go to season first. */
     @Test fun episodeMoreGoesToItsShow() {
         val opened = mutableListOf<MediaItem>()

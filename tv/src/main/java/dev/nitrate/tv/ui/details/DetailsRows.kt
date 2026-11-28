@@ -148,18 +148,20 @@ internal fun RowTitle(text: String) {
 internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit) {
     Column {
         RowTitle("Seasons")
+        // How far through each season goes with "Watched so far" (off: just its size).
+        val progress = LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
         LazyRow(
             contentPadding = PaddingValues(horizontal = PagePadding),
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             items(seasons, key = { it.id }) { season ->
                 MediaCard(
-                    item = dev.nitrate.core.details.ShowPages.seasonCard(season),
+                    item = dev.nitrate.core.details.ShowPages.seasonCard(season, withProgress = progress),
                     imageUrl = repository.imageUrl(season, ImageKind.PRIMARY, 360) ?: repository.imageUrl(show, ImageKind.PRIMARY, 360),
                     width = 150.dp,
                     aspectRatio = 2f / 3f,
                     title = season.name.ifBlank { "Season ${season.indexNumber}" },
-                    subtitle = dev.nitrate.core.details.ShowPages.seasonLine(season).ifEmpty { null },
+                    subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).ifEmpty { null },
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
             }
@@ -218,11 +220,23 @@ internal fun EpisodeLine(
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val special = dev.nitrate.core.details.DetailsFacts.isSpecial(episode)
                 Text(
-                    if (episode.spoiler) episode.name.orEmpty() else listOfNotNull(episode.indexNumber?.let { "$it." }, episode.name).joinToString(" "),
+                    when {
+                        // A special placed in this season: marked, by its own number.
+                        special -> listOfNotNull("Special", episode.name.takeIf { !episode.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
+                        episode.spoiler -> episode.name.orEmpty()
+                        else -> listOfNotNull(episode.indexNumber?.let { "$it." }, episode.name).joinToString(" ")
+                    },
                     style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
-                (dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime))?.let {
+                // Runtime (or when it airs), the air date and its own rating, each only when wanted; no rating on a spoiler.
+                val now = System.currentTimeMillis()
+                listOfNotNull(
+                    dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime),
+                    dev.nitrate.core.details.DetailsFacts.airDate(episode, now).takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
+                    dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) },
+                ).joinToString("  ·  ").ifBlank { null }?.let {
                     Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 episode.overview?.takeIf { it.isNotBlank() && prefs.overview && !hideText && !episode.spoiler }?.let {

@@ -186,6 +186,8 @@ class JellyfinContractTest {
         client.episodes(DASHED, DASHED)
         client.allEpisodes(DASHED)
         client.nextUpFor(DASHED)
+        client.nextAiring(DASHED)
+        client.episodePeople(DASHED)
         client.similar(DASHED)
         client.playlistItems(DASHED)
         client.playlistMembers(DASHED)

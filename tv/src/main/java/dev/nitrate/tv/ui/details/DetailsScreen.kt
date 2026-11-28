@@ -115,9 +115,13 @@ fun DetailsScreen(
     val dataCache = dev.nitrate.tv.ui.lists.rememberDataCache()
     // "More like this" off: the server isn't asked for similar titles at all.
     val similarOn = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.similar
+    // What the page's parts need is asked for only when they show (Display → Details pages).
+    val shownParts = androidx.compose.runtime.rememberUpdatedState(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)
     val vm = viewModel(key = "details-$itemId") {
-        DetailsViewModel(repository, itemId, seasonId, dataCache, wantsSimilar = { similarOn })
+        DetailsViewModel(repository, itemId, seasonId, dataCache, wantsSimilar = { similarOn }, wants = { shownParts.value.shows(it) }, spoilersHidden = { shownParts.value.hideSpoilers })
     }
+    // A part turned on (or spoilers hidden) after the page opened: what it needs is asked for then.
+    LaunchedEffect(shownParts.value.detailsOff, shownParts.value.hideSpoilers) { vm.partsChanged() }
     val state by vm.state.collectAsStateWithLifecycle()
     val prefs = LocalDisplayPrefs.current
 
@@ -153,6 +157,13 @@ fun DetailsScreen(
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize())
 
+        // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
+        // hidden, only those met so far ("Cast so far").
+        val episodeHidden = item.kind == dev.nitrate.core.model.ItemKind.EPISODE &&
+            (!prefs.shows(dev.nitrate.core.details.DetailsPart.CREDITS) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler)
+        val safeAll = dev.nitrate.tv.ui.partners.spoilerSafe(state.allEpisodes)
+        val soFar = if (item.kind == dev.nitrate.core.model.ItemKind.SERIES && prefs.shows(dev.nitrate.core.details.DetailsPart.CAST_SO_FAR) && safeAll.any { it.spoiler })
+            dev.nitrate.core.details.DetailsFacts.castSoFar(item, state.allEpisodes, state.episodePeople) { e -> safeAll.firstOrNull { it.id == e.id }?.spoiler == false } else null
         LazyColumn(
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
@@ -170,8 +181,11 @@ fun DetailsScreen(
                 if (state.seasons.size > 1) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
                 // Spoiler-safe: an episode not seen yet is "Episode 5", blurred, with no description.
                 item(key = "episode-list") {
+                    // The specials that aired in this season among its episodes, where they aired (when wanted).
+                    val season = state.seasons.getOrNull(state.selectedSeason)
+                    val listed = if (season != null && prefs.shows(dev.nitrate.core.details.DetailsPart.SPECIALS)) dev.nitrate.core.details.DetailsFacts.seasonWithSpecials(season, state.episodes, state.allEpisodes) else state.episodes
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.episodes.forEach { episode ->
+                        listed.forEach { episode ->
                             androidx.compose.runtime.key(episode.id) {
                                 EpisodeLine(
                                     dev.nitrate.tv.ui.partners.spoilerSafe(episode), repository.imageUrl(episode, ImageKind.PRIMARY, 360),
@@ -182,6 +196,10 @@ fun DetailsScreen(
                         }
                     }
                 }
+            }
+            // A film's or episode's chapters (Display → Details pages → Chapters).
+            if (item.isPlayable && item.chapters.size > 1 && prefs.shows(dev.nitrate.core.details.DetailsPart.CHAPTERS)) {
+                item(key = "chapters") { ChaptersRow(item, repository, onPlayFrom) }
             }
             // An episode's page: the rest of its season (and the show's other seasons).
             if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {
@@ -263,11 +281,11 @@ fun DetailsScreen(
                     }
                 }
             }
-            val people = item.people.filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast }.orEmpty()
+            val people = (soFar ?: item.people).filter { it.imageTag != null || it.role != null }.take(20).takeIf { prefs.cast && !episodeHidden }.orEmpty()
             if (people.isNotEmpty()) {
                 item(key = "cast") {
                     Column {
-                        RowTitle("Cast & crew")
+                        RowTitle(if (soFar != null) "Cast so far" else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) "In this episode" else "Cast & crew")
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = PagePadding),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
