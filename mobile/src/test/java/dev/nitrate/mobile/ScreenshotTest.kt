@@ -633,7 +633,7 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Continuing · Sundays 21:00").onFirst().assertExists()
         compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan").onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Pictures · Created by Lena Frame").onFirst().assertExists()
-        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Ends", substring = true).onFirst().assertExists()
     }
 

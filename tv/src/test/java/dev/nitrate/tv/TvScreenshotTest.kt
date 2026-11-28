@@ -3230,6 +3230,8 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("doesn't allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
+        // Focus is asked for over the dialog's first frames.
+        repeat(20) { if (!focusedHasText("OK")) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
         check(focusedHasText("OK")) { "focus on OK; focused: ${focusedNodes()}" }
     }) { c ->
         val gate = dev.nitrate.tv.plugins.core.rememberPlaybackGate(c.plugins) { _, _, _ -> }
@@ -3320,7 +3322,7 @@ class TvScreenshotTest {
         // The next one by number and day only, never its title.
         compose.onAllNodesWithText("Next: S3:E7 · Fri 4 Jan", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Nitrate Pictures · Created by Lena Frame").onFirst().assertExists()
-        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("left", substring = true).onFirst().assertExists()
     }
 
@@ -3338,7 +3340,7 @@ class TvScreenshotTest {
         shoot("tv-series-no-time-left", setup = { c ->
             c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(detailsOff = setOf(dev.nitrate.core.details.DetailsPart.TIME_LEFT)))
         }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
-        compose.onAllNodesWithText("9 of 19 watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("7 of 19 watched", substring = true).onFirst().assertExists()
         check(compose.onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isEmpty()) { "time left still shown" }
     }
 

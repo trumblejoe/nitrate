@@ -49,10 +49,10 @@ class FakeServer : MediaServer {
         premiereDateMs = 1_609_632_000_000L + ((season - 1) * 6 + n - 1) * 604_800_000L, communityRating = 7.4f + n * 0.2f,
     )
 
-    /** A special that aired before season 2 (where viewing order puts it). */
+    /** A special that aired before season 2 (where viewing order puts it), already watched. */
     private val special = MediaItem(
         "s0e1", "The Lost Reel", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonId = "season-0", seasonNumber = 0, indexNumber = 1,
-        runtimeMs = 1_500_000, airsBeforeSeason = 2, premiereDateMs = 1_612_656_000_000L,
+        runtimeMs = 1_500_000, airsBeforeSeason = 2, premiereDateMs = 1_612_656_000_000L, user = UserState(played = true),
     )
 
     // Six episodes each, as episodes() gives them: season 1 watched, season 2 three in, season 3 not started.
@@ -181,7 +181,7 @@ class FakeServer : MediaServer {
     }
     override suspend fun seasons(seriesId: String) = seasonList
     override suspend fun episodes(seriesId: String, seasonId: String) = (seasonId.removePrefix("season-").toIntOrNull() ?: 2).let { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }
-    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } } + special
+    override suspend fun allEpisodes(seriesId: String) = (1..3).flatMap { s -> (1..6).map { episode(s, it, s < 2) } } + special
     /** The next new episode: S3:E7, on 4 Jan 2030. */
     override suspend fun nextAiring(seriesId: String) = episode(3, 7, false).copy(premiereDateMs = 1_893_715_200_000L, isMissing = true)
     /** Maya from the start; Sam first turns up in S2:E4, the first episode not watched yet. */
