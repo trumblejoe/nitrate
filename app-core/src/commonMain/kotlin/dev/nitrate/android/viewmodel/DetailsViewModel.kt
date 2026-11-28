@@ -187,6 +187,9 @@ class DetailsViewModel(
         val played = !item.user.played
         val now = dev.nitrate.android.nowMs()
         fun inside(e: MediaItem) = e.id == item.id || e.seriesId == item.id || e.seasonId == item.id
+        // A show's or season's parts as this page has them: shown changed at once, and read back once saved.
+        val container = item.kind == dev.nitrate.core.model.ItemKind.SERIES || item.kind == dev.nitrate.core.model.ItemKind.SEASON
+        val parts = if (!container) emptyMap() else (_state.value.episodes + _state.value.contents).filter { it.id != item.id && inside(it) }.associate { it.id to it.user }
         _state.update { s ->
             s.copy(
                 actionError = null,
@@ -196,7 +199,7 @@ class DetailsViewModel(
             )
         }
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
-            val saved = runCatching { repository.setPlayed(item.id, played, item.user) }.onFailure { e ->
+            val saved = runCatching { if (container) repository.setPlayed(item.id, played, item.user, parts.ifEmpty { mapOf(item.id to item.user) }) else repository.setPlayed(item.id, played, item.user) }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _state.update { it.copy(actionError = (if (played) "Couldn't mark it watched: " else "Couldn't mark it unwatched: ") + (e.message ?: "no answer from the server")) }
             }.getOrNull()

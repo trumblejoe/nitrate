@@ -342,6 +342,15 @@ interface MediaServer {
         setPlayed(itemId, played)
         return true
     }
+
+    /**
+     * [setPlayed] for a show or a season ([itemId]), with the parts inside it as the page has them
+     * ([inside]: id to state before): they're shown changed at once too, and once the server has the
+     * mark every season and episode inside is read back from it (not only those the page had), so
+     * kept answers and every page show what the server now has.
+     */
+    suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?, inside: Map<String, dev.nitrate.core.model.UserState>): Boolean =
+        setPlayed(itemId, played, before)
     suspend fun setFavorite(itemId: String, favorite: Boolean)
 
     // ---- Images ----

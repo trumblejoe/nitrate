@@ -14,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -116,6 +117,27 @@ class WatchStateNowTest {
         assertEquals(true, marking.await())
         val asked = synchronized(paths) { paths.toList() }
         assertTrue("nothing read back: $asked", asked.none { it.startsWith("GET /Items") })
+    }
+
+    /** A show marked watched: its episodes change on every page at once, and are read back from the server once it has the mark. */
+    @Test fun aShowMarkedWatchedTakesItsEpisodesWithIt() = runBlocking {
+        val c = client()
+        val show = "dddddddd-dddd-dddd-dddd-dddddddddddd"
+        val changes = mutableListOf<ServerEvent.UserDataChanged>()
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { c.watchChanges().collect { synchronized(changes) { changes += it } } }
+        val saved = c.setPlayed(show, true, dev.nitrate.core.model.UserState(played = false), mapOf(id to dev.nitrate.core.model.UserState(played = false, positionMs = 60_000)))
+        assertEquals(true, saved)
+        withTimeout(2_000) { while (synchronized(changes) { changes.size } < 3) delay(10) }
+        val seen = synchronized(changes) { changes.toList() }
+        // At once: the show and its episode, marked.
+        assertEquals(true, seen.first().states[show]?.played)
+        assertEquals(true, seen.first().states[id]?.played)
+        assertEquals(0L, seen.first().states[id]?.positionMs)
+        // Then what the server has for every part inside, read back once it was saved.
+        val asked = synchronized(paths) { paths.toList() }
+        assertTrue("its parts read back: $asked", asked.any { it == "GET /Items" })
+        assertTrue(seen.last().states.containsKey(id))
+        listening.cancel()
     }
 
     /** With the Companion's queue, a press is kept there and answered at once: Jellyfin's own Watched isn't asked. */

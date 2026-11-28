@@ -1516,9 +1516,15 @@ class JellyfinClient(
         setPlayed(itemId, played, null)
     }
 
-    override suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?): Boolean {
-        // Shown at once, before the server answers (it may take a moment on a busy server).
-        if (before != null) say(mapOf(itemId to before.marked(played, clock())))
+    override suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?): Boolean =
+        setPlayed(itemId, played, before, emptyMap())
+
+    override suspend fun setPlayed(itemId: String, played: Boolean, before: dev.nitrate.core.model.UserState?, inside: Map<String, dev.nitrate.core.model.UserState>): Boolean {
+        // Shown at once, before the server answers (it may take a moment on a busy server); a show's or
+        // season's parts with it.
+        if (before != null) say(mapOf(itemId to before.marked(played, clock())) + inside.mapValues { it.value.marked(played, clock()) })
+        // A show or season: once the server has the mark, what it now has for every part inside.
+        val container = inside.isNotEmpty()
         pressed.update { it + (itemId to (played to clock())) }
         // A press, with the Companion: kept there at once and saved to Jellyfin a moment later.
         if (before != null && companionHas(WATCHED_QUEUE)) {
@@ -1535,6 +1541,7 @@ class JellyfinClient(
                     appScope.launch {
                         val heard = kotlinx.coroutines.withTimeoutOrNull(PRESS_CONFIRM_MS) { pushed.first { itemId in it.itemIds } }
                         if (heard == null) watchStateFromServer(listOf(itemId))
+                        if (container) partsFromServer(itemId)
                     }
                     return false
                 }
@@ -1552,7 +1559,25 @@ class JellyfinClient(
         // The answer is the marks as saved: no second request to read them.
         val saved = runCatching { answer.decode<UserDataDto>() }.getOrNull()
         if (saved != null) say(mapOf(itemId to saved.toUserState())) else watchStateFromServer(listOf(itemId))
+        if (container) partsFromServer(itemId)
         return true
+    }
+
+    /**
+     * Every season and episode inside [parentId] (a show or season) read from the server and said as a
+     * change: after a show is marked, its episodes' kept answers and every page follow it.
+     */
+    private suspend fun partsFromServer(parentId: String) {
+        val states = runCatching {
+            get(
+                "Items",
+                query = mapOf(
+                    "parentId" to dashless(listOf(parentId)), "userId" to userId, "recursive" to true,
+                    "includeItemTypes" to "Season,Episode", "enableImages" to false, "enableTotalRecordCount" to false,
+                ),
+            ).decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }.associate { it.id to it.user }
+        }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        say(states)
     }
 
     override suspend fun setFavorite(itemId: String, favorite: Boolean) {
