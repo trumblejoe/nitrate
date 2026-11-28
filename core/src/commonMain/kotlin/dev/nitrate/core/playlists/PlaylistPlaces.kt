@@ -35,12 +35,18 @@ object PlaylistPlaces {
 
     /**
      * Everything to watch, in the playlist's order, from its [items]. A whole show or season is its
-     * [episodes] (by its id) in the show's own order. Specials (season 0) and episodes not in the
-     * library are left out of whole shows; anything put in the playlist by hand stays.
+     * [episodes] (by its id): a show's in viewing order (specials where they aired, unplaced ones
+     * left out: `UpNext.inOrder`), a season's as they come. Episodes not in the library are left
+     * out; anything put in the playlist by hand stays.
      */
     fun entries(items: List<MediaItem>, episodes: Map<String, List<MediaItem>>): List<MediaItem> {
-        fun watchable(e: MediaItem) = !e.isMissing && (e.seasonNumber ?: 1) > 0
-        return items.flatMap { t -> if (t.kind == ItemKind.SERIES || t.kind == ItemKind.SEASON) episodes[t.id].orEmpty().filter(::watchable) else listOf(t) }
+        return items.flatMap { t ->
+            when (t.kind) {
+                ItemKind.SERIES -> dev.nitrate.core.episodes.UpNext.inOrder(episodes[t.id].orEmpty())
+                ItemKind.SEASON -> episodes[t.id].orEmpty().filterNot { it.isMissing }
+                else -> listOf(t)
+            }
+        }
             .filter { it.kind == ItemKind.MOVIE || it.kind == ItemKind.EPISODE || it.kind == ItemKind.VIDEO }
             .distinctBy { it.id }
     }

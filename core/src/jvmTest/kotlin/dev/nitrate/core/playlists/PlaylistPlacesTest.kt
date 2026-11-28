@@ -10,17 +10,21 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PlaylistPlacesTest {
-    private fun e(id: String, played: Boolean = false, series: String? = null, kind: ItemKind = ItemKind.EPISODE, lastPlayed: Long? = null, season: Int? = null, missing: Boolean = false) =
-        MediaItem(id, id, kind, seriesId = series, seasonNumber = season, isMissing = missing, user = UserState(played = played, lastPlayedMs = lastPlayed))
+    private fun e(id: String, played: Boolean = false, series: String? = null, kind: ItemKind = ItemKind.EPISODE, lastPlayed: Long? = null, season: Int? = null, missing: Boolean = false, number: Int? = null, airsBefore: Int? = null) =
+        MediaItem(id, id, kind, seriesId = series, seasonNumber = season, indexNumber = number, airsBeforeSeason = airsBefore, isMissing = missing, user = UserState(played = played, lastPlayedMs = lastPlayed))
 
     private val entries = listOf(e("a", true, lastPlayed = 1), e("b", true, lastPlayed = 2), e("c", lastPlayed = 5), e("d", true, lastPlayed = 3), e("e"), e("f"), e("g"), e("h"), e("i"), e("j"))
 
     @Test fun playlistOrderIsKeptAndWholeShowsBecomeTheirEpisodes() {
         val show = MediaItem("arrow", "Arrow", ItemKind.SERIES)
         val items = listOf(e("movie", kind = ItemKind.MOVIE), show, e("z"))
-        val eps = mapOf("arrow" to listOf(e("special", series = "arrow", season = 0), e("s1e1", series = "arrow", season = 1), e("gone", series = "arrow", season = 1, missing = true), e("s1e2", series = "arrow", season = 1)))
+        val eps = mapOf("arrow" to listOf(
+            e("special", series = "arrow", season = 0, number = 1), e("s2e1", series = "arrow", season = 2, number = 1), e("s1e1", series = "arrow", season = 1, number = 1),
+            e("gone", series = "arrow", season = 1, number = 2, missing = true), e("s1e2", series = "arrow", season = 1, number = 3), e("before-s2", series = "arrow", season = 0, number = 2, airsBefore = 2),
+        ))
         assertEquals(listOf("arrow"), PlaylistPlaces.wholeShows(items))
-        assertEquals(listOf("movie", "s1e1", "s1e2", "z"), PlaylistPlaces.entries(items, eps).map { it.id })
+        // A whole show in viewing order: the special that airs before season 2 there, the unplaced one and the missing one left out.
+        assertEquals(listOf("movie", "s1e1", "s1e2", "before-s2", "s2e1", "z"), PlaylistPlaces.entries(items, eps).map { it.id })
     }
 
     @Test fun progressFindsWhatsNext() {

@@ -416,6 +416,7 @@ internal data class PlaylistFactsDto(val id: String, val entries: List<EntryFact
                     normalizeId(ep.id), "", dev.nitrate.core.model.ItemKind.EPISODE,
                     seriesId = if (e.kind == "Series") normalizeId(e.id) else e.seriesId?.let(::normalizeId),
                     seasonId = ep.seasonId?.let(::normalizeId), seasonNumber = ep.season, indexNumber = ep.number,
+                    airsBeforeSeason = ep.airsBeforeSeason, airsBeforeEpisode = ep.airsBeforeEpisode, airsAfterSeason = ep.airsAfterSeason,
                     isMissing = ep.missing, user = state(ep.played, ep.lastPlayedMs, ep.positionMs),
                 )
             }
@@ -443,6 +444,10 @@ internal data class EpisodeFactsDto(
     val seasonId: String? = null,
     val season: Int? = null,
     val number: Int? = null,
+    /** A special's place in viewing order (Jellyfin's AirsBefore…/AirsAfter…), so a whole show in a playlist plays it where it aired. */
+    val airsBeforeSeason: Int? = null,
+    val airsBeforeEpisode: Int? = null,
+    val airsAfterSeason: Int? = null,
     val missing: Boolean = false,
     val played: Boolean = false,
     val lastPlayedMs: Long? = null,

@@ -25,6 +25,21 @@ object UpNext {
         return order.drop(lastWatched + 1).filterNot { it.played }.take(count).mapNotNull { byId[it.id] }
     }
 
+    /**
+     * A show's episodes in viewing order: by season and number, specials where their "airs
+     * before/after" places them; specials with no placement and episodes not in the library left
+     * out. Everything that walks a show in order (groups, playlists, Up Next) goes by this.
+     */
+    fun inOrder(seriesEpisodes: List<MediaItem>): List<MediaItem> {
+        val byId = seriesEpisodes.associateBy { it.id }
+        return EpisodeOrder.viewingOrder(seriesEpisodes.map { it.toRef() }).mapNotNull { byId[it.id] }.filterNot { it.isMissing }
+    }
+
+    /** Whether [item] has a place in viewing order: anything but a special with no "airs before/after". */
+    fun placed(item: MediaItem): Boolean =
+        item.kind != dev.nitrate.core.model.ItemKind.EPISODE || (item.seasonNumber ?: 0) != 0 ||
+            item.airsBeforeSeason != null || item.airsAfterSeason != null
+
     internal fun MediaItem.toRef() = EpisodeRef(
         id = id,
         season = seasonNumber,

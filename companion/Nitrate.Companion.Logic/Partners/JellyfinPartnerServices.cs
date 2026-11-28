@@ -143,7 +143,8 @@ public class JellyfinWatchState : IWatchState
         item is Episode e ? $"S{e.ParentIndexNumber ?? 0} E{e.IndexNumber ?? 0}" : item.Name;
 
     /// <summary>
-    /// What a group's title holds, in watching order: a show's episodes (specials left out), a
+    /// What a group's title holds, in watching order: a show's episodes in viewing order (specials
+    /// where they aired, unplaced ones left out: <see cref="EpisodeOrder"/>), a
     /// playlist's items in its own order, a collection's in release order (shows in either
     /// expanded to their episodes), or a film or video on its own.
     /// </summary>
@@ -169,14 +170,19 @@ public class JellyfinWatchState : IWatchState
 
     private IEnumerable<BaseItem> Expand(BaseItem item) => item is Series ? Episodes(item.Id) : item.IsFolder ? Array.Empty<BaseItem>() : new[] { item };
 
-    private List<BaseItem> Episodes(Guid seriesId) => _library.GetItemList(new InternalItemsQuery
-    {
-        AncestorIds = new[] { seriesId },
-        IncludeItemTypes = new[] { BaseItemKind.Episode },
-        Recursive = true,
-        IsVirtualItem = false,
-        OrderBy = new[] { (ItemSortBy.ParentIndexNumber, SortOrder.Ascending), (ItemSortBy.IndexNumber, SortOrder.Ascending) },
-    }).OfType<Episode>().Where(e => e.ParentIndexNumber != 0).Cast<BaseItem>().ToList();
+    private List<BaseItem> Episodes(Guid seriesId) => EpisodeOrder.Viewing(
+        _library.GetItemList(new InternalItemsQuery
+        {
+            AncestorIds = new[] { seriesId },
+            IncludeItemTypes = new[] { BaseItemKind.Episode },
+            Recursive = true,
+            IsVirtualItem = false,
+        }).OfType<Episode>(),
+        Place).Cast<BaseItem>().ToList();
+
+    /// <summary>Where [e] sits in its show's viewing order.</summary>
+    internal static EpisodePlace Place(Episode e) =>
+        new(e.Id, e.ParentIndexNumber, e.IndexNumber, e.AirsBeforeSeasonNumber, e.AirsBeforeEpisodeNumber, e.AirsAfterSeasonNumber);
 
     /// <inheritdoc />
     public IReadOnlyList<Guid> Order(Guid titleId, Guid userId)

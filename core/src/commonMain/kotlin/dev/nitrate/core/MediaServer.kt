@@ -1088,9 +1088,10 @@ interface MediaServer {
      */
     suspend fun titleItems(titleId: String): List<MediaItem> {
         val title = getItem(titleId)
-        suspend fun expand(items: List<MediaItem>) = items.flatMap { if (it.kind == dev.nitrate.core.model.ItemKind.SERIES) allEpisodes(it.id) else listOf(it) }
+        // A show's episodes in viewing order, specials where they aired (core `episodes/UpNext.inOrder`).
+        suspend fun expand(items: List<MediaItem>) = items.flatMap { if (it.kind == dev.nitrate.core.model.ItemKind.SERIES) dev.nitrate.core.episodes.UpNext.inOrder(allEpisodes(it.id)) else listOf(it) }
         return when (title.kind) {
-            dev.nitrate.core.model.ItemKind.SERIES -> allEpisodes(titleId)
+            dev.nitrate.core.model.ItemKind.SERIES -> dev.nitrate.core.episodes.UpNext.inOrder(allEpisodes(titleId))
             dev.nitrate.core.model.ItemKind.PLAYLIST -> expand(playlistItems(titleId))
             dev.nitrate.core.model.ItemKind.BOX_SET -> expand(collectionItems(titleId).sortedWith(compareBy({ it.premiereDateMs ?: Long.MAX_VALUE }, { it.productionYear ?: Int.MAX_VALUE })))
             else -> listOf(title)

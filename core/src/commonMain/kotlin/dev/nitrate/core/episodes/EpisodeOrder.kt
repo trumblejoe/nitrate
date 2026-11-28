@@ -27,20 +27,23 @@ sealed interface Gap {
 
 object EpisodeOrder {
     /**
-     * Sorts a series into viewing order. Regular episodes go by season and episode. Specials are
+     * Sorts a series into viewing order. Regular episodes go by season and episode (unnumbered ones
+     * last in their season, as the server listed them). Specials are
      * placed by their "airs before/after" metadata: before an episode, before a season, or after
      * a season (which covers end-of-show specials). Specials with no placement are left out,
      * since nothing says where they belong.
      */
     fun viewingOrder(episodes: List<EpisodeRef>): List<EpisodeRef> =
         episodes.mapNotNull { ep -> sortKey(ep)?.let { it to ep } }
-            .sortedWith(compareBy<Pair<SortKey, EpisodeRef>>({ it.first.season }, { it.first.episode }, { it.first.rank }, { it.second.episode ?: 0 }))
+            // Ties last by id, so the Companion (Partners/EpisodeOrder.cs, the same rule) lists them alike.
+            .sortedWith(compareBy<Pair<SortKey, EpisodeRef>>({ it.first.season }, { it.first.episode }, { it.first.rank }, { it.second.episode ?: 0 }, { it.second.id }))
             .map { it.second }
 
     private data class SortKey(val season: Int, val episode: Int, val rank: Int)
 
     private fun sortKey(ep: EpisodeRef): SortKey? = when {
-        !ep.isSpecial -> ep.season?.let { s -> ep.episode?.let { e -> SortKey(s, e, RANK_EPISODE) } }
+        // An episode the server gave no number keeps its place at its season's end (no season: the show's).
+        !ep.isSpecial -> SortKey(ep.season ?: Int.MAX_VALUE, ep.episode ?: Int.MAX_VALUE, RANK_EPISODE)
         ep.airsBeforeSeason != null && ep.airsBeforeEpisode != null -> SortKey(ep.airsBeforeSeason, ep.airsBeforeEpisode, RANK_BEFORE)
         ep.airsBeforeSeason != null -> SortKey(ep.airsBeforeSeason, 0, RANK_BEFORE)
         ep.airsAfterSeason != null -> SortKey(ep.airsAfterSeason, Int.MAX_VALUE, RANK_AFTER)

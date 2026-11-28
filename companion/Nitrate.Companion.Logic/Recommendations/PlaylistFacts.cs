@@ -20,7 +20,11 @@ namespace Nitrate.Companion.Recommendations;
 /// <param name="Played">Watched.</param>
 /// <param name="LastPlayedMs">When last played (any app), epoch ms.</param>
 /// <param name="PositionMs">Where it was left, ms.</param>
-public record EpisodeFacts(Guid Id, Guid? SeasonId, int? Season, int? Number, bool Missing, bool Played, long? LastPlayedMs, long PositionMs);
+/// <param name="AirsBeforeSeason">A special airing before this season (the apps put a whole show in viewing order with these).</param>
+/// <param name="AirsBeforeEpisode">… before this episode of it.</param>
+/// <param name="AirsAfterSeason">A special airing after this season.</param>
+public record EpisodeFacts(Guid Id, Guid? SeasonId, int? Season, int? Number, bool Missing, bool Played, long? LastPlayedMs, long PositionMs,
+    int? AirsBeforeSeason = null, int? AirsBeforeEpisode = null, int? AirsAfterSeason = null);
 
 /// <summary>One entry of a playlist as it's stored, with the person's watch state.</summary>
 /// <param name="Id">The title, show or season.</param>
@@ -257,7 +261,8 @@ public class PlaylistFacts : IHostedService
             var episodes = e.Episodes?.Select(ep =>
             {
                 var s = states(ep.Id);
-                return new EpisodeFacts(ep.Id, ep.SeasonId, ep.Season, ep.Number, ep.Missing, s.Played, s.LastPlayedMs, s.PositionMs);
+                return new EpisodeFacts(ep.Id, ep.SeasonId, ep.Season, ep.Number, ep.Missing, s.Played, s.LastPlayedMs, s.PositionMs,
+                    ep.AirsBeforeSeason, ep.AirsBeforeEpisode, ep.AirsAfterSeason);
             }).ToList();
             return new EntryFacts(e.Id, e.Kind, e.SeriesId, e.SeasonId, e.Season, w.Played, w.LastPlayedMs, w.PositionMs, episodes);
         }).ToList());
@@ -285,7 +290,8 @@ public class PlaylistFacts : IHostedService
                 IncludeItemTypes = new[] { BaseItemKind.Episode },
                 Recursive = true,
                 OrderBy = new[] { (ItemSortBy.ParentIndexNumber, SortOrder.Ascending), (ItemSortBy.IndexNumber, SortOrder.Ascending) },
-            }).OfType<Episode>().Select(e => new EpisodeShape(e.Id, e.SeasonId, e.ParentIndexNumber, e.IndexNumber, e.IsVirtualItem)).ToList()
+            }).OfType<Episode>().Select(e => new EpisodeShape(e.Id, e.SeasonId, e.ParentIndexNumber, e.IndexNumber, e.IsVirtualItem,
+                e.AirsBeforeSeasonNumber, e.AirsBeforeEpisodeNumber, e.AirsAfterSeasonNumber)).ToList()
             : null;
         return item switch
         {
@@ -455,5 +461,9 @@ public record EntryShape(Guid Id, string Kind, Guid? SeriesId, Guid? SeasonId, i
 /// <param name="Season">Its season number.</param>
 /// <param name="Number">Its episode number.</param>
 /// <param name="Missing">Known but not in the library.</param>
-public record EpisodeShape(Guid Id, Guid? SeasonId, int? Season, int? Number, bool Missing);
+/// <param name="AirsBeforeSeason">A special airing before this season.</param>
+/// <param name="AirsBeforeEpisode">… before this episode of it.</param>
+/// <param name="AirsAfterSeason">A special airing after this season.</param>
+public record EpisodeShape(Guid Id, Guid? SeasonId, int? Season, int? Number, bool Missing,
+    int? AirsBeforeSeason = null, int? AirsBeforeEpisode = null, int? AirsAfterSeason = null);
 

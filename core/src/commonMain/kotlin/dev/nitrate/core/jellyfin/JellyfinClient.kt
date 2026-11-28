@@ -1406,13 +1406,14 @@ class JellyfinClient(
     override suspend fun seasons(seriesId: String) = items("Shows", seriesId, "Seasons", query = mapOf("fields" to "Overview,ChildCount"))
 
     override suspend fun episodes(seriesId: String, seasonId: String) =
-        items("Shows", seriesId, "Episodes", query = mapOf("seasonId" to seasonId, "fields" to "Overview,PrimaryImageAspectRatio"))
+        items("Shows", seriesId, "Episodes", query = mapOf("seasonId" to seasonId, "fields" to "Overview,PrimaryImageAspectRatio,SpecialEpisodeNumbers"))
 
     override suspend fun allEpisodes(seriesId: String): List<MediaItem> {
-        val all = get("Shows", seriesId, "Episodes", query = mapOf("enableUserData" to true)).decode<QueryResultDto<ItemDto>>().items
+        // Specials' "airs before/after" come only when asked for (SpecialEpisodeNumbers): viewing order needs them.
+        val all = get("Shows", seriesId, "Episodes", query = mapOf("enableUserData" to true, "fields" to "SpecialEpisodeNumbers")).decode<QueryResultDto<ItemDto>>().items
         // Some servers list season 0 only when asked for it directly.
         val specials = runCatching {
-            get("Shows", seriesId, "Episodes", query = mapOf("season" to 0, "enableUserData" to true)).decode<QueryResultDto<ItemDto>>().items
+            get("Shows", seriesId, "Episodes", query = mapOf("season" to 0, "enableUserData" to true, "fields" to "SpecialEpisodeNumbers")).decode<QueryResultDto<ItemDto>>().items
         }.getOrDefault(emptyList())
         // Placeholder "missing" episodes are excluded even if the server creates them.
         return (all + specials).distinctBy { it.id }.filter { it.locationType != "Virtual" }.map { it.toMediaItem() }
@@ -1433,7 +1434,7 @@ class JellyfinClient(
     override suspend fun titleItems(titleId: String): List<MediaItem> {
         val title = getItem(titleId)
         if (title.kind != ItemKind.PLAYLIST) return super.titleItems(titleId)
-        return playlistEntries(titleId, "PrimaryImageAspectRatio").flatMap { if (it.kind == ItemKind.SERIES) allEpisodes(it.id) else listOf(it) }
+        return playlistEntries(titleId, "PrimaryImageAspectRatio").flatMap { if (it.kind == ItemKind.SERIES) dev.nitrate.core.episodes.UpNext.inOrder(allEpisodes(it.id)) else listOf(it) }
     }
 
     private suspend fun playlistEntries(playlistId: String, fields: String): List<MediaItem> {

@@ -36,4 +36,15 @@ class UpNextTest {
         val skipped = listOf(ep(1, 1), ep(1, 2, played = true), ep(1, 3))
         assertEquals(listOf("s1e3"), UpNext.upcoming(skipped, 3).map { it.id })
     }
+
+    @Test
+    fun `a show in order has its placed specials and leaves the rest out`() {
+        val unplaced = ep(0, 9)
+        val missing = ep(2, 3).copy(isMissing = true)
+        val unnumbered = MediaItem("s2-extra", "Extra", ItemKind.EPISODE, seriesId = "show", seasonNumber = 2)
+        assertEquals(listOf("s1e1", "s1e2", "s0e1", "s2e1", "s2e2", "s2-extra"), UpNext.inOrder(all + unplaced + missing + unnumbered).map { it.id })
+        assertEquals(false, UpNext.placed(unplaced))
+        assertEquals(true, UpNext.placed(special))
+        assertEquals(true, UpNext.placed(s2e1))
+    }
 }

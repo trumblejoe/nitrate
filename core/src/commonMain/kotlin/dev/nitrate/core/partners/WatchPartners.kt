@@ -601,9 +601,13 @@ object WatchPartners {
     /** Partners who haven't seen [episode]. */
     fun behind(episode: MediaItem, progress: List<PartnerProgress>): List<PartnerProgress> = progress.filter { episode.id !in it.watched }
 
-    /** What of a title counts: everything but missing episodes and specials. */
-    fun countable(items: List<MediaItem>): List<MediaItem> =
-        items.filter { !it.isMissing && (it.kind != ItemKind.EPISODE || (it.seasonNumber ?: 0) != 0) }
+    /**
+     * What of a title counts, in its order: everything but episodes not in the library. A show's
+     * episodes come in viewing order already (`MediaServer.titleItems`: specials where they aired,
+     * unplaced ones left out), the same order the Companion keeps; a playlist's own entries, specials
+     * put in by hand too, all count.
+     */
+    fun countable(items: List<MediaItem>): List<MediaItem> = items.filter { !it.isMissing }
 
     /** "1 episode", "3 titles". */
     fun count(n: Int, noun: String) = if (n == 1) "1 $noun" else "$n ${noun}s"
@@ -641,7 +645,7 @@ object WatchPartners {
      * user or a partner. Null when everyone's seen everything.
      */
     fun nextTogether(episodes: List<MediaItem>, progress: List<PartnerProgress>): MediaItem? =
-        countable(episodes).firstOrNull { e -> !e.user.played || progress.any { e.id !in it.watched } }
+        dev.nitrate.core.episodes.UpNext.inOrder(episodes).firstOrNull { e -> !e.user.played || progress.any { e.id !in it.watched } }
 
     /** Partners shown on a card before "and N more". */
     const val SHOWN = 3
