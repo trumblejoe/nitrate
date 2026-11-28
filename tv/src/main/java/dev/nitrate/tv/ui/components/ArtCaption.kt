@@ -44,6 +44,8 @@ fun ArtCaption(
     showOverview: Boolean = true,
     /** The row's own caption size, else the page's. */
     size: CaptionSize = LocalDisplayPrefs.current.tvCaptionSize,
+    /** Captioning a card of the Watching together row: only then does it say where everyone stands. */
+    inTogetherRow: Boolean = LocalInTogetherRow.current,
     compact: Boolean = size != CaptionSize.NORMAL,
     /** Minimal: the logo (passed as [logoUrl] when the title has one) and facts, never a description. */
     minimal: Boolean = size == CaptionSize.MINIMAL,
@@ -71,7 +73,7 @@ fun ArtCaption(
         }
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         if (showDetails) ItemMetaLine(item, showRatings = showRatings)
-        groupStanding(item)?.let { st ->
+        groupStanding(item, inTogetherRow)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {

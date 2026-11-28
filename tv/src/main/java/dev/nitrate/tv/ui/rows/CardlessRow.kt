@@ -209,6 +209,7 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         dev.nitrate.tv.ui.components.ArtCaption(
             item, label = "${row.title}  ·  ${index + 1} / ${row.items.size}", end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize), size = captionSize,
+            inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
             modifier = Modifier.align(when { capTop && end -> Alignment.TopEnd; capTop -> Alignment.TopStart; end -> Alignment.BottomEnd; else -> Alignment.BottomStart })
                 .padding(start = RowPadding, end = RowPadding, top = if (capTop) 72.dp else 0.dp, bottom = if (capTop) 0.dp else 56.dp).cardFx(item.id, spark = false),
         )

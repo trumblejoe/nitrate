@@ -270,6 +270,28 @@ class TvScreenshotTest {
         }
     }
 
+    /** The focused title's caption: where everyone stands only for the Watching together row's card, never on a library page. */
+    @Test fun captionStandingOnlyInTheTogetherRow() = shoot("tv-caption-standing", act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Behind", substring = true)).fetchSemanticsNodes().size == 1) { "only the Watching together caption says it" }
+    }) { c ->
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fun ep(n: Int, played: Boolean = false) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, user = dev.nitrate.core.model.UserState(played = played))
+        val eps = (1..6).map { ep(it, played = it <= 2) }
+        val keep = mapOf("series-1" to dev.nitrate.core.partners.KeepUp.of("series-1", eps, listOf(dev.nitrate.core.partners.PartnerProgress("g1", "user-2", "Will", (1..5).map { "s1e$it" }.toSet(), "S1 E5", "s1e6"))))
+        val show = dev.nitrate.core.model.MediaItem("series-1", "The Night Reel", dev.nitrate.core.model.ItemKind.SERIES)
+        androidx.compose.runtime.CompositionLocalProvider(
+            dev.nitrate.tv.ui.components.LocalGroupStandings provides keep, dev.nitrate.tv.ui.components.LocalPartnersInfo provides fake.partnerInfo,
+        ) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(48.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(48.dp)) {
+                // A library page's caption: the title and its facts, no standing, no invite.
+                dev.nitrate.tv.ui.components.ArtCaption(show, "Shows", end = false, logoUrl = null)
+                // The Watching together row's card: "Behind · Will 3 ahead".
+                dev.nitrate.tv.ui.components.ArtCaption(eps[2].copy(watchGroupId = "g1"), "Watching together", end = false, logoUrl = null, inTogetherRow = true)
+            }
+        }
+    }
+
     // ---- Effects: each scene held at a moment, over a stand-in page ----
     private fun effectShot(name: String, theme: dev.nitrate.core.effects.PageTheme? = null, occasion: dev.nitrate.core.effects.Occasion? = null, at: Float = 3.1f) =
         shoot(name) { dev.nitrate.tv.ui.effects.EffectStage(theme, occasion, dev.nitrate.core.effects.EffectsPrefs(), onDismiss = {}, at = at) }

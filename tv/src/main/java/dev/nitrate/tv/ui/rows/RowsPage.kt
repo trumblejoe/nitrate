@@ -340,7 +340,7 @@ fun RowsPage(
                 val summaryRow = rows.getOrNull(focusedRowIndex) ?: rows.firstOrNull()
                 val summarySize = summaryRow?.let { (overrides[it.key] ?: it.defaultDisplay).normalized().captionSize } ?: LocalDisplayPrefs.current.tvCaptionSize
                 FocusedSummary(
-                    focused, summarySize, focused?.let { dev.nitrate.tv.ui.components.captionLogo(repository, it, size = summarySize) },
+                    focused, summaryRow?.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS, summarySize, focused?.let { dev.nitrate.tv.ui.components.captionLogo(repository, it, size = summarySize) },
                     Modifier.padding(start = RowPadding, top = 20.dp, end = RowPadding, bottom = 14.dp).height(148.dp),
                 )
             }
@@ -554,6 +554,7 @@ fun RowsPage(
                                         shownItem, label = "${row.title}  ·  $number / ${row.items.size}", end = capEnd,
                                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize),
                                         size = capSize, compact = compact, modifier = m.then(captionPad).width(dev.nitrate.tv.ui.components.captionWidth(compact)),
+                                        inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,
                                     )
                                 }
                                 val partial = p.tvRowExtent == dev.nitrate.core.pages.RowExtent.PARTIAL
@@ -631,7 +632,7 @@ fun RowsPage(
 }
 
 @Composable
-private fun FocusedSummary(item: MediaItem?, size: dev.nitrate.core.pages.CaptionSize, logoUrl: String?, modifier: Modifier) {
+private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.nitrate.core.pages.CaptionSize, logoUrl: String?, modifier: Modifier) {
     val boxed = LocalDisplayPrefs.current.tvCaptionBox && item != null
     Column(modifier.fillMaxWidth(0.55f), verticalArrangement = Arrangement.Bottom) {
       Column(if (boxed) Modifier.background(dev.nitrate.tv.ui.components.CaptionBoxColor, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 10.dp) else Modifier) {
@@ -646,7 +647,7 @@ private fun FocusedSummary(item: MediaItem?, size: dev.nitrate.core.pages.Captio
         else Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleMedium, maxLines = 1) }
         ItemMetaLine(item)
-        dev.nitrate.tv.ui.components.groupStanding(item)?.let { st ->
+        dev.nitrate.tv.ui.components.groupStanding(item, inTogetherRow)?.let { st ->
             // The user's word in bold, then each partner's ("Behind · Kevin 2 ahead · Kim 1 behind").
             Text(
                 androidx.compose.ui.text.buildAnnotatedString {

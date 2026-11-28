@@ -22,10 +22,10 @@ val LocalInTogetherRow = androidx.compose.runtime.staticCompositionLocalOf { fal
 
 val LocalPartnersInfo = compositionLocalOf<dev.nitrate.core.partners.PartnersInfo?> { null }
 
-/** The line about [item]'s show and the user's group (or an invite to watch it), if there is one. */
+/** Where the user stands with the group (or an invite), only for a card of the Watching together row ([dev.nitrate.core.partners.TogetherRow.cardLine]); elsewhere nothing. */
 @Composable
-fun groupStanding(item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.partners.Standing? =
-    dev.nitrate.core.partners.TogetherRow.line(item, LocalPartnersInfo.current, LocalGroupStandings.current)
+fun groupStanding(item: dev.nitrate.core.model.MediaItem, inTogetherRow: Boolean = LocalInTogetherRow.current): dev.nitrate.core.partners.Standing? =
+    dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, inTogetherRow)
 
 @Composable
 fun ProvideDisplayPrefs(container: AppContainer, userId: String?, content: @Composable () -> Unit) {
