@@ -108,6 +108,23 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Insights.ChatKeeping(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<Nitrate.Companion.Insights.TimelineNoteBook>(), sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>()));
         serviceCollection.AddHostedService<Nitrate.Companion.Insights.ChatPruner>();
+        // Individual chat: a person's own thread on a title (an episode's is its show's), shared on purpose.
+        serviceCollection.AddSingleton(sp =>
+        {
+            var partners = sp.GetRequiredService<PartnerHub>();
+            var library = sp.GetRequiredService<ILibraryManager>();
+            return new Nitrate.Companion.Insights.SoloThreads(
+                sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>(),
+                partners,
+                id => library.GetItemById(id) switch
+                {
+                    MediaBrowser.Controller.Entities.TV.Episode e => e.SeriesId,
+                    MediaBrowser.Controller.Entities.TV.Season s => s.SeriesId,
+                    _ => id,
+                },
+                partners.GroupsHolding,
+                sp.GetRequiredService<TimeProvider>());
+        });
         serviceCollection.AddSingleton(sp =>
         {
             var partners = sp.GetRequiredService<PartnerHub>();
@@ -119,7 +136,8 @@ public static class LogicServices
                 partners.IsPrivate,
                 () => Plugin.Instance?.Configuration.KeepChatHistory ?? true,
                 sp.GetRequiredService<TimeProvider>(),
-                sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>());
+                sp.GetRequiredService<Nitrate.Companion.Insights.ThreadBook>(),
+                sp.GetRequiredService<Nitrate.Companion.Insights.SoloThreads>());
         });
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Devices.DeviceHub(
             new Nitrate.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "devices.json")),

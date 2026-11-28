@@ -701,14 +701,65 @@ class FakeServer : MediaServer {
     val playedAlong = mutableListOf<String?>()
     val startedThreads = mutableListOf<String>()
 
-    override suspend fun titleThreads(itemId: String): dev.nitrate.core.companion.TitleThreads? =
-        if ("threads" !in companionFeatures) null
-        else if (!itemId.startsWith("s1e")) dev.nitrate.core.companion.TitleThreads(emptyList(), emptyList(), emptyList())
+    override suspend fun titleThreads(itemId: String): dev.nitrate.core.companion.TitleThreads? {
+        if ("threads" !in companionFeatures) return null
+        val solo = if ("solothreads" in companionFeatures) soloThreads() else emptyList()
+        val soloOn = "solothreads" in companionFeatures
+        val mine = notes.filter { it.itemId == itemId && it.chatId == solo.firstOrNull { t -> t.current }?.id }
+        return if (!itemId.startsWith("s1e")) dev.nitrate.core.companion.TitleThreads(emptyList(), emptyList(), mine, solo, soloOn)
         else dev.nitrate.core.companion.TitleThreads(
             listOf(dev.nitrate.core.companion.NoteGroup("g1", "The Night Reel"), dev.nitrate.core.companion.NoteGroup("g2", "The Night Reel")),
             threadGroups(),
-            notes.filter { it.itemId == itemId && (it.chatId == "t-now" || it.chatId == "t-g2") }.sortedBy { it.positionMs },
+            (notes.filter { it.itemId == itemId && (it.chatId == "t-now" || it.chatId == "t-g2") } + mine).sortedBy { it.positionMs },
+            solo, soloOn,
         )
+    }
+
+    /**
+     * Individual chat (feature `solothreads`): this user's own threads on the title (the current one,
+     * and an older one shared with Will's group) and Will's own, shared with this user.
+     */
+    val soloShares = mutableMapOf(
+        "solo-old" to listOf(dev.nitrate.core.companion.ThreadShare(groupId = "g1", name = "Will")),
+    )
+    val deletedThreads = mutableSetOf<String>()
+    var soloStarted = 0
+
+    fun soloThreads(): List<dev.nitrate.core.companion.ChatThread> {
+        val now = System.currentTimeMillis()
+        val day = 24 * 3_600_000L
+        fun count(id: String) = notes.count { it.chatId == id }
+        return listOf(
+            dev.nitrate.core.companion.ChatThread("solo-now", now - day, count("solo-now"), current = true, owner = userId, sharedWith = soloShares["solo-now"].orEmpty()),
+            dev.nitrate.core.companion.ChatThread("solo-old", now - 40 * day, count("solo-old"), owner = userId, sharedWith = soloShares["solo-old"].orEmpty()),
+            dev.nitrate.core.companion.ChatThread("solo-will", now - 8 * day, 3, owner = "user-2", sharedBy = "Will", sharedAtMs = now - 2 * day),
+        ).filter { it.id !in deletedThreads }
+    }
+
+    override suspend fun pinSoloNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String) =
+        dev.nitrate.core.companion.TimelineNote("n${notes.size + 1}", "user-1", "nitrate", itemId, positionMs, kind, text, emptyList(), notes.size + 1L, chatId = "solo-now").also { notes += it }
+
+    override suspend fun startSoloThread(itemId: String) { soloStarted++ }
+
+    override suspend fun shareChoices(threadId: String) = dev.nitrate.core.companion.ShareChoices(
+        listOf(dev.nitrate.core.companion.NoteGroup("g1", "Will"), dev.nitrate.core.companion.NoteGroup("g2", "Frank, Tommy & Jane")),
+        listOf(dev.nitrate.core.companion.SharePerson("user-2", "Will"), dev.nitrate.core.companion.SharePerson("user-5", "Tommy")),
+    )
+
+    override suspend fun shareThread(threadId: String, groupIds: List<String>, userIds: List<String>, userNames: List<String>) {
+        val names = mapOf("g1" to "Will", "g2" to "Frank, Tommy & Jane", "user-2" to "Will", "user-5" to "Tommy")
+        soloShares[threadId] = soloShares[threadId].orEmpty() +
+            groupIds.map { dev.nitrate.core.companion.ThreadShare(groupId = it, name = names[it] ?: it) } +
+            userIds.map { dev.nitrate.core.companion.ThreadShare(userId = it, name = names[it] ?: it) } +
+            userNames.map { dev.nitrate.core.companion.ThreadShare(name = it) }
+    }
+
+    override suspend fun unshareThread(threadId: String, groupIds: List<String>?, userIds: List<String>?) {
+        soloShares[threadId] = if (groupIds == null && userIds == null) emptyList()
+        else soloShares[threadId].orEmpty().filterNot { (it.groupId != null && it.groupId in groupIds.orEmpty()) || (it.userId != null && it.userId in userIds.orEmpty()) }
+    }
+
+    override suspend fun deleteThread(threadId: String) { deletedThreads += threadId }
 
     override suspend fun threadNotes(itemId: String, threadId: String): List<dev.nitrate.core.companion.TimelineNote> =
         notes.filter { it.itemId == itemId && it.chatId == threadId }.sortedBy { it.positionMs }

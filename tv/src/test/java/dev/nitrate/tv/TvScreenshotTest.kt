@@ -1894,7 +1894,7 @@ class TvScreenshotTest {
         compose.waitForIdle()
     }
 
-    private fun reachGroupButton(name: String = "Will  ▾") {
+    private fun reachGroupButton(name: String = "Will") {
         repeat(8) { if (!focusedIs(name)) press("right") }
         check(focusedIs(name)) { "the group button says the group it counts for; focused: ${focusedNodes()}" }
     }
@@ -1925,7 +1925,9 @@ class TvScreenshotTest {
         press("ok")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        check(focusedHasText("Group · Will · Change")) { "the panel opens on its top line; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the top line says what the play is for" }
+        check(focusedHasText("Start a Group Watch Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Change", substring = true)).fetchSemanticsNodes().isEmpty()) { "locked: nothing to change it here" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching on your own")).fetchSemanticsNodes().isNotEmpty()) { "it says you watch on your own" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · ", substring = true)).fetchSemanticsNodes().isEmpty()) { "the chat isn't in the group panel" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Group Watch Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Group Watch Session is offered" }
@@ -1996,31 +1998,26 @@ class TvScreenshotTest {
         check(focusedHasDescription("Emoji")) { "focus back on the emoji button; focused: ${focusedNodes()}" }
     }
 
-    /** Change: choosing the other group changes the button; a page's Back goes back a page, the last closes the panel, focus back on the button. */
-    @Test fun playerGroupChange() = withPlayer("tv-player-group-change") {
+    /** Locked: no Viewing page; "We're in the same room" is on the panel, its page's Back returns to it, the next Back closes the panel. */
+    @Test fun playerGroupRoom() = withPlayer("tv-player-group-room") {
         reachGroupButton()
         press("ok")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        choose("Group · Will · Change")
-        choose("Group · Frank, Tommy & Jane")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Frank, Tommy & Jane · Change")).fetchSemanticsNodes().isNotEmpty()) { "the top line says the new choice" }
-        choose("Group · Frank, Tommy & Jane · Change")
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isEmpty()) { "no Group/Individual choices in the player" }
         choose("We're in the same room")
-        check(focusedHasText("Frank")) { "the room page opens on the first member; focused: ${focusedNodes()}" }
+        check(focusedHasText("Will")) { "the room page opens on the first member; focused: ${focusedNodes()}" }
         press("back")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isNotEmpty()) { "Back on the room page goes back to Change" }
-        press("back")
-        check(focusedHasText("Group · Frank, Tommy & Jane · Change")) { "then to the panel, on the line that opened Change; focused: ${focusedNodes()}" }
+        check(focusedHasText("We're in the same room")) { "Back returns to the panel, on the line that opened the page; focused: ${focusedNodes()}" }
         press("back")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        check(focusedIs("Frank, Tommy & Jane  ▾")) { "the next Back closes it, focus back on the button with its new name; focused: ${focusedNodes()}" }
+        check(focusedIs("Will")) { "the next Back closes it, focus back on the button; focused: ${focusedNodes()}" }
     }
 
     /** Easy mode: who it's watched with is said beside the buttons, never a button. */
     @Test fun playerWithEasy() = withPlayer("tv-player-with-easy", easy = true) {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the chip's words show in easy mode, without Change" }
         repeat(6) { press("right") }
-        check(!focusedHasText("Group · Will") && !focusedIs("Will  ▾")) { "but it never takes focus" }
+        check(!focusedHasText("Group · Will") && !focusedIs("Will")) { "but it never takes focus" }
     }
 
     /** The group's notes pop up over the video as playback reaches them: the first two, a few seconds in, not the later one. */
@@ -3216,7 +3213,7 @@ class TvScreenshotTest {
     }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Not watched · Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "Group: the people mark" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Mark watched")).fetchSemanticsNodes().isEmpty()) { "and not the check" }
-        check(shows("Will  ▾")) { "the pill says the page is the group's" }
+        check(shows("Will")) { "the pill says the page is the group's" }
     }) { c ->
         var viewing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>("g1") }
         dev.nitrate.tv.ui.partners.ProvideGroupMarks(c, viewing, onSwitch = { viewing = it }) {
@@ -3291,6 +3288,52 @@ class TvScreenshotTest {
         check(dev.nitrate.android.playback.ChatChoices.chosen("s1e2") is dev.nitrate.core.companion.ChatPick.Replay)
         dev.nitrate.android.playback.ChatChoices.arm("s1e2")
         check(dev.nitrate.android.playback.ChatChoices.take("s1e2") is dev.nitrate.core.companion.ChatPick.Replay)
+    }
+
+    /**
+     * Individual chat (`solothreads`): the Chat choice lists the user's own Individual chats under the
+     * check ("Now: …" first, an older one "Shared with Will") and Will's chat shared with them to
+     * replay; ▶ from one of the user's own reaches its choices, and Share… lists their groups and
+     * people as switches ("Shared already" where it is), answering "Shared".
+     */
+    @Test fun detailsIndividualChats() {
+        lateinit var fake: dev.nitrate.testing.FakeServer
+        shoot("tv-details-individual-chats", setup = { c ->
+            fake = c.server as dev.nitrate.testing.FakeServer
+            fake.companionFeatures += listOf("notes", "threads", "solothreads")
+            c.refreshCompanionForTests()
+        }, act = {
+            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            choose("Chat: On")
+            chooseExact("Chat")
+            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Your Individual chats", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Now: Started", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the current one" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared with Will", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "an older one, shared" }
+            compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-individual-chat-list.png")
+            // Further down the list: Will's, shared with the user.
+            compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()))
+                .performScrollToNode(androidx.compose.ui.test.hasText("Replay Will's chat · ", substring = true))
+            compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Replay Will's chat · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Will's, shared with the user" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will shared a chat", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "said once, quietly" }
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat choices"))[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            check(focusedHasText("Share…")) { "the choices open on Share…; focused: ${focusedNodes()}" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop sharing")).fetchSemanticsNodes().isNotEmpty()) { "shared: Stop sharing" }
+            press("ok")
+            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared already")).fetchSemanticsNodes().isNotEmpty()) { "Will's group has it already" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Tommy")).fetchSemanticsNodes().isNotEmpty()) { "people the user can see" }
+            compose.onAllNodes(androidx.compose.ui.test.isDialog()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-details-individual-chat-share.png")
+            chooseExact("Tommy")
+            chooseExact("Share")
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared")).fetchSemanticsNodes().isNotEmpty()) { "the answer reads Shared" }
+        }) { c ->
+            dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, chat = c.detailsChat(null))
+        }
+        check(fake.soloShares["solo-old"].orEmpty().any { it.userId == "user-5" }) { "shared with Tommy: ${fake.soloShares}" }
+        dev.nitrate.android.playback.ChatChoices.choose("s1e2", dev.nitrate.core.companion.ChatPick.On)
     }
 
     @Test fun album() = shoot("tv-album") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "al1", null, onPlay = { _, _ -> }, onOpen = {}) }

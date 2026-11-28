@@ -84,7 +84,7 @@ fun rememberGroupChat(actions: AppActions, itemId: String?, enabled: Boolean, po
 /** Whether there's anyone to chat with in this playback: a watch group on the title, or a live group. */
 @Composable
 fun groupChatAvailable(chat: TimelineChat?, liveGroup: Boolean): Boolean =
-    chat != null && (chat.groups.collectAsState().value.isNotEmpty() || liveGroup)
+    chat != null && (chat.groups.collectAsState().value.isNotEmpty() || liveGroup || chat.soloAvailable.collectAsState().value)
 
 /** Turns group chat on or off for this playback only (the setting stays as it is: Settings, Group chat). */
 @Suppress("UNUSED_PARAMETER")

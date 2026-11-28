@@ -61,6 +61,7 @@ public class GroupNotes
     private readonly Dictionary<Guid, (BroughtFlag Flag, DateTimeOffset At)> _brought = new();
     private readonly Dictionary<(Guid Session, Guid Item), (Guid ChatId, Guid By, DateTimeOffset At)> _along = new();
     private readonly ThreadBook _threads;
+    private readonly SoloThreads? _solo;
 
     /// <summary>Initializes a new instance of the <see cref="GroupNotes"/> class.</summary>
     /// <param name="book">Where notes are kept.</param>
@@ -71,9 +72,11 @@ public class GroupNotes
     /// <param name="keepLive">Whether watch-together chat is kept (the dashboard's "Keep watch-together chat").</param>
     /// <param name="time">The clock.</param>
     /// <param name="threads">The groups' threads (made over the same database when not given).</param>
-    public GroupNotes(TimelineNoteBook book, ChatHub hub, ILiveSessions live, Func<Guid, Guid, IReadOnlyList<GroupMembers>> groupsHolding, Func<Guid, bool> isPrivate, Func<bool> keepLive, TimeProvider time, ThreadBook? threads = null)
+    /// <param name="solo">Individual threads (feature <c>solothreads</c>), if the server has them.</param>
+    public GroupNotes(TimelineNoteBook book, ChatHub hub, ILiveSessions live, Func<Guid, Guid, IReadOnlyList<GroupMembers>> groupsHolding, Func<Guid, bool> isPrivate, Func<bool> keepLive, TimeProvider time, ThreadBook? threads = null, SoloThreads? solo = null)
     {
         _threads = threads ?? new ThreadBook(book.Db, book, time);
+        _solo = solo;
         _book = book;
         _hub = hub;
         _live = live;
@@ -190,11 +193,36 @@ public class GroupNotes
     public ChatsPage Chats(Guid caller, Guid itemId) =>
         new(_groupsHolding(caller, itemId).Select(g => new NoteGroupView(g.Id, g.Title)).ToList(), Array.Empty<object>());
 
-    /// <summary>A part's conversations for the caller: their groups' threads and the current threads' messages they may read.</summary>
-    public ThreadsPage Threads(Guid caller, Guid itemId) => _threads.Page(caller, itemId, _groupsHolding(caller, itemId));
+    /// <summary>
+    /// A part's conversations for the caller: their groups' threads and the current threads' messages
+    /// they may read; with Individual threads, also theirs and those shared with them on the part's
+    /// title, and their current Individual thread's messages.
+    /// </summary>
+    public ThreadsPage Threads(Guid caller, Guid itemId)
+    {
+        var page = _threads.Page(caller, itemId, _groupsHolding(caller, itemId));
+        if (_solo is null)
+        {
+            return page;
+        }
 
-    /// <summary>One of the caller's groups' threads on a part (to replay an older one): its messages they may read; null when it isn't theirs.</summary>
-    public IReadOnlyList<NoteView>? ThreadNotes(Guid caller, Guid itemId, Guid threadId) => _threads.Read(caller, itemId, threadId, _groupsHolding(caller, itemId));
+        var notes = _book.All(itemId);
+        return page with
+        {
+            Notes = page.Notes.Concat(_solo.CurrentNotes(caller, itemId, notes)).OrderBy(n => n.PositionMs).ThenBy(n => n.At).ToList(),
+            Individual = _solo.Views(caller, itemId, notes),
+        };
+    }
+
+    /// <summary>
+    /// One of the caller's groups' threads on a part, or an Individual thread they may read now (to
+    /// replay an older one): its messages they may read; null when it isn't theirs.
+    /// </summary>
+    public IReadOnlyList<NoteView>? ThreadNotes(Guid caller, Guid itemId, Guid threadId) =>
+        _threads.Read(caller, itemId, threadId, _groupsHolding(caller, itemId)) ?? _solo?.Read(caller, itemId, threadId);
+
+    /// <summary>Individual threads (null when the server has none).</summary>
+    public SoloThreads? Solo => _solo;
 
     /// <summary>
     /// Starts a new thread for a group on the title holding <paramref name="itemId"/>: only the
@@ -212,11 +240,11 @@ public class GroupNotes
         return _threads.StartNew(group.Id, group.TitleId, caller);
     }
 
-    /// <summary>Makes one of the caller's groups' threads a favourite of theirs, or not (kept from the time rules, <see cref="ChatKeeping"/>).</summary>
-    /// <exception cref="NoteForbiddenException">Not one of their groups' threads.</exception>
+    /// <summary>Makes one of the caller's groups' threads (or an Individual thread they may read) a favourite of theirs, or not (kept from the time rules, <see cref="ChatKeeping"/>).</summary>
+    /// <exception cref="NoteForbiddenException">Not one of their groups' threads, nor an Individual thread they may read.</exception>
     public void FavouriteThread(Guid caller, Guid itemId, Guid threadId, bool favourite)
     {
-        if (!_threads.SetFavourite(caller, threadId, favourite, _groupsHolding(caller, itemId)))
+        if (!_threads.SetFavourite(caller, threadId, favourite, _groupsHolding(caller, itemId)) && _solo?.SetFavourite(caller, threadId, favourite) != true)
         {
             throw new NoteForbiddenException();
         }

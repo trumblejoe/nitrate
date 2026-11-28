@@ -29,7 +29,15 @@ public record ProblemPost(Guid ItemId, string DeviceId, string DeviceName, strin
 /// <param name="Chats">Older apps (chat histories): ignored, every message goes into its group's current thread.</param>
 /// <param name="ChatId">Older apps: ignored.</param>
 /// <param name="BuildsOn">Older apps: ignored.</param>
-public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null);
+/// <param name="Solo">Watching Individual: into the caller's current Individual thread on the title (made if none), for them alone (feature <c>solothreads</c>); groups and session ignored.</param>
+public record NotePost(Guid ItemId, long PositionMs, string? Text, Nitrate.Companion.Chat.ChatKind Kind = Nitrate.Companion.Chat.ChatKind.Text, Guid? SessionId = null, IReadOnlyList<Guid>? GroupIds = null, bool Chats = false, Guid? ChatId = null, Guid? BuildsOn = null, bool Solo = false);
+
+/// <summary>Who to share an Individual thread with, or stop sharing it with.</summary>
+/// <param name="GroupIds">The caller's watch groups on its title.</param>
+/// <param name="UserIds">People picked (from <c>ShareChoices</c>, or the caller's groups).</param>
+/// <param name="UserNames">Typed user names (sharing always answers the same, whether they exist or not).</param>
+/// <param name="All">Stopping: with everyone.</param>
+public record SharePost(IReadOnlyList<Guid>? GroupIds = null, IReadOnlyList<Guid>? UserIds = null, IReadOnlyList<string>? UserNames = null, bool All = false);
 
 /// <summary>An older thread to replay for everyone in a live session (null: stop).</summary>
 /// <param name="ItemId">The title it plays on.</param>
@@ -249,9 +257,15 @@ public class InsightsController : ControllerBase
             return Forbid();
         }
 
-        // Only members of a watch group on this title, or someone in the live session, can write here.
+        // Only members of a watch group on this title, or someone in the live session, can write here;
+        // anyone into their own Individual thread.
         try
         {
+            if (post.Solo)
+            {
+                return _groupNotes.Solo is { } solo ? solo.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text) : Forbid();
+            }
+
             return _groupNotes.Pin(user.Id, user.Username, post.ItemId, post.PositionMs, post.Kind, post.Text, post.SessionId, post.GroupIds);
         }
         catch (NoteForbiddenException)
@@ -354,7 +368,7 @@ public class InsightsController : ControllerBase
     public ActionResult<ThreadsPage> Threads([FromQuery] Guid itemId) =>
         !ChatEnabled || Me() is not { } user ? Forbid() : _groupNotes.Threads(user.Id, itemId);
 
-    /// <summary>One of the caller's groups' threads on a part, to replay an older one: its messages they may read (404 when it isn't theirs).</summary>
+    /// <summary>One of the caller's groups' threads on a part, or an Individual thread they may read now, to replay an older one: its messages they may read (404 when it isn't theirs).</summary>
     [HttpGet("Threads/{threadId}/Notes")]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -389,7 +403,80 @@ public class InsightsController : ControllerBase
         }
     }
 
-    /// <summary>Makes one of the caller's groups' threads a favourite of theirs, or not: a favourite is never deleted by the time rules.</summary>
+    /// <summary>Starts a new Individual thread for the caller on the title holding the item (an episode's show): what they write alone from now goes into it.</summary>
+    [HttpPost("Threads/Solo/{itemId}")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<ThreadView> StartSoloThread([FromRoute] Guid itemId)
+    {
+        if (!ChatEnabled || Me() is not { } user || _groupNotes.Solo is not { } solo || _library.GetItemById(itemId) is null)
+        {
+            return Forbid();
+        }
+
+        return solo.Start(user.Id, itemId);
+    }
+
+    /// <summary>Who the caller can share their Individual thread with: their groups on its title and the people they can see (never private accounts); 404 when it isn't theirs.</summary>
+    [HttpGet("Threads/{threadId}/ShareChoices")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<ShareChoices> ThreadShareChoices([FromRoute] Guid threadId)
+    {
+        if (!ChatEnabled || Me() is not { } user || _groupNotes.Solo is not { } solo)
+        {
+            return Forbid();
+        }
+
+        return solo.Choices(user.Id, threadId) is { } choices ? choices : NotFound();
+    }
+
+    /// <summary>
+    /// Shares the caller's own Individual thread with groups, people and typed names (always the same
+    /// answer for a typed name, whether it names an account or not); 404 when it isn't theirs.
+    /// </summary>
+    [HttpPut("Threads/{threadId}/Share")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<ThreadSharing> ShareThread([FromRoute] Guid threadId, [FromBody] SharePost post)
+    {
+        if (!ChatEnabled || Me() is not { } user || _groupNotes.Solo is not { } solo)
+        {
+            return Forbid();
+        }
+
+        return solo.Share(user.Id, threadId, post.GroupIds, post.UserIds, post.UserNames) is { } sharing ? sharing : NotFound();
+    }
+
+    /// <summary>Stops sharing the caller's own Individual thread with those given, or everyone (no body, or <c>All</c>); readers lose it at once. 404 when it isn't theirs.</summary>
+    [HttpDelete("Threads/{threadId}/Share")]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<ThreadSharing> UnshareThread([FromRoute] Guid threadId, [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] SharePost? post)
+    {
+        if (!ChatEnabled || Me() is not { } user || _groupNotes.Solo is not { } solo)
+        {
+            return Forbid();
+        }
+
+        return solo.Unshare(user.Id, threadId, post?.GroupIds, post?.UserIds, post?.UserNames, post is null || post.All) is { } sharing ? sharing : NotFound();
+    }
+
+    /// <summary>Deletes the caller's own Individual thread with its messages: gone for everyone it was shared with. 404 when it isn't theirs.</summary>
+    [HttpDelete("Threads/{threadId}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult DeleteThread([FromRoute] Guid threadId)
+    {
+        if (!ChatEnabled || Me() is not { } user || _groupNotes.Solo is not { } solo)
+        {
+            return Forbid();
+        }
+
+        return solo.Delete(user.Id, threadId) ? NoContent() : NotFound();
+    }
+
+    /// <summary>Makes one of the caller's groups' threads (or an Individual thread they may read) a favourite of theirs, or not: a favourite is never deleted by the time rules.</summary>
     [HttpPut("Threads/{threadId}/Favourite")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]

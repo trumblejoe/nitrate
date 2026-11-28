@@ -96,7 +96,7 @@ internal fun PlayerChatStrip(
     }
     ChatStrip(
         chat = chat,
-        who = chip?.group?.let(WithChip::nameOf) ?: chatTitle,
+        who = WithChip.chatWho(chip, chatTitle),
         positionMs = positionMs,
         picks = picks,
         onTurn = onTurn,
@@ -136,6 +136,7 @@ fun ChatStrip(
     val unread by chat.unread.collectAsState()
     val replaying by chat.replaying.collectAsState()
     val threads by chat.threads.collectAsState()
+    val solo by chat.solo.collectAsState()
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
     var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
@@ -179,7 +180,7 @@ fun ChatStrip(
                 // Which conversation this is (chosen before playing), and Turn off for this playback.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, offsetAt)
+                        if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt)
                         else "Chat is off: nothing pops up, and nothing is sent.",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -205,6 +205,8 @@ class TimelineChat(
     private val onShared: () -> Unit = {},
     /** Whether the server keeps each group's conversation per title (`threads`). */
     private val threadsOn: () -> Boolean = { false },
+    /** Whether the server keeps Individual threads (`solothreads`): watching Individual, the chat writes into the viewer's own. */
+    private val soloOn: () -> Boolean = { false },
     private val nowMs: () -> Long,
 ) {
     private val clock = NoteClock(selfId)
@@ -255,6 +257,14 @@ class TimelineChat(
     /** The server keeps each group's conversation per title (`threads`). */
     val hasThreads: StateFlow<Boolean> = _hasThreads
 
+    private val _solo = MutableStateFlow<List<ChatThread>>(emptyList())
+    /** The viewer's own Individual threads on the title (the current one first) and those shared with them. */
+    val solo: StateFlow<List<ChatThread>> = _solo
+
+    private val _soloAvailable = MutableStateFlow(false)
+    /** Individual chat is kept on this title (`solothreads`): the Chat button is there even without a group, writing into the viewer's own thread. */
+    val soloAvailable: StateFlow<Boolean> = _soloAvailable
+
     private val _replaying = MutableStateFlow<String?>(null)
     /** The older thread replayed too (null: none). In a Group Watch Session, the one picked for everyone. */
     val replaying: StateFlow<String?> = _replaying
@@ -275,8 +285,11 @@ class TimelineChat(
         _popups.tryEmit(n)
     }
 
-    /** Whether there's anyone to chat with here: a watch group on the title, or a live group. */
-    val available: Boolean get() = _groups.value.isNotEmpty() || live?.groupId?.value != null
+    /** Whether there's a chat here: a watch group on the title, a live group, or Individual chat. */
+    val available: Boolean get() = _groups.value.isNotEmpty() || live?.groupId?.value != null || _soloAvailable.value
+
+    /** This playback is Individual ([focus] empty) outside a live session: the chat is the viewer's own thread. */
+    val individual: Boolean get() = focus?.isEmpty() == true && sessionId == null
 
     private var onFor: (List<String>) -> Boolean = { true }
     private var turned = false
@@ -307,9 +320,14 @@ class TimelineChat(
     }
 
     private fun inFocus(n: TimelineNote): Boolean {
-        val f = focus ?: return true
+        val f = focus ?: return n.chatId == null || n.chatId !in soloIds()
+        // Individual: only the viewer's own Individual thread; a group's viewing never shows it.
+        if (f.isEmpty() && sessionId == null && _soloAvailable.value) return n.chatId != null && n.chatId in soloIds()
+        if (n.chatId != null && n.chatId in soloIds()) return false
         return n.groupIds.isEmpty() || n.userId == selfId() || n.groupIds.any { it in f }
     }
+
+    private fun soloIds(): Set<String> = _solo.value.mapTo(HashSet()) { it.id }
 
     /**
      * A playback of [itemId] starts at [startMs]: one request for its notes. Group chat starts as
@@ -335,6 +353,8 @@ class TimelineChat(
         along = emptyList()
         here = emptyList()
         _replaying.value = null
+        _solo.value = emptyList()
+        _soloAvailable.value = false
         allThreads = emptyList()
         _threads.value = emptyList()
         clock.setNotes(emptyList())
@@ -425,6 +445,12 @@ class TimelineChat(
                 showNotes()
             }
         }.map { }
+    }
+
+    /** The viewer starts a new Individual thread on this title (a rewatch alone); the part's threads are read again. */
+    suspend fun startSoloThread(): Result<Unit> {
+        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
+        return runCatching { server.startSoloThread(id) }.onSuccess { load() }
     }
 
     /** The group's creator starts a new thread for [groupId] on this title (a rewatch); the part's threads are read again. */
@@ -518,6 +544,8 @@ class TimelineChat(
         _hasThreads.value = true
         _groups.value = page.groups
         allThreads = page.threads
+        _solo.value = page.solo
+        _soloAvailable.value = page.soloOn && soloOn()
         // What was written here meanwhile stays until the page has it too.
         here = page.notes + here.filter { mine -> page.notes.none { it.id == mine.id } && !mine.live }
         if (page.groups.isNotEmpty() && !sharedTold) {
@@ -617,9 +645,21 @@ class TimelineChat(
         return Result.success(note)
     }
 
-    /** Written into the group's current thread (the server picks it): for the groups this counts for, or in the live session. */
+    /** Written into the group's current thread (the server picks it): for the groups this counts for, or in the live session; Individual, into the viewer's own thread. */
     private suspend fun sendToChat(id: String, text: String, kind: ChatKind, positionMs: Long, session: String?): Result<TimelineNote> {
         val to = focus
+        if (session == null && _soloAvailable.value && (to?.isEmpty() == true || _groups.value.isEmpty())) {
+            return runCatching { server.pinSoloNote(id, positionMs, kind, text) }.onSuccess { note ->
+                // The first message makes the thread when there was none: its id is the note's.
+                val chat = note.chatId
+                if (chat != null && _solo.value.none { it.id == chat }) {
+                    _solo.value = listOf(ChatThread(chat, nowMs(), current = true, owner = selfId())) + _solo.value.map { if (it.sharedBy == null) it.copy(current = false) else it }
+                }
+                here = here + note
+                clock.own(note)
+                showNotes()
+            }
+        }
         if (session == null && (_groups.value.isEmpty() || to != null && _groups.value.none { it.id in to })) {
             return Result.failure(
                 ChatRejected(

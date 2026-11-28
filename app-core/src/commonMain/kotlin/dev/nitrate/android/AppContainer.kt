@@ -377,6 +377,7 @@ class AppContainer(
             server, scope, { server.userId }, chat.takeIf { live },
             liveNotes = { companionState.value?.features?.contains("livenotes") != false },
             threadsOn = { companionState.value?.features?.contains("threads") == true },
+            soloOn = { companionState.value?.features?.contains("solothreads") == true },
             onShared = { networkScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Watch partners")) { refreshPartners() } },
         ) { nowMs() }
 
@@ -733,17 +734,28 @@ class AppContainer(
      */
     fun detailsChat(groupId: String?): dev.nitrate.android.playback.DetailsChat = dev.nitrate.android.playback.DetailsChat(
         choosable = { item ->
-            companionState.value?.features?.contains("notes") == true &&
-                partners.value?.on(item.seriesId ?: item.id)?.isNotEmpty() == true
+            val features = companionState.value?.features
+            features?.contains("notes") == true &&
+                (features.contains("solothreads") || partners.value?.on(item.seriesId ?: item.id)?.isNotEmpty() == true)
         },
         threads = { item ->
-            if (companionState.value?.features?.contains("threads") != true) emptyList()
-            else runCatching { server.titleThreads(item.id) }.getOrNull()?.threads.orEmpty()
-                .filter { groupId == null || it.groupId == groupId }
+            if (companionState.value?.features?.contains("threads") != true) dev.nitrate.core.companion.ChatLists()
+            else runCatching { server.titleThreads(item.id) }.getOrNull().let { page ->
+                dev.nitrate.core.companion.ChatLists(
+                    page?.threads.orEmpty().filter { groupId == null || it.groupId == groupId },
+                    page?.solo.orEmpty(),
+                    page?.soloOn == true && companionState.value?.features?.contains("solothreads") == true,
+                )
+            }
         },
         chatOn = { prefs -> prefs.groupChatOn() },
         favourite = { item, threadId, on -> server.favouriteThread(item.id, threadId, on) },
         startThread = { item, groupId -> server.startThread(item.id, groupId) },
+        startSolo = { item -> server.startSoloThread(item.id) },
+        shareChoices = { id -> server.shareChoices(id) },
+        share = { id, groups, people, names -> server.shareThread(id, groups, people, names) },
+        unshare = { id, groups, people -> server.unshareThread(id, groups, people) },
+        delete = { id -> server.deleteThread(id) },
     )
 
     fun detailsOrigin(groupId: String?, item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.partners.PlayOrigin? =

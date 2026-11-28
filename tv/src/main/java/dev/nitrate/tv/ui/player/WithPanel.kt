@@ -67,32 +67,3 @@ internal fun rememberWatchCompany(
     return company
 }
 
-/**
- * More than one group would count this playback and none was chosen: which one, plainly, for about
- * five seconds as it starts ("Counting for: Will"). It never takes focus: the group button in the
- * controls opens the panel that changes it.
- */
-@Composable
-internal fun CountingBanner(chip: WithChip?, modifier: Modifier = Modifier) {
-    val title = chip?.context?.titleId
-    var shownFor by remember { mutableStateOf<String?>(null) }
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(title, chip?.ambiguous) {
-        if (chip == null || !chip.ambiguous || title == null || shownFor == title) return@LaunchedEffect
-        shownFor = title
-        visible = true
-        delay(COUNTING_MS)
-        visible = false
-    }
-    if (visible && chip != null) {
-        Text(
-            chip.counting,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-            modifier = modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)).padding(horizontal = 24.dp, vertical = 12.dp),
-        )
-    }
-}
-
-internal const val COUNTING_MS = 5_000L

@@ -40,27 +40,27 @@ data class WithChip(
     }
 
     /**
-     * The group panel's top line: "In a Group Watch Session with Tommy, Suzy", "In the room with
-     * Tommy", "Counting for you and Tommy · Change" (it counts for the group while you watch on your
-     * own; "Counting for you, Tommy & Suzy · Change"), "No group · Change".
+     * The group panel's top line, what this play is for (chosen before it started, locked while it
+     * plays): "In a Group Watch Session with Tommy, Suzy", "In the room with Tommy", "Group · Tommy &
+     * Suzy", "Individual".
      */
     val label: String get() = when {
         inSession -> if (session.isEmpty()) "In a Group Watch Session · waiting for others" else "In a Group Watch Session with " + session.joinToString(", ")
         roomNames.isNotEmpty() -> "In the room with " + and(roomNames)
-        context.justMe -> Viewing.INDIVIDUAL + " · Change"
-        else -> Viewing.GROUP + " · " + and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct()) + " · Change"
+        context.justMe -> Viewing.INDIVIDUAL
+        else -> Viewing.GROUP + " · " + and(context.groups.flatMap { g -> g.others.map { it.name } }.distinct())
     }
 
     /**
-     * The player's group button, the viewing pill (it opens the group panel): the group's name
-     * ("Tommy & Suzy ▾", drawn with the people mark), "Individual ▾" (with the check), "Tommy · in
-     * the room ▾", or "Group Watch Session · Tommy, Suzy ▾".
+     * The player's group button, the viewing label (it opens the group panel): the group's name
+     * ("Tommy & Suzy", drawn with the people mark), "Individual" (with the check), "Tommy · in the
+     * room", or "Group Watch Session · Tommy, Suzy".
      */
     val button: String get() = when {
         inSession -> if (session.isEmpty()) "Group Watch Session" else "Group Watch Session · " + and(session)
         roomNames.isNotEmpty() -> and(roomNames) + " · in the room"
         else -> group?.let { nameOf(it) } ?: Viewing.INDIVIDUAL
-    } + "  ▾"
+    }
 
     /** Whether the pill is Group (the people mark) rather than Individual (the check). */
     val isGroup: Boolean get() = inSession || roomNames.isNotEmpty() || group != null
@@ -72,18 +72,6 @@ data class WithChip(
         else -> group?.others?.map { it.name }.orEmpty()
     }.take(3).map { it.trim().take(1).uppercase() }.filter { it.isNotEmpty() }
 
-    /** [label] without "· Change", where nothing can be changed (easy mode's note). */
-    val plain: String get() = label.removeSuffix(" · Change")
-
-    /**
-     * More than one group would do and none was chosen: the chip says which it counts for at the
-     * start ("Counting for: Tommy"), so the user can switch.
-     */
-    val ambiguous: Boolean get() = !inSession && groups.size > 1 && context.reason in AUTO
-
-    /** "Counting for you and Tommy" (or "Counting for just you"). */
-    val counting: String get() = group?.let { Viewing.group(it) } ?: Viewing.INDIVIDUAL
-
     /** Who's here, for the panel: "You, Tommy and Suzy, in a Group Watch Session", "You and Tommy, in the room", "Watching on your own". */
     val who: String get() = when {
         inSession && session.isNotEmpty() -> "You and " + WatchPartners.names(session) + ", in a Group Watch Session"
@@ -93,8 +81,13 @@ data class WithChip(
     }
 
     companion object {
-        /** Reasons a playback counts for a group nobody chose: none now (only a group's card, a choice or a live session count). */
-        private val AUTO = emptySet<PlayContext.Reason>()
+        /**
+         * Whose chat the player's chat line names: the play's group ("Will"), a live session's
+         * ([chatTitle]), else "Individual" (the viewer's own thread; never a group's name when the
+         * play is Individual).
+         */
+        fun chatWho(chip: WithChip?, chatTitle: String?): String =
+            chip?.group?.let { nameOf(it) } ?: chatTitle?.takeIf { chip == null || chip.isGroup } ?: Viewing.INDIVIDUAL
 
         /** A group's line in "Counts for": "Tommy & Suzy". */
         fun nameOf(g: WatchGroup): String = and(g.others.map { it.name }).ifEmpty { g.seriesName }
@@ -201,9 +194,9 @@ data class PlaySample(val itemId: String, val positionMs: Long, val durationMs: 
 }
 
 /**
- * Who one playback is watched with, for the player's group button ("Counting for you and Tommy · Change"):
- * where it started ([start]'s origin: a group's card, "for myself", elsewhere), the user's change
- * ("Change": a group or no group), who's in the room, all from data the app has already loaded
+ * Who one playback is watched with, for the player's group button ("Group · Tommy"):
+ * where it started ([start]'s origin: a group's card, the page's Group/Individual pill, elsewhere;
+ * locked while it plays: [countFor] is only for the guard's answer before playing), who's in the room, all from data the app has already loaded
  * (the groups, where the user stands, this device's Group Watch Session); nothing is polled. [start] as
  * each item starts (the same title rolling on keeps where it started and the choices; another
  * title starts afresh), [left] as it ends or the player leaves: a part played to the end (90 %)

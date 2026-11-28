@@ -11,12 +11,12 @@ sealed interface ChatPick {
     data class Replay(val threadId: String) : ChatPick
 
     companion object {
-        /** "Off", "On", "Replay 2026/10/02" (an older thread no longer listed: "Replay an earlier thread"). */
-        fun label(pick: ChatPick, groups: List<ThreadGroup>, offsetAt: (Long) -> Int): String = when (pick) {
+        /** "Off", "On", "Replay 2026/10/02", "Replay Will's chat · 2026/11/28" (an older thread no longer listed: "Replay an earlier thread"). */
+        fun label(pick: ChatPick, groups: List<ThreadGroup>, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): String = when (pick) {
             Off -> "Off"
             On -> "On"
-            is Replay -> groups.flatMap { it.threads }.firstOrNull { it.id == pick.threadId }
-                ?.let { "Replay " + Threads.date(it.startedMs, offsetAt(it.startedMs)) } ?: "Replay an earlier thread"
+            is Replay -> (groups.flatMap { it.threads } + solo).firstOrNull { it.id == pick.threadId }
+                ?.let { "Replay " + if (it.sharedBy != null) Threads.sharedName(it, offsetAt) else Threads.date(it.startedMs, offsetAt(it.startedMs)) } ?: "Replay an earlier thread"
         }
 
         /** What a details page starts on: the user's own setting (Settings, Group chat). */

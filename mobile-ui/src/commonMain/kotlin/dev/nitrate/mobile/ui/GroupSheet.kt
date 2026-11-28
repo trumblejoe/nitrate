@@ -60,7 +60,6 @@ import dev.nitrate.core.companion.TimelineChat
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.partners.WatchCompany
-import dev.nitrate.core.partners.WatchingWith
 import dev.nitrate.core.partners.WithChip
 import dev.nitrate.mobile.platform.timeZoneOffsetMsAt
 import kotlinx.coroutines.launch
@@ -81,7 +80,6 @@ fun PlayerGroupSheet(
     GroupSheet(
         chip = chip,
         problem = problem,
-        onCountFor = { company?.countFor(it) },
         // A Group Watch Session of the group it counts for, from where this player is now.
         onStartSession = if (container.sessionsAvailable() && chip.group != null) ({
             scope.launch { problem = item?.let { container.startWatchingNow(it, chip.group, positionMs()) } }
@@ -93,12 +91,12 @@ fun PlayerGroupSheet(
     )
 }
 
-private enum class GroupPage { MAIN, COUNT, ROOM }
+private enum class GroupPage { MAIN, ROOM }
 
 /**
- * The group panel as a sheet (the player's group button opens it): the top line says who it counts
- * for ("Counting for you, Tommy & Suzy · Change", which opens the Change choices and "We're in the same
- * room") or "In a Group Watch Session with Tommy"; then "Start a Group Watch Session" (in one: leave
+ * The group panel as a sheet (the player's group button opens it): the top line says what this play
+ * is for ("Group · Tommy & Suzy", "Individual": chosen before playing, locked while it plays) or "In a
+ * Group Watch Session with Tommy"; "We're in the same room" (Group); then "Start a Group Watch Session" (in one: leave
  * it, or end it for everyone when the user started it). The chat is the Chat button's ([ChatPanelSheet]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,7 +104,6 @@ private enum class GroupPage { MAIN, COUNT, ROOM }
 fun GroupSheet(
     chip: WithChip,
     problem: String? = null,
-    onCountFor: (WatchingWith) -> Unit = {},
     /** Starts a Group Watch Session (null: the server has none, or no group to start it for). */
     onStartSession: (() -> Unit)? = {},
     onLeaveSession: () -> Unit = {},
@@ -116,7 +113,7 @@ fun GroupSheet(
     initialPage: String? = null,
 ) {
     var page by remember { mutableStateOf(initialPage?.let { GroupPage.valueOf(it) } ?: GroupPage.MAIN) }
-    val back = { page = if (page == GroupPage.ROOM) GroupPage.COUNT else GroupPage.MAIN }
+    val back = { page = GroupPage.MAIN }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         // A page's system Back goes back one step; on the first page it closes the sheet.
         dev.nitrate.mobile.platform.PlatformBackHandler(enabled = page != GroupPage.MAIN) { back() }
@@ -126,20 +123,6 @@ fun GroupSheet(
         ) {
             when (page) {
                 GroupPage.MAIN -> GroupMain(chip, problem, onStartSession, onLeaveSession, onEndSession) { page = it }
-                GroupPage.COUNT -> {
-                    Text("Viewing", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("Where what you play to the end counts: Group, or Individual.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val chosen = chip.group?.id
-                    chip.groups.forEach { g -> Choice(dev.nitrate.core.partners.Viewing.group(g), selected = chosen == g.id) { onCountFor(WatchingWith.Group(g.id)); back() } }
-                    Choice(dev.nitrate.core.partners.Viewing.INDIVIDUAL, selected = chosen == null) { onCountFor(WatchingWith.JustMe); back() }
-                    if (chip.group != null) {
-                        Action(
-                            "We're in the same room",
-                            if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
-                        ) { page = GroupPage.ROOM }
-                    }
-                    TextButton(onClick = back) { Text("Back") }
-                }
                 GroupPage.ROOM -> chip.group?.let { g -> RoomPicker(chip, g, onDone = { ids -> onSameRoom(g.id, ids); page = GroupPage.MAIN }, onBack = back) }
             }
         }
@@ -155,12 +138,9 @@ private fun GroupMain(
     onEndSession: () -> Unit,
     go: (GroupPage) -> Unit,
 ) {
-    if (!chip.inSession) {
-        Action(chip.label, chip.who, bold = true) { go(GroupPage.COUNT) }
-    } else {
-        Text(chip.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    // What this play is for: chosen before it started (the page's pill, the card), so only said here.
+    Text(chip.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
         Heading("Group Watch Session")
         Action("Leave the Group Watch Session", "Carry on by yourself from here", onClick = onLeaveSession)
@@ -172,6 +152,11 @@ private fun GroupMain(
             onClick = onStartSession,
         )
     }
+    // Who's here with you (Group only): it counts in the group for them too.
+    if (!chip.inSession && chip.group != null) Action(
+        "We're in the same room",
+        if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+    ) { go(GroupPage.ROOM) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
@@ -193,7 +178,7 @@ fun PlayerChatSheet(
     }
     ChatPanelSheet(
         chat = chat,
-        who = chip?.group?.let(WithChip::nameOf) ?: chatTitle,
+        who = WithChip.chatWho(chip, chatTitle),
         positionMs = positionMs,
         picks = picks,
         onTurn = { on -> turnGroupChat(actions, chat, on, positionMs()) },
@@ -249,6 +234,7 @@ private fun Conversation(
     val missed by chat.missed.collectAsState()
     val replaying by chat.replaying.collectAsState()
     val threads by chat.threads.collectAsState()
+    val solo by chat.solo.collectAsState()
     val scope = rememberCoroutineScope()
     var draft by remember { mutableStateOf("") }
     var sendProblem by remember { mutableStateOf<String?>(null) }
@@ -268,7 +254,7 @@ private fun Conversation(
     // Which conversation this is (chosen before playing), and Turn off for this playback.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, offsetAt) else "Chat is off",
+            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt) else "Chat is off",
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
         )
         if (on) TextButton(onClick = { onTurn(false) }) { Text("Turn off") }

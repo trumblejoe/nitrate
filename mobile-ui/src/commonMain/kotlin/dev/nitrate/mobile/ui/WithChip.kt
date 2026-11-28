@@ -110,7 +110,7 @@ fun chatFocus(chip: WithChip?): List<String>? = when {
  */
 @Composable
 fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val label = (if (easy) chip?.plain else chip?.button) ?: return
+    val label = (if (easy) chip?.label else chip?.button) ?: return
     val shape = RoundedCornerShape(50)
     val base = modifier.widthIn(max = 260.dp).background(Color.White.copy(alpha = 0.16f), shape)
     Row(
@@ -130,41 +130,6 @@ fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Mo
     }
 }
 
-/**
- * When more than one group could count this playback and none was chosen, which one it counts
- * for, shown plainly for about five seconds as it starts ("Counting for: Tommy"), so it can be
- * switched (tap). Once per title.
- */
-@Composable
-fun CountingBanner(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val title = chip?.context?.titleId
-    var shownFor by remember { mutableStateOf<String?>(null) }
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(title, chip?.ambiguous) {
-        if (chip == null || !chip.ambiguous || title == null || shownFor == title) return@LaunchedEffect
-        shownFor = title
-        visible = true
-        delay(COUNTING_MS)
-        visible = false
-    }
-    AnimatedVisibility(visible && chip != null, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
-        val c = chip ?: return@AnimatedVisibility
-        val words = c.counting + if (easy) "" else " · Change"
-        Text(
-            words,
-            color = Color.Black,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.background(accentColor(), RoundedCornerShape(50))
-                .then(if (easy) Modifier else Modifier.clickable(role = Role.Button) { visible = false; onOpen() })
-                .semantics { contentDescription = words }
-                .padding(horizontal = 18.dp, vertical = 10.dp),
-        )
-    }
-}
-
-/** How long "Counting for: …" stays up as playback starts. */
-const val COUNTING_MS = 5_000L
 
 
 /** A speech bubble: the player's Chat button. */

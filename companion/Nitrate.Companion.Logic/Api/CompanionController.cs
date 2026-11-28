@@ -106,6 +106,10 @@ public class CompanionController : ControllerBase
             // creator starting a new one, older ones replayed (also for everyone in a live session,
             // /Nitrate/Chats/Session), favourites kept from the time rules.
             features.Add("threads");
+            // Individual chat: the caller's own threads per title (POST /Nitrate/Notes with Solo,
+            // POST /Nitrate/Threads/Solo/{itemId}), shared on purpose with groups and people
+            // (PUT/DELETE /Nitrate/Threads/{id}/Share, GET .../ShareChoices), deleted by the owner.
+            features.Add("solothreads");
         }
 
         if (ChatEnabled && (Plugin.Instance?.Configuration.KeepChatHistory ?? true))

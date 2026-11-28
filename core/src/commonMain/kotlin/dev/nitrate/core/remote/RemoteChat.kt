@@ -60,7 +60,7 @@ data class RemoteChatState(
             deviceId = deviceId,
             itemId = itemId,
             on = on,
-            line = Threads.line(replaying.takeIf { on }, threads, who, offsetAt),
+            line = Threads.line(replaying.takeIf { on }, threads, who, offsetAt = offsetAt),
             recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), Notes.text(it), it.kind == ChatKind.REACTION) } else emptyList(),
             emojis = emojis,
             lines = lines,

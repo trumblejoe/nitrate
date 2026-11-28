@@ -2,6 +2,7 @@ package dev.nitrate.mobile
 
 import dev.nitrate.mobile.ui.LowerQualityPrompt
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
@@ -241,8 +242,8 @@ class ScreenshotTest {
     }
 
     /**
-     * The group panel: who it counts for ("Group · Will · Change", "Watching on your
-     * own") and Start a Group Watch Session; no chat (that's the Chat button's).
+     * The group panel: what the play is for ("Group · Will", locked while it plays), "Watching on
+     * your own", "We're in the same room" and Start a Group Watch Session; no chat (that's the Chat button's).
      */
     @Test fun groupPanel() = shoot("phone-group-panel", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions")
@@ -276,20 +277,11 @@ class ScreenshotTest {
         return dev.nitrate.core.partners.WithChip.of(episode, fake.partnerInfo, emptyMap(), session, "Me", with, room = room)!!
     }
 
-    /** The player's group button (avatars and the group's name), and "Counting for" as it starts when more than one group fits. */
+    /** The player's group button (avatars and the group's name). */
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")
     fun withChipShown() = shoot("phone-group-button") { actions ->
-        val chip = withChip(actions)
         Box(Modifier.fillMaxSize().background(Color(0xFF203040))) {
             dev.nitrate.mobile.ui.GroupButton(withChip(actions, with = dev.nitrate.core.partners.WatchingWith.Group("g2")), easy = false, onOpen = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.TopEnd).padding(12.dp))
-            dev.nitrate.mobile.ui.CountingBanner(chip, easy = false, onOpen = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.TopCenter).padding(top = 72.dp))
-        }
-    }
-
-    /** Change, from the panel's top line: each group on the title, No group, and the same room. */
-    @Test fun withSheet() = shoot("phone-group-change") { actions ->
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            dev.nitrate.mobile.ui.GroupSheet(withChip(actions), onDismiss = {}, initialPage = "COUNT")
         }
     }
 
@@ -649,6 +641,54 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Replay", substring = true).onFirst().assertExists()
         dev.nitrate.android.playback.ChatChoices.choose("s1e2", dev.nitrate.core.companion.ChatPick.On)
+    }
+
+    /**
+     * Individual chat (`solothreads`): the Chat choice lists the user's own Individual chats (the
+     * check; ⋮ for Share…, Stop sharing, Delete) and Will's chat shared with them, to replay; Share…
+     * lists their groups and people ("Shared already" where it is) and answers "Shared".
+     */
+    @Test fun detailsIndividualChats() {
+        lateinit var fake: FakeServer
+        shoot("phone-details-individual-chats", setup = { c ->
+            fake = c.server as FakeServer
+            fake.companionFeatures += listOf("notes", "threads", "solothreads")
+            c.refreshCompanionForTests()
+        }) { DetailsScreen(it, "s1e2", null) }
+        compose.onAllNodesWithText("Chat").onFirst().performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onAllNodesWithText("Your Individual chats", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Replay Will's chat", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Shared with Will", substring = true).onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/phone-details-individual-chat-list.png")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat choices"))[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Share…").onFirst().assertExists()
+        compose.onAllNodesWithText("Delete").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.isDialog()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/phone-details-individual-chat-choices.png")
+        // Stop sharing: the one share, gone at once.
+        compose.onAllNodesWithText("Stop sharing").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Stop").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        check(fake.soloShares["solo-old"].orEmpty().isEmpty()) { "no longer shared: ${fake.soloShares}" }
+        dev.nitrate.android.playback.ChatChoices.choose("s1e2", dev.nitrate.core.companion.ChatPick.On)
+    }
+
+    /** Share…'s choices (drawn inline: a dialog with a text field never idles under Robolectric): Will's group shared already, Tommy picked. */
+    @Test fun shareChatForm() = shoot("phone-share-chat") { _ ->
+        Box(Modifier.fillMaxSize().background(Color(0xFF1B1B22)).padding(24.dp)) {
+            dev.nitrate.mobile.ui.ShareChatForm(
+                dev.nitrate.core.companion.ShareChoices(
+                    listOf(dev.nitrate.core.companion.NoteGroup("g1", "Will"), dev.nitrate.core.companion.NoteGroup("g2", "Frank, Tommy & Jane")),
+                    listOf(dev.nitrate.core.companion.SharePerson("user-2", "Will"), dev.nitrate.core.companion.SharePerson("user-5", "Tommy")),
+                ),
+                already = setOf("g1"), groups = emptySet(), people = setOf("user-5"), typed = "",
+                onGroup = {}, onPerson = {}, onTyped = {},
+            )
+        }
     }
 
     @Test fun search() = shoot("phone-search") { SearchScreen(it, initialQuery = "re", autoFocus = false) }

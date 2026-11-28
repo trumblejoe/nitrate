@@ -557,8 +557,6 @@ actual fun PlayerScreen(
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
         )
         if (groupChat != null && chatAvailable && !chatOpen) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
-        // More than one group would count this: which one, plainly, as it starts.
-        if (!inPip) CountingBanner(withChip, easy, onOpen = { withOpen = true }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp))
         if (!inPip) SessionOverlay(sessionPlayback, actions.container, Modifier.matchParentSize())
     }
     if (withOpen && !easy && withChip != null) {

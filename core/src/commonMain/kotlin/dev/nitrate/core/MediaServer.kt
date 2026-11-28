@@ -177,6 +177,32 @@ interface MediaServer {
     suspend fun favouriteThread(itemId: String, threadId: String, favourite: Boolean): Unit = unsupported()
 
     /**
+     * Individual chat (`solothreads`): writes a message into the caller's current Individual thread on
+     * the title holding [itemId] (made when there's none), read by them alone until they share it.
+     * Throws [dev.nitrate.core.companion.ChatRejected].
+     */
+    suspend fun pinSoloNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote = unsupported()
+
+    /** Starts a new Individual thread for the caller on the title holding [itemId] (a rewatch): what they write from now goes into it. */
+    suspend fun startSoloThread(itemId: String): Unit = unsupported()
+
+    /** Who the caller can share their Individual thread [threadId] with: their groups on its title and the people they can see (never private accounts). */
+    suspend fun shareChoices(threadId: String): dev.nitrate.core.companion.ShareChoices = unsupported()
+
+    /**
+     * Shares the caller's Individual thread [threadId] (a live link: what they write later shows too)
+     * with groups, people, or people by typed name; the answer never says whether a typed name is an
+     * account. Throws [dev.nitrate.core.companion.ChatForbidden] when it isn't the caller's.
+     */
+    suspend fun shareThread(threadId: String, groupIds: List<String>, userIds: List<String>, userNames: List<String>): Unit = unsupported()
+
+    /** Stops sharing the caller's Individual thread with these groups and people (both null: with everyone), at once. */
+    suspend fun unshareThread(threadId: String, groupIds: List<String>?, userIds: List<String>?): Unit = unsupported()
+
+    /** Deletes the caller's Individual thread [threadId] (gone for everyone it was shared with). */
+    suspend fun deleteThread(threadId: String): Unit = unsupported()
+
+    /**
      * Replays an older thread for everyone in the live session [sessionId] on [itemId] (`threads`;
      * null stops it). Throws [dev.nitrate.core.companion.ChatForbidden] outside the session or for a thread that isn't the caller's.
      */

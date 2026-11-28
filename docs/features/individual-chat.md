@@ -1,6 +1,6 @@
 # Viewing locked in the player, and Individual chat (spec)
 
-Status: agreed, not built. Two decisions taken: the viewing (Group or Individual) is locked once
+Status: §1 built (the guard's "which group" question left out: a play from anywhere but a group's card or a Group page is Individual by design, and the page's pill makes that explicit). §2 built: the Companion's `solothreads` (endpoints in `companion.md`), the apps' Individual chat in the player and the details page's chat list with Share…/Stop sharing/Delete. Differences: endpoints take `itemId` (any part; resolved to its title); a share's "announced once" is shown as "Will shared a chat" under the shared thread each time, not counted per reader. Two decisions taken: the viewing (Group or Individual) is locked once
 playback starts, and a shared Individual chat is a live link the owner can take back.
 
 ## 1. Viewing is locked in the player

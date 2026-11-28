@@ -275,7 +275,8 @@ fun PlayerScreen(
     // Group chat: the title's notes load once as it starts; on or off as remembered for its groups.
     val displayPrefs by rememberUpdatedState(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)
     val noteGroups = groupChat?.groups?.collectAsState()?.value.orEmpty()
-    val chatAvailable = groupChat != null && clipEndMs == null && testPlay == null && (noteGroups.isNotEmpty() || chatGroup != null)
+    val soloChat = groupChat?.soloAvailable?.collectAsState()?.value == true
+    val chatAvailable = groupChat != null && clipEndMs == null && testPlay == null && (noteGroups.isNotEmpty() || chatGroup != null || soloChat)
     LaunchedEffect(groupChat, item?.id) {
         val i = item ?: return@LaunchedEffect
         if (groupChat == null || clipEndMs != null || testPlay != null) return@LaunchedEffect
@@ -787,7 +788,7 @@ fun PlayerScreen(
                     }),
                 // Down opens More (not in easy mode, which has no More).
                 onDown = { if (!easy && ready) panel = Panel.MORE },
-                note = withChip?.plain?.takeIf { easy },
+                note = withChip?.label?.takeIf { easy },
                 onButtonsPlaced = { buttonsRow = it },
             )
         }
@@ -810,7 +811,7 @@ fun PlayerScreen(
             }
             ChatOnPhones(
                 remote, repository.deviceId, item!!.id, groupChat,
-                who = withChip?.group?.let(dev.nitrate.core.partners.WithChip::nameOf) ?: groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title,
+                who = dev.nitrate.core.partners.WithChip.chatWho(withChip, groupSession?.title ?: syncGroup?.name ?: noteGroups.firstOrNull()?.title),
                 picks = chatPicks, positionMs = { player.currentPosition }, onTurn = ::turnGroupChat,
             )
         }
@@ -886,8 +887,6 @@ fun PlayerScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SessionNoticeBanner(sessionNotice, controlsUp = controlsVisible)
-            // More than one group would count this: which one, plainly, as it starts (the With… button changes it).
-            CountingBanner(withChip)
             speakerBanner?.let { o -> SpeakersBanner(o, { speakerBanner = null }) }
         }
 

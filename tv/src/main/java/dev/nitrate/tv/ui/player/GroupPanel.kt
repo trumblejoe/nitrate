@@ -33,7 +33,6 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.WatchCompany
-import dev.nitrate.core.partners.WatchingWith
 import dev.nitrate.core.partners.WithChip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,7 +61,6 @@ internal fun PlayerGroupPanel(
     GroupPanel(
         chip = chip,
         problem = problem,
-        onCountFor = { company?.countFor(it) },
         // A Group Watch Session of the group it counts for, from where this player is now.
         onStartSession = if (container != null && container.sessionsAvailable() && chip.group != null) ({
             scope.launch { problem = item?.let { container.startWatchingNow(it, chip.group, positionMs()) } }
@@ -70,16 +68,17 @@ internal fun PlayerGroupPanel(
         onLeaveSession = { container?.groupSessions?.leave(); onClose() },
         onEndSession = { container?.groupSessions?.end(); onClose() },
         onSameRoom = { group, ids -> company?.sameRoom(group, ids) },
+        onClose = onClose,
         modifier = modifier,
     )
 }
 
-private enum class GroupPage { MAIN, COUNT, ROOM }
+private enum class GroupPage { MAIN, ROOM }
 
 /**
- * The group panel, beside the video (the player's group button opens it): the top line says who it
- * counts for ("Counting for you, Tommy & Suzy · Change", which opens the Change choices and "We're in
- * the same room") or "In a Group Watch Session with Tommy"; then "Start a Group Watch Session" (in
+ * The group panel, beside the video (the player's group button opens it): the top line says what this play
+ * is for ("Group · Tommy & Suzy", "Individual": chosen before playing and locked while it plays) or
+ * "In a Group Watch Session with Tommy"; "We're in the same room" (Group); then "Start a Group Watch Session" (in
  * one: leave it, or end it for everyone when the user started it). The chat is the Chat button's
  * ([ChatStrip]). Focus stays inside; Back goes back a page, then (left to the player) closes it,
  * focus back on the group button.
@@ -89,20 +88,21 @@ private enum class GroupPage { MAIN, COUNT, ROOM }
 fun GroupPanel(
     chip: WithChip,
     problem: String? = null,
-    onCountFor: (WatchingWith) -> Unit = {},
     /** Starts a Group Watch Session (null: the server has none, or no group to start it for). */
     onStartSession: (() -> Unit)? = {},
     onLeaveSession: () -> Unit = {},
     onEndSession: () -> Unit = {},
     onSameRoom: (groupId: String, present: List<String>) -> Unit = { _, _ -> },
+    /** Closes the panel (its Close button, when there's nothing else to do here). */
+    onClose: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var page by remember { mutableStateOf(GroupPage.MAIN) }
     // Where focus goes on each page: the first choice, or back on the line that opened a page.
     val first = remember { FocusRequester() }
-    val topLine = remember { FocusRequester() }
+    val roomLine = remember { FocusRequester() }
     var returnTo by remember { mutableStateOf<FocusRequester?>(null) }
-    val back = { page = if (page == GroupPage.ROOM) GroupPage.COUNT else GroupPage.MAIN }
+    val back = { page = GroupPage.MAIN }
     Column(
         modifier.width(480.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)).padding(24.dp)
             // A page goes back one step on Back; on the first page Back is left to the player, which closes the panel.
@@ -116,23 +116,7 @@ fun GroupPanel(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (page) {
-            GroupPage.MAIN -> MainPage(chip, problem, topLine, first, onChange = { returnTo = topLine; page = GroupPage.COUNT }, onStartSession, onLeaveSession, onEndSession)
-            GroupPage.COUNT -> {
-                Text("Viewing", style = MaterialTheme.typography.headlineSmall)
-                Text("Where what you play to the end counts: Group, or Individual.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val chosen = chip.group?.id
-                chip.groups.forEachIndexed { i, g ->
-                    Choice(dev.nitrate.core.partners.Viewing.group(g), chosen == g.id, if (i == 0) Modifier.focusRequester(first) else Modifier) { onCountFor(WatchingWith.Group(g.id)); back() }
-                }
-                Choice(dev.nitrate.core.partners.Viewing.INDIVIDUAL, chosen == null, if (chip.groups.isEmpty()) Modifier.focusRequester(first) else Modifier) { onCountFor(WatchingWith.JustMe); back() }
-                if (chip.group != null) {
-                    Action(
-                        "We're in the same room",
-                        if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
-                        Modifier,
-                    ) { page = GroupPage.ROOM }
-                }
-            }
+            GroupPage.MAIN -> MainPage(chip, problem, roomLine, first, onRoom = { returnTo = roomLine; page = GroupPage.ROOM }, onStartSession, onLeaveSession, onEndSession, onClose)
             GroupPage.ROOM -> chip.group?.let { g ->
                 var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == g.id }?.present?.toSet() ?: g.others.map { it.id }.toSet()) }
                 Text("We're in the same room", style = MaterialTheme.typography.headlineSmall)
@@ -144,7 +128,7 @@ fun GroupPanel(
                     androidx.tv.material3.Button(onClick = { onSameRoom(g.id, g.others.map { it.id }.filter { it in here }); page = GroupPage.MAIN }) {
                         Text(if (here.isEmpty()) "Nobody else here" else "Done")
                     }
-                    OutlinedButton(onClick = { page = GroupPage.COUNT }) { Text("Back") }
+                    OutlinedButton(onClick = { page = GroupPage.MAIN }) { Text("Back") }
                 }
             }
         }
@@ -164,28 +148,19 @@ fun GroupPanel(
 private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     chip: WithChip,
     problem: String?,
-    topLine: FocusRequester,
+    roomLine: FocusRequester,
     first: FocusRequester,
-    onChange: () -> Unit,
+    onRoom: () -> Unit,
     onStartSession: (() -> Unit)?,
     onLeaveSession: () -> Unit,
     onEndSession: () -> Unit,
+    onClose: () -> Unit,
 ) {
     var firstUsed = false
     fun firstOne(own: FocusRequester): Modifier = (if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }).focusRequester(own)
-    // Who it counts for: OK changes it (outside a Group Watch Session).
-    if (!chip.inSession) {
-        ListItem(
-            selected = false,
-            onClick = onChange,
-            headlineContent = { Text(chip.label) },
-            supportingContent = { Text(chip.who) },
-            modifier = firstOne(topLine),
-        )
-    } else {
-        Text(chip.label, style = MaterialTheme.typography.titleLarge)
-        Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-    }
+    // What this play is for: chosen before it started (the page's pill, the card), so only said here.
+    Text(chip.label, style = MaterialTheme.typography.titleLarge)
+    Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     if (chip.inSession) {
         Action("Leave the Group Watch Session", "Carry on by yourself from here", firstOne(remember { FocusRequester() }), onLeaveSession)
         if (chip.startedByMe) Action("End it for everyone", "Everyone carries on by themselves", Modifier, onEndSession)
@@ -196,6 +171,14 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
             firstOne(remember { FocusRequester() }), onStartSession,
         )
     }
+    // Who's here with you (Group only): it counts in the group for them too.
+    if (!chip.inSession && chip.group != null) Action(
+        "We're in the same room",
+        if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+        firstOne(roomLine), onRoom,
+    )
+    // Individual, or nothing to start here: focus still has somewhere to be.
+    if (!firstUsed) OutlinedButton(onClick = onClose, modifier = firstOne(remember { FocusRequester() })) { Text("Close") }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 

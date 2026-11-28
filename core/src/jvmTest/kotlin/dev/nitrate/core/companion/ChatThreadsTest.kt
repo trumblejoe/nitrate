@@ -1,6 +1,7 @@
 package dev.nitrate.core.companion
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.partners.Viewing
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -30,6 +31,22 @@ class ChatThreadsTest {
         assertEquals("Replaying 2026/10/25 · Will", Threads.line("old", groups, "Will") { 0 })
         assertEquals("Replaying an earlier thread", Threads.line("gone", groups, null) { 0 })
         assertEquals("Not a favourite", Threads.heart(ChatThread("t")))
+    }
+
+    @Test fun individualThreadsAreNamedAndSaidShared() {
+        val wills = ChatThread("w", now - 4 * day, owner = "will", sharedBy = "Will")
+        val mine = ChatThread("m", now - day, owner = "me", sharedWith = listOf(ThreadShare(groupId = "g1", name = "Tommy & Suzy"), ThreadShare(userId = "u", name = "Kim")))
+        assertEquals("Chat · Individual", Threads.line(null, emptyList(), Viewing.INDIVIDUAL) { 0 })
+        assertEquals("Replaying Will's chat · 2026/11/20", Threads.line("w", emptyList(), null, listOf(wills)) { 0 })
+        assertEquals("Replay Will's chat · 2026/11/20", ChatPick.label(ChatPick.Replay("w"), emptyList(), listOf(wills)) { 0 })
+        assertEquals("Shared with Tommy & Suzy and Kim", Threads.sharing(mine))
+        assertEquals("Not shared", Threads.sharing(mine.copy(sharedWith = emptyList())))
+        assertEquals("Will shared a chat", Threads.announced(wills))
+        assertTrue(mine.individual)
+        assertFalse(ChatThread("g").individual)
+        val lists = ChatLists(solo = listOf(mine, wills), soloOn = true)
+        assertEquals(listOf("m"), lists.mine.map { it.id })
+        assertEquals(listOf("w"), lists.sharedWithMe.map { it.id })
     }
 }
 
@@ -149,5 +166,69 @@ class TimelineChatThreadsTest {
         assertEquals(1, server.noteLoads)
         assertFalse(chat.hasThreads.value)
         assertTrue(chat.play("old").isFailure)
+    }
+
+    /** Individual chat (`solothreads`): watching Individual, the chat is the viewer's own thread, and a group's never shows it. */
+    private inner class SoloServer(val withGroup: Boolean) : MediaServer by unused {
+        val soloPinned = mutableListOf<String>()
+        var soloStarted = 0
+        val mineNow = TimelineNote("s1", "me", "me", "ep1", 12_000, ChatKind.TEXT, "my own", chatId = "solo")
+        override suspend fun titleThreads(itemId: String) = TitleThreads(
+            if (withGroup) listOf(NoteGroup("g1", "The Bear")) else emptyList(),
+            if (withGroup) listOf(ThreadGroup("g1", "The Bear", "show", false, listOf(ChatThread("now", 2, 1, current = true)))) else emptyList(),
+            (if (withGroup) listOf(note("a", 10_000)) else emptyList()) + mineNow,
+            solo = listOf(ChatThread("solo", 3, 1, current = true, owner = "me"), ChatThread("wills", 1, 4, owner = "will", sharedBy = "Will")),
+            soloOn = true,
+        )
+        override suspend fun pinSoloNote(itemId: String, positionMs: Long, kind: ChatKind, text: String): TimelineNote {
+            soloPinned += text
+            return TimelineNote("s${soloPinned.size + 1}", "me", "me", itemId, positionMs, kind, text, chatId = "solo")
+        }
+        override suspend fun pinNote(itemId: String, positionMs: Long, kind: ChatKind, text: String, sessionId: String?, groupIds: List<String>?): TimelineNote =
+            TimelineNote("g", "me", "me", itemId, positionMs, kind, text, groupIds.orEmpty(), chatId = "now")
+        override suspend fun startSoloThread(itemId: String) { soloStarted++ }
+        override suspend fun chatMessages(groupId: String, after: Long, waitMs: Int): ChatPage = kotlinx.coroutines.awaitCancellation()
+    }
+
+    @Test fun individualWritesIntoTheViewersOwnThreadAndGroupViewingNeverShowsIt() = runTest(UnconfinedTestDispatcher()) {
+        val server = SoloServer(withGroup = true)
+        val chat = TimelineChat(server, backgroundScope, { "me" }, null, threadsOn = { true }, soloOn = { true }) { 0 }
+        chat.start("ep1", 0) { true }
+        chat.focus(emptyList())
+        advanceUntilIdle()
+        assertTrue(chat.soloAvailable.value)
+        assertTrue(chat.individual)
+        (0..20L).forEach { chat.at(it * 1_000) }
+        // Only the viewer's own thread: not the group's "a".
+        assertEquals(listOf("s1"), chat.history.value.map { it.id })
+        assertTrue(chat.send("alone", ChatKind.TEXT, 20_000).isSuccess)
+        assertEquals(listOf("alone"), server.soloPinned)
+        assertTrue(chat.startSoloThread().isSuccess)
+        assertEquals(1, server.soloStarted)
+        // The same title watched Group: the group's conversation, never the Individual thread.
+        chat.start("ep1", 0) { true }
+        chat.focus(listOf("g1"))
+        advanceUntilIdle()
+        (0..20L).forEach { chat.at(it * 1_000) }
+        assertEquals(listOf("a"), chat.history.value.filter { it.userId != "me" || it.chatId != "solo" }.map { it.id })
+        assertTrue(chat.history.value.none { it.chatId == "solo" })
+    }
+
+    @Test fun individualChatWorksOnTitlesWithNoGroupButNotWithoutTheFeature() = runTest(UnconfinedTestDispatcher()) {
+        val server = SoloServer(withGroup = false)
+        val chat = TimelineChat(server, backgroundScope, { "me" }, null, threadsOn = { true }, soloOn = { true }) { 0 }
+        chat.start("ep1", 0) { true }
+        advanceUntilIdle()
+        assertTrue(chat.available)
+        assertTrue(chat.send("alone", ChatKind.TEXT, 1_000).isSuccess)
+        assertEquals(listOf("alone"), server.soloPinned)
+        // An app on a server without it: as before, nothing is sent.
+        val older = TimelineChat(server, backgroundScope, { "me" }, null, threadsOn = { true }, soloOn = { false }) { 0 }
+        older.start("ep1", 0) { true }
+        older.focus(emptyList())
+        advanceUntilIdle()
+        assertFalse(older.available)
+        assertTrue(older.send("alone", ChatKind.TEXT, 1_000).isFailure)
+        assertEquals(1, server.soloPinned.size)
     }
 }

@@ -27,10 +27,21 @@ val ChatChoices = dev.nitrate.core.companion.ChatPicks()
  */
 class DetailsChat(
     val choosable: (dev.nitrate.core.model.MediaItem) -> Boolean,
-    val threads: suspend (dev.nitrate.core.model.MediaItem) -> List<dev.nitrate.core.companion.ThreadGroup>,
+    /** The groups' threads and (with Individual chat) the user's own and those shared with them: one request. */
+    val threads: suspend (dev.nitrate.core.model.MediaItem) -> dev.nitrate.core.companion.ChatLists,
     val chatOn: (dev.nitrate.core.pages.DisplayPrefs) -> Boolean,
     /** Makes a thread a favourite of the user's, or not (never deleted by the server's time rules). */
     val favourite: suspend (dev.nitrate.core.model.MediaItem, String, Boolean) -> Unit = { _, _, _ -> },
     /** The group's creator starts a new thread on the title (a rewatch). */
     val startThread: suspend (dev.nitrate.core.model.MediaItem, String) -> Unit = { _, _ -> },
+    /** The user starts a new Individual thread on the title. */
+    val startSolo: suspend (dev.nitrate.core.model.MediaItem) -> Unit = { },
+    /** Who the user can share an Individual thread with (never private accounts). */
+    val shareChoices: suspend (threadId: String) -> dev.nitrate.core.companion.ShareChoices = { dev.nitrate.core.companion.ShareChoices(emptyList(), emptyList()) },
+    /** Shares the user's Individual thread (a live link) with groups, people and typed names; the answer is always "Shared". */
+    val share: suspend (threadId: String, groupIds: List<String>, userIds: List<String>, names: List<String>) -> Unit = { _, _, _, _ -> },
+    /** Stops sharing it with these groups and people (both null: everyone). */
+    val unshare: suspend (threadId: String, groupIds: List<String>?, userIds: List<String>?) -> Unit = { _, _, _ -> },
+    /** Deletes the user's Individual thread (gone for everyone it was shared with). */
+    val delete: suspend (threadId: String) -> Unit = { },
 )

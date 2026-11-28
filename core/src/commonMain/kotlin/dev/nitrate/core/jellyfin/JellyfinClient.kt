@@ -1023,12 +1023,79 @@ class JellyfinClient(
                 page.threads.map { g ->
                     dev.nitrate.core.companion.ThreadGroup(
                         normalizeId(g.groupId), g.title, normalizeId(g.titleId), g.canStart,
-                        g.threads.map { dev.nitrate.core.companion.ChatThread(normalizeId(it.id), it.started, it.count, it.current, it.favourite) },
+                        g.threads.map { it.toThread() },
                     )
                 },
                 page.notes.map { it.toNote() },
+                solo = page.individual.map { it.toThread() },
+                soloOn = companionHas("solothreads"),
             )
         }
+
+    private fun ThreadViewDto.toThread() = dev.nitrate.core.companion.ChatThread(
+        normalizeId(id), started, count, current, favourite,
+        owner = owner?.let(::normalizeId), sharedBy = sharedBy, sharedAtMs = sharedAt ?: 0,
+        sharedWith = sharedWith.orEmpty().map { s ->
+            dev.nitrate.core.companion.ThreadShare(s.groupId?.let(::normalizeId), s.userId?.let(::normalizeId), s.name, s.at)
+        },
+    )
+
+    override suspend fun pinSoloNote(itemId: String, positionMs: Long, kind: dev.nitrate.core.companion.ChatKind, text: String): dev.nitrate.core.companion.TimelineNote {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        return companionApi.pinNote(
+            NotePostDto(dashless(listOf(itemId)), positionMs, text, if (kind == dev.nitrate.core.companion.ChatKind.REACTION) "Reaction" else "Text", solo = true),
+        ).toNote()
+    }
+
+    override suspend fun startSoloThread(itemId: String) {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        soloCall { http.post(url("Nitrate", "Threads", "Solo", dashless(listOf(itemId)))) { auth() } }
+    }
+
+    override suspend fun shareChoices(threadId: String): dev.nitrate.core.companion.ShareChoices {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        val c = soloCall { get("Nitrate", "Threads", dashless(listOf(threadId)), "ShareChoices").decode<ShareChoicesDto>() }
+        return dev.nitrate.core.companion.ShareChoices(
+            c.groups.map { dev.nitrate.core.companion.NoteGroup(normalizeId(it.id), it.title) },
+            c.people.map { dev.nitrate.core.companion.SharePerson(normalizeId(it.id), it.name) },
+        )
+    }
+
+    override suspend fun shareThread(threadId: String, groupIds: List<String>, userIds: List<String>, userNames: List<String>) {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        soloCall {
+            http.put(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(SharePostDto(groupIds.map { dashless(listOf(it)) }, userIds.map { dashless(listOf(it)) }, userNames))
+            }
+        }
+    }
+
+    override suspend fun unshareThread(threadId: String, groupIds: List<String>?, userIds: List<String>?) {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        val all = groupIds == null && userIds == null
+        soloCall {
+            http.delete(url("Nitrate", "Threads", dashless(listOf(threadId)), "Share")) {
+                auth()
+                contentType(ContentType.Application.Json)
+                setBody(SharePostDto(groupIds?.map { dashless(listOf(it)) }, userIds?.map { dashless(listOf(it)) }, all = all))
+            }
+        }
+    }
+
+    override suspend fun deleteThread(threadId: String) {
+        if (!companionHas("solothreads")) throw UnsupportedOperationException("Not supported by this server")
+        soloCall { http.delete(url("Nitrate", "Threads", dashless(listOf(threadId)))) { auth() } }
+    }
+
+    /** An Individual thread's call: one that isn't the caller's reads as not there (404), told as [dev.nitrate.core.companion.ChatForbidden]. */
+    private suspend fun <T> soloCall(block: suspend () -> T): T = try {
+        block()
+    } catch (e: io.ktor.client.plugins.ClientRequestException) {
+        if (e.response.status == HttpStatusCode.Forbidden || e.response.status == HttpStatusCode.NotFound) throw dev.nitrate.core.companion.ChatForbidden()
+        throw e
+    }
 
     override suspend fun threadNotes(itemId: String, threadId: String): List<dev.nitrate.core.companion.TimelineNote> =
         if (!companionHas("threads")) emptyList()

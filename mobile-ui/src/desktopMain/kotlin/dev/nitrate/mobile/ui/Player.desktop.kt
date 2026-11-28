@@ -389,7 +389,6 @@ fun DesktopPlayer(
                 }) { creditAction = null }
 
                 if (groupChat != null && chatAvailable && panel != Panel.CHAT) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
-                CountingBanner(withChip, easy, onOpen = { panel = Panel.GROUP }, modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
                 SessionOverlay(sessionPlayback, container, Modifier.matchParentSize())
 
                 when {

@@ -153,14 +153,7 @@ public class TimelineNoteBook
                 return last;
             }
 
-            var mine = _recent.TryGetValue(user, out var list) ? list : _recent[user] = new List<DateTimeOffset>();
-            mine.RemoveAll(t => now - t >= ChatHub.BurstWindow);
-            if (mine.Count >= ChatHub.BurstLimit)
-            {
-                throw new ChatRejectedException("You're sending messages too fast.", tooFast: true);
-            }
-
-            mine.Add(now);
+            Burst(user, now);
         }
 
         var keepFor = session is { Keep: true } ? session.Participants : Array.Empty<Guid>();
@@ -183,6 +176,58 @@ public class TimelineNoteBook
         }
 
         return note;
+    }
+
+    /// <summary>
+    /// Pins a message in the writer's Individual thread (<paramref name="thread"/> gives it, made when
+    /// there's none): its audience is the writer alone, whoever the thread is later shared with
+    /// (<see cref="SoloThreads"/> lets its readers read the thread, never widening the note).
+    /// </summary>
+    /// <exception cref="ChatRejectedException">Empty, too long, not one emoji, or too fast.</exception>
+    public TimelineNote PinSolo(Guid user, string userName, Guid itemId, long positionMs, ChatKind kind, string? text, Func<Guid> thread)
+    {
+        var body = ChatHub.Check(kind, text);
+        var now = _time.GetUtcNow();
+        lock (_lock)
+        {
+            Burst(user, now);
+        }
+
+        var note = new TimelineNote(Guid.NewGuid(), user, userName, itemId, Math.Max(0, positionMs), kind.ToString(), body, Array.Empty<NoteShare>(), now.ToUnixTimeMilliseconds(), new[] { user }, null, thread());
+        var owner = itemId.ToString("N");
+        _db.PutRecord(Kind, owner, note.Id.ToString("N"), JsonSerializer.Serialize(note), note.At);
+        _db.KeepNewest(Kind, owner, MaxPerTitle);
+        return note;
+    }
+
+    /// <summary>Forgets every note written in a thread (an Individual thread its owner deletes); the number forgotten.</summary>
+    public int DeleteInThread(Guid chatId)
+    {
+        var deleted = 0;
+        // Only notes naming the thread can be in it; each is read to be sure.
+        foreach (var row in _db.Rows("SELECT key, json FROM records WHERE kind = $k AND json LIKE $p", ("$k", Kind), ("$p", "%" + chatId.ToString("D") + "%")))
+        {
+            if (DbDiaryStorage.Read<TimelineNote>(row.Value) is { } n && n.ChatId == chatId)
+            {
+                _db.DeleteRecord(Kind, n.ItemId.ToString("N"), n.Id.ToString("N"));
+                deleted++;
+            }
+        }
+
+        return deleted;
+    }
+
+    /// <summary>Under the lock: refuses a message when the writer is sending too fast, else counts it.</summary>
+    private void Burst(Guid user, DateTimeOffset now)
+    {
+        var mine = _recent.TryGetValue(user, out var list) ? list : _recent[user] = new List<DateTimeOffset>();
+        mine.RemoveAll(t => now - t >= ChatHub.BurstWindow);
+        if (mine.Count >= ChatHub.BurstLimit)
+        {
+            throw new ChatRejectedException("You're sending messages too fast.", tooFast: true);
+        }
+
+        mine.Add(now);
     }
 
     /// <summary>Every note kept on a title, earliest written first (for the access rules to filter).</summary>

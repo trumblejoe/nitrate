@@ -544,16 +544,37 @@ internal data class NotesPageDto(val groups: List<NoteGroupDto> = emptyList(), v
 @Serializable
 internal data class NotePostDto(
     val itemId: String, val positionMs: Long, val text: String, val kind: String = "Text", val sessionId: String? = null, val groupIds: List<String>? = null,
+    /** Into the caller's own Individual thread (`solothreads`); null leaves it out for older servers. */
+    val solo: Boolean? = null,
 )
 
 @Serializable
-internal data class ThreadViewDto(val id: String, val started: Long = 0, val count: Int = 0, val current: Boolean = false, val favourite: Boolean = false)
+internal data class ThreadViewDto(
+    val id: String, val started: Long = 0, val count: Int = 0, val current: Boolean = false, val favourite: Boolean = false,
+    val owner: String? = null, val sharedBy: String? = null, val sharedAt: Long? = null, val sharedWith: List<ThreadShareDto>? = null,
+)
+
+@Serializable
+internal data class ThreadShareDto(val groupId: String? = null, val userId: String? = null, val name: String = "", val at: Long = 0, val typed: Boolean = false)
+
+@Serializable
+internal data class SharePersonDto(val id: String, val name: String = "")
+
+@Serializable
+internal data class ShareChoicesDto(val groups: List<NoteGroupDto> = emptyList(), val people: List<SharePersonDto> = emptyList())
+
+@Serializable
+internal data class SharePostDto(val groupIds: List<String>? = null, val userIds: List<String>? = null, val userNames: List<String>? = null, val all: Boolean = false)
 
 @Serializable
 internal data class ThreadGroupDto(val groupId: String, val title: String = "", val titleId: String, val canStart: Boolean = false, val threads: List<ThreadViewDto> = emptyList())
 
 @Serializable
-internal data class ThreadsPageDto(val groups: List<NoteGroupDto> = emptyList(), val threads: List<ThreadGroupDto> = emptyList(), val notes: List<NoteDto> = emptyList())
+internal data class ThreadsPageDto(
+    val groups: List<NoteGroupDto> = emptyList(), val threads: List<ThreadGroupDto> = emptyList(), val notes: List<NoteDto> = emptyList(),
+    /** The caller's own Individual threads (newest first, the first current), then those shared with them (`solothreads`). */
+    val individual: List<ThreadViewDto> = emptyList(),
+)
 
 @Serializable
 internal data class ThreadPostDto(val itemId: String, val groupId: String)

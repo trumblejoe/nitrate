@@ -18,7 +18,39 @@ data class ChatThread(
     val current: Boolean = false,
     /** The viewer made it a favourite: the server's time rules never delete it. */
     val favourite: Boolean = false,
-)
+    /** An Individual thread's owner (user id; null: a group's thread). */
+    val owner: String? = null,
+    /** Someone else's Individual thread shared with the viewer: its owner's name ("Will"). */
+    val sharedBy: String? = null,
+    /** When it was shared with the viewer. */
+    val sharedAtMs: Long = 0,
+    /** The owner's own: who it's shared with now. */
+    val sharedWith: List<ThreadShare> = emptyList(),
+) {
+    /** An Individual thread (the viewer's own, or shared with them). */
+    val individual: Boolean get() = owner != null
+}
+
+/**
+ * A title's chats as its details page lists them: each group's threads, and the viewer's own
+ * Individual threads with those shared with them ([soloOn]: the server keeps Individual chat).
+ */
+data class ChatLists(val groups: List<ThreadGroup> = emptyList(), val solo: List<ChatThread> = emptyList(), val soloOn: Boolean = false) {
+    val mine: List<ChatThread> get() = solo.filter { it.sharedBy == null }
+    val sharedWithMe: List<ChatThread> get() = solo.filter { it.sharedBy != null }
+
+    /** Every thread listed, to find a picked one by id. */
+    val all: List<ChatThread> get() = groups.flatMap { it.threads } + solo
+}
+
+/** Who an Individual thread is shared with: one of the owner's watch groups ([groupId]) or a person ([userId]), by name. */
+data class ThreadShare(val groupId: String? = null, val userId: String? = null, val name: String, val atMs: Long = 0)
+
+/** Who the owner can share an Individual thread with: their watch groups on its title, and the people they can see (never private accounts). */
+data class ShareChoices(val groups: List<NoteGroup>, val people: List<SharePerson>)
+
+/** A person to share with. */
+data class SharePerson(val id: String, val name: String)
 
 /** One of the viewer's watch groups on a title, with its threads on it (the current one first). */
 data class ThreadGroup(
@@ -35,8 +67,24 @@ data class ThreadGroup(
     val older: List<ChatThread> get() = threads.filter { !it.current }
 }
 
-/** A part's conversations for the viewer: their groups on it, each group's threads, and the current threads' messages they may read. */
-data class TitleThreads(val groups: List<NoteGroup>, val threads: List<ThreadGroup>, val notes: List<TimelineNote>)
+/**
+ * A part's conversations for the viewer: their groups on it, each group's threads, and the current
+ * threads' messages they may read; with Individual chat (`solothreads`, [soloOn]) their own Individual
+ * threads (the current one first) and those shared with them ([solo]).
+ */
+data class TitleThreads(
+    val groups: List<NoteGroup>,
+    val threads: List<ThreadGroup>,
+    val notes: List<TimelineNote>,
+    val solo: List<ChatThread> = emptyList(),
+    val soloOn: Boolean = false,
+) {
+    /** The viewer's own Individual threads. */
+    val mine: List<ChatThread> get() = solo.filter { it.sharedBy == null }
+
+    /** Others' Individual threads shared with the viewer. */
+    val sharedWithMe: List<ChatThread> get() = solo.filter { it.sharedBy != null }
+}
 
 /**
  * A Group Watch Session's conversation on one title: the thread everyone there writes into
@@ -79,16 +127,33 @@ object Threads {
     /** Its second line: "14 messages here" (on this part), "Nothing here yet". */
     fun detail(thread: ChatThread): String = if (thread.count == 0) "Nothing here yet" else count(thread.count) + " here"
 
-    /** What a playback is in: "Chat · Will", or a replay: "Replaying 2026/10/02 · Will". */
-    fun line(replaying: String?, groups: List<ThreadGroup>, who: String?, offsetAt: (Long) -> Int): String {
-        val older = replaying?.let { id -> groups.flatMap { it.threads }.firstOrNull { it.id == id } }
+    /**
+     * What a playback is in: "Chat · Will", "Chat · Individual", or a replay: "Replaying 2026/10/02 ·
+     * Will", "Replaying Will's chat · 2026/11/28" (someone's Individual thread shared with the viewer).
+     */
+    fun line(replaying: String?, groups: List<ThreadGroup>, who: String?, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): String {
+        val older = replaying?.let { id -> (groups.flatMap { it.threads } + solo).firstOrNull { it.id == id } }
         val what = when {
+            older?.sharedBy != null -> "Replaying " + sharedName(older, offsetAt)
             older != null -> "Replaying " + date(older.startedMs, offsetAt(older.startedMs))
             replaying != null -> "Replaying an earlier thread"
             else -> "Chat"
         }
         return what + (who?.let { " · $it" } ?: "")
     }
+
+    /** Someone's Individual thread shared with the viewer: "Will's chat · 2026/11/28" (the day it was started). */
+    fun sharedName(thread: ChatThread, offsetAt: (Long) -> Int): String =
+        (thread.sharedBy ?: "Someone") + "'s chat · " + date(thread.startedMs, offsetAt(thread.startedMs))
+
+    /** Who the owner's Individual thread is shared with: "Not shared", "Shared with Will & Kim" (groups and people by name). */
+    fun sharing(thread: ChatThread): String =
+        if (thread.sharedWith.isEmpty()) "Not shared" else "Shared with " + thread.sharedWith.map { it.name }.let { n ->
+            if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " and " + n.last()
+        }
+
+    /** A shared thread announced once in the title's chat list: "Will shared a chat". */
+    fun announced(thread: ChatThread): String = (thread.sharedBy ?: "Someone") + " shared a chat"
 
     /** What the heart beside a thread says: "Favourite" or "Not a favourite". */
     fun heart(thread: ChatThread): String = if (thread.favourite) FAVOURITE else NOT_FAVOURITE

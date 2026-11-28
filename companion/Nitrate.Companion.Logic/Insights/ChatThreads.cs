@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Nitrate.Companion.Storage;
 
 namespace Nitrate.Companion.Insights;
@@ -9,14 +10,46 @@ namespace Nitrate.Companion.Insights;
 /// goes into the group's current thread for it. Stored per part (each note carries its thread's id
 /// in <see cref="TimelineNote.ChatId"/>) and linked by the thread. The group's creator can start a
 /// new thread (a rewatch); the earlier ones are kept and can be replayed. Kept under the group and
-/// title (one database row each, kind <c>thread</c>).
+/// title (one database row each, kind <c>thread</c>). An Individual thread (<see cref="SoloThreads"/>)
+/// has no group (<paramref name="GroupId"/> empty) and an <paramref name="Owner"/>, kept under the
+/// owner and title instead.
 /// </summary>
 /// <param name="Id">The thread.</param>
-/// <param name="GroupId">The watch group.</param>
-/// <param name="TitleId">The group's title it's on.</param>
+/// <param name="GroupId">The watch group (empty for an Individual thread).</param>
+/// <param name="TitleId">The group's title it's on (an Individual thread: the show or film).</param>
 /// <param name="Started">When it was started (ms).</param>
 /// <param name="StartedBy">Who started it (the first writer, or the creator starting a new one).</param>
-public record ChatThread(Guid Id, Guid GroupId, Guid TitleId, long Started, Guid StartedBy);
+/// <param name="Owner">An Individual thread's owner, who alone writes in it (null for a group's).</param>
+/// <param name="SharedWith">Who an Individual thread is shared with now (null: nobody).</param>
+public record ChatThread(
+    Guid Id,
+    Guid GroupId,
+    Guid TitleId,
+    long Started,
+    Guid StartedBy,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Owner = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadShare>? SharedWith = null)
+{
+    /// <summary>Gets a value indicating whether it's an Individual thread (its owner's, no group).</summary>
+    [JsonIgnore]
+    public bool Solo => Owner is not null && GroupId == Guid.Empty;
+}
+
+/// <summary>One share of an Individual thread: a watch group (its members as they are now) or one person.</summary>
+/// <param name="GroupId">The watch group, or null.</param>
+/// <param name="UserId">The person (by id, or the account a typed name named; null when it named none).</param>
+/// <param name="At">When it was shared (ms).</param>
+/// <param name="Name">What the owner sees it as: the group's title, the person's name, or the name as typed.</param>
+/// <param name="Typed">Shared to a typed name: the owner is never told whether it named an account.</param>
+public record ThreadShare(Guid? GroupId, Guid? UserId, long At, string? Name = null, bool Typed = false);
+
+/// <summary>A share of an Individual thread as its owner sees it (a typed name never says whether it exists).</summary>
+/// <param name="GroupId">The watch group, or null.</param>
+/// <param name="UserId">The person picked by id (never for a typed name).</param>
+/// <param name="Name">The group's title, the person's name, or the name as typed.</param>
+/// <param name="At">When it was shared (ms).</param>
+/// <param name="Typed">Shared to a typed name (stop it with <c>UserNames</c>).</param>
+public record ThreadShareView(Guid? GroupId, Guid? UserId, string Name, long At, bool Typed = false);
 
 /// <summary>A thread as one person sees it on one part.</summary>
 /// <param name="Id">The thread.</param>
@@ -24,7 +57,22 @@ public record ChatThread(Guid Id, Guid GroupId, Guid TitleId, long Started, Guid
 /// <param name="Count">How many of its messages on this part the caller may read.</param>
 /// <param name="Current">The group's current thread for the title (what's written goes here).</param>
 /// <param name="Favourite">The caller made it a favourite: never deleted by the time rules.</param>
-public record ThreadView(Guid Id, long Started, int Count, bool Current, bool Favourite = false);
+/// <param name="Owner">An Individual thread's owner (null for a group's).</param>
+/// <param name="SharedBy">Shared with the caller: its owner's name ("Will's chat").</param>
+/// <param name="SharedAt">Shared with the caller: when they were first given it (ms; the apps announce it once).</param>
+/// <param name="SharedWith">The caller's own Individual thread: who it's shared with now.</param>
+/// <param name="TitleId">An Individual thread's title (the show or film).</param>
+public record ThreadView(
+    Guid Id,
+    long Started,
+    int Count,
+    bool Current,
+    bool Favourite = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? Owner = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SharedBy = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? SharedAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadShareView>? SharedWith = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? TitleId = null);
 
 /// <summary>One of the caller's watch groups on a title, with its threads on it, the current one first.</summary>
 /// <param name="GroupId">The group.</param>
@@ -41,8 +89,16 @@ public record ThreadGroupView(Guid GroupId, string Title, Guid TitleId, bool Can
 /// </summary>
 /// <param name="Groups">The caller's watch groups whose title holds the part.</param>
 /// <param name="Threads">Each of those groups' threads on its title.</param>
-/// <param name="Notes">The current threads' messages on the part the caller may read, earliest in it first.</param>
-public record ThreadsPage(IReadOnlyList<NoteGroupView> Groups, IReadOnlyList<ThreadGroupView> Threads, IReadOnlyList<NoteView> Notes);
+/// <param name="Notes">The current threads' messages on the part the caller may read (the caller's current Individual thread's too), earliest in it first.</param>
+/// <param name="Individual">
+/// Individual threads on the part's title (feature <c>solothreads</c>): the caller's own, newest
+/// first (the first is current), then those shared with them; null without the feature.
+/// </param>
+public record ThreadsPage(
+    IReadOnlyList<NoteGroupView> Groups,
+    IReadOnlyList<ThreadGroupView> Threads,
+    IReadOnlyList<NoteView> Notes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<ThreadView>? Individual = null);
 
 /// <summary>One person's favourite thread (kind <c>threadfav</c> under the thread, one row per person).</summary>
 /// <param name="UserId">Whose favourite.</param>
@@ -86,6 +142,12 @@ public class ThreadBook
 
     private static string Owner(Guid groupId, Guid titleId) => groupId.ToString("N") + "|" + titleId.ToString("N");
 
+    /// <summary>Where a person's Individual threads on a title are kept: <c>user:&lt;id&gt;:&lt;title&gt;</c>.</summary>
+    private static string SoloOwner(Guid user, Guid titleId) => "user:" + user.ToString("N") + ":" + titleId.ToString("N");
+
+    private static string OwnerOf(ChatThread thread) =>
+        thread.Solo ? SoloOwner(thread.Owner!.Value, thread.TitleId) : Owner(thread.GroupId, thread.TitleId);
+
     /// <summary>A group's threads on a title, newest first (the first is current).</summary>
     public IReadOnlyList<ChatThread> Of(Guid groupId, Guid titleId) =>
         _db.Records(Kind, Owner(groupId, titleId)).Select(r => DbDiaryStorage.Read<ChatThread>(r.Value)).OfType<ChatThread>()
@@ -116,14 +178,53 @@ public class ThreadBook
 
     private ChatThread Put(ChatThread thread)
     {
-        _db.PutRecord(Kind, Owner(thread.GroupId, thread.TitleId), thread.Id.ToString("N"), JsonSerializer.Serialize(thread), thread.Started);
+        _db.PutRecord(Kind, OwnerOf(thread), thread.Id.ToString("N"), JsonSerializer.Serialize(thread), thread.Started);
         return thread;
     }
+
+    /// <summary>A person's Individual threads on a title, newest first (the first is current).</summary>
+    public IReadOnlyList<ChatThread> SoloOf(Guid owner, Guid titleId) =>
+        _db.Records(Kind, SoloOwner(owner, titleId)).Select(r => DbDiaryStorage.Read<ChatThread>(r.Value)).OfType<ChatThread>()
+            .Where(t => t.Solo && t.Owner == owner).OrderByDescending(t => t.Started).ToList();
+
+    /// <summary>Everyone's Individual threads on a title (for the access rules to filter), newest first.</summary>
+    public IReadOnlyList<ChatThread> SoloOn(Guid titleId) =>
+        _db.Rows("SELECT key, json FROM records WHERE kind = $k AND owner LIKE $o", ("$k", Kind), ("$o", "user:%:" + titleId.ToString("N")))
+            .Select(r => DbDiaryStorage.Read<ChatThread>(r.Value)).OfType<ChatThread>()
+            .Where(t => t.Solo && t.TitleId == titleId).OrderByDescending(t => t.Started).ToList();
+
+    /// <summary>An Individual thread by its id, whoever's it is (callers check who may read it), or null.</summary>
+    public ChatThread? Solo(Guid threadId) =>
+        _db.Rows("SELECT key, json FROM records WHERE kind = $k AND key = $key AND owner LIKE 'user:%'", ("$k", Kind), ("$key", threadId.ToString("N")))
+            .Select(r => DbDiaryStorage.Read<ChatThread>(r.Value)).OfType<ChatThread>().FirstOrDefault(t => t.Solo && t.Id == threadId);
+
+    /// <summary>The person's current Individual thread on a title, started now when there's none yet.</summary>
+    public ChatThread SoloCurrentOrNew(Guid owner, Guid titleId)
+    {
+        lock (_lock)
+        {
+            return SoloOf(owner, titleId).FirstOrDefault() ?? Put(new ChatThread(Guid.NewGuid(), Guid.Empty, titleId, Now(), owner, owner));
+        }
+    }
+
+    /// <summary>Starts a new Individual thread for the person on a title: what they write from now goes into it.</summary>
+    public ChatThread SoloStartNew(Guid owner, Guid titleId)
+    {
+        lock (_lock)
+        {
+            var at = Math.Max(Now(), (SoloOf(owner, titleId).FirstOrDefault()?.Started ?? 0) + 1);
+            return Put(new ChatThread(Guid.NewGuid(), Guid.Empty, titleId, at, owner, owner));
+        }
+    }
+
+    /// <summary>Changes who an Individual thread is shared with (kept in place: the same row).</summary>
+    public ChatThread Reshare(ChatThread thread, IReadOnlyList<ThreadShare> sharedWith) =>
+        Put(thread with { SharedWith = sharedWith.Count == 0 ? null : sharedWith });
 
     /// <summary>Forgets a thread and its favourites (its notes go separately).</summary>
     public void Delete(ChatThread thread)
     {
-        _db.DeleteRecord(Kind, Owner(thread.GroupId, thread.TitleId), thread.Id.ToString("N"));
+        _db.DeleteRecord(Kind, OwnerOf(thread), thread.Id.ToString("N"));
         foreach (var f in Favourites(thread.Id))
         {
             _db.DeleteRecord(FavouriteKind, thread.Id.ToString("N"), f.UserId.ToString("N"));
@@ -225,10 +326,19 @@ public class ThreadBook
             return false;
         }
 
-        var at = Now();
-        _db.PutRecord(FavouriteKind, threadId.ToString("N"), user.ToString("N"), JsonSerializer.Serialize(new ThreadFavourite(user, threadId, at)), at);
+        PutFavourite(user, threadId);
         return true;
     }
+
+    /// <summary>Makes a thread one of <paramref name="user"/>'s favourites (the caller checked they may read it).</summary>
+    public void PutFavourite(Guid user, Guid threadId)
+    {
+        var at = Now();
+        _db.PutRecord(FavouriteKind, threadId.ToString("N"), user.ToString("N"), JsonSerializer.Serialize(new ThreadFavourite(user, threadId, at)), at);
+    }
+
+    /// <summary>Whether <paramref name="user"/> made the thread one of their favourites.</summary>
+    public bool Favourite(Guid user, Guid threadId) => IsFavourite(user, threadId);
 
     /// <summary>
     /// Once, as threads arrive: the chats kept before them (per-playback chat histories, their
