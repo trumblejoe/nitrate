@@ -50,4 +50,27 @@ public class EpisodeOrderTests
         Assert.Equal(3, ep.AirsBeforeEpisode);
         Assert.Null(ep.AirsAfterSeason);
     }
+
+    [Fact]
+    public void IntrosAreFoundWithTheSeasonASpecialAiredIn()
+    {
+        var s1e1 = Ep(1, 1);
+        var s1e2 = Ep(1, 2);
+        var afterS1 = Ep(0, 1, after: 1);
+        var beforeS2 = Ep(0, 2, before: 2);
+        var s2e1 = Ep(2, 1);
+        var s2e2 = Ep(2, 2);
+        var looseA = Ep(0, 8);
+        var looseB = Ep(0, 7);
+
+        var (order, seasons) = EpisodeOrder.ForScanning(new[] { s2e2, looseA, beforeS2, s1e1, afterS1, s2e1, looseB, s1e2 }, e => e);
+
+        // Recaps look back through the viewing order, placed specials in it.
+        Assert.Equal(new[] { s1e1, s1e2, afterS1, beforeS2, s2e1, s2e2 }, order);
+        // Each season with the specials that aired in it; the unplaced ones together, by number.
+        Assert.Equal(3, seasons.Count);
+        Assert.Equal(new[] { s1e1, s1e2, afterS1 }, seasons[0]);
+        Assert.Equal(new[] { beforeS2, s2e1, s2e2 }, seasons[1]);
+        Assert.Equal(new[] { looseB, looseA }, seasons[2]);
+    }
 }

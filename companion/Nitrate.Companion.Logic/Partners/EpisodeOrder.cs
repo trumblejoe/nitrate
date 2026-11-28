@@ -1,3 +1,5 @@
+using MediaBrowser.Controller.Entities.TV;
+
 namespace Nitrate.Companion.Partners;
 
 /// <summary>Where an episode sits: its numbers and, for a special (season 0), where it aired.</summary>
@@ -20,6 +22,31 @@ public static class EpisodeOrder
     private const int Before = 0;
     private const int Episode = 1;
     private const int After = 2;
+
+    /// <summary>Where [e] sits in its show's viewing order.</summary>
+    public static EpisodePlace Of(Episode e) =>
+        new(e.Id, e.ParentIndexNumber, e.IndexNumber, e.AirsBeforeSeasonNumber, e.AirsBeforeEpisodeNumber, e.AirsAfterSeasonNumber);
+
+    /// <summary>
+    /// A show's episodes for finding intros: [Order] the viewing order (what recaps look back
+    /// through), [Seasons] the files compared with each other: each season with the specials that
+    /// aired in it (before or after it), then the unplaced specials together.
+    /// </summary>
+    public static (List<T> Order, List<List<T>> Seasons) ForScanning<T>(IReadOnlyList<T> episodes, Func<T, EpisodePlace> place)
+        where T : notnull
+    {
+        var order = Viewing(episodes, place);
+        var placed = new HashSet<T>(order);
+        static int SeasonOf(EpisodePlace p) => p.Season != 0 ? p.Season ?? int.MaxValue : p.AirsBeforeSeason ?? p.AirsAfterSeason ?? 0;
+        var seasons = order.GroupBy(e => SeasonOf(place(e))).Select(g => g.ToList()).ToList();
+        var loose = episodes.Where(e => !placed.Contains(e)).OrderBy(e => place(e).Number ?? int.MaxValue).ToList();
+        if (loose.Count > 0)
+        {
+            seasons.Add(loose);
+        }
+
+        return (order, seasons);
+    }
 
     /// <summary>[items] in viewing order, by each one's [place].</summary>
     public static List<T> Viewing<T>(IEnumerable<T> items, Func<T, EpisodePlace> place) =>

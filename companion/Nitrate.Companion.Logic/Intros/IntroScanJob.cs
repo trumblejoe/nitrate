@@ -76,15 +76,16 @@ public class IntroScanJob : IScheduledTask
             IsVirtualItem = false,
         }).OfType<Episode>().Where(e => !string.IsNullOrEmpty(e.Path)).ToList();
         _store.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
-        // Each show's episodes in order (specials left out), and its seasons that need looking at.
+        // Each show's episodes in viewing order (specials where they aired: what recaps look back
+        // through), and the files compared with each other: each season with the specials that aired
+        // in it, then the unplaced specials together (Partners/EpisodeOrder.ForScanning).
         var shows = episodes
-            .Where(e => (e.ParentIndexNumber ?? 0) != 0)
             .GroupBy(e => e.SeriesId)
-            .Select(g => g.OrderBy(e => e.ParentIndexNumber).ThenBy(e => e.IndexNumber ?? int.MaxValue).ToList())
+            .Select(g => Nitrate.Companion.Partners.EpisodeOrder.ForScanning(g.ToList(), Nitrate.Companion.Partners.EpisodeOrder.Of))
             .ToList();
         var work = shows
-            .SelectMany(show => show.GroupBy(e => e.ParentIndexNumber)
-                .Select(g => (Show: show, Season: g.ToList()))
+            .SelectMany(show => show.Seasons
+                .Select(season => (Show: show.Order, Season: season))
                 .Where(x => x.Season.Count >= 2 && x.Season.Any(e => _store.Needs(e.Id, VersionOf(e)) && _failures.MayRead(e.Id, VersionOf(e)))))
             .ToList();
         var done = 0;
@@ -113,7 +114,7 @@ public class IntroScanJob : IScheduledTask
 
         // Whole-sound fingerprints are kept only for each show's last few episodes: the ones the
         // next new episode's recap is compared with.
-        _store.KeepWholeOnly(new HashSet<Guid>(shows.SelectMany(show => show.TakeLast(RecapFrom)).Select(e => e.Id)));
+        _store.KeepWholeOnly(new HashSet<Guid>(shows.SelectMany(show => show.Order.TakeLast(RecapFrom)).Select(e => e.Id)));
         _failures.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
         progress.Report(100);
     }

@@ -6,7 +6,7 @@ namespace Nitrate.Companion.Channels;
 [JsonConverter(typeof(JsonStringEnumConverter<SourceKind>))]
 public enum SourceKind
 {
-    /// <summary>A show's episodes in order (specials left out).</summary>
+    /// <summary>A show's episodes in viewing order (specials where they aired, unplaced ones left out).</summary>
     Series,
 
     /// <summary>One movie or episode (a season: its episodes).</summary>

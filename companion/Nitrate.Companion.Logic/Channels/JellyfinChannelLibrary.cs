@@ -65,24 +65,26 @@ public class JellyfinChannelLibrary : IChannelLibrary
 
     private IReadOnlyList<PlayItem> Playable(BaseItem item) => item switch
     {
-        Series s => Episodes(s.Id),
-        Season season => Episodes(season.Id),
+        // A show in viewing order (specials where they aired: Partners/EpisodeOrder); a season as numbered.
+        Series s => ShowEpisodes(s.Id),
+        Season season => Episodes(season.Id).Select(Play).OfType<PlayItem>().ToList(),
         Folder folder when item is BoxSet or MediaBrowser.Controller.Playlists.Playlist =>
             folder.GetLinkedChildren().SelectMany(child => child is Series or Season ? Playable(child) : (Play(child) is { } p ? new[] { p } : Array.Empty<PlayItem>())).ToList(),
         _ => Play(item) is { } p ? new[] { p } : Array.Empty<PlayItem>(),
     };
 
-    private IReadOnlyList<PlayItem> Episodes(Guid ancestor) => _library.GetItemList(new InternalItemsQuery
+    /// <summary>A show's episodes as it airs: viewing order, specials where they aired, unplaced ones left out.</summary>
+    private List<PlayItem> ShowEpisodes(Guid seriesId) =>
+        Nitrate.Companion.Partners.EpisodeOrder.Viewing(Episodes(seriesId), Nitrate.Companion.Partners.EpisodeOrder.Of).Select(Play).OfType<PlayItem>().ToList();
+
+    private List<Episode> Episodes(Guid ancestor) => _library.GetItemList(new InternalItemsQuery
     {
         AncestorIds = new[] { ancestor },
         IncludeItemTypes = new[] { BaseItemKind.Episode },
         Recursive = true,
         IsVirtualItem = false,
         OrderBy = new[] { (ItemSortBy.ParentIndexNumber, SortOrder.Ascending), (ItemSortBy.IndexNumber, SortOrder.Ascending) },
-    })
-        .OfType<Episode>()
-        .Where(e => e.ParentIndexNumber != 0)
-        .Select(Play).OfType<PlayItem>().ToList();
+    }).OfType<Episode>().ToList();
 
     private IReadOnlyList<PlayItem> LibraryItems(BaseItem library)
     {
@@ -105,6 +107,6 @@ public class JellyfinChannelLibrary : IChannelLibrary
             IncludeItemTypes = new[] { BaseItemKind.Series },
             Recursive = true,
             OrderBy = new[] { (ItemSortBy.SortName, SortOrder.Ascending) },
-        }).SelectMany(s => Episodes(s.Id)).ToList();
+        }).SelectMany(s => ShowEpisodes(s.Id)).ToList();
     }
 }

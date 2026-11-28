@@ -178,11 +178,7 @@ public class JellyfinWatchState : IWatchState
             Recursive = true,
             IsVirtualItem = false,
         }).OfType<Episode>(),
-        Place).Cast<BaseItem>().ToList();
-
-    /// <summary>Where [e] sits in its show's viewing order.</summary>
-    internal static EpisodePlace Place(Episode e) =>
-        new(e.Id, e.ParentIndexNumber, e.IndexNumber, e.AirsBeforeSeasonNumber, e.AirsBeforeEpisodeNumber, e.AirsAfterSeasonNumber);
+        EpisodeOrder.Of).Cast<BaseItem>().ToList();
 
     /// <inheritdoc />
     public IReadOnlyList<Guid> Order(Guid titleId, Guid userId)
