@@ -2626,7 +2626,7 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
     }
 
-    /** Up Next on TV: the next episode with its countdown, the next film in a collection without, and the compact form docked in the controls. */
+    /** Up Next on TV, one small strip: the next episode with its countdown (the show's picture: not seen yet), the next film in a collection without. */
     @Test fun upNext() = shoot("tv-up-next") { c ->
         androidx.compose.foundation.layout.Column(
             Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).padding(48.dp),
@@ -2637,45 +2637,30 @@ class TvScreenshotTest {
                 c.server, seconds = 12, onPlay = {}, onHide = {},
             )
             dev.nitrate.tv.ui.player.UpNextCard(MediaItem("m3", "Gate Weave", ItemKind.MOVIE, productionYear = 2024), c.server, seconds = null, onPlay = {}, onHide = {})
-            // Docked in the controls' row of buttons while they're up: one line, no picture.
-            dev.nitrate.tv.ui.player.UpNextCard(
-                MediaItem("s2e6", "Episode title 6", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 6),
-                c.server, seconds = 9, onPlay = {}, onHide = {}, compact = true,
-            )
         }
     }
 
-    /**
-     * Up Next sliding into the corner takes focus on Play now, and keeps it as it turns compact (the
-     * controls coming up) and back: the button that had it still has it, never play/pause or nothing.
-     */
-    @Test fun upNextKeepsFocusAsItTurnsCompact() {
-        val compact = androidx.compose.runtime.mutableStateOf(false)
-        shoot("tv-up-next-focus", act = {
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
-            check(focusedHasText("Play now")) { "Play now has focus as it slides in; focused: ${focusedNodes()}" }
-            compact.value = true
-            compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
-            check(focusedHasText("Play now")) { "still Play now once compact; focused: ${focusedNodes()}" }
-            press("right")
-            check(focusedHasText("Hide")) { "◀▶ between its buttons; focused: ${focusedNodes()}" }
-            compact.value = false
-            compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
-            check(focusedHasText("Hide")) { "the button that had it keeps it as it grows back; focused: ${focusedNodes()}" }
-        }) { c ->
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
-                // Something else on screen that could take focus, as the player's controls would.
-                androidx.tv.material3.Button(onClick = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart)) { androidx.tv.material3.Text("Elsewhere") }
-                val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }.apply { targetState = true }
-                androidx.compose.animation.AnimatedVisibility(
-                    visibleState = shown, enter = androidx.compose.animation.slideInHorizontally { it / 2 },
-                    modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(48.dp),
-                ) {
-                    dev.nitrate.tv.ui.player.UpNextCard(
-                        MediaItem("s2e5", "Episode title 5", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 5),
-                        c.server, seconds = null, onPlay = {}, onHide = {}, compact = compact.value,
-                    )
-                }
+    /** Up Next sliding into the corner takes focus on Play now (asked until it lands), with something else on screen that could have it; ▶ reaches Hide. */
+    @Test fun upNextTakesFocusAsItSlidesIn() = shoot("tv-up-next-focus", act = {
+        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        check(focusedHasText("Play now")) { "Play now has focus as it slides in; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Hide")) { "▶ reaches Hide; focused: ${focusedNodes()}" }
+        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        check(focusedHasText("Hide")) { "and it isn't pulled back to Play now; focused: ${focusedNodes()}" }
+    }) { c ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            // Something else on screen that could take focus, as the player's controls would.
+            androidx.tv.material3.Button(onClick = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.TopStart)) { androidx.tv.material3.Text("Elsewhere") }
+            val shown = androidx.compose.runtime.remember { androidx.compose.animation.core.MutableTransitionState(false) }.apply { targetState = true }
+            androidx.compose.animation.AnimatedVisibility(
+                visibleState = shown, enter = androidx.compose.animation.slideInHorizontally { it / 2 },
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(48.dp),
+            ) {
+                dev.nitrate.tv.ui.player.UpNextCard(
+                    MediaItem("s2e5", "Episode title 5", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 5),
+                    c.server, seconds = null, onPlay = {}, onHide = {},
+                )
             }
         }
     }

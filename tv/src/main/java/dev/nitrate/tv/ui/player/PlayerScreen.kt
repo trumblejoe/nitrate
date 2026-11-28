@@ -834,7 +834,6 @@ fun PlayerScreen(
                     onPlay = { onPlayNext?.invoke(nextUp) },
                     onCountdownEnd = { rollOn(nextUp) },
                     onHide = { upNextHidden = true; refocus() },
-                    compact = controlsShown,
                     playlist = upNextFrom,
                 )
             }
