@@ -268,7 +268,7 @@ private fun Conversation(
     // Which conversation this is (chosen before playing), and Turn off for this playback.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, offsetAt) else "Group chat is off",
+            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, offsetAt) else "Chat is off",
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
         )
         if (on) TextButton(onClick = { onTurn(false) }) { Text("Turn off") }

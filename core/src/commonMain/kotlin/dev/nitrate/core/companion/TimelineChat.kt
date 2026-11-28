@@ -601,7 +601,7 @@ class TimelineChat(
         }
         val to = focus
         if (session == null && to != null && _groups.value.none { it.id in to }) {
-            return Result.failure(ChatRejected("You're watching just for you, so nothing is sent. Count it for a watch group to write a note.", tooFast = false))
+            return Result.failure(ChatRejected("Individual: nothing is sent. Switch the player to a group to chat with them.", tooFast = false))
         }
         val liveSent = live?.takeIf { session != null }?.send(trimmed, kind, positionMs)
         val pinned = when {
@@ -623,7 +623,7 @@ class TimelineChat(
         if (session == null && (_groups.value.isEmpty() || to != null && _groups.value.none { it.id in to })) {
             return Result.failure(
                 ChatRejected(
-                    if (_groups.value.isEmpty()) "No watch group for this title." else "You're watching just for you, so nothing is sent. Count it for a watch group to write a note.",
+                    if (_groups.value.isEmpty()) "No watch group for this title." else "Individual: nothing is sent. Switch the player to a group to chat with them.",
                     tooFast = false,
                 ),
             )

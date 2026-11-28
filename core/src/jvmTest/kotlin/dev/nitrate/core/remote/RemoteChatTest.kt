@@ -16,7 +16,7 @@ class RemoteChatTest {
         val history = (1..8).map { note(it) } + note(9, ChatKind.REACTION)
         val s = RemoteChatState.of("tv1", "ep1", on = true, who = "Will", replaying = null, threads = threads,
             history = history, emojis = listOf("👻"), lines = listOf("Iris!"), offsetAt = { 0 })
-        assertEquals("Group chat · Will", s.line)
+        assertEquals("Chat · Will", s.line)
         assertEquals(RemoteChatState.RECENT, s.recent.size)
         assertEquals(RemoteChatState.Line("Will", "9:00", "🔥", reaction = true), s.recent.last())
         assertEquals(s, RemoteChatState.decode(RemoteChatState.encode(s)))

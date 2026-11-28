@@ -153,7 +153,8 @@ fun MediaCard(
                     )
                 }
             }
-            if (item.user.played && prefs.watchedMarks) {
+            // A group's card has the people mark instead: never the user's own check on top of it.
+            if (item.user.played && prefs.watchedMarks && item.watchGroupId == null) {
                 Icon(
                     Icons.Default.Check,
                     contentDescription = "Watched",

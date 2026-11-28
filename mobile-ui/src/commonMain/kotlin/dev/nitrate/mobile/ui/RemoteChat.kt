@@ -65,11 +65,11 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
         Text("Chat on $deviceName", style = MaterialTheme.typography.labelLarge, color = accentColor())
         // Which conversation (chosen before playing), and Turn off for this playback.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (chat.on) chat.line else "Group chat is off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            Text(if (chat.on) chat.line else "Chat is off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
             if (chat.on) androidx.compose.material3.TextButton(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = false)) }) { Text("Turn off") }
         }
         if (!chat.on) {
-            Text("Group chat is off on $deviceName.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Chat is off on $deviceName.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = true)) }) { Text("Turn on") }
             return@Column
         }

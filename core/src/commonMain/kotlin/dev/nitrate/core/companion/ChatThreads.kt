@@ -79,13 +79,13 @@ object Threads {
     /** Its second line: "14 messages here" (on this part), "Nothing here yet". */
     fun detail(thread: ChatThread): String = if (thread.count == 0) "Nothing here yet" else count(thread.count) + " here"
 
-    /** What a playback is in: "Group chat · Will", or a replay: "Replaying 2026/10/02 · Will". */
+    /** What a playback is in: "Chat · Will", or a replay: "Replaying 2026/10/02 · Will". */
     fun line(replaying: String?, groups: List<ThreadGroup>, who: String?, offsetAt: (Long) -> Int): String {
         val older = replaying?.let { id -> groups.flatMap { it.threads }.firstOrNull { it.id == id } }
         val what = when {
             older != null -> "Replaying " + date(older.startedMs, offsetAt(older.startedMs))
             replaying != null -> "Replaying an earlier thread"
-            else -> "Group chat"
+            else -> "Chat"
         }
         return what + (who?.let { " · $it" } ?: "")
     }

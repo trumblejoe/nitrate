@@ -1865,7 +1865,7 @@ class TvScreenshotTest {
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The chat so far")).fetchSemanticsNodes().isEmpty()) { "opening again keeps it as left" }
         choose("Turn off")
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off, the strip says so" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off, the strip says so" }
         check(focusedHasText("Turn on")) { "focus on Turn on; focused: ${focusedNodes()}" }
     }
 
@@ -1927,7 +1927,7 @@ class TvScreenshotTest {
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
         check(focusedHasText("Group · Will · Change")) { "the panel opens on its top line; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching on your own")).fetchSemanticsNodes().isNotEmpty()) { "it says you watch on your own" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "the chat isn't in the group panel" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · ", substring = true)).fetchSemanticsNodes().isEmpty()) { "the chat isn't in the group panel" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a Group Watch Session")).fetchSemanticsNodes().isNotEmpty()) { "Start a Group Watch Session is offered" }
     }
 
@@ -1939,13 +1939,13 @@ class TvScreenshotTest {
         reachChatButton()
         press("ok")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group chat · Will")).fetchSemanticsNodes().isNotEmpty()) { "the line says whose conversation" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · Will")).fetchSemanticsNodes().isNotEmpty()) { "the line says whose conversation" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("New chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "no Chats list any more" }
         repeat(6) { if (!focusedHasText("Turn off")) press("up", "right") }
         check(focusedHasText("Turn off")) { "Turn off is reachable; focused: ${focusedNodes()}" }
         press("ok")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off for this playback" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off for this playback" }
         check(focusedHasText("Turn on")) { "focus on Turn on; focused: ${focusedNodes()}" }
         press("ok")
         compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
@@ -2044,7 +2044,7 @@ class TvScreenshotTest {
 
     /** Group chat off in easy mode: no Chat button. */
     @Test fun playerGroupChatEasyOff() = groupChatPlayer("tv-player-group-chat-easy", easy = true) {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "no group chat in easy mode" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat")).fetchSemanticsNodes().isEmpty()) { "no chat in easy mode" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "no Chat button in easy mode" }
     }
 

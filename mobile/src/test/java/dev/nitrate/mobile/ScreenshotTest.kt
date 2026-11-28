@@ -1215,7 +1215,7 @@ class ScreenshotTest {
     @Test fun remoteChat() {
         val sent = mutableListOf<dev.nitrate.core.remote.RemoteChatDo>()
         val state = dev.nitrate.core.remote.RemoteChatState(
-            "tv1", "s1e2", on = true, line = "Group chat · Will",
+            "tv1", "s1e2", on = true, line = "Chat · Will",
             recent = listOf(
                 dev.nitrate.core.remote.RemoteChatState.Line("Will", "0:04", "The opening shot!"),
                 dev.nitrate.core.remote.RemoteChatState.Line("Will", "0:06", "😱", reaction = true),

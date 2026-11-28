@@ -180,7 +180,7 @@ fun ChatStrip(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, offsetAt)
-                        else "Group chat is off: nothing pops up, and nothing is sent.",
+                        else "Chat is off: nothing pops up, and nothing is sent.",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
