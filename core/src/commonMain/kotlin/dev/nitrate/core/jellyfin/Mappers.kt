@@ -71,6 +71,7 @@ internal fun ItemDto.toMediaItem(): MediaItem {
         // A season's own number is its index; an episode's is its parent's.
         seasonNumber = if (kind == ItemKind.SEASON) indexNumber else parentIndexNumber,
         indexNumber = indexNumber,
+        childCount = childCount,
         indexNumberEnd = indexNumberEnd,
         airsBeforeSeason = airsBeforeSeasonNumber,
         airsBeforeEpisode = airsBeforeEpisodeNumber,

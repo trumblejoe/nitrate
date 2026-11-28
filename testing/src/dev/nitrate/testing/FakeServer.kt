@@ -46,7 +46,12 @@ class FakeServer : MediaServer {
         indexNumber = n, runtimeMs = 2_700_000, overview = "Something flickers in booth $n.", user = UserState(played = played),
     )
 
-    private val seasonList = (1..3).map { MediaItem("season-$it", "Season $it", ItemKind.SEASON, seriesId = series.id, seasonNumber = it, indexNumber = it) }
+    // Six episodes each, as episodes() gives them: season 1 watched, season 2 three in, season 3 not started.
+    private val seasonList = (1..3).map {
+        val left = when (it) { 1 -> 0; 2 -> 3; else -> 6 }
+        MediaItem("season-$it", "Season $it", ItemKind.SEASON, seriesId = series.id, seasonNumber = it, indexNumber = it, childCount = 6,
+            user = UserState(played = left == 0, unplayedCount = left))
+    }
     private val films = listOf(movie("m1", "Nitrate", 2023, 34.0), movie("m2", "Silver Screen", 2019), movie("m3", "Gate Weave", 2024), movie("m4", "Persistence", 2020))
 
     override suspend fun restoreSession() = SessionState.VALID

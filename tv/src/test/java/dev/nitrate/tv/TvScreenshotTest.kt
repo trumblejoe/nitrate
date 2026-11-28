@@ -3288,10 +3288,43 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.details.DetailsScreen(waiting, "never", null, onPlay = { _, _ -> }, onOpen = {})
     }
 
-    /** A season's page: the show it belongs to, the season, how far through it, Play for that season. */
+    /** A season's page: the show as a button, the season, how far through it, Play for that season, then its episodes one under another. */
     @Test fun seasonDetails() {
-        shoot("tv-season-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        val opened = mutableListOf<MediaItem>()
+        shoot("tv-season-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = { opened += it }) }
         compose.onAllNodesWithText("watched", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        compose.onAllNodesWithText("1. Episode title 1").onFirst().assertExists()
+        compose.onAllNodesWithText("6. ", substring = true).onFirst().assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(opened.lastOrNull()?.id == "series-1") { "the show's button opens the show" }
+    }
+
+    /** A show's page: Play its next episode at the top, then its seasons as cards, each saying how far through it is. */
+    @Test fun showDetails() {
+        val opened = mutableListOf<MediaItem>()
+        shoot("tv-series-details") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = { opened += it }) }
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        compose.onAllNodesWithText("Seasons").onFirst().assertExists()
+        compose.onAllNodesWithText("3 of 6 watched").onFirst().assertExists()
+        compose.onAllNodesWithText("6 episodes").onFirst().assertExists()
+        check(compose.onAllNodesWithText("Episode title 1", substring = true).fetchSemanticsNodes().isEmpty()) { "no episodes on the show's page" }
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("Season 3")), useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        check(opened.lastOrNull().let { it?.id == "season-3" && it.kind == ItemKind.SEASON && it.seriesId == "series-1" }) { "a season card opens its season's page" }
+    }
+
+    /** An episode's More: Go to show and Go to season first. */
+    @Test fun episodeMoreGoesToItsShow() {
+        val opened = mutableListOf<MediaItem>()
+        shoot("tv-episode-more", act = {
+            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true)
+                .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = { opened += it }, onManage = {}) }
+        compose.onAllNodesWithText("Go to season").onFirst().assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Go to show") and androidx.compose.ui.test.hasClickAction()).onFirst()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        check(opened.lastOrNull()?.id == "series-1") { "Go to show opens the show" }
     }
 
     /** Choices open as a panel down the right edge, the page still in view beside it. */

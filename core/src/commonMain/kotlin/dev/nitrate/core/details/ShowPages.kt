@@ -1,0 +1,53 @@
+package dev.nitrate.core.details
+
+import dev.nitrate.core.model.MediaItem
+
+/** A show's and a season's pages: what Play says, and how far through each season is (no I/O). */
+object ShowPages {
+    /** A show's or season's Play: "Continue S2:E4" when that episode is under way, else "Play S2:E4". */
+    fun playLabel(target: MediaItem): String {
+        val where = "S${target.seasonNumber ?: "?"}:E${target.indexNumber ?: "?"}"
+        return (if (target.user.positionMs > 0 && !target.user.played) "Continue " else "Play ") + where
+    }
+
+    /** Episodes watched in [season], of how many (null: the server didn't say how many it holds). */
+    fun watched(season: MediaItem): Pair<Int, Int>? {
+        val total = season.childCount ?: return null
+        if (total <= 0) return null
+        val left = season.user.unplayedCount
+        val seen = when {
+            season.user.played -> total
+            // Just marked unwatched here: the count it had still says none left, but none are watched.
+            left == 0 -> 0
+            left != null -> (total - left).coerceIn(0, total)
+            else -> return null
+        }
+        return seen to total
+    }
+
+    /** A season card's line: "Watched", "6 episodes" (not started), "3 of 6 watched" (or "3 to watch" when the total isn't known). */
+    fun seasonLine(season: MediaItem): String {
+        watched(season)?.let { (seen, total) ->
+            return when (seen) {
+                total -> "Watched"
+                0 -> "$total episodes"
+                else -> "$seen of $total watched"
+            }
+        }
+        return when {
+            season.user.played -> "Watched"
+            (season.user.unplayedCount ?: 0) > 0 -> "${season.user.unplayedCount} to watch"
+            else -> ""
+        }
+    }
+
+    /** How far through [season] (0–1), for its card's bar; null when not started, watched, or unknown. */
+    fun seasonProgress(season: MediaItem): Float? {
+        val (seen, total) = watched(season) ?: return season.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { it > 0f && it < 1f }
+        return (seen.toFloat() / total).takeIf { it > 0f && it < 1f }
+    }
+
+    /** [season] as its card draws it: the bar at how far through it is. */
+    fun seasonCard(season: MediaItem): MediaItem =
+        season.copy(user = season.user.copy(playedPercentage = seasonProgress(season)?.let { it * 100.0 }))
+}

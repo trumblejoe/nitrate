@@ -74,6 +74,7 @@ import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.components.TitleOrLogo
 import dev.nitrate.tv.ui.components.RoundAction
 import dev.nitrate.tv.ui.components.Crumb
+import dev.nitrate.tv.ui.components.PlaceButton
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.core.model.MediaItem
@@ -120,10 +121,10 @@ internal fun Header(
             )
         } else if (season != null) {
             // A season's page: the show (opening its own page), the season, and how far through it the user is.
-            Row(Modifier.offset(x = (-10).dp), verticalAlignment = Alignment.CenterVertically) {
-                Crumb(item.name) { onOpen(item) }
-                Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-                Text(season.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PlaceButton(item.name) { onOpen(item) }
+                Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+                Text(season.name, style = MaterialTheme.typography.titleMedium)
             }
             Text(season.name.ifBlank { "Season ${season.indexNumber}" }, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val episodes = state.episodes.filter { !it.isMissing }
@@ -187,8 +188,8 @@ internal fun Header(
                 // A comic: Read (or where it was left), opened in the reader.
                 item.kind == ItemKind.BOOK -> dev.nitrate.core.comics.ComicProgress.readLabel(item)
                 playTarget == null -> "Play"
-                item.kind == ItemKind.SERIES && resumeMs > 0 -> "Resume S${playTarget.seasonNumber}:E${playTarget.indexNumber}"
-                item.kind == ItemKind.SERIES -> "Play S${playTarget.seasonNumber}:E${playTarget.indexNumber}"
+                // A show or season: "Play S2:E4", or "Continue S2:E4" part-way through it.
+                item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(playTarget)
                 resumeMs > 0 -> "Resume from ${formatClock(resumeMs)}"
                 else -> "Play"
             }
@@ -237,7 +238,8 @@ internal fun Header(
             actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             // What Play starts with: sound, subtitles and which version, in one quiet line.
             StartsWithLine(item, playTarget, trackSetup, pickTrack, chat)
-            if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) }) { moreOpen = false }
+            if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
+                places = placesOf(item, season, state, onOpen)) { moreOpen = false }
         }
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
         partners.groupBy { it.groupId }.values.forEach { group ->
@@ -249,18 +251,31 @@ internal fun Header(
     }
 }
 
+/** More's "Go to show" and "Go to season": an episode's show and season, a season's show. */
+internal fun placesOf(item: MediaItem, season: MediaItem?, state: DetailsState, onOpen: (MediaItem) -> Unit): List<Triple<String, String, () -> Unit>> = when {
+    season != null -> listOf(Triple("Go to show", item.name.orEmpty(), { onOpen(item) }))
+    item.kind == ItemKind.EPISODE && item.seriesId != null -> {
+        val seriesId = item.seriesId!!
+        val seasonName = state.seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { "Season $it" }
+        listOfNotNull(
+            Triple("Go to show", item.seriesName.orEmpty(), { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }),
+            seasonName?.let { Triple("Go to season", it, { onOpen(MediaItem(item.seasonId ?: seriesId, it, ItemKind.SEASON, seriesId = seriesId)) }) },
+        )
+    }
+    else -> emptyList()
+}
+
 /** "The Night Reel  ›  Season 1": an episode's show and season, each opening its page. */
 @Composable
 internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (MediaItem) -> Unit) {
     val seriesId = item.seriesId ?: return
     val season = state.seasons.firstOrNull { it.id == item.seasonId }
-    // Lined up with the text below: the links' own padding sits outside the column's edge.
-    Row(Modifier.offset(x = (-10).dp), verticalAlignment = Alignment.CenterVertically) {
-        Crumb(item.seriesName ?: "The show") { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        PlaceButton(item.seriesName ?: "The show") { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
         val seasonName = season?.name ?: item.seasonNumber?.let { "Season $it" }
         if (seasonName != null) {
-            Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-            Crumb(seasonName) { onOpen(MediaItem(item.seasonId ?: seriesId, seasonName, ItemKind.SEASON, seriesId = seriesId)) }
+            Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
+            PlaceButton(seasonName) { onOpen(MediaItem(item.seasonId ?: seriesId, seasonName, ItemKind.SEASON, seriesId = seriesId)) }
         }
     }
 }

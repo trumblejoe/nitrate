@@ -93,6 +93,8 @@ internal fun MorePanel(
     onPlayFrom: (MediaItem, Long) -> Unit,
     onPlay: (MediaItem) -> Unit = {},
     onOpenShow: (String) -> Unit = {},
+    /** Where it belongs ("Go to show", "Go to season": the page's name and how to open it), first in the list. */
+    places: List<Triple<String, String, () -> Unit>> = emptyList(),
     onDismiss: () -> Unit,
 ) {
     var open by remember { mutableStateOf<String?>(null) }
@@ -109,6 +111,7 @@ internal fun MorePanel(
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val entries = buildList<Triple<String, String?, () -> Unit>> {
+                places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }
                 if (item.isPlayable) add(Triple("How it plays", "Whether it plays as it is here, and why", { open = "plays" }))
                 if (video && ("notes" in features || "moments" in features)) add(Triple("Group notes", "What your groups said along it, up to where you've got", { open = "moments" }))
                 if (video && "chathistory" in features) add(Triple("Earlier chat", "What was said watching it together", { open = "chat" }))

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.components
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,4 +66,14 @@ fun Crumb(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
     ) { Text(text, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)) }
+}
+
+/** Where a page belongs (its show, its season): an outlined button that opens that page. */
+@Composable
+fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    androidx.tv.material3.OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.height(36.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+    ) { Text(text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }

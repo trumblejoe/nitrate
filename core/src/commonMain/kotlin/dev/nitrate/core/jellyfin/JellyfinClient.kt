@@ -1403,7 +1403,7 @@ class JellyfinClient(
         get("Items", query = mapOf("ids" to dashless(listOf(id)), "fields" to BY_ID_FIELDS, "enableTotalRecordCount" to false))
             .decode<QueryResultDto<ItemDto>>().items.firstOrNull()?.toMediaItem()
 
-    override suspend fun seasons(seriesId: String) = items("Shows", seriesId, "Seasons", query = mapOf("fields" to "Overview"))
+    override suspend fun seasons(seriesId: String) = items("Shows", seriesId, "Seasons", query = mapOf("fields" to "Overview,ChildCount"))
 
     override suspend fun episodes(seriesId: String, seasonId: String) =
         items("Shows", seriesId, "Episodes", query = mapOf("seasonId" to seasonId, "fields" to "Overview,PrimaryImageAspectRatio"))

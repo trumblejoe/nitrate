@@ -40,6 +40,8 @@ data class MediaItem(
     val indexNumber: Int? = null,
     /** Last episode in a multi-episode file (S01E01-E02). */
     val indexNumberEnd: Int? = null,
+    /** How many items it holds (a season's episodes), when the server said. */
+    val childCount: Int? = null,
     val airsBeforeSeason: Int? = null,
     val airsBeforeEpisode: Int? = null,
     val airsAfterSeason: Int? = null,

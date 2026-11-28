@@ -235,7 +235,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         RoundAction(Icons.Default.MoreVert, "More", onClick = { more = true })
                         // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
                         val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
-                        if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music) { more = false }
+                        if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons)) { more = false }
                     }
                     // A change the server refused, and why (the marks stay as the server has them).
                     state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -254,8 +254,25 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 }
             }
         fun androidx.compose.foundation.lazy.LazyListScope.rows() {
-            // A show's seasons and episodes; on an episode's page, the rest of its season (and the show's other seasons).
-            if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.EPISODE) && state.seasons.isNotEmpty()) {
+            // A show's page: its seasons, as cards, each with how far through it the user is.
+            if (item.kind == ItemKind.SERIES && season == null && state.seasons.isNotEmpty()) {
+                item(key = "season-cards") {
+                    Column(Modifier.padding(top = 12.dp)) {
+                        SectionHeader("Seasons")
+                        LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(state.seasons, key = { it.id }) { s ->
+                                MediaCard(
+                                    dev.nitrate.core.details.ShowPages.seasonCard(s), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
+                                    onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
+                                    title = s.name.ifBlank { "Season ${s.indexNumber}" }, subtitle = dev.nitrate.core.details.ShowPages.seasonLine(s).ifEmpty { null },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // A season's page: its episodes, one under another; an episode's page: the rest of its season (and the show's other seasons).
+            if ((season != null || item.kind == ItemKind.EPISODE) && state.seasons.isNotEmpty()) {
                 item(key = "seasons") {
                     Column(Modifier.padding(top = 12.dp)) {
                         SectionHeader(if (item.kind == ItemKind.EPISODE) "In this season" else "Episodes")
@@ -494,7 +511,8 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
     val resumeMs = target?.user?.positionMs ?: 0L
     val label = when {
         target == null -> "Play"
-        item.kind == ItemKind.SERIES -> (if (resumeMs > 0) "Resume" else "Play") + " S${target.seasonNumber}:E${target.indexNumber}"
+        // A show or season: "Play S2:E4", or "Continue S2:E4" part-way through it.
+        item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(target)
         resumeMs > 0 -> "Resume from ${formatClock(resumeMs)}"
         else -> "Play"
     }
@@ -616,30 +634,47 @@ private fun VersionChooser(item: MediaItem) {
     }
 }
 
-/** "The Night Reel  ›  Season 1": an episode's show and season, each opening its page. */
+/** "The Night Reel  ›  Season 1": an episode's show and season, each a button opening its page. */
 @Composable
 private fun WhereItBelongs(actions: AppActions, item: MediaItem, seasonName: String?) {
     val seriesId = item.seriesId ?: return
     val season = seasonName ?: item.seasonNumber?.let { "Season $it" }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            item.seriesName ?: "The show", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).pressable({ actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }).padding(vertical = 4.dp),
-        )
+        PlaceButton(item.seriesName ?: "The show", Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
         if (season != null) {
             Text("›", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
-            Text(
-                season, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1,
-                modifier = Modifier.pressable({ actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }).padding(vertical = 4.dp),
-            )
+            PlaceButton(season) { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
         }
     }
 }
 
+/** Where a page belongs (its show, its season): an outlined button over the picture, opening that page. */
+@Composable
+private fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Text(
+        text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = Color.White,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x55000000))
+            .border(1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+            .pressable(onClick).padding(horizontal = 14.dp, vertical = 7.dp),
+    )
+}
+
+/** More's "Go to show" and "Go to season": an episode's show and season, a season's show. */
+private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, seasons: List<MediaItem>): List<Triple<String, String, () -> Unit>> {
+    val group = actions.groupOf(item)
+    if (season != null) return listOf(Triple("Go to show", item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group)) }))
+    val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.EPISODE } ?: return emptyList()
+    val seasonName = seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { "Season $it" }
+    return listOfNotNull(
+        Triple("Go to show", item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group)) }),
+        seasonName?.let { Triple("Go to season", it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group)) }) },
+    )
+}
+
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
-private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, onDismiss: () -> Unit) {
+private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Boolean, music: Boolean, places: List<Triple<String, String, () -> Unit>> = emptyList(), onDismiss: () -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val container = actions.container
     val video = item.isPlayable && !music
@@ -649,6 +684,8 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     val together = dev.nitrate.core.partners.TogetherRow.titleOf(item, standings) in standings
     // A choice opening a dialog replaces the sheet with it; one going elsewhere closes it.
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
+        // Where it belongs: "Go to show", "Go to season".
+        places.forEach { (label, name, go) -> entry(label, name) { onDismiss(); go() } }
         if (video) entry("How it plays", "Whether it plays as it is here, and why") { open = "plays" }
         if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry("Group notes", "What your groups said along it, up to where you've got") { open = "moments" }
         if (video && container.companionOffers("chathistory")) entry("Earlier chat", "What was said watching it together") { open = "chat" }
@@ -677,14 +714,13 @@ val WIDE_DETAILS = 840.dp
 @Composable
 fun wideDetails(): Boolean = dev.nitrate.mobile.platform.windowSizeDp().width >= WIDE_DETAILS
 
-/** "The Night Reel  ›": a season page's show, opening the show's own page. */
+/** "The Night Reel  ›": a season page's show, a button opening the show's own page. */
 @Composable
 private fun ShowCrumb(actions: AppActions, show: MediaItem) {
-    Text(
-        "${show.displayTitle}  ›", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White,
-        maxLines = 1, overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.pressable({ actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show))) }).padding(vertical = 4.dp),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        PlaceButton(show.displayTitle, Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(show.id, group = actions.groupOf(show))) }
+        Text("›", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
+    }
 }
 
 /** Play from a details page: the page's chat pick (Off unless chosen) goes to that one playback. */

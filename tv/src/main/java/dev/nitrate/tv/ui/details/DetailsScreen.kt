@@ -162,8 +162,29 @@ fun DetailsScreen(
                     season = if (seasonId != null && item.kind == ItemKind.SERIES) state.seasons.getOrNull(state.selectedSeason) else null)
             }
 
-            // A show's seasons and episodes; on an episode's page, the rest of its season (and the show's other seasons).
-            if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.EPISODE) && state.seasons.isNotEmpty()) {
+            // A show's page: its seasons, as cards. A season's page: its episodes, one under another.
+            if (item.kind == ItemKind.SERIES && seasonId == null && state.seasons.isNotEmpty()) {
+                item(key = "seasons") { SeasonsRow(item, state.seasons, repository, onOpen) }
+            }
+            if (item.kind == ItemKind.SERIES && seasonId != null) {
+                if (state.seasons.size > 1) item(key = "seasons") { SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason) }
+                // Spoiler-safe: an episode not seen yet is "Episode 5", blurred, with no description.
+                item(key = "episode-list") {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        state.episodes.forEach { episode ->
+                            androidx.compose.runtime.key(episode.id) {
+                                EpisodeLine(
+                                    dev.nitrate.tv.ui.partners.spoilerSafe(episode), repository.imageUrl(episode, ImageKind.PRIMARY, 360),
+                                    onOpen = { onOpen(episode) },
+                                    onPlay = { onPlay(episode, false) }.takeIf { episode.isPlayable },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // An episode's page: the rest of its season (and the show's other seasons).
+            if (item.kind == ItemKind.EPISODE && state.seasons.isNotEmpty()) {
                 item(key = "seasons") {
                     SeasonSelector(state.seasons, state.selectedSeason, vm::selectSeason)
                 }

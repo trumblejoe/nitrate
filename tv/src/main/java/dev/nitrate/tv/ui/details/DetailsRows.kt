@@ -1,5 +1,9 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.tv.ui.components.onPlayKey
+import androidx.compose.ui.draw.blur
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -137,4 +141,94 @@ internal fun PersonCard(person: Person, imageUrl: String?) {
 @Composable
 internal fun RowTitle(text: String) {
     Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = PagePadding, bottom = 12.dp))
+}
+
+/** A show's page: its seasons as cards, each with how far through it the user is; OK opens the season's page. */
+@Composable
+internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit) {
+    Column {
+        RowTitle("Seasons")
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = PagePadding),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            items(seasons, key = { it.id }) { season ->
+                MediaCard(
+                    item = dev.nitrate.core.details.ShowPages.seasonCard(season),
+                    imageUrl = repository.imageUrl(season, ImageKind.PRIMARY, 360) ?: repository.imageUrl(show, ImageKind.PRIMARY, 360),
+                    width = 150.dp,
+                    aspectRatio = 2f / 3f,
+                    title = season.name.ifBlank { "Season ${season.indexNumber}" },
+                    subtitle = dev.nitrate.core.details.ShowPages.seasonLine(season).ifEmpty { null },
+                    onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One episode on a season's page: its still, number and name, runtime (or when it airs) and
+ * description, spoiler-safe (an episode not seen yet is "Episode 5", blurred, its description held
+ * back). OK opens the episode's page; the remote's Play key plays it.
+ */
+@Composable
+internal fun EpisodeLine(
+    episode: MediaItem,
+    imageUrl: String?,
+    onOpen: () -> Unit,
+    onPlay: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val prefs = LocalDisplayPrefs.current
+    val blurred = dev.nitrate.tv.ui.partners.spoilerStill(episode)
+    val hideText = dev.nitrate.tv.ui.partners.descriptionHidden(episode)
+    val progress = episode.user.playedPercentage?.toFloat()?.div(100f)?.takeIf { it > 0f && it < 1f && prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE }
+    androidx.tv.material3.Surface(
+        onClick = onOpen,
+        // Its picture lines up with the page's edge; the focus fill reaches a little past it.
+        modifier = modifier.padding(horizontal = PagePadding - 10.dp).fillMaxWidth(0.82f).onPlayKey(onPlay),
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+        ),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.onSurface)),
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+    ) {
+        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.width(240.dp).aspectRatio(16f / 9f)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
+                if (imageUrl != null) AsyncImage(
+                    imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(20.dp) else Modifier),
+                )
+                if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(androidx.compose.ui.graphics.Color(0x99000000))) {
+                    Box(Modifier.fillMaxWidth(progress).height(4.dp).background(MaterialTheme.colorScheme.primary))
+                }
+                if (episode.user.played && prefs.watchedMarks) Text(
+                    "✓", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
+                        .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).padding(horizontal = 6.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (episode.spoiler) episode.name.orEmpty() else listOfNotNull(episode.indexNumber?.let { "$it." }, episode.name).joinToString(" "),
+                    style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                (dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime))?.let {
+                    Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                episode.overview?.takeIf { it.isNotBlank() && prefs.overview && !hideText && !episode.spoiler }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }

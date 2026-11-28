@@ -517,7 +517,14 @@ class ScreenshotTest {
 
     @Test fun home() = shoot("phone-home") { MainScreen(it) {} }
 
-    @Test fun details() = shoot("phone-series") { DetailsScreen(it, "series-1", null) }
+    /** A show's page: Play its next episode, then its seasons as cards with how far through each is (no episodes). */
+    @Test fun details() {
+        shoot("phone-series") { DetailsScreen(it, "series-1", null) }
+        compose.onAllNodesWithText("Play S2:E4").onFirst().assertExists()
+        compose.onAllNodesWithText("Seasons").onFirst().assertExists()
+        compose.onAllNodesWithText("3 of 6 watched").onFirst().assertExists()
+        check(compose.onAllNodesWithText("Episode title 1", substring = true).fetchSemanticsNodes().isEmpty()) { "no episodes on the show's page" }
+    }
 
     /**
      * Every row style shows an episode not seen yet spoiler-safe: Home's rows, all in one style,
@@ -553,6 +560,8 @@ class ScreenshotTest {
         shoot("phone-season") { DetailsScreen(it, "series-1", "season-2") }
         compose.onAllNodesWithText("Season 2").onFirst().assertExists()
         compose.onAllNodesWithText("6 episodes").onFirst().assertExists()
+        compose.onAllNodesWithText("Episodes").onFirst().assertExists()
+        compose.onNode(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.hasClickAction()).assertExists()
     }
 
     /** A tablet's details page: the picture, title and actions on the left, the season's episodes beside them. */
@@ -610,6 +619,16 @@ class ScreenshotTest {
     @Test fun episode() {
         shoot("phone-episode") { DetailsScreen(it, "s1e2", null) }
         compose.onAllNodesWithText("In this season").onFirst().assertExists()
+    }
+
+    /** An episode's More: Go to show and Go to season. */
+    @Test fun episodeMore() {
+        shoot("phone-episode-actions") { DetailsScreen(it, "s1e2", null) }
+        compose.onNodeWithText("More").performClick()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onAllNodesWithText("Go to show").onFirst().assertExists()
+        compose.onAllNodesWithText("Go to season").onFirst().assertExists()
     }
 
     /** The details page's More: everything the action row leaves out. */
@@ -1431,7 +1450,7 @@ class ScreenshotTest {
 
     @Test fun spoilerFree() = shoot("phone-series-spoilers", setup = { c ->
         c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true, communityRating = false, overview = false))
-    }) { DetailsScreen(it, "series-1", null) }
+    }) { DetailsScreen(it, "series-1", "season-2") }
 
     /** An unwatched movie with spoilers hidden, as an admin: the description waits, and every action (How it plays too) fits. */
     @Test fun movieSpoilerFree() = shoot("phone-movie-spoilers", setup = { c ->

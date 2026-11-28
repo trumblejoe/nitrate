@@ -80,6 +80,8 @@ internal data class ItemDto(
     val parentIndexNumber: Int? = null,
     val indexNumber: Int? = null,
     val indexNumberEnd: Int? = null,
+    /** How many items it holds (a season's episodes), when asked for (`ChildCount`). */
+    val childCount: Int? = null,
     val airsBeforeSeasonNumber: Int? = null,
     val airsBeforeEpisodeNumber: Int? = null,
     val airsAfterSeasonNumber: Int? = null,
