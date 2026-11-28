@@ -52,7 +52,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.IconButton
@@ -601,7 +600,7 @@ actual fun PlayerScreen(
             val text by androidx.compose.runtime.produceState<String?>(null, p) { value = session.mediaInfo(playbackSettings.subtitleStyle.styled) }
             MediaInfoDialog(text) { dialog = PlayerDialog.INFO }
         }
-        dialog == PlayerDialog.INFO -> AlertDialog(
+        dialog == PlayerDialog.INFO -> NitrateDialog(
             onDismissRequest = { dialog = PlayerDialog.NONE },
             title = { Text("Playback info") },
             text = {
@@ -745,7 +744,7 @@ private fun ChapterSheet(item: dev.nitrate.core.model.MediaItem, server: dev.nit
     val chapters = item.chapters
     val now = dev.nitrate.core.playback.Chapters.current(chapters, positionMs).coerceAtLeast(0)
     val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (now - 1).coerceAtLeast(0))
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Chapters") },
         text = {

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,7 +41,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
     LaunchedEffect(item.id) { all = runCatching { actions.server.titleNotes(item.id)?.notes }.getOrNull().orEmpty() }
     val me = actions.server.userId
     val upTo = Notes.listableUpTo(item)
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Group notes") },
         text = {
@@ -77,7 +76,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
 internal fun EarlierChatDialog(actions: AppActions, itemId: String, onDismiss: () -> Unit) {
     var list by remember { mutableStateOf<List<ChatRecord>?>(null) }
     LaunchedEffect(itemId) { list = runCatching { actions.server.chatHistory(itemId) }.getOrDefault(emptyList()) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Earlier chat") },
         text = {

@@ -133,7 +133,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     val playTarget = if (season != null) seasonEpisodes.firstOrNull { !it.user.played && !it.isMissing } ?: seasonEpisodes.firstOrNull()
         else state.nextUp ?: state.episodes.firstOrNull()
 
-    androidx.compose.runtime.CompositionLocalProvider(LocalPartnerProgress provides partnerProgress) {
+    // Its dialogs and sheets take the title's colour.
+    androidx.compose.runtime.CompositionLocalProvider(LocalPartnerProgress provides partnerProgress, LocalDialogTint provides tint) {
     TintedBackdrop(tint, strength = 0.32f) {
         // The page's parts: the picture and title, the facts and actions, and the rows below. A wide
         // window (a tablet, a phone on its side at 840 dp and up) puts the first two in a column on the

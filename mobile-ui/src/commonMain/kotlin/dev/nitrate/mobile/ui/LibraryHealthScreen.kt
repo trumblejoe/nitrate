@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -132,7 +131,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
     merging?.let { f ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { merging = null },
             title = { Text("Merge ${f.related.size + 1} copies?") },
             text = { Text("“${f.item.name}” becomes one title with ${f.related.size + 1} versions to choose from. Watched state and favourites of the copies are kept by Jellyfin.") },

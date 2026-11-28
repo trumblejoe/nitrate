@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -141,7 +140,7 @@ private fun PageTile(title: String, onClick: () -> Unit, isNew: Boolean = false)
 @Composable
 private fun PageNameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("e.g. Friday night") }, singleLine = true) },
@@ -219,7 +218,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
         renaming = false
         savePages(pages.map { if (it.id == pageId) it.copy(title = name) else it })
     }
-    if (deleting) AlertDialog(
+    if (deleting) NitrateDialog(
         onDismissRequest = { deleting = false },
         title = { Text("Delete “$title”?") },
         text = { Text("Removes the page and its rows. Nothing on your server is affected.") },

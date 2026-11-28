@@ -1,6 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -468,7 +467,7 @@ private fun ScriptActionsMenu(
         DropdownMenuItem(text = { Text("Delete…") }, onClick = { onDismiss(); onDelete() })
     }
     confirmMove?.let { o ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { confirmMove = null },
             title = { Text("Move to ${o.account.serverName}?") },
             text = {
@@ -503,7 +502,7 @@ private fun LineCommentDialog(ctx: dev.nitrate.android.writing.StoryContext, cur
     val lineStart = ctx.text.lastIndexOf('\n', (cursor - 1).coerceAtLeast(0)).let { if (it < 0 || cursor == 0) 0 else it + 1 }
     val lineEnd = ctx.text.indexOf('\n', cursor).let { if (it < 0) ctx.text.length else it }
     val line = dev.nitrate.core.writing.story.Outline.stripMarkers(ctx.text.substring(lineStart, lineEnd)).trim()
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(scene.heading, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { CommentThread(ctx, "scene:${scene.id}", quote = line.takeIf { it.isNotEmpty() }) } },
@@ -515,7 +514,7 @@ private fun LineCommentDialog(ctx: dev.nitrate.android.writing.StoryContext, cur
 @Composable
 fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (Boolean) -> Unit, onDismiss: () -> Unit) {
     val clipboard = LocalClipboardManager.current
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Transfer to a computer") },
         text = {

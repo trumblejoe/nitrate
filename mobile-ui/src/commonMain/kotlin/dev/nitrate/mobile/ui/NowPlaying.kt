@@ -126,7 +126,7 @@ fun NowPlayingScreen(
     fun saveMarks(list: List<dev.nitrate.core.music.Bookmark>) { scope.launch { bookmarkStore.save(song.id, list) } }
     noting?.let { mark ->
         var note by remember(mark.id) { mutableStateOf(mark.note) }
-        androidx.compose.material3.AlertDialog(
+        NitrateDialog(
             onDismissRequest = { noting = null },
             title = { Text("Bookmark at ${dev.nitrate.core.music.Bookmarks.place(mark, song.chapters)}") },
             text = { androidx.compose.material3.OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth()) },
@@ -291,7 +291,7 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
         if (done == songs.size) confirming = true
         else scope.launch { actions.container.downloads.enqueue(songs, dev.nitrate.core.downloads.DownloadQuality.ORIGINAL, hevc = false) }
     }, modifier = Modifier.labelled(if (done == songs.size) "Remove this $what's downloads" else "Download this $what"))
-    if (confirming) androidx.compose.material3.AlertDialog(
+    if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text("Remove the downloaded songs?") },
         text = { Text("The ${songs.size} songs of this $what come off this device. They stay on your server.") },

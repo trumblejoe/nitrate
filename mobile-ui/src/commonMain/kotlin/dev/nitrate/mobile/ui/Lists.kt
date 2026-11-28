@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +61,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
     fun toggle(t: ListTarget) { if (selected.any { it.key == t.key }) selected.removeAll { it.key == t.key } else selected += t }
 
     results?.let { done ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Added “${item.displayTitle}”") },
             text = {
@@ -80,7 +79,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
         return
     }
     if (reviewing) {
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { if (!working) reviewing = false },
             title = { Text("Add to ${AddToLists.summary(selected)}?") },
             text = {
@@ -107,7 +106,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
     }
     naming?.let { kind ->
         var name by remember(kind) { mutableStateOf("") }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { naming = null },
             title = { Text("New ${kind.label}") },
             text = {
@@ -128,7 +127,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
         )
         return
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add “${item.displayTitle}” to…") },
         text = {

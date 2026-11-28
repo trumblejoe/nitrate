@@ -686,7 +686,7 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
             trailingContent = { androidx.compose.material3.Button(onClick = { confirming = true }, enabled = status.canRestart) { Text("Restart now") } },
         )
     }
-    if (confirming) androidx.compose.material3.AlertDialog(
+    if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text("Restart the server now?") },
         text = { Text("Nitrate Companion ${status.waiting} starts once it's back. Anyone using the server is reconnected in a minute or two.") },

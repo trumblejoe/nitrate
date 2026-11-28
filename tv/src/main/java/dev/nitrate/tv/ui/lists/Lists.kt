@@ -82,6 +82,9 @@ fun TvPanel(onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> 
  * The frame of a side panel inside a `Dialog` window: the window's own dimming turned down to a light
  * shade, and the panel ([width] dp, full height) sliding in from the right with [content] in it.
  */
+/** The title a dialog belongs to tints it (its artwork's colour): set by details pages; null elsewhere (the focused title's, else plain dark glass). */
+val LocalDialogTint = androidx.compose.runtime.compositionLocalOf<androidx.compose.ui.graphics.Color?> { null }
+
 @Composable
 fun SidePanel(width: Int, content: @Composable () -> Unit) {
     // The page beside the panel stays readable: a light shade, not the platform's heavy dim.
@@ -101,9 +104,17 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             modifier = Modifier.align(androidx.compose.ui.Alignment.CenterEnd),
         ) {
+            // Dark glass, tinted with the title's colour where there is one (a details page, the focused title).
+            val tint = LocalDialogTint.current ?: dev.nitrate.tv.ui.effects.rememberArtColor(dev.nitrate.tv.ui.effects.LocalThemeBehind.current?.artwork)
+            val glass by androidx.compose.animation.animateColorAsState(
+                androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) })[0]), label = "glass",
+            )
+            val pane = dev.nitrate.core.look.DarkGlass.tinted(tint?.let { dev.nitrate.tv.ui.effects.argbOf(it) }).map { androidx.compose.ui.graphics.Color(it) }
+            val shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
             androidx.compose.foundation.layout.Box(
                 Modifier.width(panel).fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)),
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(glass) + pane.drop(1)), shape)
+                    .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }), shape),
             ) { content() }
         }
     }

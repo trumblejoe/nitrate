@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -150,7 +149,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
     detail?.let { e ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { detail = null },
             title = { Text(e.name) },
             text = {
@@ -168,7 +167,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         )
     }
     sample?.let { list ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { sample = null },
             title = { Text("Test a sample") },
             text = {
@@ -191,7 +190,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
     val finished = testing.mapNotNull { id -> tests[id]?.takeIf { it.atMs >= testStarted } }
     if (testing.isNotEmpty() && finished.isNotEmpty() && showTrail == null) {
         if (finished.size == 1 && testing.size == 1) LaunchedEffect(finished) { showTrail = finished.single(); testing = emptyList() }
-        else AlertDialog(
+        else NitrateDialog(
             onDismissRequest = { testing = emptyList() },
             title = { Text("Test plays: ${finished.size} of ${testing.size}") },
             text = {
@@ -208,7 +207,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         )
     }
     showTrail?.let { t ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { showTrail = null },
             title = { Text("Test play: ${t.name}") },
             text = {

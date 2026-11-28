@@ -34,7 +34,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -162,7 +161,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
         }, onDismiss = { adding = false })
     }
     if (confirmReset) {
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset $pageTitle?") },
             text = { Text("Puts the app's rows back in their usual order and removes rows you added.") },
@@ -228,7 +227,7 @@ private fun EntryDialog(
     var source by remember { mutableStateOf(entry.source) }
     var changing by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Edit row") },
         text = {

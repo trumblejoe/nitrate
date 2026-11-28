@@ -121,7 +121,7 @@ private fun ChatPicker(
     val scope = rememberCoroutineScope()
     val groups = lists?.groups
     // Share… takes the list's place (one dialog at a time: its name field needs the keyboard).
-    if (sharing == null) androidx.compose.material3.AlertDialog(
+    if (sharing == null) NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Chat") },
         text = {
@@ -184,14 +184,14 @@ private fun ChatPicker(
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
     )
     asking?.let { g ->
-        androidx.compose.material3.AlertDialog(
+        NitrateDialog(
             onDismissRequest = { asking = null },
             title = { Text("Start a new group thread?") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text("Start") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text("Cancel") } },
         )
     }
-    if (askingSolo) androidx.compose.material3.AlertDialog(
+    if (askingSolo) NitrateDialog(
         onDismissRequest = { askingSolo = false },
         title = { Text("Start a new Individual thread?") },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text("Start") } },
@@ -199,7 +199,7 @@ private fun ChatPicker(
     )
     // The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared), Delete.
     choicesFor?.let { t ->
-        androidx.compose.material3.AlertDialog(
+        NitrateDialog(
             onDismissRequest = { choicesFor = null },
             title = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
             text = {
@@ -214,7 +214,7 @@ private fun ChatPicker(
     }
     sharing?.let { t -> ShareChatDialog(t, chat, onDone = { sharing = null; scope.launch { runCatching { reload() } } }) }
     unsharing?.let { t ->
-        androidx.compose.material3.AlertDialog(
+        NitrateDialog(
             onDismissRequest = { unsharing = null },
             title = { Text("Stop sharing") },
             text = {
@@ -240,7 +240,7 @@ private fun ChatPicker(
         )
     }
     deleting?.let { t ->
-        androidx.compose.material3.AlertDialog(
+        NitrateDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete this thread?") },
             confirmButton = {
@@ -295,7 +295,7 @@ private fun ShareChatDialog(t: dev.nitrate.core.companion.ChatThread, chat: dev.
     var people by remember { mutableStateOf(emptySet<String>()) }
     var typed by remember { mutableStateOf("") }
     val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
-    androidx.compose.material3.AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDone,
         title = { Text("Share") },
         text = {

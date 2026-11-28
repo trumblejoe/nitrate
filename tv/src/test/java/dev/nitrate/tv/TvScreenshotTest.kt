@@ -2551,6 +2551,9 @@ class TvScreenshotTest {
     /** A library page with the neon tabs. */
     @Test fun libraryNeonTabs() = libraryShot("tv-library-neon-tabs", rowsLibrary.copy(tvTabStyle = dev.nitrate.core.pages.TabStyle.NEON)) {}
 
+    /** Dark glass tabs: smoked panes, the open one lit from within. */
+    @Test fun libraryDarkGlassTabs() = libraryShot("tv-library-dark-glass-tabs", rowsLibrary.copy(tvTabStyle = dev.nitrate.core.pages.TabStyle.DARK_GLASS)) {}
+
     @Test fun settingsHub() = shoot("tv-settings-hub") { _ ->
         fun links(vararg l: Pair<String, String>) = l.map { (label, detail) -> dev.nitrate.tv.ui.settings.SettingsLink(label, detail) {} }
         dev.nitrate.tv.ui.settings.SettingsHubScreen(

@@ -271,6 +271,7 @@ enum class TabStyle(val label: String, val detail: String) {
     PILL("Sliding pill", "One capsule, a pill moving between them"),
     LARGE("Large words", "Big type, the others dimmed"),
     GLASS("Frosted glass", "A pane of frosted glass catching the light"),
+    DARK_GLASS("Dark glass", "Smoked glass, the open one lit from within"),
     NEON("Neon sign", "Glowing tubes, flickering on as you reach one"),
     MARQUEE("Cinema marquee", "Chasing bulbs around the one you're on"),
     FILM("Film strip", "Frames on a strip of film, the open one lit"),

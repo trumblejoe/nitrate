@@ -27,7 +27,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -207,7 +206,7 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
         "new" -> PinDialog("New PIN for ${account.userName}", confirm = true, check = { true }, onDone = { pin ->
             scope.launch { c.profiles.setPin(account.key, pin); onChanged() }
         }, onDismiss = onDismiss)
-        "menu" -> AlertDialog(
+        "menu" -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text(account.userName) },
             text = {
@@ -221,7 +220,7 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
             },
             confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
         )
-        "confirm" -> AlertDialog(
+        "confirm" -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Remove ${account.userName}?") },
             text = { Text("You'll need the password to add this account again. Its downloads stay on this device.") },
@@ -266,7 +265,7 @@ fun PinDialog(title: String, check: suspend (String) -> Boolean, onDone: (String
             if (check(pin)) onDone(pin) else { error = "Wrong PIN"; pin = "" }
         }
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (confirm && again != null) "Type it again" else title) },
         text = {

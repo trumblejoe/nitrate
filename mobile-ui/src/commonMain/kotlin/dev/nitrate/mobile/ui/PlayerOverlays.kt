@@ -327,7 +327,7 @@ fun StillWatchingPrompt(
         delay(dev.nitrate.core.playback.StillWatching.PROMPT_MS)
         onNoAnswer()
     }
-    androidx.compose.material3.AlertDialog(
+    NitrateDialog(
         onDismissRequest = {},
         title = { Text("Still watching?") },
         text = {

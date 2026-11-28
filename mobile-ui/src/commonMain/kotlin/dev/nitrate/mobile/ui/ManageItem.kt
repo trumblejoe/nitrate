@@ -40,7 +40,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -484,7 +483,7 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
     }
     applying?.let { match ->
         var replaceImages by remember { mutableStateOf(true) }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { applying = null },
             title = { Text("Use “${match.name}”?") },
             text = {
@@ -621,7 +620,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
         }, onCancel = { linking = null })
     }
     placing?.let { (type, add) ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { placing = null },
             title = { Text("New ${type.label.lowercase().removeSuffix("s")}") },
             text = {
@@ -733,7 +732,7 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
     }
     val episode = item.kind == ItemKind.EPISODE
     val shown = dev.nitrate.core.admin.RemoteImages.sized(RemoteImage(url, null, "Link", null, null, null, null), facts)
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onCancel,
         title = { Text("${type.label} from a link") },
         text = {

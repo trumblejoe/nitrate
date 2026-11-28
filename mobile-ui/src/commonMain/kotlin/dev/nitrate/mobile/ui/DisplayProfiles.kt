@@ -11,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -65,7 +64,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
     var deleting by remember { mutableStateOf<DisplayProfile?>(null) }
 
     deleting?.let { p ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete “${p.name}” everywhere?") },
             text = { Text("Every device using it goes back to its built-in profile. This can't be undone.") },
@@ -84,7 +83,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
         NameDialog("Rename profile", p.name, onDismiss = { renaming = null }) { n -> scope.launch { store.renameProfile(user, p.id, n); renaming = null } }
         return
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Display profile") },
         text = {
@@ -139,7 +138,7 @@ private fun Label(text: String) =
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

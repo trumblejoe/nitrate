@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.InputChip
@@ -185,7 +184,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
                 .onFailure { error = it.message }
         }
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Watch ${groups.firstOrNull { it.id == target }?.titleNames ?: series.name} with…") },
         text = {
@@ -357,7 +356,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
     val scope = rememberCoroutineScope()
     var schedule by remember { mutableStateOf(group.schedule ?: dev.nitrate.core.partners.GroupSchedule()) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Change the schedule") },
         text = {
@@ -502,7 +501,7 @@ fun WatchPartnersScreen(actions: AppActions) {
         Spacer(Modifier.padding(bottom = 24.dp))
     }
     leaving?.let { g ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { leaving = null },
             title = { Text("Leave ${g.titleNames} with ${g.label}?") },
             text = { Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.") },
@@ -561,7 +560,7 @@ fun InviteAnswerDialog(actions: AppActions, r: dev.nitrate.core.partners.Incomin
     val scope = rememberCoroutineScope()
     fun answer(choice: dev.nitrate.core.partners.TogetherChoice) = scope.launch { actions.container.runTogether(choice); onDismiss() }
     val summary = remember(r) { dev.nitrate.core.partners.InviteSummary.of(r) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(summary.heading) },
         text = {
@@ -629,7 +628,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
     }
     changing?.let { g -> ScheduleChangeDialog(actions, g) { changing = null; onDismiss() }; return }
     adding?.let { g -> AddTitlesDialog(actions, g) { adding = null; onDismiss() }; return }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         val ask = askingWhen
         if (ask != null) AskWhenList(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
@@ -639,7 +638,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         } else TogetherChoicesList(item, info, standings, choices, error, ::run)
     }
     leaving?.let { g ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { leaving = null },
             title = { Text("Leave ${g.titleNames} with ${g.label}?") },
             text = { Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.") },
@@ -842,7 +841,7 @@ fun AddTitlesDialog(actions: AppActions, group: dev.nitrate.core.partners.WatchG
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(emptyList<MediaItem>()) }
     var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add to ${group.titleNames}") },
         text = {
@@ -869,7 +868,7 @@ fun CountingPrompt(actions: AppActions, inPlayer: Boolean) {
     val ask = asks.firstOrNull() ?: return
     if (inPlayer) return
     fun answer(all: Boolean) { actions.container.saveScope.launch { actions.container.answerCounting(ask, all) } }
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = { answer(false) }) {
+    NitrateSheet(onDismissRequest = { answer(false) }) {
         CountingChoices(ask, ::answer)
     }
 }

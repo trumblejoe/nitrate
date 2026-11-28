@@ -26,7 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -290,7 +289,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
     }
     messaging?.let { s ->
         var text by remember { mutableStateOf("") }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { messaging = null },
             title = { Text("Message ${s.deviceName ?: s.userName}") },
             text = { OutlinedTextField(text, { text = it }, placeholder = { Text("Dinner's ready") }) },
@@ -359,7 +358,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
     if (adding) {
         var name by remember { mutableStateOf("") }
         var pw by remember { mutableStateOf("") }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { adding = false },
             title = { Text("Add user") },
             text = {
@@ -412,7 +411,7 @@ private fun UserDialog(
     var editorScope by remember(editor) { mutableStateOf(editor) }
     var password by remember { mutableStateOf("") }
     var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = { onDone(null) },
         title = { Text(user.name) },
         text = {
@@ -480,7 +479,7 @@ private fun UserDialog(
         },
         dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } },
     )
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${user.name}?") },
         text = { Text("Their account, watch history and settings are removed from the server.") },
@@ -538,7 +537,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
         }
     }
     undoing?.let { e ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { undoing = null },
             title = { Text("Undo this change?") },
             text = { Text("${e.userName}'s change to ${e.itemName} (${e.summary}) is put back as it was.") },

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -65,7 +64,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
     // Synced but with nobody invited yet: still "not shared" here.
     val current = info?.takeIf { it.members.isNotEmpty() || !it.isOwner(shared.userId) }
     val isOwner = current == null || current.isOwner(shared.userId)
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (current == null) "Share this script" else "Shared script") },
         text = {

@@ -16,7 +16,6 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -628,7 +627,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             }
         }
         message?.let { (header, text) ->
-            AlertDialog(onDismissRequest = { message = null }, title = { Text(header) }, text = { Text(text) },
+            NitrateDialog(onDismissRequest = { message = null }, title = { Text(header) }, text = { Text(text) },
                 confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } })
             LaunchedEffect(header, text) { kotlinx.coroutines.delay(10_000); message = null }
         }
@@ -670,7 +669,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 /** A playback guard's question (or a refusal, whose only choice is OK): its choices in order; dismissing is Cancel. */
 @Composable
 fun GuardDialog(ask: GuardDecision.Ask, onAnswer: (GuardAction) -> Unit) {
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = { onAnswer(GuardAction.Cancel) },
         title = { Text(ask.title) },
         text = { Text(ask.message) },

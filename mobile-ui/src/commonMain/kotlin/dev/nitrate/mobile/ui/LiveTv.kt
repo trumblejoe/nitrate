@@ -22,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
@@ -94,7 +93,7 @@ fun LiveTvScreen(actions: AppActions) {
         }
     }
     chosen?.let { p ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { chosen = null },
             title = { Text(p.title) },
             text = {

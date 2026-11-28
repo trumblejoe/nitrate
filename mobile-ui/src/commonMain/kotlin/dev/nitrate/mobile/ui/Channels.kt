@@ -16,7 +16,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -106,7 +105,7 @@ fun ChannelsScreen(actions: AppActions) {
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
     chosen?.let { (g, p) ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { chosen = null },
             title = { Text(p.title) },
             text = {
@@ -249,7 +248,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     if (c != null && i != null && i in c.blocks.indices) {
         BlockSheet(server, c.blocks[i], { b -> channel = c.copy(blocks = c.blocks.mapIndexed { j, x -> if (j == i) b else x }) }) { editingBlock = null }
     }
-    if (confirmDelete && c != null) AlertDialog(
+    if (confirmDelete && c != null) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${c.name}?") },
         text = { Text("Everyone loses the channel and its guide. Nothing in the library changes.") },
@@ -269,7 +268,7 @@ private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typogr
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onDone: () -> Unit) {
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDone,
         title = { Text("Time slot") },
         text = {

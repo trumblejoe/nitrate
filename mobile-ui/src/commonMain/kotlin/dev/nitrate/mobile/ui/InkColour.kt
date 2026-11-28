@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -52,7 +51,7 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
     var argb by remember { mutableStateOf(display.inkArgb) }
     var hue by remember { mutableFloatStateOf(InkPalette.hue(display.inkArgb).toFloat()) }
     var light by remember { mutableFloatStateOf(0.9f) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ink colour") },
         text = {

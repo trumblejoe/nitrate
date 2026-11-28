@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -76,7 +75,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
     }
     LaunchedEffect(Unit) { if (startNow) run() }
 
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = { if (!running) onDismiss() },
         title = { Text("Server speed check") },
         text = {
@@ -158,7 +157,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
             runCatching { actions.server.watchTimingReport() }.getOrNull()?.let { report = it }
         }
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Why is Watched slow?") },
         text = {

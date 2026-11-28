@@ -146,7 +146,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
                     // Easy mode asks first.
                     var asking by remember { mutableStateOf(false) }
                     OutlinedButton(onClick = { if (easy) asking = true else scope.launch { c.signOut(); onSignedOut() } }) { Text("Sign out") }
-                    if (asking) androidx.compose.material3.AlertDialog(
+                    if (asking) NitrateDialog(
                         onDismissRequest = { asking = false },
                         title = { Text("Sign out?") },
                         text = { Text("You'll need your password to sign in again.") },

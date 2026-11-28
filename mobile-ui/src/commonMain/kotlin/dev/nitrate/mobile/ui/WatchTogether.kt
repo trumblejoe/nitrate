@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,7 +59,7 @@ fun SessionJoinPrompt(actions: AppActions, inPlayer: Boolean) {
 /** The join prompt: who started it and what, then Join, the beginning for a late joiner, Not now. */
 @Composable
 fun SessionJoinDialog(prompt: SessionPrompt, problem: String? = null, onDismiss: () -> Unit, onChoose: (SessionChoice) -> Unit) {
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(prompt.title) },
         text = {
@@ -188,7 +187,7 @@ fun WatchInvitePrompt(actions: AppActions) {
     val invites by container.watchInvites.collectAsState()
     val scope = rememberCoroutineScope()
     val invite = invites.firstOrNull() ?: return
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = { scope.launch { container.dismissInvite(invite) } },
         title = { Text("Watch with them?") },
         text = { Text(invite.text + ". Joining puts you in their session: what they play, plays for you.") },
@@ -220,7 +219,7 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
         }
     }
     problem?.takeIf { asking == null && due == null }?.let { p ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { problem = null },
             title = { Text("Couldn't start the Group Watch Session") },
             text = { Text(p) },
@@ -230,7 +229,7 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
     if (inPlayer) return
     due?.let { a ->
         val (title, text) = dev.nitrate.core.partners.AskPrompt.due(a)
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { asks.startDue(false) },
             title = { Text(title) },
             text = { Text(text) },
@@ -248,7 +247,7 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
 fun WatchAskDialog(ask: dev.nitrate.core.partners.WatchAsk, problem: String? = null, onStart: () -> Unit, onNotNow: () -> Unit) {
     val clock = { ms: Long -> dev.nitrate.mobile.platform.formatTime(ms) }
     val (title, text) = dev.nitrate.core.partners.AskPrompt.question(ask, clock)
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onNotNow,
         title = { Text(title) },
         text = {

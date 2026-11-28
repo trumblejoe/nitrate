@@ -147,7 +147,9 @@ fun DetailsScreen(
         value = if (watchPartners && showId != null) runCatching { repository.partnerProgress(showId) }.getOrDefault(emptyList()) else emptyList()
     }
 
-    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress) {
+    // Its dialogs take the title's colour.
+    val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(item) ?: repository.imageUrl(item, ImageKind.PRIMARY, 360))
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize())
 

@@ -98,7 +98,7 @@ fun WatchPartyPrompt(actions: AppActions, inPlayer: Boolean) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WatchPartySheet(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (PartyChoice) -> Unit) {
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         WatchPartyChoices(prompt, onDismiss, onChoose)
     }
 }
@@ -140,7 +140,7 @@ fun ScheduleChangePrompt(actions: AppActions, inPlayer: Boolean) {
     // Over the player too (it plays on); after a watch party's prompt.
     if (party != null) return
     val prompt = dev.nitrate.core.partners.SchedulePrompt.of(n) ?: return
-    androidx.compose.material3.ModalBottomSheet(onDismissRequest = { container.scheduleAsks.dismiss(n) }) {
+    NitrateSheet(onDismissRequest = { container.scheduleAsks.dismiss(n) }) {
         ScheduleChangeChoices(prompt, onLater = { container.scheduleAsks.dismiss(n) }) { yes ->
             scope.launch { container.scheduleAsks.answer(n, yes)?.let(platform.toast) }
         }

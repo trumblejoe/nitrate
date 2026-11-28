@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,7 +36,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -166,7 +164,7 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
 @Composable
 private fun AddSceneDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var heading by remember { mutableStateOf("INT. ") }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("New scene") },
         text = { OutlinedTextField(heading, { heading = it }, label = { Text("Scene heading") }, singleLine = true) },
@@ -183,7 +181,7 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
     val meta = ctx.story.sceneMeta(sceneId)
     var synopsis by remember(sceneId) { mutableStateOf(meta.synopsis) }
     var assigning by remember { mutableStateOf(false) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(scene?.heading ?: "Scene", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ChangedBy(meta.record)
@@ -289,7 +287,7 @@ fun ListsPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
 @Composable
 private fun NameDialog(title: String, label: String, onDone: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, label = { Text(label) }, singleLine = true) },
@@ -308,7 +306,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     var linking by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val ref = Ref.entry(entry.id)
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(live.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (live.record == null) Text("Found in the script. Write about them and they're kept.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -366,7 +364,7 @@ private fun LinkDialog(ctx: StoryContext, from: Ref, to: Ref? = null, onDismiss:
         ctx.story.lists().flatMap { l -> ctx.story.listItems(l, ctx.scenes).map { Ref.entry(it.id) to "${it.name} (${l.name})" } } +
             ctx.scenes.filter { it.id != null }.map { Ref.scene(it.id!!) to "${it.index + 1}. ${it.heading}" }
     }.filter { it.first != from }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Link ${nameOf(ctx, from)} to…") },
         text = {
@@ -514,7 +512,7 @@ fun ActivityPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
 private fun VersionDialog(ctx: StoryContext, history: StoryHistory, activity: Activity, onDismiss: () -> Unit) {
     val text by produceState<String?>(null, activity.toVersion) { value = runCatching { history.textAt(activity.toVersion) }.getOrNull() }
     var confirm by remember { mutableStateOf(false) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("As it was at ${whenText(activity.untilMs)}") },
         text = {

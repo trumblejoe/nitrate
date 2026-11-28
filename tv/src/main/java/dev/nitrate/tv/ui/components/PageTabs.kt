@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.core.look.DarkGlass
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import dev.nitrate.core.pages.TabStyle
@@ -95,13 +96,17 @@ fun PageTabs(
             .background(Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x14FFFFFF), Color(0x1FFFFFFF))), RoundedCornerShape(20.dp))
             .border(1.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(20.dp))
             .padding(5.dp)
+        TabStyle.DARK_GLASS -> Modifier
+            .background(Brush.verticalGradient(DarkGlass.TAB_STRIP.map { Color(it) }), RoundedCornerShape(20.dp))
+            .border(1.dp, Brush.verticalGradient(DarkGlass.EDGE.map { Color(it) }), RoundedCornerShape(20.dp))
+            .padding(5.dp)
         TabStyle.FILM -> Modifier.drawBehind { filmStrip() }.padding(horizontal = 14.dp, vertical = 16.dp)
         else -> Modifier
     }
     val gap = when (style) {
         TabStyle.UNDERLINE -> 28.dp
         TabStyle.LARGE -> 30.dp
-        TabStyle.PILL, TabStyle.GLASS -> 2.dp
+        TabStyle.PILL, TabStyle.GLASS, TabStyle.DARK_GLASS -> 2.dp
         TabStyle.FILM -> 8.dp
         TabStyle.NEON, TabStyle.BRUSH -> 22.dp
         TabStyle.MARQUEE -> 18.dp
@@ -175,6 +180,34 @@ private fun TabFace(style: TabStyle, label: String, open: Boolean, focused: Bool
             ) {
                 Text(label, color = if (focused) Color(0xFF14161C) else Color.White.copy(alpha = if (open) 1f else 0.75f), fontSize = 15.sp,
                     fontWeight = if (open || focused) FontWeight.SemiBold else FontWeight.Normal)
+            }
+        }
+        TabStyle.DARK_GLASS -> {
+            // Smoked panes: the open one lit from within (a lighter smoke, an amber dot), the focused
+            // one brighter still with a light edge and a soft glow; the words stay white throughout.
+            val shape = RoundedCornerShape(16.dp)
+            Box(
+                Modifier
+                    .drawBehind {
+                        if (grow > 0f) drawRoundRect(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.14f * grow), Color.Transparent), center = center, radius = size.width * 0.7f),
+                            topLeft = Offset(-12f, -12f), size = Size(size.width + 24f, size.height + 24f), cornerRadius = CornerRadius(28f))
+                    }
+                    .background(
+                        when {
+                            focused -> Brush.verticalGradient(DarkGlass.TAB_FOCUSED.map { Color(it) })
+                            open -> Brush.verticalGradient(DarkGlass.TAB_OPEN.map { Color(it) })
+                            else -> Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                        }, shape,
+                    )
+                    .then(if (focused) Modifier.border(1.dp, Brush.verticalGradient(listOf(Color(0xB3FFFFFF), Color(0x1FFFFFFF))), shape) else Modifier)
+                    .scale(1f + 0.05f * grow)
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (open) Box(Modifier.padding(end = 7.dp).size(6.dp).background(Amber, CircleShape))
+                    Text(label, color = Color.White.copy(alpha = if (open || focused) 1f else 0.7f), fontSize = 15.sp,
+                        fontWeight = if (open || focused) FontWeight.SemiBold else FontWeight.Normal)
+                }
             }
         }
         TabStyle.NEON -> {

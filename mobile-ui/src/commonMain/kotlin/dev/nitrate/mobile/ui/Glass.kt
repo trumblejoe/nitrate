@@ -1,0 +1,141 @@
+package dev.nitrate.mobile.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
+import dev.nitrate.core.look.DarkGlass
+
+/** The title a dialog or sheet belongs to tints it (its artwork's colour): set by details pages; null elsewhere (plain dark glass). */
+val LocalDialogTint = compositionLocalOf<Color?> { null }
+
+/** Words on dark glass: the title's, and the softer body's. */
+private val GlassTitle = Color(0xFFF4F1F8)
+private val GlassBody = Color(0xFFCDC8D6)
+
+/**
+ * What's inside glass draws on it, not over it: Material's own surface colour (list rows, chips'
+ * resting fill) is clear there, everything else as the app's theme has it.
+ */
+@Composable
+private fun OnGlass(content: @Composable () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    MaterialTheme(colorScheme = scheme.copy(surface = Color.Transparent), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
+}
+
+/** Dark glass (core `DarkGlass`), tinted with [LocalDialogTint] where there is one, with its light edge, in [shape]. */
+@Composable
+fun Modifier.darkGlass(shape: Shape, solid: Boolean = false): Modifier {
+    val tint = LocalDialogTint.current
+    val pane = DarkGlass.tinted(tint?.toArgb()?.toLong()?.and(0xFFFFFFFFL)).map { Color(it) }
+    return this.clip(shape)
+        // Over a page's words (a dialog), nothing shows through: sharp text behind would fight its own.
+        .then(if (solid) Modifier.background(Color(DarkGlass.PLAIN[2] or 0xFF000000), shape) else Modifier)
+        .background(Brush.verticalGradient(pane), shape)
+        .border(1.dp, Brush.verticalGradient(DarkGlass.EDGE.map { Color(it) }), shape)
+}
+
+/**
+ * Every dialog's frame (in place of Material's `AlertDialog`, the same slots): dark glass, tinted by
+ * the title where there is one; the title in white, the words under it softer, the buttons at the end.
+ */
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun NitrateDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    properties: DialogProperties = DialogProperties(),
+) {
+    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
+        OnGlass {
+        Column(Modifier.darkGlass(RoundedCornerShape(28.dp), solid = true).padding(24.dp)) {
+            icon?.let {
+                Box(Modifier.padding(bottom = 16.dp).align(Alignment.CenterHorizontally)) {
+                    CompositionLocalProvider(LocalContentColor provides accentColor()) { it() }
+                }
+            }
+            title?.let {
+                Box(Modifier.padding(bottom = 16.dp)) {
+                    CompositionLocalProvider(LocalContentColor provides GlassTitle) { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { it() } }
+                }
+            }
+            text?.let {
+                Box(Modifier.weight(1f, fill = false).padding(bottom = 24.dp)) {
+                    CompositionLocalProvider(LocalContentColor provides GlassBody) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() } }
+                }
+            }
+            FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                dismissButton?.invoke()
+                confirmButton()
+            }
+        }
+        }
+    }
+}
+
+/**
+ * Every bottom sheet's frame (in place of Material's `ModalBottomSheet`): dark glass with rounded top
+ * corners and its own grab handle, reaching down under the navigation bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NitrateSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    sheetState: SheetState = rememberModalBottomSheetState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+        sheetState = sheetState,
+        containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        dragHandle = null,
+        contentWindowInsets = { WindowInsets(0) },
+    ) {
+        Column(Modifier.fillMaxWidth().darkGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp).size(width = 36.dp, height = 4.dp)
+                    .background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),
+            )
+            OnGlass { CompositionLocalProvider(LocalContentColor provides GlassTitle) { content() } }
+        }
+    }
+}

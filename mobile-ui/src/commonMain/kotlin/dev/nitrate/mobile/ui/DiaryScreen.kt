@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -131,7 +130,7 @@ private fun DiaryEditDialog(e: DiaryEntry, onSave: (rating: Int?, note: String) 
     var rating by remember { mutableFloatStateOf((e.rating ?: 0).toFloat()) }
     var note by remember { mutableStateOf(e.note.orEmpty()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(e.title) },
         text = {

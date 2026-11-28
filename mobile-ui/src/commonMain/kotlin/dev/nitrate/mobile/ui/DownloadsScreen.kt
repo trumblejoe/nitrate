@@ -27,7 +27,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -156,7 +155,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
     }
 
     removing?.let { r ->
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { removing = null },
             title = { Text(if (r.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
             text = { Text("${r.item.episodeLabel ?: r.item.name} will be removed from this device. It stays on your server.") },
@@ -337,7 +336,7 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
     }
     if (picking) DownloadDialog(actions, listOf(item), item.episodeLabel ?: item.name) { picking = false }
     if (confirmRemove && record != null) {
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(if (record.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
             text = { Text("Removes it from this device. It stays on your server.") },
@@ -368,7 +367,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     val askNotifications = dev.nitrate.mobile.platform.rememberNotificationPermission { }
 
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Smart downloads") },
         text = {
@@ -443,7 +442,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
     val list = options?.getOrNull()
     val selected = chosen ?: list?.firstOrNull { it.quality == settings.quality && it.worthwhile }?.quality ?: DownloadQuality.ORIGINAL
 
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (items.size > 1) "Download ${items.size} episodes" else "Download") },
         text = {

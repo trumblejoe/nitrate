@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Switch
@@ -61,7 +59,7 @@ class ListPanel(val title: String, val libraryId: String, val vm: dev.nitrate.an
 @Composable
 fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDismiss: () -> Unit, list: ListPanel? = null) {
     if (row != null && panel != null) RowCustomizeSheet(row, panel, actions, onDismiss)
-    else ModalBottomSheet(onDismissRequest = onDismiss) {
+    else NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(list?.title ?: panel?.title.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
@@ -145,7 +143,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     if (editingRows) PageEditor(panel.title, vm, actions, libraryId = panel.libraryId, onDone = { editingRows = false })
     if (renaming && entry != null) {
         var name by remember { mutableStateOf(vm.titleOf(entry)) }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename row") },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
@@ -154,7 +152,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
         )
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(if (tab == 0) row.title else panel.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))

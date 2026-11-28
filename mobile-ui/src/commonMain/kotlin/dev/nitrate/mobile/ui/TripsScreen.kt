@@ -19,7 +19,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -304,7 +302,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
             draft = draft?.let { t -> if (t.picks.any { it.id == pick.id }) t else t.copy(picks = t.picks + pick) }
         }
     }
-    if (confirmDelete) AlertDialog(
+    if (confirmDelete) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${trip.name}?") },
         text = { Text("The plan goes from every device. What's already downloaded stays until you clear it.") },
@@ -384,7 +382,7 @@ fun AddToTripSheet(actions: AppActions, onDismiss: () -> Unit, onPick: (MediaIte
         kotlinx.coroutines.delay(300)
         value = runCatching { actions.server.search(query, actions.container.searchAreas() - dev.nitrate.core.search.SearchArea.MUSIC - dev.nitrate.core.search.SearchArea.LIVE_TV) }.getOrNull()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
             OutlinedTextField(query, { query = it }, label = { Text("Find a film, show or collection") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             val r = results

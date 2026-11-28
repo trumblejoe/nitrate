@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -151,7 +150,7 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
     picking?.let { what ->
         val options = if (what == "language") languages else countries
         var filter by remember { mutableStateOf("") }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { picking = null },
             title = { Text(if (what == "language") "Metadata language" else "Country") },
             text = {

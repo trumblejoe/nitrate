@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,7 +64,7 @@ fun GroupMarkQuestion(marker: GroupMarker) {
         marker.asking = null
         marker.mark(listOf(group.id) + if (all) others.map { it.id } else emptyList(), item, true)
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = { answer(false) },
         title = { Text(GroupMarks.question(others)) },
         text = { Text("Marked watched with ${GroupMarks.caption(group)}. It's the next part for ${dev.nitrate.core.partners.WatchPartners.names(others.map { GroupMarks.caption(it) })} too.") },

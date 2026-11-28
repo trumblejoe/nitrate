@@ -606,7 +606,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
         ) + mpvRows
-    androidx.compose.material3.AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Info") },
         text = {

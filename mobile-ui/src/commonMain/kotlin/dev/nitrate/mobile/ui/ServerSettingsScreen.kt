@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -49,7 +48,7 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     val result by produceState<Result<ServerSettings>?>(null) { value = runCatching { actions.server.serverSettings() } }
     var copied by remember { mutableStateOf(false) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {

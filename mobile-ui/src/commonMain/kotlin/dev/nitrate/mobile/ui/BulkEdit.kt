@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,7 +66,7 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
     // The genres the selected titles have (to remove), with the library's as a fallback.
     val presentGenres = (items.flatMap { it.genres } + libraryGenres).distinct().sorted()
 
-    ModalBottomSheet(onDismissRequest = { if (step != "running") onDone(result?.changed?.let { it > 0 } == true) }) {
+    NitrateSheet(onDismissRequest = { if (step != "running") onDone(result?.changed?.let { it > 0 } == true) }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Edit ${items.size} titles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             when (step) {

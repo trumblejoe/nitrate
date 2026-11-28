@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -69,7 +68,7 @@ fun PlayerMoreSheet(
     val offset by session.subtitleOffsetMs.collectAsState()
     val audioDelay by session.audioDelayMs.collectAsState()
     val scope = rememberCoroutineScope()
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(

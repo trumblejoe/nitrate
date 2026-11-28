@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +52,7 @@ val CopyIcon: ImageVector by lazy {
 fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     var copied by remember { mutableStateOf(false) }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {

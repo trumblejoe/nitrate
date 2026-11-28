@@ -3,7 +3,6 @@ package dev.nitrate.mobile.ui
 import dev.nitrate.core.model.ItemKind
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -416,7 +415,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String) {
                                 var asking by remember { mutableStateOf(false) }
                                 val easy = LocalDisplayPrefs.current.easyMode
                                 IconButton(onClick = { if (easy) asking = true else change { server.removeFromPlaylist(playlistId, listOf(entry)) } }) { Icon(Icons.Default.Close, "Remove") }
-                                if (asking) androidx.compose.material3.AlertDialog(
+                                if (asking) NitrateDialog(
                                     onDismissRequest = { asking = false },
                                     title = { Text("Remove from the playlist?") },
                                     text = { Text(item.displayTitle) },
@@ -454,7 +453,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String) {
     }
     if (renaming) {
         var name by remember { mutableStateOf(playlist?.name.orEmpty()) }
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { renaming = false },
             title = { Text("Rename playlist") },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
@@ -463,7 +462,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String) {
         )
     }
     if (deleting) {
-        AlertDialog(
+        NitrateDialog(
             onDismissRequest = { deleting = false },
             title = { Text("Delete “${playlist?.name}”?") },
             text = { Text("The playlist goes; the movies and episodes in it stay.") },

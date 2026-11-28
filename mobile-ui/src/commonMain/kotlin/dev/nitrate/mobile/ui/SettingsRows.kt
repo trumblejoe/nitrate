@@ -133,7 +133,7 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
     var code by remember { mutableStateOf("") }
     var status by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
     var busy by remember { mutableStateOf(false) }
-    androidx.compose.material3.AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Sign in another device") },
         text = {
@@ -209,7 +209,7 @@ internal fun LastCrashRow(actions: AppActions) {
         supportingContent = { Text(message ?: "What went wrong last time, to copy or save in your server's logs for a bug report") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
-    if (open) androidx.compose.material3.AlertDialog(
+    if (open) NitrateDialog(
         onDismissRequest = { open = false },
         title = { Text("Nitrate closed unexpectedly") },
         text = {

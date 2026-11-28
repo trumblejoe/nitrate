@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -30,27 +29,27 @@ fun UpdatePrompt(updater: AppUpdater) {
 fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, onLater: (AppRelease) -> Unit, onDismiss: () -> Unit, onReoffer: (AppRelease) -> Unit = {}) {
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
     when (state) {
-        is UpdateState.Available -> AlertDialog(
+        is UpdateState.Available -> NitrateDialog(
             onDismissRequest = { onLater(state.release) },
             title = { Text("Update available") },
             text = { ReleaseNotes(state.release) },
             confirmButton = { TextButton(onClick = { onUpdate(state.release) }) { Text("Update") } },
             dismissButton = { TextButton(onClick = { onLater(state.release) }) { Text("Later") } },
         )
-        is UpdateState.Downloading -> AlertDialog(
+        is UpdateState.Downloading -> NitrateDialog(
             onDismissRequest = {},
             title = { Text("Downloading ${state.release.title}") },
             text = { LinearProgressIndicator(progress = { state.progress }, color = accentColor(), modifier = Modifier.fillMaxWidth()) },
             confirmButton = {},
         )
-        is UpdateState.NeedsPermission -> AlertDialog(
+        is UpdateState.NeedsPermission -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Allow Nitrate to install updates") },
             text = { Text("Android asks once: turn on \"Allow from this source\" for Nitrate, then come back and tap Update.") },
             confirmButton = { TextButton(onClick = { platformActions.launch(state.settings); onReoffer(state.release) }) { Text("Open settings") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
         )
-        is UpdateState.Failed -> AlertDialog(
+        is UpdateState.Failed -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Update") },
             text = { Text(state.message) },

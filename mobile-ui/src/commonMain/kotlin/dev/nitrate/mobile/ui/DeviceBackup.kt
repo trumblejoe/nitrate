@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -86,7 +85,7 @@ fun RestoreChooser(
         DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onApplied() } }, onBack = { preview = null })
         return
     }
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -115,7 +114,7 @@ fun RestoreChooser(
 /** What restoring would change, setting by setting, before anything is applied. */
 @Composable
 fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) {
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onBack,
         title = { Text("Differences") },
         text = {

@@ -78,7 +78,7 @@ fun PageBackground(choice: PageBackdrop, artwork: String?, modifier: Modifier = 
     }
 }
 
-private fun argbOf(c: Color): Long {
+internal fun argbOf(c: Color): Long {
     fun ch(v: Float) = (v * 255f + 0.5f).toLong().coerceIn(0, 255)
     return (0xFFL shl 24) or (ch(c.red) shl 16) or (ch(c.green) shl 8) or ch(c.blue)
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,7 +51,7 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
     val scope = rememberCoroutineScope()
     val l = listing
     val editable = l?.getOrNull()?.format == "zip"
-    AlertDialog(
+    NitrateDialog(
         onDismissRequest = onDone,
         title = { Text("Comic details") },
         text = {
