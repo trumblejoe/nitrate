@@ -1,0 +1,42 @@
+# The client against a real Jellyfin 12.4 (core JellyfinLiveTest), with tools/live-server.sh's
+# small library: run by hand, and when the Jellyfin client or this check changes. Not read by the
+# release; a failure here says the client and a real server disagree.
+name: Live server
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'core/src/commonMain/kotlin/dev/nitrate/core/jellyfin/**'
+      - 'core/src/jvmTest/kotlin/dev/nitrate/core/jellyfin/JellyfinLiveTest.kt'
+      - 'tools/live-*.sh'
+      - '.github/workflows/live.yml'
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Jellyfin 12.4 with the test library
+        run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
+      - name: Live tests
+        env:
+          JELLYFIN_URL: http://127.0.0.1:8096
+          JELLYFIN_USER: nitrate
+          JELLYFIN_PASSWORD: nitrate-live
+          JELLYFIN_FIXTURE: "1"
+        run: ./gradlew :core:jvmTest --tests '*JellyfinLiveTest*'
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-results
+          path: |
+            core/build/reports/tests/jvmTest
+            ${{ runner.temp }}/jellyfin/log

@@ -132,4 +132,14 @@ class DetailsFactsTest {
         assertEquals(false, prefs.shows(DetailsPart.TIME_LEFT))
         assertEquals(true, prefs.shows(DetailsPart.PROGRESS))
     }
+
+    @Test fun easyModeStartsOnMinimalUnlessChosen() {
+        val p = dev.nitrate.core.pages.DisplayPrefs()
+        assertEquals(DetailsPreset.MINIMAL.off, p.withEasyMode(true).detailsOff)
+        // The user's own choice stays, on and off.
+        val own = p.copy(detailsOff = setOf(DetailsPart.TIME_LEFT))
+        assertEquals(setOf(DetailsPart.TIME_LEFT), own.withEasyMode(true).detailsOff)
+        assertEquals(DetailsPreset.MINIMAL.off, p.withEasyMode(true).withEasyMode(false).detailsOff)
+        assertEquals(false, p.withEasyMode(true).withEasyMode(false).easyMode)
+    }
 }

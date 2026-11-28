@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# For CI's live check (.github/workflows/live.yml): Jellyfin 12.4 in the background with
+# tools/live-library.sh's library, set up through its startup API with the user nitrate /
+# nitrate-live, libraries scanned. Leaves the server running; its log is <dir>/log/.
+# Usage: tools/live-server.sh <dir>
+set -euo pipefail
+dir=${1:?usage: live-server.sh <dir>}
+url=http://127.0.0.1:8096
+mkdir -p "$dir"/{data,cache,config,log,media}
+curl -sSL https://repo.jellyfin.org/files/server/linux/latest-stable/amd64/jellyfin_12.4-amd64.tar.xz | tar -xJ -C "$dir"
+"$(dirname "$0")/live-library.sh" "$dir/media"
+"$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
+  --ffmpeg "$(command -v ffmpeg)" --nowebclient > "$dir/log/console.log" 2>&1 &
+for _ in $(seq 1 90); do curl -sf "$url/System/Info/Public" > /dev/null && break; sleep 2; done
+curl -sf "$url/System/Info/Public"; echo
+json='Content-Type: application/json'
+curl -sf -X POST "$url/Startup/Configuration" -H "$json" -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}'
+curl -sf "$url/Startup/User" > /dev/null
+curl -sf -X POST "$url/Startup/User" -H "$json" -d '{"Name":"nitrate","Password":"nitrate-live"}'
+curl -sf -X POST "$url/Startup/RemoteAccess" -H "$json" -d '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
+curl -sf -X POST "$url/Startup/Complete"
+client='MediaBrowser Client="live-check", Device="ci", DeviceId="live-check", Version="1"'
+token=$(curl -sf -X POST "$url/Users/AuthenticateByName" -H "$json" -H "Authorization: $client" -d '{"Username":"nitrate","Pw":"nitrate-live"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessToken"])')
+auth="Authorization: $client, Token=\"$token\""
+add() { curl -sf -X POST "$url/Library/VirtualFolders?name=$1&collectionType=$2&paths=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$3")&refreshLibrary=true" -H "$auth" -H "$json" -d '{"LibraryOptions":{}}'; }
+add Films movies "$dir/media/movies"
+add Shows tvshows "$dir/media/shows"
+# Scanned: the film and all five episodes known.
+for _ in $(seq 1 90); do
+  n=$(curl -sf "$url/Items?recursive=true&includeItemTypes=Episode,Movie&enableTotalRecordCount=true&limit=0" -H "$auth" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("TotalRecordCount",0))' || echo 0)
+  [ "$n" -ge 6 ] && { echo "Scanned: $n items"; exit 0; }
+  sleep 2
+done
+echo "Library scan didn't finish: $n items"; exit 1

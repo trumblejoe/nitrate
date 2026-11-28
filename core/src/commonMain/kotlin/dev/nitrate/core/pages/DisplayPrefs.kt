@@ -150,6 +150,15 @@ data class DisplayPrefs(
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */
     val menuPlaylists: Map<String, String> = emptyMap(),
 ) {
+    /**
+     * Easy mode on or off. Turned on, details pages start on Minimal (core `details/DetailsPreset`)
+     * unless the user already chose their own parts; turned off, the parts stay as they are.
+     */
+    fun withEasyMode(on: Boolean): DisplayPrefs = copy(
+        easyMode = on,
+        detailsOff = if (on && detailsOff.isEmpty()) dev.nitrate.core.details.DetailsPreset.MINIMAL.off else detailsOff,
+    )
+
     /** Whether a details page shows [part] (Settings → Display → Details pages). */
     fun shows(part: dev.nitrate.core.details.DetailsPart): Boolean = part !in detailsOff
 

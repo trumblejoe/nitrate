@@ -1146,4 +1146,47 @@ class JellyfinLiveTest {
         println(dev.nitrate.core.account.ServerSettings(listOf(group)).render())
         assertTrue(group.settings.first { it.label == "Plugin" }.value in setOf("Installed and answering", "Not installed"))
     }
+
+    /**
+     * What the details pages and viewing order read from a real server: a special's "airs before"
+     * placement (only sent when asked for), the next episode still to air, each episode's people, a
+     * show's airing, and an item's file facts. Against tools/live-library.sh's library
+     * (JELLYFIN_FIXTURE set) every one must be there; on another library what's found is printed.
+     */
+    @Test
+    fun `details parts and viewing order read real answers`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val strict = System.getenv("JELLYFIN_FIXTURE") != null
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val shows = client.views().flatMap { client.libraryPage(it, dev.nitrate.core.LibrarySort.NAME, 0, 50, false).first }.filter { it.kind == ItemKind.SERIES }
+        assumeTrue("Needs a show", shows.isNotEmpty())
+        val show = shows.firstOrNull { it.name == "Test Show" } ?: shows.first()
+        val full = client.getItem(show.id)
+        println("Airing: ${full.airing} studios=${full.studios} people=${full.people.map { "${it.name}/${it.type}" }}")
+        val all = client.allEpisodes(show.id)
+        val specials = all.filter { it.seasonNumber == 0 }
+        println("Specials: " + specials.map { "${it.name} before=${it.airsBeforeSeason}/${it.airsBeforeEpisode} after=${it.airsAfterSeason}" })
+        val order = dev.nitrate.core.episodes.UpNext.inOrder(all)
+        println("Viewing order: " + order.map { dev.nitrate.core.details.DetailsFacts.label(it) })
+        val next = client.nextAiring(show.id)
+        println("Next to air: ${next?.let { dev.nitrate.core.details.DetailsFacts.nextAiringLine(it) }}")
+        val people = client.episodePeople(show.id)
+        println("Episode people: " + people.mapValues { (_, p) -> p.map { it.name } })
+        val episode = order.firstOrNull { !it.isMissing && it.seasonNumber != 0 }
+        val facts = episode?.let { client.getItem(it.id).facts }
+        println("File: ${facts?.let(dev.nitrate.core.details.DetailsFacts::technical)}")
+        if (!strict) return@runBlocking
+        // The fixture: S01E01, S01E02, the special before S2:E1, S2:E1, then S2:E2 dated 2030.
+        assertEquals("Continuing", full.airing?.status)
+        assertEquals(listOf("Sunday"), full.airing?.days)
+        assertTrue("the network", "Nitrate Pictures" in full.studios)
+        assertEquals("the special's placement arrives", 2, specials.single().airsBeforeSeason)
+        assertEquals(listOf("S1:E1", "S1:E2", "Special 1", "S2:E1", "S2:E2"), order.map { dev.nitrate.core.details.DetailsFacts.label(it) })
+        assertEquals("S2:E2 is the next to air", order.last().id, next?.id)
+        assertTrue("each episode's people", people.values.any { list -> list.any { it.name == "Maya Ortiz" } })
+        assertNotNull("an episode's file", facts?.video)
+        assertTrue("its sound", facts!!.audio.isNotEmpty())
+        assertTrue("its chapters", client.getItem(episode!!.id).chapters.size >= 2)
+    }
 }
