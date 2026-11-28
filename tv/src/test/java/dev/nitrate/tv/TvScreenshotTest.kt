@@ -2648,7 +2648,8 @@ class TvScreenshotTest {
         repeat(40) { if (!focusedHasText("Quality away from home")) press("down") }
         check(focusedHasText("Auto")) { "Auto by default; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        // The choice is saved to the device's settings and read back: give it a few frames.
+        repeat(20) { if (!focusedHasText("No limit")) { Thread.sleep(25); compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
         check(focusedHasText("No limit")) { "OK moves to the next choice; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Lower the quality automatically")) { "focused: ${focusedNodes()}" }
