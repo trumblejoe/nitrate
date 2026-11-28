@@ -142,19 +142,9 @@ fun MediaCard(
                         )
                     }
                 }
-                if (prefs.unwatchedCounts && !item.user.played) {
-                    item.user.unplayedCount?.takeIf { it > 0 && item.kind == dev.nitrate.core.model.ItemKind.SERIES }?.let {
-                        Text(
-                            "$it",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).padding(horizontal = 6.dp),
-                        )
-                    }
-                }
-                // Watched with a group: the user's word in a pill (amber when someone's ahead), and each
-                // partner's word under it, big enough to read across the room.
-                groupStanding(item)?.let { st ->
+                // Watched with a group: the standing (the user's word, each partner's) only on the
+                // Watching together row's cards; anywhere else just the people mark, below.
+                dev.nitrate.core.partners.TogetherRow.cardLine(item, LocalPartnersInfo.current, LocalGroupStandings.current, LocalInTogetherRow.current)?.let { st ->
                     androidx.compose.foundation.layout.Column(
                         Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 10.dp, end = 6.dp)
                             .background(Color(0xCC000000), MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
@@ -170,24 +160,44 @@ fun MediaCard(
                         if (st.partners.isNotEmpty()) Text(st.partners, style = MaterialTheme.typography.labelMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (grouped) {
-                    // Group: the people mark, lit when watched in the group.
-                    androidx.tv.material3.Icon(
-                        dev.nitrate.tv.ui.partners.GroupIcon, null,
-                        tint = if (groupLit) MaterialTheme.colorScheme.onPrimary else Color.White,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                            .background(if (groupLit) MaterialTheme.colorScheme.primary else Color(0xAA000000), MaterialTheme.shapes.small)
-                            .padding(horizontal = 4.dp, vertical = 1.dp).size(18.dp),
-                    )
-                } else if (item.user.played && prefs.watchedMarks) {
-                    Text(
-                        "✓",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                            .background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                            .padding(horizontal = 6.dp),
-                    )
+                // The marks, side by side at the top right so none sits on another: the user's own
+                // (the check, or a show's unwatched count) and, for a title watched with a group, the
+                // people mark at the end. A group's card or a part on a Group page has only the people
+                // mark, lit by the group's record.
+                val withAGroup = !grouped && dev.nitrate.core.partners.Viewing.withAGroup(item, LocalPartnersInfo.current, LocalGroupStandings.current)
+                androidx.compose.foundation.layout.Row(
+                    Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (!grouped) {
+                        if (item.user.played && prefs.watchedMarks) {
+                            Text(
+                                "✓",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).padding(horizontal = 6.dp),
+                            )
+                        } else if (prefs.unwatchedCounts && !item.user.played) {
+                            item.user.unplayedCount?.takeIf { it > 0 && item.kind == dev.nitrate.core.model.ItemKind.SERIES }?.let {
+                                Text(
+                                    "$it",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).padding(horizontal = 6.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (grouped || withAGroup) {
+                        androidx.tv.material3.Icon(
+                            dev.nitrate.tv.ui.partners.GroupIcon, null,
+                            tint = if (groupLit) MaterialTheme.colorScheme.onPrimary else Color.White,
+                            modifier = Modifier
+                                .background(if (groupLit) MaterialTheme.colorScheme.primary else Color(0xAA000000), MaterialTheme.shapes.small)
+                                .padding(horizontal = 4.dp, vertical = 1.dp).size(18.dp),
+                        )
+                    }
                 }
             }
         }

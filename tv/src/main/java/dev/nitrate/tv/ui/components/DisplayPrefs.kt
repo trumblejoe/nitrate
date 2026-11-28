@@ -17,6 +17,9 @@ val LocalDisplayPrefs = compositionLocalOf { DisplayPrefs() }
 val LocalGroupStandings = compositionLocalOf { emptyMap<String, dev.nitrate.core.partners.KeepUp>() }
 
 /** The user's watch groups and invites (null: none known, or no watch partners). */
+/** Cards drawn in the Watching together row (its invites and start card say so on the card); false everywhere else. */
+val LocalInTogetherRow = androidx.compose.runtime.staticCompositionLocalOf { false }
+
 val LocalPartnersInfo = compositionLocalOf<dev.nitrate.core.partners.PartnersInfo?> { null }
 
 /** The line about [item]'s show and the user's group (or an invite to watch it), if there is one. */

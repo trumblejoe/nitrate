@@ -304,6 +304,14 @@ object TogetherRow {
     }
 
     /**
+     * The standing on a card, only where it belongs: the Watching together row's cards (a group's
+     * card, an invite, the start card). Elsewhere (library pages, other rows) a title watched with a
+     * group carries just the people mark ([Viewing.withAGroup]), never "Level" or "Behind".
+     */
+    fun cardLine(item: MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>, inTogetherRow: Boolean): Standing? =
+        if (item.watchGroupId != null || inTogetherRow && (isStart(item) || inviteFor(item, info) != null)) line(item, info, standings) else null
+
+    /**
      * The line under a card: the start card's hint, an invite ("Sam invites you"), else where the
      * user stands in the shared show ([WatchPartners.standing]).
      */

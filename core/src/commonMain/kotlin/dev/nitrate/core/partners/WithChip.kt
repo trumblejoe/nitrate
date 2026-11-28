@@ -183,6 +183,14 @@ object Viewing {
         val title = TogetherRow.titleOf(item, standings) ?: return emptyList()
         return info?.on(title).orEmpty()
     }
+
+    /**
+     * A card anywhere but the Watching together row (a library page, Home's other rows) for a title
+     * the user watches with a group: it carries the people mark beside its own marks (the check or
+     * the unwatched count), never a standing line ([TogetherRow.cardLine]).
+     */
+    fun withAGroup(item: dev.nitrate.core.model.MediaItem, info: PartnersInfo?, standings: Map<String, KeepUp>): Boolean =
+        item.watchGroupId == null && !TogetherRow.isStart(item) && groupsOn(item, info, standings).isNotEmpty()
 }
 
 /** Where the item playing had got to, sampled as it plays (with where it counts as watched). */

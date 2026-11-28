@@ -137,30 +137,40 @@ fun MediaCard(
                     )
                 }
             }
-            // A group's card (Watching together, or half-watched with a group): the people mark, the same as on its pages.
-            if (item.watchGroupId != null) androidx.compose.material3.Icon(
-                NitrateIcons.Group, "Group",
-                tint = Color.White,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
-            ) else if (prefs.unwatchedCounts && !item.user.played) {
-                item.user.unplayedCount?.takeIf { it > 0 && item.kind == ItemKind.SERIES }?.let {
-                    Text(
-                        "$it",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = contentOn(accentColor()),
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(accentColor(), RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    )
+            // The marks, side by side at the top right so none sits on another: the user's own (the
+            // check, or a show's unwatched count) and, for a title watched with a group, the people
+            // mark at the end. A group's card (Watching together) has only the people mark.
+            val grouped = item.watchGroupId != null
+            val withAGroup = !grouped && dev.nitrate.core.partners.Viewing.withAGroup(item, LocalPartnersInfo.current, LocalGroupStandings.current)
+            androidx.compose.foundation.layout.Row(
+                Modifier.align(Alignment.TopEnd).padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!grouped) {
+                    if (item.user.played && prefs.watchedMarks) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "Watched",
+                            tint = Color.White,
+                            modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
+                        )
+                    } else if (prefs.unwatchedCounts && !item.user.played) {
+                        item.user.unplayedCount?.takeIf { it > 0 && item.kind == ItemKind.SERIES }?.let {
+                            Text(
+                                "$it",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = contentOn(accentColor()),
+                                modifier = Modifier.background(accentColor(), RoundedCornerShape(50)).padding(horizontal = 6.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
                 }
-            }
-            // A group's card has the people mark instead: never the user's own check on top of it.
-            if (item.user.played && prefs.watchedMarks && item.watchGroupId == null) {
-                Icon(
-                    Icons.Default.Check,
-                    contentDescription = "Watched",
+                if (grouped || withAGroup) androidx.compose.material3.Icon(
+                    NitrateIcons.Group, "Group",
                     tint = Color.White,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                        .background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
+                    modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
                 )
             }
         }

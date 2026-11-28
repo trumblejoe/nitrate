@@ -40,6 +40,23 @@ class WithChipTest {
         names.map { SessionMember(it.lowercase(), it, it == "Me", 0) }, true, 0L,
     )
 
+    /** Cards off the Watching together row: the people mark for a title watched with a group, never a standing or an invite. */
+    @Test fun cardsOffTheTogetherRowCarryOnlyThePeopleMark() {
+        val st = standings(kim)
+        val show = MediaItem("bear", "The Bear", ItemKind.SERIES)
+        assertTrue(Viewing.withAGroup(show, info(kim), st))
+        assertTrue(Viewing.withAGroup(eps[4], info(kim), st))
+        assertFalse(Viewing.withAGroup(film, info(kim), st))
+        // A group's own card is the group's: just its people mark (lit by the group's record), no second one.
+        assertFalse(Viewing.withAGroup(eps[3].copy(watchGroupId = "k"), info(kim), st))
+        // The standing only on a group's card; an invite only in the Watching together row.
+        assertNull(TogetherRow.cardLine(show, info(kim), st, inTogetherRow = false))
+        assertTrue(TogetherRow.cardLine(eps[3].copy(watchGroupId = "k"), info(kim), st, inTogetherRow = true) != null)
+        val invited = PartnersInfo(listOf(kim), listOf(IncomingRequest("r", "j", "Jessica", "bear", "The Bear", null, listOf("Jessica"), 0)), emptyList())
+        assertNull(TogetherRow.cardLine(show, invited, st, inTogetherRow = false))
+        assertEquals("Invited", TogetherRow.cardLine(show, invited, st, inTogetherRow = true)?.word)
+    }
+
     @Test fun saysWhichSituationThePlaybackIsIn() {
         val st = standings(tommySuzy)
         // Started anywhere but a group's card: no group, even where it's the next part.

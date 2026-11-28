@@ -65,6 +65,7 @@ fun CardRow(
     val state = androidx.compose.foundation.lazy.rememberLazyListState()
     PrefetchAlongRow(state, row.items) { repository.rowCardImages(it, display) }
     PrefetchAlongRow(state, row.items, ahead = 2) { listOf(repository.backdropUrl(it)) }
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalInTogetherRow provides (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS)) {
     Column {
         if (LocalRowTitle.current) Text(row.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
         // Wrap round: past the last card ▶ goes back to the first, and ◀ from the first to the last.
@@ -111,6 +112,7 @@ fun CardRow(
                 )
             }
         }
+    }
     }
 }
 

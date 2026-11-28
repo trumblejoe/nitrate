@@ -240,22 +240,32 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
-    @Test fun groupStandingsOnCards() = shoot("tv-group-standings") { c ->
-        fun ep(n: Int, series: String, played: Boolean = false) = dev.nitrate.core.model.MediaItem("$series-$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
-            seriesId = series, seriesName = series.replaceFirstChar { it.uppercase() }, seasonNumber = 1, indexNumber = n, user = dev.nitrate.core.model.UserState(played = played, positionMs = if (n == 3) 600_000 else 0))
-        val bear = (1..6).map { ep(it, "bear", played = it <= 2) }
-        val dune = (1..6).map { ep(it, "dune", played = it <= 4) }
+    /**
+     * A title watched with a group: on a library card (or any row but Watching together) just the
+     * people mark, beside the user's own check and never on it, no "Behind"/"Level"; the Watching
+     * together row's card for it keeps where everyone stands.
+     */
+    @Test fun groupStandingsOnCards() = shoot("tv-group-standings", act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Behind")).fetchSemanticsNodes().size == 1) { "the standing only on the group's card" }
+        check(shows("✓")) { "the library card keeps the user's own check" }
+        check(!shows("Invited")) { "an invite says so only on the Watching together row's card" }
+    }) { c ->
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fun ep(n: Int, played: Boolean = false) = dev.nitrate.core.model.MediaItem("s1e$n", "Episode $n", dev.nitrate.core.model.ItemKind.EPISODE,
+            seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = n, user = dev.nitrate.core.model.UserState(played = played))
+        val eps = (1..6).map { ep(it, played = it <= 2) }
         val keep = mapOf(
-            "bear" to dev.nitrate.core.partners.KeepUp.of("bear", bear, listOf(dev.nitrate.core.partners.PartnerProgress("g", "will", "Will", (1..5).map { "bear-$it" }.toSet(), "S1 E5", "bear-6"))),
-            "dune" to dev.nitrate.core.partners.KeepUp.of("dune", dune, listOf(dev.nitrate.core.partners.PartnerProgress("h", "kim", "Kim", (1..4).map { "dune-$it" }.toSet(), "S1 E4", "dune-5"))),
+            "series-1" to dev.nitrate.core.partners.KeepUp.of("series-1", eps, listOf(dev.nitrate.core.partners.PartnerProgress("g1", "user-2", "Will", (1..5).map { "s1e$it" }.toSet(), "S1 E5", "s1e6"))),
         )
-        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalGroupStandings provides keep) {
-            androidx.compose.foundation.layout.Column(Modifier.padding(top = 40.dp)) {
-                dev.nitrate.tv.ui.rows.CardRow(
-                    dev.nitrate.core.rows.MediaRow("home/continue_watching", "Continue Watching", listOf(bear[2], dune[4]), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE)),
-                    dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE), c.server,
-                    dev.nitrate.tv.ui.rows.RowActions({}, {}, {}, {}),
-                )
+        val show = dev.nitrate.core.model.MediaItem("series-1", "The Night Reel", dev.nitrate.core.model.ItemKind.SERIES, user = dev.nitrate.core.model.UserState(played = true))
+        androidx.compose.runtime.CompositionLocalProvider(
+            dev.nitrate.tv.ui.components.LocalGroupStandings provides keep, dev.nitrate.tv.ui.components.LocalPartnersInfo provides fake.partnerInfo,
+        ) {
+            androidx.compose.foundation.layout.Row(Modifier.padding(48.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(32.dp)) {
+                // A library card: the check, then the people mark beside it.
+                dev.nitrate.tv.ui.components.MediaCard(show, c.server.imageUrl(show, dev.nitrate.core.model.ImageKind.PRIMARY, 300), 200.dp, 2f / 3f, onClick = {}, title = "The Night Reel")
+                // The Watching together row's card: the people mark and where everyone stands.
+                dev.nitrate.tv.ui.components.MediaCard(eps[2].copy(watchGroupId = "g1"), c.server.imageUrl(eps[2], dev.nitrate.core.model.ImageKind.PRIMARY, 400), 360.dp, 16f / 9f, onClick = {}, title = "S1:E3")
             }
         }
     }
