@@ -31,14 +31,13 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, takeFocus: Boolean = true) {
-    val focus = remember { FocusRequester() }
     val button = when (action) {
         is CreditSkipper.Action.Skip -> "Watch credits"
         is CreditSkipper.Action.Offer -> "Skip to it"
         is CreditSkipper.Action.HeadsUp -> null
     }
+    val focus = rememberPromptFocus(action, button != null && takeFocus)
     LaunchedEffect(action) {
-        if (button != null && takeFocus) runCatching { focus.requestFocus() }
         delay(if (button == null) 6_000 else 10_000)
         onDone()
     }
@@ -49,7 +48,7 @@ fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action
         Text(CreditSkipper.message(action), style = MaterialTheme.typography.titleMedium, color = Color.White)
         if (button != null) {
             Spacer(Modifier.width(18.dp))
-            Button(onClick = { onAct(action); onDone() }, modifier = Modifier.focusRequester(focus)) { Text(button) }
+            Button(onClick = { onAct(action); onDone() }, modifier = focus.modifier) { Text(button) }
         }
     }
 }

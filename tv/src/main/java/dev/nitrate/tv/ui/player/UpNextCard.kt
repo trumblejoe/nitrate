@@ -52,9 +52,10 @@ fun UpNextCard(
     playlist: String? = null,
 ) {
     var left by remember(next.id) { mutableIntStateOf(seconds ?: 0) }
-    val playFocus = remember { FocusRequester() }
+    // Focus on Play now as it appears, kept on whichever button had it as the card turns compact and back.
+    val play = rememberPromptFocus(next.id, take = true, layout = compact)
+    val hide = rememberPromptFocus(next.id, take = false, layout = compact)
     LaunchedEffect(next.id) {
-        runCatching { playFocus.requestFocus() }
         if (seconds == null) return@LaunchedEffect
         while (left > 0) {
             delay(1_000)
@@ -77,8 +78,8 @@ fun UpNextCard(
                 Text(heading, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Button(onClick = onPlay, modifier = Modifier.focusRequester(playFocus)) { Text("Play now") }
-            OutlinedButton(onClick = onHide) { Text("Hide") }
+            Button(onClick = onPlay, modifier = play.modifier) { Text("Play now") }
+            OutlinedButton(onClick = onHide, modifier = hide.modifier) { Text("Hide") }
         }
         return
     }
@@ -101,8 +102,8 @@ fun UpNextCard(
                 style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 6.dp)) {
-                Button(onClick = onPlay, modifier = Modifier.focusRequester(playFocus)) { Text("Play now") }
-                OutlinedButton(onClick = onHide) { Text("Hide") }
+                Button(onClick = onPlay, modifier = play.modifier) { Text("Play now") }
+                OutlinedButton(onClick = onHide, modifier = hide.modifier) { Text("Hide") }
             }
         }
     }

@@ -26,7 +26,6 @@ fun skipLabel(segment: MediaSegment): String? = when (segment.kind) {
 @Composable
 fun SkipSegmentButton(segment: MediaSegment, takeFocus: Boolean, onSkip: () -> Unit, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val label = skipLabel(segment) ?: return
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(segment, takeFocus) { if (takeFocus) runCatching { focus.requestFocus() } }
-    Button(onClick = onSkip, modifier = modifier.focusRequester(focus).onFocusChanged { onFocus(it.isFocused) }) { Text(label) }
+    val focus = rememberPromptFocus(segment, takeFocus)
+    Button(onClick = onSkip, modifier = modifier.then(focus.modifier).onFocusChanged { onFocus(it.isFocused) }) { Text(label) }
 }

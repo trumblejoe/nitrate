@@ -28,15 +28,14 @@ import androidx.tv.material3.Text
  */
 @Composable
 fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(toBps, takeFocus) { if (takeFocus) runCatching { focus.requestFocus() } }
+    val focus = rememberPromptFocus(toBps, takeFocus)
     Row(
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("It keeps buffering", style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
-        Button(onClick = onLower, modifier = Modifier.focusRequester(focus)) {
+        Button(onClick = onLower, modifier = focus.modifier) {
             Text("Lower the quality (${dev.nitrate.core.playback.formatBitrate(toBps)})")
         }
     }
