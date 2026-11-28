@@ -124,8 +124,8 @@ object Threads {
     /** A thread's name: "Started 2026/10/02" ([offsetAt]: the device's offset from UTC in minutes at a moment). */
     fun name(thread: ChatThread, offsetAt: (Long) -> Int): String = "Started " + date(thread.startedMs, offsetAt(thread.startedMs))
 
-    /** Its second line: "14 messages here" (on this part), "Nothing here yet". */
-    fun detail(thread: ChatThread): String = if (thread.count == 0) "Nothing here yet" else count(thread.count) + " here"
+    /** Its second line: "14 messages" (on this part), "No messages". */
+    fun detail(thread: ChatThread): String = if (thread.count == 0) "No messages" else count(thread.count)
 
     /**
      * What a playback is in: "Chat · Will", "Chat · Individual", or a replay: "Replaying 2026/10/02 ·
@@ -152,8 +152,18 @@ object Threads {
             if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " and " + n.last()
         }
 
-    /** A shared thread announced once in the title's chat list: "Will shared a chat". */
-    fun announced(thread: ChatThread): String = (thread.sharedBy ?: "Someone") + " shared a chat"
+    /** A thread in a list, under its heading: its day ("2026/10/19"), the current one "Now · 2026/11/27", someone else's "Will · 2026/11/20". */
+    fun listed(thread: ChatThread, offsetAt: (Long) -> Int): String {
+        val day = date(thread.startedMs, offsetAt(thread.startedMs))
+        return when {
+            thread.sharedBy != null -> thread.sharedBy + " · " + day
+            thread.current -> "Now · " + day
+            else -> day
+        }
+    }
+
+    /** A list's headings, with the people mark (Group) or the check (Individual, Shared). */
+    const val SHARED = "Shared"
 
     /** What the heart beside a thread says: "Favourite" or "Not a favourite". */
     fun heart(thread: ChatThread): String = if (thread.favourite) FAVOURITE else NOT_FAVOURITE

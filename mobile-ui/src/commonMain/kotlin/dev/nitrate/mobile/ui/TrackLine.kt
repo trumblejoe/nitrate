@@ -126,41 +126,40 @@ private fun ChatPicker(
         title = { Text("Chat") },
         text = {
             androidx.compose.foundation.lazy.LazyColumn {
-                item { Text("For this playback only. Your setting: Settings, Group chat.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                item { ChatChoice("Off", "Nothing pops up; turn it on in the player any time", chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
-                item { ChatChoice("On", "The conversation pops up as you reach it", chosen == ChatPick.On) { onPick(ChatPick.On) } }
-                if (groups == null) item { Text("Looking for earlier threads…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { ChatChoice("Off", null, chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
+                item { ChatChoice("On", null, chosen == ChatPick.On) { onPick(ChatPick.On) } }
+                if (groups == null) item { Text("Looking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 groups.orEmpty().forEach { g ->
-                    if (g.older.isNotEmpty()) item(key = "h-${g.groupId}") {
-                        ChatHeading(group = true, "Replay an older thread with ${g.title}: its messages pop up too")
+                    if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
+                        ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
                     }
                     items(g.older.size, key = { g.older[it].id }) { i ->
                         val t = g.older[i]
                         val p = ChatPick.Replay(t.id)
                         ThreadLine(t, onFavourite) {
-                            ChatChoice("Replay " + dev.nitrate.core.companion.Threads.date(t.startedMs, offsetAt(t.startedMs)), dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
+                            ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
                         }
                     }
                     if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
-                        androidx.compose.material3.TextButton(onClick = { asking = g }) { Text("Start a new thread with ${g.title}") }
+                        androidx.compose.material3.TextButton(onClick = { asking = g }) { Text("New thread") }
                     }
                 }
                 val mine = lists?.mine.orEmpty()
-                if (mine.isNotEmpty()) item(key = "h-mine") { ChatHeading(group = false, "Your Individual chats: only you read them until you share one") }
+                if (mine.isNotEmpty()) item(key = "h-mine") { ChatHeading(group = false, dev.nitrate.core.partners.Viewing.INDIVIDUAL) }
                 items(mine.size, key = { "m-" + mine[it].id }) { i ->
                     val t = mine[i]
                     val p = ChatPick.Replay(t.id)
-                    val detail = dev.nitrate.core.companion.Threads.detail(t) + " · " + dev.nitrate.core.companion.Threads.sharing(t)
+                    val detail = dev.nitrate.core.companion.Threads.detail(t) + (if (t.sharedWith.isEmpty()) "" else " · " + dev.nitrate.core.companion.Threads.sharing(t))
                     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                             if (t.current) {
                                 // What's written while watching Individual goes here: nothing to replay.
                                 androidx.compose.material3.ListItem(
-                                    headlineContent = { Text("Now: " + dev.nitrate.core.companion.Threads.name(t, offsetAt)) },
+                                    headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
                                     supportingContent = { Text(detail) },
                                 )
                             } else {
-                                ChatChoice("Replay " + dev.nitrate.core.companion.Threads.date(t.startedMs, offsetAt(t.startedMs)), detail, chosen == p) { onPick(p) }
+                                ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), detail, chosen == p) { onPick(p) }
                             }
                         }
                         androidx.compose.material3.IconButton(onClick = { choicesFor = t }) {
@@ -169,15 +168,15 @@ private fun ChatPicker(
                     }
                 }
                 if (mine.any { it.current }) item(key = "new-solo") {
-                    androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text("Start a new Individual chat") }
+                    androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text("New thread") }
                 }
                 val shared = lists?.sharedWithMe.orEmpty()
-                if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, "Shared with you: replay one, its messages pop up too") }
+                if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED) }
                 items(shared.size, key = { "s-" + shared[it].id }) { i ->
                     val t = shared[i]
                     val p = ChatPick.Replay(t.id)
                     ThreadLine(t, onFavourite) {
-                        ChatChoice("Replay " + dev.nitrate.core.companion.Threads.sharedName(t, offsetAt), dev.nitrate.core.companion.Threads.announced(t) + " · " + dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
+                        ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
                     }
                 }
             }
@@ -187,27 +186,24 @@ private fun ChatPicker(
     asking?.let { g ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { asking = null },
-            title = { Text("Start a new thread with ${g.title}?") },
-            text = { Text("Everyone's messages from now go into a new conversation. This one is kept, to replay.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text("Start it") } },
+            title = { Text("Start a new group thread?") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text("Start") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text("Cancel") } },
         )
     }
     if (askingSolo) androidx.compose.material3.AlertDialog(
         onDismissRequest = { askingSolo = false },
-        title = { Text("Start a new Individual chat?") },
-        text = { Text("What you write from now goes into a new chat. This one is kept, to replay or share.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text("Start it") } },
+        title = { Text("Start a new Individual thread?") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text("Start") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false }) { Text("Cancel") } },
     )
     // The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared), Delete.
     choicesFor?.let { t ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { choicesFor = null },
-            title = { Text(dev.nitrate.core.companion.Threads.name(t, offsetAt)) },
+            title = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
             text = {
                 Column {
-                    Text(dev.nitrate.core.companion.Threads.sharing(t), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text("Share…") }
                     if (t.sharedWith.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { choicesFor = null; unsharing = t }) { Text("Stop sharing") }
                     androidx.compose.material3.TextButton(onClick = { choicesFor = null; deleting = t }) { Text("Delete") }
@@ -223,7 +219,6 @@ private fun ChatPicker(
             title = { Text("Stop sharing") },
             text = {
                 Column {
-                    Text("They stop seeing it at once.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     t.sharedWith.forEach { share ->
                         androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Text(share.name, Modifier.weight(1f))
@@ -239,7 +234,7 @@ private fun ChatPicker(
                 androidx.compose.material3.TextButton(onClick = {
                     unsharing = null
                     scope.launch { runCatching { chat.unshare(t.id, null, null) }; runCatching { reload() } }
-                }) { Text("Stop sharing with everyone") }
+                }) { Text("Stop all") }
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { unsharing = null }) { Text("Cancel") } },
         )
@@ -247,8 +242,7 @@ private fun ChatPicker(
     deleting?.let { t ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this chat?") },
-            text = { Text(if (t.sharedWith.isEmpty()) "Its messages are gone for good." else "It's gone for good, for everyone it's shared with too.") },
+            title = { Text("Delete this thread?") },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     deleting = null
@@ -300,15 +294,12 @@ private fun ShareChatDialog(t: dev.nitrate.core.companion.ChatThread, chat: dev.
     var groups by remember { mutableStateOf(emptySet<String>()) }
     var people by remember { mutableStateOf(emptySet<String>()) }
     var typed by remember { mutableStateOf("") }
-    var done by remember { mutableStateOf(false) }
     val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDone,
-        title = { Text(if (done) "Shared" else "Share this chat") },
+        title = { Text("Share") },
         text = {
-            if (done) {
-                Text("They can replay it from this title's Chat. Stop sharing any time.")
-            } else ShareChatForm(
+            ShareChatForm(
                 choices, already, groups, people, typed,
                 onGroup = { id -> groups = if (id in groups) groups - id else groups + id },
                 onPerson = { id -> people = if (id in people) people - id else people + id },
@@ -316,19 +307,18 @@ private fun ShareChatDialog(t: dev.nitrate.core.companion.ChatThread, chat: dev.
             )
         },
         confirmButton = {
-            if (done) androidx.compose.material3.TextButton(onClick = onDone) { Text("OK") }
-            else androidx.compose.material3.TextButton(
+            androidx.compose.material3.TextButton(
                 enabled = groups.isNotEmpty() || people.isNotEmpty() || typed.isNotBlank(),
                 onClick = {
                     scope.launch {
-                        // Whatever the answer, it reads "Shared": nothing says whether a typed name is an account.
+                        // Whatever the answer, it closes the same way: nothing says whether a typed name is an account.
                         runCatching { chat.share(t.id, groups.toList(), people.toList(), listOfNotNull(typed.trim().ifEmpty { null })) }
-                        done = true
+                        onDone()
                     }
                 },
             ) { Text("Share") }
         },
-        dismissButton = { if (!done) androidx.compose.material3.TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text("Cancel") } },
     )
 }
 
@@ -348,10 +338,9 @@ fun ShareChatForm(
     onTyped: (String) -> Unit,
 ) {
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("A live link: what you write in it later shows too.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (choices == null) Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!choices?.groups.isNullOrEmpty()) {
-            Text("Your groups on this title", style = MaterialTheme.typography.labelLarge)
+            Text("Groups", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 choices!!.groups.forEach { g -> ShareChip(g.title, group = true, on = g.id in groups, shared = g.id in already) { onGroup(g.id) } }
             }
@@ -363,8 +352,7 @@ fun ShareChatForm(
             }
         }
         androidx.compose.material3.OutlinedTextField(
-            typed, onTyped, label = { Text("Or their exact user name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            supportingText = { Text("For people not listed. Nothing here tells you whether an account exists.") },
+            typed, onTyped, label = { Text("User name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -374,18 +362,18 @@ fun ShareChatForm(
 private fun ShareChip(name: String, group: Boolean, on: Boolean, shared: Boolean, onToggle: () -> Unit) {
     androidx.compose.material3.FilterChip(
         selected = on || shared, onClick = onToggle, enabled = !shared,
-        label = { Text(if (shared) "$name · shared already" else name) },
+        label = { Text(name) },
         leadingIcon = if (group) ({ androidx.compose.material3.Icon(NitrateIcons.Group, "Group", Modifier.size(18.dp)) }) else null,
     )
 }
 
 @Composable
-private fun ChatChoice(title: String, detail: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChatChoice(title: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
     androidx.compose.material3.ListItem(
         modifier = Modifier.selectable(selected = selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick),
         leadingContent = { androidx.compose.material3.RadioButton(selected = selected, onClick = null) },
         headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
     )
 }
 

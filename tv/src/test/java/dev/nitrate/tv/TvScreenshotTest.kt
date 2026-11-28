@@ -3263,7 +3263,7 @@ class TvScreenshotTest {
     /**
      * A part shared with a watch group: "What it starts with" says Chat: On (the user's setting); its
      * Chat choice lists Off, On and the group's older thread to replay (with its heart) and, for the
-     * group's creator, Start a new thread; picking a replay shows on the line, and Play hands it to
+     * group's creator, New thread; picking a replay shows on the line, and Play hands it to
      * that playback only.
      */
     @Test fun detailsChatChoice() {
@@ -3275,12 +3275,11 @@ class TvScreenshotTest {
             choose("Chat: On")
             chooseExact("Chat")
             compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this playback only", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "for this playback only" }
-            check(textMatches(Regex("Replay \\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay" }
+            check(textMatches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay, by its day" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Favourite")).fetchSemanticsNodes().isNotEmpty()) { "with its heart" }
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Start a new thread")).fetchSemanticsNodes().isNotEmpty()) { "the creator can start a new one" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("New thread")).fetchSemanticsNodes().isNotEmpty()) { "the creator can start a new one" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-chat-choice.png")
-            choose("Replay ")
+            choose("/")
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat: Replay", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the line says what replays" }
         }) { c ->
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, chat = c.detailsChat(null))
@@ -3294,7 +3293,7 @@ class TvScreenshotTest {
      * Individual chat (`solothreads`): the Chat choice lists the user's own Individual chats under the
      * check ("Now: …" first, an older one "Shared with Will") and Will's chat shared with them to
      * replay; ▶ from one of the user's own reaches its choices, and Share… lists their groups and
-     * people as switches ("Shared already" where it is), answering "Shared".
+     * people as switches (on, and not changeable, where it's shared already).
      */
     @Test fun detailsIndividualChats() {
         lateinit var fake: dev.nitrate.testing.FakeServer
@@ -3307,28 +3306,25 @@ class TvScreenshotTest {
             choose("Chat: On")
             chooseExact("Chat")
             compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Your Individual chats", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Now: Started", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the current one" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Now · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the current one" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared with Will", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "an older one, shared" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-details-individual-chat-list.png")
             // Further down the list: Will's, shared with the user.
             compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()))
-                .performScrollToNode(androidx.compose.ui.test.hasText("Replay Will's chat · ", substring = true))
+                .performScrollToNode(androidx.compose.ui.test.hasText("Will · ", substring = true))
             compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Replay Will's chat · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Will's, shared with the user" }
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will shared a chat", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "said once, quietly" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Will's, shared with the user, under Shared" }
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat choices"))[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
             check(focusedHasText("Share…")) { "the choices open on Share…; focused: ${focusedNodes()}" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop sharing")).fetchSemanticsNodes().isNotEmpty()) { "shared: Stop sharing" }
             press("ok")
             compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared already")).fetchSemanticsNodes().isNotEmpty()) { "Will's group has it already" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Tommy")).fetchSemanticsNodes().isNotEmpty()) { "people the user can see" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-details-individual-chat-share.png")
             chooseExact("Tommy")
             chooseExact("Share")
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared")).fetchSemanticsNodes().isNotEmpty()) { "the answer reads Shared" }
         }) { c ->
             dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e2", null, onPlay = { _, _ -> }, onOpen = {}, chat = c.detailsChat(null))
         }

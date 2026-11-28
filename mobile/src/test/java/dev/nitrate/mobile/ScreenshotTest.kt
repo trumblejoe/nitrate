@@ -625,7 +625,7 @@ class ScreenshotTest {
     /**
      * A part shared with a watch group: a Chat pill beside Audio and Subtitles (On: the user's
      * setting), opening Off, On, the group's older thread to replay (with its heart) and, for the
-     * group's creator, Start a new thread.
+     * group's creator, New thread.
      */
     @Test fun detailsChatChoice() {
         shoot("phone-details-chat-line", setup = { c ->
@@ -635,9 +635,9 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Chat").onFirst().performClick()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onAllNodesWithText("Start a new thread", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("New thread").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/phone-details-chat-choice.png")
-        compose.onAllNodesWithText("Replay 2", substring = true).onFirst().performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("/", substring = true)).onFirst().performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Replay", substring = true).onFirst().assertExists()
         dev.nitrate.android.playback.ChatChoices.choose("s1e2", dev.nitrate.core.companion.ChatPick.On)
@@ -646,7 +646,7 @@ class ScreenshotTest {
     /**
      * Individual chat (`solothreads`): the Chat choice lists the user's own Individual chats (the
      * check; ⋮ for Share…, Stop sharing, Delete) and Will's chat shared with them, to replay; Share…
-     * lists their groups and people ("Shared already" where it is) and answers "Shared".
+     * lists their groups and people.
      */
     @Test fun detailsIndividualChats() {
         lateinit var fake: FakeServer
@@ -658,8 +658,8 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Chat").onFirst().performClick()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onAllNodesWithText("Your Individual chats", substring = true).onFirst().assertExists()
-        compose.onAllNodesWithText("Replay Will's chat", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Individual").onFirst().assertExists()
+        compose.onAllNodesWithText("Will · ", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Shared with Will", substring = true).onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/phone-details-individual-chat-list.png")
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat choices"))[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
