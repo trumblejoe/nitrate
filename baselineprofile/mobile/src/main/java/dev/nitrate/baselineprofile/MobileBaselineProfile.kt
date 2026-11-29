@@ -54,7 +54,8 @@ class MobileBaselineProfile {
         repeat(2) { d.scrollPage(up = true) }
         repeat(2) { d.scrollPage(up = false) }
         // The Library tab (the bottom bar), then the shows library.
-        d.findObject(By.text("Library"))?.click() ?: return stop("Library tab")
+        // The bar may show only icons: its tabs are named for TalkBack either way.
+        (d.findObject(By.text("Library")) ?: d.findObject(By.desc("Library")))?.click() ?: return stop("Library tab")
         if (!d.has("Shows", 15_000)) return stop("library list")
         d.findObject(By.text("Shows"))?.click() ?: return stop("Shows library")
         d.waitForIdle()
