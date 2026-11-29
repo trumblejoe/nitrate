@@ -79,7 +79,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
         onDismissRequest = { if (!running) onDismiss() },
         title = { Text("Server speed check") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (running) item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Checking… ${steps.size} of $TOTAL_STEPS", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -161,7 +161,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text("Why is Watched slow?") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     Text(
                         if (report?.running == true) "Timing · press Watched and Unwatched on a few titles"

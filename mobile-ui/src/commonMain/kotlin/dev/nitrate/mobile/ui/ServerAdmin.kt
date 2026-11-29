@@ -104,7 +104,7 @@ fun ServerAdminScreen(actions: AppActions) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Column {
                     Text("Server", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(actions.server.serverUrl.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(actions.server.serverUrl.orEmpty().substringAfter("://"), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = ScreenPadding) {
@@ -155,7 +155,7 @@ private fun Overview(actions: AppActions, notify: (String) -> Unit, go: (AdminTa
         val failed = tasks.filter { it.lastResult == "Failed" }
         item {
             Card(onClick = { go(AdminTab.TASKS) }) {
-                Text(if (running.isEmpty()) "No tasks running" else "${running.size} task(s) running", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (running.isEmpty()) "No tasks running" else "${running.size} ${if (running.size == 1) "task" else "tasks"} running", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 running.forEach { t -> TaskProgress(t) }
                 if (failed.isNotEmpty()) Text("Last run failed: " + failed.joinToString { it.name }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }

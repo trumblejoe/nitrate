@@ -92,7 +92,8 @@ fun RestoreChooser(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 intro?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                val diffList = androidx.compose.foundation.lazy.rememberLazyListState()
+                LazyColumn(Modifier.heightIn(max = 360.dp).fadingEdges(diffList), state = diffList) {
                     items(backups, key = { it.deviceId }) { b ->
                         ListItem(
                             modifier = Modifier.clickable {
@@ -143,7 +144,7 @@ fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -
 
 @Composable
 fun DifferenceList(differences: List<Difference>, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    FadingLazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         differences.groupBy { it.section }.forEach { (section, list) ->
             item(key = "h:$section") {
                 Text(section, style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.padding(top = 6.dp))

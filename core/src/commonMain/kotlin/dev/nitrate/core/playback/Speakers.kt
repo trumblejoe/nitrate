@@ -14,7 +14,7 @@ enum class SpeakerLayout(val label: String, val detail: String, val upmixChannel
     FIVE_ONE("5.1", "Front, centre, two surrounds and a subwoofer", 6),
     SEVEN_ONE("7.1", "Front, centre, side and back surrounds and a subwoofer", 8),
     /** More than two speakers, but stereo stays stereo here (e.g. the receiver upmixes it itself). */
-    KEEP_STEREO("Keep Stereo (Use Receiver's Upmixers)", "Stereo goes to the receiver as it is, for its own Dolby Surround or DTS Neural:X", null),
+    KEEP_STEREO("Keep stereo (the receiver upmixes)", "Stereo goes to the receiver as it is, for its own Dolby Surround or DTS Neural:X", null),
 }
 
 /** What a sound output is: its kind, the name its device gives, and the most channels it takes. */

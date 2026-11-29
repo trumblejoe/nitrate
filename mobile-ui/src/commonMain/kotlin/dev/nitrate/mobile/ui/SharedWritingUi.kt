@@ -78,7 +78,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                     else -> {
                         Text("People", style = MaterialTheme.typography.labelLarge)
                         val list = (people.orEmpty() + current?.members.orEmpty()).distinctBy { it.id }.sortedBy { it.name.lowercase() }
-                        LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                        FadingLazyColumn(Modifier.heightIn(max = 300.dp)) {
                             items(list, key = { it.id }) { p ->
                                 Row(
                                     Modifier.fillMaxWidth().clickable { chosen = if (p.id in chosen) chosen - p.id else chosen + p.id }.padding(vertical = 2.dp),

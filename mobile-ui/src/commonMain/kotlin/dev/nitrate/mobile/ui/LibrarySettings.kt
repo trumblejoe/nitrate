@@ -152,7 +152,7 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(filter, { filter = it }, singleLine = true, label = { Text("Find") }, modifier = Modifier.fillMaxWidth())
-                    LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    FadingLazyColumn(Modifier.heightIn(max = 360.dp)) {
                         item {
                             Text("The server's own", Modifier.fillMaxWidth().clickable {
                                 s = if (what == "language") s.copy(language = null) else s.copy(country = null); picking = null

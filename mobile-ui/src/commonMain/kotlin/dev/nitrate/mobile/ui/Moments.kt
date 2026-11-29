@@ -52,7 +52,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
                 shown.isEmpty() -> Text(
                     if (l.isEmpty()) "Nothing yet" else "${l.size} further on",
                 )
-                else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                else -> FadingLazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(shown, key = { it.id }) { n ->
                         Row(Modifier.fillMaxWidth().clickable { onDismiss(); onPlayFrom(n.positionMs) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(Notes.line(n, me), modifier = Modifier.weight(1f))
@@ -83,7 +83,7 @@ internal fun EarlierChatDialog(actions: AppActions, itemId: String, onDismiss: (
             when {
                 l == null -> Text("Loading…")
                 l.isEmpty() -> Text("No earlier chat")
-                else -> LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                else -> FadingLazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(l) { m ->
                         Column {
                             Text(m.name + (m.positionMs?.let { " · at " + Moments.clock(it) } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

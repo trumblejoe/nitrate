@@ -73,7 +73,8 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Query analyzer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (log == null) Text("This server connection doesn't record requests.")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Every action in sight: they wrap onto a second line rather than run off the screen.
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val r = recording
                     Button(onClick = {
                         if (r == null || !r.recording) {

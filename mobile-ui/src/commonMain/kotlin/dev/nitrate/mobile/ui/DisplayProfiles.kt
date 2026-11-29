@@ -85,7 +85,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
         onDismissRequest = onDismiss,
         title = { Text("Display profile") },
         text = {
-            LazyColumn(Modifier.heightIn(max = 460.dp)) {
+            FadingLazyColumn(Modifier.heightIn(max = 460.dp)) {
                 if (mine.isNotEmpty()) item { Label("Your profiles") }
                 items(mine, key = { "mine:" + it.id }) { p ->
                     var menu by remember { mutableStateOf(false) }

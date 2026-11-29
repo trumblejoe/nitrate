@@ -110,7 +110,7 @@ fun ScenesPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                 Text("${ctx.scenes.size} scenes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = { adding = null; addingAt = true }) { Text("Add scene") }
             }
-            if (unmarked > 0) Text("Getting $unmarked new scene(s) ready…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+            if (unmarked > 0) Text("Getting $unmarked new ${if (unmarked == 1) "scene" else "scenes"} ready…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
         }
         items(ctx.scenes, key = { it.id ?: "i${it.index}" }) { scene ->
             SceneCard(ctx, scene, onDetails = { scene.id?.let { details = it } }, onAddAfter = { adding = scene.id; addingAt = true })
@@ -372,7 +372,7 @@ private fun LinkDialog(ctx: StoryContext, from: Ref, to: Ref? = null, onDismiss:
                 OutlinedTextField(label, { label = it }, label = { Text("How (sister of, owns, meets…)") }, singleLine = true)
                 if (to == null) {
                     OutlinedTextField(query, { query = it }, label = { Text("Find") }, singleLine = true)
-                    LazyColumn(Modifier.heightIn(max = 260.dp)) {
+                    FadingLazyColumn(Modifier.heightIn(max = 260.dp)) {
                         items(options.filter { query.isBlank() || it.second.contains(query, ignoreCase = true) }, key = { it.first.toString() }) { (r, name) ->
                             Text(
                                 name,

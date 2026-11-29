@@ -39,3 +39,14 @@ fun Modifier.fadingScroll(): Modifier {
     val state = rememberScrollState()
     return this.fadingEdges(state).verticalScroll(state)
 }
+
+/** A `LazyColumn` with [fadingEdges]: for lists inside dialogs and sheets that scroll within a set height. */
+@Composable
+fun FadingLazyColumn(
+    modifier: Modifier = Modifier,
+    verticalArrangement: androidx.compose.foundation.layout.Arrangement.Vertical = androidx.compose.foundation.layout.Arrangement.Top,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.foundation.lazy.LazyColumn(modifier.fadingEdges(state), state = state, verticalArrangement = verticalArrangement, content = content)
+}

@@ -145,7 +145,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     }
                 }
                 val existing = choices?.let { if (tab == ListKind.PLAYLIST) it.playlists else it.collections }
-                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                FadingLazyColumn(Modifier.heightIn(max = 380.dp)) {
                     item(key = "new") { Row({ naming = tab }, "＋ New ${tab.label}") }
                     val all = created.filter { it.kind == tab } + existing.orEmpty()
                     items(all.size, key = { all[it].key }) { i ->

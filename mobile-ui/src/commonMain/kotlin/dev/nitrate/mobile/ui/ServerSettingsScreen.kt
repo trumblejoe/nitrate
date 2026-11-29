@@ -64,7 +64,7 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
             when {
                 r == null -> Text("Asking your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.isFailure -> Text("Couldn't ask your server: ${r.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
-                else -> LazyColumn(Modifier.heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                else -> FadingLazyColumn(Modifier.heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (copied) item {
                         Text("Copied ✓", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

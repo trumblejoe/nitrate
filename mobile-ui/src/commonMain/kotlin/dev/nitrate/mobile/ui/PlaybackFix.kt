@@ -51,7 +51,7 @@ fun PlaybackFixDialog(
             when {
                 error != null -> Text("Couldn't ask the server: $error", color = MaterialTheme.colorScheme.error)
                 diagnosis == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                else -> FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { Text(diagnosis.summary, style = MaterialTheme.typography.bodyLarge) }
                     // On this device: decoder, HDR, sound, subtitles (the server's part is the summary above).
                     diagnosis.prediction?.rows()?.filter { it.first != "Server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
