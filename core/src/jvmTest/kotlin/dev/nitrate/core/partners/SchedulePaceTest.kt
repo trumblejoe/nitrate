@@ -47,7 +47,7 @@ class SchedulePaceTest {
         assertEquals(listOf("c", "a", "b"), moved.ordered(titles).map { it.id })
         assertEquals(listOf("c", "a", "b"), moved.titleOrder)
         // What the invite says.
-        assertTrue(moved.termLines.any { it.startsWith("Titles: sequential") })
+        assertTrue(moved.termLines.any { it == "Titles: one after another" })
         assertTrue(GroupSchedule(g.WEEKLY, firstLocked = true).termLines.contains("The first part opens on the first release"))
         assertTrue(g.ORDER_NOTE.contains("playlist"))
     }
