@@ -580,48 +580,7 @@ internal fun DrawScope.festivusPole(t: Float) {
     }
 }
 
-// ---- Labor Day ----
-
-/**
- * A flag of cloth on a pole: a travelling wave pinned at the hoist, cut into strips each shaded by
- * the wave's slope (folds catching and losing the light), the gold emblem riding the folds.
- */
-private fun DrawScope.clothFlag(hoist: Offset, fw: Float, fh: Float, t: Float, seed: Int, emblem: Boolean) {
-    val strips = 36
-    val amp = fh * 0.09f
-    fun disp(x: Float) = sin(x / fw * 7f - t * 4.2f - seed) * amp * (x / fw) + sin(x / fw * 13f - t * 6.3f + seed) * amp * 0.3f * (x / fw)
-    fun slope(x: Float) = cos(x / fw * 7f - t * 4.2f - seed)
-    // Red and navy banners by turn (a union march's colours), never one country's or party's flag.
-    val red = if (seed % 2 == 0) Color(0xFFC8102E) else Color(0xFF1F3F7A)
-    for (i in 0 until strips) {
-        val x0 = i * fw / strips
-        val x1 = (i + 1) * fw / strips + 0.8f
-        // Strips nearer the fly end come in a little: the cloth's slack.
-        val sag0 = x0 / fw * fh * 0.04f
-        val sag1 = x1 / fw * fh * 0.04f
-        val p = Path().apply {
-            moveTo(hoist.x + x0, hoist.y + disp(x0) + sag0)
-            lineTo(hoist.x + x1, hoist.y + disp(x1) + sag1)
-            lineTo(hoist.x + x1, hoist.y + fh + disp(x1) - sag1)
-            lineTo(hoist.x + x0, hoist.y + fh + disp(x0) - sag0)
-            close()
-        }
-        val light = 0.72f + 0.28f * slope((x0 + x1) / 2)
-        drawPath(p, lerp(lerp(red, Color.Black, 0.7f), lerp(red, Color.White, 0.2f), light))
-    }
-    if (emblem) {
-        val ex = fw * 0.24f
-        val shade = 0.75f + 0.25f * slope(ex)
-        val gold = lerp(Color(0xFF7A5A00), Color(0xFFFFD54A), shade)
-        val c = Offset(hoist.x + ex, hoist.y + fh * 0.42f + disp(ex))
-        withTransform({ scale(0.9f + 0.1f * slope(ex), 1f, c) }) { cog(c, fh * 0.2f, gold) }
-    }
-    // The pole, lit down one side.
-    drawRect(Brush.horizontalGradient(listOf(Color(0xFF3A2A1A), Color(0xFFB08A5A), Color(0xFF2A1C10)), startX = hoist.x - 6f, endX = hoist.x + 2f), topLeft = Offset(hoist.x - 6f, hoist.y - 10f), size = Size(8f, size.height - hoist.y + 10f))
-    glow(Offset(hoist.x - 2f, hoist.y - 12f), 10f, Color(0xFFFFD54A), 0.8f, additive = false)
-}
-
-/** A cogwheel: Labor Day's sign of work (teeth round a ring), no party's or country's emblem. */
+/** A cogwheel (teeth round a ring), no party's or country's emblem. */
 internal fun DrawScope.cog(c: Offset, r: Float, color: Color) {
     val teeth = 10
     val p = Path()
@@ -635,32 +594,4 @@ internal fun DrawScope.cog(c: Offset, r: Float, color: Color) {
     p.close()
     drawPath(p, color)
     drawCircle(Color.Black.copy(alpha = 0.55f), r * 0.36f, c)
-}
-
-internal fun DrawScope.laborDay(t: Float, k: Float) {
-    val w = size.width
-    val h = size.height
-    back {
-        drawRect(Brush.verticalGradient(listOf(Color(0x40600010), Color.Transparent), endY = h * 0.12f), size = Size(w, h * 0.12f))
-        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0x55400008)), startY = h * 0.75f), topLeft = Offset(0f, h * 0.75f), size = Size(w, h * 0.25f))
-    }
-    // The great banner in the top corner, and flags carried above the crowd.
-    mid { clothFlag(Offset(w * 0.8f, h * 0.04f), w * 0.17f, h * 0.18f, t, 1, emblem = true) }
-    for (i in 0 until 7) {
-        val x = w * (0.04f + i * 0.14f) + (rnd(i, 1100) - 0.5f) * 40f
-        val march = (t * 18f) % (w * 0.14f)
-        mid { clothFlag(Offset(x + march - w * 0.07f, h * (0.66f + rnd(i, 1101) * 0.08f)), w * 0.075f, h * 0.075f, t * 1.3f + i, i + 3, emblem = i % 2 == 0) }
-    }
-    // The marchers: shoulders and heads in the haze, bobbing in step.
-    for (i in 0 until 60) {
-        val x = frac(rnd(i, 1102) + t * 0.01f) * (w + 80f) - 40f
-        val depth = rnd(i, 1103)
-        val y = h - 20f - depth * 40f + abs(sin(t * 4f + i)) * 4f
-        val shade = lerp(Color(0xFF0A0607), Color(0xFF3A2A2E), depth)
-        mid {
-            drawOval(shade, topLeft = Offset(x - 22f, y), size = Size(44f, 60f))
-            drawCircle(shade, 11f, Offset(x, y - 4f))
-        }
-    }
-    mid { fogBands(t, 0.8f, Color(0xFF8A6A70), 1104) }
 }

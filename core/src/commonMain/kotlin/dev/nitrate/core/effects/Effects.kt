@@ -84,7 +84,7 @@ enum class Occasion(val label: String, val detail: String, val onByDefault: Bool
     MARINE_CORPS_BIRTHDAY("Marine Corps birthday", "10 November: down-range view of machine-gun nests"),
     VETERANS_DAY("Veterans Day", "11 November: waving flags and stars"),
     THANKSGIVING("Thanksgiving", "Fourth Thursday of November and the day after: falling leaves"),
-    LABOR_DAY("Labor Day", "First Monday of September and the weekend: red and navy banners with a cogwheel, a workers' march"),
+    LABOR_DAY("Labor Day", "First Monday of September and the weekend: summer's last evening, café lights, a grill, a city's crane and steel"),
     EASTER("Easter", "Good Friday to Easter Monday: hopping rabbits and eggs"),
     HALLOWEEN("Halloween", "25–31 October: bats, pumpkins and fog"),
     CHRISTMAS("Christmas", "18–26 December: snow, lights and a sleigh"),

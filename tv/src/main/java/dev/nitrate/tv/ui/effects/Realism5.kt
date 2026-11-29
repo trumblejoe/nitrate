@@ -856,3 +856,238 @@ internal fun DrawScope.spellbound(t: Float, k: Float) {
         }
     }
 }
+
+// ---- Labor Day ----
+
+/*
+ * Labor Day: the last long weekend of summer, for the people who build things. Dusk over a city at
+ * work: a steel frame going up on the left (a welder's arc and its falling sparks), a tower crane on
+ * the right swinging a beam, the low sun behind the skyline; café lights strung along the top, a
+ * backyard grill glowing in the corner with its smoke curling away, fireflies over the grass.
+ * Everything keeps to the edges; only sparks, smoke and fireflies pass further in.
+ */
+internal fun DrawScope.laborDay(t: Float, k: Float) {
+    val w = size.width
+    val h = size.height
+    val s = u()
+    back {
+        skyWash(listOf(Color(0xCC161B36), Color(0x55402A4C)), 0.12f)
+        // The low sun behind the city: a warm band along the bottom only.
+        val band = h * 0.3f
+        drawRect(
+            Brush.verticalGradient(listOf(Color.Transparent, Color(0x55FF9A4A), Color(0x88C2486A)), startY = h - band, endY = h),
+            topLeft = Offset(0f, h - band), size = Size(w, band),
+        )
+        glow(Offset(w * 0.58f, h * 1.02f), 300f * s, Color(0xFFFFB361), 0.4f)
+        skyline(h, 60f * s, 190f * s, 1200, 0.6f, Color(0xFF5A3A55), Color(0xFFFFA860), Color(0xFFFFD08A), t, tallAtEdges = true, windowShare = 0.25f)
+    }
+    mid {
+        steelFrame(t, s)
+        towerCrane(t, s)
+        cafeLights(t, s, k)
+        grass(t, s)
+        backyardGrill(t, s, k)
+        fireflies(t, s, (14 * k).toInt().coerceAtLeast(5), 1240, 1f)
+    }
+    front {
+        embers(t, k, 6, 1250, listOf(Color(0xFFFFA040), Color(0xFFFFD27A)), rise = 0.06f, fromY = 0.9f, size = 0.8f)
+        fireflies(t, s, (3 * k).toInt().coerceAtLeast(2), 1260, 1.8f)
+    }
+}
+
+private val Girder = Color(0xFF0D0F17)
+private val SunRim = Color(0xFFFFA35A)
+
+/** A building's steel frame going up on the left: columns, floor beams, bracing, a welder at the top. */
+private fun DrawScope.steelFrame(t: Float, s: Float) {
+    val h = size.height
+    val left = 24f * s
+    val bay = 64f * s
+    val floor = 72f * s
+    val cols = 5
+    val floors = 7
+    for (f in 0..floors) {
+        val y = h - f * floor
+        // The top floor's beams are only part way across: still being built.
+        val span = if (f == floors) 2 else cols - 1
+        drawRect(Girder, Offset(left, y - 7f * s), Size(span * bay + 8f * s, 7f * s))
+        drawLine(SunRim.copy(alpha = 0.35f), Offset(left, y), Offset(left + span * bay + 8f * s, y), 1.2f * s, blendMode = BlendMode.Plus)
+    }
+    for (c in 0 until cols) {
+        val x = left + c * bay
+        val top = h - (if (c < 3) floors else floors - 1) * floor - (if (c < 3) 30f * s else 0f)
+        drawRect(Girder, Offset(x, top), Size(8f * s, h - top))
+        // Lit on the side facing the low sun.
+        drawLine(SunRim.copy(alpha = 0.5f), Offset(x + 8f * s, top), Offset(x + 8f * s, h), 1.4f * s, blendMode = BlendMode.Plus)
+    }
+    // Cross-bracing in a few bays.
+    for (f in 0 until floors - 1) for (c in 0 until cols - 1) if (rnd(f * 7 + c, 1210) < 0.3f) {
+        val x0 = left + c * bay + 8f * s
+        val y0 = h - f * floor - 7f * s
+        drawLine(Girder, Offset(x0, y0), Offset(x0 + bay - 8f * s, y0 - floor + 7f * s), 3f * s)
+        drawLine(Girder, Offset(x0, y0 - floor + 7f * s), Offset(x0 + bay - 8f * s, y0), 3f * s)
+    }
+    // A work lamp on a couple of floors.
+    for (f in listOf(2, 5)) glow(Offset(left + bay * 1.5f, h - f * floor + 14f * s), 40f * s, Color(0xFFFFD9A0), 0.35f)
+    // The welder's arc: flickering on and off, sparks falling from it while it burns.
+    val weld = Offset(left + bay * 2f + 4f * s, h - floors * floor + 2f * s)
+    val arc = smoothstep(0.42f, 0.5f, fbm(t * 1.3f, 1211))
+    if (arc > 0.01f) {
+        val flick = 0.7f + 0.3f * sin(t * 47f)
+        glow(weld, 90f * s, Color(0xFF9FD4FF), 0.45f * arc * flick)
+        glow(weld, 22f * s, Color.White, 0.9f * arc * flick)
+    }
+    for (j in 0 until 18) {
+        val p = frac(t * 0.8f + rnd(j, 1212))
+        val born = fbm((t - p / 0.8f) * 1.3f, 1211)
+        val on = smoothstep(0.42f, 0.5f, born)
+        if (on < 0.05f) continue
+        val vx = (rnd(j, 1213) - 0.5f) * 220f * s
+        val vy = -rnd(j, 1214) * 120f * s
+        val g = 900f * s
+        val pos = Offset(weld.x + vx * p, weld.y + vy * p + 0.5f * g * p * p)
+        val prev = Offset(weld.x + vx * (p - 0.04f), weld.y + vy * (p - 0.04f) + 0.5f * g * (p - 0.04f) * (p - 0.04f))
+        val fade = on * (1f - p)
+        drawLine(lerp(Color(0xFFFFE6A0), Color(0xFFFF7A1A), p).copy(alpha = fade), prev, pos, 2f * s, StrokeCap.Round, blendMode = BlendMode.Plus)
+    }
+}
+
+/** A tower crane on the right: lattice mast and jib, counterweight, cab, a beam swinging on its hook. */
+private fun DrawScope.towerCrane(t: Float, s: Float) {
+    val w = size.width
+    val h = size.height
+    val mx = w - 150f * s
+    val top = h * 0.26f
+    val half = 13f * s
+    fun lattice(a: Offset, b: Offset, a2: Offset, b2: Offset, steps: Int) {
+        drawLine(Girder, a, b, 3f * s)
+        drawLine(Girder, a2, b2, 3f * s)
+        for (i in 0 until steps) {
+            val p0 = i / steps.toFloat()
+            val p1 = (i + 1) / steps.toFloat()
+            drawLine(Girder, mix(a, b, p0), mix(a2, b2, p1), 1.6f * s)
+        }
+    }
+    // The mast.
+    lattice(Offset(mx - half, h), Offset(mx - half, top), Offset(mx + half, h), Offset(mx + half, top), ((h - top) / (26f * s)).toInt())
+    drawLine(SunRim.copy(alpha = 0.4f), Offset(mx - half, h), Offset(mx - half, top), 1.2f * s, blendMode = BlendMode.Plus)
+    // Jib out to the left, counter-jib to the right.
+    val jibEnd = mx - 520f * s
+    val tail = mx + 120f * s
+    lattice(Offset(mx, top), Offset(jibEnd, top), Offset(mx, top - 22f * s), Offset(jibEnd, top - 8f * s), 20)
+    drawLine(Girder, Offset(mx, top), Offset(tail, top), 5f * s)
+    drawRect(Girder, Offset(tail - 46f * s, top), Size(46f * s, 30f * s))
+    // The peak and its pendant lines.
+    val peak = Offset(mx, top - 90f * s)
+    drawLine(Girder, Offset(mx - half, top), peak, 3f * s)
+    drawLine(Girder, Offset(mx + half, top), peak, 3f * s)
+    drawLine(Girder, peak, Offset(jibEnd + 80f * s, top - 12f * s), 1.2f * s)
+    drawLine(Girder, peak, Offset(tail - 20f * s, top), 1.2f * s)
+    val blink = (sin(t * 2.4f) * 0.5f + 0.5f).pow(8)
+    glow(peak, 26f * s, Color(0xFFFF3B2F), 0.3f + 0.7f * blink)
+    glow(Offset(jibEnd, top - 6f * s), 18f * s, Color(0xFFFF3B2F), 0.3f + 0.7f * (1 - blink))
+    // The cab, its window lit.
+    drawRect(Girder, Offset(mx - 30f * s, top + 4f * s), Size(34f * s, 30f * s))
+    drawRect(Color(0xCCFFD08A), Offset(mx - 26f * s, top + 9f * s), Size(14f * s, 12f * s))
+    // The trolley, hook and a beam turning slowly as it swings.
+    val trolley = mx - 330f * s + sin(t * 0.15f) * 60f * s
+    val swing = sin(t * 0.9f) * 0.04f
+    val cable = 230f * s
+    val hook = Offset(trolley + sin(swing) * cable, top + cos(swing) * cable)
+    drawRect(Girder, Offset(trolley - 12f * s, top + 1f * s), Size(24f * s, 8f * s))
+    drawLine(Color(0xFF1A1C24), Offset(trolley, top + 9f * s), hook, 1.4f * s)
+    val turn = 0.35f + 0.65f * abs(cos(t * 0.22f))
+    val bw = 150f * s * turn
+    drawLine(Color(0xFF1A1C24), hook, Offset(hook.x - bw / 2, hook.y + 30f * s), 1.2f * s)
+    drawLine(Color(0xFF1A1C24), hook, Offset(hook.x + bw / 2, hook.y + 30f * s), 1.2f * s)
+    drawRect(Girder, Offset(hook.x - bw / 2, hook.y + 30f * s), Size(bw, 11f * s))
+    drawLine(SunRim.copy(alpha = 0.45f), Offset(hook.x - bw / 2, hook.y + 41f * s), Offset(hook.x + bw / 2, hook.y + 41f * s), 1.2f * s, blendMode = BlendMode.Plus)
+}
+
+/** Two swags of café lights along the top edge, swaying a little, each bulb warm with a soft halo. */
+private fun DrawScope.cafeLights(t: Float, s: Float, k: Float) {
+    val w = size.width
+    val h = size.height
+    val anchorY = h * 0.02f
+    val anchors = listOf(-20f * s, w * 0.5f, w + 20f * s)
+    for (sw in 0 until 2) {
+        val x0 = anchors[sw]
+        val x1 = anchors[sw + 1]
+        val sag = h * 0.055f + sin(t * 0.7f + sw * 1.9f) * h * 0.004f
+        fun at(p: Float) = Offset(x0 + (x1 - x0) * p, anchorY + sag * 4f * p * (1 - p))
+        val wire = Path().apply {
+            for (i in 0..40) { val o = at(i / 40f); if (i == 0) moveTo(o.x, o.y) else lineTo(o.x, o.y) }
+        }
+        drawPath(wire, Color(0xFF15110E), style = Stroke(2.2f * s))
+        val n = 11
+        for (b in 0 until n) {
+            val p = (b + 0.5f) / n
+            val o = at(p)
+            val tilt = sin(t * 1.1f + b + sw * 3f) * 2f * s
+            val bulb = Offset(o.x + tilt, o.y + 16f * s)
+            drawLine(Color(0xFF15110E), o, Offset(bulb.x, bulb.y - 6f * s), 2.4f * s)
+            val i = sw * n + b
+            // A steady warm glow, now and then one bulb dips.
+            val dip = if (rnd(i, 1230) < 0.12f) 0.75f + 0.25f * sin(t * 9f + i) else 1f
+            val on = (0.9f + 0.1f * sin(t * 1.7f + i * 2.3f)) * dip
+            glow(bulb, 46f * s, Color(0xFFFFA94D), 0.28f * on * k.coerceIn(0.6f, 1.2f))
+            glow(bulb, 15f * s, Color(0xFFFFE3A8), 0.75f * on)
+            drawOval(lerp(Color(0xFFFFD89A), Color.White, 0.4f * on), Offset(bulb.x - 4.5f * s, bulb.y - 6f * s), Size(9f * s, 12f * s))
+        }
+    }
+}
+
+/** Dark grass along the bottom edge, leaning in a light breeze. */
+private fun DrawScope.grass(t: Float, s: Float) {
+    val w = size.width
+    val h = size.height
+    val n = (w / (9f * s)).toInt()
+    for (i in 0 until n) {
+        val x = i * w / n + rnd(i, 1235) * 6f * s
+        val tall = (14f + rnd(i, 1236) * 26f) * s
+        val lean = (sin(t * 1.2f + x * 0.01f) * 0.5f + rnd(i, 1237) - 0.5f) * 8f * s
+        drawLine(Color(0xFF07080A), Offset(x, h + 2f * s), Offset(x + lean, h - tall), 2.4f * s, StrokeCap.Round)
+    }
+}
+
+/** A kettle grill in the bottom-left: glowing coals, a few things cooking, smoke curling away. */
+private fun DrawScope.backyardGrill(t: Float, s: Float, k: Float) {
+    val h = size.height
+    val gx = size.width * 0.2f
+    val gy = h - 100f * s
+    val r = 62f * s
+    // Smoke first, behind the grill: puffs rising and spreading, drifting left on the breeze.
+    for (i in 0 until (10 * k).toInt().coerceAtLeast(5)) {
+        val p = frac(t * 0.07f + i / 10f)
+        val drift = (fbm(t * 0.25f + i * 1.3f, 1240) - 0.5f) * 90f * s * p
+        val c = Offset(gx - p * 300f * s + drift, gy - 18f * s - p * h * 0.42f)
+        val a = 0.22f * smoothstep(0f, 0.12f, p) * (1f - p)
+        glow(c, (34f + p * 150f) * s, lerp(Color(0xFFB08070), Color(0xFF8A8490), p), a, additive = false)
+    }
+    // Legs, then the bowl with a sheen along its rim.
+    for (dx in listOf(-0.7f, 0.7f, 0.05f)) drawLine(Color(0xFF0B0B0D), Offset(gx + dx * r * 0.6f, gy + r * 0.4f), Offset(gx + dx * r, h), 4f * s)
+    drawArc(Brush.verticalGradient(listOf(Color(0xFF1E1E22), Color(0xFF0B0B0D)), startY = gy, endY = gy + r), 0f, 180f, true, Offset(gx - r, gy - r * 0.75f), Size(r * 2, r * 1.5f))
+    drawArc(Color(0x55FFB070), 200f, 60f, false, Offset(gx - r * 0.9f, gy - r * 0.6f), Size(r * 1.8f, r * 1.3f), style = Stroke(2f * s), blendMode = BlendMode.Plus)
+    // Coals: the glow under the grate, breathing.
+    val breathe = 0.8f + 0.2f * fbm(t * 0.8f, 1241)
+    glow(Offset(gx, gy - 4f * s), r * 1.5f, Color(0xFFFF6A1A), 0.45f * breathe)
+    drawOval(Color(0xFFFF8A30).copy(alpha = 0.85f * breathe), Offset(gx - r * 0.9f, gy - 6f * s), Size(r * 1.8f, 10f * s), blendMode = BlendMode.Plus)
+    // Burgers and an ear of corn on the grate, dark against the glow.
+    for ((ox, wd) in listOf(-0.5f to 0.32f, 0f to 0.3f, 0.45f to 0.5f)) {
+        drawRoundRect(Color(0xFF1A0E08), Offset(gx + ox * r - wd * r / 2, gy - 16f * s), Size(wd * r, 12f * s), androidx.compose.ui.geometry.CornerRadius(6f * s))
+    }
+}
+
+/** Fireflies over the grass: wandering, each blinking now and then. [scale] > 1 for the near ones. */
+private fun DrawScope.fireflies(t: Float, s: Float, n: Int, salt: Int, scale: Float) {
+    val w = size.width
+    val h = size.height
+    for (i in 0 until n) {
+        val x = frac(rnd(i, salt) + (fbm(t * 0.05f + i, salt + 1) - 0.5f) * 0.3f) * w
+        val y = h * (0.7f + 0.26f * fbm(t * 0.08f + i * 2.1f, salt + 2))
+        val blink = (sin(t * (0.9f + rnd(i, salt + 3)) + i * 1.7f) * 0.5f + 0.5f).pow(6)
+        if (blink < 0.02f) continue
+        glow(Offset(x, y), 26f * s * scale, Color(0xFFD4FF6A), 0.55f * blink)
+        drawCircle(Color(0xFFF4FFC0).copy(alpha = blink), 2.2f * s * scale, Offset(x, y), blendMode = BlendMode.Plus)
+    }
+}
