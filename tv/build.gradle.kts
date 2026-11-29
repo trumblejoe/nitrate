@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -77,8 +78,18 @@ android {
     }
 }
 
+// The baseline profile (generated on an emulator by :baselineprofile:tv, .github/workflows/
+// baseline-profiles.yml, and checked in under src/release/generated) ships in release builds; never
+// generated during an ordinary build.
+baselineProfile {
+    automaticGenerationDuringBuild = false
+    dexLayoutOptimization = true
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":baselineprofile:tv"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.zxing.core)
     implementation(libs.androidx.activity.compose)
