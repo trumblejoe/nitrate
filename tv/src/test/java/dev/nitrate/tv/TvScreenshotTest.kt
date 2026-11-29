@@ -2371,7 +2371,7 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
         c.refreshAccount()
     }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Version 0.1.0.72 is installed", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "The waiting update should show" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("0.1.0.72 waiting for a restart", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "The waiting update should show" }
         // Down past the app's own rows and "Check for updates now" to the restart, then OK.
         repeat(6) { if (!focusedHasText("Restart the server now")) press("down") }
         check(focusedHasText("Restart the server now")) { "The restart line should be reachable with the D-pad" }

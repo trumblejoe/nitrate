@@ -482,7 +482,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                         )
                         if (t.subtitleIndex >= 0) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Burn-In Subtitles", style = MaterialTheme.typography.bodyLarge)
+                                Text("Burn in subtitles", style = MaterialTheme.typography.bodyLarge)
                                 Text(
                                     "Drawn into the picture · can't be turned off",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

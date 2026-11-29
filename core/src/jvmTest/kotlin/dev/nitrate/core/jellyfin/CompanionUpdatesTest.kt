@@ -60,7 +60,7 @@ class CompanionUpdatesTest {
         assertEquals(1_795_450_200_000L, status.lastCheckedAtMs)
         // Something is playing: no "Restart now", and the server refuses with its reason.
         assertFalse(status.canRestart)
-        assertTrue(status.summary.startsWith("Version 0.1.0.72 is installed and starts after the server restarts"))
+        assertTrue(status.summary.contains("0.1.0.72 waiting for a restart"))
         try {
             c.restartForCompanionUpdate(); fail("should be refused")
         } catch (e: RestartRefused) {

@@ -23,10 +23,10 @@ data class HealthScan(val titles: List<HealthTitle>, val missingEpisodes: List<M
 /** What the check looks for, in the order shown. */
 enum class HealthCheck(val title: String, val explain: String) {
     ALWAYS_CONVERTS("Always converted on this device", "The server has to convert these to play them here, every time."),
-    TIMING("Sound and picture timing", "Files made in a way that can put sound and picture out of step in some players, or when the server converts them. Remaking the file (remuxing it) usually fixes it."),
-    DUPLICATES("Duplicate copies", "The same title more than once: merged, they become versions of one title."),
+    TIMING("Sound and picture timing", "Files whose sound can drift from the picture in some players or when converted. Remuxing usually fixes it."),
+    DUPLICATES("Duplicate copies", "The same title twice or more: merge them into versions."),
     NO_ARTWORK("Missing artwork", "No poster or background picture."),
-    UNMATCHED("Not identified", "Not matched to an online database, so details and artwork can't be fetched."),
+    UNMATCHED("Not identified", "Not matched online: no details or artwork to fetch."),
     NO_DESCRIPTION("Missing description", "No summary of what it's about."),
     MISSING_EPISODES("Missing episodes", "Episodes that have aired but aren't in the library."),
 }

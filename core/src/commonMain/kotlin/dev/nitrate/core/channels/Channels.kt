@@ -94,9 +94,7 @@ data class ChannelGuide(val channel: HouseChannel, val programs: List<ChannelPro
 object ChannelsPlugin : NitratePlugin {
     override val id = "channels"
     override val name = "Channels"
-    override val description = "TV channels made from your library: a guide everyone in the house shares, " +
-        "watched on demand. Tuning in starts what's on from its beginning and carries on in order; nothing " +
-        "plays unless you're watching. Needs the Nitrate Companion server plugin."
+    override val description = "TV channels from your library, a guide the house shares. Needs Nitrate Companion."
     override val enabledByDefault = true
 
     /** The Companion feature it needs. */

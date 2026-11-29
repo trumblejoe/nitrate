@@ -155,7 +155,7 @@ fun ScheduleChangeChoices(prompt: dev.nitrate.core.partners.SchedulePrompt, onLa
         Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(prompt.text, style = MaterialTheme.typography.bodyLarge)
         if (prompt.asks) Text(
-            "It changes once most of the group agrees, and lapses after 7 days.",
+            "Most of the group decides · lapses after 7 days",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

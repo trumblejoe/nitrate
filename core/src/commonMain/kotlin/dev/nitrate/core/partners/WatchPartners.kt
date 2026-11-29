@@ -226,14 +226,14 @@ data class GroupSchedule(
         if (limits) {
             add("Pace: $paceLabel")
             if (firstLocked) add("The first part opens on the first release")
-            if (sequential) add("Titles: sequential, each one starting when the one before is done")
-            add(if (locked) "Playing ahead: not allowed. Each part opens on the schedule" else "Playing ahead: allowed, with a note saying when it opens")
+            if (sequential) add("Titles: one after another")
+            add(if (locked) "Playing ahead: no · each part opens on the schedule" else "Playing ahead: yes · with a note saying when it opens")
         }
         if (together) add(
-            "Together: spoilers are hidden by the group's progress, and " +
-                if (locked) "what the group hasn't watched plays only when you watch it together" else "playing what the group hasn't watched asks first",
+            "Together: spoilers hidden to the group's progress · " +
+                if (locked) "new parts play only together" else "new parts ask first",
         )
-        party?.let { add("Group Watch Session: ${it.label}, to watch the next part together") }
+        party?.let { add("Group Watch Session: ${it.label}") }
     }
 
     /** The pace picked in a picker ([pickerCadence]: the older every 2/3 days read as every few days, keeping their count). */
@@ -461,7 +461,7 @@ data class InviteSummary(val heading: String, val lines: List<Pair<String, Strin
             val rules = r.schedule?.termLines.orEmpty()
             return InviteSummary(
                 "Watch with ${r.fromName}?", lines, rules,
-                if (rules.isEmpty()) null else "Accepting agrees to this schedule. Most of the group can agree to change it later.",
+                if (rules.isEmpty()) null else "Accepting agrees to this schedule · most of the group can change it later",
             )
         }
     }
@@ -889,8 +889,7 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Str
 class WatchPartnersPlugin : PlaybackGuard {
     override val id = ID
     override val name = "Watch groups"
-    override val description = "Keeps what you watch with others in step (shows, films, playlists and collections): groups who see each other's progress, " +
-        "schedules that pace what the group hasn't watched yet, and a Home row of where everyone is. Needs the Nitrate Companion server plugin."
+    override val description = "Watch with others: shared progress, schedules and a Home row. Needs Nitrate Companion."
     override val enabledByDefault = true
 
     private fun key(host: PluginHost, titleId: String) = "${runCatching { host.server.userId }.getOrNull()}|$titleId"
@@ -1095,11 +1094,10 @@ class WatchPartnersPlugin : PlaybackGuard {
         val g = lock.group
         val s = g.schedule!!
         val opens = lock.opens ?: "once the group has watched the one before"
-        val what = item.episodeLabel ?: item.name
+        val what = item.copy(spoiler = true).episodeLabel ?: item.name
         return GuardDecision.Ask(
             title = lock.word,
-            message = "$what isn't out yet for your group with ${g.label}: it follows the group's schedule (${s.label}) and opens $opens. " +
-                "Watching it now counts as Individual.",
+            message = "$what · group with ${g.label}\nOpens $opens on the schedule (${s.label}). Watching it now counts as Individual.",
             choices = listOf(forMyself(item, host), GuardChoice("Not now", GuardAction.Cancel)),
         )
     }
@@ -1108,11 +1106,11 @@ class WatchPartnersPlugin : PlaybackGuard {
     private fun refused(item: MediaItem, g: WatchGroup, order: List<String>): GuardDecision.Ask {
         val lock = PartLock(g, together = false, opens = g.opensLabelFor(item.id, order))
         val opens = lock.opens ?: "once the group has watched the one before"
-        val what = item.episodeLabel ?: item.name
+        val what = item.copy(spoiler = true).episodeLabel ?: item.name
         return GuardDecision.Ask(
             title = lock.word,
-            message = "$what isn't out yet for your group with ${g.label}. The group's schedule (${g.schedule!!.label}) doesn't allow playing ahead: " +
-                "it opens $opens. Most of the group can agree to change the schedule.",
+            message = "$what · group with ${g.label}\nThe schedule (${g.schedule!!.label}) doesn't allow playing ahead: it opens $opens. " +
+                "Most of the group can agree to change it.",
             choices = listOf(GuardChoice(OK, GuardAction.Cancel)),
         )
     }
@@ -1124,7 +1122,7 @@ class WatchPartnersPlugin : PlaybackGuard {
      * [alone] false), Not now.
      */
     private fun unwatched(item: MediaItem, g: WatchGroup, titleId: String, host: PluginHost, alone: Boolean): GuardDecision.Ask {
-        val what = item.episodeLabel ?: item.name
+        val what = item.copy(spoiler = true).episodeLabel ?: item.name
         val together = host.together?.takeIf { it.available() }?.let { t ->
             GuardChoice(START_SESSION, GuardAction.RunThenPlay(playIfFailed = false) {
                 t.start(item, g.id, g.others.map { it.id }, g.label)

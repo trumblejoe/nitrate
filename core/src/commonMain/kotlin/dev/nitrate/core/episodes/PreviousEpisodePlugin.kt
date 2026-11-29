@@ -23,9 +23,7 @@ data class PreviousEpisodeSettings(
 object PreviousEpisodePlugin : PlaybackGuard {
     override val id = "previous-episode"
     override val name = "Unwatched previous episode"
-    override val description =
-        "Before an episode plays, checks that the episodes and specials before it have been watched, " +
-            "and spots gaps in the numbering that mean an episode is missing from your library."
+    override val description = "Before an episode plays: the ones before it watched? Any missing?"
     override val enabledByDefault = true
 
     private const val MAX_LISTED = 3

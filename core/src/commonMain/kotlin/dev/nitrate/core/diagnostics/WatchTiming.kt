@@ -42,14 +42,14 @@ object WatchTiming {
         val listeners = median(r.saves.map { it.listenersMs })
         if (r.presses.isNotEmpty()) out += "Watched/Unwatched took about ${ms(press)} on the server (the middle of ${r.presses.size})."
         if (!r.supported) out += "This server's listeners can't be timed one by one; the requests' times are still right."
-        else if (r.saves.isNotEmpty()) out += "Every plugin listening to watch changes took about ${ms(listeners)} of each save together."
+        else if (r.saves.isNotEmpty()) out += "Plugins listening for watch changes: about ${ms(listeners)} of each save, together."
         r.listeners.filter { it.medianMs >= SLOW_LISTENER_MS }.forEach { l ->
-            out += "${l.name} takes about ${ms(l.medianMs)} of every save (slowest ${ms(l.maxMs)}): turning it off, or its setting that reacts to watched changes, would speed up Watched by that much."
+            out += "${l.name} takes about ${ms(l.medianMs)} of every save (slowest ${ms(l.maxMs)}). Turning it, or its watch-sync setting, off saves that."
         }
         if (r.presses.isNotEmpty() && r.saves.isNotEmpty()) {
             val rest = press - listeners
-            if (rest >= 500) out += "The rest, about ${ms(rest)}, is Jellyfin saving to its database and answering: that's the server's disk or processor, or another program keeping it busy."
-            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += "Nothing here is slow: if Watched still feels slow in the app, it's the network between it and the server."
+            if (rest >= 500) out += "The rest, about ${ms(rest)}, is Jellyfin saving to its database: the server's disk or processor, or something else keeping it busy."
+            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += "Nothing here is slow. If Watched still feels slow, it's the network."
         }
         return out
     }

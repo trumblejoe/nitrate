@@ -166,8 +166,10 @@ private fun DialogButtons(content: @Composable () -> Unit) {
         } else {
             val height = placeables.sumOf { it.height } + down * (placeables.size - 1).coerceAtLeast(0)
             layout(width, height) {
+                // Stacked, the main action goes on top and the dismissing one at the bottom (Material's
+                // order); side by side, dismiss sits left of confirm.
                 var y = 0
-                placeables.forEach { it.placeRelative(width - it.width, y); y += it.height + down }
+                placeables.asReversed().forEach { it.placeRelative(width - it.width, y); y += it.height + down }
             }
         }
     }

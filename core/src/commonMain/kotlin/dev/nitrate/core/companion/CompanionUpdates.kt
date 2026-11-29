@@ -22,8 +22,8 @@ data class CompanionUpdates(
 ) {
     /** The line for Settings: what's waiting, or that it's up to date. */
     val summary: String get() = when {
-        restartNeeded && waiting != null -> "Version $waiting is installed and starts after the server restarts" +
-            if (playing > 0) ". Something is playing now: restart when it ends." else "."
+        restartNeeded && waiting != null -> "$waiting waiting for a restart" +
+            if (playing > 0) " · something is playing" else ""
         lastCheck != null -> "Version $running. $lastCheck"
         else -> "Version $running."
     }

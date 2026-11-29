@@ -35,7 +35,7 @@ internal object JellyfinServerSettings {
             "Languages and subtitles", "Jellyfin → your profile → Playback and Subtitles",
             listOf(
                 ServerSetting("Preferred audio language", language(config.text("AudioLanguagePreference")), APPLIES,
-                    "The audio a title starts with when you haven't picked one for that show or film."),
+                    "The audio a title starts with, unless you picked one for it."),
                 ServerSetting("Play default audio track", onOff(config.flag("PlayDefaultAudioTrack")), APPLIES,
                     "On: the track the file marks as default wins over your preferred language."),
                 ServerSetting("Preferred subtitle language", language(config.text("SubtitleLanguagePreference")), APPLIES,
@@ -191,7 +191,7 @@ internal object JellyfinServerSettings {
         "Always" -> "Subtitles in your preferred language always start."
         "OnlyForced" -> "Only forced subtitles (signs, foreign lines) start."
         "None" -> "Subtitles never start by themselves."
-        "Smart" -> "Subtitles in your preferred language start when the audio isn't in your preferred audio language."
+        "Smart" -> "Subtitles in your language start when the audio isn't in it."
         else -> null
     }
 }
