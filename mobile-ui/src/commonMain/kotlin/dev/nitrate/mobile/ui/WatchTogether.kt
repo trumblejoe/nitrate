@@ -68,11 +68,8 @@ fun SessionJoinDialog(prompt: SessionPrompt, problem: String? = null, onDismiss:
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                prompt.choices.reversed().forEach { c -> TextButton(onClick = { onChoose(c) }) { Text(c.label) } }
-            }
-        },
+        // Each choice its own button: side by side when they fit, else stacked (NitrateDialog).
+        confirmButton = { prompt.choices.reversed().forEach { c -> TextButton(onClick = { onChoose(c) }) { Text(c.label) } } },
     )
 }
 

@@ -1,6 +1,5 @@
 package dev.nitrate.mobile.ui
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
@@ -74,7 +73,8 @@ fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
-                            modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()),
+                            // Long lines wrap (a phone is narrow); Copy still gives each line whole.
+                            modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
                         )
                     }
                 }

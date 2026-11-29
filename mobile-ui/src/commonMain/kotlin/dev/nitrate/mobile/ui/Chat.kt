@@ -194,7 +194,8 @@ fun ChatContent(chat: GroupChat, positionMs: () -> Long?, modifier: Modifier = M
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatSheet(chat: GroupChat, title: String, positionMs: () -> Long?, onDismiss: () -> Unit) {
-    NitrateSheet(onDismissRequest = onDismiss) {
+    // Over the player: the video stays in view behind it.
+    NitrateSheet(onDismissRequest = onDismiss, solid = false) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ChatContent(chat, positionMs)

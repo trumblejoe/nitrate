@@ -108,7 +108,7 @@ fun ServerAdminScreen(actions: AppActions) {
                 }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = ScreenPadding) {
-                tabs.forEach { t -> Tab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
+                tabs.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
             }
             when (tab) {
                 AdminTab.OVERVIEW -> Overview(actions, ::notify) { tab = it }

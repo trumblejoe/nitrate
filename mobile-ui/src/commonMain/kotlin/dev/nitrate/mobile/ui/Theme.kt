@@ -23,9 +23,20 @@ private val Dark = darkColorScheme(
     onSurface = Color(0xFFECE6DC),
     surfaceVariant = Color(0xFF232836),
     onSurfaceVariant = Color(0xFFB9B2A6),
+    surfaceContainerLowest = Color(0xFF080A0E),
+    surfaceContainerLow = Color(0xFF12151C),
     surfaceContainer = Color(0xFF161A22),
     surfaceContainerHigh = Color(0xFF1D222C),
-    outline = Color(0xFF3A4152),
+    // An off switch's track, and other raised parts: a step lighter, so they read on the dark glass.
+    surfaceContainerHighest = Color(0xFF2B3141),
+    // Material's split: outline for edges that must be seen (an off switch's thumb, outlined buttons,
+    // fields), outlineVariant for quiet dividers.
+    outline = Color(0xFF7D8598),
+    outlineVariant = Color(0xFF3A4152),
+    // Snackbars: dark, as the rest of the app, never Material's light lavender.
+    inverseSurface = Color(0xFF2B3141),
+    inverseOnSurface = Color(0xFFECE6DC),
+    inversePrimary = Color(0xFFE8A33D),
 )
 
 private val Light = lightColorScheme(
@@ -45,20 +56,35 @@ private val Light = lightColorScheme(
     onSurfaceVariant = Color(0xFF5D574D),
     surfaceContainer = Color(0xFFF1ECE4),
     surfaceContainerHigh = Color(0xFFEBE5DC),
-    outline = Color(0xFFCFC6B8),
+    surfaceContainerHighest = Color(0xFFE3DCD1),
+    outline = Color(0xFF8C8478),
+    outlineVariant = Color(0xFFCFC6B8),
+    inverseSurface = Color(0xFF2C2A26),
+    inverseOnSurface = Color(0xFFF5F0E8),
+    inversePrimary = Color(0xFFE8A33D),
 )
 
 /** Follows the system's light/dark setting, with the user's accent and true-black choices. */
 @Composable
-fun NitrateTheme(content: @Composable () -> Unit) {
+fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(dark = isSystemInDarkTheme(), content = content)
+
+/**
+ * Dark whatever the system says: pages drawn over artwork (details), whose words sit on the
+ * picture and its dark fade, as video apps keep them.
+ */
+@Composable
+fun AlwaysDark(content: @Composable () -> Unit) = NitrateTheme(dark = true, content = content)
+
+@Composable
+private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     val prefs = LocalDisplayPrefs.current
-    var scheme = if (isSystemInDarkTheme()) Dark else Light
+    var scheme = if (dark) Dark else Light
     prefs.fixedAccent?.let {
         // Selected chips and similar highlights take a muted version of the accent.
         val container = androidx.compose.ui.graphics.lerp(scheme.background, it, 0.28f)
         scheme = scheme.copy(primary = it, onPrimary = contentOn(it), secondaryContainer = container, onSecondaryContainer = scheme.onBackground, primaryContainer = container)
     }
-    if (prefs.trueBlack && scheme == Dark || prefs.trueBlack && isSystemInDarkTheme()) {
+    if (prefs.trueBlack && dark) {
         scheme = scheme.copy(background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0E0E10), surfaceContainerHigh = Color(0xFF17171A))
     }
     MaterialTheme(colorScheme = scheme, content = content)

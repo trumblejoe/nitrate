@@ -136,7 +136,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                         ListKind.entries.forEach { kind ->
                             val count = choices?.let { if (kind == ListKind.PLAYLIST) it.playlists.size else it.collections.size }
                             val picked = selected.count { it.kind == kind }
-                            androidx.compose.material3.Tab(
+                            NitrateTab(
                                 selected = tab == kind,
                                 onClick = { tab = kind },
                                 text = { Text(kind.plural + (count?.let { " ($it)" } ?: "") + if (picked > 0) " · $picked ✓" else "") },

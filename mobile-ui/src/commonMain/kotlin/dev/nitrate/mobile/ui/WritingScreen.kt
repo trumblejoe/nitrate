@@ -336,7 +336,7 @@ fun WritingScreen(
         if (!showDocs) {
             ScrollableTabRow(selectedTabIndex = StoryTab.entries.indexOf(tab), edgePadding = 8.dp, divider = {}) {
                 StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }.forEach { t ->
-                    Tab(selected = tab == t, onClick = { tab = t }, text = { Text(t.label) })
+                    NitrateTab(selected = tab == t, onClick = { tab = t }, text = { Text(t.label) })
                 }
             }
         }

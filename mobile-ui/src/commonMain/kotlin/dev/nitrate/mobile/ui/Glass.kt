@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -85,7 +84,7 @@ fun NitrateDialog(
     // Our own width (Material's 280–560 dp, kept off the screen's edges), not the platform's: a
     // dialog window sized by the platform could flip between two widths on every frame when its
     // contents' width followed the window's (a list of switches), and never settle.
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.padding(horizontal = 24.dp), properties = properties) {
+    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.padding(horizontal = 24.dp, vertical = 24.dp), properties = properties) {
         OnGlass {
         Column(Modifier.darkGlass(RoundedCornerShape(28.dp), solid = true).padding(24.dp)) {
             icon?.let {
@@ -103,7 +102,7 @@ fun NitrateDialog(
                     CompositionLocalProvider(LocalContentColor provides GlassBody) { ProvideTextStyle(MaterialTheme.typography.bodyMedium) { it() } }
                 }
             }
-            FlowRow(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            DialogButtons {
                 dismissButton?.invoke()
                 confirmButton()
             }
@@ -122,6 +121,8 @@ fun NitrateSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
+    /** Solid over pages (nothing behind shows through its words); see-through only over playing video. */
+    solid: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     ModalBottomSheet(
@@ -133,7 +134,7 @@ fun NitrateSheet(
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
-        Column(Modifier.fillMaxWidth().darkGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
+        Column(Modifier.fillMaxWidth().darkGlass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), solid = solid).windowInsetsPadding(BottomSheetDefaults.windowInsets)) {
             Box(
                 Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp).size(width = 36.dp, height = 4.dp)
                     .background(Color.White.copy(alpha = 0.35f), RoundedCornerShape(2.dp)),
@@ -142,3 +143,46 @@ fun NitrateSheet(
         }
     }
 }
+
+/**
+ * A dialog's buttons as Material lays them out: side by side at the end when they all fit at their
+ * full width, else one under another, each whole (never a label squeezed into a narrow column).
+ */
+@Composable
+private fun DialogButtons(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, Modifier.fillMaxWidth()) { measurables, constraints ->
+        val across = 8.dp.roundToPx()
+        val down = 2.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val wanted = measurables.sumOf { it.maxIntrinsicWidth(Int.MAX_VALUE) } + across * (measurables.size - 1).coerceAtLeast(0)
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wanted
+        val placeables = measurables.map { it.measure(loose) }
+        if (wanted <= width) {
+            val height = placeables.maxOfOrNull { it.height } ?: 0
+            layout(width, height) {
+                var x = width - (placeables.sumOf { it.width } + across * (placeables.size - 1).coerceAtLeast(0))
+                placeables.forEach { it.placeRelative(x, (height - it.height) / 2); x += it.width + across }
+            }
+        } else {
+            val height = placeables.sumOf { it.height } + down * (placeables.size - 1).coerceAtLeast(0)
+            layout(width, height) {
+                var y = 0
+                placeables.forEach { it.placeRelative(width - it.width, y); y += it.height + down }
+            }
+        }
+    }
+}
+
+/**
+ * A tab in a tab row: the chosen one in the accent, the rest muted, so which is open reads from the
+ * words as well as the underline (Material's own default draws them all alike).
+ */
+@Composable
+fun NitrateTab(selected: Boolean, onClick: () -> Unit, text: @Composable () -> Unit) =
+    androidx.compose.material3.Tab(
+        selected = selected,
+        onClick = onClick,
+        text = text,
+        selectedContentColor = MaterialTheme.colorScheme.primary,
+        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    )

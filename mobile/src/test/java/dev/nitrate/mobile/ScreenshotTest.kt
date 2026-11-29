@@ -288,7 +288,8 @@ class ScreenshotTest {
 
     /** "We're in the same room": who's here of the group it counts for. */
     @Test fun withRoom() = shoot("phone-with-room") { actions ->
-        val chip = withChip(actions, room = dev.nitrate.core.partners.SameRoom("g2", listOf("user-5")))
+        // The room page belongs to the group the playback counts for.
+        val chip = withChip(actions, with = dev.nitrate.core.partners.WatchingWith.Group("g2"), room = dev.nitrate.core.partners.SameRoom("g2", listOf("user-5")))
         check(chip.label == "In the room with Tommy") { chip.label }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             dev.nitrate.mobile.ui.GroupSheet(chip, initialPage = "ROOM", onDismiss = {})
@@ -876,7 +877,11 @@ class ScreenshotTest {
 
     /** Something playing on the TV while browsing: the bar above the navigation pill. */
     @Test
-    fun playingElsewhere() = shoot("phone-playing-elsewhere") { actions ->
+    fun playingElsewhere() = shoot("phone-playing-elsewhere", act = {
+        // The bar appears once the TV's session has been read.
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Living room TV", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        settle(300)
+    }) { actions ->
         Box(Modifier.fillMaxSize()) {
             dev.nitrate.mobile.ui.PlayingElsewhereBar(actions, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(12.dp))
         }

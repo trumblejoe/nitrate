@@ -352,7 +352,7 @@ fun RowBuilderDialog(
                 }) { Text("Save") }
             }
             PrimaryTabRow(selectedTabIndex = tab.ordinal) {
-                BuilderTab.entries.forEach { t -> Tab(tab == t, onClick = { tab = t; picked = null }, text = { Text(t.label) }) }
+                BuilderTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t; picked = null }, text = { Text(t.label) }) }
             }
             when (tab) {
                 BuilderTab.FILTER -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {

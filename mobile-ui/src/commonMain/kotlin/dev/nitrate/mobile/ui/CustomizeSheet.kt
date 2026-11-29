@@ -155,8 +155,8 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(if (tab == 0) row.title else panel.title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This page") })
+                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
+                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This page") })
             }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {

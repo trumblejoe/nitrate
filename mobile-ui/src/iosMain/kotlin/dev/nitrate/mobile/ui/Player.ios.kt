@@ -405,7 +405,7 @@ private fun IosPlayerMore(
         MediaInfoDialog(text) { info = false }
         return
     }
-    NitrateSheet(onDismissRequest = onDismiss) {
+    NitrateSheet(onDismissRequest = onDismiss, solid = false) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),

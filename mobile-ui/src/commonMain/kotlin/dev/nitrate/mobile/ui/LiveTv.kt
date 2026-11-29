@@ -67,7 +67,7 @@ fun LiveTvScreen(actions: AppActions) {
     val channels = state.channels
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = tab) {
-            listOf("On now", "Guide", "Recordings").forEachIndexed { i, t -> Tab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf("On now", "Guide", "Recordings").forEachIndexed { i, t -> NitrateTab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         state.message?.let {
             Text(it, color = accentColor(), modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp))

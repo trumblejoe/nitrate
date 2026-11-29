@@ -189,7 +189,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                 }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = ScreenPadding) {
-                ManageTab.entries.forEach { t -> Tab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
+                ManageTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
             }
             if (fixRun.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp).background(accentColor().copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 4.dp),

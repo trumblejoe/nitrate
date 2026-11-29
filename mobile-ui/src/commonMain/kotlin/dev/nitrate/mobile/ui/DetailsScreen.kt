@@ -87,7 +87,8 @@ fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(itemId) { mutableStateOf(group) }
     val here = remember(actions, viewing, playlist) { actions.fromGroup(viewing).fromPlaylist(playlist) }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing) { viewing = it }) {
-        DetailsPage(here, itemId, seasonId, artKey)
+        // Over the title's artwork: dark in a light system too, so its words stay readable.
+        AlwaysDark { DetailsPage(here, itemId, seasonId, artKey) }
     }
 }
 

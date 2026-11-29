@@ -369,9 +369,9 @@ class FakeServer : MediaServer {
     )
     /** The user's own controllable devices: the living-room TV, playing a film. */
     override suspend fun controllableSessions() = listOf(
-        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Nitrate TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true, audioIndex = 1, subtitleIndex = -1, volume = 60,
+        dev.nitrate.core.admin.ServerSession("s1", "Joe", "Nitrate TV", "Living room TV", "d1", films[0], 2_100_000, false, "DirectPlay", "192.168.1.30", null, true, true, userId = userId, audioIndex = 1, subtitleIndex = -1, volume = 60,
             supportedCommands = dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING),
-        dev.nitrate.core.admin.ServerSession("s3", "Joe", "Nitrate TV", "Bedroom TV", "d3", null, null, false, null, "192.168.1.31", null, true, true),
+        dev.nitrate.core.admin.ServerSession("s3", "Joe", "Nitrate TV", "Bedroom TV", "d3", null, null, false, null, "192.168.1.31", null, true, true, userId = userId),
     )
     /** What the phone opened and typed on other devices, as "session:itemId" and "session:text". */
     val shownOn = mutableListOf<String>()

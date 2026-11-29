@@ -249,7 +249,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
             ListItem(
                 modifier = Modifier.toggleable(trip.topUpOnWifi, role = Role.Switch) { change(trip.copy(topUpOnWifi = it)) },
                 headlineContent = { Text("Top up on hotel Wi-Fi") },
-                supportingContent = { Text("Swaps watched episodes for the next") },
+                supportingContent = { Text("Swaps watched episodes for the next ones") },
                 trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
