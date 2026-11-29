@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.tv.ui.components.fadingEdges
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -77,7 +79,7 @@ fun PlaybackInfoPanel(
             Text("Playback info", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             Text(if (scroll.maxValue > 0) "▲▼ scroll  ·  Back closes" else "Back closes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.fadingEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Picture", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))

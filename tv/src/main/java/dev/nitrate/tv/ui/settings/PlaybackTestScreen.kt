@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.tv.ui.components.fadingEdges
+
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -220,7 +222,8 @@ fun PlaybackTestScreen(
     }
 
     Row(Modifier.fillMaxSize().padding(start = PagePadding, end = 32.dp, top = 32.dp)) {
-        LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(bottom = 48.dp)) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LazyColumn(Modifier.weight(1f).fillMaxHeight().fadingEdges(listState), state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Playback test", style = MaterialTheme.typography.headlineMedium)

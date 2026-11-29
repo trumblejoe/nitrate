@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import dev.nitrate.tv.ui.components.fadingEdges
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -169,7 +170,8 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     fun toggleLock(f: dev.nitrate.core.admin.LockableField) {
         m = meta.copy(lockedFields = (if (f in locked) locked - f else locked + f).sortedBy { it.ordinal }.map { it.wire })
     }
-    LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().fadingEdges(listState), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(top = 8.dp, bottom = 48.dp)) {
         // Where the file is on the server: folder and file names often say which film or edition it is.
         meta.path?.let { path ->
             item {

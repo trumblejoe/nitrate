@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.channels
 
+import dev.nitrate.tv.ui.components.fadingEdges
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
@@ -78,7 +80,8 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         }
     }
     val c = channel
-    LazyColumn(Modifier.fillMaxSize().ignoreHeldSelect(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().ignoreHeldSelect().fadingEdges(listState), state = listState, contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Text(if (channelId == null) "New channel" else "Edit channel", style = MaterialTheme.typography.headlineMedium)
         }

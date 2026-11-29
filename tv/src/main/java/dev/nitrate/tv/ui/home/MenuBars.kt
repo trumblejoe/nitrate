@@ -130,12 +130,18 @@ internal fun SideMenu(
             .then(if (large) Modifier.background(Color.Black.copy(alpha = if (black) 0.8f else 0.55f)) else Modifier),
         contentAlignment = if (end) Alignment.TopEnd else Alignment.TopStart,
     ) {
+        // A soft shade along the rail's open edge, so it reads as lying over the page.
+        if (!large) Box(
+            Modifier.fillMaxHeight().padding(start = if (end) 0.dp else 280.dp, end = if (end) 280.dp else 0.dp).width(56.dp)
+                .background(Brush.horizontalGradient(listOf(Color(0x8C000000), Color.Transparent).let { if (end) it.reversed() else it })),
+        )
         Column(
             modifier.fillMaxHeight().width(if (large) 440.dp else 280.dp)
                 .background(
                     if (black) Brush.horizontalGradient(listOf(Color.Black, Color.Black))
                     else Brush.horizontalGradient(
-                        listOf(Color(0xF2101014), Color(0xE6101014)).let { if (end) it.reversed() else it },
+                        // Solid: the page's words beneath never show through the stops'.
+                        listOf(Color(0xFF101014), Color(0xFF14151B)).let { if (end) it.reversed() else it },
                     ),
                 )
                 .onPreviewKeyEvent { e ->

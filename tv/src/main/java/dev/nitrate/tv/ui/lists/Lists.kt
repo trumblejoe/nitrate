@@ -43,6 +43,7 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaKind
 import dev.nitrate.tv.ui.components.TvTextField
+import dev.nitrate.tv.ui.components.fadingEdges
 import dev.nitrate.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.launch
 
@@ -56,11 +57,12 @@ import kotlinx.coroutines.launch
 fun TvDialog(onDismiss: () -> Unit, width: Int = 520, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         SidePanel(width) {
+            val scroll = rememberScrollState()
             Column(
                 // Some open from a long press: the held OK mustn't click the first choice.
                 // The whole panel's height scrolls (not just the content's): a focused button growing at
                 // the end isn't clipped at the bottom of its row.
-                Modifier.ignoreHeldSelect().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 40.dp),
+                Modifier.ignoreHeldSelect().fillMaxSize().fadingEdges(scroll).verticalScroll(scroll).padding(horizontal = 32.dp, vertical = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { content() }
         }

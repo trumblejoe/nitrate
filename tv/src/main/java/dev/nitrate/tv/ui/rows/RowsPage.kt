@@ -683,6 +683,10 @@ private class RowAtBottom(private val gap: Float) : androidx.compose.foundation.
         // row places it), and art cards report their design size, larger than drawn, which pulled the
         // row up the screen.
         !rowRequest -> 0f
+        // Every row is a screen tall here: a much smaller request arriving while a row is being placed
+        // is a card's (focus landing on it at the same moment), never the row's. Art-row cards (Cressida,
+        // Lightning) report their design size, and taking theirs left the row half below the screen.
+        size < containerSize * 0.75f -> 0f
         size + gap <= containerSize -> offset + size - (containerSize - gap)
         else -> offset
     }
