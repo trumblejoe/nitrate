@@ -37,11 +37,6 @@ class PlaylistPlacesTest {
         assertEquals("2 of 5 watched", p.line)
     }
 
-    @Test fun musicPlaylistsAreLeftOut() {
-        val lists = listOf(MediaItem("v", "Saga", ItemKind.PLAYLIST, mediaKind = MediaKind.VIDEO), MediaItem("m", "Gym", ItemKind.PLAYLIST, mediaKind = MediaKind.AUDIO), MediaItem("u", "Unknown", ItemKind.PLAYLIST))
-        assertEquals(listOf("v", "u"), PlaylistPlaces.candidates(lists).map { it.id })
-    }
-
     @Test fun whereItWasLeftComesFromPlayDates() {
         // c was played most recently (it's part way), even though d was finished earlier.
         assertEquals(2, PlaylistPlaces.lastPlayed(entries))

@@ -120,8 +120,6 @@ public class CompanionController : ControllerBase
         // Metadata editors: chosen accounts edit titles in chosen libraries (/Nitrate/Metadata; docs/features/admin.md).
         features.Add("metadata");
         features.Add("home");
-        // Facts about the playlists a person is watching through, for the apps' own rules (GET /Nitrate/Playlists/Watching).
-        features.Add("playlistfacts");
         // Group watches kept out of the person's own history (POST /Nitrate/Partners/GroupPlay; diary entries carry GroupIds).
         features.Add("groupplay");
         // Playlists' own records kept per person (GET/PUT /Nitrate/Playlists/Records), and playlist sittings

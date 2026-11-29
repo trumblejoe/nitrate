@@ -49,8 +49,6 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Changes.ChangeCounters>();
         serviceCollection.AddSingleton<Nitrate.Companion.Changes.ChangeStamps>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Changes.ChangeStamps>());
-        serviceCollection.AddSingleton<Nitrate.Companion.Recommendations.PlaylistFacts>();
-        serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Recommendations.PlaylistFacts>());
         serviceCollection.AddSingleton<Nitrate.Companion.Formats.FormatIndex>();
         serviceCollection.AddSingleton<Nitrate.Companion.Images.ImageFiles>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Formats.FormatIndex>());

@@ -3,13 +3,6 @@ package dev.nitrate.core.playlists
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
-/**
- * A playlist's contents as facts from the server: its [items] as stored (titles, and shows or seasons
- * put in whole) and those shows' and seasons' [episodes] (by their id), each with only an id, kind,
- * numbers and the user's watch state. [PlaylistPlaces.entries] makes the watching order from them.
- */
-data class PlaylistFacts(val playlistId: String, val items: List<MediaItem>, val episodes: Map<String, List<MediaItem>>)
-
 /** Where the user is in a playlist. */
 data class PlaylistStatus(val watched: Int, val total: Int, val next: MediaItem?, val resuming: Boolean) {
     val share: Float get() = if (total == 0) 0f else watched / total.toFloat()
@@ -20,13 +13,10 @@ data class PlaylistStatus(val watched: Int, val total: Int, val next: MediaItem?
 /**
  * Video playlists played in their order: a playlist's order is the watch order the user curated
  * (often with a plugin that builds such playlists). Shows and seasons put in whole count as their
- * episodes. Where a playlist was left comes from Jellyfin's own play dates, so watching in any app
- * on any device counts and nothing is stored.
+ * episodes. Where a playlist was left comes from its own record (`PlaylistRecords`), moved only by
+ * its own sittings.
  */
 object PlaylistPlaces {
-    /** Video playlists (music playlists play as queues). */
-    fun candidates(playlists: List<MediaItem>): List<MediaItem> = playlists.filter { it.mediaKind != dev.nitrate.core.model.MediaKind.AUDIO }
-
     /** Shows put in a playlist whole: their episodes are fetched to stand in for them. */
     fun wholeShows(items: List<MediaItem>): List<String> = items.filter { it.kind == ItemKind.SERIES }.map { it.id }.distinct()
 

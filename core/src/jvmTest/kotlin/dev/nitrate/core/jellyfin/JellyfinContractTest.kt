@@ -190,7 +190,6 @@ class JellyfinContractTest {
         client.episodePeople(DASHED)
         client.similar(DASHED)
         client.playlistItems(DASHED)
-        client.playlistMembers(DASHED)
         client.recentlyPlayed()
         for (on in listOf(true, false)) {
             client.setPlayed(DASHED, on)

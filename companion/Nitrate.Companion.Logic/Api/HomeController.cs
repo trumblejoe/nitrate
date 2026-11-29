@@ -62,12 +62,10 @@ public class HomeController : ControllerBase
     private readonly FormatIndex _formats;
     private readonly Nitrate.Companion.Changes.ChangeCounters _changes;
     private readonly BecauseStore _becauseStore;
-    private readonly PlaylistFacts _playlistFacts;
 
     /// <summary>Initializes a new instance of the <see cref="HomeController"/> class.</summary>
-    public HomeController(ILibraryManager library, IUserManager users, IDtoService dto, ITVSeriesManager tv, BecauseRowsBuilder because, FormatIndex formats, Nitrate.Companion.Changes.ChangeCounters changes, BecauseStore becauseStore, PlaylistFacts playlistFacts)
+    public HomeController(ILibraryManager library, IUserManager users, IDtoService dto, ITVSeriesManager tv, BecauseRowsBuilder because, FormatIndex formats, Nitrate.Companion.Changes.ChangeCounters changes, BecauseStore becauseStore)
     {
-        _playlistFacts = playlistFacts;
         _changes = changes;
         _becauseStore = becauseStore;
         _library = library;
@@ -184,31 +182,6 @@ public class HomeController : ControllerBase
     [ProducesResponseType(StatusCodes.Status200OK)]
     public ActionResult<Nitrate.Companion.Changes.ChangesOut> Changes() =>
         Me() is { } user ? Ok(_changes.For(user.Id, _becauseStore.Get(user.Id)?.Built)) : Unauthorized();
-
-    /// <summary>
-    /// Facts about the playlists the caller is watching through, for the apps' own rules: playlists
-    /// holding something they played since [since] (epoch ms), and what those hold with their watch
-    /// state. Nothing is decided here (see <see cref="PlaylistFacts"/>).
-    /// </summary>
-    [HttpGet("Playlists/Watching")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PlaylistFactsOut>>> PlaylistsWatching([FromQuery] long since, [FromQuery] int limit = 20, CancellationToken cancellationToken = default)
-    {
-        if (Me() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        try
-        {
-            return Ok(await _playlistFacts.ForAsync(user, since, Math.Clamp(limit, 1, 20), cancellationToken).ConfigureAwait(false));
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            // The app stopped waiting (the working-out goes on and is kept for its next ask): no error to log.
-            return StatusCode(499);
-        }
-    }
 
     /// <summary>"&lt;id&gt;:Movie,&lt;id&gt;:Series" into libraries and kinds (anything else left out).</summary>
     public static IReadOnlyList<(Guid Library, BaseItemKind Kind)> ParseLatest(string? latest) =>

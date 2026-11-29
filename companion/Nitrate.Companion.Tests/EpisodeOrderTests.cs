@@ -1,5 +1,4 @@
 using Nitrate.Companion.Partners;
-using Nitrate.Companion.Recommendations;
 using Xunit;
 
 namespace Nitrate.Companion.Tests;
@@ -34,21 +33,6 @@ public class EpisodeOrderTests
         var a = new EpisodePlace(Guid.Parse("00000000-0000-0000-0000-00000000000a"), 0, 1, AirsBeforeSeason: 2);
         var b = new EpisodePlace(Guid.Parse("00000000-0000-0000-0000-00000000000b"), 0, 1, AirsBeforeSeason: 2);
         Assert.Equal(new[] { a, b }, EpisodeOrder.Viewing(new[] { b, a }, e => e));
-    }
-
-    [Fact]
-    public void PlaylistFactsCarryWhereASpecialAired()
-    {
-        var special = Guid.NewGuid();
-        var shape = new PlaylistShape(Guid.NewGuid(), new[]
-        {
-            new EntryShape(Guid.NewGuid(), "Series", null, null, null, new[] { new EpisodeShape(special, null, 0, 1, false, 2, 3, null) }),
-        }, DateTime.UtcNow);
-        var facts = PlaylistFacts.Assemble(shape, _ => new WatchState(false, null, 0));
-        var ep = facts.Entries[0].Episodes![0];
-        Assert.Equal(2, ep.AirsBeforeSeason);
-        Assert.Equal(3, ep.AirsBeforeEpisode);
-        Assert.Null(ep.AirsAfterSeason);
     }
 
     [Fact]

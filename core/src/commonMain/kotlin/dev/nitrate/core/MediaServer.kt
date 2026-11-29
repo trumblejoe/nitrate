@@ -1123,18 +1123,6 @@ interface MediaServer {
      */
     suspend fun recentlyPlayed(limit: Int = 40): List<MediaItem> = emptyList()
 
-    /** What a playlist holds, ids and kinds only (no pictures, watch state or extra fields): for telling what's in it. */
-    suspend fun playlistMembers(playlistId: String): List<MediaItem> = playlistItems(playlistId)
-
-    /**
-     * Facts about the video playlists the user is watching through, from the server (the Companion):
-     * each playlist holding something played since [sinceMs], with its entries (ids, kinds, watch
-     * state; no names or pictures) and the episodes of shows and seasons put in whole. The rules
-     * (core `PlaylistPlaces`) are applied by the app. Null when the server doesn't offer it; throws
-     * when it does but doesn't answer.
-     */
-    suspend fun playlistFacts(sinceMs: Long): List<dev.nitrate.core.playlists.PlaylistFacts>? = null
-
     /** Titles by id with what a card shows (in [ids]' order; any not found left out). */
     suspend fun cardsFor(ids: List<String>): List<MediaItem> = ids.mapNotNull { runCatching { getItem(it) }.getOrNull() }
 

@@ -1480,13 +1480,6 @@ class JellyfinClient(
         }
     }
 
-    override suspend fun playlistFacts(sinceMs: Long): List<dev.nitrate.core.playlists.PlaylistFacts>? {
-        if (!companionHas("playlistfacts")) return null
-        return shared(dev.nitrate.core.cache.AnswerKind.WATCHING, arrayOf("Nitrate", "Playlists", "Watching"), mapOf("since" to sinceMs)) {
-            get("Nitrate", "Playlists", "Watching", query = mapOf("since" to sinceMs)).decode<List<PlaylistFactsDto>>().map { it.toFacts() }
-        }
-    }
-
     override suspend fun cardsFor(ids: List<String>): List<MediaItem> {
         if (ids.isEmpty()) return emptyList()
         val found = items(
@@ -1528,9 +1521,6 @@ class JellyfinClient(
 
     override fun moreOfPlaylist(playlistId: String): dev.nitrate.core.rows.RowMore =
         rowMore("Playlists", playlistId, "Items", query = mapOf("fields" to ROW_FIELDS))
-
-    override suspend fun playlistMembers(playlistId: String) =
-        items("Playlists", playlistId, "Items", query = mapOf("enableImages" to false, "enableUserData" to false))
 
     override suspend fun recentlyPlayed(limit: Int): List<MediaItem> = items(
         "Items",

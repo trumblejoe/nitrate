@@ -39,11 +39,6 @@ class PlaylistPlayingTest {
 
     private val server = object : MediaServer by fake {
         override suspend fun playlists(): List<MediaItem> { asked += "playlists"; return (1..20).map { MediaItem("p$it", "Playlist $it", ItemKind.PLAYLIST) } }
-        override suspend fun playlistMembers(playlistId: String): List<MediaItem> {
-            asked += "members:$playlistId"
-            return if (playlistId == "p1") listOf(MediaItem("m1", "Nitrate", ItemKind.MOVIE), MediaItem("series-1", "The Night Reel", ItemKind.SERIES))
-            else listOf(MediaItem("m9-$playlistId", "Other", ItemKind.MOVIE))
-        }
         override suspend fun playlistItems(playlistId: String): List<MediaItem> {
             asked += "items:$playlistId"
             return if (playlistId == "p1") listOf(MediaItem("m1", "Nitrate", ItemKind.MOVIE), MediaItem("series-1", "The Night Reel", ItemKind.SERIES)) else emptyList()

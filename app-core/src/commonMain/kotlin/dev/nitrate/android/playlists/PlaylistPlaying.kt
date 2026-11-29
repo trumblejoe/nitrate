@@ -243,46 +243,6 @@ class PlaylistPlaying(
         return if (items.isEmpty()) null else MediaRow(ROW_KEY, "Continue your playlists", items, RowDisplay())
     }
 
-    /** How "Continue your playlists" is getting on with the Companion, for Diagnostics (the query analyzer). */
-    data class FactsStatus(val answeredMs: Long? = null, val failingSinceMs: Long? = null, val reason: String? = null) {
-        /** One line for Diagnostics, or null before the Companion has been asked. */
-        fun line(time: (Long) -> String): String? = when {
-            failingSinceMs != null -> "Continue your playlists: " + (answeredMs?.let { "last answered ${time(it)}; " } ?: "") +
-                "the Companion hasn't answered since ${time(failingSinceMs)} (${reason ?: "no answer"}), so the row shows its last answer"
-            answeredMs != null -> "Continue your playlists: answered by the Companion at ${time(answeredMs)}"
-            else -> null
-        }
-    }
-
-    private val _status = kotlinx.coroutines.flow.MutableStateFlow(FactsStatus())
-    val status: kotlinx.coroutines.flow.StateFlow<FactsStatus> = _status
-
-    @kotlinx.serialization.Serializable
-    private data class KeptRow(val row: MediaRow?)
-
-    private var lastRow: MediaRow? = null
-    private var lastRowAccount: String? = null
-    private var failedAtMs: Long? = null
-
-    /**
-     * The Companion didn't answer: never the costly reading here instead (it would add to a busy server's
-     * load), and the row never just disappears; the last answer stays, its watched marks read afresh, and
-     * the failure shows in Diagnostics. Not asked again for [RETRY_MS].
-     */
-    private suspend fun failed(account: String?, e: Exception): MediaRow? {
-        val at = nowMs()
-        lock.withLock { failedAtMs = at }
-        val was = _status.value
-        _status.value = was.copy(failingSinceMs = was.failingSinceMs ?: at, reason = e.message ?: e::class.simpleName ?: "no answer")
-        return keptRow(account)
-    }
-
-    private suspend fun keptRow(account: String?): MediaRow? {
-        val row = lock.withLock { lastRow?.takeIf { lastRowAccount == account } }
-            ?: account?.let { a -> runCatching { cache?.read(a, ROW_CACHE, KeptRow.serializer()) }.getOrNull()?.row }
-        return row?.let { r -> runCatching { server.withFreshMarks(listOf(r)).first() }.getOrDefault(r) }
-    }
-
     /**
      * Marks everything in [playlistId] up to and including [itemId] watched in the playlist (or,
      * [watched] false, from it on not), in its own record: the user's own marks stay as they are.
@@ -303,9 +263,6 @@ class PlaylistPlaying(
         const val STRUCTURE_MS = 6 * 60 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
-        /** After the Companion fails to answer, how long until it's asked again (the last row shows meanwhile). */
-        const val RETRY_MS = 60_000L
-        private const val ROW_CACHE = "playlist-row"
         /** Titles remembered as about to play from a playlist (a queue started from one can be long). */
         const val MAX_STARTED = 1000
     }
