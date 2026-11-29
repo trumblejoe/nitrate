@@ -736,13 +736,8 @@ class JellyfinLiveTest {
             println("Made with ${movies.take(2).map { it.name }}: $made")
             assertEquals("made in the order given", movies.take(2).map { it.name }, made)
             client.addToPlaylist(playlist, listOf(movies[2].id))
-            // Jellyfin 12.4 answers the add before the entry is written: it shows a moment later.
+            // Read straight back: the edit drops the client's kept answer for this playlist.
             var items = client.playlistItems(playlist)
-            for (attempt in 1..20) {
-                if (items.size == 3) break
-                kotlinx.coroutines.delay(500)
-                items = client.playlistItems(playlist)
-            }
             println("After adding ${movies[2].name}: ${items.map { it.name }}")
             assertEquals("added at the end", movies.map { it.name }, items.map { it.name })
             assertTrue(items.all { it.playlistEntryId != null })
