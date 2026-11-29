@@ -97,6 +97,31 @@ object PlaylistPlaces {
         return entries.indexOfFirst { inside(it) && !it.user.played }.takeIf { it >= 0 } ?: entries.indexOfFirst(::inside)
     }
 
+    /**
+     * Where [itemId] sits on a playlist page listing [list] (the playlist's own entries; [entries] its
+     * whole run, shows and seasons put in whole as their episodes): its own entry, or the show or season
+     * entry holding it. -1 when it isn't there.
+     */
+    fun pageIndexOf(list: List<MediaItem>, entries: List<MediaItem>, itemId: String): Int {
+        list.indexOfFirst { it.id == itemId }.takeIf { it >= 0 }?.let { return it }
+        val e = entries.firstOrNull { it.id == itemId } ?: return -1
+        return list.indexOfFirst { it.id == e.seriesId || it.id == e.seasonId }
+    }
+
+    /**
+     * A playlist page's own entries ([list]) marked by the playlist's record (laid over [entries], its
+     * whole run): a title as watched or part-watched in the playlist; a show or season put in whole as
+     * watched once all its episodes are. Never the user's own marks.
+     */
+    fun asListed(list: List<MediaItem>, entries: List<MediaItem>): List<MediaItem> {
+        val byId = entries.associateBy { it.id }
+        return list.map { e ->
+            byId[e.id]?.let { return@map e.copy(user = it.user) }
+            val inside = entries.filter { it.seriesId == e.id || it.seasonId == e.id }
+            if (inside.isEmpty()) e else e.copy(user = e.user.copy(played = inside.all { it.user.played }, positionMs = 0))
+        }
+    }
+
     /** The entry a playlist page marks NEXT: carrying on from where it was left, else the progress's next. */
     fun nextUp(entries: List<MediaItem>): MediaItem? =
         lastPlayed(entries)?.let { continueFrom(entries, it) } ?: progress(entries).next

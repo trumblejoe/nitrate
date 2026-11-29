@@ -2791,6 +2791,15 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Compact view").assertCountEquals(0)
     }
 
+    /** Opened from a "Continue your playlists" card: at that title's entry, scrolled to and focused (OK plays from there). */
+    @Test fun videoPlaylistOpenedAtAnEntry() {
+        shoot("tv-playlist-at-entry", settleMs = 2_000) { c ->
+            dev.nitrate.tv.ui.playlist.PlaylistScreen(c.server, c.displaySettings, "p1", onPlayQueue = {}, onOpen = {}, onPlayFrom = { _, _ -> }, playlists = c.playlists, focusOn = "s2e1")
+        }
+        // The sixth entry (S2:E1) holds focus, not the page's first button.
+        compose.onNode(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("S2:E1", substring = true)).assertExists()
+    }
+
     /** Holding OK on an entry: play from here, open it, mark watched up to here or unwatched from here on. */
     @Test fun videoPlaylistEntryMenu() = shoot("tv-playlist-entry-menu", settleMs = 2_000, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick)

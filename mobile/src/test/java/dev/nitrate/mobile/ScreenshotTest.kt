@@ -5,6 +5,7 @@ import dev.nitrate.mobile.ui.LowerQualityPrompt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performScrollToNode
@@ -942,6 +943,16 @@ class ScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More for", substring = true)).onFirst().performClick()
         compose.waitForIdle()
         compose.onAllNodesWithText("Mark watched up to here").onFirst().assertExists()
+    }
+
+    /** Opened from a "Continue your playlists" card: scrolled to that title's entry, the one before it above. */
+    @Test
+    @Config(qualifiers = "w411dp-h560dp-night-xxhdpi")
+    fun videoPlaylistOpenedAtAnEntry() {
+        shoot("phone-playlist-at-entry") { actions -> dev.nitrate.mobile.ui.PlaylistScreen(actions, "p1", at = "s2e1") }
+        settle(500)
+        // Scrolled down to it: the last entry is on screen on a short phone.
+        compose.onAllNodesWithText("S2:E1", substring = true).onFirst().assertIsDisplayed()
     }
 
     /** Search finds what people say too. */

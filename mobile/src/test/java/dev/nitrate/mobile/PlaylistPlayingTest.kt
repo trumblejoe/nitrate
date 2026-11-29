@@ -57,40 +57,38 @@ class PlaylistPlayingTest {
 
 
     @Test
-    fun activePlaylistsAreSeededOnceThenOnlyRecordsAreRead() = runBlocking {
+    fun watchingOnYourOwnNeverPutsAPlaylistInTheRow() = runBlocking {
+        // S1 E1 and E2 (in p1, as part of a whole show) watched on their own: p1 isn't being watched.
         val playing = PlaylistPlaying(server, DataCache(ApplicationProvider.getApplicationContext<Context>()), nowMs = { now })
-        // The first time: playlists being watched by the user's own marks get a record from those marks.
-        val row = playing.continueRow()
-        assertEquals(listOf("s1e3"), row!!.items.map { it.id })
-        // The card stands for its playlist: playing it is a sitting of p1.
-        assertEquals("p1", row.items.single().playlistId)
-        asked.clear()
-        // Every reload after that: nothing asked of the server (records, and contents kept).
-        repeat(3) { playing.continueRow() }
+        assertEquals(null, playing.continueRow())
+        // Nothing asked of the server to know it: the row reads only the playlists' own records.
         assertEquals(emptyList<String>(), asked)
     }
 
     @Test
-    fun watchingOnYourOwnDoesntMoveThePlaylist() = runBlocking {
+    fun aSittingPutsItsPlaylistInTheRowAndItsCardOpensThePlaylist() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })
-        playing.continueRow()
-        // S1 E3 and E4 watched on their own since: the playlist still carries on from S1 E3.
-        val ownWatch = object : MediaServer by server {
-            override suspend fun recentlyPlayed(limit: Int): List<MediaItem> = listOf(episode(1, 4, 0), episode(1, 3, 0), episode(1, 2, 1))
-        }
-        val again = PlaylistPlaying(ownWatch, null, nowMs = { now }, records = recordsOf(playing))
-        assertEquals(listOf("s1e3"), again.continueRow()!!.items.map { it.id })
-    }
-
-    private suspend fun recordsOf(playing: PlaylistPlaying) = dev.nitrate.android.playlists.PlaylistRecordStore.InMemory().also { store ->
-        playing.loadRecords().forEach { store.put(it) }
+        val following = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.followStops() }
+        playing.startedFrom("p1", "s1e2")
+        playing.contextOf(episode(1, 2, null))
+        stops.emit(dev.nitrate.core.model.PlayStop("s1e2", 1_200_000, forGroup = false))
+        kotlinx.coroutines.delay(50)
+        val card = playing.continueRow()!!.items.single()
+        // Carries on where the sitting left it, standing for p1: opening it opens p1 there.
+        assertEquals("s1e2", card.id)
+        assertEquals("p1", card.playlistId)
+        assertTrue(card.playlistCard)
+        asked.clear()
+        // Every reload after that: nothing asked of the server (records, and contents kept).
+        repeat(3) { playing.continueRow() }
+        assertEquals(emptyList<String>(), asked)
+        following.cancel()
     }
 
     @Test
     fun onlyAPlayStartedFromAPlaylistIsASittingOfIt() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })
-        playing.continueRow()
-        // S1 E3 is where p1 carries on, but played from Continue Watching: not a sitting, nothing guessed.
+        // S1 E3 is in p1, but played from Continue Watching: not a sitting, nothing guessed.
         assertEquals(null, playing.contextOf(episode(1, 3, null)))
         assertEquals(emptyList<String>(), kept)
         // Started from the playlist (its card, its page): a sitting, the user's own state kept, the next in its order.
@@ -107,7 +105,6 @@ class PlaylistPlayingTest {
     @Test
     fun aSittingsStopGoesToThePlaylistsOwnRecord() = runBlocking {
         val playing = PlaylistPlaying(server, null, nowMs = { now })
-        playing.continueRow()
         val following = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.followStops() }
         playing.startedFrom("p1", "s1e3")
         playing.contextOf(episode(1, 3, null))
@@ -131,12 +128,11 @@ class PlaylistPlayingTest {
     fun aStopTheServerRecordedIsReadBack() = runBlocking {
         val store = dev.nitrate.android.playlists.PlaylistRecordStore.InMemory()
         val playing = PlaylistPlaying(server, null, nowMs = { now }, records = store)
-        playing.continueRow()
         val following = launch(kotlinx.coroutines.Dispatchers.Unconfined) { playing.followStops() }
         playing.startedFrom("p1", "s1e3")
         playing.contextOf(episode(1, 3, null))
         // As the Companion leaves it: watched to the end in the playlist.
-        val before = store.get("p1")!!
+        val before = store.get("p1") ?: dev.nitrate.core.playlists.PlaylistRecord("p1")
         store.put(before.copy(watched = before.watched + "s1e3", lastId = "s1e3", lastAtMs = now))
         // The app's own stop said 20 minutes in, but the server's record is what counts.
         stops.emit(dev.nitrate.core.model.PlayStop("s1e3", 1_200_000, forGroup = false, recordedByServer = true))

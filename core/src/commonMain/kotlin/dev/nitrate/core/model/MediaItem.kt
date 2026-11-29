@@ -106,6 +106,11 @@ data class MediaItem(
      * of that playlist, counted in the playlist's own record, not the user's. Null everywhere else.
      */
     val playlistId: String? = null,
+    /**
+     * Not from the server: a card on Home's "Continue your playlists" ([playlistId] its playlist):
+     * opening it opens that playlist's page at this entry. False everywhere else.
+     */
+    val playlistCard: Boolean = false,
 ) {
     val isEpisode get() = kind == ItemKind.EPISODE
     /** Something to play: not an episode the library is missing or that hasn't aired. */

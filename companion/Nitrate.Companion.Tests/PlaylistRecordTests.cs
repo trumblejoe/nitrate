@@ -61,6 +61,17 @@ public class PlaylistRecordTests
     }
 
     [Fact]
+    public void TheOldRecordsAreDropped()
+    {
+        // The old records started from each person's own watching: none is read, and they're gone.
+        using var db = new CompanionDb(":memory:");
+        db.PutRecord("plrec", Sam.ToString("N"), Playlist.ToString("N"), "{}", 5);
+        var book = new PlaylistRecordBook(db);
+        Assert.Empty(book.All(Sam));
+        Assert.Empty(db.Records("plrec", null));
+    }
+
+    [Fact]
     public void ASittingKeepsTheStateFromBeforeItsFirstSaying()
     {
         var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch);

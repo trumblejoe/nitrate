@@ -51,21 +51,6 @@ object PlaylistRecords {
     }
 
     /**
-     * The record a playlist starts with: its progress as it stood by the user's own marks (so a
-     * playlist 212 entries in isn't put back to the start), taken once; from then on the two are apart.
-     */
-    fun seed(playlistId: String, entries: List<MediaItem>): PlaylistRecord {
-        val last = PlaylistPlaces.lastPlayed(entries)?.let { entries[it] }
-        return PlaylistRecord(
-            playlistId = playlistId,
-            watched = entries.filter { it.user.played }.map { it.id }.toSet(),
-            resume = entries.filter { !it.user.played && it.user.positionMs >= MIN_RESUME_MS }.associate { it.id to it.user.positionMs },
-            lastId = last?.id,
-            lastAtMs = last?.user?.lastPlayedMs ?: 0,
-        )
-    }
-
-    /**
      * A sitting of [itemId] from the playlist stopped at [positionMs] of [runtimeMs] (null: not known)
      * at [atMs]: watched when it got to [WATCHED_SHARE] (or [ended]), else its resume point.
      */

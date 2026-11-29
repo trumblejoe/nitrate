@@ -65,7 +65,8 @@ import kotlinx.serialization.Serializable
 /** [artKey] names the card it was opened from, so its artwork can morph into the page. */
 /** [group]: opened from that watch group's card on Home's Watching together row (plays from the page count as from the card). */
 @Serializable data class DetailsRoute(val itemId: String, val seasonId: String? = null, val artKey: String? = null, val group: String? = null, val playlist: String? = null)
-@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null)
+/** A playlist's page; [at]: opened at that title's entry (a "Continue your playlists" card). */
+@Serializable data class PlaylistRoute(val playlistId: String, val group: String? = null, val at: String? = null)
 @Serializable data class PersonRoute(val personId: String, val name: String, val studio: String? = null, val year: Int? = null)
 
 /** Admin: an item's metadata, identity, images and refresh. */
@@ -181,7 +182,10 @@ class AppActions(
         val series = item.seriesId
         // A Watching together card's details page remembers its group (plays from there count as from the card).
         val group = tag(item).watchGroupId
+        val playlistId = item.playlistId
         when {
+            // A "Continue your playlists" card: its playlist, at this entry.
+            item.playlistCard && playlistId != null -> nav.navigate(PlaylistRoute(playlistId, group = group, at = item.id))
             item.kind == ItemKind.SEASON && series != null -> nav.navigate(DetailsRoute(series, seasonId = item.id, group = group))
             item.kind == ItemKind.LIBRARY -> nav.navigate(LibraryRoute(item.id))
             item.kind == ItemKind.PLAYLIST -> nav.navigate(PlaylistRoute(item.id, group = group))
@@ -458,7 +462,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
                 DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist)
             }
-            screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group) } }
+            screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
             screen<ManageItemRoute> { entry -> entry.toRoute<ManageItemRoute>().let { ManageItemScreen(actions, it.itemId, it.images, if (it.run) actions.container.imageFixRun else emptyList()) } }
             screen<ServerAdminRoute> { ServerAdminScreen(actions) }
             screen<LibraryHealthRoute> { LibraryHealthScreen(actions) }

@@ -265,17 +265,17 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
 }
 
 @Composable
-fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = null) {
+fun PlaylistScreen(actions: AppActions, playlistId: String, group: String? = null, at: String? = null) {
     // Group (entered from a watch group, or picked in the page's pill) or Individual: its parts' marks and plays follow it.
     var viewing by androidx.compose.runtime.saveable.rememberSaveable(playlistId) { mutableStateOf(group) }
     val here = remember(actions, viewing) { actions.fromGroup(viewing) }
     androidx.compose.runtime.CompositionLocalProvider(LocalViewing provides Viewing(viewing) { viewing = it }) {
-        PlaylistPage(here, playlistId)
+        PlaylistPage(here, playlistId, at)
     }
 }
 
 @Composable
-private fun PlaylistPage(actions: AppActions, playlistId: String) {
+private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = null) {
     val server = actions.server
     val scope = rememberCoroutineScope()
     // Entered from a watch group (its card, or Watch groups): each part has the group's own mark too.
@@ -337,8 +337,18 @@ private fun PlaylistPage(actions: AppActions, playlistId: String) {
         // The playlist's own entry holding what's next (a whole show or season stands for its episodes).
         val nextEntry = videoNext?.let { n -> list.indexOfFirst { it.id == n.id || it.id == n.seriesId || it.id == n.seasonId } }?.takeIf { it >= 0 }
         // Spoiler-safe entries: an episode not seen yet is "Episode 5", blurred.
-        val safeList = spoilerSafe(list)
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        // Spoilers by everything the user has seen (their own marks too); then ticked by the playlist's own record.
+        val safeList = spoilerSafe(list).let { safe -> if (video && entries != null) dev.nitrate.core.playlists.PlaylistPlaces.asListed(safe, all) else safe }
+        // Opened at a title (a "Continue your playlists" card): scrolled to its entry once the playlist's
+        // run is known (an episode of a show put in whole is found through it), the one before it above.
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val target = at?.let { dev.nitrate.core.playlists.PlaylistPlaces.pageIndexOf(list, all, it) } ?: -1
+        var placed by androidx.compose.runtime.saveable.rememberSaveable(playlistId, at) { mutableStateOf(false) }
+        LaunchedEffect(target) {
+            // The list's first item is the header, so the entry's own place is one further on.
+            if (!placed && target >= 0) { listState.scrollToItem(target); placed = true }
+        }
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Column(Modifier.padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Group or Individual: the playlist's pill (in one of the user's groups).

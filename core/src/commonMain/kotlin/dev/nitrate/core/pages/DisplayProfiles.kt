@@ -41,8 +41,14 @@ object DisplayProfiles {
     /** One entry per trip being packed for ("trip:<id>"), and one per device that can pack ("packer:<device id>"). */
     const val TRIP = "trip:"
     const val PACKER = "packer:"
-    /** One entry per playlist with its own record ("plrec:<playlist id>": watched entries, resume points, where it's at). */
-    const val PLAYLIST_RECORD = "plrec:"
+    /**
+     * One entry per playlist with its own record ("plrecord:<playlist id>": watched entries, resume
+     * points, where it's at). Was "plrec:", whose records started from the user's own watching; those
+     * are dropped ([OLD_PLAYLIST_RECORD]).
+     */
+    const val PLAYLIST_RECORD = "plrecord:"
+    /** The old records' entries, removed wherever they're found. */
+    const val OLD_PLAYLIST_RECORD = "plrec:"
 
     fun isBuiltIn(id: String) = BUILT_IN.any { it.id == id }
 

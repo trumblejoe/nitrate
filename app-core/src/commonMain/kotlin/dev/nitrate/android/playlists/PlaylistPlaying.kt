@@ -20,18 +20,12 @@ data class PlaylistContext(val playlistId: String, val index: Int, val total: In
 
 /**
  * Video playlists played in their own order: everything in each (whole shows and seasons as their
- * episodes). Where each was left comes from Jellyfin itself (each entry's last-played date, so watching
- * in any app on any device counts); Nitrate keeps nothing of its own but, for this run, which playlist a
- * title was just started from (before the server has a play date for it). From those: what comes next
- * in the player, Home's "Continue your playlists" and each playlist page's Continue.
- *
- * Kept light for the server, since Home asks on every reload: which playlists are being watched comes
- * from one small "played lately" list (`MediaServer.recentlyPlayed`) checked against each playlist's
- * members (ids only, kept on the device until the playlist's etag changes); only those being watched have their whole contents read
- * (shows put in whole as their episodes, also kept [STRUCTURE_MS], in memory and on disk), with the
- * watch state laid over them from the played-lately list, which is always fresh. With the Companion
- * (`MediaServer.playlistFacts`), the server hands over facts (which playlists hold what was played lately, with
- * watch state) and these same rules are applied to them; nothing else is read.
+ * episodes). Each playlist keeps its own record (what was watched in it, resume points, where it was
+ * left), moved on only by its own sittings: plays started from it (its page, a "Continue your
+ * playlists" card, a title opened from it, the next one rolling on). Watching a title on its own never
+ * touches a playlist. From the records: what comes next in the player, Home's "Continue your
+ * playlists" and each playlist page's Continue. A playlist's contents are kept [STRUCTURE_MS], in
+ * memory and on disk, and read again after this app changes a playlist.
  */
 class PlaylistPlaying(
     private val server: MediaServer,
@@ -48,14 +42,14 @@ class PlaylistPlaying(
     private fun knownKey(playlistId: String) = "${server.currentAccountKey.orEmpty()}|$playlistId"
 
     /**
-     * [playlistId]'s own record: kept, else stored, else (the first time, [raw] given) started from the
-     * user's own progress on its entries ([dev.nitrate.core.playlists.PlaylistRecords.seed]) and stored.
+     * [playlistId]'s own record: kept, else stored, else (none yet, [raw] given) an empty one: nothing
+     * watched in it. A playlist starts at its beginning and moves on only by its own sittings; the
+     * user's own watching never seeds it. The empty record is stored with its first sitting.
      */
     private suspend fun recordFor(playlistId: String, raw: List<MediaItem>?, fresh: Boolean = false): dev.nitrate.core.playlists.PlaylistRecord? {
         if (!fresh) known.value[knownKey(playlistId)]?.let { return it }
-        // A seed is kept only when there's none yet: one kept elsewhere (another device, the server) wins.
         val stored = runCatching { records.get(playlistId) }.getOrNull()
-            ?: raw?.let { val seed = dev.nitrate.core.playlists.PlaylistRecords.seed(playlistId, it); runCatching { records.put(seed, onlyIfNew = true) }.getOrDefault(seed) }
+            ?: raw?.let { dev.nitrate.core.playlists.PlaylistRecord(playlistId) }
             ?: return null
         known.update { it + (knownKey(playlistId) to stored) }
         return stored
@@ -89,13 +83,9 @@ class PlaylistPlaying(
 
     private val lock = Mutex()
     private val kept = HashMap<String, Kept>()
-    private class KeptIds(val atMs: Long, val version: String?, val ids: Set<String>)
 
-    @kotlinx.serialization.Serializable
-    private data class MembersOnDisk(val version: String, val ids: List<String>)
-
-    private val members = HashMap<String, KeptIds>()
-    private var playlistList: Kept? = null
+    // When this app last changed a playlist: contents kept from before then are read again.
+    @kotlin.concurrent.Volatile private var changedAtMs = 0L
 
     /** What was shown last time (this device), for opening at once while it's fetched again; with the playlist's own record laid over it. */
     suspend fun cached(playlistId: String): List<MediaItem>? {
@@ -121,9 +111,10 @@ class PlaylistPlaying(
 
     /** The playlist's entries with the user's own marks, as the server gives them. */
     private suspend fun rawEntries(playlistId: String, fresherThanMs: Long = KEEP_MS): List<MediaItem> {
-        lock.withLock { kept[playlistId]?.takeIf { nowMs() - it.atMs < fresherThanMs }?.let { return it.entries } }
+        fun fresh(atMs: Long) = nowMs() - atMs < fresherThanMs && atMs >= changedAtMs
+        lock.withLock { kept[playlistId]?.takeIf { fresh(it.atMs) }?.let { return it.entries } }
         // Kept on disk from an earlier run, still fresh enough.
-        fromDisk(playlistId)?.takeIf { nowMs() - it.atMs < fresherThanMs }?.let { disk ->
+        fromDisk(playlistId)?.takeIf { fresh(it.atMs) }?.let { disk ->
             lock.withLock { kept[playlistId] = Kept(disk.atMs, disk.entries) }
             return disk.entries
         }
@@ -143,58 +134,12 @@ class PlaylistPlaying(
         PlaylistPlaces.entries(items, (shows + seasons).awaitAll().toMap())
     }
 
-    /**
-     * The ids a playlist holds (titles, and shows or seasons put in whole). Kept, in memory and on the
-     * device, for as long as the server's etag for the playlist stays the same (made from when it was
-     * last saved, and any change to its entries saves it), so a start or an account switch reads nothing for playlists that haven't
-     * changed; without an etag, kept [STRUCTURE_MS] in memory.
-     */
-    private suspend fun membersOf(playlist: MediaItem): Set<String> {
-        val saved = playlist.version
-        lock.withLock {
-            members[playlist.id]?.takeIf { k -> if (saved != null && k.version != null) k.version == saved else nowMs() - k.atMs < STRUCTURE_MS }
-                ?.let { return it.ids }
-        }
-        val account = server.currentAccountKey.takeIf { saved != null }
-        if (account != null) {
-            runCatching { cache?.read(account, membersKey(playlist.id), MembersOnDisk.serializer()) }.getOrNull()?.takeIf { it.version == saved }?.let { d ->
-                val ids = d.ids.toSet()
-                lock.withLock { members[playlist.id] = KeptIds(nowMs(), saved, ids) }
-                return ids
-            }
-        }
-        val ids = server.playlistMembers(playlist.id).mapTo(LinkedHashSet()) { it.id }
-        lock.withLock { members[playlist.id] = KeptIds(nowMs(), saved, ids) }
-        if (account != null && saved != null) runCatching { cache?.write(account, membersKey(playlist.id), MembersOnDisk(saved, ids.toList()), MembersOnDisk.serializer()) }
-        return ids
-    }
-
-    private fun membersKey(playlistId: String) = "playlist-members/$playlistId"
-
-    // Set when this app changed a playlist (the server's change hook): the next ask reads them all again.
-    private var listsChanged = false
-
-    /** This app changed the user's playlists: the list and contents kept are read again next time. */
-    fun playlistsChanged() { listsChanged = true }
-
-    /** The user's video playlists, kept [LIST_MS] (a change made here lets it go: [playlistsChanged]). */
-    private suspend fun videoPlaylists(): List<MediaItem> {
-        lock.withLock {
-            if (listsChanged) { listsChanged = false; kept.clear(); members.clear(); playlistList = null }
-            playlistList?.takeIf { nowMs() - it.atMs < LIST_MS }?.let { return it.entries }
-        }
-        val list = PlaylistPlaces.candidates(server.playlists())
-        lock.withLock { playlistList = Kept(nowMs(), list) }
-        return list
-    }
-
-    /** [entries] with the watch state of anything in [recent] (newer than what was kept). */
-    private fun withWatchState(entries: List<MediaItem>, recent: Map<String, MediaItem>): List<MediaItem> =
-        if (recent.isEmpty()) entries else entries.map { e -> recent[e.id]?.let { e.copy(user = it.user) } ?: e }
+    /** This app changed the user's playlists: the contents kept are read again next time. */
+    fun playlistsChanged() { changedAtMs = nowMs() }
 
     /** Lets go of what's kept (watched marks changed): the next ask fetches again. */
     suspend fun forget(playlistId: String? = null) = lock.withLock {
-        if (playlistId == null) { kept.clear(); members.clear(); playlistList = null } else { kept.remove(playlistId); members.remove(playlistId) }
+        if (playlistId == null) kept.clear() else kept.remove(playlistId)
     }
 
     // Titles about to play as a sitting of a playlist (title id → playlist id): said where the play
@@ -213,50 +158,6 @@ class PlaylistPlaying(
 
     /** [itemId] plays on its own after all (started elsewhere since): not a playlist sitting. */
     fun playsOnItsOwn(itemId: String) = started.update { it - itemId }
-
-    /**
-     * The video playlists the user is watching through (something in them played within
-     * `PlaylistPlaces.ACTIVE_MS`), most recent first, with their entries and fresh watch state: one
-     * "played lately" request, each playlist's kept members, and only the matching ones' contents.
-     */
-    private suspend fun active(maxPlaylists: Int): List<Pair<String, List<MediaItem>>> =
-        fromFacts(maxPlaylists) ?: activeHere(maxPlaylists)
-
-    /**
-     * With the Companion: its facts (which playlists hold something played lately, and their entries
-     * with watch state), the rules applied here, most recently played from first. Null when the server
-     * doesn't offer them; throws when it does but doesn't answer (nothing else is tried then).
-     */
-    private suspend fun fromFacts(maxPlaylists: Int): List<Pair<String, List<MediaItem>>>? {
-        // From the start of the day, so the server's kept answer serves the whole day's asking.
-        val since = (nowMs() - PlaylistPlaces.ACTIVE_MS).let { it - it % DAY_MS }
-        val facts = server.playlistFacts(since) ?: return null
-        return facts.map { it.playlistId to PlaylistPlaces.entries(it.items, it.episodes) }
-            .filter { (_, entries) -> (PlaylistPlaces.lastPlayedMs(entries) ?: 0) >= nowMs() - PlaylistPlaces.ACTIVE_MS }
-            .sortedByDescending { (_, entries) -> PlaylistPlaces.lastPlayedMs(entries) ?: 0 }
-            .take(maxPlaylists)
-    }
-
-    private suspend fun activeHere(maxPlaylists: Int): List<Pair<String, List<MediaItem>>> = coroutineScope {
-        // The (kept) playlist list first: with no video playlists, the library isn't sorted by date played at all.
-        val playlists = runCatching { videoPlaylists() }.getOrDefault(emptyList()).take(maxPlaylists)
-        if (playlists.isEmpty()) return@coroutineScope emptyList()
-        val since = nowMs() - PlaylistPlaces.ACTIVE_MS
-        val recent = runCatching { server.recentlyPlayed() }.getOrDefault(emptyList()).filter { (it.user.lastPlayedMs ?: 0) >= since }
-        if (recent.isEmpty()) return@coroutineScope emptyList()
-        val watched = playlists.map { pl ->
-            async {
-                val ids = runCatching { membersOf(pl) }.getOrNull() ?: return@async null
-                // A title in it, or an episode of a show (or season) put in whole.
-                val latest = recent.filter { it.id in ids || it.seriesId in ids || it.seasonId in ids }.maxOfOrNull { it.user.lastPlayedMs ?: 0 }
-                latest?.let { pl.id to it }
-            }
-        }.awaitAll().filterNotNull().sortedByDescending { it.second }
-        val byId = recent.associateBy { it.id }
-        watched.map { (id, _) ->
-            async { runCatching { id to withWatchState(rawEntries(id, fresherThanMs = STRUCTURE_MS), byId) }.getOrNull() }
-        }.awaitAll().filterNotNull()
-    }
 
     /**
      * The playlist [item] is a sitting of, if any, and what follows it there: only when it was started
@@ -290,7 +191,7 @@ class PlaylistPlaying(
 
     /** A playlist's name, for "Next in …" (from the list kept, else asked once). */
     private suspend fun nameOf(playlistId: String): String? {
-        lock.withLock { names[playlistId] ?: playlistList?.entries?.firstOrNull { it.id == playlistId }?.name }?.let { return it }
+        lock.withLock { names[playlistId] }?.let { return it }
         val name = runCatching { server.getItem(playlistId).name }.getOrNull() ?: return null
         lock.withLock { names[playlistId] = name }
         return name
@@ -331,38 +232,16 @@ class PlaylistPlaying(
      * records and the playlists' kept contents.
      */
     suspend fun continueRow(max: Int = 12): MediaRow? {
-        seedOnce()
         val since = nowMs() - PlaylistPlaces.ACTIVE_MS
         val active = loadRecords().filter { it.lastAtMs >= since && it.lastId != null }.sortedByDescending { it.lastAtMs }.take(LOOK_IN)
         val items = active.mapNotNull { r ->
             val entries = runCatching { entries(r.playlistId, fresherThanMs = STRUCTURE_MS) }.getOrNull() ?: return@mapNotNull null
             val place = entries.indexOfFirst { it.id == r.lastId }.takeIf { it >= 0 } ?: return@mapNotNull null
-            PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId)
+            // Opening the card opens the playlist at this entry; playing it is a sitting of it.
+            PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
         }.distinctBy { it.id }.take(max)
         return if (items.isEmpty()) null else MediaRow(ROW_KEY, "Continue your playlists", items, RowDisplay())
     }
-
-    /**
-     * Once per account and device: playlists being watched through by the user's own marks (as worked
-     * out before playlists kept records) get a record started from those marks, so none goes back to
-     * the start. From then on, a playlist moves on only by its own sittings.
-     */
-    private suspend fun seedOnce() {
-        val account = server.currentAccountKey ?: return
-        if (lock.withLock { account in seeded }) return
-        val done = runCatching { cache?.read(account, SEEDED, Boolean.serializer()) }.getOrNull() == true
-        if (!done) {
-            val lists = runCatching { fromFacts(LOOK_IN) }.getOrNull() ?: runCatching { activeHere(LOOK_IN) }.getOrDefault(emptyList())
-            for ((playlistId, entries) in lists) {
-                runCatching { records.put(dev.nitrate.core.playlists.PlaylistRecords.seed(playlistId, entries), onlyIfNew = true) }.getOrNull()
-                    ?.let { r -> known.update { it + (knownKey(playlistId) to r) } }
-            }
-            runCatching { cache?.write(account, SEEDED, true, Boolean.serializer()) }
-        }
-        lock.withLock { seeded += account }
-    }
-
-    private val seeded = HashSet<String>()
 
     /** How "Continue your playlists" is getting on with the Companion, for Diagnostics (the query analyzer). */
     data class FactsStatus(val answeredMs: Long? = null, val failingSinceMs: Long? = null, val reason: String? = null) {
@@ -422,16 +301,11 @@ class PlaylistPlaying(
         const val KEEP_MS = 60_000L
         /** How long what a playlist holds is trusted before it's read again (watch state comes fresh regardless). */
         const val STRUCTURE_MS = 6 * 60 * 60_000L
-        /** How long the list of the user's playlists is kept. */
-        /** The playlist list rarely changes and costs the server seconds on a large library: kept half an hour. */
-        const val LIST_MS = 30 * 60_000L
         /** How many video playlists are looked through for one being watched. */
         const val LOOK_IN = 20
         /** After the Companion fails to answer, how long until it's asked again (the last row shows meanwhile). */
         const val RETRY_MS = 60_000L
-        private const val DAY_MS = 86_400_000L
         private const val ROW_CACHE = "playlist-row"
-        private const val SEEDED = "playlist-records-seeded"
         /** Titles remembered as about to play from a playlist (a queue started from one can be long). */
         const val MAX_STARTED = 1000
     }

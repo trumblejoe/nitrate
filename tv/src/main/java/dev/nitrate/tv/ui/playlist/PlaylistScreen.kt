@@ -103,6 +103,8 @@ fun PlaylistScreen(
     header: (@Composable () -> Unit)? = null,
     /** Pinned to Home's tabs / in the menu (`DisplayPrefs.homePlaylists`/`menuPlaylists`), and changing that. Null: not offered. */
     pinning: PlaylistPinning? = null,
+    /** Opens at this title's entry (a "Continue your playlists" card): scrolled to and focused. Null: the page's first button. */
+    focusOn: String? = null,
 ) {
     val id = remember(playlistId) { playlistId }
     var refresh by remember { mutableStateOf(0) }
@@ -135,11 +137,32 @@ fun PlaylistScreen(
         dev.nitrate.tv.ui.components.ListPlaceholder()
         return
     }
-    if (header == null) LaunchedEffect(Unit) { runCatching { playFocus.requestFocus() } }
-
     // A video playlist plays as itself: from where it was left, carrying on in its order.
     val video = onPlayFrom != null && list.any { it.mediaKind != MediaKind.AUDIO }
     val all = entries ?: list
+    // Opened at a title (a "Continue your playlists" card): its entry, once the playlist's run is known
+    // (an episode of a show put in whole is found through it).
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val target = focusOn?.let { PlaylistPlaces.pageIndexOf(list, all, it) } ?: -1
+    val targetFocus = remember { FocusRequester() }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(target, entries != null) {
+        if (placed) return@LaunchedEffect
+        when {
+            focusOn == null -> { if (header == null) runCatching { playFocus.requestFocus() }; placed = true }
+            target >= 0 -> {
+                listState.scrollToItem(target)
+                // Asked over the next frames until the entry is laid out.
+                for (frame in 0 until 10) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    if (runCatching { targetFocus.requestFocus() }.isSuccess) break
+                }
+                placed = true
+            }
+            // Not in it (any more): the page's first button.
+            entries != null || !video -> { runCatching { playFocus.requestFocus() }; placed = true }
+        }
+    }
     val status = if (video) PlaylistPlaces.progress(all) else null
     val placeAt = if (video) PlaylistPlaces.lastPlayed(all) else null
     val next = if (video) PlaylistPlaces.nextUp(all) else null
@@ -236,12 +259,15 @@ fun PlaylistScreen(
                 LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             }
 
+            // Spoilers by everything the user has seen (their own marks too); then ticked by the playlist's own record.
+            val shownList = dev.nitrate.tv.ui.partners.spoilerSafe(list).let { safe -> if (video && entries != null) PlaylistPlaces.asListed(safe, all) else safe }
             LazyColumn(
+                state = listState,
                 contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = 48.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
-                itemsIndexed(list, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->
+                itemsIndexed(shownList, key = { i, it -> it.playlistEntryId ?: "$i-${it.id}" }) { index, item ->
                     val itemVideo = item.mediaKind != MediaKind.AUDIO
                     PlaylistEntry(
                         index = index,
@@ -263,7 +289,8 @@ fun PlaylistScreen(
                                 else -> onOpen(item)
                             }
                         },
-                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focused = item },
+                        modifier = Modifier.onFocusChanged { if (it.hasFocus) focused = item }
+                            .then(if (index == target) Modifier.focusRequester(targetFocus) else Modifier),
                     )
                 }
             }
@@ -369,7 +396,6 @@ private fun PlaylistEntry(
     modifier: Modifier,
 ) {
     // Spoiler-safe: an episode not seen yet is "Episode 5", blurred.
-    @Suppress("NAME_SHADOWING") val item = dev.nitrate.tv.ui.partners.spoilerSafe(item)
     val audio = item.mediaKind == MediaKind.AUDIO
     val thumb = if (audio) {
         repository.imageUrl(item, ImageKind.PRIMARY, 120)

@@ -210,7 +210,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         val user = userId ?: return
         scope.launch { container.displaySettings.savePrefs(user, change(container.displaySettings.prefs(user).first())) }
     }
-    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, onDeleted: () -> Unit) -> Unit = { playlistId, header, onDeleted ->
+    val playlistPage: @Composable (playlistId: String, header: (@Composable () -> Unit)?, at: String?, onDeleted: () -> Unit) -> Unit = { playlistId, header, at, onDeleted ->
             // Entered from a watch group (PlaylistRoute.group): its parts open in the group.
             val openGroup = LocalOpenGroup.current
             val pinning = dev.nitrate.tv.ui.playlist.PlaylistPinning(
@@ -230,6 +230,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onDeleted = onDeleted,
                 header = header,
                 pinning = pinning,
+                focusOn = at,
                 onContinue = { pl, next, rest ->
                     scope.launch {
                         // Played through as a queue: each one a sitting of the playlist.
@@ -294,7 +295,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 dataCache = container.dataCache,
                 customPages = customPages,
                 onOpenPage = { id -> nav.navigate(CustomPageRoute(id)) },
-                playlistPage = { id, header -> playlistPage(id, header) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
+                playlistPage = { id, header -> playlistPage(id, header, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
                 onSignOut = {
                     scope.launch {
                         container.signOut()
@@ -576,7 +577,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             var viewing by androidx.compose.runtime.saveable.rememberSaveable(id) { androidx.compose.runtime.mutableStateOf(route.group) }
             dev.nitrate.tv.ui.partners.ProvideGroupMarks(container, viewing, onSwitch = { viewing = it }) {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOpenGroup provides viewing) {
-                    playlistPage(id, null) {
+                    playlistPage(id, null, route.at) {
                         savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) }
                         nav.popBackStack()
                     }
@@ -868,7 +869,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
  */
 fun NavController.openItem(item: MediaItem, group: String? = item.watchGroupId) {
     val seriesId = item.seriesId
+    val playlistId = item.playlistId
     when {
+        // A "Continue your playlists" card: its playlist, at this entry.
+        item.playlistCard && playlistId != null -> navigate(PlaylistRoute(playlistId, group = group, at = item.id))
         item.kind == ItemKind.SEASON && seriesId != null ->
             navigate(DetailsRoute(seriesId, seasonId = item.id, group = group, playlist = item.playlistId))
         item.kind == ItemKind.LIBRARY ->

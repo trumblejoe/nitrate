@@ -26,16 +26,6 @@ class PlaylistRecordTest {
     }
 
     @Test
-    fun seededOnceFromTheUsersOwnProgress() {
-        val entries = listOf(ep("e1", played = true, lastPlayed = 10), ep("e2", played = true, lastPlayed = 20), ep("e3", position = 200_000, lastPlayed = 30), ep("e4"))
-        val r = PlaylistRecords.seed("pl", entries)
-        assertEquals(setOf("e1", "e2"), r.watched)
-        assertEquals(mapOf("e3" to 200_000L), r.resume)
-        assertEquals("e3", r.lastId)
-        assertEquals(30, r.lastAtMs)
-    }
-
-    @Test
     fun aSittingStopsWatchedOrWithAResumePoint() {
         val r = PlaylistRecord("pl")
         val partway = PlaylistRecords.stopped(r, "e1", 400_000, runtimeMs = 1_000_000, ended = false, atMs = 5)
@@ -55,5 +45,31 @@ class PlaylistRecordTest {
         val r = PlaylistRecords.markUpTo(PlaylistRecord("pl"), entries, "b", watched = true)
         assertEquals(setOf("a1", "b1", "b2"), r.watched)
         assertEquals(setOf("a1"), PlaylistRecords.markUpTo(r, entries, "b1", watched = false).watched)
+    }
+
+    @Test
+    fun aCardFindsItsEntryOnThePlaylistPage() {
+        val show = MediaItem("show", "A show", ItemKind.SERIES)
+        val film = MediaItem("film", "A film", ItemKind.MOVIE)
+        val list = listOf(film, show)
+        val entries = listOf(film, ep("e1").copy(seriesId = "show"), ep("e2").copy(seriesId = "show"))
+        // A title listed itself, an episode of a show put in whole, and one not in it.
+        assertEquals(0, PlaylistPlaces.pageIndexOf(list, entries, "film"))
+        assertEquals(1, PlaylistPlaces.pageIndexOf(list, entries, "e2"))
+        assertEquals(-1, PlaylistPlaces.pageIndexOf(list, entries, "elsewhere"))
+    }
+
+    @Test
+    fun aPageShowsThePlaylistsOwnMarks() {
+        // Watched by the user on their own, not in the playlist: unticked on its page.
+        val film = MediaItem("film", "A film", ItemKind.MOVIE, user = UserState(played = true))
+        val show = MediaItem("show", "A show", ItemKind.SERIES)
+        val entries = listOf(film.copy(user = UserState()), ep("e1", played = true, series = "show"), ep("e2", series = "show"))
+        val shown = PlaylistPlaces.asListed(listOf(film, show), entries)
+        assertFalse(shown[0].user.played)
+        assertFalse(shown[1].user.played)
+        // The show's every episode watched in it: the show's entry ticked.
+        val done = PlaylistPlaces.asListed(listOf(film, show), entries.map { if (it.id == "e2") it.copy(user = UserState(played = true)) else it })
+        assertTrue(done[1].user.played)
     }
 }
