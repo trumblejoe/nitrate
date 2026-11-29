@@ -73,9 +73,7 @@ fun OfflineScreen(
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Working offline", style = MaterialTheme.typography.displaySmall)
             Text(
-                "Can't reach ${repository.serverUrl ?: "your server"} at any of its addresses. Movies and shows come back when it does; " +
-                    "Nitrate checks every 30 seconds. Away from home? Add its remote or VPN address under Server addresses. " +
-                    "Your writing saves on this TV and backs up once the server is back.",
+                "Can't reach ${repository.serverUrl ?: "your server"} at any of its addresses · checking every 30 seconds",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

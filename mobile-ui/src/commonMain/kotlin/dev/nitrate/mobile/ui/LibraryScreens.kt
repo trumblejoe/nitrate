@@ -447,8 +447,8 @@ private fun PlaylistPage(actions: AppActions, playlistId: String) {
         ChoiceSheet(item.displayTitle, onDismiss = { menuFor = null }) { choice ->
             choice("Play from here", null) { scope.launch { playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
             choice("Open it", null) { actions.open(item.copy(playlistId = playlistId)) }
-            choice("Mark watched up to here", "Everything before it too") { change { playing.markUpTo(playlistId, item.id, true) } }
-            choice("Mark unwatched from here on", "Everything after it too") { change { playing.markUpTo(playlistId, item.id, false) } }
+            choice("Mark watched up to here", null) { change { playing.markUpTo(playlistId, item.id, true) } }
+            choice("Mark unwatched from here on", null) { change { playing.markUpTo(playlistId, item.id, false) } }
         }
     }
     if (renaming) {
@@ -492,9 +492,9 @@ private fun PlaylistMoreSheet(
     onDismiss: () -> Unit,
 ) {
     ChoiceSheet("Playlist", onDismiss) { choice ->
-        choice("Edit order", "Move or remove what's in it", onEdit)
-        choice(if (storyOrder) "In story order: on" else "In story order: off", "A recap of last time when you come back after a break") { onStoryOrder(!storyOrder) }
+        choice("Edit order", null, onEdit)
+        choice(if (storyOrder) "In story order: on" else "In story order: off", null) { onStoryOrder(!storyOrder) }
         choice("Rename", null, onRename)
-        choice("Delete playlist", "What's in it stays", onDelete)
+        choice("Delete playlist", null, onDelete)
     }
 }

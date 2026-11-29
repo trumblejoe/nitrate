@@ -97,7 +97,7 @@ fun CustomPagesSection(actions: AppActions) {
         }
         if (pages.isEmpty()) {
             Text(
-                "Pages of your own: rows from any filter, collection or playlist. Pin one to Home.",
+                "None yet",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
@@ -204,7 +204,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                 is RowsState.Loaded -> {
                     if (s.rows.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(ScreenPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("This page is empty. Add rows from filters, genres, collections or playlists.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("This page is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             PillButton("Add rows", Icons.Default.Add, primary = true, onClick = { editing = true })
                         }
                     }
@@ -221,7 +221,7 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
     if (deleting) NitrateDialog(
         onDismissRequest = { deleting = false },
         title = { Text("Delete “$title”?") },
-        text = { Text("Removes the page and its rows. Nothing on your server is affected.") },
+        text = { Text("Nothing on your server changes.") },
         confirmButton = {
             TextButton(onClick = {
                 deleting = false

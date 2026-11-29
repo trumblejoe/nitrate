@@ -100,8 +100,7 @@ fun PlaybackFixDialog(
                                     )
                                 }
                             }) { Text("Send the last try's log") }
-                            Text(logMessage ?: "What happened when this last played here, saved in your server's logs for a bug report",
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+                            logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
                         }
                     }
                 }

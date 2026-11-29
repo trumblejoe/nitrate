@@ -89,7 +89,6 @@ private fun ListSections(list: ListPanel?, libraryPage: Boolean, actions: AppAct
                 FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label) })
             }
         }
-        Text("How this list shows its titles: posters, wide artwork, lines with details, or one of the drawn views (Vortex, Volumes, Collage, Corridor, Panes, Pavement).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Collage: what its hairlines join (one setting for every library's Collage).
         if (view == dev.nitrate.core.pages.BrowseView.COLLAGE) {
             val prefs = LocalDisplayPrefs.current
@@ -104,7 +103,6 @@ private fun ListSections(list: ListPanel?, libraryPage: Boolean, actions: AppAct
                     )
                 }
             }
-            Text(prefs.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     // A library's page: how its full list (All) is laid out, the same choice as Settings › Display.
@@ -170,7 +168,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RowSize.entries.forEach { s -> FilterChip(selected = display.size == s, onClick = { save(display.copy(size = s)) }, label = { Text(s.label) }) }
                     }
-                    if (display.style == RowStyle.WIDE) SwitchLine("Show cards", "Off: one title at a time filling the screen, swiped through", display.cards) { save(display.copy(cards = it)) }
+                    if (display.style == RowStyle.WIDE) SwitchLine("Show cards", null, display.cards) { save(display.copy(cards = it)) }
                     if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
                         SwitchLine("Titles under pictures", null, display.showTitles) { save(display.copy(showTitles = it)) }
                     }
@@ -192,7 +190,6 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                     }
                     if (display != row.defaultDisplay.normalized()) TextButton(onClick = { save(row.defaultDisplay.normalized()) }) { Text("Reset this row's look") }
                 } else {
-                    Text("Order, hide, rename and add your own rows (from filters, collections or playlists).", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TextButton(onClick = { editingRows = true }) { Text("Edit rows") }
                     ListSections(null, libraryPage = panel.libraryId != null, actions, divider = true)
                 }

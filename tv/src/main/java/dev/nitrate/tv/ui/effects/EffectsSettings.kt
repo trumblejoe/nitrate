@@ -86,10 +86,10 @@ fun EffectsSettingsScreen(container: AppContainer) {
     var editingDates by remember { mutableStateOf<Occasion?>(null) }
 
     @Composable
-    fun Toggle(label: String, detail: String, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, flip: () -> Unit) = ListItem(
+    fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, flip: () -> Unit) = ListItem(
         selected = false, onClick = flip, enabled = enabled,
         headlineContent = { Text(label) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { Switch(checked = on, onCheckedChange = null) },
         modifier = modifier,
     )
@@ -99,25 +99,22 @@ fun EffectsSettingsScreen(container: AppContainer) {
             Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Effects", style = MaterialTheme.typography.displaySmall)
                 dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
-                Text("Page themes are chosen in Pages, card effects in a row's settings (hold OK on a row). Never in the player, and not in easy mode.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { Toggle("Effects", "Page themes, card effects and the calendar's occasions", fx.on, Modifier.focusRequester(first)) { update { it.copy(on = !it.on) } } }
-        item { Toggle("Reduce motion", "Themes hold still; cards don't spin or spark", fx.reduceMotion, enabled = fx.on) { update { it.copy(reduceMotion = !it.reduceMotion) } } }
+        item { Toggle("Effects", null, fx.on, Modifier.focusRequester(first)) { update { it.copy(on = !it.on) } } }
+        item { Toggle("Reduce motion", null, fx.reduceMotion, enabled = fx.on) { update { it.copy(reduceMotion = !it.reduceMotion) } } }
         item {
             ListItem(
                 selected = false, enabled = fx.on,
                 onClick = { update { it.copy(intensity = it.intensity.cycle()) } },
                 headlineContent = { Text("Amount") },
-                supportingContent = { Text("How much falls, flies and sparks at once") },
                 trailingContent = { Text("${fx.intensity.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
         item {
             Text("Occasions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
         }
-        item { Toggle("Seasonal effects", "On the days below, over every page", fx.seasonal, enabled = fx.on) { update { it.copy(seasonal = !it.seasonal) } } }
+        item { Toggle("Seasonal effects", null, fx.seasonal, enabled = fx.on) { update { it.copy(seasonal = !it.seasonal) } } }
         items(Occasion.entries, key = { it.name }) { o ->
             val dates = fx.datesOf(o)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

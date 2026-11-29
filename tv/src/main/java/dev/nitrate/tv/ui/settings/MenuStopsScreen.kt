@@ -94,14 +94,7 @@ internal fun MenuStopsEditor(prefs: DisplayPrefs, catalog: MenuCatalog, update: 
     val intro: @Composable () -> Unit = {
         Text("Menu stops", style = MaterialTheme.typography.headlineMedium)
         Text(
-            if (dial) "Pick a spot on the dial with the D-pad and press OK to choose what goes there. Stops sit straight up, right, down and left, ring after ring."
-            else "Choose a stop to move it, put it in More (a page of its own, one press away) or hide it. Groups open in the menu onto their libraries. ${dev.nitrate.tv.ui.pages.menuKindName(prefs.tvMenu)} menu.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (prefs.tvMenu.cornerStops) Text(
-            if (prefs.tvMenu == dev.nitrate.core.pages.TvMenuStyle.OVERLAY) "Search and your account (Settings, Switch user) sit in the menu's top row, so they aren't stops in this menu. Stops in More show in the menu under a More heading."
-            else "Search, Settings and Switch user are in the top-right corner of every page (Up from the top of a page), so they aren't stops in this menu.",
+            dev.nitrate.tv.ui.pages.menuKindName(prefs.tvMenu),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -181,7 +174,7 @@ private fun StopsList(
                 Row(Modifier.widthIn(max = 760.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text("Make “${s.name}”", style = MaterialTheme.typography.titleMedium)
-                        Text(s.stops.mapNotNull(libraries::get).joinToString(", ") + " as one stop that opens onto them", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(s.stops.mapNotNull(libraries::get).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text("Make group") }
                     OutlinedButton(onClick = { update { p -> p.copy(tvGroupSuggestionsDismissed = p.tvGroupSuggestionsDismissed + s.key) } }) { Text("Not now") }
@@ -288,9 +281,9 @@ private fun StopChoices(
                 supportingContent = {
                     Text(
                         when (p) {
-                            dev.nitrate.core.pages.StopPlace.MENU -> "One press from anywhere"
-                            dev.nitrate.core.pages.StopPlace.MORE -> "On the More page, out of the way"
-                            dev.nitrate.core.pages.StopPlace.HIDDEN -> "Not shown (come back here to bring it back)"
+                            dev.nitrate.core.pages.StopPlace.MENU -> "One press"
+                            dev.nitrate.core.pages.StopPlace.MORE -> "On the More page"
+                            dev.nitrate.core.pages.StopPlace.HIDDEN -> "Not shown"
                         },
                     )
                 },
@@ -304,13 +297,12 @@ private fun StopChoices(
                 selected = false,
                 onClick = { update { p -> p.copy(menuPlaylists = p.menuPlaylists - playlistId, tvMenuStops = p.tvMenuStops?.minus(id), tvMoreStops = p.tvMoreStops?.minus(id)) }; onDismiss() },
                 headlineContent = { Text("Remove from the menu") },
-                supportingContent = { Text("The playlist stays; add it again from its page's More") },
             )
         }
         if (group != null) {
             ListItem(selected = false, onClick = { renaming = true }, headlineContent = { Text("Rename") })
             ListItem(selected = false, onClick = { members = true }, headlineContent = { Text("Change libraries") }, supportingContent = { Text(entry.children.joinToString(", ") { it.label }) })
-            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text("Split up") }, supportingContent = { Text("Its libraries back in the menu on their own") })
+            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text("Split up") })
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }

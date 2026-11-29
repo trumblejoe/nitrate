@@ -59,14 +59,13 @@ internal fun LibrariesTab(repository: MediaServer, notify: (String) -> Unit) {
     val libraries by produceState<Result<List<LibraryMetadataSettings>>?>(null, reload) { value = runCatching { repository.libraryMetadataSettings() } }
     var editing by remember { mutableStateOf<LibraryMetadataSettings?>(null) }
     editing?.let { e ->
-        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify("Saved. New settings apply from the next refresh."); reload++ } }, notify = notify)
+        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify("Saved · from the next refresh"); reload++ } }, notify = notify)
     }
     val list = libraries?.getOrNull()
     when {
         libraries == null -> Text("Loading…")
         list == null -> Text("Couldn't read the libraries: ${libraries?.exceptionOrNull()?.message}")
         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
-            item { Text("Where each library's details and artwork come from: the same settings as the dashboard's Manage library.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(list, key = { it.libraryId }) { lib ->
                 ListItem(
                     selected = false, onClick = { editing = lib },
@@ -123,13 +122,12 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
         }
         item {
             ListItem(selected = false, onClick = { s = s.copy(saveLocal = !s.saveLocal) }, headlineContent = { Text("Save artwork into media folders") },
-                supportingContent = { Text("Images kept beside the films and shows, so they survive a reinstall and other apps see them.") },
                 trailingContent = { Switch(checked = s.saveLocal, onCheckedChange = null) })
         }
         s.nfo?.let { nfo ->
             item {
                 ListItem(selected = false, onClick = { s = s.copy(nfo = !nfo) }, headlineContent = { Text("Write NFO files") },
-                    supportingContent = { Text("Details in .nfo files beside the media, for Kodi and other media managers.") },
+                    supportingContent = { Text("For Kodi") },
                     trailingContent = { Switch(checked = nfo, onCheckedChange = null) })
             }
         }

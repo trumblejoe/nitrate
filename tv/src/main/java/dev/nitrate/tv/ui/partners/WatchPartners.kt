@@ -147,7 +147,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
         scope.launch {
             val titles = groups.firstOrNull { it.id == target }?.titles ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
             runCatching { container.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
-                .onSuccess { result = "Sent. If that's someone on this server, they'll see it next time they open Nitrate."; container.refreshPartners() }
+                .onSuccess { result = "Sent"; container.refreshPartners() }
                 .onFailure { error = it.message }
         }
     }
@@ -166,14 +166,12 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
                     groups.forEach { g -> FilterChip(target == g.id, { target = g.id }) { Text("With ${g.label}") } }
                 }
             }
-            Text("Pick everyone to invite. They'll each be asked to accept, and see who's in the group first. Everyone in a group sees each other's progress in what it watches.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (everyone.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 everyone.forEach { u -> FilterChip(chosen == u.id, { chosen = if (chosen == u.id) null else u.id; typed = "" }) { Text(u.name) } }
             }
-            TvTextField(typed, { typed = it; if (it.isNotBlank()) chosen = null }, "Or their exact user name (for someone not listed)", modifier = Modifier.width(620.dp))
+            TvTextField(typed, { typed = it; if (it.isNotBlank()) chosen = null }, "User name", modifier = Modifier.width(620.dp))
             // A new group's schedule is the inviter's choice; accepting agrees to it.
             if (target == null) SchedulePicker(schedule, lockable(container)) { schedule = it }
-            Text("Nothing here tells you whether an account exists.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = ::send, enabled = chosen != null || typed.isNotBlank()) { Text("Send") }
@@ -331,7 +329,7 @@ fun ScheduleChangeDialog(container: AppContainer, group: dev.nitrate.core.partne
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss, width = 900) {
         Text("Change the schedule for ${group.titleNames}", style = MaterialTheme.typography.headlineSmall)
-        Text("Now: ${group.schedule?.label ?: "Binge"}. ${if (group.others.size == 1) "${group.label} has to agree" else "Most of the group has to agree"} before it changes.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Now: ${group.schedule?.label ?: "Binge"} · ${if (group.others.size == 1) "${group.label} agrees" else "most of the group agrees"} first", color = MaterialTheme.colorScheme.onSurfaceVariant)
         SchedulePicker(schedule, lockable(container), group.titles) { schedule = it }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -399,10 +397,6 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Watch groups", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Watch a show, film, playlist or collection with a group, and everyone in it sees each other's progress. Home's Watching together row shows whose turn it is; hold OK on a card there for more. One title can have several groups.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
@@ -413,8 +407,8 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
                     Text("Keep me private")
                 }
                 Text(
-                    if (p?.byAdmin == true) "Your server's admin keeps your account private."
-                    else "You won't appear in anyone's list of people or be found by name. Someone who knows your exact user name can still send you a request; only if you accept do they learn it's you.",
+                    if (p?.byAdmin == true) "Set by your server's admin"
+                    else "Not listed · not found by name",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -613,7 +607,7 @@ fun TogetherChoicesDialog(
         AskWhenDialog(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
                 val e = container.groupAsks.ask(ask.groupId, ask.episode.id, minutes)
-                if (e != null) error = e else asked = "Asked ${ask.names}. You'll hear when someone starts it."
+                if (e != null) error = e else asked = "Asked ${ask.names}"
             }
         }
         return
@@ -747,25 +741,21 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
             setup.note?.let { Text(it, color = MaterialTheme.colorScheme.onSurface) }
             when (setup.step) {
                 dev.nitrate.core.partners.GroupSetup.Step.WHAT -> {
-                    if (!easy) Text("Pick one or more: shows, films, playlists or collections. The group keeps pace on each.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     TitlePicker(container, setup::picked, setup.titles.map { it.name }, { setup = setup.toggle(it) }, Modifier.focusRequester(first))
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.WHO -> {
-                    if (!easy) Text("Pick everyone to invite. They'll each be asked to accept, and see who's in the group first. Everyone in a group sees each other's progress in what it watches.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // People known from other groups, then everyone listed (never private accounts).
                     val everyone = (info?.groups.orEmpty().flatMap { it.others } + people).distinctBy { it.id }
                     if (everyone.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         everyone.forEachIndexed { i, u -> FilterChip(setup.picked(u.id), { setup = setup.pick(u.id) }, if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(u.name) } }
                     }
-                    TvTextField(setup.typed, { setup = setup.type(it) }, if (setup.several) "And/or exact user names, separated by commas (for people not listed)" else "Or their exact user name (for someone not listed)", modifier = (if (everyone.isEmpty()) Modifier.focusRequester(first) else Modifier).width(620.dp))
-                    if (!easy) Text("Nothing here tells you whether an account exists.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TvTextField(setup.typed, { setup = setup.type(it) }, if (setup.several) "User names, comma-separated" else "User name", modifier = (if (everyone.isEmpty()) Modifier.focusRequester(first) else Modifier).width(620.dp))
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.PACE -> {
-                    if (!easy) Text("How new parts are let out to the group. Anything someone has watched with the group stays open; whether anyone may play ahead is the last step's choice.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PacePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first), setup.titles)
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.SESSION -> {
-                    if (!easy) Text("Optional: a regular time to meet and watch the next part together, with a reminder 15 minutes before.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (!easy) Text("Optional · reminder 15 minutes before", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     PartyTimePicker(setup.schedule, { setup = setup.copy(schedule = it) }, Modifier.focusRequester(first))
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.TOGETHER -> {
@@ -850,10 +840,7 @@ fun AskWhenDialog(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, erro
     val first = remember { FocusRequester() }
     TvDialog(onBack, width = 720) {
         Text("Ask ${ask.names} to watch together", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "${ask.what}. Whoever says yes first starts the Group Watch Session on their device, and you join it.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Text(ask.what, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Text("When?", style = MaterialTheme.typography.titleMedium)
         dev.nitrate.core.partners.WatchAsk.WHEN.forEachIndexed { i, m ->

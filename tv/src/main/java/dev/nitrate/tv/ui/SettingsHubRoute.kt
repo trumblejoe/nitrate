@@ -94,44 +94,44 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
             listOfNotNull(
                 companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
                     dev.nitrate.tv.ui.settings.SettingsSection("Server update waiting", listOf(
-                        dev.nitrate.tv.ui.settings.SettingsLink("Nitrate Companion ${u.waiting}", u.summary + " Open to restart the server.") { nav.navigate(UpdatesRoute) },
+                        dev.nitrate.tv.ui.settings.SettingsLink("Nitrate Companion ${u.waiting}", u.summary) { nav.navigate(UpdatesRoute) },
                     ))
                 },
                 dev.nitrate.tv.ui.settings.SettingsSection(null, listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Picture & sound", "Sound, speakers, audio sync, frame rate; Advanced for formats and fixes") { nav.navigate(SettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Subtitles", "Size, colour, background and styled subtitles") { nav.navigate(SubtitleSettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Display", "Home and menu, colours, screensaver, what's shown about titles") { nav.navigate(DisplaySettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("While watching", "Before it plays, scenes in the credits, recaps, spoilers, audio description, theme music, \"Still watching?\"") { nav.navigate(WhileWatchingRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Picture & sound", "Sound · speakers · frame rate · formats") { nav.navigate(SettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Subtitles", "Size · colour · background") { nav.navigate(SubtitleSettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Display", "Home · menu · colours · screensaver") { nav.navigate(DisplaySettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("While watching", "Recaps · credits · spoilers · theme music") { nav.navigate(WhileWatchingRoute) },
                 )),
                 dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Switch user", "Other users and servers, profile PINs") { nav.navigate(ProfilesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Servers", "Local, VPN and remote addresses; add, switch and choose the primary") { nav.navigate(ServerAddressesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Server-side settings", "Languages, subtitles and permissions set on your Jellyfin server, not on this TV") { nav.navigate(ServerSettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Display profile", "Which profile this TV uses; new, rename, import a radial menu") { nav.navigate(DisplayProfilesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Device backup", "This TV's settings on your server; restore another device's") { nav.navigate(DeviceBackupRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Set up this device again", "Copy another device's settings, your speakers and the menu, a step at a time") { container.setup.rerun() },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Switch user", "Users · PINs") { nav.navigate(ProfilesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Servers", "Local · VPN · remote") { nav.navigate(ServerAddressesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Server-side settings", "Languages · subtitles · permissions") { nav.navigate(ServerSettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Display profile") { nav.navigate(DisplayProfilesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Device backup") { nav.navigate(DeviceBackupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Set up this device again") { container.setup.rerun() },
                     dev.nitrate.tv.ui.settings.SettingsLink("Sign out", container.server.serverUrl) { if (easy) askSignOut = true else signOut() },
                 )),
                 dev.nitrate.tv.ui.settings.SettingsSection("Your watching", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Comic catalogs", "Read from an OPDS server (Komga, Kavita, Calibre…) or CLU; add \"Comics\" to the menu in Display → Menu stops") { nav.navigate(CatalogsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Your year", "What you've watched and listened to: top shows, genres and artists") { nav.navigate(StatsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Packing for a trip", "Plan what your phones, tablets and laptop download before you go") { nav.navigate(TripsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Comic catalogs", "OPDS · CLU") { nav.navigate(CatalogsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Your year") { nav.navigate(StatsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Packing for a trip") { nav.navigate(TripsRoute) },
                 ) + (if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Watch diary", "Every film and episode you finish, with your ratings and notes") { nav.navigate(DiaryRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Watch diary") { nav.navigate(DiaryRoute) },
                 ) else emptyList()) + (if (partnersOn) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Watch groups", "What you watch with others, invites, and keeping your account private") { nav.navigate(WatchPartnersRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Watch groups") { nav.navigate(WatchPartnersRoute) },
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "A guide to these tools: which to use, how, and what to do about washed-out HDR, missing surround or stutter") { nav.navigate(GuideRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats: which this TV plays and which the server converts (Automatic, This device, Server converts), Dolby Vision profile 7, tunneling: what the tools' fixes change") { nav.navigate(AdvancedPlaybackRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Playback test", "Plays short samples to find what this TV really plays") { nav.navigate(PlaybackTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test", "A voice from each speaker in turn") { nav.navigate(AudioChannelTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "Clips that should make the TV show HDR or Dolby Vision and the receiver its sound format: say what you see") { nav.navigate(TvCheckRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview", "Every film and episode you can see, and how each plays on this TV: as it is, converted, and why") { nav.navigate(PlaybackOverviewRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Is slowness the network, the server or this TV? Times it and shows you") { nav.navigate(SpeedCheckRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Query analyzer", "Every request Nitrate makes to your server: which page asked, what it cost, what was shared, and hints for making pages lighter") { nav.navigate(QueryAnalyzerRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Send device report", "What this TV plays and how it's set, saved in your server's logs for troubleshooting") {
+                    dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test") { nav.navigate(AudioChannelTestRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · sound formats") { nav.navigate(TvCheckRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview") { nav.navigate(PlaybackOverviewRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Network · server · this TV") { nav.navigate(SpeedCheckRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Query analyzer") { nav.navigate(QueryAnalyzerRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Send device report", "To your server's logs") {
                         reportMessage = "Sending…"
                         scope.launch {
                             reportMessage = container.sendPlaybackReport().fold(
@@ -141,7 +141,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                         }
                     },
                 ) + (if (crashKept) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Nitrate closed unexpectedly", "Save what went wrong last time in your server's logs, for a bug report") {
+                    dev.nitrate.tv.ui.settings.SettingsLink("Nitrate closed unexpectedly", "Send to your server's logs") {
                         reportMessage = "Sending…"
                         scope.launch {
                             reportMessage = container.sendLastCrash().fold(
@@ -151,17 +151,17 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                         }
                     },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Household devices", "How every device in the house plays the library, its tests and what its users saw at their TVs") { nav.navigate(HouseholdDevicesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library health", "Missing artwork and details, duplicates, missing episodes, what this TV always converts") { nav.navigate(LibraryHealthRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Household devices") { nav.navigate(HouseholdDevicesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Library health", "Missing art · duplicates · gaps") { nav.navigate(LibraryHealthRoute) },
                 ) + (if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library images overview", "Every title's pictures: how many of each kind, the space they take, and which are missing, small or the wrong shape") { nav.navigate(ImagesOverviewRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Library images overview") { nav.navigate(ImagesOverviewRoute) },
                 ) else emptyList()) + listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Manage server", "Libraries, tasks, activity, devices and users") { nav.navigate(ServerAdminRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Manage server", "Libraries · tasks · devices · users") { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),
                 dev.nitrate.tv.ui.settings.SettingsSection("About", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Updates", "Nitrate ${container.updater.versionName}; check now or when Nitrate opens" + if (companionUpdates != null) "; the server's Nitrate Companion" else "") { nav.navigate(UpdatesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Plugins", "Built-in extras, on or off") { nav.navigate(PluginsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Open-source licences", "FFmpeg, Media3, Kotlin and the rest Nitrate is built with") { nav.navigate(LicensesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Updates", "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Plugins") { nav.navigate(PluginsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Open-source licences") { nav.navigate(LicensesRoute) },
                 )),
             ),
             message = reportMessage,

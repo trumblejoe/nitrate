@@ -83,11 +83,6 @@ fun ChannelsScreen(
         item {
             Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Channels", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Tune in and what's on starts from its beginning, then the channel carries on in order. Nothing plays until you do." +
-                        if (admin) " Edit a channel (or hold OK on one) to change it." else "",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
         item {
@@ -105,7 +100,7 @@ fun ChannelsScreen(
             guides == null -> item { Text("Loading…", Modifier.padding(horizontal = PagePadding)) }
             guides.isEmpty() -> item {
                 Text(
-                    state.error ?: if (admin) "No channels yet. Make one from your shows and movies with New channel." else "No channels yet. Ask the server's admin to make one.",
+                    state.error ?: "No channels yet",
                     Modifier.padding(horizontal = PagePadding),
                 )
             }
@@ -140,7 +135,7 @@ fun ChannelsScreen(
             Text(p.title, style = MaterialTheme.typography.headlineSmall)
             p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text("${g.channel.name} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!p.available) Text("This one isn't available to you; tuning in skips it.", color = MaterialTheme.colorScheme.error)
+            if (!p.available) Text("Not available to you · skipped", color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (p.available) Button(onClick = {
                     chosen = null

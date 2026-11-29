@@ -78,13 +78,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Display profile", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "How rows, pages, menus and item details look. Each device uses one profile; your profiles follow you to every device, " +
-                        "so a new TV can pick up this one. Custom pages, series languages and spoiler hiding are the same everywhere.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    "This TV uses: $activeName" + if (onBuiltIn) " (built-in; your first change starts a profile of your own)" else "",
+                    "This TV: $activeName" + if (onBuiltIn) " · built-in" else "",
                     style = MaterialTheme.typography.titleMedium,
                 )
                 status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
@@ -96,16 +90,16 @@ fun DisplayProfilesScreen(container: AppContainer) {
                 selected = p.id == active,
                 onClick = { scope.launch { store.useProfile(user, p.id); status = "This TV now uses ${p.name}" } },
                 headlineContent = { Text(p.name) },
-                supportingContent = { Text(if (p.id == active) "Used on this TV" else "Use on this TV") },
+                supportingContent = if (p.id == active) { { Text("✓ This TV") } } else null,
                 modifier = Modifier.widthIn(max = 760.dp).then(if (p.id == mine.first().id) Modifier.focusRequester(first) else Modifier),
             )
         }
         if (!onBuiltIn) {
             item { Section("This profile") }
             item { Action("Rename “$activeName”") { renaming = mine.firstOrNull { it.id == active } } }
-            item { Action("Import the radial menu from another profile", "Just the dial's stops; shows the differences first") { importing = true } }
+            item { Action("Import the radial menu from another profile") { importing = true } }
             item {
-                Action("Delete “$activeName”", "From every device; they go back to their built-in profile") { deleting = true }
+                Action("Delete “$activeName”", "From every device") { deleting = true }
             }
         }
         item { Section("Start a new profile") }
@@ -115,7 +109,6 @@ fun DisplayProfilesScreen(container: AppContainer) {
                 selected = false,
                 onClick = { naming = p.id to if (builtIn) "" else "${p.name} copy" },
                 headlineContent = { Text(if (builtIn) "From the built-in ${p.name} profile" else "As a copy of ${p.name}") },
-                supportingContent = { Text(if (builtIn) "Nitrate's defaults for a ${p.name.lowercase()}; you'll name it" else "You'll name the copy") },
                 modifier = Modifier.widthIn(max = 760.dp).then(if (mine.isEmpty() && p.id == DisplayProfiles.BUILT_IN.first().id) Modifier.focusRequester(first) else Modifier),
             )
         }
@@ -136,7 +129,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
         val confirm = remember { FocusRequester() }
         TvDialog({ deleting = false }) {
             Text("Delete “$activeName” everywhere?", style = MaterialTheme.typography.headlineSmall)
-            Text("Every device using it goes back to its built-in profile. This can't be undone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("This can't be undone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             ListItem(selected = false, onClick = { deleting = false }, headlineContent = { Text("Keep it") }, modifier = Modifier.focusRequester(confirm))
             ListItem(selected = false, onClick = { val n = activeName; scope.launch { store.deleteProfile(user, active); deleting = false; status = "Deleted $n" } }, headlineContent = { Text("Delete") })
         }
@@ -193,7 +186,7 @@ private fun DialImport(container: AppContainer, user: String, others: List<Displ
     if (pick != null && now != null) {
         val mineDial = MenuStops.arrange(now.tvDialStops, catalog.entries.keys, catalog.defaults)
         DifferencesPanel(
-            intro = "The radial menu from ${pick.first.name}. Nothing else in this profile changes.",
+            intro = "From ${pick.first.name}",
             differences = dialDifferences(mineDial, pick.second, catalog),
             onApply = {
                 scope.launch {

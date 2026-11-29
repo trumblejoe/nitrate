@@ -83,7 +83,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
         when {
             history == null -> item { Text("Adding it up…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             history?.isFailure == true -> item { Text("Couldn't read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            stats == null || years.isEmpty() -> item { Text("Nothing finished yet. Watch something and come back.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            stats == null || years.isEmpty() -> item { Text("Nothing finished yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -103,7 +103,6 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                             Column {
                                 Text("Time in front of the screen", style = MaterialTheme.typography.titleLarge)
                                 Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyLarge)
-                                Text("Counted by your server as you watch, in any app that tells it what plays: rewatches, unfinished titles and stops part way included, pauses not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }
@@ -117,7 +116,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("With your watch groups", style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    "${WatchStatsBuilder.duration(s.withGroups.watchMinutes)} · ${s.withGroups.films + s.withGroups.episodes} films and episodes. Counted here, not in your own figures above.",
+                                    "${WatchStatsBuilder.duration(s.withGroups.watchMinutes)} · ${s.withGroups.films + s.withGroups.episodes} films and episodes",
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                                 s.groups.forEach { g -> Text("${g.name}: ${g.count} watched · ${WatchStatsBuilder.duration(g.minutes)}", style = MaterialTheme.typography.bodyMedium) }
@@ -127,8 +126,8 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                 }
                 item {
                     Stop { Text(
-                        fromDiary?.let { "From your watch diary, which counts every watch on its own date (since ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}; before that, your server's record of the last time you watched each title)." }
-                        ?: "From your server's record of what you finished. It keeps only the last time you watched each title, so a title counts in that year; time counts every play.",
+                        fromDiary?.let { "From your watch diary since ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}" }
+                        ?: "From your server's record",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) }
                 }

@@ -77,7 +77,7 @@ fun RowListDialog(
 ) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
-        DialogPanel("Customize rows", "Choose a row to change how it looks") {
+        DialogPanel("Customize rows") {
             LazyColumn {
                 items(rows, key = { it.key }) { row ->
                     val display = (overrides[row.key] ?: row.defaultDisplay).normalized()
@@ -113,7 +113,7 @@ fun RowSettingsDialog(
             LazyColumn {
                 rowLookItems(row, display, onChange, first, fullArt)
                 onEditPage?.let { edit ->
-                    item { ListItem(selected = false, onClick = edit, headlineContent = { Text("Edit page") }, supportingContent = { Text("Order, hide, rename and add rows") }) }
+                    item { ListItem(selected = false, onClick = edit, headlineContent = { Text("Edit page") }) }
                 }
             }
         }

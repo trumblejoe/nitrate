@@ -47,7 +47,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             Column(Modifier.weight(1f)) {
                 Text("Upmix stereo: ${if (settings.upmixStereo) "Automatic" else "Off"}", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Automatic: stereo films and episodes play on all the speakers you've said an output has (voices in the centre, ambience around you); asked once per output. Off: always stereo. Music stays stereo",
+                    "Music stays stereo",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -56,10 +56,10 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
         if (output != null) {
             Text("Sound is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
             if (output.stereoOnly) {
-                Text("Stereo only: nothing to upmix to here.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Stereo only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 val layout = Speakers.layout(output, settings.speakerLayouts)
-                Text(layout?.detail ?: "What speakers does it have?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (layout == null) Text("What speakers does it have?", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SpeakerChips(output, layout) { l -> update { it.copy(speakerLayouts = it.speakerLayouts + (output.key to l)) } }
             }
         }
@@ -90,7 +90,7 @@ fun SpeakersQuestion(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("What's connected to ${output.label}? Asked once for this output; change it any time in Settings → Picture & sound.", style = MaterialTheme.typography.bodySmall)
+                Text("What's connected to ${output.label}?", style = MaterialTheme.typography.bodySmall)
                 SpeakerLayout.entries.forEach { l ->
                     Row(Modifier.fillMaxWidth().clickable { onAnswer(l) }.padding(vertical = 8.dp)) {
                         Text(l.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 14.dp))

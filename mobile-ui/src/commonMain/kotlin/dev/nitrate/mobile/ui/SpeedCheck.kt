@@ -45,7 +45,7 @@ fun SpeedCheckRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Server speed check") },
-        supportingContent = { Text("Is slowness the network, the server or this device? Times it and shows you") },
+        supportingContent = { Text("Network, server or this device") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) SpeedCheckDialog(actions) { open = false }
@@ -134,7 +134,7 @@ fun WatchTimingRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Why is Watched slow?") },
-        supportingContent = { Text("Times your next Watched and Unwatched presses on the server, and each plugin that reacts to them") },
+        supportingContent = null,
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) WatchTimingDialog(actions) { open = false }
@@ -164,8 +164,8 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
             LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 item {
                     Text(
-                        if (report?.running == true) "Timing now: press Watched and Unwatched on a few titles, in any app, then come back."
-                        else "For three minutes, your server times your own Watched and Unwatched presses, and each plugin Jellyfin runs when a title's watched state changes. Nothing else is changed or sent anywhere.",
+                        if (report?.running == true) "Timing · press Watched and Unwatched on a few titles"
+                        else "Times Watched and Unwatched for 3 minutes",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

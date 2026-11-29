@@ -64,7 +64,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit, 
             GroupSchedule.HOURS.forEach { h -> FilterChip(party.hour == h && party.minute == 0, { onChange(schedule.copy(party = party.copy(hour = h, minute = 0))) }) { Text(GroupSchedule.clockOf(h, 0)) } }
         }
         Text(
-            "${party.label}: you're all reminded 15 minutes before, and the first to join starts watching the next part together.",
+            "${party.label} · reminder 15 minutes before",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -161,7 +161,7 @@ fun ScheduleAskDialog(prompt: dev.nitrate.core.partners.SchedulePrompt, error: S
         Text(prompt.title, style = MaterialTheme.typography.headlineSmall)
         Text(prompt.text)
         if (prompt.asks) Text(
-            "It changes once most of the group agrees, and lapses after 7 days. You can also answer from the title's group choices.",
+            "Most of the group decides · lapses after 7 days",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

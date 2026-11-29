@@ -75,20 +75,13 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Query analyzer", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Every request this TV made to your server since Nitrate started: which page or feature asked, how long it took and what makes it costly. " +
-                        "\"Shared\" requests were answered by one already made (pages asking the same thing share one answer). " +
-                        "To see one page, press Record a visit, open the page, come back and press Stop.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (log == null) Text("This server connection doesn't record requests.")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     val r = recording
                     Button(
                         onClick = {
                             when {
-                                r == null || !r.recording -> { log?.startRecording("visit ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())}"); everything = false; message = "Recording: open a page, then come back and press Stop" }
+                                r == null || !r.recording -> { log?.startRecording("visit ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())}"); everything = false; message = "Recording…" }
                                 else -> { log?.stopRecording(); message = null }
                             }
                         },
@@ -134,7 +127,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         if (household.isNotEmpty()) item {
             Column {
                 QueryHeading("Across the household (last 2 hours)")
-                Text("Everyone's Nitrate requests by kind, as the server timed them. No names, titles or search words.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No names, titles or search words", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(household.take(25), key = { "h" + it.shape }) { h ->
@@ -143,7 +136,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         if (trends.isNotEmpty()) item {
             Column {
                 QueryHeading("Over time")
-                Text("Each kind of request's typical time over the last 7 days against the 7 before, from the server's own timing.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Last 7 days vs the 7 before", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(trends.take(25), key = { "t" + it.shape }) { t ->

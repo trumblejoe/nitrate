@@ -510,7 +510,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
     }
     if (list.isEmpty()) {
         Text(
-            "No changes yet. Turn on Metadata editor for someone in Users; what they change shows here.",
+            "No changes yet",
             Modifier.padding(ScreenPadding), color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
@@ -540,7 +540,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
         NitrateDialog(
             onDismissRequest = { undoing = null },
             title = { Text("Undo this change?") },
-            text = { Text("${e.userName}'s change to ${e.itemName} (${e.summary}) is put back as it was.") },
+            text = { Text("${e.userName} · ${e.itemName} · ${e.summary}") },
             confirmButton = {
                 TextButton(onClick = {
                     undoing = null

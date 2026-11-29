@@ -139,7 +139,7 @@ private fun ThemeMusicInfoRow(actions: AppActions, item: MediaItem) {
             info == null -> Text("Checking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             i == null -> Text("Couldn't check", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             i.songs.isEmpty() -> Text(
-                "None. Put a theme.mp3 in the title's folder (or use Jellyfin's theme songs plugin), then refresh it.",
+                "None · add a theme.mp3 to its folder",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -183,7 +183,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                     Text("Manage", style = MaterialTheme.typography.labelLarge, color = accentColor())
                     Text(item?.let { it.episodeLabel ?: it.name }.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (account?.let { !it.isAdmin && it.metadataEditor.isEditor } == true) Text(
-                        "As a metadata editor: the server's admins can see and undo your changes",
+                        "Your changes are logged for admins",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -202,7 +202,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                 if (step != null) TextButton(onClick = { at++ }) { Text("Skip ›") } else TextButton(onClick = { actions.nav.popBackStack() }) { Text("Done") }
             }
             val i = item
-            if (fixRun.isNotEmpty() && step == null) Text("All done. Back returns to the overview.", modifier = Modifier.padding(ScreenPadding))
+            if (fixRun.isNotEmpty() && step == null) Text("All done ✓", modifier = Modifier.padding(ScreenPadding))
             else if (i == null) Loading() else when (tab) {
                 ManageTab.DETAILS -> MetadataEditor(actions, i, ::notify)
                 ManageTab.IDENTIFY -> IdentifyPane(actions, i, ::notify)
@@ -265,7 +265,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                     Field(if (item.kind == ItemKind.EPISODE) "Episode" else "Season", meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(indexNumber = it.toIntOrNull()) }
                 }
                 if (item.kind == ItemKind.EPISODE) {
-                    Text("For specials: where they fall in viewing order", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Specials: viewing order", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Field("Airs before season", meta.airsBeforeSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeSeason = it.toIntOrNull()) }
                         Field("…episode", meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
@@ -293,14 +293,12 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Lock this item", style = MaterialTheme.typography.bodyLarge)
-                    Text("Refreshes won't change anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Switch(checked = meta.lockData, onCheckedChange = { m = meta.copy(lockData = it) }, modifier = Modifier.labelled("Lock this item"))
             }
             if (!meta.lockData) {
                 // Every field Jellyfin can lock on its own (the lock icons above, plus two not edited here).
                 Text("Locked against refreshes", style = MaterialTheme.typography.titleSmall)
-                Text("Refreshes and identifying keep these as they are.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val locked = meta.lockedFields.mapNotNull(dev.nitrate.core.admin.LockableField::of).toSet()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
@@ -404,7 +402,6 @@ private fun ProviderIdsEditor(actions: AppActions, item: MediaItem, ids: Map<Str
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("External IDs", style = MaterialTheme.typography.titleSmall)
-        Text("The title's IDs on the providers' sites. Change one, then Refresh with \"Replace all metadata\" to read the title again from it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         fields.forEach { f ->
             val value = ids.entries.firstOrNull { it.key.equals(f.key, ignoreCase = true) }?.value.orEmpty()
             Field(f.label, value) { v -> onChange(ids.filterKeys { !it.equals(f.key, ignoreCase = true) } + (if (v.isBlank()) emptyMap() else mapOf(f.key to v.trim()))) }
@@ -452,17 +449,17 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
             byId, { byId = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
             label = { Text("Or an ID or link") },
             placeholder = { Text(if (item.kind == ItemKind.SERIES) "tt0944947, a TVDb number, or a themoviedb.org link" else "tt9652782, a TMDb number, or a themoviedb.org link") },
-            supportingText = {
+            supportingText = if (byId.isBlank()) null else ({
                 val id = dev.nitrate.core.admin.ExternalIds.guess(byId, digitsAre = if (item.kind == ItemKind.SERIES) "Tvdb" else "Tmdb")
-                Text(if (byId.isBlank()) "Finds exactly that title, when the name finds the wrong one." else id?.let { "Searching by ${it.first} ${it.second}" } ?: "Not an ID or link Nitrate recognises")
-            },
+                Text(id?.let { "Searching by ${it.first} ${it.second}" } ?: "Not an ID or link Nitrate recognises")
+            }),
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search() }),
         )
         val list = results?.getOrNull()
         when {
             results?.isFailure == true -> ErrorMessage("Search failed: ${results?.exceptionOrNull()?.message}")
-            list != null && list.isEmpty() -> Text("No matches. Try another title or year.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
+            list != null && list.isEmpty() -> Text("No matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
             list != null -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list) { r ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { applying = r }.padding(10.dp)) {
@@ -488,7 +485,7 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
             title = { Text("Use “${match.name}”?") },
             text = {
                 Column {
-                    Text("The server will fetch this title's metadata from ${match.providerName ?: "the provider"}.")
+                    match.providerName?.let { Text("From $it") }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
                         Text("Replace existing images", modifier = Modifier.weight(1f))
                         Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled("Replace existing images"))
@@ -500,7 +497,7 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
                     applying = null
                     scope.launch {
                         runCatching { server.applyMatch(item.id, match, replaceImages) }
-                            .onSuccess { notify("Identified as ${match.name}. The server is updating it.") }
+                            .onSuccess { notify("Identified as ${match.name}") }
                             .onFailure { notify("Couldn't apply: ${it.message}") }
                     }
                 }) { Text("Apply") }
@@ -566,7 +563,6 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                     }) { Text(if (several) "Add yours" else "Upload") }
                 }
                 Text("Best size: ${dev.nitrate.core.admin.RemoteImages.spec(type, episode).line}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (several && ofType.size > 1) Text("Nitrate rotates through these; the main one comes first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ofType.isEmpty()) {
                     Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 } else {
@@ -677,9 +673,8 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                 androidx.compose.material3.FilterChip(textlessOnly, { textlessOnly = !textlessOnly }, label = { Text("Textless only") })
                 androidx.compose.material3.FilterChip(hideSmall, { hideSmall = !hideSmall }, label = { Text("Hide small") })
             }
-            Text("Best size: ${dev.nitrate.core.admin.RemoteImages.spec(type, episode).line}. Textless means the provider gave no language, which by convention marks art without words.",
+            Text("Best size: ${dev.nitrate.core.admin.RemoteImages.spec(type, episode).line}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp))
-            if (type == ImageType.BACKDROP) Text("Pick one to replace the main backdrop, add it as the main one, or just add it to the set Nitrate rotates through.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp))
             val list = found?.getOrNull()?.filter {
                 (!textlessOnly || dev.nitrate.core.admin.RemoteImages.isTextless(it)) && !(hideSmall && dev.nitrate.core.admin.RemoteImages.isSmall(type, it.width, it.height, episode))
             }
@@ -687,7 +682,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                 found == null -> Loading()
                 list == null -> ErrorMessage("Couldn't search: ${found?.exceptionOrNull()?.message}")
                 list.isEmpty() -> Text(
-                    if (textlessOnly || hideSmall) "None left with these filters. Try without \"Textless only\" or \"Hide small\"."
+                    if (textlessOnly || hideSmall) "None left with these filters"
                     else if (allLanguages) "No ${type.label.lowercase()} found. The server may not have internet access or a matching provider ID."
                     else "None in the server's metadata language. Try \"All languages\".",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding),
@@ -737,8 +732,7 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
         title = { Text("${type.label} from a link") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("For sites Jellyfin has no provider for, such as MediUX or ThePosterDB: copy the image's own address (it ends in .jpg, .png or .webp).", style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Image address") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
                 if (url.isNotEmpty() && problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (problem == null) {
                     Box(Modifier.fillMaxWidth().aspectRatio(shown.width?.let { w -> shown.height?.let { h -> (w.toFloat() / h).coerceIn(0.5f, 3f) } } ?: 1.5f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -812,10 +806,7 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
             Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled("Replace existing images"))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Regenerate scrubbing thumbnails")
-                Text("Trickplay images for the seek bar", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text("Regenerate scrubbing thumbnails", Modifier.weight(1f))
             Switch(checked = trickplay, onCheckedChange = { trickplay = it }, modifier = Modifier.labelled("Regenerate scrubbing thumbnails"))
         }
         PillButton("Refresh", Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), onClick = {
@@ -859,7 +850,6 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
     }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Credits check", style = MaterialTheme.typography.titleSmall)
-        Text("How the server's credits reader sees the end of this title", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         PillButton(if (asking) "Checking…" else "Check now", null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { if (!asking) ask() })
         report?.let { r ->
             Text(r.summary(), style = MaterialTheme.typography.bodyMedium)

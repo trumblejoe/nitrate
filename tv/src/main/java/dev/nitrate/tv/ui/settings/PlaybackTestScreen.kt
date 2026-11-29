@@ -224,13 +224,6 @@ fun PlaybackTestScreen(
             item {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Playback test", style = MaterialTheme.typography.headlineMedium)
-                    Text(
-                        "Plays short clips in each format and compares the result with what ${capabilities.model} reports. " +
-                            "HDR clips test decoding; whether the colours look right in the preview shows whether HDR output works. " +
-                            "Dolby Vision 5 looks green and purple unless Dolby Vision is really applied, and your TV's Dolby Vision badge should appear.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = ::runAll, enabled = running == null, modifier = Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }) {
                             Text(if (results.isEmpty()) "Start test" else "Run again")
@@ -256,7 +249,7 @@ fun PlaybackTestScreen(
             } else if (running == null && results.isNotEmpty()) {
                 item {
                     Text(
-                        "No changes needed: everything behaves as this TV reports (or is already overridden).",
+                        "✓ No changes needed",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(vertical = 12.dp),
@@ -272,7 +265,7 @@ fun PlaybackTestScreen(
                     supportingContent = {
                         Text(when {
                             testingRefresh -> "Switching the TV to a film's rate and back…"
-                            shown == null -> "Tested after the clips: how long the TV goes black, and whether surround sound still passes through afterwards"
+                            shown == null -> "Not tested yet"
                             else -> refreshText(shown)
                         }, style = MaterialTheme.typography.bodySmall)
                     },
@@ -281,8 +274,7 @@ fun PlaybackTestScreen(
             saved?.deviceCheck?.takeIf { running == null && !testingRefresh }?.let { check ->
                 item(key = "saved") {
                     Text(
-                        "Results saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(check.atMs)) +
-                            ": How it plays and the playback overview quote them.",
+                        "Saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(check.atMs)),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
@@ -296,9 +288,7 @@ fun PlaybackTestScreen(
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Software decoding", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${software.joinToString { dev.nitrate.core.playback.codecLabel(it) }} ${if (software.size == 1) "has" else "have"} no decoder of their own here, so Nitrate decodes them in software. " +
-                            "20 seconds of your library's hardest file of each are played and timed: if frames are dropped, the server converts that format here " +
-                            "(Picture & sound → Formats). This needs the Nitrate Companion on your server.",
+                        "${software.joinToString { dev.nitrate.core.playback.codecLabel(it) }} · needs the Nitrate Companion",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     saved?.deviceCheck?.takeIf { libraryList.isEmpty() }?.let { check ->
@@ -316,13 +306,6 @@ fun PlaybackTestScreen(
             item(key = "profile7") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Dolby Vision profile 7", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "MEL and FEL (a minimal or a full enhancement layer), each " + (if (native) "as Dolby Vision 7, " else "") +
-                            "converted to 8.1 and as its HDR10 base layer. After each one you're asked whether the preview shows a picture. " +
-                            "If a kind shows none one way but plays a safer way, films of that kind play the safer way on this TV from now on." +
-                            (if (server == null) "" else " The disc-like FEL clip comes from the Nitrate Companion, when your server has it."),
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
             items(profile7List, key = { it.key }) { clip ->
@@ -372,7 +355,7 @@ internal fun PictureQuestion(clip: TestClip, onAnswer: (dev.nitrate.core.playbac
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Is the preview showing a picture?", style = MaterialTheme.typography.titleMedium)
         Text(
-            "${clip.label} is playing again above. Say whether you can see moving colours, or only black.",
+            clip.label,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

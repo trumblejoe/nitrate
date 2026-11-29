@@ -52,7 +52,7 @@ fun SettingsHubScreen(
             Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 8.dp))
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp)) }
             dev.nitrate.tv.ui.components.TvTextField(
-                query, { query = it }, placeholder = "Search settings (e.g. subtitles, night mode, refresh rate)",
+                query, { query = it }, placeholder = "Search settings",
                 modifier = Modifier.widthIn(max = 720.dp).padding(bottom = 8.dp),
             )
         }

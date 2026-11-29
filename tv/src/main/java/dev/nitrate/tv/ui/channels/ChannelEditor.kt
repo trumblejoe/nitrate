@@ -96,12 +96,6 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         }
         error?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
         item {
-            Text(
-                "Saving keeps what's on now and the place each show had reached; the rest of the guide is made again.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvTextField(c.name, { channel = c.copy(name = it) }, "Channel name", modifier = Modifier.width(420.dp))
                 OutlinedButton(onClick = { channel = c.copy(number = (c.number - 1).coerceAtLeast(1)) }) { Text("−") }
@@ -126,7 +120,6 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Time slots", style = MaterialTheme.typography.titleLarge)
-                Text("A slot plays its own lineup at set times, like Saturday-morning cartoons; the channel's lineup fills the rest.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 c.blocks.forEachIndexed { i, b ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${b.name} · ${Channels.describe(b)} · ${b.sources.size} in lineup", modifier = Modifier.width(620.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -237,7 +230,7 @@ private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onCh
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (sources.isEmpty()) Text("Nothing yet: find something below.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sources.isEmpty()) Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         sources.forEachIndexed { i, s ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. ${s.name}", modifier = Modifier.width(340.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -92,12 +92,8 @@ fun PlaybackSettingsScreen(
                     },
                     style = MaterialTheme.typography.headlineMedium,
                 )
-                Text(
-                    when (page) {
-                        PlaybackPage.MAIN -> "${capabilities.model} · display ${capabilities.displayWidth}×${capabilities.displayHeight}."
-                        PlaybackPage.ADVANCED -> "For troubleshooting and unusual setups. Leave these as they are unless something plays wrong; \"Why converting?\" in the player and \"How it plays\" on a title suggest the right change."
-                        PlaybackPage.SUBTITLES -> "How subtitles look. Which language plays is set per show, and by your server account (Settings → Server-side settings)."
-                    },
+                if (page == PlaybackPage.MAIN) Text(
+                    "${capabilities.model} · display ${capabilities.displayWidth}×${capabilities.displayHeight}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -125,7 +121,7 @@ private fun LazyListScope.mainPage(
             selected = false,
             onClick = { update { it.withSoundMode(SoundMode.entries[(mode.ordinal + 1) % SoundMode.entries.size]) } },
             headlineContent = { Text("Sound") },
-            supportingContent = { Text(mode.detail + ". " + SoundMode.RECEIVER_NOTE) },
+            supportingContent = if (mode == SoundMode.NORMAL) null else { { Text("Decoded here · no Atmos") } },
             trailingContent = { Text("${mode.label}  ›", color = MaterialTheme.colorScheme.primary) },
             modifier = Modifier.focusRequester(first),
         )
@@ -137,43 +133,41 @@ private fun LazyListScope.mainPage(
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
         val levelling = dev.nitrate.core.music.Levelling.entries
-        ChoiceRow("Music loudness", settings.levelling.label, settings.levelling.note + ". Only ever quieter, never boosted.") {
+        ChoiceRow("Music loudness", settings.levelling.label, null) {
             update { it.copy(levelling = levelling[(it.levelling.ordinal + 1) % levelling.size]) }
         }
     }
     item {
         // Coarse steps here; the player's menu fine-tunes while you listen.
         val steps = listOf(-300, -200, -100, -50, 0, 50, 100, 200, 300)
-        ChoiceRow("Audio sync", dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs), "Change it if lips and voices don't line up, usually because a soundbar or receiver adds lag. Fine-tune in the player's More menu.") {
+        ChoiceRow("Audio sync", dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs), null) {
             update { it.copy(audioDelayMs = steps.firstOrNull { s -> s > it.audioDelayMs } ?: steps.first()) }
         }
     }
     item {
         ToggleRow(
-            "Line up drifting sound", settings.autoResync,
-            "When sound and picture slowly drift apart while playing (common with DTS or Dolby passed through to a receiver), line them up again at once, as stopping and playing again does.",
+            "Line up drifting sound", settings.autoResync, null,
         ) { v -> update { it.copy(autoResync = v) } }
     }
     // Formats chosen to be decoded here because they kept drifting: each can go back to the receiver.
     settings.decodeHere.sorted().forEach { codec ->
         item {
             ChoiceRow(
-                "${dev.nitrate.core.playback.codecLabel(codec)} decoded here", "Pass through again",
-                "Chosen because it kept drifting from the picture when passed through. OK sends it to the receiver untouched again.",
+                "${dev.nitrate.core.playback.codecLabel(codec)} decoded here", "Pass through again", null,
             ) { update { it.copy(decodeHere = it.decodeHere - codec) } }
         }
     }
     section("Picture")
     item {
         val m = settings.frameRateMatch
-        ChoiceRow("Match frame rate", m.label, m.detail + ". Keep it on for smoother motion in films.") {
+        ChoiceRow("Match frame rate", m.label, null) {
             val all = dev.nitrate.core.playback.FrameRateMatch.entries
             update { it.copy(frameRateMatch = all[(m.ordinal + 1) % all.size]) }
         }
     }
     if (settings.frameRateMatch == dev.nitrate.core.playback.FrameRateMatch.ALWAYS) item {
         val h = settings.refreshHold
-        ChoiceRow("Stay at the film's rate", h.label, h.detail) {
+        ChoiceRow("Stay at the film's rate", h.label, null) {
             val all = dev.nitrate.core.playback.RefreshHold.entries
             update { it.copy(refreshHold = all[(h.ordinal + 1) % all.size]) }
         }
@@ -184,25 +178,24 @@ private fun LazyListScope.mainPage(
             selected = false,
             onClick = { open = true },
             headlineContent = { Text("How refresh rate works") },
-            supportingContent = { Text("Why films can stutter on a TV, and what each choice does") },
             trailingContent = { Text("ⓘ", color = MaterialTheme.colorScheme.primary) },
         )
         if (open) RefreshRateInfo { open = false }
     }
     item {
-        ChoiceRow("Quality at home", formatBitrate(settings.maxBitrate), "On the server's own network. No limit plays every file as it is; set a cap only if you'd rather the server convert big files down.") {
+        ChoiceRow("Quality at home", formatBitrate(settings.maxBitrate), null) {
             val list = PlaybackSettings.BITRATES
             update { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
         }
     }
     item {
-        ChoiceRow("Quality away from home", formatBitrate(settings.awayMaxBitrate), "In a hotel or anywhere off the server's network (a VPN counts as away). Auto times a quick test download from the server and asks for 70% of it, so the server converts big files down to fit.") {
+        ChoiceRow("Quality away from home", formatBitrate(settings.awayMaxBitrate), "A VPN counts as away") {
             val list = PlaybackSettings.AWAY_BITRATES
             update { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
         }
     }
     item {
-        ToggleRow("Lower the quality automatically", settings.autoLowerQuality, "When it keeps buffering (twice in a minute), lower the quality by itself. Off: it's offered with one press.") { v ->
+        ToggleRow("Lower the quality automatically", settings.autoLowerQuality, null) { v ->
             update { it.copy(autoLowerQuality = v) }
         }
     }
@@ -211,7 +204,7 @@ private fun LazyListScope.mainPage(
             selected = false,
             onClick = onAdvanced,
             headlineContent = { Text("Advanced") },
-            supportingContent = { Text("Tunneling, Dolby Vision profile 7, 3D, resolution limit, direct play, and the formats this TV plays") },
+            supportingContent = { Text("Tunneling · Dolby Vision 7 · 3D · formats") },
             trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
         )
     }
@@ -229,7 +222,7 @@ private fun LazyListScope.advancedPage(
     item {
         ToggleRow(
             "Tunneled playback", settings.tunneling,
-            "Video and sound go to the TV's hardware together. Turn it on only if video stutters or sound drifts out of sync, and keep it only if that helps; some TVs stutter with it. Takes effect the next time something plays.",
+            "From the next play",
             Modifier.focusRequester(first),
         ) { v -> update { it.copy(tunneling = v) } }
     }
@@ -237,26 +230,26 @@ private fun LazyListScope.advancedPage(
         val how = CapabilityRules.profile7(capabilities, settings)
         ToggleRow(
             "Dolby Vision profile 7 as 8.1", settings.convertProfile7,
-            "UHD Blu-ray Dolby Vision (profile 7) is converted to profile 8.1 while it plays, so this TV shows it as Dolby Vision rather than HDR10. Turn off only if those films look wrong. Now plays ${how.label}.",
+            "Now: ${how.label}",
         ) { v -> update { it.copy(convertProfile7 = v) } }
     }
     item {
         val t = settings.threeD
-        ChoiceRow("3D films", t.label, t.detail + ". Takes effect the next time something plays.") {
+        ChoiceRow("3D films", t.label, "From the next play") {
             val all = dev.nitrate.core.playback.ThreeDMode.entries
             update { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
         }
     }
     item {
-        ChoiceRow("Maximum resolution", settings.maxResolution.label, "Larger video is converted down by the server. Only for a TV that struggles with 4K") {
+        ChoiceRow("Maximum resolution", settings.maxResolution.label, null) {
             update { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
         }
     }
     section("Troubleshooting")
-    item { ToggleRow("Allow direct play", settings.allowDirectPlay, "Files play as they are when the TV supports them. Turning this off makes the server convert everything") { v -> update { it.copy(allowDirectPlay = v) } } }
-    item { ToggleRow("Allow direct stream", settings.allowDirectStream, "Repackaged without re-encoding when only the container is unsupported. Turning this off converts those too") { v -> update { it.copy(allowDirectStream = v) } } }
+    item { ToggleRow("Allow direct play", settings.allowDirectPlay, null) { v -> update { it.copy(allowDirectPlay = v) } } }
+    item { ToggleRow("Allow direct stream", settings.allowDirectStream, null) { v -> update { it.copy(allowDirectStream = v) } } }
 
-        section("Formats: video", "Select to cycle Automatic → This device → Server converts. Automatic follows what this device reports and what the device check measured; This device plays the format here even beyond that; Server converts always has the server convert it here. Long-press to clear limits.")
+        section("Formats: video", "Automatic → This device → Server converts · hold OK: clear limits")
         items(CapabilityRules.videoCodecs(capabilities, settings), key = { it.id }) { cap ->
             val c = capabilities.video[cap.id]
             val reported = c?.let {
@@ -272,7 +265,7 @@ private fun LazyListScope.advancedPage(
             CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id))
         }
 
-        section("HDR formats", "Formats that are off are tone-mapped by the server.")
+        section("HDR formats", "Off: tone-mapped by the server")
         items(CapabilityRules.hdrFormats(capabilities, settings), key = { it.id }) { cap ->
             CapabilityRow(cap, if (cap.claimed) "display supports it" else null, emptyList(), settings, update)
         }
@@ -289,7 +282,7 @@ private fun LazyListScope.advancedPage(
                 "$e: " + if (e in capabilities.passthroughExtras) "passed through" else "no"
             }
             ListItem(selected = false, onClick = {}, headlineContent = { Text("Lossless and object audio") },
-                supportingContent = { Text("$extras. When not, DTS-HD goes out as its DTS core and Atmos in E-AC-3 as plain E-AC-3.") })
+                supportingContent = { Text(extras) })
         }
 
 }
@@ -364,7 +357,6 @@ fun UpdatesScreen(updater: dev.nitrate.android.update.AppUpdater, container: dev
         item {
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Updates", style = MaterialTheme.typography.headlineMedium)
-                Text("New versions from Nitrate's releases. Android asks before installing.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item { UpdateRows(updater, Modifier.focusRequester(first)) }
@@ -384,7 +376,6 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
     var confirming by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 24.dp)) {
         Text("Nitrate Companion on your server", style = MaterialTheme.typography.titleLarge)
-        Text("Its new versions start only once the server restarts.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         ChoiceRow("Check for updates now", busy ?: "Version ${status.running}", note ?: status.summary) {
             if (busy != null) return@ChoiceRow
             busy = "Checking…"
@@ -393,13 +384,13 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
         if (status.restartNeeded) ChoiceRow(
             "Restart the server now",
             if (status.playing > 0) "Something is playing" else "Starts version ${status.waiting}",
-            if (status.playing > 0) "Restarting would stop it for everyone: restart when it ends." else "Everyone using the server is back in a minute or two.",
+            if (status.playing > 0) "It would stop for everyone" else "Back in a minute or two",
         ) { if (status.canRestart) confirming = true else scope.launch { container.refreshCompanionUpdates() } }
     }
     if (confirming) dev.nitrate.tv.ui.lists.TvDialog({ confirming = false }, width = 520) {
         val focus = remember { FocusRequester() }
         Text("Restart the server now?", style = MaterialTheme.typography.headlineSmall)
-        Text("Nitrate Companion ${status.waiting} starts once it's back. Anyone using the server is reconnected in a minute or two.")
+        Text("Everyone using the server is cut off for a minute or two.")
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.tv.material3.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text("Not now") }
             androidx.tv.material3.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: "Restarting the server…" } }) { Text("Restart") }
@@ -425,7 +416,7 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
             },
             modifier,
         ) { updater.check() }
-        ToggleRow("Check automatically", auto, "Look for a new version when Nitrate opens", onToggle = updater::setAutoCheck)
+        ToggleRow("Check automatically", auto, "When Nitrate opens", onToggle = updater::setAutoCheck)
     }
 }
 
@@ -504,13 +495,13 @@ private fun ChoiceRow(label: String, value: String, subtitle: String?, modifier:
 }
 
 @Composable
-private fun ToggleRow(label: String, checked: Boolean, subtitle: String, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit) {
+private fun ToggleRow(label: String, checked: Boolean, subtitle: String?, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit) {
     ListItem(
         selected = false,
         onClick = { onToggle(!checked) },
         modifier = modifier,
         headlineContent = { Text(label) },
-        supportingContent = { Text(subtitle) },
+        supportingContent = subtitle?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
 }

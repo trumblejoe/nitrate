@@ -172,7 +172,7 @@ private fun ProfileStep(container: AppContainer, data: SetupData, primary: Focus
     val current = container.server.currentAccountKey
     val me = data.accounts.firstOrNull { it.key == current }
     var switching by remember { mutableStateOf(false) }
-    Intro("This TV is signed in as ${me?.userName ?: "you"}. Others in the house can have their own profile here.")
+    Intro("Signed in as ${me?.userName ?: "you"}")
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Continue as ${me?.userName ?: "me"}") }
         if (data.accounts.size > 1) OutlinedButton(onClick = { switching = true }) { Text("Someone else is watching") }
@@ -185,7 +185,6 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<RestorePreview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    Intro("Your other devices' playback and plugin settings are saved on your server. Copy one here (you'll see what changes first), or start fresh.")
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     data.backups.forEachIndexed { i, b ->
         ListItem(
@@ -206,7 +205,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
 private fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     val o = output ?: return run { Intro("No sound output to set up."); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Next") } }
-    Intro("What's connected to ${o.label}? Stereo films and episodes can play on all your speakers. Change it any time in Settings → Picture & sound.")
+    Intro("What's connected to ${o.label}?")
     SpeakerLayout.entries.chunked(3).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { l ->
@@ -227,7 +226,6 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
     val prefs = rememberStoredPrefs(container)
     var chosen by remember { mutableStateOf(data.suggestions.map { it.key }.toSet()) }
     val c = catalog
-    Intro("Libraries that belong together can share one menu stop that opens onto them, so the menu stays short. Things you use less wait in More.")
     data.suggestions.forEachIndexed { i, s ->
         val on = s.key in chosen
         ListItem(
@@ -265,11 +263,11 @@ private fun tidied(prefs: DisplayPrefs, catalog: MenuCatalog, chosen: List<Group
 
 @Composable
 private fun DoneStep(primary: FocusRequester, onFinish: () -> Unit) {
-    Intro("You can change any of this later:")
+    Intro("Change it later")
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",
-        "The menu" to "Settings → Display → Menu stops (or the pencil in the menu)",
+        "The menu" to "Settings → Display → Menu stops",
         "This setup" to "Settings → Set up this device again",
     ).forEach { (what, where) ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

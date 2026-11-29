@@ -81,7 +81,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
             }
             else -> {
                 Text(
-                    if (current == null) "Tick who can write in it with you. Only they can open it." else "Only you and the people ticked can open it.",
+                    "Only those ticked can open it",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

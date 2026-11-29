@@ -264,7 +264,6 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
             }
             if (book.canGuide && direction != ReadingDirection.VERTICAL) {
                 FilterChip(guided, { guided = !guided }, label = { Text("Panel by panel") })
-                Text("One panel at a time, filling the screen; tap the edges to move on.", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

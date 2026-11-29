@@ -42,8 +42,7 @@ fun PluginsScreen(registry: PluginRegistry, ui: List<TvPluginUi>, context: Plugi
         item {
             Column(Modifier.padding(bottom = 12.dp)) {
                 Text("Plugins", style = MaterialTheme.typography.headlineMedium)
-                Text("Optional features. They're built into Nitrate and stay on this TV.", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE)
             }
         }
         items(registry.all, key = { it.id }) { plugin ->

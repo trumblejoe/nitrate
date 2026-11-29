@@ -89,7 +89,7 @@ fun ProfilesScreen(
     Column(Modifier.fillMaxSize().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(if (editing) "Manage profiles" else "Who's watching?", style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(12.dp))
-        Text(message ?: if (editing) "Choose a profile to lock it with a PIN or remove it." else " ", color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(message ?: " ", color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(36.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 12.dp)) {
             items(list, key = { it.key }) { account ->
@@ -291,7 +291,7 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
         Text("Switch to…", style = MaterialTheme.typography.headlineSmall)
         when {
             others == null -> Text("Loading…")
-            others.isEmpty() -> Text("No other profiles on this TV. Add one from Switch user.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            others.isEmpty() -> Text("No other profiles on this TV", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> others.forEachIndexed { i, account ->
                 ListItem(
                     selected = false,

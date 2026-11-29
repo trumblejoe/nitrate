@@ -85,10 +85,6 @@ fun LibraryHealthScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library health", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Finds what's missing or off in a library, with a fix where Jellyfin has one. \"Always converted\" is about this phone.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(libraryId == null, { libraryId = null }, label = { Text("All") })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
@@ -134,7 +130,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         NitrateDialog(
             onDismissRequest = { merging = null },
             title = { Text("Merge ${f.related.size + 1} copies?") },
-            text = { Text("“${f.item.name}” becomes one title with ${f.related.size + 1} versions to choose from. Watched state and favourites of the copies are kept by Jellyfin.") },
+            text = { Text("“${f.item.name}” becomes one title with ${f.related.size + 1} versions.") },
             confirmButton = {
                 TextButton(onClick = {
                     merging = null

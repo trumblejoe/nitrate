@@ -102,12 +102,12 @@ class TvScreenshotTest {
             }
         }
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
         Thread.sleep(300)
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
         compose.waitForIdle()
         act()
-        compose.mainClock.advanceTimeBy(settleMs)
+        settle(settleMs)
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
         // Everything that can be focused or pressed says what it is.
@@ -154,7 +154,7 @@ class TvScreenshotTest {
     /** Pinned pages are tabs beside Home; Up from the rows reaches them, and choosing one keeps focus on its tab. */
     @Test fun homeTabs() = shoot("tv-home-tabs", act = {
         press("up", "right", "ok")
-        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        settle(1_000)
         check(focusedHasText("Kids")) { "focus should stay on the tab chosen" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = true))
@@ -348,7 +348,7 @@ class TvScreenshotTest {
     @Test fun prerollAnimals() = shoot("tv-preroll-animals") { dev.nitrate.tv.ui.preroll.SceneView(dev.nitrate.core.preroll.PrerollScene.WILD_ANIMALS, at = 8.5f) }
     @Test fun prerollSettings() = shoot("tv-preroll-settings") { c -> dev.nitrate.tv.ui.preroll.PrerollSettingsScreen(c) }
     /** The first-run setup, one step at a time (big text, Skip and Back on each, "Step n of N"). */
-    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep, check: () -> Unit = {}) = shoot(name, act = { compose.mainClock.advanceTimeBy(500); compose.waitForIdle(); check() }) { c ->
+    private fun setupShot(name: String, step: dev.nitrate.core.setup.SetupStep, check: () -> Unit = {}) = shoot(name, act = { settle(500); check() }) { c ->
         val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
         val catalog = dev.nitrate.tv.ui.home.menuCatalog(
             libraries + listOf(
@@ -460,21 +460,21 @@ class TvScreenshotTest {
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("Customize this page")) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Customize this page"))), useUnmergedTree = true)
             .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         // The panel asks for its first choice over a few frames: step through them.
-        repeat(10) { compose.mainClock.advanceTimeBy(200); compose.waitForIdle() }
+        repeat(10) { settle(200) }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Customize")).fetchSemanticsNodes().isNotEmpty()) { "the Customize panel should be open" }
     }
 
     /** Steps the clock (and real time, for the settings store) until [done], 5 s at most. */
     private fun waitFor(done: () -> Boolean) {
-        repeat(50) { if (done()) return; Thread.sleep(50); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() }
+        repeat(50) { if (done()) return; Thread.sleep(50); settle(200) }
     }
 
     /** From the first row back up to the tabs: the row stays whole in its place under them. */
     @Test fun libraryRowUpToTabs() = libraryShot("tv-library-row-up-to-tabs", rowsLibrary) {
         press("down")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         press("up")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
     }
 
     /** Genres shown as its titles in a view (Artwork, 5 across) instead of rows; Customize → View says so. */
@@ -509,13 +509,13 @@ class TvScreenshotTest {
         ))
     }, act = {
         press("down")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         press("up")
-        compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+        settle(300)
         check(focusedHasText("Collections")) { "Up from the first row should reach the Collections tab; focused: ${focusedNodes()}" }
         check(!shows("View:")) { "no View button on the bar" }
         press("down")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
     }) { c -> MoviesWithMenu(c) }
 
     /** A library's main page (Recommended) is always its rows: no View button, and no View in its Customize. */
@@ -544,12 +544,12 @@ class TvScreenshotTest {
             c.displaySettings.saveView("user-1", genres, dev.nitrate.core.pages.TabView(rows = false))
         }, act = {
             // Down from the tabs into the titles, along to the first, Up to the Genres tab above it.
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             press("down")
             if (compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Genres")).fetchSemanticsNodes().isNotEmpty()) press("down")
             repeat(4) { if (!focusedHasText("Nitrate")) press("left") }
             press("up")
-            compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+            settle(300)
             check(focusedHasText("Genres")) { "Up from the first title should reach the Genres tab; focused: ${focusedNodes()}" }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on the current view; focused: ${focusedNodes()}" }
@@ -571,20 +571,20 @@ class TvScreenshotTest {
     /** Choosing All keeps focus on the tabs (it used to fall through to the menu). */
     @Test fun libraryTabSwitch() = libraryShot("tv-library-tab-switch", rowsLibrary) {
         press("right", "ok")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("All")) { "focus should stay on the All tab" }
     }
 
     /** The All view: the A–Z bar down the right (away from the menu rail on the left). */
     @Test fun libraryLettersRight() = libraryShot("tv-library-letters-right", rowsLibrary) {
         press("right", "ok")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
     }
 
     /** Left from the first title in the All view stays on it (focus never lost; the overlay opens with Menu or Up past the top). */
     @Test fun libraryLeftToMenu() = libraryShot("tv-library-left-to-menu", rowsLibrary) {
         press("right", "ok")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         // Down from the tabs bar (Sort, Filters and View at its end) goes straight into the grid.
         press("down")
         val afterDown = focusedNodes()
@@ -600,16 +600,16 @@ class TvScreenshotTest {
      * you are, so the A–Z is one press away; Back again leaves (the library controls).
      */
     @Test fun allTabMovesAroundEasily() = libraryShot("tv-library-all-moving", rowsLibrary) {
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         repeat(4) { if (!focusedHasText("All")) press("right") }
         check(focusedHasText("All")) { "should reach the All tab" }
         press("ok")
-        compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
+        settle(1500)
         press("down", "down", "down", "down")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(!focusedHasText("Arclight")) { "should be deep in the grid" }
         press("back")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single()
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         check(focused.boundsInRoot.left > root.width * 0.9f) { "Back deep in the grid should go to the jump bar on the right; focused: ${focusedNodes()} ${focused.boundsInRoot}" }
@@ -625,27 +625,27 @@ class TvScreenshotTest {
     private fun browseLayoutShot(name: String, layout: dev.nitrate.core.pages.GridLayout) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridLayout = layout))
     }, act = {
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         repeat(4) { if (!focusedHasText("All")) press("right") }
         check(focusedHasText("All")) { "should reach the All tab" }
         press("ok")
-        compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
+        settle(1500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("16 items")).fetchSemanticsNodes().isNotEmpty()) { "the count should sit in the bar" }
         press("down")
         val afterDown = focusedNodes() + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.boundsInRoot.toString() }
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
         check(focusedHasText("Arclight")) { "Down from the tabs should reach the grid; after Down: $afterDown; now: ${focusedNodes()}" }
         press("up")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
         press("up")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(focusedHasText("All")) { "Up from the bar should reach the chosen tab" }
         press("down")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
         press("down", "right", "right", "right")
-        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        settle(1_000)
         val card = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
         check(card.bottom <= 1080f && card.top >= 0f) { "the focused title should be scrolled into sight, at $card" }
     }) { c ->
@@ -664,9 +664,9 @@ class TvScreenshotTest {
     /** Fast-forward on a row: its next artwork style there and then, named for a moment. */
     @Test fun rowStyleFastForward() = libraryShot("tv-row-style-ff", rowsLibrary) {
         press("down", "ff")
-        compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+        settle(300)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("◀◀ ▶▶", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the new style should be named" }
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         // Focus stays in the row, on a card: never handed to the menu.
         val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes()
         check(focused.isNotEmpty()) { "something should keep focus" }
@@ -676,12 +676,12 @@ class TvScreenshotTest {
         // Focus waits on a holder while the cards are swapped: give it time on a slow machine.
         var waited = 0
         do {
-            compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+            settle(100)
             waited += 100
         } while (waited < 4000 && compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         // Part of the swap runs on real time: under a busy machine, keep stepping until it settles.
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.mainClock.advanceTimeBy(100)
+            settle(100)
             compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         check(!focusedHasText("Home") && !focusedHasText("Settings") && !focusedHasText("Search")) { "focus went to the menu after more steps" }
@@ -722,7 +722,7 @@ class TvScreenshotTest {
         ))
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.BOUNCE))
     }, act = {
-        compose.mainClock.advanceTimeBy(2_000); compose.waitForIdle()
+        settle(2_000)
         press("down", "down", "down")
         val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
         check(focused.isNotEmpty() && kotlin.math.abs(focused.first().boundsInRoot.width - 80f) < 2f) { "Down past the set buttons should catch a poster in the box, got ${focused.map { it.boundsInRoot }}" }
@@ -741,7 +741,7 @@ class TvScreenshotTest {
         repeat(downs) { press("down") }
         repeat(rights) { press("right") }
         then.forEach { press(it) }
-        compose.mainClock.advanceTimeBy(1_600); compose.waitForIdle()
+        settle(1_600)
         val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
         // The view starts just under the tabs bar (Sort and Filters sit at its end).
         check(focused.isNotEmpty() && focused.first().boundsInRoot.top > 110f) { "focus should be in the ${view.label} view, got ${focused.map { it.boundsInRoot }}" }
@@ -776,7 +776,7 @@ class TvScreenshotTest {
         repeat(2) { press("down") }
         press("right")
         press("ff")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("View: Artwork", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "⏩ should say the new view" }
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
@@ -827,7 +827,7 @@ class TvScreenshotTest {
             press("down"); press("down")
             check(focusedHasText("heist")) { "▼ from the box goes to the most used tag; focused: ${focusedNodes()}" }
             press("ok")
-            compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+            settle(300)
             check(toggled == "heist") { "OK chooses it" }
         }) {
             dev.nitrate.tv.ui.library.TagPanel(tags, chosen = emptyList(), counts = { counts }, onToggle = { toggled = it }, onClear = {}, onDismiss = {})
@@ -842,7 +842,7 @@ class TvScreenshotTest {
     }, act = {
         repeat(2) { press("down") }
         press("back")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("2010s")).fetchSemanticsNodes().isNotEmpty()) { "the jump bar should be decades" }
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
@@ -906,14 +906,14 @@ class TvScreenshotTest {
             check(focusedHasText("Sort")) { "closing the panel should leave focus on Sort; focused: ${focusedNodes()}" }
             // Into the grid: its cards are artwork now (wide).
             press("down")
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             val card = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
             check(card.width > card.height) { "the grid should show artwork (wide cards), focused card at $card" }
             press("up")
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
             press("down")
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
         }) { c -> MoviesWithMenu(c) }
     }
 
@@ -1015,7 +1015,7 @@ class TvScreenshotTest {
         val tops = mutableListOf<Float>()
         repeat(3) {
             press("down")
-            compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
+            settle(1000)
             val card = at()
             check(card.bottom <= 1080f) { "The row in use should be whole on screen, its card at $card" }
             tops += card.top
@@ -1035,10 +1035,10 @@ class TvScreenshotTest {
         repeat(dev.nitrate.core.rows.RowStyle.choices.size + 1) { step ->
             press("ff")
             compose.waitUntil(timeoutMillis = 15_000) {
-                compose.mainClock.advanceTimeBy(100)
+                settle(100)
                 compose.onAllNodes(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
             }
-            compose.mainClock.advanceTimeBy(1500); compose.waitForIdle()
+            settle(1500)
             val node = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first()
             val at = node.boundsInRoot
             looks += "$step:$at"
@@ -1056,7 +1056,7 @@ class TvScreenshotTest {
     }, act = {
         // Down to the show (it has a description; the Normal size shows it, see tv-stacked-rows-clear).
         press("down", "down", "down")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "the show should be in the summary" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Three seasons inside a cinema", substring = true)).fetchSemanticsNodes().isEmpty()) { "Compact should leave the description out" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
@@ -1068,7 +1068,7 @@ class TvScreenshotTest {
         val trail = mutableListOf<String>()
         fun step(key: String) {
             press(key)
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             val node = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()
             val at = node?.boundsInRoot
             val label = node?.config?.firstOrNull { it.key == androidx.compose.ui.semantics.SemanticsProperties.ContentDescription }?.value?.toString()
@@ -1093,13 +1093,13 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvUpDownAlong = true))
     }, act = {
         fun label(n: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(n, substring = true)).fetchSemanticsNodes().isNotEmpty()
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(label("1 / 2")) { "should start on the first row's first title" }
-        press("down"); compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        press("down"); settle(500)
         check(label("2 / 2")) { "▼ should step to the row's second title" }
-        press("down"); compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        press("down"); settle(500)
         check(label("NEXT UP  ·  1 / 1")) { "▼ past the row's last title should go to the next row" }
-        press("up"); compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        press("up"); settle(500)
         check(label("2 / 2")) { "▲ past the first title should go back to the row above, at its last title" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
@@ -1113,9 +1113,9 @@ class TvScreenshotTest {
         ).forEach {
             val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
             roots[roots.fetchSemanticsNodes().size - 1].performKeyPress(androidx.compose.ui.input.key.KeyEvent(it))
-            compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+            settle(100)
         }
-        compose.mainClock.advanceTimeBy(1200); compose.waitForIdle()
+        settle(1200)
     }
 
     private fun hasWords(words: String, exact: Boolean = false) =
@@ -1124,7 +1124,7 @@ class TvScreenshotTest {
     /** Rows one at a time say which row this is, and holding ▲ goes straight back to the first. */
     @Test fun rowMarkerAndHoldUp() = shoot("tv-row-marker", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
         press("down", "down", "down")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(hasWords("Row 4 of")) { "the marker should say the fourth row" }
         holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
         check(hasWords("Row 1 of")) { "holding ▲ should go to the first row" }
@@ -1134,7 +1134,7 @@ class TvScreenshotTest {
     /** Full art: the marker too, and holding ▲ to the first row. */
     @Test fun fullArtMarkerAndHoldUp() = shoot("tv-full-art-marker", act = {
         press("down", "down")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(hasWords("Row 3 of")) { "the marker should say the third row" }
         holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
         check(hasWords("Row 1 of")) { "holding ▲ should go to the first row" }
@@ -1143,7 +1143,7 @@ class TvScreenshotTest {
     /** The focus styles other than Grow keep the card its size. */
     private fun focusStyle(name: String, style: dev.nitrate.core.pages.FocusStyle) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvFocusStyle = style))
-    }, act = { press("right"); compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }) { c ->
+    }, act = { press("right"); settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
     @Test fun focusStyleOutline() = focusStyle("tv-focus-outline", dev.nitrate.core.pages.FocusStyle.OUTLINE)
@@ -1154,7 +1154,7 @@ class TvScreenshotTest {
     @Test fun pageClock() = shoot("tv-page-clock", setup = { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvClock = true))
     }, act = {
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         val times = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("a time") { n ->
             n.config.firstOrNull { it.key.name == "Text" }?.value.toString().contains(Regex("\\d{1,2}:\\d{2}"))
         }).fetchSemanticsNodes()
@@ -1167,19 +1167,19 @@ class TvScreenshotTest {
     /** Square, tightly spaced cards. */
     @Test fun squareTightCards() = shoot("tv-cards-square-tight", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvCardCorners = dev.nitrate.core.pages.CardCorners.SQUARE, tvCardSpacing = dev.nitrate.core.pages.CardSpacing.TIGHT))
-    }, act = { press("down", "down", "right"); compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }) { c ->
+    }, act = { press("down", "down", "right"); settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
     /** Channel/Page keys step through Home's tabs from the rows, without going up to the tabs. */
     @Test fun channelKeysChangeTabs() = shoot("tv-channel-keys-tabs", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
         fun key(code: Int) {
             listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a ->
                 roots[roots.fetchSemanticsNodes().size - 1].performKeyPress(androidx.compose.ui.input.key.KeyEvent(android.view.KeyEvent(0, 0, a, code, 0)))
             }
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
         }
         key(android.view.KeyEvent.KEYCODE_CHANNEL_UP)
         check(focusedHasText("Kids")) { "Channel up should open the next tab (Kids)" }
@@ -1197,7 +1197,7 @@ class TvScreenshotTest {
     @Test fun continueAndNextUpCombined() = shoot("tv-continue-and-next", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED, combineContinueNextUp = true))
     }, act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(hasWords(dev.nitrate.core.rows.ContinueAndNext.TITLE)) { "the combined row should show" }
         check(!hasWords("Next Up", exact = true)) { "Next Up shouldn't show on its own" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
@@ -1214,13 +1214,13 @@ class TvScreenshotTest {
         val first = at()
         // Along the row: with load more it runs past the four it started with.
         repeat(6) { press("right") }
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(label("/ 2") || label("/ 3")) { "the row should have grown past its first four titles" }
         // To the very end (all 20 loaded) and once more: back round to the first card.
-        repeat(13) { press("right"); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() }
+        repeat(13) { press("right"); settle(200) }
         check(label("20 / 20")) { "the row should end at 20 titles (4, then 16 more)" }
         press("right")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(label("1 / 20")) { "past the last card should wrap to the first" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
@@ -1230,21 +1230,21 @@ class TvScreenshotTest {
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true, titlesOnFocus = true))
         c.displaySettings.save("user-1", rows[2], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, logoCards = true))
-    }, act = { press("right"); compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }) { c ->
+    }, act = { press("right"); settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
     /** Progress as a small circle in the card's corner. */
     @Test fun progressCircle() = shoot("tv-progress-circle", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.withProgress(dev.nitrate.core.pages.ProgressStyle.CIRCLE))
-    }, act = { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }) { c ->
+    }, act = { settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
     /** The caption box: the words on a dark box, no shade along the screen's edge. */
     @Test fun captionBox() = shoot("tv-caption-box", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvCaptionBox = true))
-    }, act = { compose.mainClock.advanceTimeBy(800); compose.waitForIdle() }) { c ->
+    }, act = { settle(800) }) { c ->
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
@@ -1273,7 +1273,7 @@ class TvScreenshotTest {
     @Test fun homeWithTabsOpensOnRows() = shoot("tv-home-tabs-opens-on-rows", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
     }, act = {
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something should have focus" }
         check(!focusedHasText("Home") && !focusedHasText("Kids")) { "Home opened with focus on the tabs" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot.top > 400f) { "focus should be on the row along the bottom" }
@@ -1288,26 +1288,26 @@ class TvScreenshotTest {
         val rows = c.server.homeRows()
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, showTitles = true, captionSize = dev.nitrate.core.pages.CaptionSize.COMPACT))
     }, act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("projectionist discovers", substring = true)).fetchSemanticsNodes().isEmpty()) { "the row's compact caption shouldn't show a description" }
         press("down")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
     /** Customize → This page → How it's laid out, over Home: a change is this page's own, every other page keeps its layout. */
     @Test fun customizeLayoutPerPage() {
         lateinit var container: AppContainer
         shoot("tv-customize-layout", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
             // This page, down past what's on it and how it looks, to how it's laid out.
-            repeat(8) { if (!focusedHasText("Arrangement")) { press("down"); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() } }
+            repeat(8) { if (!focusedHasText("Arrangement")) { press("down"); settle(200) } }
             check(focusedHasText("Arrangement")) { "the page's layout choices should be in This page" }
             press("ok")
             // The save lands a beat later on a slow machine: wait for it rather than a fixed time.
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
                 if (stored.pageLooks["home"]?.arrangement == dev.nitrate.core.pages.PageArrangement.STACKED) return@repeat
-                compose.mainClock.advanceTimeBy(200); compose.waitForIdle(); Thread.sleep(50)
+                settle(200); Thread.sleep(50)
                 stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             }
             check(stored.pageLooks["home"]?.arrangement == dev.nitrate.core.pages.PageArrangement.STACKED) { "Home should have stacked rows of its own: ${stored.pageLooks}" }
@@ -1325,15 +1325,15 @@ class TvScreenshotTest {
     @Test fun customizeLibraryList() {
         lateinit var container: AppContainer
         shoot("tv-customize-library-list", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
-            repeat(16) { if (!focusedHasText("Library list")) { press("down"); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() } }
+            settle(800)
+            repeat(16) { if (!focusedHasText("Library list")) { press("down"); settle(200) } }
             check(focusedHasText("Library list")) { "a library's layout choices should include Library list" }
             check(focusedHasText("Fixed grid")) { "Library list should say the grid in use" }
             press("ok")
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
                 if (stored.pageLooks["library/lib-movies"]?.gridLayout == dev.nitrate.core.pages.GridLayout.SCROLLING) return@repeat
-                compose.mainClock.advanceTimeBy(200); compose.waitForIdle(); Thread.sleep(50)
+                settle(200); Thread.sleep(50)
                 stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             }
             check(stored.pageLooks["library/lib-movies"]?.gridLayout == dev.nitrate.core.pages.GridLayout.SCROLLING) { "the library should have the scrolling grid of its own: ${stored.pageLooks}" }
@@ -1350,18 +1350,18 @@ class TvScreenshotTest {
     @Test fun customizeThemeSticks() {
         lateinit var container: AppContainer
         shoot("tv-customize-theme", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
-            repeat(6) { if (!focusedHasText("Theme")) { press("down"); compose.mainClock.advanceTimeBy(200); compose.waitForIdle() } }
+            settle(800)
+            repeat(6) { if (!focusedHasText("Theme")) { press("down"); settle(200) } }
             check(focusedHasText("Theme")) { "Theme should be in This page" }
             press("ok")
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
             press("down")
-            compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+            settle(300)
             press("ok")
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
                 if (stored.pageThemes["home"] != null) return@repeat
-                compose.mainClock.advanceTimeBy(200); compose.waitForIdle(); Thread.sleep(50)
+                settle(200); Thread.sleep(50)
                 stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             }
             check(stored.pageThemes["home"] != null) { "the picked theme should be saved: ${stored.pageThemes}" }
@@ -1375,11 +1375,11 @@ class TvScreenshotTest {
 
     /** Customize → This page → Tabs opens Home's tabs (it crashed: a lazy list inside a scrolling dialog). */
     @Test fun customizePageTabs() = shoot("tv-customize-tabs", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("Tabs")) { "This page should open on Tabs when there's no row list" }
         press("ok")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Its rows: order, hide", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Home's tabs should open" }
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Always")).fetchSemanticsNodes().isNotEmpty()) { "Home's tabs should open" }
     }) { c ->
         WithMenu(c) {
             HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
@@ -1389,7 +1389,7 @@ class TvScreenshotTest {
 
     /** Customize on a row: the row's look, where it sits, its name and hiding it, with the page beside. */
     @Test fun customizeRow() = shoot("tv-customize-row", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("Style")) { "the row section should open on Style" }
     }) { c ->
         val vm = androidx.lifecycle.viewmodel.compose.viewModel(key = "test-home") {
@@ -1411,7 +1411,7 @@ class TvScreenshotTest {
             .assertExists()
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and (androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("Customize this page")) or androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Customize this page"))), useUnmergedTree = true)
             .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
+        settle(1000)
         compose.onAllNodesWithText("This page", substring = true).onFirst().assertExists()
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
@@ -1430,18 +1430,18 @@ class TvScreenshotTest {
         ).forEach {
             val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
             roots[roots.fetchSemanticsNodes().size - 1].performKeyPress(androidx.compose.ui.input.key.KeyEvent(it))
-            compose.mainClock.advanceTimeBy(100); compose.waitForIdle()
+            settle(100)
         }
-        compose.mainClock.advanceTimeBy(1000); compose.waitForIdle()
+        settle(1000)
         check(focusedHasText("Style")) { "the panel should open on Style" }
         // Through the styles to Posters (a different card for every title), then close.
-        repeat(dev.nitrate.core.rows.RowStyle.choices.size - 1) { press("ok"); compose.mainClock.advanceTimeBy(600); compose.waitForIdle() }
+        repeat(dev.nitrate.core.rows.RowStyle.choices.size - 1) { press("ok"); settle(600) }
         press("back")
         compose.waitUntil(timeoutMillis = 15_000) {
-            compose.mainClock.advanceTimeBy(100)
+            settle(100)
             compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.mainClock.advanceTimeBy(2000); compose.waitForIdle()
+        settle(2000)
         // The menu is hidden until called, so the row's first card can sit near the edge: check the menu isn't open.
         check(!menuOpen()) { "Closing the panel should leave focus in the row, not the menu; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus stays on the page" }
@@ -1455,10 +1455,10 @@ class TvScreenshotTest {
             press("down", "down", "right")
             val left = at()
             compose.runOnIdle { onDetails = true }
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             compose.runOnIdle { onDetails = false }
             runCatching { compose.waitUntil(timeoutMillis = 10_000) {
-                compose.mainClock.advanceTimeBy(100)
+                settle(100)
                 compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()?.boundsInRoot == left
             } }
             check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()?.boundsInRoot == left) {
@@ -1488,11 +1488,11 @@ class TvScreenshotTest {
         fun focusedOn(n: Int) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and
             androidx.compose.ui.test.hasContentDescription("Ep $n")).fetchSemanticsNodes().isNotEmpty()
         fun settle(on: Int) {
-            runCatching { compose.waitUntil(timeoutMillis = 10_000) { compose.mainClock.advanceTimeBy(100); focusedOn(on) } }
+            runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100); focusedOn(on) } }
         }
         shoot("tv-focus-kept-when-card-goes", act = {
             compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             check(focusedOn(1)) { "should start on episode 1; focused: ${focusedNodes()}" }
             // Episode 1 finished: the card now first in the row takes focus.
             compose.runOnIdle { rows = listOf(row("library/x/continue_watching", "Continue Watching", 3), row("library/x/next_up", "Next Up", 2)) }
@@ -1512,15 +1512,15 @@ class TvScreenshotTest {
         var onDetails by androidx.compose.runtime.mutableStateOf(false)
         shoot("tv-library-back-from-details", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
             fun at() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
             press("down", "right")
             val left = at()
             check(!focusedHasText("Recommended")) { "should be on a title" }
             compose.runOnIdle { onDetails = true }
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             compose.runOnIdle { onDetails = false }
             runCatching { compose.waitUntil(timeoutMillis = 10_000) {
-                compose.mainClock.advanceTimeBy(100)
+                settle(100)
                 compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()?.boundsInRoot == left
             } }
             check(at() == left) { "should come back to $left, got ${at()}" }
@@ -1535,11 +1535,11 @@ class TvScreenshotTest {
     /** In a library on a tab other than the first, Back goes to the first tab (not out of the library). */
     @Test fun libraryBackToFirstTab() = libraryShot("tv-library-back-to-first-tab", rowsLibrary) {
         press("right", "ok")
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("All")) { "should be on the All tab" }
         // The remote's Back reaches the app as the activity's back press.
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("Recommended")) { "Back should go to the first tab" }
     }
 
@@ -1601,7 +1601,7 @@ class TvScreenshotTest {
         press("up")
         org.junit.Assert.assertTrue("Up returns to the field: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() }, focusedHasText("Search titles"))
         compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
-        compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
+        settle(400)
         org.junit.Assert.assertTrue("OK starts typing", compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty())
         press("down")
         org.junit.Assert.assertTrue("Down while typing moves on", focusedHasText("Below"))
@@ -1744,7 +1744,7 @@ class TvScreenshotTest {
         // Test the current server's local address: the result shows under it.
         press("down", "right")
         compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionCenter) }
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         compose.onNodeWithText("Connected to Home in 18 ms", substring = true).assertExists()
         press("up", "left", "up")
     }) { c -> dev.nitrate.tv.ui.settings.ServersScreen(c, onSwitch = {}, onAdd = {}) }
@@ -1779,10 +1779,10 @@ class TvScreenshotTest {
      */
     @Test fun playerPopUpKeepsFocusAsControlsReturn() = shoot("tv-player-skip-keeps-focus", act = {
         press("menu")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Skip intro")) { "Skip intro takes focus with the controls hidden; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        settle(1_000)
         check(!shows("Skip intro")) { "one OK skips the intro; focused: ${focusedNodes()}" }
     }) { c ->
         val withIntro = object : dev.nitrate.core.MediaServer by c.server {
@@ -1805,7 +1805,7 @@ class TvScreenshotTest {
         check(skip.left > more.right) { "after the last button" }
         check(kotlin.math.abs(root.right - skip.right - 48f * compose.density.density) < 4f) { "48 dp from the right edge" }
         press("menu")
-        compose.mainClock.advanceTimeBy(1_000); compose.waitForIdle()
+        settle(1_000)
         val hidden = bounds(androidx.compose.ui.test.hasText("Skip intro"))
         check(kotlin.math.abs(root.bottom - hidden.bottom - 48f * compose.density.density) < 4f) { "48 dp up with the controls hidden: ${root.bottom - hidden.bottom}" }
     }) { c ->
@@ -1853,7 +1853,7 @@ class TvScreenshotTest {
     @Test fun playerChatStrip() = groupChatPlayer("tv-player-chat-strip") {
         reachChatButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasDescription("Emoji")) { "the strip opens on the emoji button; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Audio")).fetchSemanticsNodes().isEmpty()) { "the controls make way for it" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The chat so far")).fetchSemanticsNodes().isEmpty()) { "the chat so far waits to be asked for" }
@@ -1866,7 +1866,7 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "focus must stay in the strip" }
         check(!focusedHasText("Audio") && !focusedHasText("Subtitles")) { "focus must not fall out to the controls; focused: ${focusedNodes()}" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Type a message")).fetchSemanticsNodes().isEmpty()) { "Back closes the strip" }
         check(focusedHasText("Chat")) { "focus returns to the Chat button; focused: ${focusedNodes()}" }
     }
@@ -1878,23 +1878,23 @@ class TvScreenshotTest {
     @Test fun playerChatSoFar() = groupChatPlayer("tv-player-chat-so-far") {
         reachChatButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         repeat(16) { if (!focusedHasDescription("Show the chat so far")) press("right") }
         check(focusedHasDescription("Show the chat so far")) { "▶ along the lines reaches the chat line and the page button; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The chat so far")).fetchSemanticsNodes().isNotEmpty()) { "it shows above the strip" }
         check(focusedHasDescription("Hide the chat so far")) { "the button now hides it; focused: ${focusedNodes()}" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The chat so far")).fetchSemanticsNodes().isEmpty()) { "Back hides it first" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Type a message")).fetchSemanticsNodes().isNotEmpty()) { "the strip stays" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Chat")) { "then closes, focus back on the Chat button; focused: ${focusedNodes()}" }
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The chat so far")).fetchSemanticsNodes().isEmpty()) { "opening again keeps it as left" }
         choose("Turn off")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off, the strip says so" }
@@ -1922,7 +1922,7 @@ class TvScreenshotTest {
     private fun pressInDialog(name: String) {
         val k = when (name) { "ok" -> androidx.compose.ui.input.key.Key.DirectionCenter; "back" -> androidx.compose.ui.input.key.Key.Back; "up" -> androidx.compose.ui.input.key.Key.DirectionUp; else -> androidx.compose.ui.input.key.Key.DirectionDown }
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().performKeyInput { pressKey(k) }
-        compose.mainClock.advanceTimeBy(400)
+        settle(400)
         compose.waitForIdle()
     }
 
@@ -1936,12 +1936,12 @@ class TvScreenshotTest {
 
     private fun chooseExact(text: String) {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(text, substring = false)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
     }
 
     private fun choose(text: String) {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(text, substring = true)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
     }
 
     /** The group button in the controls: the group's name, a button like the others; the chat has its own button beside it. */
@@ -1955,8 +1955,8 @@ class TvScreenshotTest {
     @Test fun playerGroupPanel() = withPlayer("tv-player-group-panel", chats = true) {
         reachGroupButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the top line says what the play is for" }
         check(focusedHasText("Start a Group Watch Session")) { "focus on the first thing to do; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Change", substring = true)).fetchSemanticsNodes().isEmpty()) { "locked: nothing to change it here" }
@@ -1972,17 +1972,17 @@ class TvScreenshotTest {
     @Test fun playerChatThreadLine() = withPlayer("tv-player-chat-thread", chats = true) {
         reachChatButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat · Will")).fetchSemanticsNodes().isNotEmpty()) { "the line says whose conversation" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("New chat", substring = true)).fetchSemanticsNodes().isEmpty()) { "no Chats list any more" }
         repeat(6) { if (!focusedHasText("Turn off")) press("up", "right") }
         check(focusedHasText("Turn off")) { "Turn off is reachable; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Chat is off", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "turned off for this playback" }
         check(focusedHasText("Turn on")) { "focus on Turn on; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasDescription("Emoji")) { "back on, focus on the emoji button; focused: ${focusedNodes()}" }
     }
 
@@ -1994,13 +1994,13 @@ class TvScreenshotTest {
     @Test fun playerGroupQuickReplies() = withPlayer("tv-player-group-quick-replies", chats = true) {
         reachChatButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedExact("👻")) { "the list opens on the title's own emoji (haunted); focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isNotEmpty()) { "under its heading" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "sending closes the list" }
         check(focusedHasDescription("Emoji")) { "focus back on the emoji button; focused: ${focusedNodes()}" }
         press("right")
@@ -2008,9 +2008,9 @@ class TvScreenshotTest {
         press("right")
         check(focusedHasText("The Projectionist!")) { "◀▶ along the lines; focused: ${focusedNodes()}" }
         press("left", "ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Show the chat so far")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Iris!")).fetchSemanticsNodes().size >= 2) { "one press sent it: it's in the chat so far" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("👻")).fetchSemanticsNodes().isNotEmpty()) { "and the reaction" }
     }
@@ -2019,13 +2019,13 @@ class TvScreenshotTest {
     @Test fun playerChatEmojiList() = withPlayer("tv-player-chat-emoji-list", chats = true) {
         reachChatButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         press("down", "right")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Faces")).fetchSemanticsNodes().isNotEmpty()) { "the rest by kind" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("For this")).fetchSemanticsNodes().isEmpty()) { "Back closes the list" }
         check(focusedHasDescription("Emoji")) { "focus back on the emoji button; focused: ${focusedNodes()}" }
     }
@@ -2034,14 +2034,14 @@ class TvScreenshotTest {
     @Test fun playerGroupRoom() = withPlayer("tv-player-group-room") {
         reachGroupButton()
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isEmpty()) { "no Group/Individual choices in the player" }
         choose("We're in the same room")
         check(focusedHasText("Will")) { "the room page opens on the first member; focused: ${focusedNodes()}" }
         press("back")
         check(focusedHasText("We're in the same room")) { "Back returns to the panel, on the line that opened the page; focused: ${focusedNodes()}" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedIs("Will")) { "the next Back closes it, focus back on the button; focused: ${focusedNodes()}" }
     }
 
@@ -2143,10 +2143,10 @@ class TvScreenshotTest {
         repeat(12) { if (!focusedHasText("Speakers")) press("down") }
         check(focusedHasText("Speakers")) { "should reach the Speakers chip" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Speakers page")) { "focus should be inside the page" }
         press("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Speakers")) { "one Back should return to the Speakers chip; focused: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() } + " / page shown: " + compose.onAllNodes(androidx.compose.ui.test.hasText("Speakers page")).fetchSemanticsNodes().size }
     }
 
@@ -2193,6 +2193,22 @@ class TvScreenshotTest {
     @Test fun moreTabsMove() = moreSheet("tv-more-tabs-move", "settings", "right") { check(compose.onAllNodes(androidx.compose.ui.test.hasText("Crossing")).fetchSemanticsNodes().isNotEmpty()) }
 
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+    /**
+     * Moves the test clock on [ms] in steps of 100 ms, giving work on real threads (settings being
+     * saved, the fake server answering) a moment between steps, so a check after it never races that
+     * work. Use it for every wait; a bare `advanceTimeBy` made checks flaky on slower machines.
+     */
+    private fun settle(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            val step = minOf(100L, left)
+            compose.mainClock.advanceTimeBy(step)
+            Thread.sleep(5)
+            compose.waitForIdle()
+            left -= step
+        }
+    }
+
     private fun press(vararg keys: String) {
         keys.forEach { name ->
             val k = when (name) { "ok" -> androidx.compose.ui.input.key.Key.DirectionCenter; "ff" -> androidx.compose.ui.input.key.Key.MediaFastForward; "rw" -> androidx.compose.ui.input.key.Key.MediaRewind; "menu" -> androidx.compose.ui.input.key.Key.Menu; "back" -> androidx.compose.ui.input.key.Key.Back; "up" -> androidx.compose.ui.input.key.Key.DirectionUp; "down" -> androidx.compose.ui.input.key.Key.DirectionDown; "left" -> androidx.compose.ui.input.key.Key.DirectionLeft; else -> androidx.compose.ui.input.key.Key.DirectionRight }
@@ -2216,7 +2232,7 @@ class TvScreenshotTest {
         repeat(50) {
             if (same >= 3 && last != null) return last!!
             Thread.sleep(20) // lets work on other threads (settings, loads) land between steps
-            compose.mainClock.advanceTimeBy(100)
+            settle(100)
             compose.waitForIdle()
             val now = read()
             if (now != null && now == last) same++ else { same = 0; last = now }
@@ -2330,7 +2346,7 @@ class TvScreenshotTest {
         press("left", "down", "down")
         check(focusedHasText("Anime")) { "Down twice from Movies should reach the Anime group" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         val anime = compose.onAllNodes(androidx.compose.ui.test.hasText("Anime", substring = true)).fetchSemanticsNodes().first().boundsInRoot
         val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
         check(focused.isNotEmpty()) { "focus was lost" }
@@ -2403,7 +2419,7 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(homePlaylists = mapOf("p1" to "Rainy day")))
     }, act = {
         press("up", "right", "ok")
-        compose.mainClock.advanceTimeBy(1_500); compose.waitForIdle()
+        settle(1_500)
         check(focusedHasText("Rainy day")) { "focus should stay on the playlist's tab" }
     }) { c ->
         HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {},
@@ -2521,7 +2537,7 @@ class TvScreenshotTest {
             titles = rows.take(2).map { it.title }
             rows.take(2).forEach { c.displaySettings.save("user-1", it, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false)) }
         }, act = {
-            compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+            settle(800)
             fun noBanner(at: String) {
                 // A banner shows the row's name on its own; the screen's caption says "<row>  ·  n / N".
                 titles.forEach { t ->
@@ -2547,7 +2563,7 @@ class TvScreenshotTest {
                 position = 72_000,
             )
         }, act = {
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             check(focusedHasText("Pause")) { "Play/Pause should take focus" }
             // Right to Next and OK; Right again stays among the controls (to Repeat), never into the list.
             press("right", "ok")
@@ -2564,7 +2580,7 @@ class TvScreenshotTest {
         val player = dev.nitrate.testing.FakeListening(dev.nitrate.core.music.ListenState(listOf(book), 0, playing = true, durationMs = 9_000_000, speed = 1.25f), position = 2_400_000)
         val marks = dev.nitrate.testing.FakeBookmarks(mapOf("ab1" to listOf(dev.nitrate.core.music.Bookmark("m1", 4_300_000, "The projectionist's confession"))))
         shoot("tv-now-playing-book", act = {
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             press("right", "right", "ok")
             check("skip by 30000" in player.asked) { player.asked.toString() }
             compose.onNodeWithText("Bookmark").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
@@ -2590,8 +2606,8 @@ class TvScreenshotTest {
         fun links(vararg l: Pair<String, String>) = l.map { (label, detail) -> dev.nitrate.tv.ui.settings.SettingsLink(label, detail) {} }
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOf(
-                dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & sound" to "Sound, speakers, audio sync, frame rate; Advanced for formats and fixes", "Subtitles" to "Size, colour, background and styled subtitles", "Display" to "Home and menu, colours, screensaver, what's shown about titles", "While watching" to "Scenes in the credits, recaps, spoilers, audio description, theme music")),
-                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Other users and servers, profile PINs", "Sign out" to "http://jellyfin.local:8096")),
+                dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
+                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Users · PINs", "Sign out" to "http://jellyfin.local:8096")),
                 dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Nitrate 0.0.0-dev.18")),
             ),
         )
@@ -2639,7 +2655,8 @@ class TvScreenshotTest {
         press("down")
         check(focusedHasText("DTS decoded here")) { "the DTS choice can be undone; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        // The choice is saved to the device's settings and read back: give it a few frames.
+        repeat(20) { if (shows("DTS decoded here")) { Thread.sleep(25); settle(100) } }
         check(!shows("DTS decoded here")) { "OK sends DTS to the receiver again" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities) }
 
@@ -2649,7 +2666,7 @@ class TvScreenshotTest {
         check(focusedHasText("Auto")) { "Auto by default; focused: ${focusedNodes()}" }
         press("ok")
         // The choice is saved to the device's settings and read back: give it a few frames.
-        repeat(20) { if (!focusedHasText("No limit")) { Thread.sleep(25); compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
+        repeat(20) { if (!focusedHasText("No limit")) { Thread.sleep(25); settle(100) } }
         check(focusedHasText("No limit")) { "OK moves to the next choice; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Lower the quality automatically")) { "focused: ${focusedNodes()}" }
@@ -2675,11 +2692,11 @@ class TvScreenshotTest {
 
     /** Up Next sliding into the corner takes focus on Play now (asked until it lands), with something else on screen that could have it; ▶ reaches Hide. */
     @Test fun upNextTakesFocusAsItSlidesIn() = shoot("tv-up-next-focus", act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("Play now")) { "Play now has focus as it slides in; focused: ${focusedNodes()}" }
         press("right")
         check(focusedHasText("Hide")) { "▶ reaches Hide; focused: ${focusedNodes()}" }
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("Hide")) { "and it isn't pulled back to Play now; focused: ${focusedNodes()}" }
     }) { c ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
@@ -2729,7 +2746,7 @@ class TvScreenshotTest {
         repeat(12) { if (!focusedHasText("The Night Reel")) press("down") }
         check(focusedHasText("The Night Reel")) { "the picks are reachable; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(focusedHasText("One more episode")) { "OK on a show opens its choices; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.settings.TripScreen(c, "lake") {} }
 
@@ -2848,9 +2865,9 @@ class TvScreenshotTest {
 
     /** ▼ walks down "Your year" part by part, so the page scrolls to its end. */
     @Test fun statsScrolls() = shoot("tv-stats-scrolled", act = {
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         repeat(6) { press("down") }
-        compose.mainClock.advanceTimeBy(800); compose.waitForIdle()
+        settle(800)
         check(focusedHasText("server's record") || focusedHasText("watch diary")) { "▼ should reach the note at the bottom" }
         compose.onNode(androidx.compose.ui.test.hasText("server's record", substring = true)).assertIsDisplayed()
     }) { c -> dev.nitrate.tv.ui.settings.StatsScreen(c.server) }
@@ -2884,7 +2901,7 @@ class TvScreenshotTest {
 
     /** "Will started a Group Watch Session": the join prompt off the player, Join focused (late: Join at …, Start from the beginning). */
     @Test fun sessionJoinPrompt() = shoot("tv-session-join", act = {
-        compose.mainClock.advanceTimeBy(400); compose.waitForIdle()
+        settle(400)
         check(focusedHasText("Join at 2:00")) { "Join is focused; focused: ${focusedNodes()}" }
     }) { c ->
         val s = (c.server as FakeServer).sampleSession(positionMs = 120_000)
@@ -2895,7 +2912,7 @@ class TvScreenshotTest {
 
     /** In the player too: someone starts a Group Watch Session and the question takes focus over the video (Join first), not just a note. */
     @Test fun sessionJoinPromptInPlayer() = shoot("tv-session-join-in-player", setup = { c -> c.refreshCompanionForTests() }, act = {
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Join")) { "Join is focused over the player; focused: ${focusedNodes()}" }
     }) { c ->
         androidx.compose.runtime.LaunchedEffect(Unit) { c.groupSessions.offer((c.server as FakeServer).sampleSession()) }
@@ -2934,8 +2951,8 @@ class TvScreenshotTest {
         fake.watchSessionState = fake.sampleSession(positionMs = 120_000)
         c.groupSessions.choose(fake.watchSessionState!!, dev.nitrate.core.partners.SessionChoice.FromStart)
     }, act = {
-        compose.mainClock.advanceTimeBy(dev.nitrate.core.partners.SessionSync.REPORT_MS + 1_000); compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(dev.nitrate.core.partners.SessionSync.REPORT_MS + 1_000)
+        settle(500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("behind Will", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the drift notice shows: " + compose.onAllNodes(androidx.compose.ui.test.hasText("", substring = true)).fetchSemanticsNodes().joinToString { it.config.toString() }.take(3000) }
         check(!focusedHasText("behind Will")) { "the notice never takes focus; focused: ${focusedNodes()}" }
         repeat(10) { if (!focusedHasText("Catch up")) press("right") }
@@ -2981,7 +2998,7 @@ class TvScreenshotTest {
             check(focusedHasText("Moonlit Road")) { "a song is reachable; focused: ${focusedNodes()}" }
             check(shows("Songs · Night Owls · Late Shift")) { "songs grouped by artist and album" }
             press("ok")
-            compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+            settle(500)
             check(played?.id == "song-1") { "OK plays the song" }
         }) { c ->
             fun item(id: String, name: String, kind: dev.nitrate.core.model.ItemKind) = dev.nitrate.core.model.MediaItem(id, name, kind)
@@ -3049,17 +3066,17 @@ class TvScreenshotTest {
 
     /** The playback test before running: the clips, then Dolby Vision profile 7 with each kind both ways (MEL and FEL). */
     @Test fun playbackTest() = shoot("tv-playback-test", act = {
-        runCatching { compose.waitUntil(timeoutMillis = 5_000) { compose.mainClock.advanceTimeBy(100); focusedHasText("Start test") } }
+        runCatching { compose.waitUntil(timeoutMillis = 5_000) { settle(100); focusedHasText("Start test") } }
         check(focusedHasText("Start test")) { "Start test is focused; focused: ${focusedNodes()}" }
         compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("profile7")
-        compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+        settle(300)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Dolby Vision 7 FEL 4K (base layer)")).fetchSemanticsNodes().isNotEmpty() ||
             compose.onAllNodes(androidx.compose.ui.test.hasText("Dolby Vision 7 MEL 4K (converted)")).fetchSemanticsNodes().isNotEmpty()) { "the profile 7 clips are listed" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackTestScreen(c.playbackSettings, c.capabilities, c.server) }
 
     /** After a profile 7 clip that showed frames: is there really a picture? (Frames can be black.) Yes takes focus. */
     @Test fun playbackTestPictureQuestion() = shoot("tv-playback-test-picture", act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { compose.mainClock.advanceTimeBy(100); focusedHasText("Yes, a picture") } }
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Yes, a picture") } }
         check(focusedHasText("Yes, a picture")) { "Yes is focused; focused: ${focusedNodes()}" }
     }) { _ ->
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(48.dp).width(420.dp)) {
@@ -3069,7 +3086,7 @@ class TvScreenshotTest {
 
     /** Someone's ask to watch together, over whatever is on: "Start it" focused (this TV hosts it), Not now. */
     @Test fun watchAskQuestion() = shoot("tv-watch-ask", act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { compose.mainClock.advanceTimeBy(100); focusedHasText("Start it") } }
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Start it") } }
         check(focusedHasText("Start it")) { "Start it is focused; focused: ${focusedNodes()}" }
     }) { _ ->
         dev.nitrate.tv.ui.partners.AskDialog("a1", "Will would like to watch together", "S1:E2 of The Night Reel · now. You'd host it: your device starts it and they join.", null, "Start it", onYes = {}, onNo = {})
@@ -3077,7 +3094,7 @@ class TvScreenshotTest {
 
     /** "Ask Will to watch together": when, Now focused. */
     @Test fun watchAskWhen() = shoot("tv-watch-ask-when", act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { compose.mainClock.advanceTimeBy(100); focusedHasText("Now") } }
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Now") } }
         check(focusedHasText("Now")) { "Now is focused; focused: ${focusedNodes()}" }
     }) { _ ->
         val episode = dev.nitrate.core.model.MediaItem("s1e2", "Episode 2", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 2)
@@ -3124,17 +3141,17 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 1 of 5 · What to watch")).fetchSemanticsNodes().isNotEmpty()) { "the first step" }
         fun click(text: String) {
             compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(text, substring = true)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
         }
         click("The Night Reel")
         click("Nitrate · 2023")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel and Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "both picked" }
         click("Next")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 2 of 5 · Who with")).fetchSemanticsNodes().isNotEmpty()) { "on to Who" }
         check(focusedHasText("Will")) { "focus on the first person; focused: ${focusedNodes()}" }
         pressInDialog("back")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 1 of 5 · What to watch")).fetchSemanticsNodes().isNotEmpty()) { "Back steps back one page" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel and Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "the picks are kept" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
@@ -3178,7 +3195,7 @@ class TvScreenshotTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invite"))
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        runCatching { compose.waitUntil(timeoutMillis = 10_000) { compose.mainClock.advanceTimeBy(100); focusedHasText("Done") } }
+        runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100); focusedHasText("Done") } }
         check(focusedHasText("Done")) { "Done should have focus after sending; focused: ${focusedNodes()}" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
@@ -3225,14 +3242,14 @@ class TvScreenshotTest {
         // The guard reads the groups and the title's parts first.
         repeat(40) {
             if (compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isEmpty()) {
-                Thread.sleep(50); compose.mainClock.advanceTimeBy(200); compose.waitForIdle()
+                Thread.sleep(50); settle(200)
             }
         }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("doesn't allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
         // Focus is asked for over the dialog's first frames.
-        repeat(20) { if (!focusedHasText("OK")) { compose.mainClock.advanceTimeBy(100); compose.waitForIdle() } }
+        repeat(20) { if (!focusedHasText("OK")) { settle(100) } }
         check(focusedHasText("OK")) { "focus on OK; focused: ${focusedNodes()}" }
     }) { c ->
         val gate = dev.nitrate.tv.plugins.core.rememberPlaybackGate(c.plugins) { _, _, _ -> }
@@ -3447,10 +3464,10 @@ class TvScreenshotTest {
             (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads")
             c.refreshCompanionForTests()
         }, act = {
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             choose("Chat: On")
             chooseExact("Chat")
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             check(textMatches(Regex("\\d{4}/\\d{2}/\\d{2}"))) { "the older thread to replay, by its day" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Favourite")).fetchSemanticsNodes().isNotEmpty()) { "with its heart" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("New thread")).fetchSemanticsNodes().isNotEmpty()) { "the creator can start a new one" }
@@ -3478,10 +3495,10 @@ class TvScreenshotTest {
             fake.companionFeatures += listOf("notes", "threads", "solothreads")
             c.refreshCompanionForTests()
         }, act = {
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             choose("Chat: On")
             chooseExact("Chat")
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isNotEmpty()) { "the user's own, under the check" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Now · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the current one" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Shared with Will", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "an older one, shared" }
@@ -3489,14 +3506,14 @@ class TvScreenshotTest {
             // Further down the list: Will's, shared with the user.
             compose.onNode(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog()))
                 .performScrollToNode(androidx.compose.ui.test.hasText("Will · ", substring = true))
-            compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+            settle(300)
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Will · ", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "Will's, shared with the user, under Shared" }
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Chat choices"))[1].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             check(focusedHasText("Share…")) { "the choices open on Share…; focused: ${focusedNodes()}" }
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop sharing")).fetchSemanticsNodes().isNotEmpty()) { "shared: Stop sharing" }
             press("ok")
-            compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+            settle(600)
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Tommy")).fetchSemanticsNodes().isNotEmpty()) { "people the user can see" }
             compose.onAllNodes(androidx.compose.ui.test.isDialog()).let { it[it.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-details-individual-chat-share.png")
             chooseExact("Tommy")
@@ -3543,13 +3560,13 @@ class TvScreenshotTest {
     /** Manage → Refresh for an admin with the Companion's credits report: the Credits check in a few words (Copy is on the phone). */
     @Test fun manageCreditsCheck() = shoot("tv-manage-credits-check", act = {
         compose.onAllNodesWithText("Refresh").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(300)
+        settle(300)
         compose.waitForIdle()
         compose.onAllNodesWithText("Credits check").onFirst().performScrollTo()
         compose.onAllNodesWithText("Credits check").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.waitForIdle()
-        compose.onAllNodesWithText("Copy report", substring = true).onFirst().performScrollTo()
+        compose.onAllNodesWithText("Credits start at 1:50:00.", substring = true).onFirst().performScrollTo()
         compose.onAllNodesWithText("Credits start at 1:50:00.", substring = true).onFirst().assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1", creditsCheck = true) }
 
@@ -3582,7 +3599,7 @@ class TvScreenshotTest {
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Save changes"))
         compose.onAllNodesWithText("Save changes").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.waitForIdle()
         compose.onAllNodesWithText("Couldn't save: You can't edit this title").onFirst().assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1", asEditor = true) }
@@ -3590,7 +3607,7 @@ class TvScreenshotTest {
     /** Users with the Companion's metadata editors: Sam's "Metadata editor" switch and the libraries it covers. */
     @Test fun serverAdminEditors() = shoot("tv-server-admin-editors", setup = { c -> c.refreshCompanionForTests() }, act = {
         compose.onAllNodesWithText("Sam").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.waitForIdle()
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction())[1].performScrollToNode(androidx.compose.ui.test.hasText("In these libraries"))
         compose.onAllNodesWithText("Metadata editor").onFirst().assertExists()
@@ -3601,7 +3618,7 @@ class TvScreenshotTest {
         shoot("tv-metadata-edits") { c -> dev.nitrate.tv.ui.admin.ServerAdminScreen(c.server, metadataEditors = true, startTab = 5) }
         compose.onAllNodesWithText("Undo").assertCountEquals(2)
         compose.onAllNodesWithText("Nitrate · Details").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.waitForIdle()
         compose.onAllNodesWithText("Undo this change?").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-metadata-undo.png")
@@ -3612,7 +3629,7 @@ class TvScreenshotTest {
     }) { c -> DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
 
     @Test fun backupPrompt() = shoot("tv-backup-prompt") { c ->
-        dev.nitrate.tv.ui.settings.RestoreChooser("Set this TV up like…", "Your other devices' settings are saved on your server. Choose one to copy its playback and plugin settings here; you'll see what changes first.",
+        dev.nitrate.tv.ui.settings.RestoreChooser("Set this TV up like…", null,
             dev.nitrate.testing.SampleBackups.list, c.backups, "Not now", {}, {})
     }
 
@@ -3626,7 +3643,7 @@ class TvScreenshotTest {
 
     @Test fun dialImportDifferences() = shoot("tv-dial-import") {
         dev.nitrate.tv.ui.settings.DifferencesPanel(
-            "The radial menu from Living room. Nothing else in this profile changes.",
+            "From Living room",
             listOf(
                 dev.nitrate.core.backup.Difference("Radial menu", "Ring 1, up", "Home", "Search"),
                 dev.nitrate.core.backup.Difference("Radial menu", "Ring 1, right", "Search", "Movies"),
@@ -3801,14 +3818,14 @@ class TvScreenshotTest {
         check(focusedHasText("Anime")) { "Right twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
         check(shows("Collections")) { "Collections (kept in More) shows in the More section" }
         press("ok")
-        compose.mainClock.advanceTimeBy(600); compose.waitForIdle()
+        settle(600)
         check(focusedHasText("Movies") && !focusedHasText("Anime")) { "focus goes to the group's first stop: ${focusedNodes()}" }
         check(shows("Back returns to the menu") && shows("TV Shows") && !shows("Kids")) { "the group's own grid, under its name" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-group-open.png")
         press("right")
         check(focusedHasText("TV Shows")) { "Right moves within the group's grid" }
         press("back")
-        compose.mainClock.advanceTimeBy(300); compose.waitForIdle()
+        settle(300)
         check(focusedHasText("Anime") && shows("Kids Movies")) { "Back folds the group, focus on its tile; focused: ${focusedNodes()}" }
         press("back")
         check(!shows("Kids Movies")) { "Back again closes the pop-up" }
@@ -3892,12 +3909,12 @@ class TvScreenshotTest {
         press("left")
         check(focusedSays("Search")) { "Search sits beside the avatar" }
         press("right", "ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(shows("Switch user") && shows("Settings") && shows("Sign out")) { "the account panel offers Switch user, Settings and Sign out" }
         check(focusedHasText("Switch user")) { "the panel opens on its first choice; focused: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-profile-corner-panel.png")
         press("back")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(!shows("Sign out")) { "Back closes the panel" }
         check(focusedSays("Joe, account")) { "and focus is back on the avatar; focused: ${focusedNodes()}" }
         press("down")
@@ -3919,14 +3936,14 @@ class TvScreenshotTest {
         press("right")
         check(focusedSays("Joe, account")) { "the avatar sits beside Search; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(shows("Sign out") && compose.onAllNodes(androidx.compose.ui.test.hasText("Settings")).fetchSemanticsNodes().isNotEmpty()) { "Settings is in the account panel" }
         press("back")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         check(!shows("Sign out")) { "Back closes the panel" }
         check(focusedSays("Joe, account") && shows("Movies")) { "focus is back on the avatar, the pop-up still open; focused: ${focusedNodes()}" }
         press("ok")
-        compose.mainClock.advanceTimeBy(500); compose.waitForIdle()
+        settle(500)
         repeat(6) { if (!focusedHasText("Sign out")) press("down") }
         check(focusedHasText("Sign out"))
         press("ok")

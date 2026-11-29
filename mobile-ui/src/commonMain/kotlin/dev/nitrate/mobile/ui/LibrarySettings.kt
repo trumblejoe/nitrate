@@ -61,15 +61,12 @@ internal fun LibrariesPane(actions: AppActions, notify: (String) -> Unit) {
     val libraries by produceState<Result<List<LibraryMetadataSettings>>?>(null, reload) { value = runCatching { actions.server.libraryMetadataSettings() } }
     var editing by remember { mutableStateOf<LibraryMetadataSettings?>(null) }
     val e = editing
-    if (e != null) return LibraryEditor(actions, e, onDone = { saved -> editing = null; if (saved) { notify("Saved. New settings apply from the next refresh."); reload++ } }, notify = notify)
+    if (e != null) return LibraryEditor(actions, e, onDone = { saved -> editing = null; if (saved) { notify("Saved · applies at the next refresh"); reload++ } }, notify = notify)
     val list = libraries?.getOrNull()
     when {
         libraries == null -> Loading()
         list == null -> ErrorMessage("Couldn't read the libraries: ${libraries?.exceptionOrNull()?.message}")
         else -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Text("Where each library's details and artwork come from. Rarely changed; the same settings as the dashboard's Manage library.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             items(list, key = { it.libraryId }) { lib ->
                 Column(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { editing = lib }.padding(14.dp),
@@ -121,13 +118,12 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
                     OutlinedButton(onClick = { picking = "language" }) { Text(languages.firstOrNull { it.code == s.language }?.name ?: s.language ?: "Server's language") }
                     OutlinedButton(onClick = { picking = "country" }) { Text(countries.firstOrNull { it.code == s.country }?.name ?: s.country ?: "Server's country") }
                 }
-                Text("Titles, descriptions and the images Nitrate looks for first come in this language; the country decides age ratings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
-            SwitchLine("Save artwork into media folders", "Images (and metadata) are kept beside the films and shows, so they survive a reinstall and other apps see them.", s.saveLocal) { s = s.copy(saveLocal = it) }
+            SwitchLine("Save artwork into media folders", null, s.saveLocal) { s = s.copy(saveLocal = it) }
         }
-        s.nfo?.let { nfo -> item { SwitchLine("Write NFO files", "Details in .nfo files beside the media, for Kodi and other media managers.", nfo) { s = s.copy(nfo = it) } } }
+        s.nfo?.let { nfo -> item { SwitchLine("Write NFO files", "For Kodi and others", nfo) { s = s.copy(nfo = it) } } }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Refresh metadata automatically", style = MaterialTheme.typography.titleSmall)
@@ -176,11 +172,11 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
 }
 
 @Composable
-private fun SwitchLine(title: String, note: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchLine(title: String, note: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Switch(on, onChange, Modifier.labelled(title))
     }

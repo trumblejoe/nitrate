@@ -55,13 +55,12 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             selected = false,
             onClick = { update { it.copy(upmixStereo = !it.upmixStereo) } },
             headlineContent = { Text("Upmix stereo: ${if (settings.upmixStereo) "Automatic" else "Off"}") },
-            supportingContent = { Text("Automatic: stereo films and episodes play on all the speakers you've said an output has (voices in the centre, ambience around you); asked once per output. Off: always stereo. Music stays stereo") },
             trailingContent = { Switch(checked = settings.upmixStereo, onCheckedChange = null) },
         )
         if (output != null) {
             Text("Sound is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             if (output.stereoOnly) {
-                Text("Stereo only: nothing to upmix to here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
+                Text("Stereo only", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
             } else {
                 val layout = Speakers.layout(output, settings.speakerLayouts)
                 Text(layout?.detail ?: "What speakers does it have?", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
@@ -73,7 +72,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
                 selected = false,
                 onClick = { update { it.copy(speakerLayouts = it.speakerLayouts - key) } },
                 headlineContent = { Text("${key.substringAfter(':').ifBlank { key.substringBefore(':') }}: ${layout.label}") },
-                supportingContent = { Text("Another output seen before. OK forgets it (asked again next time)") },
+                supportingContent = { Text("Seen before · OK forgets it") },
             )
         }
     }
@@ -98,7 +97,7 @@ fun SpeakersQuestionDialog(
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onLater) { Text(laterLabel) }
             }
-            Text("What's connected to ${output.label}? Asked once for this output; change it any time in Settings → Picture & sound.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("What's connected to ${output.label}?", color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Two columns, so every answer fits on screen.
             SpeakerLayout.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -129,7 +128,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         onDone()
     }
     Text(
-        "New sound output: ${output.label}. Set up its speakers in More (or Settings → Picture & sound) to hear stereo on all of them.",
+        "New sound output: ${output.label} · its speakers: More",
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)

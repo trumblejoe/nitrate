@@ -112,14 +112,14 @@ internal fun MorePanel(
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val entries = buildList<Triple<String, String?, () -> Unit>> {
                 places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }
-                if (item.isPlayable) add(Triple("How it plays", "Whether it plays as it is here, and why", { open = "plays" }))
-                if (video && ("notes" in features || "moments" in features)) add(Triple("Group notes", "What your groups said along it, up to where you've got", { open = "moments" }))
-                if (video && "chathistory" in features) add(Triple("Earlier chat", "What was said watching it together", { open = "chat" }))
-                if (together) add(Triple("Watch group…", "Mark in the group, start a Group Watch Session, same room, invite, leave", { open = "together" }))
+                if (item.isPlayable) add(Triple("How it plays", null, { open = "plays" }))
+                if (video && ("notes" in features || "moments" in features)) add(Triple("Group notes", null, { open = "moments" }))
+                if (video && "chathistory" in features) add(Triple("Earlier chat", null, { open = "chat" }))
+                if (together) add(Triple("Watch group…", null, { open = "together" }))
                 if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple("Add to a playlist or collection", null, { open = "add" }))
                 studio?.let { add(Triple("More from $it", null, { onDismiss(); onBrowse(it, it, null) })) }
                 year?.let { add(Triple("More from $it", null, { onDismiss(); onBrowse("From $it", null, it) })) }
-                if (onManage != null) add(Triple("Manage", "Details, images, identify", { onDismiss(); onManage(item.id) }))
+                if (onManage != null) add(Triple("Manage", null, { onDismiss(); onManage(item.id) }))
                 // Comic details (the Companion's ComicInfo editing) stays with admins; metadata editors get Manage only.
                 if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(Triple("Comic details", null, { open = "comic" }))
             }

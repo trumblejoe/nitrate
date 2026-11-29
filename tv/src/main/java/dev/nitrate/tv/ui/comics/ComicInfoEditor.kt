@@ -52,7 +52,7 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
                 Button(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
             }
             else -> {
-                Text("Saved into the book's ComicInfo.xml on the server; Jellyfin reads it again afterwards.", style = MaterialTheme.typography.bodySmall)
+                Text("Saved into ComicInfo.xml", style = MaterialTheme.typography.bodySmall)
                 ComicInfoFields.EDITABLE.forEachIndexed { i, f ->
                     TvTextField(values[f.name].orEmpty(), { values[f.name] = it }, f.label, Modifier.fillMaxWidth().let { if (i == 0) it.focusRequester(first) else it })
                 }

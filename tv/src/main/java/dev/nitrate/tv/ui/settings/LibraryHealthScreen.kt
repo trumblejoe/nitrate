@@ -88,10 +88,6 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library health", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Finds what's missing or off in a library, with a fix where Jellyfin has one. \"Always converted\" is about this TV.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text("All libraries") } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
@@ -120,7 +116,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 Column(Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(f.item.name + (f.item.productionYear?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (fixed) "Asked the server; it'll update shortly." else f.detail,
+                        if (fixed) "✓ Asked the server" else f.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )

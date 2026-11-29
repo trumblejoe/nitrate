@@ -73,7 +73,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
                 finding = "Asking the server: ${n + 1} of ${ids.size}…"
                 runCatching { actions.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
-            finding = "Asked for ${ids.size}. Missing pictures appear as the server finds them; Read again later."
+            finding = "Asked for ${ids.size} ✓"
         }
     }
     fun load() {
@@ -95,13 +95,9 @@ fun ImagesOverviewScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library images overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Every film, show, season, episode and collection's pictures: how many of each kind, the space they take, and which are missing, small, the wrong shape or gone.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (!available) {
                     Text(
-                        "This needs the Nitrate Companion plugin on your server (a version with the images overview): only the server can read the pictures' files and sizes.",
+                        "Needs a newer Nitrate Companion on your server",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     return@Column
@@ -188,14 +184,6 @@ fun ImagesOverviewScreen(actions: AppActions) {
                     Text(b.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-        }
-        item {
-            Text(
-                "Small means narrower than the size guide's good size for its kind (posters 1000×1500, backdrops 1920×1080, episode stills 1280×720…); wrong shape, more than 15% away from it. " +
-                    "The server's resized copies (its image cache) and people's photos aren't counted.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(ScreenPadding),
-            )
         }
     }
 }

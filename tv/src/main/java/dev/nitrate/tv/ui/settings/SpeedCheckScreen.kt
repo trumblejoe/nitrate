@@ -85,7 +85,7 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 820.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Server speed check", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "Times what Nitrate asks your server for, from this TV, to show whether slowness is the network, the server or this device. Takes about half a minute.",
+                    "About half a minute",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -148,8 +148,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.watchTiming(
         Column(Modifier.padding(top = 24.dp).widthIn(max = 820.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Why is Watched slow?", style = MaterialTheme.typography.titleLarge)
             Text(
-                if (report?.running == true) "Timing now: press Watched and Unwatched on a few titles, on this TV or any other app, then come back here."
-                else "For three minutes, your server times your own Watched and Unwatched presses, and each plugin Jellyfin runs when a title's watched state changes. Nothing else is changed or sent anywhere.",
+                if (report?.running == true) "Timing: press Watched and Unwatched on a few titles, in any app"
+                else "3 minutes · nothing is changed or sent",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

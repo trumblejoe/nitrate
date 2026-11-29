@@ -334,8 +334,8 @@ fun StillWatchingPrompt(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Up next: ${next.displayTitle}" + (if (next.isEpisode) " · S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}" else ""))
                 if (rewind != null) Text(
-                    "Nothing's been pressed since ${dev.nitrate.core.model.formatClock(rewind.back.positionMs)} into an earlier episode. " +
-                        "If you dozed off, go back there" + if (rewind.unwatch.isNotEmpty()) " and what played since is marked unwatched again." else ".",
+                    "Last pressed ${dev.nitrate.core.model.formatClock(rewind.back.positionMs)} into an earlier episode" +
+                        if (rewind.unwatch.isNotEmpty()) " · going back unmarks what played since" else "",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

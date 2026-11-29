@@ -113,7 +113,6 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
                 leadingContent = { Icon(NitrateIcons.Auto, null, tint = accentColor()) },
                 headlineContent = { Text("Packing for a trip") },
-                supportingContent = { Text("What to have on this ${actions.container.trips.here?.kind ?: "device"} before you go") },
             )
         }
         if (rules.isNotEmpty()) {
@@ -132,7 +131,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         if (records.isEmpty()) {
             item {
                 Text(
-                    "Nothing downloaded yet. Use the download button on a movie or episode to watch it without a connection.",
+                    "Nothing downloaded yet",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(ScreenPadding),
                 )
@@ -158,7 +157,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         NitrateDialog(
             onDismissRequest = { removing = null },
             title = { Text(if (r.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text("${r.item.episodeLabel ?: r.item.name} will be removed from this device. It stays on your server.") },
+            text = { Text("It stays on your server.") },
             confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(r.itemId) }; removing = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } },
         )
@@ -180,9 +179,9 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
                 FilterChip(selected = settings.quality == q, onClick = { scope.launch { downloads.updateSettings { it.copy(quality = q) } } }, label = { Text(q.label) })
             }
         }
-        SwitchRow("Download on Wi-Fi only", "Queued downloads wait for Wi-Fi.", settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
+        SwitchRow("Download on Wi-Fi only", null, settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
         if (hevcCapable) {
-            SwitchRow("Smaller files (HEVC)", "About 40% smaller transcodes. Takes the server longer to make.", settings.hevc) { on ->
+            SwitchRow("Smaller files (HEVC)", "About 40% smaller · slower to make", settings.hevc) { on ->
                 scope.launch { downloads.updateSettings { it.copy(hevc = on) } }
             }
         }
@@ -190,14 +189,14 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().selectable(checked, role = Role.Switch) { onChange(!checked) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         Switch(checked = checked, onCheckedChange = null)
     }
@@ -339,7 +338,7 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
         NitrateDialog(
             onDismissRequest = { confirmRemove = false },
             title = { Text(if (record.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text("Removes it from this device. It stays on your server.") },
+            text = { Text("It stays on your server.") },
             confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(item.id) }; confirmRemove = false }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
         )
@@ -373,7 +372,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Keeps the next unwatched episodes of ${series.name} on this device, and deletes the ones it downloaded once you've watched them.",
+                    "Next episodes kept · watched ones deleted",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -485,7 +484,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                             Column(Modifier.weight(1f)) {
                                 Text("Burn-In Subtitles", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Your server draws these subtitles into the picture, exactly as styled (fonts and effects too). They can't be turned off in this copy.",
+                                    "Drawn into the picture · can't be turned off",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }

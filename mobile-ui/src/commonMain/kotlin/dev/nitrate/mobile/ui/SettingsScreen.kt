@@ -130,13 +130,13 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             return@LazyColumn
         }
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
-            item { Link("Server update waiting: Nitrate Companion ${u.waiting}", u.summary + " Tap to restart the server.") { open(SettingsPage.UPDATES) } }
+            item { Link("Server update waiting: Nitrate Companion ${u.waiting}", u.summary) { open(SettingsPage.UPDATES) } }
         }
-        item { Link("Picture & sound", "Sound, speakers, audio sync; Advanced for formats and fixes") { open(SettingsPage.SOUND) } }
-        item { Link("Subtitles", "Size, colour, background and styled subtitles") { open(SettingsPage.SUBTITLES) } }
-        item { Link("Display", "Look, colours, display profile, what's shown about titles") { open(SettingsPage.DISPLAY) } }
-        item { Link("While watching", "Scenes in the credits, recaps, spoilers, audio description, theme music, \"Still watching?\"") { open(SettingsPage.WATCHING) } }
-        item { Link("Notifications", "New episodes and new seasons") { open(SettingsPage.NOTIFICATIONS) } }
+        item { Link("Picture & sound", "Sound, speakers, audio sync") { open(SettingsPage.SOUND) } }
+        item { Link("Subtitles", null) { open(SettingsPage.SUBTITLES) } }
+        item { Link("Display", "Look, profile, what's shown") { open(SettingsPage.DISPLAY) } }
+        item { Link("While watching", "Credits, recaps, spoilers") { open(SettingsPage.WATCHING) } }
+        item { Link("Notifications", null) { open(SettingsPage.NOTIFICATIONS) } }
 
         group("Account & servers")
         item {
@@ -157,44 +157,44 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
                 },
             )
         }
-        item { Link("Switch account", "Other users and servers, PINs for profiles") { actions.nav.navigate(ProfilesRoute) } }
-        item { Link("Servers", "Local, VPN and remote addresses; add, switch and choose the primary") { actions.nav.navigate(ServerAddressesRoute) } }
+        item { Link("Switch account", null) { actions.nav.navigate(ProfilesRoute) } }
+        item { Link("Servers", null) { actions.nav.navigate(ServerAddressesRoute) } }
         item { ServerSettingsRow(actions) }
         item { QuickConnectRow(actions) }
-        item { Link("Device backup", "This phone's settings on your server; restore another device's") { open(SettingsPage.BACKUP) } }
-        item { Link("Set up this device again", "Copy another device's settings and your speakers, a step at a time") { c.setup.rerun() } }
+        item { Link("Device backup", null) { open(SettingsPage.BACKUP) } }
+        item { Link("Set up this device again", null) { c.setup.rerun() } }
 
         group("Your watching")
-        item { Link("Your year", "Films, episodes and songs, top shows, genres and artists") { actions.nav.navigate(StatsRoute) } }
-        item { Link("Packing for a trip", "Plan what to download on your phone, tablet or laptop before you go") { actions.nav.navigate(TripsRoute) } }
+        item { Link("Your year", null) { actions.nav.navigate(StatsRoute) } }
+        item { Link("Packing for a trip", null) { actions.nav.navigate(TripsRoute) } }
         if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) item {
-            Link("Watch diary", "Every film and episode you finish, with your ratings and notes; export for Letterboxd") { actions.nav.navigate(DiaryRoute) }
+            Link("Watch diary", null) { actions.nav.navigate(DiaryRoute) }
         }
-        item { if (partnersAvailable(actions)) Link("Watch groups", "What you watch with others, invites, and keeping your account private") { actions.nav.navigate(WatchPartnersRoute) } }
-        item { Link("Control a device", "Play, pause, seek and change volume on your TV or another app") { open(SettingsPage.REMOTE) } }
+        item { if (partnersAvailable(actions)) Link("Watch groups", null) { actions.nav.navigate(WatchPartnersRoute) } }
+        item { Link("Control a device", null) { open(SettingsPage.REMOTE) } }
 
         group("Tools")
-        item { Link("Checking how things play", "A guide to these tools: which to use, how, and what to do about washed-out HDR, missing surround or stutter") { actions.nav.navigate(GuideRoute) } }
-        item { Link("Advanced playback settings", "Formats: which this phone plays and which the server converts (Automatic, This device, Server converts), direct play, resolution limit: what the tools' fixes change") { open(SettingsPage.ADVANCED) } }
-        item { Link("Library playback overview", "Every film and episode you can see, and how each plays on this phone: as it is, converted, and why") { actions.nav.navigate(PlaybackOverviewRoute) } }
+        item { Link("Checking how things play", null) { actions.nav.navigate(GuideRoute) } }
+        item { Link("Advanced playback settings", "Formats, direct play, resolution") { open(SettingsPage.ADVANCED) } }
+        item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
-        item { Link("Query analyzer", "Every request Nitrate makes to your server: which page asked, what it cost, what was shared, and hints for making pages lighter") { actions.nav.navigate(QueryAnalyzerRoute) } }
+        item { Link("Query analyzer", "Requests to your server") { actions.nav.navigate(QueryAnalyzerRoute) } }
         item { DeviceReportRow(actions) }
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
-            item { Link("Household devices", "How every device in the house plays the library, its tests and what its users saw at their TVs") { actions.nav.navigate(HouseholdDevicesRoute) } }
-            item { Link("Library health", "Missing artwork and details, duplicates, missing episodes, what this phone always converts") { actions.nav.navigate(LibraryHealthRoute) } }
+            item { Link("Household devices", null) { actions.nav.navigate(HouseholdDevicesRoute) } }
+            item { Link("Library health", "Missing art, duplicates, gaps") { actions.nav.navigate(LibraryHealthRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) item {
-                Link("Library images overview", "Every title's pictures: how many of each kind, the space they take, and which are missing, small or the wrong shape") { actions.nav.navigate(ImagesOverviewRoute) }
+                Link("Library images overview", null) { actions.nav.navigate(ImagesOverviewRoute) }
             }
-            item { Link("Manage server", "Libraries, tasks, activity, devices and users") { actions.nav.navigate(ServerAdminRoute) } }
+            item { Link("Manage server", "Libraries, tasks, users") { actions.nav.navigate(ServerAdminRoute) } }
         }
 
         group("About")
-        item { Link("Updates", "Nitrate ${c.updater.versionName}; check now or when Nitrate opens") { open(SettingsPage.UPDATES) } }
-        item { Link("Plugins", "Built-in extras, on or off for this phone") { open(SettingsPage.PLUGINS) } }
-        item { Link("Open-source licences", "FFmpeg, Media3, Kotlin and the rest Nitrate is built with") { actions.nav.navigate(LicensesRoute) } }
+        item { Link("Updates", "Nitrate ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
+        item { Link("Plugins", null) { open(SettingsPage.PLUGINS) } }
+        item { Link("Open-source licences", null) { actions.nav.navigate(LicensesRoute) } }
     }
 }
 

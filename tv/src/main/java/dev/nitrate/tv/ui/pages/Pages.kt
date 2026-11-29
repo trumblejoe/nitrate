@@ -81,7 +81,6 @@ fun PagesScreen(container: AppContainer, onOpen: (String, Boolean) -> Unit) {
     // Laid out like the menu's other pages (More): same margins, same size of heading.
     Column(Modifier.fillMaxSize().padding(horizontal = PagePadding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Your pages", style = MaterialTheme.typography.headlineMedium)
-        Text("Pages of your own rows. Pinned pages are tabs on Home, beside it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Tiles in a grid like More's (a row of cards kept Left from reaching the menu).
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             androidx.compose.foundation.lazy.grid.GridCells.Adaptive(260.dp),
@@ -190,7 +189,7 @@ fun CustomPageScreen(
         is RowsState.Loaded -> if (s.rows.isEmpty()) {
             Column(Modifier.fillMaxSize()) {
                 header()
-                Text("This page is empty. Choose Edit rows to add rows from filters, collections or playlists.",
+                Text("No rows yet",
                     Modifier.padding(PagePadding), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
@@ -244,7 +243,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Triple("Logos", { p -> p.logos }, { p, v -> p.copy(logos = v) }),
         Triple("Cast & crew", { p -> p.cast }, { p, v -> p.copy(cast = v) }),
         Triple("More like this", { p -> p.similar }, { p, v -> p.copy(similar = v) }),
-        Triple("Group chat (on when watching with a watch group)", { p -> p.chatOn }, { p, v -> p.copy(chatOn = v) }),
+        Triple("Group chat", { p -> p.chatOn }, { p, v -> p.copy(chatOn = v) }),
     )
     @Composable
     fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, flip: () -> Unit) = ListItem(
@@ -270,15 +269,14 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 }
                 item {
-                    Toggle("Easy mode", "Bigger text, only the essential menu stops and player buttons, and a question before signing out", prefs.easyMode, Modifier.focusRequester(first)) {
-                        update { it.copy(easyMode = !it.easyMode) }
+                    Toggle("Easy mode", "Bigger text · fewer buttons", prefs.easyMode, Modifier.focusRequester(first)) {
+                        update { it.withEasyMode(!it.easyMode) }
                     }
                 }
         item {
             // Every page's layout; a page can have its own (Customize → Layout, or Pages below).
             Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
                 Text("Layout for every page", style = MaterialTheme.typography.titleMedium)
-                Text("A page can have its own: hold OK on one of its rows → Customize → Layout, or Pages below", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -292,7 +290,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
                 },
                 headlineContent = { Text("Look") },
-                supportingContent = { Text(preset?.detail ?: "Set by hand below (or pages with their own layouts). OK steps through the named looks: Cinematic, Classic rows, Showcase, Compact, Minimal") },
                 trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -301,7 +298,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvArrangement = it.tvArrangement.next()) } },
                 headlineContent = { Text("Arrangement") },
-                supportingContent = { Text(prefs.tvArrangement.note) },
                 trailingContent = { Text("${prefs.tvArrangement.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -310,7 +306,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.entries[(it.tvCaptionCorner.ordinal + 1) % dev.nitrate.core.pages.CaptionCorner.entries.size]) } },
                 headlineContent = { Text("Caption corner") },
-                supportingContent = { Text("Where the title's name and details sit, on rows one at a time and full-screen pictures") },
                 trailingContent = { Text("${prefs.tvCaptionCorner.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -319,7 +314,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionSize = dev.nitrate.core.pages.CaptionSize.entries[(it.tvCaptionSize.ordinal + 1) % dev.nitrate.core.pages.CaptionSize.entries.size]) } },
                 headlineContent = { Text("Caption size") },
-                supportingContent = { Text(prefs.tvCaptionSize.detail) },
                 trailingContent = { Text("${prefs.tvCaptionSize.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -329,7 +323,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvFocusStyle = dev.nitrate.core.pages.FocusStyle.entries[(it.tvFocusStyle.ordinal + 1) % dev.nitrate.core.pages.FocusStyle.entries.size]) } },
                     headlineContent = { Text("Focus style") },
-                    supportingContent = { Text(prefs.tvFocusStyle.note) },
                     trailingContent = { Text("${prefs.tvFocusStyle.label}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -338,7 +331,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardCorners = dev.nitrate.core.pages.CardCorners.entries[(it.tvCardCorners.ordinal + 1) % dev.nitrate.core.pages.CardCorners.entries.size]) } },
                     headlineContent = { Text("Card corners") },
-                    supportingContent = { Text("Rounded, or square for poster walls with clean edges") },
                     trailingContent = { Text("${prefs.tvCardCorners.label}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -347,7 +339,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardSpacing = dev.nitrate.core.pages.CardSpacing.entries[(it.tvCardSpacing.ordinal + 1) % dev.nitrate.core.pages.CardSpacing.entries.size]) } },
                     headlineContent = { Text("Card spacing") },
-                    supportingContent = { Text("The gap between cards in a row: tight fits more on screen") },
                     trailingContent = { Text("${prefs.tvCardSpacing.label}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -357,7 +348,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvRowMarker = !it.tvRowMarker) } },
                 headlineContent = { Text("Which row this is") },
-                supportingContent = { Text("A slim marker (\"3 / 9\") on rows one at a time and full art. Hold ▲ to go straight to the first row") },
+                supportingContent = { Text("3 / 9") },
                 trailingContent = { Text("${if (prefs.tvRowMarker) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -366,7 +357,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvClock = !it.tvClock) } },
                 headlineContent = { Text("Clock") },
-                supportingContent = { Text("A small clock in the top corner of every page") },
                 trailingContent = { Text("${if (prefs.tvClock) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -375,7 +365,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionBox = !it.tvCaptionBox) } },
                 headlineContent = { Text("Caption box") },
-                supportingContent = { Text("A dark box behind a title's name and details, instead of a shade along the screen's edge") },
                 trailingContent = { Text("${if (prefs.tvCaptionBox) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -385,7 +374,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvUpDownAlong = !it.tvUpDownAlong) } },
                     headlineContent = { Text("Up/Down") },
-                    supportingContent = { Text(if (prefs.tvUpDownAlong) "▲ ▼ step along the row like ◀ ▶, on to the next row past its ends" else "▲ ▼ go straight to the row above or below") },
                     trailingContent = { Text("${if (prefs.tvUpDownAlong) "Along the row, then rows" else "Between rows"}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -396,7 +384,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowPlace = dev.nitrate.core.pages.RowPlace.entries[(it.tvRowPlace.ordinal + 1) % dev.nitrate.core.pages.RowPlace.entries.size]) } },
                     headlineContent = { Text("Row position") },
-                    supportingContent = { Text(if (prefs.tvRowPlace.horizontal) "The row in use runs across the screen" else "The row in use runs down the side as a column: ▲ ▼ along it") },
                     trailingContent = { Text("${prefs.tvRowPlace.label}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -405,7 +392,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowExtent = dev.nitrate.core.pages.RowExtent.entries[(it.tvRowExtent.ordinal + 1) % dev.nitrate.core.pages.RowExtent.entries.size]) } },
                     headlineContent = { Text("Row length") },
-                    supportingContent = { Text("Part way whenever the caption shares the row's line") },
                     trailingContent = { Text("${prefs.tvRowExtent.label}  ›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -418,7 +404,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLibraryArrangement = layouts[(layouts.indexOf(it.tvLibraryArrangement) + 1) % layouts.size]) } },
                 headlineContent = { Text("Library pages") },
-                supportingContent = { Text("How a library's Recommended rows are shown") },
                 trailingContent = { Text("${now?.label ?: "Same as every page"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -427,7 +412,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { pickingTabStyle = true },
                 headlineContent = { Text("Tabs") },
-                supportingContent = { Text("How Home's and each library's tabs look: ${prefs.tvTabStyle.detail.lowercase()}") },
                 trailingContent = { Text("${prefs.tvTabStyle.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -437,7 +421,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLetterBar = places[(it.tvLetterBar.ordinal + 1) % places.size]) } },
                 headlineContent = { Text("A–Z bar") },
-                supportingContent = { Text("Where the letters to jump through a library's All view go (Automatic: the side away from the menu)") },
                 trailingContent = { Text("${prefs.tvLetterBar.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -447,7 +430,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvGridLayout = layouts[(it.tvGridLayout.ordinal + 1) % layouts.size]) } },
                 headlineContent = { Text("Library list") },
-                supportingContent = { Text("A library's All tab and other lists: ${prefs.tvGridLayout.tvDetail.replaceFirstChar { it.lowercase() }}") },
                 trailingContent = { Text("${prefs.tvGridLayout.label}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -466,7 +448,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 },
                 headlineContent = { Text("Menu") },
-                supportingContent = { Text(now.detail) },
                 trailingContent = { Text("${menuKindName(kind)}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -475,7 +456,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvMenu = if (it.tvMenu == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else TvMenuStyle.RIGHT) } },
                 headlineContent = { Text("Rail side") },
-                supportingContent = { Text("Which edge of the screen the rail opens from") },
                 trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) "Right" else "Left"}  ›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -486,7 +466,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = !on) } },
                 headlineContent = { Text("Fade in") },
-                supportingContent = { Text("Keep the bar out of sight until you move onto it or press Menu") },
                 trailingContent = { Switch(checked = on, onCheckedChange = null) },
             )
         }
@@ -495,7 +474,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvMenuBlack = !it.tvMenuBlack) } },
                 headlineContent = { Text("Black menu") },
-                supportingContent = { Text("The menu on solid black, so it stands out over page themes and artwork") },
                 trailingContent = { Switch(checked = prefs.tvMenuBlack, onCheckedChange = null) },
             )
         }
@@ -504,7 +482,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = onPages,
                 headlineContent = { Text("Pages") },
-                supportingContent = { Text("Home's rows, and each library's tabs (Genres, Collections, Unwatched, your own…)") },
+                supportingContent = { Text("Home · libraries") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -513,7 +491,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = onEffects,
                 headlineContent = { Text("Effects") },
-                supportingContent = { Text(if (prefs.effects.on) "Page themes, card effects and the calendar's occasions" else "Off") },
+                supportingContent = { Text(if (prefs.effects.on) "On" else "Off") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -522,7 +500,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = onMenuStops,
                 headlineContent = { Text("Menu stops") },
-                supportingContent = { Text(if (prefs.tvMenu == TvMenuStyle.RADIAL) "What's on the dial and where" else "What's in the menu and in what order") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -549,10 +526,10 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 }
                     }
                 }
-                item { Toggle("True black", "Pure black backgrounds, for OLED screens", prefs.trueBlack) { update { it.copy(trueBlack = !it.trueBlack) } } }
+                item { Toggle("True black", "For OLED", prefs.trueBlack) { update { it.copy(trueBlack = !it.trueBlack) } } }
                 item(key = "ambient") {
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Screensaver: artwork from your library, the time and what's next, when nothing's pressed", style = MaterialTheme.typography.titleMedium)
+                        Text("Screensaver", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             dev.nitrate.core.ambient.Ambient.CHOICES.forEach { m ->
                                 FilterChip(selected = prefs.tvAmbientMinutes == m, onClick = { update { it.copy(tvAmbientMinutes = m) } }) { Text(if (m == 0) "Off" else "$m min") }
@@ -565,7 +542,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = onShown,
                         headlineContent = { Text("What's shown") },
-                        supportingContent = { Text("Ratings, year, genres, descriptions, logos, progress and the rest on cards and pages") },
                         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                     )
                 }
@@ -585,7 +561,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("What's shown", style = MaterialTheme.typography.displaySmall)
-                        Text("About titles on cards, Home and details pages.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
                     }
                 }
@@ -598,7 +573,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = { update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) } },
                         headlineContent = { Text("Progress on cards") },
-                        supportingContent = { Text("How far into something you are: a bar, a small circle in the corner, or none") },
                         trailingContent = { Text("${prefs.progress.label}  ›", color = MaterialTheme.colorScheme.primary) },
                     )
                 }
@@ -639,7 +613,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("While watching", style = MaterialTheme.typography.displaySmall)
-                        Text("What Nitrate does around what you play.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 item { Heading("Your display profile", dev.nitrate.core.settings.SettingScope.PROFILE) }
@@ -647,25 +620,25 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     ListItem(
                         selected = false, onClick = onPrerolls,
                         headlineContent = { Text("Before it plays") },
-                        supportingContent = { Text(if (prefs.prerolls.on) "A verse on black, a scene, the server's intros or your own videos before titles" else "Off · verses, scenes and intros before titles") },
+                        supportingContent = { Text(if (prefs.prerolls.on) "On" else "Off") },
                         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.focusRequester(first),
                     )
                 }
                 item {
-                    Toggle("Skip to scenes in the credits", "Jumps past the credits to a scene during or after them when it's known; otherwise only offers it", prefs.creditScenes) {
+                    Toggle("Skip to scenes in the credits", null, prefs.creditScenes) {
                         update { it.copy(creditScenes = !it.creditScenes) }
                     }
                 }
                 item(key = "recaps") {
                     Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("\"Last time\" recap for shows, after a break of at least", style = MaterialTheme.typography.titleMedium)
+                        Text("\"Last time\" recap: shows", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             dev.nitrate.core.recap.RECAP_CHOICES.forEach { (days, label) ->
                                 FilterChip(selected = prefs.recapAfterDays == days, onClick = { update { it.copy(recapAfterDays = days) } }) { Text(label) }
                             }
                         }
-                        Text("For playlists in story order, after a break of at least", style = MaterialTheme.typography.titleMedium)
+                        Text("\"Last time\" recap: playlists in story order", style = MaterialTheme.typography.titleMedium)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             dev.nitrate.core.recap.RECAP_CHOICES.forEach { (days, label) ->
                                 FilterChip(selected = prefs.playlistRecapAfterDays == days, onClick = { update { it.copy(playlistRecapAfterDays = days) } }) { Text(label) }
@@ -673,10 +646,10 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         }
                     }
                 }
-                item { Toggle("Audio description", "Start with the described track when a title has one in its language", prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
-                item { Toggle("Theme music", "Plays a title's theme quietly on its details page", prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
+                item { Toggle("Audio description", null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
+                item { Toggle("Theme music", null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
                 item { Heading("All your devices", dev.nitrate.core.settings.SettingScope.EVERYWHERE) }
-                item { Toggle("Hide spoilers", "Blur stills and hold back descriptions of episodes and films you haven't seen", prefs.hideSpoilers) { update { it.copy(hideSpoilers = !it.hideSpoilers) } } }
+                item { Toggle("Hide spoilers", null, prefs.hideSpoilers) { update { it.copy(hideSpoilers = !it.hideSpoilers) } } }
                 item { Heading("This TV", dev.nitrate.core.settings.SettingScope.DEVICE) }
                 item { StillWatchingToggle(container) }
                 item { PictureInPictureToggle(container) }
@@ -695,7 +668,6 @@ private fun StillWatchingToggle(container: AppContainer) {
         selected = false,
         onClick = { scope.launch { container.playbackSettings.update { it.copy(askStillWatching = !it.askStillWatching) } } },
         headlineContent = { Text("Ask \"Still watching?\"") },
-        supportingContent = { Text("After two episodes play on by themselves with nothing pressed, stop and ask. No answer: go back to where you last pressed something") },
         trailingContent = { Switch(checked = settings.askStillWatching, onCheckedChange = null) },
     )
 }
@@ -709,7 +681,6 @@ private fun PictureInPictureToggle(container: AppContainer) {
         selected = false,
         onClick = { scope.launch { container.playbackSettings.update { it.copy(pictureInPicture = !it.pictureInPicture) } } },
         headlineContent = { Text("Picture-in-picture") },
-        supportingContent = { Text("Pressing Home while a video plays keeps it going in a corner over the home screen or another app. Choose it to come back full screen") },
         trailingContent = { Switch(checked = settings.pictureInPicture, onCheckedChange = null) },
     )
 }
@@ -728,7 +699,6 @@ private fun MissingEpisodesToggle(container: AppContainer) {
             scope.launch { if (runCatching { container.server.setShowMissingEpisodes(next) }.isFailure) on = !next }
         },
         headlineContent = { Text("Show missing episodes") },
-        supportingContent = { Text("Seasons list episodes you don't have, marked Missing or with their air date. Saved to your server account") },
         trailingContent = { Switch(checked = on == true, onCheckedChange = null) },
     )
 }

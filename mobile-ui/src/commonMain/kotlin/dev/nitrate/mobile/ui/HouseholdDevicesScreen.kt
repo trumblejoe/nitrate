@@ -61,12 +61,8 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Household devices", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Each device sends its own summary when its Library playback overview is read, after a test play and after the TV & receiver check. Only admins see this page.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (devices?.isEmpty() == true) Text("No device has sent a summary yet. Open Library playback overview on a device to send one.", style = MaterialTheme.typography.bodySmall)
+                if (devices?.isEmpty() == true) Text("No summaries yet", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = ::load) { Text("Read again") }
             }
         }
@@ -115,7 +111,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             title = { Text("${d.userName} · ${d.deviceName}") },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (s == null) Text("This device's app sent a summary this one can't read: update Nitrate on it.")
+                    if (s == null) Text("Can't read this summary · update Nitrate on that device")
                     s?.let {
                         @Composable
                         fun group(title: String, lines: List<String>) {

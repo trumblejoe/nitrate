@@ -89,12 +89,11 @@ fun CatalogsScreen(actions: AppActions) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Comic catalogs", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text(
+                if (catalogs == null || catalogs?.isFailure == true || list.isEmpty()) Text(
                     when {
                         catalogs == null -> "Loading…"
                         catalogs?.isFailure == true -> "The server didn't answer: ${catalogs?.exceptionOrNull()?.message}"
-                        list.isEmpty() -> ComicCatalog.NONE_SET_UP
-                        else -> "Comics from other servers, set up on your Jellyfin server. Where you are in each book is kept there for you."
+                        else -> "No comic catalogs yet"
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

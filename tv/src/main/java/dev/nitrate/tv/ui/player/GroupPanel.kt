@@ -120,7 +120,7 @@ fun GroupPanel(
             GroupPage.ROOM -> chip.group?.let { g ->
                 var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == g.id }?.present?.toSet() ?: g.others.map { it.id }.toSet()) }
                 Text("We're in the same room", style = MaterialTheme.typography.headlineSmall)
-                Text("Who's watching here with you? It counts in the group for them too.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Who's here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 g.others.forEachIndexed { i, p ->
                     Toggle(p.name, p.id in here, if (i == 0) Modifier.focusRequester(first) else Modifier) { here = if (p.id in here) here - p.id else here + p.id }
                 }
@@ -162,19 +162,19 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     Text(chip.label, style = MaterialTheme.typography.titleLarge)
     Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     if (chip.inSession) {
-        Action("Leave the Group Watch Session", "Carry on by yourself from here", firstOne(remember { FocusRequester() }), onLeaveSession)
-        if (chip.startedByMe) Action("End it for everyone", "Everyone carries on by themselves", Modifier, onEndSession)
+        Action("Leave the Group Watch Session", null, firstOne(remember { FocusRequester() }), onLeaveSession)
+        if (chip.startedByMe) Action("End it for everyone", null, Modifier, onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
             "Start a Group Watch Session",
-            "With " + WithChip.nameOf(chip.group!!) + ": they're asked to join, and everyone starts together on their own screen",
+            "With " + WithChip.nameOf(chip.group!!),
             firstOne(remember { FocusRequester() }), onStartSession,
         )
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
         "We're in the same room",
-        if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+        if (chip.roomNames.isEmpty()) "Pick who's here" else "Here: " + WithChip.and(chip.roomNames) + " · change",
         firstOne(roomLine), onRoom,
     )
     // Individual, or nothing to start here: focus still has somewhere to be.
@@ -206,12 +206,12 @@ private fun Toggle(text: String, on: Boolean, modifier: Modifier, onClick: () ->
 }
 
 @Composable
-private fun Action(title: String, detail: String, modifier: Modifier, onClick: () -> Unit) {
+private fun Action(title: String, detail: String?, modifier: Modifier, onClick: () -> Unit) {
     ListItem(
         selected = false,
         onClick = onClick,
         headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
         modifier = modifier,
     )
 }

@@ -278,7 +278,7 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(entry.name, style = MaterialTheme.typography.titleLarge)
         entry.record?.let { Text("Changed by ${it.updatedByName ?: "someone"} · ${whenText(it.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            ?: Text("Found in the script. Write about them and they're kept.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ?: Text("Found in the script", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
             Button(onClick = { ctx.changeStory(listOf(Story.setEntry(entryId, listId, name.trim(), notes))) }, enabled = name.isNotBlank() && (name != entry.name || notes != entry.notes)) { Text("Save") }
@@ -395,7 +395,7 @@ private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.St
 private fun ActivityTv(ctx: StoryContext, onOpen: (Activity) -> Unit) {
     val history = ctx.history
     if (history == null) {
-        Text("Share this script to keep a history of who changed what.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("History starts once it's shared", color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val log by produceState<List<ScriptEdit>?>(null) { value = runCatching { history.log() }.getOrNull() ?: emptyList() }

@@ -53,7 +53,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) 
             }
         }
         Text(
-            "${party.label}: you're all reminded 15 minutes before, and the first to join starts watching the next part together.",
+            "${party.label} · reminder 15 minutes before",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

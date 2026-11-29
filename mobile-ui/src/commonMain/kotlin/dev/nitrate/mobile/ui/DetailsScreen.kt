@@ -731,16 +731,16 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
         // Where it belongs: "Go to show", "Go to season".
         places.forEach { (label, name, go) -> entry(label, name) { onDismiss(); go() } }
-        if (video) entry("How it plays", "Whether it plays as it is here, and why") { open = "plays" }
-        if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry("Group notes", "What your groups said along it, up to where you've got") { open = "moments" }
-        if (video && container.companionOffers("chathistory")) entry("Earlier chat", "What was said watching it together") { open = "chat" }
+        if (video) entry("How it plays", null) { open = "plays" }
+        if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry("Group notes", null) { open = "moments" }
+        if (video && container.companionOffers("chathistory")) entry("Earlier chat", null) { open = "chat" }
         // In one of the user's watch groups: the same choices as a long press on its Watching together card.
-        if (together) entry("Watch group…", "Mark in the group, start a Group Watch Session, same room, invite, leave") { open = "together" }
+        if (together) entry("Watch group…", null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry("Add to a playlist or collection", null) { open = "add" }
-        if (!music && (video || item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON || item.kind == ItemKind.BOX_SET)) entry("Pack for a trip", "Have it on your phone, tablet or laptop while you're away") { open = "trip" }
+        if (!music && (video || item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON || item.kind == ItemKind.BOX_SET)) entry("Pack for a trip", null) { open = "trip" }
         studio?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", "From $it", year = it)) } }
-        if (canManage) entry("Manage", "Details, images, identify") { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
+        if (canManage) entry("Manage", null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
     }
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)

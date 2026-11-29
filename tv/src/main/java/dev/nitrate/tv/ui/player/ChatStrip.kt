@@ -181,7 +181,7 @@ fun ChatStrip(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt)
-                        else "Chat is off: nothing pops up, and nothing is sent.",
+                        else "Chat is off",
                         style = MaterialTheme.typography.titleSmall,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -273,7 +273,7 @@ private fun ChatSoFar(chat: TimelineChat, modifier: Modifier) {
         if (missed.isNotEmpty()) OutlinedButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (history.isEmpty()) item {
-                Text("Nothing yet up to here. A reaction or a message stays at this point for your group.", color = Color.White.copy(alpha = 0.7f))
+                Text("Nothing yet up to here", color = Color.White.copy(alpha = 0.7f))
             }
             items(history, key = { it.id }) { NoteLine(it) }
         }

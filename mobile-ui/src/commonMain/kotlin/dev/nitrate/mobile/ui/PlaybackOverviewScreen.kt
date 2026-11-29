@@ -91,10 +91,6 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library playback overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "How every film and episode you can see would play on this phone, and why. \"Send to server log\" saves it for your server's admin.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(libraryId == null, { libraryId = null }, label = { Text("All") })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
@@ -173,7 +169,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             text = {
                 Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "${list.size} kinds of file. One title of each plays for 30 seconds, a few minutes in, through the normal path (nothing is marked watched).",
+                        "${list.size} kinds of file · 30 seconds each · nothing marked watched",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     list.forEach { e ->

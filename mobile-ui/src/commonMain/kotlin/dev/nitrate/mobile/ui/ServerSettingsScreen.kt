@@ -33,7 +33,7 @@ fun ServerSettingsRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Server-side settings") },
-        supportingContent = { Text("Languages, subtitles and permissions set on your Jellyfin server, not on this device") },
+        supportingContent = { Text("Languages, subtitles, permissions") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) ServerSettingsDialog(actions) { open = false }
@@ -65,11 +65,8 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
                 r == null -> Text("Asking your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 r.isFailure -> Text("Couldn't ask your server: ${r.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
                 else -> LazyColumn(Modifier.heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    item {
-                        Text(
-                            (if (copied) "Copied. " else "") + "Set for your account on Jellyfin, so the same on every device. Your picks in Nitrate (per show or film) come first; device and display settings are in this app's other sections.",
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    if (copied) item {
+                        Text("Copied ✓", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     r.getOrThrow().groups.forEach { g ->
                         item(key = g.title) {

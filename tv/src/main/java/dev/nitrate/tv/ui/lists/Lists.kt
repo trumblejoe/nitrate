@@ -184,7 +184,6 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                     var name by remember(kind) { mutableStateOf("") }
                     Text("New ${kind.label}", style = MaterialTheme.typography.headlineSmall)
                     TvTextField(name, { name = it }, placeholder = "${kind.label.replaceFirstChar(Char::uppercase)} name", modifier = Modifier.focusRequester(first))
-                    Text("It's made when you add, after the review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = name.isNotBlank(), onClick = {
                             val t = dev.nitrate.core.lists.ListTarget(kind, null, name.trim())
@@ -198,7 +197,6 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                 }
                 else -> {
                     Text("Add “${item.displayTitle}” to…", style = MaterialTheme.typography.headlineSmall)
-                    Text("Tick as many as you like, then Review.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(Modifier.height(360.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         val kinds = if (canCollect) dev.nitrate.core.lists.ListKind.entries else listOf(dev.nitrate.core.lists.ListKind.PLAYLIST)
                         kinds.forEachIndexed { i, kind ->

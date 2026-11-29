@@ -224,7 +224,7 @@ private fun QuickConnect(actions: AppActions, serverUrl: String, onLoggedIn: () 
     FormPage {
         Text("Quick Connect", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "On a device where you're signed in, open Jellyfin, go to your profile, choose Quick Connect and enter:",
+            "On a signed-in device: Profile › Quick Connect",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(code?.chunked(3)?.joinToString(" ") ?: "…", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -270,7 +270,7 @@ private fun SingleSignOn(actions: AppActions, serverUrl: String, provider: dev.n
     FormPage {
         Text("Sign in with ${provider.name}", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Finish signing in in your browser, then come back here. The page shows this code:",
+            "Finish in your browser. The page shows:",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(request?.code ?: "…", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 4.sp)
@@ -323,9 +323,7 @@ fun OfflineScreen(actions: AppActions, onOnline: () -> Unit, onSignedOut: () -> 
     FormPage {
         Text("Working offline", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Can't reach ${actions.server.serverUrl ?: "your server"} at any of its addresses. Away from home? Add its " +
-                "remote or VPN address under Server addresses. Your downloads play as normal, and what you " +
-                "watch syncs when the server is back. Your writing saves on this device and backs up then too.",
+            "Can't reach ${actions.server.serverUrl ?: "your server"}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(onClick = { downloads = true }, modifier = Modifier.fillMaxWidth()) { Text("Downloads") }

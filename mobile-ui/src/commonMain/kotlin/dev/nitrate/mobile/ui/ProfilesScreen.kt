@@ -223,7 +223,7 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
         "confirm" -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Remove ${account.userName}?") },
-            text = { Text("You'll need the password to add this account again. Its downloads stay on this device.") },
+            text = { Text("You'll need the password to add it again.") },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {

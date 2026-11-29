@@ -435,15 +435,14 @@ private fun Documents(
                 Text(
                     when {
                         transfer.running && transfer.address != null ->
-                            "Open ${transfer.address} in a browser on the same network and enter PIN ${transfer.pin}. Turns off after 15 minutes unused."
+                            "${transfer.address} · PIN ${transfer.pin}"
                         transfer.running -> "On, but this TV's network address couldn't be found. PIN ${transfer.pin}."
-                        else -> transfer.note ?: "Off. Switch on to download or upload scripts from a browser on your network."
+                        else -> transfer.note ?: "Off"
                     },
                 )
             },
             trailingContent = { Switch(checked = transfer.running, onCheckedChange = null) },
         )
-        Text("Options (or hold OK on a document) to move or delete it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val targets by produceState(emptyList<dev.nitrate.android.writing.SharedWriting.SyncOption>(), confirmDelete) { this.value = moveTargets() }
         LazyColumn(Modifier.fillMaxSize()) {
             sharedWithYou?.let { content -> item(key = "shared-with-you") { Column { content() } } }
@@ -476,7 +475,7 @@ private fun Documents(
                             selected = false,
                             onClick = { onMove(doc.id, o.account.key); confirmDelete = null },
                             headlineContent = { Text("Move to ${o.account.serverName} (${o.account.userName})") },
-                            supportingContent = { Text("Becomes that account's script, synced there when it's in use" + if (doc.isShared) "; sharing here stops" else "") },
+                            supportingContent = if (doc.isShared) { { Text("Sharing here stops") } } else null,
                             modifier = Modifier.padding(start = 24.dp),
                         )
                     }
@@ -484,7 +483,7 @@ private fun Documents(
                         selected = false,
                         onClick = { onMove(doc.id, null); confirmDelete = null },
                         headlineContent = { Text("Keep on this TV only") },
-                        supportingContent = { Text("Removed from the server; its history stays on the server copy until then") },
+                        supportingContent = { Text("Removed from the server") },
                         modifier = Modifier.padding(start = 24.dp),
                     )
                     ListItem(selected = false, onClick = { confirmDelete = null }, headlineContent = { Text("Cancel") }, modifier = Modifier.padding(start = 24.dp))

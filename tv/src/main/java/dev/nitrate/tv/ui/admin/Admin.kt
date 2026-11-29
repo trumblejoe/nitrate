@@ -124,7 +124,7 @@ fun ManageItemScreen(
                 Text("Manage", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
                 Text(item?.let { it.episodeLabel ?: it.name }.orEmpty(), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (asEditor) Text(
-                    "As a metadata editor: the server's admins can see and undo your changes",
+                    "Metadata editor · every change is logged",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -132,7 +132,7 @@ fun ManageItemScreen(
         }
         if (fixRun.isNotEmpty()) FixRunBar(at, fixRun) { at++ }
         Status(status)
-        if (fixRun.isNotEmpty() && step == null) { Text("All done: ${fixRun.size} titles looked at. Back returns to the overview.", style = MaterialTheme.typography.titleMedium); return@Column }
+        if (fixRun.isNotEmpty() && step == null) { Text("Done · ${fixRun.size} titles", style = MaterialTheme.typography.titleMedium); return@Column }
         val i = item ?: run { Text("Loading…"); return@Column }
         when (tab) {
             0 -> MetadataTab(repository, i, themePreview) { status = it }
@@ -186,7 +186,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                     "Theme music: " + when {
                         theme == null -> "checking…"
                         t == null -> "couldn't check"
-                        t.songs.isEmpty() -> "none. Put a theme.mp3 in the title's folder (or use Jellyfin's theme songs plugin), then refresh it."
+                        t.songs.isEmpty() -> "none"
                         else -> (if (t.songs.size == 1) "“${t.songs.first().name}”" else "${t.songs.size} songs") + if (t.inheritedFrom(item.id) != null) " (the series')" else " (its own)"
                     },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -242,7 +242,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
             val accepted by produceState(emptyList<dev.nitrate.core.admin.ExternalIdField>(), item.id) { value = runCatching { repository.externalIdFields(item.id) }.getOrDefault(emptyList()) }
             val fields = dev.nitrate.core.admin.ExternalIds.fields(accepted.ifEmpty { listOf("Tmdb", "Imdb", "Tvdb").map { dev.nitrate.core.admin.ExternalIdField(it, it, null) } }, meta.providerIds)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("External IDs: change one, then Refresh with \"Replace all metadata\" to read the title again from it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("External IDs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     fields.forEach { f ->
                         val ids = meta.providerIds
@@ -265,7 +265,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
         if (!meta.lockData) item {
             // Fields Jellyfin can lock one by one: refreshes and identifying leave them as they are.
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Locked against refreshes (select to lock or unlock)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Locked against refreshes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
                         FilterChip(selected = f in locked, onClick = { toggleLock(f) }) { Text((if (f in locked) "🔒 " else "") + f.label) }
@@ -369,7 +369,6 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                     Text(type.label, style = MaterialTheme.typography.titleMedium)
                     OutlinedButton(onClick = { browsing = type }) { Text(if (several) "Add backdrops" else "Find ${type.label.lowercase()}") }
                     OutlinedButton(onClick = { linking = type }) { Text("From a link") }
-                    if (several && ofType.size > 1) Text("Nitrate rotates through these; the main one comes first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // The size guide for this kind.
                 Text("Best size: " + dev.nitrate.core.admin.RemoteImages.spec(type, item.kind == ItemKind.EPISODE).line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -457,11 +456,6 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                     FilterChip(selected = hideSmall, onClick = { hideSmall = !hideSmall }) { Text("Hide small") }
                 }
                 Text("Best size: " + dev.nitrate.core.admin.RemoteImages.spec(type, episode).line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    if (type == ImageType.BACKDROP) "Pick one to replace the main backdrop, add it as the main one, or just add it to the set Nitrate rotates through."
-                    else "A title has one ${type.label.lowercase()}: the one you pick replaces it.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 val list = found?.getOrNull()?.filter {
                     (!textlessOnly || dev.nitrate.core.admin.RemoteImages.isTextless(it)) && !(hideSmall && dev.nitrate.core.admin.RemoteImages.isSmall(type, it.width, it.height, episode))
                 }
@@ -562,14 +556,9 @@ private fun CreditsCheck(repository: MediaServer, item: MediaItem) {
         onClick = { if (!asking) ask() },
         modifier = Modifier.padding(top = 12.dp),
         headlineContent = { Text(if (asking) "Checking…" else "Credits check") },
-        supportingContent = { Text("How the server's credits reader sees the end of this title") },
     )
     report?.let { r ->
         Text(r.summary(), style = MaterialTheme.typography.bodyMedium)
-        if (r.rows > 0) Text(
-            "For the full report, frame by frame, open Manage → Refresh on this title in Nitrate on your phone and choose Copy report.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
     error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 }
@@ -754,7 +743,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
         }
         val u = list.firstOrNull { it.id == selected }
         if (u == null) {
-            Text("Select a user to change their permissions.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Choose a user", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             val self = u.id == repository.userId
             LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 48.dp)) {
@@ -779,7 +768,7 @@ private fun UsersTab(repository: MediaServer, metadataEditors: Boolean, notify: 
                             selected = false,
                             onClick = { set(if (scope0.isEditor) dev.nitrate.core.admin.MetadataEditorScope.NONE else dev.nitrate.core.admin.MetadataEditorScope(true, allLibraries = true)) },
                             headlineContent = { Text("Metadata editor") },
-                            supportingContent = { Text("May change titles' details, images and matches; every change is logged", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            supportingContent = { Text("Every change is logged", color = MaterialTheme.colorScheme.onSurfaceVariant) },
                             trailingContent = { Switch(checked = scope0.isEditor, onCheckedChange = null) },
                         )
                     }
@@ -818,7 +807,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
         return
     }
     if (list.isEmpty()) {
-        Text("No changes yet. Give someone the Metadata editor switch in Users; what they change shows here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("No changes yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val now = System.currentTimeMillis()
@@ -840,7 +829,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
         dev.nitrate.tv.ui.lists.TvDialog({ undoing = null }, width = 560) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Undo this change?", style = MaterialTheme.typography.headlineSmall)
-                Text("${e.userName}'s change to ${e.itemName} (${e.summary}) is put back as it was.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(listOf(e.userName, e.itemName, e.summary).filter { it.isNotBlank() }.joinToString(" · "), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = {
                         undoing = null
@@ -914,7 +903,7 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
     Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.width(900.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("${type.label} from a link", style = MaterialTheme.typography.headlineSmall)
-            Text("For sites Jellyfin has no provider for, such as MediUX or ThePosterDB: copy the image's own address (it ends in .jpg, .png or .webp).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(".jpg · .png · .webp", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             dev.nitrate.tv.ui.components.TvTextField(text, { text = it }, "https://…", Modifier.fillMaxWidth().focusRequester(first))
             if (url.isNotEmpty() && problem != null) Text(problem, color = MaterialTheme.colorScheme.error)
             if (problem == null) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

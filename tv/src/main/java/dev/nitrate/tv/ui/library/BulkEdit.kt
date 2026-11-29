@@ -70,7 +70,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
                     OutlinedButton(onClick = { onDone(false) }, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
                     Button(onClick = { step = "review" }, enabled = !edit.isEmpty) { Text("Review") }
                 }
-                Text("Only what you fill in changes; everything else about each title stays as it is. Use commas between several.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Blank: unchanged · commas between several", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Genres", style = MaterialTheme.typography.titleSmall)
                 TvTextField(addGenres, { addGenres = it }, "Add genres")
                 if (presentGenres.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,7 +88,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
                     FilterChip(!rating.isNullOrEmpty(), { if (ratingText.isNotBlank()) rating = ratingText.trim() }) { Text(if (ratingText.isBlank()) "Set (type below)" else "Set to ${ratingText.trim()}") }
                 }
                 TvTextField(ratingText, { ratingText = it; if (!rating.isNullOrEmpty()) rating = it.trim().ifEmpty { null } }, "Age rating to set (e.g. PG-13)")
-                Text("Locked against refreshes (select: lock, again: unlock, again: unchanged)", style = MaterialTheme.typography.titleSmall)
+                Text("Locked against refreshes", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     LockableField.entries.forEach { f ->
                         val state = locks[f]

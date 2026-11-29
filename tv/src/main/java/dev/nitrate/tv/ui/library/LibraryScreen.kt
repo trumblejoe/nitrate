@@ -191,7 +191,7 @@ fun LibraryScreen(
             dev.nitrate.core.pages.LibraryTabKind.OWN -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), { emptyList() }, null,
                 lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id),
-                empty = "No rows here yet. Add some in Settings → Display → Pages → ${lib.name}.",
+                empty = "No rows yet",
             )
             dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id)) }
             // The user's music playlists; OK opens one (its page plays it as a queue).

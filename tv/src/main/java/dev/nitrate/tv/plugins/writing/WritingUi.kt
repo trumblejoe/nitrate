@@ -49,7 +49,6 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             selected = false,
             onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(backupToServer = !it.backupToServer) } } },
             headlineContent = { Text("Back up screenplays to the server") },
-            supportingContent = { Text("Keeps a copy of each screenplay in your Jellyfin account, so another device or a reset one can restore it") },
             trailingContent = { Switch(checked = s.backupToServer, onCheckedChange = null) },
         )
         // Which accounts' scripts sync with their server (this TV only; Primary by default).
@@ -59,9 +58,8 @@ object WritingUi : PlayerPanel, ScreenPlugin {
             value = runCatching { shared.syncOptions() }.getOrDefault(emptyList())
         }
         val available by shared.available.collectAsState(false)
-        Text(
-            if (available) "Sync scripts with: they stay in step on all your devices, with the full history. Off: they stay on this TV, history kept here."
-            else "Syncing scripts needs the Nitrate Companion plugin on the server; until then scripts and their history stay on this TV.",
+        if (!available) Text(
+            "Syncing needs the Nitrate Companion on the server",
             style = androidx.tv.material3.MaterialTheme.typography.bodySmall,
         )
         options.forEach { o ->

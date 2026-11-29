@@ -542,7 +542,6 @@ private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDism
     val first = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 460) {
         Text("View", style = MaterialTheme.typography.headlineSmall)
-        Text("⏪ ⏩ on the remote change it from anywhere on the page.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BrowseView.entries.forEach { v ->
                 FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label) }

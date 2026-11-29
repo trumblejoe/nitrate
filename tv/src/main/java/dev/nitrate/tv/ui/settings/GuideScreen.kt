@@ -36,7 +36,6 @@ fun GuideScreen(admin: Boolean) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 Text("Checking how things play", style = MaterialTheme.typography.headlineMedium)
-                Text("What each tool is for, how to use it, and what to do about the usual problems. ▲▼ moves through it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(sections, key = { it.id }) { s ->

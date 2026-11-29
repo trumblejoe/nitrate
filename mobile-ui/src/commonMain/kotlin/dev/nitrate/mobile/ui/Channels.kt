@@ -82,10 +82,6 @@ fun ChannelsScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Channels", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                Text(
-                    "Tune in and what's on starts from its beginning, then the channel carries on in order. Nothing plays until you do.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (admin) OutlinedButton(onClick = { actions.nav.navigate(ChannelEditorRoute()) }) { Text("New channel") }
                 state.message?.let { Text(it, color = accentColor()) }
             }
@@ -94,7 +90,7 @@ fun ChannelsScreen(actions: AppActions) {
             guides == null -> item { Text("Loading…", Modifier.padding(horizontal = ScreenPadding)) }
             guides.isEmpty() -> item {
                 Text(
-                    state.error ?: if (admin) "No channels yet. Make one from your shows and movies." else "No channels yet. Ask the server's admin to make one.",
+                    state.error ?: "No channels yet",
                     Modifier.padding(horizontal = ScreenPadding), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -112,7 +108,7 @@ fun ChannelsScreen(actions: AppActions) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.subtitle?.let { Text(it) }
                     Text("${g.channel.name} · ${clock(p.startMs)} – ${clock(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!p.available) Text("This one isn't available to you; tuning in skips it.", color = MaterialTheme.colorScheme.error)
+                    if (!p.available) Text("Not available to you · skipped", color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
@@ -149,7 +145,6 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
                     progress = { ((nowMs - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1)).coerceIn(0f, 1f) },
                     color = accentColor(), modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Tap to tune in: starts from the beginning", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             later.forEach { p ->
                 Row(Modifier.fillMaxWidth().clickable { onProgram(p) }.padding(vertical = 4.dp)) {
@@ -210,7 +205,6 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         SectionTitle("Programs start")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ALIGN_CHOICES.forEach { (m, l) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }, label = { Text(l) }) } }
         SectionTitle("Time slots")
-        Text("A slot plays its own lineup at set times, like Saturday-morning cartoons; the channel's lineup fills the rest.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         c.blocks.forEachIndexed { i, b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -233,10 +227,6 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
                 FilterChip(on, { channel = c.copy(users = if (on) c.users - u.id else c.users + u.id) }, label = { Text(u.name) })
             }
         }
-        Text(
-            "Saving keeps what's on now and the place each show had reached; the rest of the guide is made again.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Saving…" else "Save") }
         if (channelId != null) {
             OutlinedButton(onClick = { save(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save and start every show over") }

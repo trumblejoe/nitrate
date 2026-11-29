@@ -58,7 +58,7 @@ fun BackupPrompt(manager: DeviceBackupManager) {
     val o = offer ?: return
     RestoreChooser(
         title = "Set this device up like…",
-        intro = "Your other devices' settings are saved on your server. Choose one to copy its playback and plugin settings here; you'll see what changes first.",
+        intro = null,
         backups = o.backups,
         manager = manager,
         dismissLabel = "Not now",
@@ -120,13 +120,13 @@ fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "From ${preview.source.deviceName}, saved ${backupAge(preview.source.savedAtMs)}. " +
-                        if (preview.sameModel) "Same model, so its codec test results come too." else "A different model, so this device keeps its own codec test results.",
+                    "From ${preview.source.deviceName}, saved ${backupAge(preview.source.savedAtMs)}" +
+                        if (preview.sameModel) " · with codec tests" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (preview.differences.isEmpty()) {
-                    Text("Nothing would change: this device already has the same settings.")
+                    Text("No differences")
                 } else {
                     DifferenceList(preview.differences, Modifier.heightIn(max = 380.dp))
                 }
@@ -177,7 +177,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
     Column {
         ListItem(
             headlineContent = { Text("Backed up to your server") },
-            supportingContent = { Text(status ?: saved?.let { "Last saved ${backupAge(it)}. Saves by itself a few seconds after a change." } ?: "Not saved yet from this device") },
+            supportingContent = { Text(status ?: saved?.let { "Last saved ${backupAge(it)}" } ?: "Not saved yet from this device") },
             trailingContent = {
                 OutlinedButton(onClick = {
                     status = "Saving…"
@@ -195,18 +195,16 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
                 }
             },
             headlineContent = { Text("Restore from another device") },
-            supportingContent = { Text("Copy another device's settings here; shows the differences first") },
             trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
         )
         ListItem(
             modifier = Modifier.clickable { scope.launch { pickers.save("nitrate-settings.json", "text/plain", manager.exportFile()) } },
             headlineContent = { Text("Export to a file") },
-            supportingContent = { Text("This device's playback and plugin settings (no PINs, no scripts)") },
+            supportingContent = { Text("No PINs, no scripts") },
         )
         ListItem(
             modifier = Modifier.clickable { status = null; pickers.open() },
             headlineContent = { Text("Import from a file") },
-            supportingContent = { Text("Shows the differences before applying") },
         )
     }
     choosing?.let { list ->

@@ -60,12 +60,8 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
                     InkTint.entries.forEach { t -> FilterChip(tint == t, { tint = t }, label = { Text(t.label) }) }
                 }
                 when (tint) {
-                    InkTint.SMART -> Text(
-                        "Each card gets its own ink, chosen from its artwork so it stands out without clashing.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    InkTint.ACCENT -> Text("The app's accent colour.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    InkTint.SMART -> Text("From each card's artwork", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    InkTint.ACCENT -> Unit
                     InkTint.CUSTOM -> {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             InkPalette.SWATCHES.forEach { (name, colour) ->

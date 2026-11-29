@@ -236,7 +236,7 @@ fun WritingScreen(
     val transferState by (transfer?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.nitrate.mobile.platform.TransferState()) }).collectAsState()
     DisposableEffect(transfer) { onDispose { transfer?.stop() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (transfer?.state?.value?.running == true) transfer.stop("Turned off when Nitrate went to the background.")
+        if (transfer?.state?.value?.running == true) transfer.stop("Off · Nitrate went to the background")
     }
 
     fun open(id: String) = scope.launch {
@@ -472,9 +472,9 @@ private fun ScriptActionsMenu(
             title = { Text("Move to ${o.account.serverName}?") },
             text = {
                 Text(
-                    "“${doc.title}” becomes ${o.account.userName}'s script and is synced with ${o.account.serverName} the next time that account is in use" +
-                        (if (doc.sharedId != null) ". It's removed from this server, with its history here" else "") +
-                        (if (doc.isShared) ", and the others stop writing in it (they keep their copies)." else "."),
+                    "Becomes ${o.account.userName}'s script" +
+                        (if (doc.sharedId != null) " · removed from this server, with its history" else "") +
+                        (if (doc.isShared) " · the others stop writing in it" else ""),
                 )
             },
             confirmButton = {
@@ -538,14 +538,14 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
                         Text("PIN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(state.pin.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 6.sp))
                         Text(
-                            "Download and upload .fadein and .fountain scripts there. Keep Nitrate open on this screen; it turns off after 15 minutes unused or when Nitrate goes to the background.",
+                            "Keep this screen open · off after 15 minutes unused",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    state.running -> Text("On, but this phone's network address couldn't be found. Connect to Wi-Fi. PIN ${state.pin}.")
+                    state.running -> Text("No network address · connect to Wi-Fi · PIN ${state.pin}")
                     else -> Text(
-                        state.note ?: "Off. Switch on to download or upload scripts from a browser on a computer on the same Wi-Fi.",
+                        state.note ?: "Off",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -70,12 +70,12 @@ fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (Med
     fun themeOf(key: String) = (prefs.pageThemes[key] ?: PageTheme.NONE).label
     var moreFrom by remember { mutableStateOf<String?>(null) }
     LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
-        item { SetupHeader("Pages", "Each page's theme, its tabs and their rows. Home and every library are set up the same way.") }
+        item { SetupHeader("Pages", null) }
         item {
             ListItem(
                 selected = false, onClick = onHome,
                 headlineContent = { Text("Home") },
-                supportingContent = { Text("Theme: ${themeOf(PageKeys.HOME)} · tabs and their rows") },
+                supportingContent = { Text("Theme: ${themeOf(PageKeys.HOME)}") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.focusRequester(first),
             )
@@ -84,7 +84,7 @@ fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (Med
             ListItem(
                 selected = false, onClick = { onLibrary(lib) },
                 headlineContent = { Text(lib.name) },
-                supportingContent = { Text("Theme: ${themeOf(PageKeys.library(lib.id))} · tabs and their rows") },
+                supportingContent = { Text("Theme: ${themeOf(PageKeys.library(lib.id))}") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
             )
         }
@@ -132,13 +132,13 @@ fun HomeSetupScreen(container: AppContainer) {
         item { BackgroundItem(prefs.pageBackdrops[PageKeys.HOME]) { choosingBackground = true } }
         item { LayoutItem(container, PageKeys.HOME) }
         item { TabsLabel() }
-        item { TabItem("Home", "Its rows: order, hide, rename, and add your own", shown = null) { actingHome = true } }
+        item { TabItem("Home", null, shown = null) { actingHome = true } }
         items(pages, key = { it.id }) { page ->
-            TabItem(page.title, if (page.pinned) "Your page, a tab beside Home" else "Your page, not on Home (in Your pages)", shown = page.pinned) { acting = page }
+            TabItem(page.title, "Your page", shown = page.pinned) { acting = page }
         }
         // Playlists pinned to Home from their page's More: unpinned here too.
         items(stored.homePlaylists.entries.toList(), key = { "playlist-" + it.key }) { (id, name) ->
-            TabItem(name, "A playlist, a tab beside Home (OK to unpin)", shown = true) {
+            TabItem(name, "Playlist", shown = true) {
                 val u = user ?: return@TabItem
                 scope.launch { container.displaySettings.savePrefs(u, stored.copy(homePlaylists = stored.homePlaylists - id)) }
             }
@@ -200,10 +200,10 @@ private fun movePage(pages: List<CustomPage>, id: String, by: Int): List<CustomP
 // ---- The frame every page's setup shares ----
 
 @Composable
-private fun SetupHeader(title: String, intro: String) {
+private fun SetupHeader(title: String, intro: String?) {
     Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.displaySmall)
-        Text(intro, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (intro != null) Text(intro, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -211,7 +211,7 @@ private fun SetupHeader(title: String, intro: String) {
 @Composable
 private fun SetupPage(title: String, @Suppress("UNUSED_PARAMETER") first: FocusRequester, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
-        item { SetupHeader(title, "Its theme, then its tabs in order. OK on a tab to show or hide it, move it, rename it or change its rows.") }
+        item { SetupHeader(title, null) }
         content()
     }
 }
@@ -226,7 +226,6 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text("Theme") },
-        supportingContent = { Text("An animated background over this page: thunderstorm, safari, roses…") },
         trailingContent = { Text("${(theme ?: PageTheme.NONE).label}  ›", color = MaterialTheme.colorScheme.primary) },
         modifier = modifier,
     )
@@ -239,11 +238,11 @@ private fun TabsLabel() {
 
 /** A tab: [shown] is its switch (null for one that always shows). */
 @Composable
-private fun TabItem(label: String, detail: String, shown: Boolean?, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun TabItem(label: String, detail: String?, shown: Boolean?, modifier: Modifier = Modifier, onClick: () -> Unit) {
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text(label) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { if (shown != null) Switch(checked = shown, onCheckedChange = null) else Text("Always", color = MaterialTheme.colorScheme.onSurfaceVariant) },
         modifier = modifier,
     )
@@ -254,7 +253,7 @@ private fun AddTabItem(onClick: () -> Unit) {
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text("Add your own tab") },
-        supportingContent = { Text("A page of rows you build: \"Kids\", \"4K\", \"Unwatched horror\"…") },
+        supportingContent = { Text("\"Kids\", \"4K\", \"Unwatched horror\"…") },
         trailingContent = { Text("+", color = MaterialTheme.colorScheme.primary) },
     )
 }
@@ -327,7 +326,7 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
         item { LayoutItem(container, PageKeys.library(libraryId)) }
         item { TabsLabel() }
         items(tabs, key = { it.id }) { tab ->
-            TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) "${tab.kind.label} · ${tab.kind.detail}" else tab.kind.detail, shown = !tab.hidden) { acting = tab }
+            TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label else null, shown = !tab.hidden) { acting = tab }
         }
         item { AddTabItem { adding = true } }
     }
@@ -401,7 +400,6 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text("Background") },
-        supportingContent = { Text("Behind everything (and any theme): the title's picture, a smart colour from it, a gradient or a flat colour") },
         leadingContent = { Swatch(c) },
         trailingContent = { Text("${c.label}  ›", color = MaterialTheme.colorScheme.primary) },
     )
@@ -453,7 +451,7 @@ internal fun LayoutItem(container: AppContainer, pageKey: String) {
     ListItem(
         selected = false, onClick = { open = true },
         headlineContent = { Text("Layout") },
-        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own: rows, caption and where they sit" else "Same as every page") },
+        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own" else "Same as every page") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) {

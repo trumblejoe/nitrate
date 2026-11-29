@@ -74,7 +74,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 finding = "Asking the server: ${n + 1} of ${ids.size}…"
                 runCatching { container.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
-            finding = "Asked for ${ids.size}. Missing pictures appear as the server finds them; Read again later."
+            finding = "Asked for ${ids.size}"
         }
     }
     val first = remember { FocusRequester() }
@@ -97,16 +97,10 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library images overview", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Every film, show, season, episode and collection's pictures: how many of each kind, the space they take, and which are missing, " +
-                        "small (narrower than the size guide: posters 1000×1500, backdrops 1920×1080, episode stills 1280×720…), the wrong shape (over 15% off) or gone. " +
-                        "The server's resized copies and people's photos aren't counted.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (!available) {
                     // Focus has somewhere to be.
                     Text(
-                        "This needs the Nitrate Companion plugin on your server (a version with the images overview): only the server can read the pictures' files and sizes.",
+                        "Needs the Nitrate Companion on your server",
                         modifier = Modifier.focusRequester(first).focusable(),
                     )
                     return@Column
@@ -133,7 +127,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 OutlinedButton(onClick = ::load, enabled = !reading) { Text("Read again") }
             }
         }
-        item { Heading("By kind of picture: select one to list only its problems") }
+        item { Heading("By kind of picture") }
         items(o.types, key = { "t-${it.typeName}" }) { t ->
             ListItem(
                 selected = onlyType != null && onlyType == t.type,
@@ -142,7 +136,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 supportingContent = { Text(t.detail, color = if (t.small + t.misshapen + t.gone + t.opaque > 0) Amber else Color.Unspecified) },
             )
         }
-        item { Heading("By kind of title: select one to list what's missing") }
+        item { Heading("By kind of title") }
         items(o.kinds, key = { "k-${it.kindName}" }) { k ->
             ListItem(
                 selected = false,

@@ -74,7 +74,7 @@ fun LiveTvScreen(actions: AppActions) {
         }
         when {
             channels == null -> Loading()
-            channels.isEmpty() -> ErrorMessage(state.error ?: "No channels. Live TV needs a tuner set up on the server.", vm::refresh)
+            channels.isEmpty() -> ErrorMessage(state.error ?: "No channels · needs a tuner on the server", vm::refresh)
             tab == 0 -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset(8.dp))) {
                 items(channels, key = { it.id }) { ch ->
                     OnNowRow(actions, ch, state.guide[ch.id].orEmpty(), state.nowMs) { actions.play(ch.item, false) }
@@ -84,7 +84,7 @@ fun LiveTvScreen(actions: AppActions) {
                 if (program.isAiring(state.nowMs)) actions.play(channel.item, false) else chosen = program
             }
             else -> if (state.recordings.isEmpty()) {
-                ErrorMessage("No recordings yet. Pick something in the guide to record it.")
+                ErrorMessage("No recordings yet")
             } else LazyVerticalGrid(GridCells.Adaptive(160.dp), contentPadding = screenListPadding(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(state.recordings, key = { it.id }) { r ->
                     MediaCard(r, actions.server.cardImage(r, CardShape.WIDE), CardShape.WIDE, title = r.name, subtitle = r.episodeLabel, onClick = { actions.play(r, false) })

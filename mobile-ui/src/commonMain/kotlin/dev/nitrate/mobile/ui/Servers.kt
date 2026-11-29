@@ -60,10 +60,6 @@ fun ServersScreen(actions: AppActions) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Text("Servers", style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "Nitrate tries each server's local address first, then VPN, then remote, and switches by itself when you leave home or come back. The primary server opens when Nitrate starts.",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         servers.forEach { server ->
             ServerCard(
                 actions, server,

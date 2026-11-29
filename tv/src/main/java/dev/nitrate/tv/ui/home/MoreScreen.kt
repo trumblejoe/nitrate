@@ -49,7 +49,7 @@ fun MoreScreen() {
         Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(group?.label ?: "More", style = MaterialTheme.typography.headlineMedium)
             if (shown.isEmpty()) Text(
-                "Nothing here. Settings → Display → Menu stops puts stops here, out of the way.",
+                "Nothing here",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyVerticalGrid(

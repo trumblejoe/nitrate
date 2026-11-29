@@ -114,7 +114,7 @@ fun PlaybackFixDialog(
                                     }
                                 },
                                 headlineContent = { Text("Send the last try's log") },
-                                supportingContent = { Text(logMessage ?: "What happened when this last played here, saved in your server's logs for a bug report") },
+                                supportingContent = { Text(logMessage ?: "To your server's logs") },
                             )
                         }
                         item {

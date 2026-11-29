@@ -265,10 +265,10 @@ private fun LazyListScope.rowSection(
 ) {
     rowLookItems(row, display, { vm.save(row, it) }, first)
     if (entry == null) return
-    item { ListItem(selected = false, onClick = { vm.move(entry.id, -1) }, headlineContent = { Text("Move up") }, supportingContent = { Text("The row moves on the page as you press") }) }
+    item { ListItem(selected = false, onClick = { vm.move(entry.id, -1) }, headlineContent = { Text("Move up") }) }
     item { ListItem(selected = false, onClick = { vm.move(entry.id, 1) }, headlineContent = { Text("Move down") }) }
     item { ListItem(selected = false, onClick = onRename, headlineContent = { Text("Rename") }, trailingContent = { Text("${vm.titleOf(entry)}  ›", color = MaterialTheme.colorScheme.primary) }) }
-    item { ListItem(selected = false, onClick = { vm.setHidden(entry.id, true); onClose() }, headlineContent = { Text("Hide this row") }, supportingContent = { Text("Turned off: not loaded at all until shown again from This page → Rows") }) }
+    item { ListItem(selected = false, onClick = { vm.setHidden(entry.id, true); onClose() }, headlineContent = { Text("Hide this row") }) }
 }
 
 /**
@@ -287,14 +287,13 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         Column {
             if (hasRows) ListItem(
                 selected = false, onClick = { open = "rows" },
-                headlineContent = { Text("Edit rows") }, supportingContent = { Text("Choose which rows this page has, their order and names, and add your own") },
+                headlineContent = { Text("Edit rows") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.focusRequester(first),
             )
             if (hasTabs) ListItem(
                 selected = false, onClick = { open = "tabs" },
                 headlineContent = { Text("Tabs") },
-                supportingContent = { Text(if (owner == PageKeys.HOME) "Your own pages as tabs beside Home" else "Recommended, All, Genres, Collections, your own…") },
                 trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 modifier = if (!hasRows) Modifier.focusRequester(first) else Modifier,
             )
@@ -357,7 +356,6 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         ListItem(
             selected = false, onClick = { shown = true },
             headlineContent = { Text("What's shown") },
-            supportingContent = { Text("Ratings, descriptions, badges and more, on every page and details page (your display profile)") },
             trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
         )
         if (shown) androidx.compose.ui.window.Dialog(
@@ -487,12 +485,10 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
             ListItem(
                 selected = false, onClick = { container.changePrefs { PageLooks.useEverywhere(it, owner) } },
                 headlineContent = { Text("Use this layout on every page") },
-                supportingContent = { Text("Home, every library and your own pages all take it") },
             )
             if (own) ListItem(
                 selected = false, onClick = { container.changePrefs { PageLooks.reset(it, owner) } },
                 headlineContent = { Text("Same as every page") },
-                supportingContent = { Text("Drop this page's own layout") },
             )
         }
     }

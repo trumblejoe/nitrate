@@ -80,8 +80,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                     devices == null -> CircularProgressIndicator()
                     devices.isFailure -> Text("Couldn't ask your server which devices are on: ${devices.exceptionOrNull()?.message}")
                     list.isNullOrEmpty() -> Text(
-                        "None of your other devices can be played on right now. Open Nitrate (or another Jellyfin app) on your TV, then try again." +
-                            if (cast != null) " Or cast to a Chromecast below." else "",
+                        "No devices · open Nitrate or Jellyfin on your TV",
                     )
                     else -> list.forEach { d ->
                         val name = RemoteDevices.name(d)

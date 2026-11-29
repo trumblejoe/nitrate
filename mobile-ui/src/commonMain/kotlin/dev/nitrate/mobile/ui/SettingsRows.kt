@@ -121,7 +121,7 @@ internal fun QuickConnectRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Sign in another device") },
-        supportingContent = { Text("Enter the Quick Connect code your TV shows") },
+        supportingContent = { Text("Quick Connect") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) QuickConnectDialog(actions) { open = false }
@@ -138,7 +138,6 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
         title = { Text("Sign in another device") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("On the TV, choose Quick Connect. Type the code it shows to sign it in as you.")
                 androidx.compose.material3.OutlinedTextField(
                     code,
                     { code = it.filter(Char::isLetterOrDigit).take(8); status = null },
@@ -159,7 +158,7 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
                         busy = true
                         scope.launch {
                             status = runCatching { actions.server.authorizeQuickConnect(code) }
-                                .fold({ true to "Approved. The other device is signing in." }, { false to (it.message ?: "Couldn't approve that code") })
+                                .fold({ true to "Approved ✓" }, { false to (it.message ?: "Couldn't approve that code") })
                             busy = false
                         }
                     },
@@ -186,7 +185,7 @@ internal fun DeviceReportRow(actions: AppActions) {
             }
         },
         headlineContent = { Text("Send device report") },
-        supportingContent = { Text(message ?: "What this device can play, saved to your Jellyfin server's logs. During playback, Info → Send log adds the file and what happened.") },
+        supportingContent = { Text(message ?: "To your server's logs") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
 }
@@ -206,7 +205,7 @@ internal fun LastCrashRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Nitrate closed unexpectedly") },
-        supportingContent = { Text(message ?: "What went wrong last time, to copy or save in your server's logs for a bug report") },
+        supportingContent = message?.let { { Text(it) } },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) NitrateDialog(
@@ -214,9 +213,7 @@ internal fun LastCrashRow(actions: AppActions) {
         title = { Text("Nitrate closed unexpectedly") },
         text = {
             androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                Text("Kept on this phone only. Copy it, or save it in your server's logs, to report it.", style = MaterialTheme.typography.bodyMedium)
-                Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    modifier = Modifier.padding(top = 12.dp))
+                Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
             }
         },
         confirmButton = {

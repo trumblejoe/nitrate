@@ -82,7 +82,7 @@ fun DiaryScreen(actions: AppActions) {
         when {
             entries == null -> item { Text("Opening your diary…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             entries?.isFailure == true -> item { Text("Couldn't open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            list.isNullOrEmpty() -> item { Text("Nothing yet. Every film and episode you finish, in any app, is added here.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            list.isNullOrEmpty() -> item { Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> list.groupBy { dev.nitrate.mobile.platform.formatPattern(it.watchedAtMs, "MMMM yyyy") }.forEach { (name, inMonth) ->
                 item(key = name) { Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)) }
                 items(inMonth, key = { it.id }) { e ->

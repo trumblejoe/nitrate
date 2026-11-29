@@ -145,10 +145,7 @@ private fun ChannelsEntry(actions: AppActions) {
             .pressable({ actions.nav.navigate(ChannelsRoute) }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text("Channels", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text("Your library as TV channels, watched on demand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        Text("Channels", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
     }
 }

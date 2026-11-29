@@ -197,7 +197,7 @@ fun ChatPanel(chat: GroupChat, groupName: String?, positionMs: () -> Long?, modi
         }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (messages.isEmpty()) item {
-                Text("No messages yet. Send a reaction, or type something.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(messages, key = { it.seq }) { Bubble(it) }
         }

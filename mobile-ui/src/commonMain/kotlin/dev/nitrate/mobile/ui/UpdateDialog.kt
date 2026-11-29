@@ -45,7 +45,7 @@ fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, onLater: (A
         is UpdateState.NeedsPermission -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Allow Nitrate to install updates") },
-            text = { Text("Android asks once: turn on \"Allow from this source\" for Nitrate, then come back and tap Update.") },
+            text = { Text("Turn on \"Allow from this source\"") },
             confirmButton = { TextButton(onClick = { platformActions.launch(state.settings); onReoffer(state.release) }) { Text("Open settings") } },
             dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
         )

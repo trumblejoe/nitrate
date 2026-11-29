@@ -72,20 +72,11 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                 when {
                     loading -> Text("Asking the server…")
                     current != null && !isOwner -> {
-                        Text("${current.owner.name} shared this with you.", style = MaterialTheme.typography.bodyMedium)
+                        Text("From ${current.owner.name}", style = MaterialTheme.typography.bodyMedium)
                         Text("Writing with: " + (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name })
-                        Text(
-                            "Leaving keeps your own copy here; you stop seeing the others' changes.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                     else -> {
-                        Text(
-                            if (current == null) "Pick who can write in it with you. Only the people you pick can open it."
-                            else "Only you and the people ticked can open it.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Text("People", style = MaterialTheme.typography.labelLarge)
                         val list = (people.orEmpty() + current?.members.orEmpty()).distinctBy { it.id }.sortedBy { it.name.lowercase() }
                         LazyColumn(Modifier.heightIn(max = 300.dp)) {
                             items(list, key = { it.id }) { p ->
@@ -112,7 +103,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                         if (current != null) {
                             if (confirmStop) {
                                 TextButton(onClick = {
-                                    act { shared.stopSharing(localId); onMessage("Stopped sharing. Everyone keeps their own copy."); onDismiss() }
+                                    act { shared.stopSharing(localId); onMessage("Stopped sharing"); onDismiss() }
                                 }) { Text("Stop sharing with everyone? Tap to confirm", color = MaterialTheme.colorScheme.error) }
                             } else {
                                 TextButton(onClick = { confirmStop = true }) { Text("Stop sharing…", color = MaterialTheme.colorScheme.error) }
@@ -127,7 +118,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
             when {
                 loading -> Unit
                 current != null && !isOwner -> TextButton(onClick = {
-                    act { shared.leave(localId); onMessage("Left. The script stays here as your own."); onDismiss() }
+                    act { shared.leave(localId); onMessage("Left · your copy stays"); onDismiss() }
                 }, enabled = !busy) { Text("Leave") }
                 current == null -> TextButton(onClick = {
                     act {

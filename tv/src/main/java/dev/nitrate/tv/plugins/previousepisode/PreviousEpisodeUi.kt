@@ -35,7 +35,6 @@ object PreviousEpisodeUi : TvPluginUi {
                 selected = false,
                 onClick = { update { it.copy(scope = Scope.entries[(it.scope.ordinal + 1) % Scope.entries.size]) } },
                 headlineContent = { Text("Check") },
-                supportingContent = { Text("How far back to look for unwatched episodes") },
                 trailingContent = {
                     Text(
                         when (s.scope) {
@@ -47,19 +46,19 @@ object PreviousEpisodeUi : TvPluginUi {
                     )
                 },
             )
-            Toggle("Include specials", "Specials placed before, during or after seasons count as episodes", s.includeSpecials) { v -> update { it.copy(includeSpecials = v) } }
+            Toggle("Include specials", null, s.includeSpecials) { v -> update { it.copy(includeSpecials = v) } }
             Toggle("Spot missing episodes", "Gaps in episode or season numbering", s.detectGaps) { v -> update { it.copy(detectGaps = v) } }
-            Toggle("Skip when resuming", "Don't ask about an episode you've already started", s.skipWhenResuming) { v -> update { it.copy(skipWhenResuming = v) } }
+            Toggle("Skip when resuming", null, s.skipWhenResuming) { v -> update { it.copy(skipWhenResuming = v) } }
         }
     }
 
     @Composable
-    private fun Toggle(label: String, detail: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+    private fun Toggle(label: String, detail: String?, checked: Boolean, onToggle: (Boolean) -> Unit) {
         ListItem(
             selected = false,
             onClick = { onToggle(!checked) },
             headlineContent = { Text(label) },
-            supportingContent = { Text(detail) },
+            supportingContent = detail?.let { { Text(it) } },
             trailingContent = { Switch(checked = checked, onCheckedChange = null) },
         )
     }

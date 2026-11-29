@@ -66,11 +66,6 @@ fun ServersScreen(container: AppContainer, onSwitch: (SavedServer) -> Unit, onAd
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Servers", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Nitrate tries each server's local address first, then VPN, then remote, and switches by itself when you leave home or come back. The primary server opens when Nitrate starts.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
         items(servers, key = { it.url }) { server ->
@@ -113,9 +108,9 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
             modifier = headerModifier,
         )
         if (open) {
-            AddressRow(container, server.url, "Local address", "On your home network, e.g. 192.168.1.20:8096", local) { local = it }
-            AddressRow(container, server.url, "VPN address", "Through your VPN, e.g. 100.64.0.7:8096", vpn) { vpn = it }
-            AddressRow(container, server.url, "Remote address", "From anywhere, e.g. https://jellyfin.example.com", remote) { remote = it }
+            AddressRow(container, server.url, "Local address", "192.168.1.20:8096", local) { local = it }
+            AddressRow(container, server.url, "VPN address", "100.64.0.7:8096", vpn) { vpn = it }
+            AddressRow(container, server.url, "Remote address", "https://jellyfin.example.com", remote) { remote = it }
             Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     enabled = !saving,

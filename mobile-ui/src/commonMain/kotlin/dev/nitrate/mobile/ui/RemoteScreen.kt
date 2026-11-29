@@ -310,7 +310,6 @@ private fun PromptCard(prompt: RemotePrompt, onChoice: (String) -> Unit) {
 @Composable
 private fun ArrowPad(onKey: (GeneralCommand) -> Unit) {
     Column(Modifier.padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Move round the TV's menus as with its own remote.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Box(Modifier.padding(top = 16.dp).size(260.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
             PadKey(NitrateIcons.ArrowUp, "Up", Modifier.align(Alignment.TopCenter)) { onKey(GeneralCommand.MOVE_UP) }
             PadKey(NitrateIcons.ArrowDown, "Down", Modifier.align(Alignment.BottomCenter)) { onKey(GeneralCommand.MOVE_DOWN) }
@@ -372,7 +371,6 @@ fun ChooseActions(deviceName: String, onChoose: () -> Unit, onType: (String) -> 
         var text by remember { mutableStateOf("") }
         fun go() { if (text.isNotBlank()) onType(text.trim()); typing = false }
         Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Goes into the box in use on $deviceName, or searches for it there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     text, { text = it }, singleLine = true, placeholder = { Text("A title, a name…") },

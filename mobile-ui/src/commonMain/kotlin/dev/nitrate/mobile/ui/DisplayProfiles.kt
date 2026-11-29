@@ -47,9 +47,7 @@ fun DisplayProfileRow(actions: AppActions) {
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Display profile: $name") },
-        supportingContent = {
-            Text(if (DisplayProfiles.isBuiltIn(active)) "Built-in; your first change starts a profile named after this device" else "Rows, pages and details on this device. Tap to switch or start another")
-        },
+        supportingContent = if (DisplayProfiles.isBuiltIn(active)) ({ Text("Built-in") }) else null,
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) DisplayProfilesDialog(actions, user, mine, active) { open = false }
@@ -88,13 +86,6 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
         title = { Text("Display profile") },
         text = {
             LazyColumn(Modifier.heightIn(max = 460.dp)) {
-                item {
-                    Text(
-                        "Each device uses one profile; your profiles follow you to your other devices. Choosing a built-in one starts a new profile from it, so the built-ins never change.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (mine.isNotEmpty()) item { Label("Your profiles") }
                 items(mine, key = { "mine:" + it.id }) { p ->
                     var menu by remember { mutableStateOf(false) }
@@ -115,14 +106,13 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
                         },
                     )
                 }
-                item { Label("Start from a built-in profile") }
+                item { Label("Built-in") }
                 items(DisplayProfiles.BUILT_IN, key = { "builtin:" + it.id }) { p ->
                     ListItem(
                         modifier = Modifier.clickable { naming = p.id to "" },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = { if (p.id == active) Icon(Icons.Default.Check, "Used here", tint = accentColor()) },
                         headlineContent = { Text(p.name) },
-                        supportingContent = { Text("Nitrate's defaults; you'll name your copy") },
                     )
                 }
             }

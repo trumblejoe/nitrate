@@ -35,7 +35,6 @@ fun LicensesScreen() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                 Text("Open-source licences", style = MaterialTheme.typography.headlineSmall)
-                Text("Nitrate is built with these. Tap one for details and the licence's full text.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(OpenSource.components, key = { it.name }) { c ->

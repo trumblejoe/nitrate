@@ -52,8 +52,8 @@ fun StillWatchingDialog(
             Text("Still watching?", style = MaterialTheme.typography.headlineMedium)
             Text("Up next: ${next.displayTitle}" + (if (next.isEpisode) " · S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}" else ""), style = MaterialTheme.typography.bodyLarge)
             if (rewind != null) Text(
-                "Nothing's been pressed since ${formatClock(rewind.back.positionMs)} into an earlier episode. If you dozed off, go back there" +
-                    if (rewind.unwatch.isNotEmpty()) " and what played since is marked unwatched again." else ".",
+                "Nothing pressed since ${formatClock(rewind.back.positionMs)} into an earlier episode" +
+                    if (rewind.unwatch.isNotEmpty()) " · Go back marks what played since unwatched" else "",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {

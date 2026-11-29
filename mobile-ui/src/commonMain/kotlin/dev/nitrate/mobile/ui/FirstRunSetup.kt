@@ -146,7 +146,7 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
     val me = data.accounts.firstOrNull { it.key == container.server.currentAccountKey }
     var unlocking by remember { mutableStateOf<SavedAccount?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    SetupIntro("This device is signed in as ${me?.userName ?: "you"}. Others in the house can have their own profile here.")
+    SetupIntro("Signed in as ${me?.userName ?: "you"}")
     PillButton("Continue as ${me?.userName ?: "me"}", null, primary = true, onClick = onNext, modifier = Modifier.fillMaxWidth())
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     data.accounts.filter { it.key != me?.key }.forEach { a ->
@@ -186,7 +186,6 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<RestorePreview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    SetupIntro("Your other devices' playback and plugin settings are saved on your server. Copy one here (you'll see what changes first), or start fresh.")
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     data.backups.forEach { b ->
         ListItem(
@@ -203,7 +202,7 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
 private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     if (output == null) { SetupIntro("No sound output to set up."); PillButton("Next", null, primary = true, onClick = onNext); return }
-    SetupIntro("What's connected to ${output.label}? Stereo films and episodes can play on all your speakers. Change it any time in Settings → Picture & sound.")
+    SetupIntro("What's connected to ${output.label}?")
     SpeakerLayout.entries.forEach { l ->
         ListItem(
             headlineContent = { Text(l.label, style = MaterialTheme.typography.titleMedium) },
@@ -215,7 +214,7 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
 
 @Composable
 private fun PhoneDoneStep(onFinish: () -> Unit) {
-    SetupIntro("You can change any of this later:")
+    SetupIntro("Change any of it later:")
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",

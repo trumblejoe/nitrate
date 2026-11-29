@@ -87,13 +87,7 @@ fun TripsScreen(actions: AppActions) {
         item {
             Row(Modifier.padding(start = 4.dp, end = ScreenPadding, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Column(Modifier.weight(1f)) {
-                    Text("Packing for a trip", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                    Text(
-                        "Plan here or on the TV; each phone, tablet or laptop on the trip downloads its share at home before you leave.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Text("Packing for a trip", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             }
         }
         items(over.filter { it.id !in settled }, key = { "over-${it.id}" }) { trip ->
@@ -104,7 +98,7 @@ fun TripsScreen(actions: AppActions) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Back from ${trip.name}?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        "${records.size} titles were packed on this device. What you started and haven't finished stays either way.",
+                        "${records.size} titles packed here · unfinished ones stay",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -117,7 +111,7 @@ fun TripsScreen(actions: AppActions) {
         }
         if (list.isEmpty()) item {
             Text(
-                "No trips planned. A plan fills itself from the shows you're in the middle of and films you've started, for as much as you usually watch.",
+                "No trips planned",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding),
             )
         }
@@ -212,7 +206,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
         item { SectionTitle("Who carries it", Modifier.padding(top = 16.dp)) }
         if (packers.isEmpty()) item {
             Text(
-                "Open Nitrate once on each phone, tablet or laptop that's coming, and it shows here. TVs don't download.",
+                "Open Nitrate on each device that's coming",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding),
             )
         }
@@ -243,7 +237,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
         }
         if (trip.picks.isEmpty()) item {
             Text(
-                "Nothing yet. \"Fill it for me\" picks the next episodes of what you're watching and films you've started, for about ${TripPlanner.viewingWords((trip.hoursPerDay * trip.days * 3_600_000).toLong())}.",
+                "Nothing yet",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding),
             )
         }
@@ -255,7 +249,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
             ListItem(
                 modifier = Modifier.toggleable(trip.topUpOnWifi, role = Role.Switch) { change(trip.copy(topUpOnWifi = it)) },
                 headlineContent = { Text("Top up on hotel Wi-Fi") },
-                supportingContent = { Text("During the trip, on Wi-Fi that isn't mobile data, swap shows' watched episodes for the next ones") },
+                supportingContent = { Text("Swaps watched episodes for the next") },
                 trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
@@ -305,7 +299,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
     if (confirmDelete) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${trip.name}?") },
-        text = { Text("The plan goes from every device. What's already downloaded stays until you clear it.") },
+        text = { Text("Gone from every device. Downloads stay.") },
         confirmButton = { TextButton(onClick = { scope.launch { trips.delete(trip.id); actions.nav.popBackStack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
     )
@@ -420,6 +414,6 @@ fun PackForTripSheet(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
         list.filter { it.returnMs > now }.forEach { trip ->
             choice(trip.name, tripDates(trip)) { actions.scope.launch { runCatching { trips.addTo(trip, item) } } }
         }
-        choice("Plan a new trip", "Then add it with Add…") { actions.nav.navigate(TripRoute()) }
+        choice("Plan a new trip", null) { actions.nav.navigate(TripRoute()) }
     }
 }

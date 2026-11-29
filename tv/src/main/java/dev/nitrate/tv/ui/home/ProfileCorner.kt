@@ -217,7 +217,6 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     selected = false,
                     onClick = then(settings),
                     headlineContent = { Text("Settings") },
-                    supportingContent = { Text("Picture and sound, display, your account and more") },
                     modifier = if (actions.onProfiles == null) Modifier.focusRequester(first) else Modifier,
                 )
             }

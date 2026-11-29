@@ -67,7 +67,6 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Text("Watch diary", style = MaterialTheme.typography.displaySmall)
-            Text("Every film and episode you finish, in any app. Export it for Letterboxd from the phone app.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 16.dp))
             message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         when {

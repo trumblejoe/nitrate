@@ -73,15 +73,15 @@ fun CatalogsScreen(container: AppContainer, onOpen: (String) -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Comic catalogs", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    when {
-                        catalogs == null -> "Loading…"
-                        catalogs?.isFailure == true -> "The server didn't answer: ${catalogs?.exceptionOrNull()?.message}"
-                        list.isEmpty() -> ComicCatalog.NONE_SET_UP
-                        else -> "Comics from other servers, set up on your Jellyfin server. Where you are in each book is kept there for you."
-                    },
+                when {
+                    catalogs == null -> "Loading…"
+                    catalogs?.isFailure == true -> "The server didn't answer: ${catalogs?.exceptionOrNull()?.message}"
+                    list.isEmpty() -> ComicCatalog.NONE_SET_UP
+                    else -> null
+                }?.let { note -> Text(
+                    note,
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(900.dp),
-                )
+                ) }
             }
         }
         items(list, key = { it.id }) { c ->
@@ -149,7 +149,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                 }
                 if (qr) TvDialog({ qr = false }) {
                     Text("Open CLU", style = MaterialTheme.typography.headlineSmall)
-                    Text("Scan this with your phone to manage the library in CLU: tags, conversions, reading lists.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Scan with your phone", style = MaterialTheme.typography.bodyMedium)
                     dev.nitrate.tv.ui.components.QrCode(c.url)
                     Text(c.url, style = MaterialTheme.typography.bodySmall)
                     val close = remember { FocusRequester() }

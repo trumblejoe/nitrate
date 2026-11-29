@@ -167,8 +167,7 @@ fun AudioChannelTestScreen(repository: MediaServer) {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Audio channel test", style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Each speaker says its name, then plays a burst of noise. Check that the sound comes from the speaker lit up on the map. " +
-                            "Turn the volume down before you start.",
+                        "Turn the volume down first",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -187,8 +186,7 @@ fun AudioChannelTestScreen(repository: MediaServer) {
                 Column(Modifier.padding(top = 24.dp, bottom = 6.dp)) {
                     Text("From your server", style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Files whose title contains \"${ChannelTest.SERVER_TAG}\" appear here and are always played as the original file. " +
-                            "Titles with \"Walk\" and a layout (e.g. \"${ChannelTest.SERVER_TAG} Walk 7.1 TrueHD\") follow the map.",
+                        "Titles with \"${ChannelTest.SERVER_TAG}\"",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -203,7 +201,7 @@ fun AudioChannelTestScreen(repository: MediaServer) {
                         selected = c == current,
                         onClick = { play(c) },
                         headlineContent = { Text("${c.layout} · ${c.format}") },
-                        supportingContent = { Text(if (c.walk) "Walk-through: " + c.speakers.joinToString(" ") { it.short } else "Plays without the map following") },
+                        supportingContent = { Text(if (c.walk) c.speakers.joinToString(" ") { it.short } else "No map") },
                     )
                 }
             }
@@ -239,23 +237,11 @@ private fun OutputReadout(clip: ChannelClip?, output: AudioOutput?, error: Strin
         if (clip == null || output == null) return@Column
         Text(output.description, style = MaterialTheme.typography.bodyMedium)
         val channels = output.channels
-        val hint = when {
-            output.passthrough ->
-                "If a speaker is wrong or silent here, check the receiver's speaker setup (size, distance, wiring)." to false
-            channels != null && channels < clip.speakers.size ->
-                "The TV is downmixing ${clip.speakers.size} channels to $channels. Surround speakers will be silent or folded into the front. " +
-                    "Check the TV's audio output setting (e.g. set it to Auto, Passthrough or Surround instead of Stereo/PCM)." to true
-            else -> "The TV sends every channel; a wrong speaker here points at wiring or receiver setup." to false
-        }
-        Text(
-            hint.first,
+        if (!output.passthrough && channels != null && channels < clip.speakers.size) Text(
+            "The TV is downmixing ${clip.speakers.size} channels to $channels. Surround speakers will be silent or folded into the front. " +
+                "Check the TV's audio output setting (e.g. set it to Auto, Passthrough or Surround instead of Stereo/PCM).",
             style = MaterialTheme.typography.bodySmall,
-            color = if (hint.second) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            "Select a speaker on the map to repeat just that channel.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }

@@ -99,7 +99,7 @@ fun PlayerMoreSheet(
                         SLEEP_MINUTES.forEach { m -> FilterChip(selected = false, onClick = { onSleep(System.currentTimeMillis() + m * 60_000L, false) }, label = { Text("$m min") }) }
                         FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text("End of this") })
                     }
-                    Section("Sound · ${sound.detail}") {
+                    Section("Sound") {
                         dev.nitrate.core.playback.SoundMode.entries.forEach { m -> FilterChip(selected = sound == m, onClick = { setSound(actions, session, m) }, label = { Text(m.label) }) }
                     }
                     val playbackNow by actions.container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
@@ -117,9 +117,9 @@ fun PlayerMoreSheet(
                         if (audioDelay != 0) TextButton(onClick = { setAudioDelay(actions, session, 0) }) { Text("Reset") }
                     }
                     HorizontalDivider()
-                    MenuRow("Find subtitles…", "Search subtitle sites through your server") { page = MorePage.SUBTITLES }
-                    MenuRow("Play on another device…", "Continue on your TV or another app") { page = MorePage.PLAY_ON }
-                    MenuRow("Picture-in-picture", "Keep watching in a small window", onPictureInPicture)
+                    MenuRow("Find subtitles…", null) { page = MorePage.SUBTITLES }
+                    MenuRow("Play on another device…", null) { page = MorePage.PLAY_ON }
+                    MenuRow("Picture-in-picture", null, onPictureInPicture)
                 }
                 MorePage.SUBTITLES -> SubtitleSearch(actions, session, onDone = { language ->
                     session.reloadWithNewSubtitle(language)
@@ -152,10 +152,10 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MenuRow(title: String, detail: String, onClick: () -> Unit) {
+private fun MenuRow(title: String, detail: String?, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        detail?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -218,7 +218,7 @@ private fun PlayOn(actions: AppActions, session: PlaybackSession, onPlayed: () -
     val list = targets?.getOrNull()
     when {
         targets == null -> CircularProgressIndicator()
-        list.isNullOrEmpty() -> Text("No other devices can be controlled right now. Open Nitrate or another Jellyfin app on your TV first.")
+        list.isNullOrEmpty() -> Text("No devices · open Nitrate or Jellyfin on your TV")
         else -> Column {
             list.forEach { t ->
                 MenuRow(t.deviceName ?: t.client ?: "Device", listOfNotNull(t.userName, t.client).joinToString(" · ")) {

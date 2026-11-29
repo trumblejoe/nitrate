@@ -59,10 +59,9 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                 when {
                     l == null -> Text("Reading the book…")
                     !editable -> Text(
-                        l.exceptionOrNull()?.message ?: "Only CBZ books can be changed here. Convert others to CBZ first (CLU can convert a whole library).",
+                        l.exceptionOrNull()?.message ?: "Only CBZ books can be changed here",
                     )
                     else -> {
-                        Text("Saved into the book's ComicInfo.xml on the server; Jellyfin reads it again afterwards.", style = MaterialTheme.typography.bodySmall)
                         ComicInfoFields.EDITABLE.forEach { f ->
                             OutlinedTextField(
                                 values[f.name].orEmpty(), { values[f.name] = it }, Modifier.fillMaxWidth(),

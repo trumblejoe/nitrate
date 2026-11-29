@@ -1036,7 +1036,7 @@ fun PlayerScreen(
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
         }
         if (testPlay != null) Text(
-            testLeft?.let { "Test play · ${(it + 999) / 1000} s left · Back stops it" } ?: "Test play · starting…",
+            testLeft?.let { "Test play · ${(it + 999) / 1000} s left" } ?: "Test play · starting…",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 10.dp),

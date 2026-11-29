@@ -50,8 +50,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
             when {
                 l == null || shown == null -> Text("Loading…")
                 shown.isEmpty() -> Text(
-                    if (l.isEmpty()) "Nothing yet. While watching, a reaction or a message in Group chat stays at that point for your group."
-                    else "Your group has left notes further on. They show here as you get there.",
+                    if (l.isEmpty()) "Nothing yet" else "${l.size} further on",
                 )
                 else -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(shown, key = { it.id }) { n ->
@@ -63,7 +62,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
                         }
                     }
                     if (shown.size < l.size) item {
-                        Text("More further on, shown as you get there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${l.size - shown.size} more further on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -83,7 +82,7 @@ internal fun EarlierChatDialog(actions: AppActions, itemId: String, onDismiss: (
             val l = list
             when {
                 l == null -> Text("Loading…")
-                l.isEmpty() -> Text("No chat kept from watching this together (it's kept 3 years, for those who were there).")
+                l.isEmpty() -> Text("No earlier chat")
                 else -> LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(l) { m ->
                         Column {

@@ -222,7 +222,7 @@ private fun PinnedPage(
         is RowsState.Loaded -> when {
             s.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(top = insets.top)) {
                 placedTabs()
-                Text("This page is empty. Add rows to it from Your pages, or Settings → Display → Pages.",
+                Text("No rows yet",
                     Modifier.padding(horizontal = 58.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = { editing = true }, modifier = Modifier.padding(horizontal = 58.dp)) { Text("Edit rows") }
             }

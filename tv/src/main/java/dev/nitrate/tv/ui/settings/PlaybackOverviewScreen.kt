@@ -102,10 +102,6 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Library playback overview", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "How every film and episode you can see would play on this TV, and why. \"Send to server log\" saves it for your server's admin.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text("All libraries") } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
@@ -191,8 +187,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
         TvDialog(onDismiss = { sample = null }, width = 820) {
             Text("Test a sample", style = MaterialTheme.typography.headlineSmall)
             Text(
-                "${list.size} kinds of file in ${overview?.library ?: "the library"}. One title of each plays for 30 seconds, a few minutes in, " +
-                    "through the normal path (nothing is marked watched). Back stops the one playing.",
+                "${list.size} kinds of file in ${overview?.library ?: "the library"} · 30 s each · nothing marked watched",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 6.dp)) {

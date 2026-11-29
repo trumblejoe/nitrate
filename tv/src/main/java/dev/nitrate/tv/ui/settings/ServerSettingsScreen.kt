@@ -50,10 +50,7 @@ fun ServerSettingsScreen(container: AppContainer) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Server-side settings", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Set for your account on your Jellyfin server, so the same on every device. Your picks in Nitrate (per show or film) come first; this TV's own settings are under Playback and Display.",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                ScopeTag(dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 val settings = result?.getOrNull()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     OutlinedButton(onClick = {

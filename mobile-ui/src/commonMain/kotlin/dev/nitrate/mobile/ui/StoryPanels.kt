@@ -309,7 +309,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(live.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (live.record == null) Text("Found in the script. Write about them and they're kept.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (live.record == null) Text("Found in the script", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChangedBy(live.record)
             OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(notes, { notes = it }, label = { Text(if (list?.kind == ListKind.CHARACTERS) "Bio" else "Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
@@ -479,7 +479,7 @@ private fun RecordHistory(ctx: StoryContext, history: StoryHistory, recordId: St
 @Composable
 fun ActivityPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     val history = ctx.history ?: run {
-        Text("Share this script to keep a history of who changed what.", modifier = modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Only for shared scripts", modifier = modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     var refresh by remember { mutableStateOf(0) }
@@ -635,7 +635,7 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                 when {
                     linkFrom != null -> "Tap what to link ${nameOf(ctx, linkFrom!!)} to"
                     sel != null -> nameOf(ctx, sel)
-                    else -> "Tap a dot to see what it's joined to; pinch to zoom"
+                    else -> ""
                 },
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )

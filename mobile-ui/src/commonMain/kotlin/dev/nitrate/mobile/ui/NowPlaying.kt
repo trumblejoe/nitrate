@@ -294,7 +294,7 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text("Remove the downloaded songs?") },
-        text = { Text("The ${songs.size} songs of this $what come off this device. They stay on your server.") },
+        text = { Text("${songs.size} songs · they stay on your server") },
         confirmButton = { TextButton(onClick = { confirming = false; scope.launch { songs.forEach { actions.container.downloads.remove(it.id) } } }) { Text("Remove") } },
         dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep") } },
     )

@@ -212,24 +212,21 @@ fun PlaylistScreen(
                 dev.nitrate.tv.ui.lists.TvDialog({ more = false }) {
                     Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
                     ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) "Done editing" else "Edit") },
-                        supportingContent = { Text("Move or remove what's in it") }, modifier = Modifier.focusRequester(first))
+                        modifier = Modifier.focusRequester(first))
                     if (onStoryOrder != null) ListItem(
                         selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
                         headlineContent = { Text("In story order") },
-                        supportingContent = { Text("Carry on where you left off, with a recap after a break") },
                         trailingContent = { androidx.tv.material3.Switch(checked = inOrder, onCheckedChange = null) },
                     )
                     pinning?.let { pin ->
                         ListItem(
                             selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
                             headlineContent = { Text(if (pin.onHome) "Unpin from Home" else "Pin to Home") },
-                            supportingContent = { Text("A tab of its own beside Home") },
                             trailingContent = { androidx.tv.material3.Switch(checked = pin.onHome, onCheckedChange = null) },
                         )
                         ListItem(
                             selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
                             headlineContent = { Text(if (pin.inMenu) "Remove from the menu" else "Add to the menu") },
-                            supportingContent = { Text("A menu stop that opens this playlist") },
                             trailingContent = { androidx.tv.material3.Switch(checked = pin.inMenu, onCheckedChange = null) },
                         )
                     }

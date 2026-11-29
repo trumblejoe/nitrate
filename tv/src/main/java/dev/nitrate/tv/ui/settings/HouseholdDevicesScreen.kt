@@ -62,12 +62,8 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Household devices", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Each device sends its own summary when its Library playback overview is read, after a test play and after the TV & receiver check. Only admins see this page.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (devices?.isEmpty() == true) Text("No device has sent a summary yet. Open Library playback overview on a device to send one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (devices?.isEmpty() == true) Text("No summaries yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = ::load, modifier = Modifier.focusRequester(first)) { Text("Read again") }
             }
         }

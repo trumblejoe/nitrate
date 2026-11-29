@@ -72,11 +72,6 @@ fun QueryAnalyzerScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Query analyzer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "Every request this phone made to your server since Nitrate opened: which page or feature asked, how long it took and what makes it costly. " +
-                        "\"Shared\" requests were answered by one already made. To see one page, tap Record a visit, open the page, come back and tap Stop.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 if (log == null) Text("This server connection doesn't record requests.")
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val r = recording
@@ -84,7 +79,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                         if (r == null || !r.recording) {
                             log?.startRecording("visit at ${dev.nitrate.mobile.platform.formatTime(dev.nitrate.android.nowMs())}")
                             everything = false
-                            message = "Recording: open a page, then come back and tap Stop"
+                            message = "Recording · open a page, then Stop"
                         } else { log?.stopRecording(); message = null }
                     }) { Text(if (r?.recording == true) "Stop recording" else "Record a visit") }
                     if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) "Show the visit" else "Show everything") }
@@ -124,7 +119,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             3 -> {
                 item {
                     Text(
-                        "Everyone's Nitrate requests of the last 2 hours by kind, as the server timed them. No names, titles or search words.",
+                        "Everyone · last 2 hours · no names or titles",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding),
                     )
@@ -139,7 +134,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             4 -> {
                 item {
                     Text(
-                        "Each kind of request's typical time over the last 7 days against the 7 before, from the server's own timing (kept 90 days).",
+                        "Last 7 days against the 7 before",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding),
                     )

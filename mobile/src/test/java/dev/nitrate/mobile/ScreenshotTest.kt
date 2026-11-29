@@ -151,10 +151,10 @@ class ScreenshotTest {
             }
         }
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
         // Artwork colours are worked out off the main thread; let them land, then settle animations.
         Thread.sleep(400)
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
         compose.waitForIdle()
         act()
         compose.waitForIdle()
@@ -625,6 +625,22 @@ class ScreenshotTest {
         compose.onAllNodesWithText("In this season").onFirst().assertExists()
     }
 
+    /**
+     * Moves the test clock on [ms] in steps of 100 ms, giving work on real threads (settings being
+     * saved, the fake server answering) a moment between steps, so a check after it never races that
+     * work. Use it for every wait; a bare `advanceTimeBy` made checks flaky on slower machines.
+     */
+    private fun settle(ms: Long) {
+        var left = ms
+        while (left > 0) {
+            val step = minOf(100L, left)
+            compose.mainClock.advanceTimeBy(step)
+            Thread.sleep(5)
+            compose.waitForIdle()
+            left -= step
+        }
+    }
+
     private fun scrollTo(key: String) = compose.onAllNodes(androidx.compose.ui.test.hasScrollToKeyAction()).onFirst().performScrollToKey(key)
 
     /** A show's page with every part on: airing and the next new episode, network and creators, how far through it. */
@@ -692,7 +708,7 @@ class ScreenshotTest {
         shoot("phone-episode-actions") { DetailsScreen(it, "s1e2", null) }
         compose.onNodeWithText("More").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle(1_000)
         compose.onAllNodesWithText("Go to show").onFirst().assertExists()
         compose.onAllNodesWithText("Go to season").onFirst().assertExists()
     }
@@ -702,7 +718,7 @@ class ScreenshotTest {
         shoot("phone-movie-actions") { DetailsScreen(it, "m1", null) }
         compose.onNodeWithText("More").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle(1_000)
         compose.onAllNodesWithText("How it plays").onFirst().assertExists()
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-details-more.png")
     }
@@ -719,7 +735,7 @@ class ScreenshotTest {
         }) { DetailsScreen(it, "s1e2", null) }
         compose.onAllNodesWithText("Chat").onFirst().performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle(1_000)
         compose.onAllNodesWithText("New thread").onFirst().assertExists()
         compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/phone-details-chat-choice.png")
         compose.onAllNodes(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("/", substring = true)).onFirst().performClick()
@@ -742,7 +758,7 @@ class ScreenshotTest {
         }) { DetailsScreen(it, "s1e2", null) }
         compose.onAllNodesWithText("Chat").onFirst().performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle(1_000)
         compose.onAllNodesWithText("Individual").onFirst().assertExists()
         compose.onAllNodesWithText("Will · ", substring = true).onFirst().assertExists()
         compose.onAllNodesWithText("Shared with Will", substring = true).onFirst().assertExists()
@@ -757,7 +773,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onAllNodesWithText("Stop").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         check(fake.soloShares["solo-old"].orEmpty().isEmpty()) { "no longer shared: ${fake.soloShares}" }
         dev.nitrate.android.playback.ChatChoices.choose("s1e2", dev.nitrate.core.companion.ChatPick.On)
     }
@@ -1121,7 +1137,7 @@ class ScreenshotTest {
             compose.waitForIdle()
             androidx.test.espresso.Espresso.pressBack()
             compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(1_500)
+            settle(1_500)
             compose.waitForIdle()
         }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
         compose.onNodeWithText("View").assertDoesNotExist()
@@ -1132,55 +1148,55 @@ class ScreenshotTest {
     private fun openListCustomize() {
         compose.onNodeWithContentDescription("Customize this page").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(1_000)
+        settle(1_000)
         compose.waitForIdle()
     }
 
     private fun scrollGrid() {
         compose.onNode(androidx.compose.ui.test.hasScrollAction()).performTouchInput { swipeUp(startY = centerY + 300f, endY = centerY - 300f, durationMillis = 600) }
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
     }
 
     /** The drawn views on the phone: Vortex, Volumes and Collage (genre lines), filling the page under the bar. */
     @Test fun browseVortex() = shoot("phone-browse-vortex", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.VORTEX))
-    }, act = { compose.mainClock.advanceTimeBy(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browseVolumes() = shoot("phone-browse-volumes", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.VOLUMES))
-    }, act = { compose.mainClock.advanceTimeBy(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browseCollage() = shoot("phone-browse-collage", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COLLAGE))
-    }, act = { compose.mainClock.advanceTimeBy(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.CORRIDOR))
-    }, act = { compose.mainClock.advanceTimeBy(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browsePanes() = shoot("phone-browse-panes", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PANES))
-    }, act = { compose.mainClock.advanceTimeBy(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
-    }, act = { compose.mainClock.advanceTimeBy(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Sorted by release: the strip down the side is decades; the bar's View pill names the view. */
     @Test fun browseJumpDecades() = shoot("phone-browse-decades", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.VORTEX, sort = dev.nitrate.core.pages.QuerySort.RELEASE_DATE, descending = true))
     }, act = {
-        compose.mainClock.advanceTimeBy(1_500)
+        settle(1_500)
         assert(compose.onAllNodes(androidx.compose.ui.test.hasText("2010s"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "decades on the strip" }
         assert(compose.onAllNodes(androidx.compose.ui.test.hasText("Vortex"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "View pill" }
     }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** A keyboard's ] moves to the next view (iPad, desktop). */
     @Test fun browseBracketChangesView() = shoot("phone-browse-bracket", act = {
-        compose.mainClock.advanceTimeBy(800)
+        settle(800)
         compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.RightBracket) }
-        compose.mainClock.advanceTimeBy(800)
+        settle(800)
         val next = dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.let { it[(it.indexOf(dev.nitrate.core.pages.BrowseView.GRID) + 1) % it.size] }
         assert(compose.onAllNodes(androidx.compose.ui.test.hasText(next.label), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "now ${next.label}" }
     }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
@@ -1319,7 +1335,7 @@ class ScreenshotTest {
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/phone-remote-goto.png")
         compose.onNodeWithText("Search").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         check("s1:GoToSearch" in server.commandsSent) { server.commandsSent.toString() }
         compose.onNodeWithText("Choose for Living room TV").performClick()
         compose.waitForIdle()
@@ -1538,7 +1554,7 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("Check now").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.onNodeWithText("Copy report").performScrollTo().assertExists()
         compose.onAllNodesWithText("Credits start at 1:50:00.", substring = true).onFirst().assertExists()
     }) { ManageItemScreen(it, "m1") }
@@ -1563,7 +1579,7 @@ class ScreenshotTest {
         shoot("phone-editor-details", setup = { c -> asEditor(c); canManageEpisode = c.canManageMetadata("s1e2") }, act = {
             compose.onNodeWithText("More").performClick()
             compose.waitForIdle()
-            compose.mainClock.advanceTimeBy(1_000)
+            settle(1_000)
         }, wholeScreen = true) { DetailsScreen(it, "m1", null) }
         compose.onAllNodesWithText("Manage").onFirst().assertExists()
         check(!canManageEpisode) { "an episode outside the editor's libraries offered Manage" }
@@ -1576,7 +1592,7 @@ class ScreenshotTest {
     }, act = {
         compose.onNodeWithText("Save changes").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.onAllNodesWithText("Couldn't save: You can't edit this title").onFirst().assertExists()
     }) { ManageItemScreen(it, "m1") }
 
@@ -1584,10 +1600,10 @@ class ScreenshotTest {
     @Test fun serverAdminEditors() = shoot("phone-server-admin-editors", setup = { c -> withEditors(c) }, act = {
         compose.onNodeWithText("Users").performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.onAllNodesWithText("Sam").onFirst().performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasText("Delete media")))
             .onFirst().performScrollToNode(androidx.compose.ui.test.hasText("In these libraries"))
         compose.waitForIdle()
@@ -1597,7 +1613,7 @@ class ScreenshotTest {
     @Test fun metadataEdits() = shoot("phone-metadata-edits", setup = { c -> withEditors(c) }, act = {
         compose.onNodeWithText("Metadata edits").performScrollTo().performClick()
         compose.waitForIdle()
-        compose.mainClock.advanceTimeBy(500)
+        settle(500)
         compose.onAllNodesWithText("Undo").assertCountEquals(2)
     }) { ServerAdminScreen(it) }
 
@@ -1624,7 +1640,7 @@ class ScreenshotTest {
     /** The first-time question after signing in, and what restoring would change. */
     @Test
     fun backupPrompt() = shoot("phone-backup-prompt") {
-        dev.nitrate.mobile.ui.RestoreChooser("Set this device up like…", "Your other devices' settings are saved on your server. Choose one to copy its playback and plugin settings here; you'll see what changes first.",
+        dev.nitrate.mobile.ui.RestoreChooser("Set this device up like…", null,
             dev.nitrate.testing.SampleBackups.list, it.container.backups, "Not now", {}, {})
     }
 

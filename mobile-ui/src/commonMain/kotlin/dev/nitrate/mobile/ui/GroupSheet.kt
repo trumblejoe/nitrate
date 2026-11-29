@@ -142,19 +142,19 @@ private fun GroupMain(
     Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
         Heading("Group Watch Session")
-        Action("Leave the Group Watch Session", "Carry on by yourself from here", onClick = onLeaveSession)
-        if (chip.startedByMe) Action("End it for everyone", "Everyone carries on by themselves", onClick = onEndSession)
+        Action("Leave the Group Watch Session", null, onClick = onLeaveSession)
+        if (chip.startedByMe) Action("End it for everyone", null, onClick = onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
             "Start a Group Watch Session",
-            "With " + WithChip.nameOf(chip.group!!) + ": they're asked to join, and everyone starts together on their own screen",
+            "With " + WithChip.nameOf(chip.group!!),
             onClick = onStartSession,
         )
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
         "We're in the same room",
-        if (chip.roomNames.isEmpty()) "Pick who's here: it counts in the group for them too" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+        if (chip.roomNames.isEmpty()) null else "Here: " + WithChip.and(chip.roomNames),
     ) { go(GroupPage.ROOM) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
@@ -259,14 +259,13 @@ private fun Conversation(
         if (on) TextButton(onClick = { onTurn(false) }) { Text("Turn off") }
     }
     if (!on) {
-        Text("Nothing pops up, and nothing is sent.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text("Turn on") }
         return
     }
     if (missed.isNotEmpty()) TextButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
     LazyColumn(Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 300.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (history.isEmpty()) item {
-            Text("Nothing yet up to here. A reaction or a message stays at this point for your group.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(history, key = { it.id }) { n ->
             Column {
@@ -327,7 +326,7 @@ internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPi
 private fun RoomPicker(chip: WithChip, group: dev.nitrate.core.partners.WatchGroup, onDone: (List<String>) -> Unit, onBack: () -> Unit) {
     var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == group.id }?.present?.toSet() ?: group.others.map { it.id }.toSet()) }
     Text("We're in the same room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Text("Who's watching here with you? It counts in the group for them too.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("Who's here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
     group.others.forEach { p ->
         Row(
             Modifier.fillMaxWidth().toggleable(value = p.id in here, role = Role.Checkbox) { on -> here = if (on) here + p.id else here - p.id }.padding(vertical = 6.dp),
@@ -363,9 +362,9 @@ private fun Choice(text: String, selected: Boolean, detail: String? = null, onCl
 }
 
 @Composable
-private fun Action(title: String, detail: String, bold: Boolean = false, onClick: () -> Unit) {
+private fun Action(title: String, detail: String?, bold: Boolean = false, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(vertical = 8.dp)) {
         Text(title, style = if (bold) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleSmall, fontWeight = if (bold) FontWeight.Bold else null)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

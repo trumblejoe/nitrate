@@ -114,14 +114,9 @@ fun TvCheckScreen(container: AppContainer) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("TV & receiver check", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Short clips from your server, each about 20 seconds. Watch the TV for its HDR or Dolby Vision badge (or its picture mode changing) " +
-                        "and the receiver's display for the sound format, then say what you saw. Only you can see those; Nitrate keeps your answers for this device.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 when {
                     clips == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    clips!!.isEmpty() -> Text("Your server doesn't have the clips: they come with the Nitrate Companion plugin (update it in Jellyfin's Dashboard → Plugins).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> Button(onClick = { val all = clips!!; queue = all.drop(1); play(all.first()) }, modifier = Modifier.focusRequester(first)) {
                         Text("Check them all (about ${(clips!!.size * 30 + 59) / 60} min)")
                     }

@@ -52,7 +52,7 @@ fun BackupPrompt(manager: DeviceBackupManager) {
     val o = offer ?: return
     RestoreChooser(
         title = "Set this TV up like…",
-        intro = "Your other devices' settings are saved on your server. Choose one to copy its playback and plugin settings here; you'll see what changes first.",
+        intro = null,
         backups = o.backups,
         manager = manager,
         dismissLabel = "Not now",
@@ -100,8 +100,8 @@ internal fun RestoreChooser(
 /** What restoring would change, setting by setting. */
 @Composable
 internal fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) = DifferencesPanel(
-    intro = "From ${preview.source.deviceName}, saved ${age(preview.source.savedAtMs)}. " +
-        if (preview.sameModel) "Same model, so its codec test results come too." else "A different model, so this TV keeps its own codec test results.",
+    intro = "${preview.source.deviceName} · ${age(preview.source.savedAtMs)}" +
+        if (preview.sameModel) " · same model: test results too" else "",
     differences = preview.differences,
     onApply = onApply,
     onBack = onBack,
@@ -125,7 +125,7 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
             modifier = Modifier.focusRequester(apply),
         )
         ListItem(selected = false, onClick = onBack, headlineContent = { Text("Back") })
-        if (n == 0) Text("Nothing would change: this TV already has the same settings.")
+        if (n == 0) Text("✓ Already the same")
         differences.groupBy { it.section }.forEach { (section, list) ->
             Text(section, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
             list.forEach { d ->
@@ -157,12 +157,6 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
         item {
             Column(Modifier.padding(bottom = 16.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Device backup", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "This TV's playback and plugin settings are saved to your account on your server a few seconds after any change, " +
-                        "so a new or reset device can start the same way. No PINs; scripts have their own backup.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
         item {
@@ -189,7 +183,6 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                     }
                 },
                 headlineContent = { Text("Restore from another device") },
-                supportingContent = { Text("Copy another device's settings here; shows the differences first") },
                 modifier = Modifier.widthIn(max = 720.dp),
             )
         }

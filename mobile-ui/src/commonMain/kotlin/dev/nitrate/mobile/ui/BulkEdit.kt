@@ -71,7 +71,6 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
             Text("Edit ${items.size} titles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             when (step) {
                 "edit" -> {
-                    Text("Only what you fill in changes; everything else about each title stays as it is.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Genres", style = MaterialTheme.typography.titleSmall)
                     OutlinedTextField(addGenres, { addGenres = it }, label = { Text("Add (comma between)") }, modifier = Modifier.fillMaxWidth())
                     if (presentGenres.isNotEmpty()) {
@@ -93,7 +92,6 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                         OutlinedTextField(rating?.takeIf { it.isNotEmpty() }.orEmpty(), { rating = it.ifBlank { null } }, label = { Text("Set to") }, singleLine = true, modifier = Modifier.weight(1f))
                     }
                     Text("Locked against refreshes", style = MaterialTheme.typography.titleSmall)
-                    Text("Select once to lock, again to unlock, again to leave as it is.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LockableField.entries.forEach { f ->
                             val state = locks[f]
@@ -113,7 +111,7 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                     }
                 }
                 "review" -> {
-                    Text("This will, for each of the ${items.size} titles:", style = MaterialTheme.typography.bodyMedium)
+                    Text("For each of the ${items.size} titles:", style = MaterialTheme.typography.bodyMedium)
                     edit.describe().forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
                     Text(items.take(8).joinToString { it.name } + if (items.size > 8) " and ${items.size - 8} more" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

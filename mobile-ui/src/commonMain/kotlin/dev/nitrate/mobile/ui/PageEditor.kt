@@ -102,13 +102,13 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
                     IconButton(onClick = onDone) { Icon(Icons.Default.Close, "Done") }
                     Column(Modifier.weight(1f)) {
                         Text("Edit $pageTitle", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (vm.pageKey.startsWith("custom/")) "This page's rows are the same on every device" else "Saved in this device's display profile", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(if (vm.pageKey.startsWith("custom/")) "Every device" else "This display profile", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     TextButton(onClick = { confirmReset = true }) { Text("Reset") }
                 }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (entries.isEmpty()) item {
-                        Text("No rows yet. Add one to start this page.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
+                        Text("No rows yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 24.dp))
                     }
                     itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                         EntryCard(
@@ -164,7 +164,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
         NitrateDialog(
             onDismissRequest = { confirmReset = false },
             title = { Text("Reset $pageTitle?") },
-            text = { Text("Puts the app's rows back in their usual order and removes rows you added.") },
+            text = { Text("Rows you added are removed.") },
             confirmButton = { TextButton(onClick = { vm.reset(); confirmReset = false }) { Text("Reset") } },
             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
         )
@@ -239,10 +239,7 @@ private fun EntryDialog(
                 }
                 if (style == RowStyle.WIDE) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Show cards")
-                            Text("Off: one title at a time filling the screen, swiped through", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text("Show cards", Modifier.weight(1f))
                         Switch(checked = cards, onCheckedChange = { cards = it }, modifier = Modifier.labelled("Show cards"))
                     }
                 }
@@ -411,10 +408,6 @@ fun RowBuilderDialog(
                 BuilderTab.COLLECTION -> PickList(collections, picked?.id ?: (initial as? RowSource.Collection)?.id, "You don't have any collections yet.") { picked = it; if (name.isBlank()) name = it.name }
                 BuilderTab.PLAYLIST -> PickList(playlists, picked?.id ?: (initial as? RowSource.Playlist)?.id, "You don't have any playlists yet.") { picked = it; if (name.isBlank()) name = it.name }
                 BuilderTab.APP -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        "Nitrate's own rows, on this page too. They share Home's answers, so showing one on several pages asks your server once.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
                         Row(
                             Modifier.fillMaxWidth().selectable(appKey == k.key, role = Role.RadioButton) { appKey = k.key }.padding(vertical = 6.dp),

@@ -72,10 +72,6 @@ fun TripsScreen(container: AppContainer, onOpen: (String) -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Packing for a trip", style = MaterialTheme.typography.headlineMedium)
-                Text(
-                    "Plan it here; each phone, tablet or laptop on the trip downloads its share at home before you leave. The TV doesn't download: away from home it streams at the quality set in Picture & sound.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Button(onClick = { onOpen("") }, modifier = Modifier.focusRequester(first)) { Text("Plan a trip") }
             }
         }
@@ -139,7 +135,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
 
         item { Text("Who carries it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
         if (packers.isEmpty()) item {
-            Text("Open Nitrate once on each phone, tablet or laptop that's coming, and it shows here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No phones, tablets or laptops yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         packers.forEach { packer ->
             val device = trip.device(packer.deviceId)
@@ -162,14 +158,14 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 item(key = "q-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(quality = QUALITIES.after(it.quality)) else it })) },
-                        headlineContent = { Text("Quality on ${packer.name}") }, supportingContent = { Text("Auto takes the best that fits its room") },
+                        headlineContent = { Text("Quality on ${packer.name}") },
                         trailingContent = { Text(device.quality?.label ?: "Auto") }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
                 item(key = "r-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(roomBytes = ROOMS.after(it.roomBytes)) else it })) },
-                        headlineContent = { Text("Room on ${packer.name}") }, supportingContent = { Text("How much of its space the trip may use") },
+                        headlineContent = { Text("Room on ${packer.name}") },
                         trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it) } ?: "All free space") }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
@@ -204,7 +200,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             ListItem(
                 selected = false, onClick = { change(trip.copy(topUpOnWifi = !trip.topUpOnWifi)) },
                 headlineContent = { Text("Top up on hotel Wi-Fi") },
-                supportingContent = { Text("During the trip, on Wi-Fi that isn't mobile data, swap shows' watched episodes for the next ones") },
+                supportingContent = { Text("Watched episodes → the next ones") },
                 trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
@@ -275,7 +271,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
     if (confirmDelete) TvDialog(onDismiss = { confirmDelete = false }) {
         val focus = remember { FocusRequester() }
         Text("Delete ${trip.name}?", style = MaterialTheme.typography.titleLarge)
-        Text("The plan goes from every device. What's already downloaded stays until it's cleared on each.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("From every device. Downloads stay until cleared.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text("Cancel") }
             Button(onClick = { scope.launch { trips.delete(trip.id); onDone() } }) { Text("Delete") }

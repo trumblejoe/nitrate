@@ -84,14 +84,14 @@ fun DesktopPlayerMore(
                         }
                     }
                 }
-                Timing("Audio sync", audioDelay, "Sound later if it comes before the picture (a TV or receiver that adds lag).", session::setAudioDelay)
-                Timing("Subtitle timing", subDelay, "Subtitles later if they show before the line is said.", session::setSubtitleDelay)
+                Timing("Audio sync", audioDelay, "+ plays the sound later", session::setAudioDelay)
+                Timing("Subtitle timing", subDelay, "+ shows subtitles later", session::setSubtitleDelay)
 
                 Text("This PC", style = MaterialTheme.typography.titleSmall)
-                Text("For the next video. Kept on this PC only.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("From the next video", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Send to a receiver untouched (bitstream)", style = MaterialTheme.typography.labelLarge)
                 Text(
-                    "Off unless your PC's sound goes to an AV receiver over HDMI or S/PDIF that decodes these. A soundbar or TV speakers may stay silent.",
+                    "Only with an AV receiver that decodes these",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

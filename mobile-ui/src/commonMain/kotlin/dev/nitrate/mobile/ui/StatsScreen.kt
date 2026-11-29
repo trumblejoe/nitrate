@@ -88,7 +88,7 @@ fun StatsScreen(actions: AppActions) {
         when {
             history == null -> Text("Adding it up…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             history?.isFailure == true -> Text("Couldn't read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
-            stats == null || (stats.isEmpty && years.isEmpty()) -> Text("Nothing finished yet. Watch something and come back.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            stats == null || (stats.isEmpty && years.isEmpty()) -> Text("Nothing finished yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     years.forEach { y -> FilterChip(selected = year == y, onClick = { year = y }, label = { Text("$y") }) }
@@ -100,12 +100,10 @@ fun StatsScreen(actions: AppActions) {
                     Column {
                         Text("Time in front of the screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyMedium)
-                        Text("Counted by your server as you watch, in any app that tells it what plays: rewatches, unfinished titles and stops part way included, pauses not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text(
-                    fromDiary?.let { "From your watch diary, which counts every watch on its own date (since ${dev.nitrate.mobile.platform.formatDate(it)}; before that, your server's record of the last time you watched each title)." }
-                        ?: "From your server's record of what you finished. It keeps only the last time you watched each title, so a title counts in that year; time counts every play.",
+                    fromDiary?.let { "From your watch diary since ${dev.nitrate.mobile.platform.formatDate(it)}" } ?: "From your server's watch history",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -135,7 +133,6 @@ private fun StatsBody(s: WatchStats) {
 private fun GroupsBody(s: dev.nitrate.core.stats.SplitStats) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("With your watch groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text("Watched with a group: counted here, not in your own figures above.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes), "with groups", Modifier.weight(1f))
             BigNumber("${s.withGroups.films + s.withGroups.episodes}", "films and episodes", Modifier.weight(1f))

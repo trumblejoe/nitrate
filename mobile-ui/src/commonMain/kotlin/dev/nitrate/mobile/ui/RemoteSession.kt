@@ -70,10 +70,6 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
         Text("Group Watch Session", style = MaterialTheme.typography.labelLarge, color = accentColor())
         val s = live
         if (s == null) {
-            Text(
-                "Start one on $deviceName: pick who, then what. It waits for them before playing, and you start it from here.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (!picking) {
                 Button(onClick = { picking = true }) { Text("Start a Group Watch Session") }
             } else {

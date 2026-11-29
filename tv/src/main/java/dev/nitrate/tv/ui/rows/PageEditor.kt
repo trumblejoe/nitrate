@@ -100,14 +100,14 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text("Edit $pageTitle", style = MaterialTheme.typography.headlineSmall)
-                    Text(if (vm.pageKey.startsWith("custom/")) "This page's rows are the same on every device" else "Saved in this device's display profile", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (vm.pageKey.startsWith("custom/")) "Every device" else "This display profile", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Button(onClick = { adding = true }, modifier = Modifier.focusRequester(first)) { Text("Add row") }
                 OutlinedButton(onClick = { vm.reset() }) { Text("Reset") }
                 OutlinedButton(onClick = onDone) { Text("Done") }
             }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                if (entries.isEmpty()) item { Text("No rows yet. Add one to start this page.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (entries.isEmpty()) item { Text("No rows yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     // Fast-forward / Rewind here too: the row's next / previous artwork style.
                     val shownRow = loaded.firstOrNull { it.key == e.rowKey }
@@ -343,10 +343,6 @@ fun RowBuilder(
                     Spacer(Modifier.height(8.dp))
                 }
                 Source.APP -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Nitrate's own rows, on this page too. They share Home's answers, so showing one on several pages asks your server once.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
                         ListItem(
                             selected = appKey == k.key,

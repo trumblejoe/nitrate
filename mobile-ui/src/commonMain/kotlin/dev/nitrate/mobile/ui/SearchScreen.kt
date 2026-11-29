@@ -135,9 +135,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                             }
                         }
                     }
-                } else item {
-                    Text("Find films, shows, episodes, people, playlists, and anything else in your libraries: music, books, videos, channels.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding))
-                }
+                } else Unit
                 results?.isFailure == true -> item { Text("Couldn't search: ${results?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 r == null -> Unit
                 r.isEmpty && lines.isEmpty() -> item { Text("Nothing matches “$query”.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }

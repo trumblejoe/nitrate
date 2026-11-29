@@ -146,7 +146,6 @@ fun SessionCountdown(seconds: Int?, waiting: String?, onStartNow: (() -> Unit)? 
             Text("$seconds", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White)
         } else {
             Text(waiting!!, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center)
-            Text("Everyone who joins in the first minute starts together.", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             onStartNow?.let { TextButton(onClick = it) { Text("Start now") } }
         }
     }
@@ -190,7 +189,7 @@ fun WatchInvitePrompt(actions: AppActions) {
     NitrateDialog(
         onDismissRequest = { scope.launch { container.dismissInvite(invite) } },
         title = { Text("Watch with them?") },
-        text = { Text(invite.text + ". Joining puts you in their session: what they play, plays for you.") },
+        text = { Text(invite.text) },
         confirmButton = { TextButton(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }) { Text("Join") } },
         dismissButton = { TextButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text("Not now") } },
     )

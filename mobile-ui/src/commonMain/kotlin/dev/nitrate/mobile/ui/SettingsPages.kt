@@ -108,7 +108,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SoundMode.entries.forEach { m -> FilterChip(selected = playback.soundMode == m, onClick = { updatePlayback { it.withSoundMode(m) } }, label = { Text(m.label) }) }
                                 }
-                                Text(playback.soundMode.detail + ". " + SoundMode.RECEIVER_NOTE)
+                                if (playback.soundMode != SoundMode.NORMAL) Text("No Atmos while on")
                             }
                         },
                     )
@@ -123,7 +123,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         headlineContent = { Text("Music loudness") },
                         supportingContent = {
                             Column {
-                                Text(playback.levelling.note + ". Only ever quieter, never boosted.")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     dev.nitrate.core.music.Levelling.entries.forEach { l ->
                                         FilterChip(playback.levelling == l, { updatePlayback { it.copy(levelling = l) } }, label = { Text(l.label) })
@@ -138,7 +137,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         headlineContent = { Text("Audio sync") },
                         supportingContent = {
                             Column {
-                                Text(dev.nitrate.core.playback.AudioSync.label(playback.audioDelayMs) + ". Change it if lips and voices don't line up, e.g. with Bluetooth headphones or a receiver that adds lag; also in the player's menu.")
+                                Text(dev.nitrate.core.playback.AudioSync.label(playback.audioDelayMs))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                                         OutlinedButton(onClick = { updatePlayback { it.copy(audioDelayMs = dev.nitrate.core.playback.AudioSync.clamp(it.audioDelayMs + d)) } }) {
@@ -151,81 +150,71 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         },
                     )
                 }
-                item { Toggle("Line up drifting sound", "When sound and picture slowly drift apart while playing (e.g. sound passed through to a receiver), line them up again at once", playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                item { Toggle("Line up drifting sound", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
                 playback.decodeHere.sorted().forEach { codec ->
                     item {
                         ListItem(
                             headlineContent = { Text("${dev.nitrate.core.playback.codecLabel(codec)} decoded here") },
-                            supportingContent = { Text("Chosen because it kept drifting from the picture when passed through to a receiver") },
+                            supportingContent = { Text("Drifted when passed through") },
                             trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(decodeHere = it.decodeHere - codec) } }) { Text("Pass through again") } },
                         )
                     }
                 }
                 heading("Player")
-                item { Toggle("Keep playing in the background", "Audio continues with the screen off or in another app", playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
-                item { Toggle("Picture-in-picture", "Leaving the app mid-video keeps it in a small window", playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
-                item { Toggle("Swipe for brightness and volume", "Up and down on the left of the video for brightness, on the right for volume", playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
+                item { Toggle("Keep playing in the background", null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
+                item { Toggle("Picture-in-picture", null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
+                item { Toggle("Swipe for brightness and volume", "Left: brightness · Right: volume", playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
                 heading("Streaming")
                 item {
-                    Choice("Quality at home", formatBitrate(playback.maxBitrate), "On the server's own network. No limit plays every file as it is; set a cap to have the server convert big files down") {
+                    Choice("Quality at home", formatBitrate(playback.maxBitrate)) {
                         val list = PlaybackSettings.BITRATES
                         updatePlayback { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 item {
-                    Choice("Quality away from home", formatBitrate(playback.awayMaxBitrate), "Off the server's network (a VPN counts as away). Auto times a quick test download and asks for 70% of it") {
+                    Choice("Quality away from home", formatBitrate(playback.awayMaxBitrate), "A VPN counts as away") {
                         val list = PlaybackSettings.AWAY_BITRATES
                         updatePlayback { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 if (dev.nitrate.mobile.platform.hasMobileData) item {
-                    Choice("Quality on mobile data", formatBitrate(playback.mobileMaxBitrate), "On mobile data or a hotspot, wherever you are. Auto measures as away does; a cap saves your data plan") {
+                    Choice("Quality on mobile data", formatBitrate(playback.mobileMaxBitrate)) {
                         val list = PlaybackSettings.MOBILE_BITRATES
                         updatePlayback { it.copy(mobileMaxBitrate = list[(list.indexOf(it.mobileMaxBitrate) + 1).mod(list.size)]) }
                     }
                 }
-                item { Toggle("Lower the quality automatically", "When it keeps buffering (twice in a minute), lower the quality by itself. Off: it's offered with one press", playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
-                item { Link("Advanced", "Dolby Vision profile 7, 3D, resolution limit, direct play, and the formats this phone plays") { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
+                item { Toggle("Lower the quality automatically", null, playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
+                item { Link("Advanced", "Dolby Vision 7, 3D, formats") { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
             }
             SettingsPage.ADVANCED -> {
-                item {
-                    Text(
-                        "For troubleshooting and unusual setups. Leave these as they are unless something plays wrong; \"Why converting?\" in the player and \"How it plays\" on a title suggest the right change.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
                 heading("Picture")
                 item {
-                    Toggle("Dolby Vision profile 7 as 8.1", "UHD Blu-ray Dolby Vision is converted while it plays, for Dolby Vision instead of HDR10 on devices that take profile 8. Turn off only if those films look wrong", playback.convertProfile7) { v ->
+                    Toggle("Dolby Vision profile 7 as 8.1", null, playback.convertProfile7) { v ->
                         updatePlayback { it.copy(convertProfile7 = v) }
                     }
                 }
                 item {
                     val t = playback.threeD
-                    Choice("3D films", t.label, t.detail) {
+                    Choice("3D films", t.label) {
                         val all = dev.nitrate.core.playback.ThreeDMode.entries
                         updatePlayback { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
                     }
                 }
                 item {
-                    Choice("Maximum resolution", playback.maxResolution.label, "Larger video is converted down by the server") {
+                    Choice("Maximum resolution", playback.maxResolution.label) {
                         updatePlayback { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
                     }
                 }
                 heading("Troubleshooting")
-                item { Toggle("Allow direct play", "Files play as they are when this phone supports them. Turning this off makes the server convert everything", playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
-                item { Toggle("Allow direct stream", "Repackaged without re-encoding when only the container is unsupported. Turning this off converts those too", playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
+                item { Toggle("Allow direct play", null, playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
+                item { Toggle("Allow direct stream", null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
                 heading("Formats")
-                item { Text("Tap to cycle Automatic → This device → Server converts. Automatic follows what this device reports (and the device check, where run); Server converts always has the server convert that format here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp)) }
                 items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id))
                 }
             }
             SettingsPage.SUBTITLES -> {
-                item {
-                    Text("How subtitles look. Which language plays is set per show, and by your server account (Account → Server-side settings).", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
                 item { SubtitleStyleEditor(playback.subtitleStyle) { st -> updatePlayback { it.copy(subtitleStyle = st) } } }
             }
@@ -233,7 +222,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }
                 item { DisplayProfileRow(actions) }
                 displayLook(prefs, updatePrefs)
-                item { Link("What's shown", "Ratings, year, genres, descriptions, logos, progress and the rest on cards and pages") { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
+                item { Link("What's shown", null) { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
                 item { Link("Details pages", dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: "Your own") { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
                 heading("Your server account", dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
@@ -250,9 +239,9 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 heading("Your display profile", dev.nitrate.core.settings.SettingScope.PROFILE, profile)
                 watchingSettings(prefs, updatePrefs)
                 heading("All your devices", dev.nitrate.core.settings.SettingScope.EVERYWHERE)
-                item { Toggle("Hide spoilers", "Blur stills and hold back descriptions of episodes and films you haven't seen", prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
+                item { Toggle("Hide spoilers", null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
                 heading("This phone", dev.nitrate.core.settings.SettingScope.DEVICE)
-                item { Toggle("Ask \"Still watching?\"", "After two episodes play on by themselves with nothing pressed, stop and ask. No answer: go back to where you last pressed something", playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
+                item { Toggle("Ask \"Still watching?\"", "After 2 episodes untouched", playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
             }
             SettingsPage.NOTIFICATIONS -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
@@ -263,19 +252,14 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { PartyRemindersToggle(actions) }
             }
             SettingsPage.BACKUP -> {
-                item {
-                    Text("This phone's playback and plugin settings, kept on your server so a new device can start the same way. No PINs; screenplays have their own backup.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                }
                 item { DeviceBackupSection(c.backups) }
             }
             SettingsPage.REMOTE -> item { RemoteTargets(actions) }
             SettingsPage.UPDATES -> {
-                item { Text("New versions from Nitrate's releases. Android asks before installing.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 item { UpdatesSection(c.updater) }
                 item { CompanionUpdatesSection(c) }
             }
             SettingsPage.PLUGINS -> {
-                item { Text("Built in; switch them on or off for this phone.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) }
                 pluginSettings(actions)
             }
         }
@@ -303,27 +287,27 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                                     Scope.SERIES -> "Whole series"
                                 },
                             ) { scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(scope = Scope.entries[(it.scope.ordinal + 1) % Scope.entries.size]) } } }
-                            Toggle("Include specials", "Specials placed before, during or after seasons count", previous.includeSpecials) { v ->
+                            Toggle("Include specials", null, previous.includeSpecials) { v ->
                                 scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(includeSpecials = v) } }
                             }
-                            Toggle("Spot missing episodes", "Gaps in episode or season numbering", previous.detectGaps) { v ->
+                            Toggle("Spot missing episodes", null, previous.detectGaps) { v ->
                                 scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(detectGaps = v) } }
                             }
                         }
                         WritingPlugin.id -> {
-                            Toggle("Back up screenplays to the server", "Keeps a copy in your Jellyfin account for other devices", writing.backupToServer) { v ->
+                            Toggle("Back up screenplays to the server", null, writing.backupToServer) { v ->
                                 scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(backupToServer = v) } }
                             }
                             ScriptSyncSettings(actions)
                         }
-                        dev.nitrate.core.partners.WatchPartnersPlugin.ID -> if (partnersAvailable(actions)) PluginLink("Watch groups", "Your groups, invites, and keeping your account private") {
+                        dev.nitrate.core.partners.WatchPartnersPlugin.ID -> if (partnersAvailable(actions)) PluginLink("Watch groups", null) {
                             actions.nav.navigate(WatchPartnersRoute)
-                        } else PluginNote("Needs the Nitrate Companion plugin on your server.")
+                        } else PluginNote("Needs Nitrate Companion on your server")
                         dev.nitrate.core.channels.ChannelsPlugin.id -> {
                             val companion by c.companion.collectAsState()
-                            if (companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true) PluginLink("Open Channels", "The guide; admins make and change channels there") {
+                            if (companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true) PluginLink("Open Channels", null) {
                                 actions.nav.navigate(ChannelsRoute)
-                            } else PluginNote("Needs the Nitrate Companion plugin on your server.")
+                            } else PluginNote("Needs Nitrate Companion on your server")
                         }
                         else -> Unit
                     }
@@ -341,11 +325,11 @@ internal fun PluginBlock(name: String, description: String, on: Boolean, onToggl
 }
 
 @Composable
-internal fun PluginLink(title: String, detail: String, onClick: () -> Unit) {
+internal fun PluginLink(title: String, detail: String?, onClick: () -> Unit) {
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(title) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
 }
@@ -357,9 +341,9 @@ internal fun PluginNote(text: String) = ListItem(headlineContent = { Text(text, 
 internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
     item(key = "easy") {
         Toggle(
-            "Easy mode", "Bigger text and buttons, only the essential tabs and player controls, and a question before anything is deleted or signed out",
+            "Easy mode", "Bigger text, fewer buttons",
             prefs.easyMode,
-        ) { v -> update { it.copy(easyMode = v) } }
+        ) { v -> update { it.withEasyMode(v) } }
     }
     item(key = "accent") {
         ListItem(
@@ -378,14 +362,14 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
             },
         )
     }
-    item(key = "black") { Toggle("True black", "Pure black backgrounds, for OLED screens", prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
+    item(key = "black") { Toggle("True black", null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
     item(key = "titles") {
         Choice("Titles under cards", prefs.cardTitles.label) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }
     item(key = "grid") {
         // A library's full list: tabs and bar pinned, or scrolling away with the posters.
         val grids = dev.nitrate.core.pages.GridLayout.entries
-        Choice("Library lists", prefs.phoneGridLayout.label, prefs.phoneGridLayout.phoneDetail) { update { it.copy(phoneGridLayout = grids[(it.phoneGridLayout.ordinal + 1) % grids.size]) } }
+        Choice("Library lists", prefs.phoneGridLayout.label) { update { it.copy(phoneGridLayout = grids[(it.phoneGridLayout.ordinal + 1) % grids.size]) } }
     }
 }
 
@@ -393,7 +377,7 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
 internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
     item(key = "credit_scenes") {
         Toggle(
-            "Skip to scenes in the credits", "When a film has a scene during or after its credits and Nitrate knows where, jump to it when the credits start (\"Watch credits\" goes back). Off: just offer it",
+            "Skip to scenes in the credits", null,
             prefs.creditScenes,
         ) { v -> update { it.copy(creditScenes = v) } }
     }
@@ -401,20 +385,20 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         // Cycles Never → 3 days → 1 week → 2 weeks → 1 month.
         val choices = dev.nitrate.core.recap.RECAP_CHOICES
         val i = choices.indexOfFirst { it.first == prefs.recapAfterDays }.coerceAtLeast(0)
-        Choice("\"Last time\" recap for shows", choices[i].second, "After a break of at least this long") { update { it.copy(recapAfterDays = choices[(i + 1) % choices.size].first) } }
+        Choice("\"Last time\" recap for shows", choices[i].second, "After a break this long") { update { it.copy(recapAfterDays = choices[(i + 1) % choices.size].first) } }
     }
     item(key = "recap-playlists") {
         val choices = dev.nitrate.core.recap.RECAP_CHOICES
         val i = choices.indexOfFirst { it.first == prefs.playlistRecapAfterDays }.coerceAtLeast(0)
-        Choice("Recap for playlists in story order", choices[i].second, "After a break of at least this long") { update { it.copy(playlistRecapAfterDays = choices[(i + 1) % choices.size].first) } }
+        Choice("Recap for playlists in story order", choices[i].second, "After a break this long") { update { it.copy(playlistRecapAfterDays = choices[(i + 1) % choices.size].first) } }
     }
     item(key = "described") {
         Toggle(
-            "Audio description", "Start with the described track (a narrator for what's on screen) when a title has one in its language. Off: never start with one",
+            "Audio description", null,
             prefs.describedAudio,
         ) { v -> update { it.copy(describedAudio = v) } }
     }
-    item(key = "theme") { Toggle("Theme music", "Plays a title's theme quietly on its details page", prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
+    item(key = "theme") { Toggle("Theme music", "On details pages", prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
 }
 
 /** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
@@ -445,30 +429,30 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
 
 /** What's shown about titles on cards and pages. */
 internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    val toggles: List<Triple<String, String, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
+    val toggles: List<Triple<String, String?, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
         Triple("Community rating", "★ 7.8", Pair({ p -> p.communityRating }, { p, v -> p.copy(communityRating = v) })),
         Triple("Critic rating", "92% critics", Pair({ p -> p.criticRating }, { p, v -> p.copy(criticRating = v) })),
         Triple("Age rating", "PG-13, TV-14", Pair({ p -> p.officialRating }, { p, v -> p.copy(officialRating = v) })),
-        Triple("Year", "Release year", Pair({ p -> p.year }, { p, v -> p.copy(year = v) })),
+        Triple("Year", null, Pair({ p -> p.year }, { p, v -> p.copy(year = v) })),
         Triple("Runtime", "1h 56m", Pair({ p -> p.runtime }, { p, v -> p.copy(runtime = v) })),
         Triple("Genres", "Drama • Mystery", Pair({ p -> p.genres }, { p, v -> p.copy(genres = v) })),
-        Triple("Plot overviews", "Descriptions on Home and details pages", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
-        Triple("Taglines", "The one-line pitch on details pages", Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),
+        Triple("Plot overviews", "On Home and details pages", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
+        Triple("Taglines", "On details pages", Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),
         Triple("Quality labels", "4K, HDR, Dolby Vision, Atmos, 5.1", Pair({ p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) })),
         Triple("Watched ticks", "On cards and episodes", Pair({ p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) })),
         Triple("Unwatched counts", "On shows", Pair({ p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) })),
-        Triple("Continue and Next Up together", "One row on Home: what's part way, then each show's next episode", Pair({ p -> p.combineContinueNextUp }, { p, v -> p.copy(combineContinueNextUp = v) })),
-        Triple("Logos", "Title art instead of plain titles", Pair({ p -> p.logos }, { p, v -> p.copy(logos = v) })),
+        Triple("Continue and Next Up together", "One row on Home", Pair({ p -> p.combineContinueNextUp }, { p, v -> p.copy(combineContinueNextUp = v) })),
+        Triple("Logos", "Title art instead of text", Pair({ p -> p.logos }, { p, v -> p.copy(logos = v) })),
         Triple("Cast & crew", "On details pages", Pair({ p -> p.cast }, { p, v -> p.copy(cast = v) })),
         Triple("More like this", "On details pages", Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
-        Triple("Group chat", "On when you watch something with a watch group. Turn it on or off for one playback in the player", Pair({ p -> p.chatOn }, { p, v -> p.copy(chatOn = v) })),
+        Triple("Group chat", null, Pair({ p -> p.chatOn }, { p, v -> p.copy(chatOn = v) })),
     )
     toggles.forEach { (label, detail, get) ->
         item(key = "pref-$label") { Toggle(label, detail, get.first(prefs)) { v -> update { get.second(it, v) } } }
     }
     item(key = "pref-progress") {
         // A bar along the card, a small circle in its corner, or nothing.
-        Toggle("Progress on cards", "How far into something you are: ${prefs.progress.label}. Tap for the next style", prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE) { _ ->
+        Toggle("Progress on cards", prefs.progress.label, prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE) { _ ->
             update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) }
         }
     }
@@ -485,12 +469,12 @@ internal fun Choice(label: String, value: String, detail: String? = null, onClic
 }
 
 @Composable
-internal fun Toggle(label: String, detail: String, checked: Boolean, onToggle: (Boolean) -> Unit) {
+internal fun Toggle(label: String, detail: String?, checked: Boolean, onToggle: (Boolean) -> Unit) {
     // The whole line is the switch: one thing to tap, read out with its words.
     ListItem(
         modifier = Modifier.toggleable(value = checked, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = onToggle),
         headlineContent = { Text(label) },
-        supportingContent = { Text(detail) },
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
 }
@@ -531,7 +515,7 @@ internal fun Capability(cap: EffectiveCapability, settings: PlaybackSettings, up
  * for Nitrate (a refused permission can only be turned back on there); looked at again on return.
  */
 @Composable
-internal fun NotifyToggle(label: String, detail: String, on: Boolean, set: suspend (Boolean) -> Unit) {
+internal fun NotifyToggle(label: String, detail: String?, on: Boolean, set: suspend (Boolean) -> Unit) {
     val scope = rememberCoroutineScope()
     val allowedNow = dev.nitrate.mobile.platform.rememberNotificationsAllowed()
     var allowed by remember { mutableStateOf(allowedNow()) }
@@ -539,7 +523,7 @@ internal fun NotifyToggle(label: String, detail: String, on: Boolean, set: suspe
     val openSettings = dev.nitrate.mobile.platform.rememberOpenNotificationSettings()
     val askPermission = dev.nitrate.mobile.platform.rememberNotificationPermission { allowed = true; scope.launch { set(true) } }
     val blocked = on && !allowed
-    Toggle(label, if (blocked) "Blocked: your phone isn't letting Nitrate notify. Tap to allow it in the phone's settings." else detail, on && allowed) { want ->
+    Toggle(label, if (blocked) "Blocked by the phone · tap to allow" else detail, on && allowed) { want ->
         when {
             blocked -> openSettings()
             want -> askPermission { scope.launch { set(true) } }
@@ -553,7 +537,7 @@ internal fun NotifyToggle(label: String, detail: String, on: Boolean, set: suspe
 internal fun NewEpisodesToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.enabled.collectAsState(false)
-    NotifyToggle("New episodes", "When shows you follow (favourites, or ones you're watching) get new episodes", on) { notifier.setEnabled(it) }
+    NotifyToggle("New episodes", "Shows you follow", on) { notifier.setEnabled(it) }
 }
 
 /** New seasons of shows followed or watched before. */
@@ -561,7 +545,7 @@ internal fun NewEpisodesToggle(actions: AppActions) {
 internal fun NewSeasonsToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.seasonsEnabled.collectAsState(false)
-    NotifyToggle("New seasons", "When a show you follow or have watched before starts a new season", on) { notifier.setSeasonsEnabled(it) }
+    NotifyToggle("New seasons", "Shows you follow or have watched", on) { notifier.setSeasonsEnabled(it) }
 }
 
 /** Watch-together invites from older apps (on until switched off). */
@@ -569,7 +553,7 @@ internal fun NewSeasonsToggle(actions: AppActions) {
 internal fun InvitesToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.invitesEnabled.collectAsState(false)
-    NotifyToggle("Invites to watch", "When someone using an older Nitrate invites you to watch with them (checked every 15 minutes in the background)", on) { notifier.setInvitesEnabled(it) }
+    NotifyToggle("Invites to watch", "From older Nitrate versions", on) { notifier.setInvitesEnabled(it) }
 }
 
 /** Watch group requests: invites into a group and schedule changes to answer (on until switched off). */
@@ -577,7 +561,7 @@ internal fun InvitesToggle(actions: AppActions) {
 internal fun PartnerRequestsToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.partnerRequestsEnabled.collectAsState(false)
-    NotifyToggle("Watch group requests", "When someone asks to watch something with you, or to change a group's schedule. At once while Nitrate is open in the background, else within about 15 minutes", on) { notifier.setPartnerRequestsEnabled(it) }
+    NotifyToggle("Watch group requests", "Invites and schedule changes", on) { notifier.setPartnerRequestsEnabled(it) }
 }
 
 /** Watch party reminders, 15 minutes before each group's party (on until switched off). */
@@ -585,7 +569,7 @@ internal fun PartnerRequestsToggle(actions: AppActions) {
 internal fun PartyRemindersToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.partyRemindersEnabled.collectAsState(false)
-    NotifyToggle("Group Watch Session reminders", "15 minutes before your watch groups' Group Watch Sessions, set by this phone itself; postponing and \"Not tonight\" from the notification", on) { want ->
+    NotifyToggle("Group Watch Session reminders", "15 minutes before", on) { want ->
         notifier.setPartyRemindersEnabled(want)
         if (want) actions.container.refreshPartners()
     }
@@ -597,7 +581,7 @@ internal fun RemoteTargets(actions: AppActions) {
     Column {
         when {
             list == null -> ListItem(headlineContent = { Text("Looking for devices…") })
-            list.isEmpty() -> ListItem(headlineContent = { Text("No devices to control") }, supportingContent = { Text("Open Nitrate or another Jellyfin app on your TV.") })
+            list.isEmpty() -> ListItem(headlineContent = { Text("No devices to control") }, supportingContent = { Text("Open Nitrate or Jellyfin on your TV") })
             else -> list.forEach { t ->
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(RemoteRoute(t.id)) },
@@ -655,7 +639,6 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label) }) }
         }
-        Text(style.styled.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -686,7 +669,7 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
                 OutlinedButton(onClick = { updater.check() }, enabled = state !is dev.nitrate.android.update.UpdateState.Checking) { Text("Check now") }
             },
         )
-        Toggle("Check automatically", "Look for a new version when Nitrate opens", auto, updater::setAutoCheck)
+        Toggle("Check automatically", null, auto, updater::setAutoCheck)
     }
 }
 
@@ -712,7 +695,7 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
         if (status.restartNeeded) ListItem(
             headlineContent = { Text("Restart the server") },
             supportingContent = {
-                Text(if (status.playing > 0) "Something is playing: restarting would stop it for everyone. Restart when it ends." else "Starts version ${status.waiting}. Everyone using the server is back in a minute or two.")
+                Text(if (status.playing > 0) "Something is playing · restart when it ends" else "Starts version ${status.waiting}")
             },
             trailingContent = { androidx.compose.material3.Button(onClick = { confirming = true }, enabled = status.canRestart) { Text("Restart now") } },
         )
@@ -720,7 +703,7 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text("Restart the server now?") },
-        text = { Text("Nitrate Companion ${status.waiting} starts once it's back. Anyone using the server is reconnected in a minute or two.") },
+        text = { Text("Everyone on the server is cut off for a minute or two.") },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { confirming = false; scope.launch { note = c.restartForCompanionUpdate() ?: "Restarting the server…" } }) { Text("Restart") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text("Not now") } },
     )
@@ -732,7 +715,7 @@ internal fun MissingEpisodesToggle(actions: AppActions) {
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { on = runCatching { actions.server.showsMissingEpisodes() }.getOrNull() }
-    Toggle("Show missing episodes", "Seasons list episodes you don't have, marked Missing or with their air date. Saved to your server account", on == true) { next ->
+    Toggle("Show missing episodes", null, on == true) { next ->
         if (on == null) return@Toggle
         on = next
         scope.launch { if (runCatching { actions.server.setShowMissingEpisodes(next) }.isFailure) on = !next }
@@ -754,9 +737,8 @@ internal fun ScriptSyncSettings(actions: AppActions) {
     val syncScope = rememberCoroutineScope()
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Sync scripts with", style = MaterialTheme.typography.titleSmall)
-        Text(
-            if (available) "Your scripts stay in step on all your devices, with the full history of changes. Off: they stay on this device (history kept here)."
-            else "Needs the Nitrate Companion plugin on the server. Until then, scripts and their history stay on this device.",
+        if (!available) Text(
+            "Needs Nitrate Companion on your server",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -75,9 +75,8 @@ fun SessionCountdown(seconds: Int?, waiting: String?, starter: Boolean, modifier
             Text("$seconds", fontSize = 96.sp, fontWeight = FontWeight.Bold, color = Color.White)
         } else {
             Text(waiting!!, style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
-            Text(
-                if (starter) "Everyone who joins in the first minute starts together. Start now is in the controls."
-                else "Everyone who joins in the first minute starts together.",
+            if (starter) Text(
+                "Start now is in the controls",
                 style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
             )
         }

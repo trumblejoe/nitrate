@@ -44,8 +44,7 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
         when {
             l == null || shown == null -> Text("Loading…")
             shown.isEmpty() -> Text(
-                if (l.isEmpty()) "Nothing yet. While watching, a reaction or a message in Group chat stays at that point for your group."
-                else "Your group has left notes further on. They show here as you get there.",
+                if (l.isEmpty()) "Nothing yet" else "More further on",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
@@ -63,7 +62,7 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
                         }) { Text("Remove") }
                     }
                 }
-                if (shown.size < l.size) Text("More further on, shown as you get there.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (shown.size < l.size) Text("More further on", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         OutlinedButton(onClick = onDismiss) { Text("Close") }
@@ -79,7 +78,7 @@ internal fun EarlierChatDialog(repository: MediaServer, itemId: String, onDismis
         val l = list
         when {
             l == null -> Text("Loading…")
-            l.isEmpty() -> Text("No chat kept from watching this together (it's kept 3 years, for those who were there).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            l.isEmpty() -> Text("No chat kept", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 420, takeFocus = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     l.forEach { m ->
