@@ -1487,20 +1487,21 @@ class TvScreenshotTest {
         ))
         fun focusedOn(n: Int) = compose.onAllNodes(androidx.compose.ui.test.isFocused() and
             androidx.compose.ui.test.hasContentDescription("Ep $n")).fetchSemanticsNodes().isNotEmpty()
-        fun settle(on: Int) {
-            runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100); focusedOn(on) } }
+        // Named apart from the class's settle(ms): an Int argument would pick this one.
+        fun waitForFocusOn(on: Int) {
+            runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100L); focusedOn(on) } }
         }
         shoot("tv-focus-kept-when-card-goes", act = {
             compose.onRoot().performKeyInput { pressKey(androidx.compose.ui.input.key.Key.DirectionDown) }
-            settle(500)
+            settle(500L)
             check(focusedOn(1)) { "should start on episode 1; focused: ${focusedNodes()}" }
             // Episode 1 finished: the card now first in the row takes focus.
             compose.runOnIdle { rows = listOf(row("library/x/continue_watching", "Continue Watching", 3), row("library/x/next_up", "Next Up", 2)) }
-            settle(3)
+            waitForFocusOn(3)
             check(focusedOn(3)) { "focus should move to episode 3; focused: ${focusedNodes()}" }
             // Continue Watching empties and goes: the row now in its place.
             compose.runOnIdle { rows = listOf(row("library/x/next_up", "Next Up", 4)) }
-            settle(4)
+            waitForFocusOn(4)
             check(focusedOn(4)) { "focus should move to Next Up's episode 4; focused: ${focusedNodes()}" }
         }) { c ->
             dev.nitrate.tv.ui.rows.RowsPage(rows, emptyMap(), c.server, onOpen = {}, onPlay = {}, onSaveDisplay = { _, _ -> })
