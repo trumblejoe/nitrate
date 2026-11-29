@@ -65,7 +65,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
             onDismissRequest = onDismiss,
             title = { Text("Added “${item.displayTitle}”") },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.heightIn(max = 420.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     done.forEach { r ->
                         Text(
                             (if (r.error == null) "✓  " else "✗  ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — couldn't: $it" } ?: ""),
@@ -83,7 +83,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
             onDismissRequest = { if (!working) reviewing = false },
             title = { Text("Add to ${AddToLists.summary(selected)}?") },
             text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.heightIn(max = 420.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("“${item.displayTitle}” will be added to:", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     ListKind.entries.forEach { kind ->
                         val these = selected.filter { it.kind == kind }

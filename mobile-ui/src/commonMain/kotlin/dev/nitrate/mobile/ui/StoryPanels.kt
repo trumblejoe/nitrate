@@ -182,7 +182,7 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
     var synopsis by remember(sceneId) { mutableStateOf(meta.synopsis) }
     var assigning by remember { mutableStateOf(false) }
     NitrateSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(scene?.heading ?: "Scene", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ChangedBy(meta.record)
             OutlinedTextField(synopsis, { synopsis = it }, label = { Text("What happens") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -307,7 +307,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     var confirmDelete by remember { mutableStateOf(false) }
     val ref = Ref.entry(entry.id)
     NitrateSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(live.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             if (live.record == null) Text("Found in the script", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChangedBy(live.record)
@@ -516,7 +516,7 @@ private fun VersionDialog(ctx: StoryContext, history: StoryHistory, activity: Ac
         onDismissRequest = onDismiss,
         title = { Text("As it was at ${whenText(activity.untilMs)}") },
         text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 420.dp).fadingScroll()) {
                 Text("After ${activity.userName} ${activity.kind.verb} ${activity.targetName}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 Text(text?.let(Outline::stripMarkers) ?: "Loading…", fontFamily = FontFamily.Monospace, fontSize = 12.sp)

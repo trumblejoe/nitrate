@@ -121,13 +121,13 @@ fun DesktopPlayerMore(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Timing(title: String, ms: Int, hint: String, onChange: (Int) -> Unit) {
-    Text("$title: " + if (ms == 0) "in sync" else "${if (ms > 0) "+" else "−"}${kotlin.math.abs(ms)} ms", style = MaterialTheme.typography.titleSmall)
+    Text("$title · " + if (ms == 0) "In sync" else "${if (ms > 0) "+" else "−"}${kotlin.math.abs(ms)} ms", style = MaterialTheme.typography.titleSmall)
     Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(-100, -25, 25, 100).forEach { step ->
-            FilterChip(selected = false, onClick = { onChange(ms + step) }, label = { Text("${if (step > 0) "+" else "−"}${kotlin.math.abs(step)} ms") })
+            androidx.compose.material3.AssistChip(onClick = { onChange(ms + step) }, label = { Text("${if (step > 0) "+" else "−"}${kotlin.math.abs(step)} ms") })
         }
-        if (ms != 0) FilterChip(selected = false, onClick = { onChange(0) }, label = { Text("Reset") })
+        if (ms != 0) androidx.compose.material3.AssistChip(onClick = { onChange(0) }, label = { Text("Reset") })
     }
 }
 

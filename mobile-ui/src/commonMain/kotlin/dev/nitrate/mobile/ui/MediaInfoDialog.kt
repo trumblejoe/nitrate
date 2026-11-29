@@ -74,7 +74,7 @@ fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
                             // Long lines wrap (a phone is narrow); Copy still gives each line whole.
-                            modifier = Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+                            modifier = Modifier.heightIn(max = 460.dp).fadingScroll(),
                         )
                     }
                 }

@@ -110,7 +110,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             onDismissRequest = { open = null },
             title = { Text("${d.userName} · ${d.deviceName}") },
             text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (s == null) Text("Can't read this summary · update Nitrate on that device")
                     s?.let {
                         @Composable

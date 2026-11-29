@@ -78,7 +78,7 @@ fun StatsScreen(actions: AppActions) {
     val watchTime = remember(sittings, year) { dev.nitrate.core.companion.WatchTime.forYear(sittings, year, offset) }
 
     Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(ScreenPadding),
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).fadingScroll().padding(ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

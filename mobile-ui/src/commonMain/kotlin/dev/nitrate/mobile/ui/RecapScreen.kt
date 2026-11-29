@@ -48,7 +48,7 @@ fun RecapScreen(actions: AppActions) {
         if (recap.then.isNotEmpty()) actions.playQueue(listOf(recap.next.id) + recap.then)
         else actions.nav.navigate(PlayerRoute(recap.next.id))
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Last time", style = MaterialTheme.typography.labelLarge, color = accentColor())
         Text(recap.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Text("${recap.where} · you last watched ${recap.since}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

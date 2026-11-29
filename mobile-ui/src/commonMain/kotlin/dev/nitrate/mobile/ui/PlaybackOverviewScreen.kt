@@ -149,7 +149,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             onDismissRequest = { detail = null },
             title = { Text(e.name) },
             text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.heightIn(max = 480.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     e.prediction.rows().forEach { (label, text) -> Text("$label: $text", style = MaterialTheme.typography.bodyMedium) }
                     tests[e.item.id]?.let { t ->
                         Text("Last test play: ${t.summary}", style = MaterialTheme.typography.bodyMedium, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D), modifier = Modifier.padding(top = 6.dp))
@@ -167,7 +167,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             onDismissRequest = { sample = null },
             title = { Text("Test a sample") },
             text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.heightIn(max = 480.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "${list.size} kinds of file · 30 seconds each · nothing marked watched",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,7 +190,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             onDismissRequest = { testing = emptyList() },
             title = { Text("Test plays: ${finished.size} of ${testing.size}") },
             text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+                Column(Modifier.heightIn(max = 480.dp).fadingScroll()) {
                     finished.forEach { t ->
                         Column(Modifier.fillMaxWidth().clickable { showTrail = t }.padding(vertical = 6.dp)) {
                             Text(t.name, style = MaterialTheme.typography.titleSmall)
@@ -207,7 +207,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             onDismissRequest = { showTrail = null },
             title = { Text("Test play: ${t.name}") },
             text = {
-                Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(listOf(t.summary, "${t.playedMs / 1000} s played", "${t.droppedFrames} dropped frames").joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                     TestQuestionsAndAdvice(container, t) { showTrail = it }
                     t.trail?.let { TrailView(it) }

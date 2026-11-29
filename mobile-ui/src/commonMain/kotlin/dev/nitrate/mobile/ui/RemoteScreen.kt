@@ -113,7 +113,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
 
     TintedBackdrop(tint, strength = 0.45f) {
         Column(
-            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(ScreenPadding),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).fadingScroll().padding(ScreenPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

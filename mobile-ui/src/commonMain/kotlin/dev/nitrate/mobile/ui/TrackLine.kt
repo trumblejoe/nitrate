@@ -337,7 +337,7 @@ fun ShareChatForm(
     onPerson: (String) -> Unit,
     onTyped: (String) -> Unit,
 ) {
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (choices == null) Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!choices?.groups.isNullOrEmpty()) {
             Text("Groups", style = MaterialTheme.typography.labelLarge)

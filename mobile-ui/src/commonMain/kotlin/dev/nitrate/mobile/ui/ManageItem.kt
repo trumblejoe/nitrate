@@ -233,7 +233,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     meta!!
     val episodic = item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             meta.path?.let { FilePathRow(it) }
             ThemeMusicInfoRow(actions, item)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -756,7 +756,7 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
 fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: RemoteImage, episode: Boolean, onUse: () -> Unit, onBack: () -> Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest = onBack, properties = dev.nitrate.mobile.platform.fullScreenDialog()) {
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(ScreenPadding),
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing).fadingScroll().padding(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -794,7 +794,7 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
     var mode by remember { mutableStateOf(RefreshMode.MISSING) }
     var replaceImages by remember { mutableStateOf(false) }
     var trickplay by remember { mutableStateOf(false) }
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RefreshMode.entries.forEach { r ->
             Row(Modifier.fillMaxWidth().selectable(mode == r) { mode = r }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(selected = mode == r, onClick = null)

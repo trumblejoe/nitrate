@@ -355,7 +355,7 @@ fun RowBuilderDialog(
                 BuilderTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t; picked = null }, text = { Text(t.label) }) }
             }
             when (tab) {
-                BuilderTab.FILTER -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                BuilderTab.FILTER -> Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     OutlinedTextField(name, { name = it }, label = { Text("Row name") }, placeholder = { Text(query.genres.firstOrNull() ?: "e.g. Late-night horror") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     Section("Preview") {
                         val p = preview
@@ -407,7 +407,7 @@ fun RowBuilderDialog(
                 }
                 BuilderTab.COLLECTION -> PickList(collections, picked?.id ?: (initial as? RowSource.Collection)?.id, "You don't have any collections yet.") { picked = it; if (name.isBlank()) name = it.name }
                 BuilderTab.PLAYLIST -> PickList(playlists, picked?.id ?: (initial as? RowSource.Playlist)?.id, "You don't have any playlists yet.") { picked = it; if (name.isBlank()) name = it.name }
-                BuilderTab.APP -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                BuilderTab.APP -> Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
                         Row(
                             Modifier.fillMaxWidth().selectable(appKey == k.key, role = Role.RadioButton) { appKey = k.key }.padding(vertical = 6.dp),

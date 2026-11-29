@@ -57,7 +57,7 @@ fun ServersScreen(actions: AppActions) {
     var servers by remember { mutableStateOf<List<SavedServer>>(emptyList()) }
     var reload by remember { mutableIntStateOf(0) }
     LaunchedEffect(reload) { servers = actions.server.servers() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Text("Servers", style = MaterialTheme.typography.headlineSmall)
         servers.forEach { server ->

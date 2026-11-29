@@ -99,7 +99,7 @@ fun PhoneSetupFrame(content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().fadingScroll().padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) { content() }
         }

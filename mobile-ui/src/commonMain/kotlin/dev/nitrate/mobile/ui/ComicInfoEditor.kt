@@ -55,7 +55,7 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
         onDismissRequest = onDone,
         title = { Text("Comic details") },
         text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
                     l == null -> Text("Reading the book…")
                     !editable -> Text(

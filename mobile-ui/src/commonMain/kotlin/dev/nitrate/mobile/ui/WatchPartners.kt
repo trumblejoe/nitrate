@@ -188,7 +188,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
         onDismissRequest = onDismiss,
         title = { Text("Watch ${groups.firstOrNull { it.id == target }?.titleNames ?: series.name} with…") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (result != null) Text(result!!) else {
                     if (groups.isNotEmpty()) {
                         Text("Invite into", style = MaterialTheme.typography.labelLarge)
@@ -352,7 +352,7 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
         onDismissRequest = onDismiss,
         title = { Text("Change the schedule") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Now: ${group.schedule?.label ?: "Binge"}", style = MaterialTheme.typography.bodySmall)
                 SchedulePicker(schedule, lockable(actions), group.titles) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -415,7 +415,7 @@ fun WatchPartnersScreen(actions: AppActions) {
         runCatching { block() }.onFailure { error = it.message }
         container.refreshPartners()
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Watch groups", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
@@ -665,7 +665,7 @@ fun TogetherChoicesList(
     onChoose: (dev.nitrate.core.partners.TogetherChoice) -> Unit,
 ) {
     val series = dev.nitrate.core.partners.TogetherRow.titleOf(item, standings)
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(item.seriesName ?: item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.forEach { g ->
             Text("With ${g.label} · ${groupLine(g, withNames = false)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -764,7 +764,7 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
             Text("Watch something with someone", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.weight(1f).fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (sent) {
                 Text("Sent")
                 return@Column
@@ -820,7 +820,7 @@ fun AddTitlesDialog(actions: AppActions, group: dev.nitrate.core.partners.WatchG
         onDismissRequest = onDismiss,
         title = { Text("Add to ${group.titleNames}") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
                     if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
                 }

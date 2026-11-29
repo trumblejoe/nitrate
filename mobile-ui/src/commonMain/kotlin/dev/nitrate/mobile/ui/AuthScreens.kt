@@ -60,7 +60,7 @@ import kotlinx.coroutines.launch
 private fun FormPage(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().fadingScroll().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) { content() }
     }

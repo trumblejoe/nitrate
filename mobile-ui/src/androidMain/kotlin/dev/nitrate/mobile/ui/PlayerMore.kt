@@ -105,16 +105,16 @@ fun PlayerMoreSheet(
                     val playbackNow by actions.container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
                     val output by session.soundOutput.collectAsState()
                     if (output?.stereoOnly == false) SpeakersSettings(playbackNow, output) { f -> actions.scope.launch { actions.container.playbackSettings.update(f) } }
-                    Section("Subtitle timing" + if (offset != 0L) " · ${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "") {
-                        listOf(-1000L, -250L, 250L, 1000L).forEach { d -> OutlinedButton(onClick = { session.setSubtitleOffset(offset + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") } }
-                        if (offset != 0L) TextButton(onClick = { session.setSubtitleOffset(0) }) { Text("Reset") }
+                    Section("Subtitle timing · " + if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "In sync") {
+                        listOf(-1000L, -250L, 250L, 1000L).forEach { d -> androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(offset + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") }) }
+                        if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text("Reset") })
                     }
                     // Remembered for this device (Bluetooth headphones, a receiver that adds lag).
                     Section("Audio sync · " + dev.nitrate.core.playback.AudioSync.label(audioDelay)) {
                         dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
-                            OutlinedButton(onClick = { setAudioDelay(actions, session, audioDelay + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") }
+                            androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, audioDelay + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") })
                         }
-                        if (audioDelay != 0) TextButton(onClick = { setAudioDelay(actions, session, 0) }) { Text("Reset") }
+                        if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, 0) }, label = { Text("Reset") })
                     }
                     HorizontalDivider()
                     MenuRow("Find subtitles…", null) { page = MorePage.SUBTITLES }

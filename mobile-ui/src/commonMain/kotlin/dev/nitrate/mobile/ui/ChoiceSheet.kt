@@ -29,7 +29,7 @@ fun ChoiceSheet(
     content: @Composable (choice: @Composable (label: String, note: String?, onClick: () -> Unit) -> Unit) -> Unit,
 ) {
     NitrateSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().fadingScroll().padding(bottom = 24.dp)) {
             Text(
                 title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),

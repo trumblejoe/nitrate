@@ -65,6 +65,7 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.pages.facts
 import dev.nitrate.core.rows.RowArt
 import dev.nitrate.core.rows.MediaRow
+import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -245,11 +246,23 @@ fun CressidaCard(item: MediaItem, actions: AppActions, sharedKey: String, displa
         Box(Modifier.fillMaxHeight().fillMaxWidth(RowArt.CRESSIDA_SPLIT).background(Brush.horizontalGradient(listOf(Color(0xCC000000), Color(0x22000000)))))
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color(0xAA000000))))
         Canvas(Modifier.fillMaxSize()) { drawCressidaInk(inkColor, display.ink) }
-        Text(
-            item.displayTitle.uppercase(),
-            color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp, maxLines = 1, softWrap = false,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 18.dp).sideways(),
-        )
+        // Up the edge, made smaller to fit the card's height (never cut at the top: "SILVER SCREE");
+        // a very long title still too long at the smallest size ends in "…".
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val title = item.displayTitle.uppercase()
+            val room = maxHeight - 36.dp
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val full = remember(title) { measurer.measure(title, androidx.compose.ui.text.TextStyle(fontSize = 38.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp), maxLines = 1, softWrap = false).size.width }
+            val fit = with(density) { room.toPx() } / full.coerceAtLeast(1)
+            val scale = fit.coerceIn(0.55f, 1f)
+            Text(
+                title,
+                color = Color.White, fontSize = 38.sp * scale, fontWeight = FontWeight.Black, letterSpacing = 5.sp * scale,
+                maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 18.dp).sideways().widthIn(max = room),
+            )
+        }
         Column(Modifier.align(Alignment.BottomEnd).padding(18.dp).fillMaxWidth(0.5f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item.episodeLabel?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge) }
             LocalCardLine.current(item)?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End) }

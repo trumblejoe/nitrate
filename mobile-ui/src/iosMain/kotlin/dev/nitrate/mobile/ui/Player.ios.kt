@@ -418,12 +418,12 @@ private fun IosPlayerMore(
                 }
             }
             if (engine == IosEngine.MPV) {
-                Text("Subtitle timing" + if (offset != 0L) " · ${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "", style = MaterialTheme.typography.titleSmall)
+                Text("Subtitle timing · " + if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "In sync", style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     listOf(-1000L, -250L, 250L, 1000L).forEach { d ->
-                        androidx.compose.material3.OutlinedButton(onClick = { session.setSubtitleOffset(offset + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") }
+                        androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(offset + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") })
                     }
-                    if (offset != 0L) TextButton(onClick = { session.setSubtitleOffset(0) }) { Text("Reset") }
+                    if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text("Reset") })
                 }
                 // Remembered for this device (Bluetooth headphones, AirPlay to a receiver that adds lag).
                 Text("Audio sync · " + dev.nitrate.core.playback.AudioSync.label(audioDelay), style = MaterialTheme.typography.titleSmall)
@@ -433,9 +433,9 @@ private fun IosPlayerMore(
                         actions.scope.launch { actions.container.playbackSettings.update { it.copy(audioDelayMs = session.audioDelayMs.value) } }
                     }
                     dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
-                        androidx.compose.material3.OutlinedButton(onClick = { set(audioDelay + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") }
+                        androidx.compose.material3.AssistChip(onClick = { set(audioDelay + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") })
                     }
-                    if (audioDelay != 0) TextButton(onClick = { set(0) }) { Text("Reset") }
+                    if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { set(0) }, label = { Text("Reset") })
                 }
             }
             // Sleep timer, as on Android: after a while, or at the end of this (no rolling on).

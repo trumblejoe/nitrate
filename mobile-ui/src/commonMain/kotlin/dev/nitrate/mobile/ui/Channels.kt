@@ -185,7 +185,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         }
     }
     val c = channel
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(if (channelId == null) "New channel" else "Edit channel", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (c == null) {
@@ -262,7 +262,7 @@ private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (Chan
         onDismissRequest = onDone,
         title = { Text("Time slot") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text("Name in the guide") }, singleLine = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0..6).forEach { d ->
