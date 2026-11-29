@@ -30,6 +30,8 @@ class MobileBaselineProfile {
     @Test
     fun generate() = rule.collect(packageName = "dev.nitrate.app", includeInStartupProfile = true) {
         pressHome()
+        // Android 13+ asks about notifications on first start; answered here so the prompt never covers the app.
+        device.executeShellCommand("pm grant $packageName android.permission.POST_NOTIFICATIONS")
         startActivityAndWait()
         val d = device
         if (server == null) return@collect
@@ -55,7 +57,10 @@ class MobileBaselineProfile {
         list.setGestureMargin(d.displayWidth / 5)
         repeat(2) { list.fling(Direction.DOWN); d.waitForIdle() }
         repeat(2) { list.fling(Direction.UP); d.waitForIdle() }
-        d.findObject(By.text("Shows"))?.click() ?: return stop("library")
+        // The Library tab (the bottom bar), then the shows library.
+        d.findObject(By.text("Library"))?.click() ?: return stop("Library tab")
+        if (!d.has("Shows", 15_000)) return stop("library list")
+        d.findObject(By.text("Shows"))?.click() ?: return stop("Shows library")
         d.waitForIdle()
         d.findObject(By.scrollable(true))?.fling(Direction.DOWN)
         d.waitForIdle()
