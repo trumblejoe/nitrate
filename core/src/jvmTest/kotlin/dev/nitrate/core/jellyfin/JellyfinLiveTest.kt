@@ -1138,6 +1138,27 @@ class JellyfinLiveTest {
         assertTrue(lines.first().text.contains("bigger", ignoreCase = true))
     }
 
+    /**
+     * With NITRATE_COMPANION set (CI's live check installs the plugin built from the same commit),
+     * the Companion must load in Jellyfin and answer with the features it offers out of the box, so
+     * a plugin that doesn't load fails here instead of every Companion test above quietly skipping.
+     */
+    @Test
+    fun `the Companion plugin loads in Jellyfin and answers`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Set NITRATE_COMPANION when the plugin is installed", System.getenv("NITRATE_COMPANION") != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val info = client.companion()
+        assertNotNull("GET /Nitrate/Companion didn't answer", info)
+        info!!
+        println("Companion ${info.version}: ${info.features.sorted()}")
+        val expected = setOf("chat", "partners", "scripts", "metadata", "home", "changes", "formats", "watchedqueue", "playlistrecords", "diary", "lines", "comics")
+        assertTrue("Missing: ${expected - info.features}", info.features.containsAll(expected))
+        val group = client.serverSettings().groups.first { it.title == "Nitrate Companion" }
+        assertEquals("Installed and answering", group.settings.first { it.label == "Plugin" }.value)
+    }
+
     @Test
     fun `server-side settings say whether the Companion plugin works`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)

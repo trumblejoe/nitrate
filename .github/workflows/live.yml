@@ -1,6 +1,7 @@
 # The client against a real Jellyfin 12.4 (core JellyfinLiveTest), with tools/live-server.sh's
-# small library: run by hand, and when the Jellyfin client or this check changes. Not read by the
-# release; a failure here says the client and a real server disagree.
+# small library and the Nitrate Companion built from this commit and installed as the catalogue
+# installs it: run by hand, and when the Jellyfin client, the Companion or this check changes. Not
+# read by the release; a failure here says the client, the plugin and a real server disagree.
 name: Live server
 on:
   workflow_dispatch:
@@ -8,6 +9,9 @@ on:
     branches: [main]
     paths:
       - 'core/src/commonMain/kotlin/dev/nitrate/core/jellyfin/**'
+      - 'core/src/commonMain/kotlin/dev/nitrate/core/companion/**'
+      - 'companion/**'
+      - 'tools/companion-manifest.py'
       - 'core/src/jvmTest/kotlin/dev/nitrate/core/jellyfin/JellyfinLiveTest.kt'
       - 'tools/live-*.sh'
       - '.github/workflows/live.yml'
@@ -22,16 +26,26 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Companion package
+        run: |
+          dotnet publish companion/Nitrate.Companion.Logic --configuration Release -o "$RUNNER_TEMP/logic" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
+          python3 tools/companion-manifest.py logic "$RUNNER_TEMP/logic" 0.1.0.$GITHUB_RUN_NUMBER "$RUNNER_TEMP/companion-logic.zip"
+          dotnet publish companion/Nitrate.Companion --configuration Release -o "$RUNNER_TEMP/shell" -p:Version=0.1.0.$GITHUB_RUN_NUMBER
+          python3 tools/companion-manifest.py package "$RUNNER_TEMP/shell" 0.1.0.$GITHUB_RUN_NUMBER 12.4.0.0 "$RUNNER_TEMP/companion.zip" "$RUNNER_TEMP/companion-logic.zip"
       - name: ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Jellyfin 12.4 with the test library
-        run: tools/live-server.sh "$RUNNER_TEMP/jellyfin"
+        run: tools/live-server.sh "$RUNNER_TEMP/jellyfin" "$RUNNER_TEMP/companion.zip"
       - name: Live tests
         env:
           JELLYFIN_URL: http://127.0.0.1:8096
           JELLYFIN_USER: nitrate
           JELLYFIN_PASSWORD: nitrate-live
           JELLYFIN_FIXTURE: "1"
+          NITRATE_COMPANION: "1"
         run: ./gradlew :core:jvmTest --tests '*JellyfinLiveTest*'
       - if: always()
         uses: actions/upload-artifact@v4

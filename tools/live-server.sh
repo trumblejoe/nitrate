@@ -2,13 +2,22 @@
 # For CI's live check (.github/workflows/live.yml): Jellyfin 12.4 in the background with
 # tools/live-library.sh's library, set up through its startup API with the user nitrate /
 # nitrate-live, libraries scanned. Leaves the server running; its log is <dir>/log/.
-# Usage: tools/live-server.sh <dir>
+# With a Companion package (the release's nitrate-companion-<v>.zip), it's installed the way the
+# plugin catalogue installs it, in the data folder's plugins/, before the server starts.
+# Usage: tools/live-server.sh <dir> [companion.zip]
 set -euo pipefail
-dir=${1:?usage: live-server.sh <dir>}
+dir=${1:?usage: live-server.sh <dir> [companion.zip]}
+companion=${2:-}
 url=http://127.0.0.1:8096
 mkdir -p "$dir"/{data,cache,config,log,media}
 curl -sSL https://repo.jellyfin.org/files/server/linux/latest-stable/amd64/jellyfin_12.4-amd64.tar.xz | tar -xJ -C "$dir"
 "$(dirname "$0")/live-library.sh" "$dir/media"
+if [ -n "$companion" ]; then
+  version=$(unzip -p "$companion" meta.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+  mkdir -p "$dir/data/plugins/Nitrate Companion_$version"
+  unzip -q "$companion" -d "$dir/data/plugins/Nitrate Companion_$version"
+  echo "Companion $version installed"
+fi
 "$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
   --ffmpeg "$(command -v ffmpeg)" --nowebclient > "$dir/log/console.log" 2>&1 &
 # The public info answers while the server is still setting itself up (its first-run migrations);
