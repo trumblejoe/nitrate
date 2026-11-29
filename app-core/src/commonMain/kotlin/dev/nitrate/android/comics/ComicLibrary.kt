@@ -226,7 +226,8 @@ class ComicLibrary(
         val locator = runCatching { fs.read(locatorFile) { readUtf8() } }.getOrNull()
         return OpenedBook.Epub(file.toString(), title, locator, progress.start) { json, progression ->
             runCatching { fs.write(locatorFile) { writeUtf8(json) } }
-            runCatching { progress.save(progression) }
+            // Negative: the reader doesn't know how far through it is; the place above is enough.
+            if (progression >= 0) runCatching { progress.save(progression) }
         }
     }
 

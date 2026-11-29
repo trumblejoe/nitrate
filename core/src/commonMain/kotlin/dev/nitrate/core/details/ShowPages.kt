@@ -30,7 +30,7 @@ object ShowPages {
         watched(season)?.let { (seen, total) ->
             return when (seen) {
                 total -> "Watched"
-                0 -> "$total episodes"
+                0 -> if (total == 1) "1 episode" else "$total episodes"
                 else -> "$seen of $total watched"
             }
         }

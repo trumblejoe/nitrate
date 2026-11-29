@@ -255,8 +255,9 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     deviceCaps = Mpv.capabilities(container.capabilities), maxBitrate = limit)
             }.getOrNull()
             if (forMpv != null && forMpv.method != dev.nitrate.core.model.PlayMethod.TRANSCODE) {
-                // The Apple play session the server opened is closed straight away.
-                server.reportStopped(p, startMs)
+                // The Apple play session the server opened is closed straight away (a recap clip,
+                // never reported, sends nothing: no resume point at the clip's start).
+                if (reported) server.reportStopped(p, startMs)
                 p = forMpv
                 player.pause()
                 player.replaceCurrentItemWithPlayerItem(null)

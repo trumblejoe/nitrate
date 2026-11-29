@@ -20,21 +20,23 @@ final class ReadiumReader: NSObject, NitrateBookReader {
         parser: DefaultPublicationParser(httpClient: httpClient, assetRetriever: assetRetriever, pdfFactory: DefaultPDFDocumentFactory())
     )
 
-    func open(path: String, title: String, locator: String?, progression: Double, place: @escaping (String, KotlinDouble) -> Void) {
+    func open(path: String, title: String, locator: String?, progression: Double, opened: @escaping (String?) -> Void, place: @escaping (String, KotlinDouble) -> Void) {
         Task { @MainActor in
             guard let url = FileURL(path: path, isDirectory: false),
-                  case .success(let asset) = await assetRetriever.retrieve(url: url),
-                  case .success(let publication) = await opener.open(asset: asset, allowUserInteraction: false)
-            else { return }
+                  case .success(let asset) = await assetRetriever.retrieve(url: url)
+            else { return opened("This EPUB can't be opened.") }
+            guard case .success(let publication) = await opener.open(asset: asset, allowUserInteraction: false)
+            else { return opened("This EPUB can't be opened (it may be protected).") }
             var start = locator.flatMap(Self.locator(from:))
             if start == nil, progression > 0 { start = await publication.locate(progression: progression) }
             guard let navigator = try? EPUBNavigatorViewController(
                 publication: publication,
                 initialLocation: start,
                 config: .init(preferences: EPUBPreferences(theme: .dark))
-            ) else { return }
-            let host = ReaderController(navigator: navigator, title: title, place: place)
-            Self.topController()?.present(host, animated: true)
+            ) else { return opened("This EPUB can't be shown.") }
+            guard let top = Self.topController() else { return opened("The reader couldn't open here.") }
+            top.present(ReaderController(navigator: navigator, title: title, place: place), animated: true)
+            opened(nil)
         }
     }
 
@@ -87,7 +89,8 @@ private final class ReaderController: UINavigationController, EPUBNavigatorDeleg
 
     private func save() {
         guard let l = last, let json = try? l.jsonString() else { return }
-        place(json, KotlinDouble(value: l.locations.totalProgression ?? 0))
+        // -1: Readium doesn't know how far through the book this is yet; Kotlin then keeps the server's.
+        place(json, KotlinDouble(value: l.locations.totalProgression ?? -1))
     }
 
     private func close() {

@@ -12,7 +12,7 @@ import io.ktor.network.sockets.openWriteChannel
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.readByte
-import io.ktor.utils.io.readFully
+import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.time.TimeSource
 
 /*
@@ -40,15 +41,39 @@ interface TransferDocs {
 }
 
 data class HttpRequest(val method: String, val path: String, val query: Map<String, String>, val headers: Map<String, String>, val body: ByteArray) {
+    /** The body's length as the headers give it. */
+    val length: Int get() = headers["content-length"]?.toIntOrNull() ?: 0
+
     companion object {
         /** Upload limit. Screenplays are a few hundred KB; this leaves room for files with images. */
         const val MAX_BODY = 25 * 1024 * 1024
         private const val MAX_HEADER_BYTES = 16 * 1024
 
-        /** Reads one HTTP/1.1 request. Returns null for anything malformed, too large or cut short. */
-        suspend fun read(input: ByteReadChannel): HttpRequest? = runCatching { readOrFail(input) }.getOrNull()
+        /** How long the sender may go quiet (headers, or between pieces of the body) before the request is dropped. */
+        const val QUIET_MS = 20_000L
 
-        private suspend fun readOrFail(input: ByteReadChannel): HttpRequest? {
+        /** Reads one HTTP/1.1 request. Returns null for anything malformed, too large or cut short. */
+        suspend fun read(input: ByteReadChannel): HttpRequest? = readHead(input)?.let { readBody(input, it) }
+
+        /** The request line and headers ([body] empty), within [QUIET_MS]; null when malformed or the body would be too large. */
+        suspend fun readHead(input: ByteReadChannel): HttpRequest? = runCatching { withTimeoutOrNull(QUIET_MS) { readHeadOrFail(input) } }.getOrNull()
+
+        /**
+         * [head] with its body ([HttpRequest.length] bytes) read in pieces, each allowed [QUIET_MS]: a large
+         * upload over a slow link takes as long as it needs while it keeps arriving.
+         */
+        suspend fun readBody(input: ByteReadChannel, head: HttpRequest): HttpRequest? = runCatching {
+            val body = ByteArray(head.length)
+            var read = 0
+            while (read < body.size) {
+                val n = withTimeoutOrNull(QUIET_MS) { input.readAvailable(body, read, minOf(64 * 1024, body.size - read)) } ?: return null
+                if (n < 0) return null
+                read += n
+            }
+            head.copy(body = body)
+        }.getOrNull()
+
+        private suspend fun readHeadOrFail(input: ByteReadChannel): HttpRequest? {
             // Headers end at the first blank line.
             val head = StringBuilder()
             while (!head.endsWith("\r\n\r\n") && !head.endsWith("\n\n")) {
@@ -63,19 +88,18 @@ data class HttpRequest(val method: String, val path: String, val query: Map<Stri
             }.toMap()
             val length = headers["content-length"]?.toIntOrNull() ?: 0
             if (length < 0 || length > MAX_BODY) return null
-            val body = ByteArray(length).also { input.readFully(it) }
             val path = target.substringBefore('?')
             val query = target.substringAfter('?', "").split('&').filter { it.contains('=') }.associate {
                 it.substringBefore('=').decodeURLQueryComponent(plusIsSpace = true) to it.substringAfter('=').decodeURLQueryComponent(plusIsSpace = true)
             }
-            return HttpRequest(method.uppercase(), path.decodeURLPart(), query, headers, body)
+            return HttpRequest(method.uppercase(), path.decodeURLPart(), query, headers, ByteArray(0))
         }
     }
 }
 
 class HttpResponse(val status: Int, val contentType: String, val body: ByteArray, val headers: Map<String, String> = emptyMap()) {
     suspend fun write(out: ByteWriteChannel) {
-        val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 413 -> "Payload Too Large"; else -> "Error" }
+        val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 413 -> "Payload Too Large"; 500 -> "Internal Server Error"; 503 -> "Service Unavailable"; else -> "Error" }
         val head = buildString {
             append("HTTP/1.1 $status $reason\r\n")
             append("Content-Type: $contentType\r\n")
@@ -101,16 +125,41 @@ class HttpResponse(val status: Int, val contentType: String, val body: ByteArray
  * The transfer page's routes. Every API call needs the PIN shown on the TV, as an
  * `X-Nitrate-Pin` header or a `pin` query parameter (for plain download links).
  */
-class TransferHandler(private val docs: TransferDocs, private val pin: String, private val onBadPin: () -> Unit = {}) {
+@OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+class TransferHandler(
+    private val docs: TransferDocs,
+    private val pin: String,
+    /** Wrong PINs allowed before every API call is refused. */
+    private val maxBadPins: Int = Int.MAX_VALUE,
+    /** Told the count after each wrong PIN (the server turns itself off at [maxBadPins]). */
+    private val onBadPin: (count: Int) -> Unit = {},
+) {
+    private val badPins = kotlin.concurrent.atomics.AtomicInt(0)
 
-    suspend fun handle(req: HttpRequest): HttpResponse {
+    /**
+     * Whether [head] (no body yet) may go on to have its body read: the page and API calls with the
+     * right PIN. Anything else is answered by [handle] without reading what it sends.
+     */
+    fun admits(head: HttpRequest): Boolean =
+        !head.path.startsWith("/api/") || (badPins.load() < maxBadPins && pinMatches(head))
+
+    private fun pinMatches(req: HttpRequest): Boolean {
+        val given = req.headers["x-nitrate-pin"] ?: req.query["pin"].orEmpty()
+        return sameInConstantTime(given.encodeToByteArray(), pin.encodeToByteArray())
+    }
+
+    /** Answers [req]; never throws (a failing store answers 500). */
+    suspend fun handle(req: HttpRequest): HttpResponse =
+        try { route(req) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { HttpResponse.text(500, "Something went wrong: ${e.message}") }
+
+    private suspend fun route(req: HttpRequest): HttpResponse {
         if (req.method == "GET" && (req.path == "/" || req.path == "/index.html")) {
             return HttpResponse(200, "text/html; charset=utf-8", PAGE.encodeToByteArray())
         }
         if (!req.path.startsWith("/api/")) return HttpResponse.text(404, "Not found")
-        val given = req.headers["x-nitrate-pin"] ?: req.query["pin"].orEmpty()
-        if (!sameInConstantTime(given.encodeToByteArray(), pin.encodeToByteArray())) {
-            onBadPin()
+        if (badPins.load() >= maxBadPins) return HttpResponse.text(403, "Turned off")
+        if (!pinMatches(req)) {
+            onBadPin(badPins.incrementAndFetch())
             return HttpResponse.text(403, "Wrong PIN")
         }
 
@@ -212,12 +261,14 @@ class TransferServer(private val docs: TransferDocs) {
     private var selector: SelectorManager? = null
     private var socket: ServerSocket? = null
     @Volatile private var lastRequest = TimeSource.Monotonic.markNow()
-    @Volatile private var badPins = 0
+    /** At most this many requests at once; more are turned away (a 25 MB body each is the most memory one can take). */
+    private val connections = kotlinx.coroutines.sync.Semaphore(MAX_CONNECTIONS)
 
     /** Starts listening; [state] says running (with the address and PIN) once it is. */
     fun start(hostAddress: String?) {
         if (_state.value.running || scope != null) return
-        val s = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
+        // A failure in one request never takes the app down with it.
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.Default + kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }).also { scope = it }
         s.launch {
             val sel = SelectorManager(Dispatchers.Default).also { selector = it }
             val server = PORTS.firstNotNullOfOrNull { port -> runCatching { aSocket(sel).tcp().bind("0.0.0.0", port) }.getOrNull() }
@@ -226,11 +277,10 @@ class TransferServer(private val docs: TransferDocs) {
                 return@launch
             }
             socket = server
-            badPins = 0
             lastRequest = TimeSource.Monotonic.markNow()
             val pin = newPin()
-            val handler = TransferHandler(docs, pin) {
-                if (++badPins >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS wrong PINs")
+            val handler = TransferHandler(docs, pin, MAX_BAD_PINS) { count ->
+                if (count >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS wrong PINs")
             }
             val port = (server.localAddress as? InetSocketAddress)?.port
             _state.value = State(true, hostAddress?.let { h -> port?.let { "http://$h:$it" } }, pin)
@@ -242,20 +292,28 @@ class TransferServer(private val docs: TransferDocs) {
             }
             while (isActive) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
-                launch { serve(client, handler) }
+                if (!connections.tryAcquire()) { runCatching { client.close() }; continue }
+                launch { try { serve(client, handler) } finally { connections.release() } }
             }
+            // Stopped listening for some other reason than being turned off: say so.
+            if (scope === s) stop("Stopped")
         }
     }
 
     private suspend fun serve(client: Socket, handler: TransferHandler) {
         try {
             lastRequest = TimeSource.Monotonic.markNow()
-            withTimeoutOrNull(20_000) {
-                val req = HttpRequest.read(client.openReadChannel())
-                val response = if (req == null) HttpResponse.text(413, "Request too large or malformed") else handler.handle(req)
-                val out = client.openWriteChannel(autoFlush = false)
-                runCatching { response.write(out); out.flushAndClose() }
+            val input = client.openReadChannel()
+            val head = HttpRequest.readHead(input)
+            val response = when {
+                head == null -> HttpResponse.text(413, "Request too large or malformed")
+                // Refused before its body is read (no PIN, wrong PIN, turned off): nothing it sends is kept.
+                !handler.admits(head) -> handler.handle(head)
+                else -> HttpRequest.readBody(input, head)?.let { handler.handle(it) } ?: HttpResponse.text(400, "The upload stopped before it ended")
             }
+            lastRequest = TimeSource.Monotonic.markNow()
+            val out = client.openWriteChannel(autoFlush = false)
+            withTimeoutOrNull(60_000) { runCatching { response.write(out); out.flushAndClose() } }
         } finally {
             runCatching { client.close() }
         }
@@ -275,6 +333,7 @@ class TransferServer(private val docs: TransferDocs) {
         val PORTS = 8765..8775
         const val IDLE_MS = 15 * 60 * 1000L
         const val MAX_BAD_PINS = 5
+        const val MAX_CONNECTIONS = 8
 
         /** Six digits from the platform's secure random source (a random UUID's bits). */
         @OptIn(kotlin.uuid.ExperimentalUuidApi::class)

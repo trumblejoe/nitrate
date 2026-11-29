@@ -36,7 +36,10 @@ final class NitrateCast: NSObject, NitrateCastSdk, GCKDiscoveryManagerListener, 
         let manager = GCKCastContext.sharedInstance().discoveryManager
         guard let device = manager.device(withUniqueID: deviceId) else { return }
         events?.connecting(deviceId: device.uniqueID, name: device.friendlyName ?? device.uniqueID)
-        GCKCastContext.sharedInstance().sessionManager.startSession(with: device)
+        // Refused (one already starting, the device gone): no session callback will come, so say so now.
+        if !GCKCastContext.sharedInstance().sessionManager.startSession(with: device) {
+            events?.disconnected()
+        }
     }
 
     func disconnect() {
@@ -85,6 +88,12 @@ final class NitrateCast: NSObject, NitrateCastSdk, GCKDiscoveryManagerListener, 
     }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didFailToStart session: GCKCastSession, withError error: Error) {
+        channel = nil
+        events?.disconnected()
+    }
+
+    // Suspended (the app went to the background, the network dropped): the channel is gone until it resumes.
+    func sessionManager(_ sessionManager: GCKSessionManager, didSuspend session: GCKCastSession, with reason: GCKConnectionSuspendReason) {
         channel = nil
         events?.disconnected()
     }

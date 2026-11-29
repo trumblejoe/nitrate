@@ -70,11 +70,12 @@ object PreviousEpisodePlugin : PlaybackGuard {
         airsBeforeEpisode = airsBeforeEpisode,
         airsAfterSeason = airsAfterSeason,
         played = user.played,
-        label = if (seasonNumber == 0) "Special “$name”" else "S${seasonNumber}E$indexNumber",
+        // By number only, as everywhere: a special's name can give its plot away ("Special 3").
+        label = dev.nitrate.core.details.DetailsFacts.label(this),
     )
 
     private fun Gap.describe() = when (this) {
-        is Gap.MissingEpisodes -> if (from == to) "S${season}E$from is" else "S${season}E$from–E$to are"
+        is Gap.MissingEpisodes -> if (from == to) "S$season:E$from is" else "S$season:E$from–E$to are"
         is Gap.MissingSeason -> "Season $season is"
     }
 }

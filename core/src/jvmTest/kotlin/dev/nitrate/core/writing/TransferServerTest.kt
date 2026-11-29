@@ -1,6 +1,8 @@
 package dev.nitrate.core.writing
 
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -92,6 +94,49 @@ class TransferServerTest {
         val h = TransferHandler(docs, "424242") { bad++ }
         runBlocking { repeat(3) { h.handle(HttpRequest("GET", "/api/docs", mapOf("pin" to "1"), emptyMap(), ByteArray(0))) } }
         assertEquals(3, bad)
+    }
+
+    @Test
+    fun `a failing store answers 500 instead of crashing the app`() {
+        val broken = object : TransferDocs {
+            override fun list() = emptyList<WritingDoc>()
+            override suspend fun read(id: String): String? = error("disk gone")
+            override suspend fun create(text: String): String = error("disk full")
+        }
+        val h = TransferHandler(broken, "424242")
+        val upload = runBlocking { h.handle(HttpRequest("POST", "/api/upload", emptyMap(), mapOf("x-nitrate-pin" to "424242"), "EXT. PIER\n".toByteArray())) }
+        assertEquals(500, upload.status)
+    }
+
+    @Test
+    fun `wrong PINs are refused before the body is read, and the lockout holds`() {
+        val h = TransferHandler(docs, "424242", maxBadPins = 2)
+        fun head(pin: String?) = HttpRequest("POST", "/api/upload", emptyMap(), pin?.let { mapOf("x-nitrate-pin" to it, "content-length" to "26000000") }.orEmpty(), ByteArray(0))
+        assertTrue("the page needs no PIN", h.admits(HttpRequest("GET", "/", emptyMap(), emptyMap(), ByteArray(0))))
+        assertFalse(h.admits(head(null)))
+        assertFalse(h.admits(head("000000")))
+        assertTrue(h.admits(head("424242")))
+        runBlocking { repeat(2) { h.handle(head("000000")) } }
+        // Locked: even the right PIN is refused now.
+        assertFalse(h.admits(head("424242")))
+        assertEquals(403, call2(h, "424242").status)
+    }
+
+    private fun call2(h: TransferHandler, pin: String) = runBlocking { h.handle(HttpRequest("GET", "/api/docs", emptyMap(), mapOf("x-nitrate-pin" to pin), ByteArray(0))) }
+
+    @Test
+    fun `a body that arrives slowly is read whole, piece by piece`() = runBlocking {
+        val channel = io.ktor.utils.io.ByteChannel()
+        val body = ByteArray(200_000) { 'x'.code.toByte() }
+        val writer = launch(kotlinx.coroutines.Dispatchers.Default) {
+            channel.writeFully("POST /api/upload HTTP/1.1\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray())
+            channel.flush()
+            body.toList().chunked(50_000).forEach { piece -> kotlinx.coroutines.delay(100); channel.writeFully(piece.toByteArray()); channel.flush() }
+            channel.flushAndClose()
+        }
+        val req = HttpRequest.read(channel)
+        writer.join()
+        assertEquals(body.size, req!!.body.size)
     }
 
     @Test
