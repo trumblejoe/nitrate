@@ -47,7 +47,7 @@ import dev.nitrate.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.launch
 
 /**
- * A panel down the right edge of the screen, full height, the page still in view beside it (a light
+ * A solid panel down the right edge of the screen, full height, the page still in view beside it (a light
  * shade over it, no more): choices, confirmations and short forms. It slides in, holds focus until it
  * closes, and Back closes it. [width] is the panel's width (never more than the screen less a margin);
  * the contents scroll (a `LazyColumn` inside needs a set height).
@@ -58,7 +58,9 @@ fun TvDialog(onDismiss: () -> Unit, width: Int = 520, content: @Composable () ->
         SidePanel(width) {
             Column(
                 // Some open from a long press: the held OK mustn't click the first choice.
-                Modifier.ignoreHeldSelect().fillMaxWidth().padding(horizontal = 32.dp, vertical = 40.dp).verticalScroll(rememberScrollState()),
+                // The whole panel's height scrolls (not just the content's): a focused button growing at
+                // the end isn't clipped at the bottom of its row.
+                Modifier.ignoreHeldSelect().fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 40.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) { content() }
         }
@@ -113,6 +115,8 @@ fun SidePanel(width: Int, content: @Composable () -> Unit) {
             val shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
             androidx.compose.foundation.layout.Box(
                 Modifier.width(panel).fillMaxHeight()
+                    // Solid underneath: the page's words never show through the panel's own.
+                    .background(androidx.compose.ui.graphics.Color(dev.nitrate.core.look.DarkGlass.PLAIN[2] or 0xFF000000), shape)
                     .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(glass) + pane.drop(1)), shape)
                     .border(1.dp, androidx.compose.ui.graphics.Brush.verticalGradient(dev.nitrate.core.look.DarkGlass.EDGE.map { androidx.compose.ui.graphics.Color(it) }), shape),
             ) { content() }

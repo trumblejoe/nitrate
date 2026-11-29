@@ -108,7 +108,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 selected = false, enabled = fx.on,
                 onClick = { update { it.copy(intensity = it.intensity.cycle()) } },
                 headlineContent = { Text("Amount") },
-                trailingContent = { Text("${fx.intensity.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${fx.intensity.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -145,7 +145,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 onClick = { previewing = t to null },
                 headlineContent = { Text(t.label) },
                 supportingContent = { Text(t.detail) },
-                trailingContent = { Text("Preview  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("Preview  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
     }
@@ -247,7 +247,8 @@ fun EffectStage(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, onD
                 Text(occasion?.label ?: theme?.label.orEmpty(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
                 Text("Back to close", style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
             }
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.align(Alignment.BottomEnd).padding(Padding).focusRequester(focus)) { Text("Close") }
+            // Top right, by the heading: verses and captions use the bottom of the screen.
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(Padding).focusRequester(focus)) { Text("Close") }
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

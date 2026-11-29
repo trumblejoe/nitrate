@@ -192,7 +192,7 @@ private fun StopsList(
                     leadingContent = { Icon(entry.icon, contentDescription = null) },
                     headlineContent = { Text((if (numbered) "${i + 1}.  " else "") + entry.label) },
                     supportingContent = if (entry.children.isNotEmpty()) ({ Text("Group: " + entry.children.joinToString(", ") { it.label }) }) else null,
-                    trailingContent = { Text("Change  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("Change  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 760.dp).then(takeFirst(i == 0 && title == "In the menu" && suggestions.isEmpty())),
                 )
             }
@@ -287,7 +287,7 @@ private fun StopChoices(
                         },
                     )
                 },
-                trailingContent = { if (p == place) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { if (p == place) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = takeFirst(),
             )
         }

@@ -66,7 +66,7 @@ fun SettingsHubScreen(
                     onClick = { onFound(e.place) },
                     headlineContent = { Text(e.title) },
                     supportingContent = { Text(e.place.path) },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
             }
@@ -82,7 +82,7 @@ fun SettingsHubScreen(
                     onClick = link.onClick,
                     headlineContent = { Text(link.label) },
                     supportingContent = link.detail?.let { { Text(it) } },
-                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp).then(if (s == 0 && i == 0) Modifier.focusRequester(first) else Modifier),
                 )
             }

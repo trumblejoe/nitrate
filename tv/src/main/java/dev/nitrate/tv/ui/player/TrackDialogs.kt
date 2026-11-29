@@ -42,7 +42,7 @@ fun TrackDialog(
                         onClick = { onSelect(choice.index) },
                         headlineContent = { Text(choice.title) },
                         supportingContent = choice.detail?.let { { Text(it) } },
-                        trailingContent = if (isSelected) ({ Text("✓", color = MaterialTheme.colorScheme.primary) }) else null,
+                        trailingContent = if (isSelected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (isSelected || (selected == null && choice == choices.first())) Modifier.focusRequester(focus) else Modifier,
                     )
                 }

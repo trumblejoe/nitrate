@@ -122,7 +122,7 @@ private fun LazyListScope.mainPage(
             onClick = { update { it.withSoundMode(SoundMode.entries[(mode.ordinal + 1) % SoundMode.entries.size]) } },
             headlineContent = { Text("Sound") },
             supportingContent = if (mode == SoundMode.NORMAL) null else { { Text("Decoded here · no Atmos") } },
-            trailingContent = { Text("${mode.label}  ›", color = MaterialTheme.colorScheme.primary) },
+            trailingContent = { Text("${mode.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = Modifier.focusRequester(first),
         )
     }
@@ -178,7 +178,7 @@ private fun LazyListScope.mainPage(
             selected = false,
             onClick = { open = true },
             headlineContent = { Text("How refresh rate works") },
-            trailingContent = { Text("ⓘ", color = MaterialTheme.colorScheme.primary) },
+            trailingContent = { Text("ⓘ", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
         if (open) RefreshRateInfo { open = false }
     }
@@ -205,7 +205,7 @@ private fun LazyListScope.mainPage(
             onClick = onAdvanced,
             headlineContent = { Text("Advanced") },
             supportingContent = { Text("Tunneling · Dolby Vision 7 · 3D · formats") },
-            trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
     }
 }
@@ -490,7 +490,7 @@ private fun ChoiceRow(label: String, value: String, subtitle: String?, modifier:
         modifier = modifier,
         headlineContent = { Text(label) },
         supportingContent = subtitle?.let { { Text(it) } },
-        trailingContent = { Text("$value  ›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("$value  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
 

@@ -119,7 +119,7 @@ fun HomeScreen(
     }
     val tabs: (@Composable () -> Unit)? = if (otherTabs.isEmpty()) null else {
         {
-            Row(Modifier.padding(start = 58.dp, end = 58.dp, top = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 dev.nitrate.tv.ui.components.PageTabs(
                     listOf(dev.nitrate.tv.ui.components.PageTab("home", "Home")) + otherTabs,
                     selected = openTab ?: "home",

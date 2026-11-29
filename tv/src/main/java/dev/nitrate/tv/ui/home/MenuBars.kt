@@ -56,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
@@ -285,9 +286,24 @@ internal fun MenuBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menu
     var inBar by remember { mutableStateOf(false) }
     LaunchedEffect(inBar) { if (!inBar) { kotlinx.coroutines.delay(48); openGroup = null } }
     LaunchedEffect(focusFirst, openGroup) { if (focusFirst && openGroup != null) { kotlinx.coroutines.delay(16); runCatching { firstChild.requestFocus() }; focusFirst = false } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyRow(
-        // The bar's shade runs the whole width; its stops stop short of the corner.
+        // The bar's shade runs the whole width; its stops stop short of the corner, fading out where
+        // more of them are scrolled out of view (never sliced off against the corner).
         modifier.fillMaxWidth().height(BarHeight).then(background).padding(end = endRoom)
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = 56.dp.toPx()
+                if (listState.canScrollForward) drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+                if (listState.canScrollBackward) drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
             .onFocusChanged { inBar = it.hasFocus }
             .onPreviewKeyEvent { e ->
                 if (e.key == Key.Back && openGroup != null) {
@@ -302,6 +318,7 @@ internal fun MenuBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menu
                 if (e.type == KeyEventType.KeyDown) toContent()
                 true
             },
+        state = listState,
         contentPadding = PaddingValues(start = 50.dp, end = if (endRoom > 0.dp) 12.dp else 50.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,

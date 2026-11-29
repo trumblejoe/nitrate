@@ -49,7 +49,7 @@ import dev.nitrate.core.pages.DisplayProfiles
 import kotlinx.coroutines.launch
 
 /** Room the profile corner takes at the top end of every menu page (kept clear by `ThemedPage`). */
-internal val CornerRoom: Dp = 124.dp
+internal val CornerRoom: Dp = 150.dp // two 46 dp circles, 12 apart, 26 from the edge, and a gap before them
 
 /** How much of the page's top end the profile corner takes (0 where there's no corner). */
 internal val LocalCornerRoom = androidx.compose.runtime.staticCompositionLocalOf { 0.dp }

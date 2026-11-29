@@ -76,7 +76,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
     fun Choice(label: String, detail: String?, value: String, enabled: Boolean = true, next: () -> Unit) = ListItem(
         selected = false, enabled = enabled, onClick = next,
         headlineContent = { Text(label) }, supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { Text("$value  ›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("$value  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     @Composable
     fun Heading(text: String) = Text(text, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
@@ -113,14 +113,14 @@ fun PrerollSettingsScreen(container: AppContainer) {
             ListItem(
                 selected = false, enabled = live, onClick = { update { it.copy(ownLines = it.ownLines.filterIndexed { j, _ -> j != i }) } },
                 headlineContent = { Text(line, maxLines = 2) }, supportingContent = { Text("Your line") },
-                trailingContent = { Text("✕", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("✕", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
             ListItem(
                 selected = false, enabled = live, onClick = { addingLine = true },
                 headlineContent = { Text("Add a line of your own") },
-                trailingContent = { Text("+", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("+", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
 

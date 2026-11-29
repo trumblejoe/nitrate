@@ -188,7 +188,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                     onClick = { onManage(p.itemId) },
                     headlineContent = { Text(p.title) },
                     supportingContent = { Text(p.line) },
-                    trailingContent = { Text("Images ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("Images ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.weight(1f),
                 )
                 if (p.missing.isNotEmpty()) {

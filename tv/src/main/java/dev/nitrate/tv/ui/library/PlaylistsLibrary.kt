@@ -358,13 +358,13 @@ private fun PlaylistViewOptions(view: PlaylistLibraryView, onChange: (PlaylistLi
                 selected = false,
                 onClick = { onChange(view.copy(image = PlaylistTileImage.entries[(view.image.ordinal + 1) % PlaylistTileImage.entries.size])) },
                 headlineContent = { Text("Tiles") },
-                trailingContent = { Text("${view.image.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${view.image.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,
                 onClick = { onChange(view.copy(progress = PlaylistProgress.entries[(view.progress.ordinal + 1) % PlaylistProgress.entries.size])) },
                 headlineContent = { Text("Progress") },
-                trailingContent = { Text("${view.progress.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${view.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,

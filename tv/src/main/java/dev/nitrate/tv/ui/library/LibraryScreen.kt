@@ -136,7 +136,8 @@ fun LibraryScreen(
 
     val tabs: @Composable () -> Unit = {
         Row(
-            Modifier.padding(start = PagePadding, end = PagePadding, top = 8.dp, bottom = 8.dp),
+            // 24 dp from the top: inside the TV's overscan margin (Android TV's guidance is about 27 dp).
+            Modifier.padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

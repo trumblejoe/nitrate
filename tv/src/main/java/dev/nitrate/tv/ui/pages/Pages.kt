@@ -290,7 +290,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
                 },
                 headlineContent = { Text("Look") },
-                trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -298,7 +298,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvArrangement = it.tvArrangement.next()) } },
                 headlineContent = { Text("Arrangement") },
-                trailingContent = { Text("${prefs.tvArrangement.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvArrangement.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -306,7 +306,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionCorner = dev.nitrate.core.pages.CaptionCorner.entries[(it.tvCaptionCorner.ordinal + 1) % dev.nitrate.core.pages.CaptionCorner.entries.size]) } },
                 headlineContent = { Text("Caption corner") },
-                trailingContent = { Text("${prefs.tvCaptionCorner.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvCaptionCorner.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -314,7 +314,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionSize = dev.nitrate.core.pages.CaptionSize.entries[(it.tvCaptionSize.ordinal + 1) % dev.nitrate.core.pages.CaptionSize.entries.size]) } },
                 headlineContent = { Text("Caption size") },
-                trailingContent = { Text("${prefs.tvCaptionSize.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvCaptionSize.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         if (prefs.tvArrangement != dev.nitrate.core.pages.PageArrangement.FULL_ART) {
@@ -323,7 +323,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvFocusStyle = dev.nitrate.core.pages.FocusStyle.entries[(it.tvFocusStyle.ordinal + 1) % dev.nitrate.core.pages.FocusStyle.entries.size]) } },
                     headlineContent = { Text("Focus style") },
-                    trailingContent = { Text("${prefs.tvFocusStyle.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${prefs.tvFocusStyle.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -331,7 +331,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardCorners = dev.nitrate.core.pages.CardCorners.entries[(it.tvCardCorners.ordinal + 1) % dev.nitrate.core.pages.CardCorners.entries.size]) } },
                     headlineContent = { Text("Card corners") },
-                    trailingContent = { Text("${prefs.tvCardCorners.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${prefs.tvCardCorners.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -339,7 +339,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvCardSpacing = dev.nitrate.core.pages.CardSpacing.entries[(it.tvCardSpacing.ordinal + 1) % dev.nitrate.core.pages.CardSpacing.entries.size]) } },
                     headlineContent = { Text("Card spacing") },
-                    trailingContent = { Text("${prefs.tvCardSpacing.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${prefs.tvCardSpacing.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }
@@ -349,7 +349,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 onClick = { update { it.copy(tvRowMarker = !it.tvRowMarker) } },
                 headlineContent = { Text("Which row this is") },
                 supportingContent = { Text("3 / 9") },
-                trailingContent = { Text("${if (prefs.tvRowMarker) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${if (prefs.tvRowMarker) "On" else "Off"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -357,7 +357,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvClock = !it.tvClock) } },
                 headlineContent = { Text("Clock") },
-                trailingContent = { Text("${if (prefs.tvClock) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${if (prefs.tvClock) "On" else "Off"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -365,7 +365,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvCaptionBox = !it.tvCaptionBox) } },
                 headlineContent = { Text("Caption box") },
-                trailingContent = { Text("${if (prefs.tvCaptionBox) "On" else "Off"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${if (prefs.tvCaptionBox) "On" else "Off"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         if (prefs.tvArrangement == dev.nitrate.core.pages.PageArrangement.FULL_ART) {
@@ -374,7 +374,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvUpDownAlong = !it.tvUpDownAlong) } },
                     headlineContent = { Text("Up/Down") },
-                    trailingContent = { Text("${if (prefs.tvUpDownAlong) "Along the row, then rows" else "Between rows"}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${if (prefs.tvUpDownAlong) "Along the row, then rows" else "Between rows"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }
@@ -384,7 +384,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowPlace = dev.nitrate.core.pages.RowPlace.entries[(it.tvRowPlace.ordinal + 1) % dev.nitrate.core.pages.RowPlace.entries.size]) } },
                     headlineContent = { Text("Row position") },
-                    trailingContent = { Text("${prefs.tvRowPlace.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${prefs.tvRowPlace.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             item {
@@ -392,7 +392,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     selected = false,
                     onClick = { update { it.copy(tvRowExtent = dev.nitrate.core.pages.RowExtent.entries[(it.tvRowExtent.ordinal + 1) % dev.nitrate.core.pages.RowExtent.entries.size]) } },
                     headlineContent = { Text("Row length") },
-                    trailingContent = { Text("${prefs.tvRowExtent.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${prefs.tvRowExtent.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }
@@ -404,7 +404,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLibraryArrangement = layouts[(layouts.indexOf(it.tvLibraryArrangement) + 1) % layouts.size]) } },
                 headlineContent = { Text("Library pages") },
-                trailingContent = { Text("${now?.label ?: "Same as every page"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${now?.label ?: "Same as every page"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -412,7 +412,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { pickingTabStyle = true },
                 headlineContent = { Text("Tabs") },
-                trailingContent = { Text("${prefs.tvTabStyle.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvTabStyle.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -421,7 +421,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLetterBar = places[(it.tvLetterBar.ordinal + 1) % places.size]) } },
                 headlineContent = { Text("A–Z bar") },
-                trailingContent = { Text("${prefs.tvLetterBar.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvLetterBar.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -430,7 +430,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvGridLayout = layouts[(it.tvGridLayout.ordinal + 1) % layouts.size]) } },
                 headlineContent = { Text("Library list") },
-                trailingContent = { Text("${prefs.tvGridLayout.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.tvGridLayout.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         // Four kinds of menu: the overlay (default), the side rail, the top bar and the dial.
@@ -448,7 +448,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                     }
                 },
                 headlineContent = { Text("Menu") },
-                trailingContent = { Text("${menuKindName(kind)}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${menuKindName(kind)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         if (now.rail) item {
@@ -456,7 +456,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvMenu = if (it.tvMenu == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else TvMenuStyle.RIGHT) } },
                 headlineContent = { Text("Rail side") },
-                trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) "Right" else "Left"}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) "Right" else "Left"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         // The overlay and the rail are hidden until called already; the dial only opens when asked.
@@ -483,7 +483,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 onClick = onPages,
                 headlineContent = { Text("Pages") },
                 supportingContent = { Text("Home · libraries") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -492,7 +492,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 onClick = onEffects,
                 headlineContent = { Text("Effects") },
                 supportingContent = { Text(if (prefs.effects.on) "On" else "Off") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -500,7 +500,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = onMenuStops,
                 headlineContent = { Text("Menu stops") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
@@ -508,7 +508,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } },
                 headlineContent = { Text("Titles under cards") },
-                trailingContent = { Text("${prefs.cardTitles.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("${prefs.cardTitles.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
                 item(key = "accent") {
@@ -542,7 +542,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = onShown,
                         headlineContent = { Text("What's shown") },
-                        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
                 item(key = "details") {
@@ -551,7 +551,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         onClick = onDetails,
                         headlineContent = { Text("Details pages") },
                         supportingContent = { Text(dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: "Your own") },
-                        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
                 item { Heading("Your server account", dev.nitrate.core.settings.SettingScope.EVERYWHERE) }
@@ -573,7 +573,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false,
                         onClick = { update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) } },
                         headlineContent = { Text("Progress on cards") },
-                        trailingContent = { Text("${prefs.progress.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Text("${prefs.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
             }
@@ -621,7 +621,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         selected = false, onClick = onPrerolls,
                         headlineContent = { Text("Before it plays") },
                         supportingContent = { Text(if (prefs.prerolls.on) "On" else "Off") },
-                        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                         modifier = Modifier.focusRequester(first),
                     )
                 }

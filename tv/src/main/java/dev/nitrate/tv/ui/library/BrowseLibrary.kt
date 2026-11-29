@@ -374,7 +374,7 @@ fun BrowseLibrary(
             else -> false
         }
     }) {
-    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 10.dp))
+    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 36.dp))
     Column(Modifier.weight(1f).fillMaxHeight()) {
     if (fixed) {
         bar()
@@ -455,7 +455,7 @@ fun BrowseLibrary(
     }
     }
 
-    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 10.dp))
+    if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.RIGHT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 36.dp))
     }
     }
     // What ⏪ ⏩ (or a number key) just did, for a moment.
@@ -497,7 +497,8 @@ internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: S
     val alpha by androidx.compose.animation.core.animateFloatAsState(if (inUse) 1f else 0.5f, label = "jump")
     val narrow = stops.all { it.label.length <= 2 }
     Column(
-        modifier.fillMaxHeight().padding(vertical = 12.dp).width(if (narrow) 22.dp else 104.dp)
+        // Kept inside the TV's overscan margins (the callers keep it 36 dp from the side).
+        modifier.fillMaxHeight().padding(vertical = 28.dp).width(if (narrow) 22.dp else 104.dp)
             .onFocusChanged { inUse = it.hasFocus; onFocused(it.hasFocus) }.graphicsLayer { this.alpha = alpha },
         verticalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 6.dp),
     ) {
@@ -708,7 +709,8 @@ internal fun FilterDialog(
     }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 860) {
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            // Room inside the scroll for a focused button to grow without being cut.
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // The panel's own controls together at the top: Clear all beside Done.

@@ -208,7 +208,7 @@ private fun EntryDialog(
                     onClick = { onDisplay(row, display.stepped(1)) },
                     headlineContent = { Text("Artwork style") },
                     supportingContent = { Text("OK for the next · ◀◀ ▶▶ either way") },
-                    trailingContent = { Text("${display.styleLabel}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${display.styleLabel}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.onPreviewKeyEvent { k ->
                         val by = when (k.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
                         if (by == 0) return@onPreviewKeyEvent false
@@ -349,7 +349,7 @@ fun RowBuilder(
                             onClick = { appKey = k.key },
                             headlineContent = { Text(k.title) },
                             supportingContent = { Text(k.description) },
-                            trailingContent = { if (appKey == k.key) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                            trailingContent = { if (appKey == k.key) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                         )
                     }
                     if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Section("From") {
@@ -368,7 +368,7 @@ fun RowBuilder(
                                     selected = picked?.id == item.id,
                                     onClick = { picked = item },
                                     headlineContent = { Text(item.name) },
-                                    trailingContent = { if (picked?.id == item.id) Text("✓", color = MaterialTheme.colorScheme.primary) },
+                                    trailingContent = { if (picked?.id == item.id) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                                 )
                             }
                         }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -519,7 +520,7 @@ private fun RefreshTab(repository: MediaServer, item: MediaItem, creditsCheck: B
     val scope = rememberCoroutineScope()
     Column(Modifier.width(640.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         RefreshMode.entries.forEach { r ->
-            ListItem(selected = mode == r, onClick = { mode = r }, headlineContent = { Text(r.label) }, trailingContent = { if (mode == r) Text("✓", color = MaterialTheme.colorScheme.primary) })
+            ListItem(selected = mode == r, onClick = { mode = r }, headlineContent = { Text(r.label) }, trailingContent = { if (mode == r) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) })
         }
         ListItem(selected = false, onClick = { images = !images }, headlineContent = { Text("Replace existing images") }, trailingContent = { Switch(checked = images, onCheckedChange = null) })
         ListItem(selected = false, onClick = { trickplay = !trickplay }, headlineContent = { Text("Regenerate scrubbing thumbnails") }, trailingContent = { Switch(checked = trickplay, onCheckedChange = null) })
@@ -579,11 +580,17 @@ fun ServerAdminScreen(repository: MediaServer, metadataEditors: Boolean = false,
     val tabs = listOf("Tasks", "Activity", "Devices", "Users", "Libraries") + listOfNotNull("Metadata edits".takeIf { metadataEditors })
     Column(Modifier.fillMaxSize().padding(start = PagePadding, end = PagePadding, top = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Column(Modifier.weight(1f)) {
+            Column {
                 Text("Server", style = MaterialTheme.typography.headlineMedium)
-                Text(repository.serverUrl.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                // The address on one line, without "http://" (never broken mid-address).
+                Text(
+                    repository.serverUrl.orEmpty().substringAfter("://"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1, softWrap = false,
+                )
             }
-            Tabs(tabs, tab, { tab = it; status = null }, first)
+            // The tabs take the room left and scroll when it's short (focus brings each into view).
+            Box(Modifier.weight(1f).horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp)) { Tabs(tabs, tab, { tab = it; status = null }, first) }
             Button(onClick = { scope.launch { runCatching { repository.scanAllLibraries() }.onSuccess { status = "Library scan started" }.onFailure { status = "${it.message}" } } }) { Text("Scan libraries") }
         }
         Status(status)
@@ -629,7 +636,7 @@ private fun TasksTab(repository: MediaServer, notify: (String) -> Unit) {
                         color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
-                trailingContent = { Text(if (t.state == TaskState.IDLE) "Run" else "Stop", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text(if (t.state == TaskState.IDLE) "Run" else "Stop", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
     }
@@ -820,7 +827,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
                 supportingContent = {
                     Text(listOf(dev.nitrate.core.playback.agoLabel(e.atMs, now), e.userName, e.summary).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
-                trailingContent = { if (e.canUndo) Text("Undo", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { if (e.canUndo) Text("Undo", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
     }

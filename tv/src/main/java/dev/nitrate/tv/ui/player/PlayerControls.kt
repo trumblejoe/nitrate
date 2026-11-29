@@ -328,8 +328,8 @@ private fun playerButtonColors() = ButtonDefaults.colors(
     focusedContentColor = Color.Black,
     pressedContainerColor = Color.White.copy(alpha = 0.8f),
     pressedContentColor = Color.Black,
-    disabledContainerColor = Color.White.copy(alpha = 0.06f),
-    disabledContentColor = Color.White.copy(alpha = 0.35f),
+    disabledContainerColor = Color.White.copy(alpha = 0.10f),
+    disabledContentColor = Color.White.copy(alpha = 0.55f),
 )
 
 /** A player button: quiet until focused, then white with an outline and a little larger. */

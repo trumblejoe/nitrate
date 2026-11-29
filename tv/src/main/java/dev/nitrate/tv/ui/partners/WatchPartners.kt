@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui.partners
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.draw.blur
@@ -419,7 +420,7 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
             incoming.forEach { r ->
                 item(key = "in-${r.id}") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.width(560.dp)) {
+                        Column(Modifier.weight(1f, fill = false).then(Modifier.widthIn(max = 560.dp))) {
                             Text("${r.fromName}: ${r.titleNames}")
                             Text("Would see you: ${WatchPartners.names(r.willSee)}" + (r.schedule?.takeIf { it.kept }?.let { " · ${it.label}" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             val note by androidx.compose.runtime.produceState<String?>(null, r.id) { value = WatchPartners.unopenableNote(WatchPartners.unopenable(container.server, r.titles)) }
@@ -438,7 +439,8 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
         groups.forEach { g ->
             item(key = "g-${g.id}") {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.width(480.dp)) {
+                    // The words take what the buttons leave (the buttons keep their whole width).
+                    Column(Modifier.weight(1f)) {
                         Text(g.titleNames, style = MaterialTheme.typography.titleMedium)
                         Text(groupLine(g), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         // Someone in the group can't open one of its titles here (library access, parental rating).

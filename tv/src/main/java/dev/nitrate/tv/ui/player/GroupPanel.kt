@@ -189,7 +189,7 @@ internal fun Choice(text: String, selected: Boolean, modifier: Modifier, detail:
         onClick = onClick,
         headlineContent = { Text(text) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = if (selected) ({ Text("✓", color = MaterialTheme.colorScheme.primary) }) else null,
+        trailingContent = if (selected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
         modifier = modifier,
     )
 }

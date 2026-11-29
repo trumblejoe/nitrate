@@ -76,7 +76,7 @@ fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (Med
                 selected = false, onClick = onHome,
                 headlineContent = { Text("Home") },
                 supportingContent = { Text("Theme: ${themeOf(PageKeys.HOME)}") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.focusRequester(first),
             )
         }
@@ -85,7 +85,7 @@ fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (Med
                 selected = false, onClick = { onLibrary(lib) },
                 headlineContent = { Text(lib.name) },
                 supportingContent = { Text("Theme: ${themeOf(PageKeys.library(lib.id))}") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         // The pages a title's studio, year or cast open: one look for them all.
@@ -226,7 +226,7 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
     ListItem(
         selected = false, onClick = onClick,
         headlineContent = { Text("Theme") },
-        trailingContent = { Text("${(theme ?: PageTheme.NONE).label}  ›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("${(theme ?: PageTheme.NONE).label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier,
     )
 }
@@ -254,7 +254,7 @@ private fun AddTabItem(onClick: () -> Unit) {
         selected = false, onClick = onClick,
         headlineContent = { Text("Add your own tab") },
         supportingContent = { Text("\"Kids\", \"4K\", \"Unwatched horror\"…") },
-        trailingContent = { Text("+", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("+", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
 
@@ -401,7 +401,7 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
         selected = false, onClick = onClick,
         headlineContent = { Text("Background") },
         leadingContent = { Swatch(c) },
-        trailingContent = { Text("${c.label}  ›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("${c.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
 
@@ -452,7 +452,7 @@ internal fun LayoutItem(container: AppContainer, pageKey: String) {
         selected = false, onClick = { open = true },
         headlineContent = { Text("Layout") },
         supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own" else "Same as every page") },
-        trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) {
         val focus = remember { FocusRequester() }

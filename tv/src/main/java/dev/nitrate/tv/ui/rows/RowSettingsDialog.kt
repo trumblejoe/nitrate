@@ -232,7 +232,7 @@ internal fun ChoiceItem(label: String, value: String, modifier: Modifier = Modif
         selected = false,
         onClick = onClick,
         headlineContent = { Text(label) },
-        trailingContent = { Text("$value  ›", color = MaterialTheme.colorScheme.primary) },
+        trailingContent = { Text("$value  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier,
     )
 }

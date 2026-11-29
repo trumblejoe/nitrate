@@ -136,9 +136,10 @@ private fun TabFace(style: TabStyle, label: String, open: Boolean, focused: Bool
             val bg by animateColorAsState(if (focused) Color(0xFFEDE7DD) else Color(0x22FFFFFF), label = "chip")
             Box(
                 Modifier.scale(1f + 0.06f * grow).background(bg, RoundedCornerShape(10.dp))
-                    .then(if (open) Modifier.border(1.5.dp, if (focused) Amber else Color(0xFF9AA3C7), RoundedCornerShape(10.dp)) else Modifier)
+                    // The open tab edged in amber (chosen), the focused one cream (where the remote is).
+                    .then(if (open) Modifier.border(1.5.dp, Amber, RoundedCornerShape(10.dp)) else Modifier)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text(label, color = if (focused) Color(0xFF222222) else Color(0xFFE6E0F0), fontSize = 15.sp) }
+            ) { Text(label, color = if (focused) Color(0xFF222222) else Color(0xFFECE6DC), fontSize = 15.sp) }
         }
         TabStyle.UNDERLINE -> Column(Modifier.scale(1f + 0.08f * grow).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = when { focused -> Color.White; open -> Color(0xFFF2EEE6); else -> Color(0x99FFFFFF) }, fontSize = 17.sp,

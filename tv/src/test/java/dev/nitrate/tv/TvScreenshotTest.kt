@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.test.performKeyInput
@@ -313,7 +314,7 @@ class TvScreenshotTest {
                 dev.nitrate.core.effects.Occasion.entries.chunked(4).forEach { line ->
                     androidx.compose.foundation.layout.Row(Modifier.weight(1f)) {
                         line.forEach { o ->
-                            Box(Modifier.weight(1f).fillMaxSize().padding(2.dp)) {
+                            Box(Modifier.weight(1f).fillMaxSize().padding(2.dp).clipToBounds()) {
                                 dev.nitrate.tv.ui.effects.EffectsLayer(null, o, dev.nitrate.core.effects.EffectsPrefs(), at = 4.2f)
                                 androidx.tv.material3.Text(o.label, Modifier.align(androidx.compose.ui.Alignment.Center))
                             }
@@ -2973,13 +2974,13 @@ class TvScreenshotTest {
     private val moviesLibrary = dev.nitrate.core.model.MediaItem("lib-movies", "Movies", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.MOVIES)
 
     @Test fun browse() = shoot("tv-browse") { c ->
-        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium) }, onOpen = {}, onPlay = {})
+        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = androidx.compose.ui.Modifier.padding(start = 58.dp, top = 24.dp, bottom = 8.dp)) }, onOpen = {}, onPlay = {})
     }
 
     @Test fun browseList() = shoot("tv-browse-list", { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.LIST, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true, decade = 1990))
     }) { c ->
-        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium) }, onOpen = {}, onPlay = {})
+        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = { androidx.tv.material3.Text("Movies", style = androidx.tv.material3.MaterialTheme.typography.headlineMedium, modifier = androidx.compose.ui.Modifier.padding(start = 58.dp, top = 24.dp, bottom = 8.dp)) }, onOpen = {}, onPlay = {})
     }
 
     @Test fun addToList() = shoot("tv-add-to-list") { c ->

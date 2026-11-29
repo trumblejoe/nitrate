@@ -267,7 +267,7 @@ private fun LazyListScope.rowSection(
     if (entry == null) return
     item { ListItem(selected = false, onClick = { vm.move(entry.id, -1) }, headlineContent = { Text("Move up") }) }
     item { ListItem(selected = false, onClick = { vm.move(entry.id, 1) }, headlineContent = { Text("Move down") }) }
-    item { ListItem(selected = false, onClick = onRename, headlineContent = { Text("Rename") }, trailingContent = { Text("${vm.titleOf(entry)}  ›", color = MaterialTheme.colorScheme.primary) }) }
+    item { ListItem(selected = false, onClick = onRename, headlineContent = { Text("Rename") }, trailingContent = { Text("${vm.titleOf(entry)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) }) }
     item { ListItem(selected = false, onClick = { vm.setHidden(entry.id, true); onClose() }, headlineContent = { Text("Hide this row") }) }
 }
 
@@ -288,13 +288,13 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
             if (hasRows) ListItem(
                 selected = false, onClick = { open = "rows" },
                 headlineContent = { Text("Edit rows") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.focusRequester(first),
             )
             if (hasTabs) ListItem(
                 selected = false, onClick = { open = "tabs" },
                 headlineContent = { Text("Tabs") },
-                trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (!hasRows) Modifier.focusRequester(first) else Modifier,
             )
         }
@@ -356,7 +356,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         ListItem(
             selected = false, onClick = { shown = true },
             headlineContent = { Text("What's shown") },
-            trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
         if (shown) androidx.compose.ui.window.Dialog(
             onDismissRequest = { shown = false },
@@ -470,7 +470,7 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                     onClick = { set { it.copy(gridLayout = (it.gridLayout ?: dev.nitrate.core.pages.GridLayout.FIXED).cycleNext()) } },
                     headlineContent = { Text("Library list") },
                     supportingContent = { Text(grid.tvDetail) },
-                    trailingContent = { Text("${grid.label}  ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text("${grid.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
             if (arrangement == PageArrangement.FULL_ART) {

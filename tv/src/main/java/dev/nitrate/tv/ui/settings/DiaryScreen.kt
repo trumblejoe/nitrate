@@ -85,7 +85,7 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                         val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName), Diary.inLabel(e, playlistNames::get), "Rewatch".takeIf { e.id in rewatches }, e.note)
                         if (sub.isNotEmpty()) Text(sub.joinToString(" · "), maxLines = 1)
                     },
-                    trailingContent = { Text(Diary.stars(e.rating), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text(Diary.stars(e.rating), style = MaterialTheme.typography.titleLarge, color = dev.nitrate.tv.ui.theme.accentText()) },
                 )
             }
         }

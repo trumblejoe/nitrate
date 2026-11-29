@@ -119,11 +119,22 @@ fun MediaCard(
                             modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth(0.62f).fillMaxHeight(0.36f),
                         )
                     }
+                } else if (width != null && width < 90.dp) {
+                    // Too narrow for words (a word would break mid-way): the title's initials instead.
+                    Text(
+                        item.name.orEmpty().split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
+                        Modifier.align(Alignment.Center),
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                    )
                 } else {
                     Text(
                         item.name.orEmpty(),
                         Modifier.align(Alignment.Center).padding(8.dp),
                         style = MaterialTheme.typography.labelLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (showProgress && progress != null && progress > 0f) {
@@ -241,10 +252,10 @@ fun cardFocusLook(style: dev.nitrate.core.pages.FocusStyle, square: Boolean = fa
     val frame = { width: Dp, color: Color -> androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(width, color), shape = corners) }
     val shape = androidx.tv.material3.CardDefaults.shape(shape = corners)
     return when (style) {
-        // The TV's own: grows a little with its frame.
+        // The TV's own: grows a little with a white frame (the theme's slate border was lost on artwork).
         dev.nitrate.core.pages.FocusStyle.GROW -> CardFocusLook(
             shape, androidx.tv.material3.CardDefaults.scale(),
-            if (square) androidx.tv.material3.CardDefaults.border(focusedBorder = frame(3.dp, MaterialTheme.colorScheme.border)) else androidx.tv.material3.CardDefaults.border(),
+            androidx.tv.material3.CardDefaults.border(focusedBorder = frame(3.dp, Color.White)),
             androidx.tv.material3.CardDefaults.glow(),
         )
         dev.nitrate.core.pages.FocusStyle.OUTLINE -> CardFocusLook(

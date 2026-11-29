@@ -38,14 +38,22 @@ fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Bo
         parts.add(at.coerceAtLeast(0), "Ends at ${DateFormat.getTimeFormat(context).format(endsAt)}")
     }
     if (parts.isEmpty()) return
-    Text(
-        parts.joinToString("   ·   "),
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
-    )
+    val style = MaterialTheme.typography.titleSmall
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    // Whole facts only: those that don't fit are left off the end, never cut to "· …".
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val room = constraints.maxWidth
+        val shown = (parts.size downTo 1).firstNotNullOfOrNull { n ->
+            parts.take(n).joinToString("   ·   ").takeIf { n == 1 || measurer.measure(it, style, maxLines = 1, softWrap = false).size.width <= room }
+        }.orEmpty()
+        Text(
+            shown,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Logo image when the server has one, otherwise the title in display type. */
