@@ -11,14 +11,18 @@ curl -sSL https://repo.jellyfin.org/files/server/linux/latest-stable/amd64/jelly
 "$(dirname "$0")/live-library.sh" "$dir/media"
 "$dir/jellyfin/jellyfin" --datadir "$dir/data" --cachedir "$dir/cache" --configdir "$dir/config" --logdir "$dir/log" \
   --ffmpeg "$(command -v ffmpeg)" --nowebclient > "$dir/log/console.log" 2>&1 &
-for _ in $(seq 1 90); do curl -sf "$url/System/Info/Public" > /dev/null && break; sleep 2; done
+# The public info answers while the server is still setting itself up (its first-run migrations);
+# the startup wizard's own address answers once it's ready.
+for _ in $(seq 1 120); do curl -sf "$url/Startup/Configuration" > /dev/null && break; sleep 2; done
 curl -sf "$url/System/Info/Public"; echo
 json='Content-Type: application/json'
-curl -sf -X POST "$url/Startup/Configuration" -H "$json" -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}'
-curl -sf "$url/Startup/User" > /dev/null
-curl -sf -X POST "$url/Startup/User" -H "$json" -d '{"Name":"nitrate","Password":"nitrate-live"}'
-curl -sf -X POST "$url/Startup/RemoteAccess" -H "$json" -d '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
-curl -sf -X POST "$url/Startup/Complete"
+# Each step a few times over, then its answer shown when it still fails.
+step() { for _ in 1 2 3 4 5; do curl -sf "$@" && return 0; sleep 3; done; echo "Failed: $*"; curl -s -i "$@"; return 1; }
+step -X POST "$url/Startup/Configuration" -H "$json" -d '{"UICulture":"en-US","MetadataCountryCode":"US","PreferredMetadataLanguage":"en"}'
+step "$url/Startup/User" > /dev/null
+step -X POST "$url/Startup/User" -H "$json" -d '{"Name":"nitrate","Password":"nitrate-live"}'
+step -X POST "$url/Startup/RemoteAccess" -H "$json" -d '{"EnableRemoteAccess":true,"EnableAutomaticPortMapping":false}'
+step -X POST "$url/Startup/Complete"
 client='MediaBrowser Client="live-check", Device="ci", DeviceId="live-check", Version="1"'
 token=$(curl -sf -X POST "$url/Users/AuthenticateByName" -H "$json" -H "Authorization: $client" -d '{"Username":"nitrate","Pw":"nitrate-live"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessToken"])')
 auth="Authorization: $client, Token=\"$token\""
