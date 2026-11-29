@@ -39,6 +39,7 @@ jobs:
   # Whether the app needs building at all (on Ubuntu, so no Mac is waited for).
   ios-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       build: ${{ steps.check.outputs.build }}
       from: ${{ steps.check.outputs.from }}
@@ -77,6 +78,7 @@ jobs:
     needs: ios-check
     if: needs.ios-check.outputs.build == 'true'
     runs-on: macos-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -132,6 +134,7 @@ jobs:
     needs: [ios-check, ios]
     if: always() && needs.ios-check.result == 'success' && (needs.ios.result == 'success' || needs.ios-check.outputs.build != 'true')
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@v4
         if: needs.ios-check.outputs.build == 'true'
