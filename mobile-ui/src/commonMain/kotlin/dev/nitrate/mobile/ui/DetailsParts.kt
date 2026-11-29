@@ -55,7 +55,7 @@ internal fun ShowFacts(show: MediaItem, state: DetailsState) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (prefs.shows(DetailsPart.AIRING)) {
             DetailsFacts.airingLine(show, state.seasons)?.let { Quiet(it) }
-            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = accentColor(), fontWeight = FontWeight.SemiBold) }
+            DetailsFacts.nextAiringLine(state.nextAiring)?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = accentTextColor(), fontWeight = FontWeight.SemiBold) }
         }
         if (prefs.shows(DetailsPart.NETWORK)) DetailsFacts.networkLine(show)?.let { Quiet(it) }
         val progress = DetailsFacts.progress(state.allEpisodes) ?: return@Column

@@ -193,7 +193,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // A season: its own facts line in place of the show's facts.
                     if (season != null) SeasonFactsLine(seasonEpisodes)
                     else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { prefs.facts(item).forEach { GlassChip(it) } }
-                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     // The parts each user can turn off: a show's airing, network and progress; an episode's
                     // neighbours; a film's or episode's credits and history.
                     if (item.kind == ItemKind.SERIES && season == null) ShowFacts(item, state)
@@ -215,7 +215,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     partnerProgress.filter { enteredGroup == null || it.groupId == enteredGroup }.groupBy { it.groupId }.values.forEach { group ->
                         Text(
                             "Watching with " + group.joinToString(", ") { "${it.userName} (${it.last ?: "not started"})" },
-                            style = MaterialTheme.typography.labelLarge, color = accentColor(),
+                            style = MaterialTheme.typography.labelLarge, color = accentTextColor(),
                         )
                     }
                     if (!music) PlaySection(actions, item, playTarget)
@@ -258,7 +258,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         if (!descriptionHidden(item) || revealed) ExpandableText(overview)
                         else Text(
                             "Plot hidden · Show",
-                            style = MaterialTheme.typography.bodyMedium, color = accentColor(),
+                            style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
                             modifier = Modifier.pressable({ revealed = true }).padding(vertical = 6.dp),
                         )
                     }
@@ -323,7 +323,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         ) {
                             Icon(NitrateIcons.Download, null, tint = accentColor(), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (missing.size == state.episodes.size) "Download season" else "Download ${missing.size} more episodes", color = accentColor(), style = MaterialTheme.typography.labelLarge)
+                            Text(if (missing.size == state.episodes.size) "Download season" else "Download ${missing.size} more episodes", color = accentTextColor(), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     if (picking) {
@@ -626,7 +626,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                 )
                 val now = dev.nitrate.android.nowMs()
                 val status = if (thisOne) "This one" else dev.nitrate.core.model.AirDates.status(episode, now)
-                if (status != null) Text(status, style = MaterialTheme.typography.labelMedium, color = accentColor(), modifier = Modifier.padding(top = 2.dp))
+                if (status != null) Text(status, style = MaterialTheme.typography.labelMedium, color = accentTextColor(), modifier = Modifier.padding(top = 2.dp))
                 else {
                     // Runtime, the air date and its own rating, each only when wanted; no rating on a spoiler.
                     val prefs = LocalDisplayPrefs.current
@@ -665,7 +665,7 @@ private fun VersionChooser(item: MediaItem) {
         Text(
             "Version: $label  ▾",
             style = MaterialTheme.typography.labelLarge,
-            color = accentColor(),
+            color = accentTextColor(),
             modifier = Modifier.clip(RoundedCornerShape(20.dp)).pressable({ open = true }).padding(horizontal = 4.dp, vertical = 6.dp),
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

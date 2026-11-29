@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
@@ -81,6 +82,21 @@ fun TintedBackdrop(artworkTint: Color?, modifier: Modifier = Modifier, strength:
 fun accentColor(): Color {
     val tint = LocalDisplayPrefs.current.fixedAccent ?: LocalArtworkTint.current ?: MaterialTheme.colorScheme.primary
     return animateColorAsState(tint, tween(700), label = "accent").value
+}
+
+/**
+ * The accent for small words (labels, headings): the title's own colour, lightened on a dark page
+ * (darkened on a light one) until it reads, so a deep purple or navy tint stays legible.
+ */
+@Composable
+fun accentTextColor(): Color {
+    val accent = accentColor()
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) {
+        if (accent.luminance() >= 0.3f) accent else androidx.compose.ui.graphics.lerp(accent, Color.White, ((0.3f - accent.luminance()) / 0.7f + 0.25f).coerceIn(0f, 0.7f))
+    } else {
+        if (accent.luminance() <= 0.25f) accent else androidx.compose.ui.graphics.lerp(accent, Color.Black, ((accent.luminance() - 0.25f) / 0.75f + 0.2f).coerceIn(0f, 0.6f))
+    }
 }
 
 /** Black or white, whichever reads on [color]. */

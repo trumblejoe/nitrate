@@ -382,7 +382,7 @@ fun TrackPill(label: String, value: String, onClick: () -> Unit) {
     Column(
         Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.10f)).pressable(onClick).padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = accentColor())
+        Text(label, style = MaterialTheme.typography.labelSmall, color = accentTextColor())
         Text(value, style = MaterialTheme.typography.bodyMedium, color = Color.White)
     }
 }

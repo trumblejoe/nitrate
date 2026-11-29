@@ -26,3 +26,5 @@ Every dialog is `NitrateDialog` and every bottom sheet `NitrateSheet` (`Glass.kt
 
 
 Scrolling columns use `Modifier.fadingScroll()` and height-capped lists `FadingLazyColumn` (`FadingEdges.kt`: `verticalScroll`/`LazyColumn` with `fadingEdges`), which fades the top or bottom wherever there's more to scroll, so a dialog's or page's words are never sliced at its edge. Choices are `FilterChip`s (chosen in amber); one-tap steps beside them (the player's subtitle timing and audio sync, ±) are `AssistChip`s of the same shape, each heading saying where it is now ("Subtitle timing · In sync"). Cressida cards fit their title up the edge to the card's height (smaller type, then "…"), never cutting it at the top.
+
+Words in the accent on a details page (track labels, "Plot hidden · Show", the version, group lines) use `accentTextColor()` (`Cinematic.kt`): the title's tint lightened on a dark page (darkened on a light one) until it reads; fills such as Play keep `accentColor()`.
