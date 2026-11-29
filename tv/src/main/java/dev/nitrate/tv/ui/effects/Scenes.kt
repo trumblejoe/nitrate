@@ -277,7 +277,7 @@ private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float) {
             val life = (t - c * 6f) / 5f
             if (life in 0f..1f) {
                 val words = listOf("I got a lot of problems with you people!", "Feats of strength!", "A Festivus for the rest of us!", "The airing of grievances")
-                mid { drawWord(words[c.mod(words.size)], Offset(w * 0.5f, h * 0.1f), 30f, Color(0xFFF2F4F7).copy(alpha = (1 - abs(life - 0.5f) * 2).coerceIn(0f, 1f))) }
+                mid { drawWord(words[c.mod(words.size)], Offset(w * 0.5f, h * 0.1f), 36f * h / 1080f, Color(0xFFF2F4F7).copy(alpha = (1 - abs(life - 0.5f) * 2).coerceIn(0f, 1f))) }
             }
         }
         Occasion.NEW_YEAR -> newYear(t, k)
@@ -306,8 +306,11 @@ private fun DrawScope.drawOccasion(o: Occasion, t: Float, k: Float) {
                             val bx = x - 60f - b * 70f - dropT * 40f
                             val by = y + 20f + dropT * dropT * (ground - y) / 4.84f
                             if (by < ground - 10f) {
-                                drawOval(Color(0xFF15181C), topLeft = Offset(bx - 5f, by - 11f), size = Size(10f, 22f))
-                                drawOval(Color(0xAAE0E4E8), topLeft = Offset(bx - 5f, by - 11f), size = Size(10f, 22f), style = Stroke(1.5f))
+                                // A bomb falling nose down: a grey body lit on one side and its tail fins.
+                                val fins = Path().apply { moveTo(bx - 7f, by - 16f); lineTo(bx + 7f, by - 16f); lineTo(bx + 3f, by - 8f); lineTo(bx - 3f, by - 8f); close() }
+                                drawPath(fins, Color(0xFF3A4048))
+                                drawOval(Color(0xFF59616B), topLeft = Offset(bx - 5f, by - 11f), size = Size(10f, 22f))
+                                drawOval(Color(0x55FFFFFF), topLeft = Offset(bx - 3f, by - 8f), size = Size(3f, 14f))
                             } else fireball(Offset(bx, ground - 10f), (dropT - 2f) / 0.2f, 70f)
                         }
                     }
@@ -410,7 +413,11 @@ private fun DrawScope.drawWord(text: String, center: Offset, sizePx: Float, colo
             textAlign = android.graphics.Paint.Align.CENTER
             setShadowLayer(6f, 0f, 2f, android.graphics.Color.BLACK)
         }
-        drawText(text, center.x, center.y + sizePx / 3, paint)
+        // Never wider than the screen (a small preview included): smaller type rather than cut ends.
+        val room = size.width * 0.9f
+        val wide = paint.measureText(text)
+        if (wide > room) paint.textSize = sizePx * room / wide
+        drawText(text, center.x, center.y + paint.textSize / 3, paint)
     }
 }
 

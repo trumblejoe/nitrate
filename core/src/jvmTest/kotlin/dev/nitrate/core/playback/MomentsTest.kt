@@ -22,6 +22,16 @@ class MomentsTest {
     }
 
     @Test
+    fun `a recap running into the intro offers one skip at a time`() {
+        val recap = MediaSegment(SegmentKind.RECAP, 0, 60_000)
+        val both = listOf(recap, intro)
+        assertEquals(recap, PlaybackMoments.skippable(both, 10_000))
+        // The recap's last seconds: nothing yet, then the intro on its own.
+        assertNull(PlaybackMoments.skippable(both, 58_000))
+        assertEquals(intro, PlaybackMoments.skippable(both, 60_000))
+    }
+
+    @Test
     fun `up next starts at the credits, or near the end without them`() {
         assertEquals(2_500_000L, PlaybackMoments.upNextAtMs(2_580_000, listOf(intro, credits)))
         assertEquals(2_550_000L, PlaybackMoments.upNextAtMs(2_580_000, listOf(intro)))

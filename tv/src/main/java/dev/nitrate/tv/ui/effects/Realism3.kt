@@ -106,9 +106,10 @@ internal fun DrawScope.poetry(t: Float, k: Float) {
     val u = t - n * cycle
     val alpha = when { u < 3f -> u / 3f; u > cycle - 3f -> (cycle - u) / 3f; else -> 1f }
     val poem = dev.nitrate.core.poetry.Poems.at((n + (System.currentTimeMillis() / 86_400_000L)) * 30_000L)
-    // Set against the right edge, low, so it never lies across the page's picture.
-    val textPx = 45f * h / 1080f
-    mid { verse(poem, Offset(w * 0.95f, h * 0.64f), alpha * 0.92f, textPx, android.graphics.Paint.Align.RIGHT) }
+    // In the band above the first row, where the backdrop shows (rows fill the rest of a page, and the
+    // verse is behind them), ending short of the top-right corner (the profile corner, the stage's Close).
+    val textPx = 30f * h / 1080f
+    mid { verse(poem, Offset(w * 0.83f, h * 0.1f), alpha * 0.92f, textPx, android.graphics.Paint.Align.RIGHT) }
 }
 
 // ---- Drawn pre-roll scenes (full screen, opaque) ----

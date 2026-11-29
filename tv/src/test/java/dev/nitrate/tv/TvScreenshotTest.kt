@@ -2717,13 +2717,17 @@ class TvScreenshotTest {
         }
     }
 
-    /** Scenes in the credits: skipped to (with the way back), and a heads-up when only the tags know. */
-    @Test fun creditScene() = shoot("tv-credit-scene") { c ->
+    /** A scene in the credits, skipped to (with the way back), in the action corner as the player shows it: one at a time. */
+    @Test fun creditScene() = creditSceneShot("tv-credit-scene", dev.nitrate.core.playback.CreditSkipper.Action.Skip(450_000, 360_000, afterCredits = true))
+
+    /** A heads-up when only the tags know there's a scene in the credits. */
+    @Test fun creditSceneHeadsUp() = creditSceneShot("tv-credit-scene-heads-up", dev.nitrate.core.playback.CreditSkipper.Action.HeadsUp(during = false, after = true))
+
+    private fun creditSceneShot(name: String, action: dev.nitrate.core.playback.CreditSkipper.Action) = shoot(name) { c ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             coil3.compose.AsyncImage(c.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(48.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                dev.nitrate.tv.ui.player.CreditSceneBanner(dev.nitrate.core.playback.CreditSkipper.Action.HeadsUp(during = false, after = true), onAct = {}, onDone = {})
-                dev.nitrate.tv.ui.player.CreditSceneBanner(dev.nitrate.core.playback.CreditSkipper.Action.Skip(450_000, 360_000, afterCredits = true), onAct = {}, onDone = {})
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(48.dp)) {
+                dev.nitrate.tv.ui.player.CreditSceneBanner(action, onAct = {}, onDone = {})
             }
         }
     }
@@ -2761,11 +2765,11 @@ class TvScreenshotTest {
     }
 
     /** Skip intro / Skip recap over the video, focused so one OK skips. */
+    /** Skip intro in the action corner, as the player shows it: one prompt at a time (`PlaybackMoments.skippable`). */
     @Test fun skipIntro() = shoot("tv-skip-intro") { c ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             coil3.compose.AsyncImage(c.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            androidx.compose.foundation.layout.Column(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(48.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-                dev.nitrate.tv.ui.player.SkipSegmentButton(dev.nitrate.core.model.MediaSegment(dev.nitrate.core.model.SegmentKind.RECAP, 0, 60_000), takeFocus = false, onSkip = {}, onFocus = {})
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(48.dp)) {
                 dev.nitrate.tv.ui.player.SkipSegmentButton(dev.nitrate.core.model.MediaSegment(dev.nitrate.core.model.SegmentKind.INTRO, 60_000, 150_000), takeFocus = true, onSkip = {}, onFocus = {})
             }
         }
