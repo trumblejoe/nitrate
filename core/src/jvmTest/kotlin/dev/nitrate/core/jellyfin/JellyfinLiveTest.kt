@@ -786,6 +786,7 @@ class JellyfinLiveTest {
     @Test
     fun `watches and records live TV`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
+        assumeTrue("Needs a tuner; tools/live-library.sh's server has none", System.getenv("JELLYFIN_FIXTURE") == null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-tv-guide", "Live TV"), MemorySessionStorage(), { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         assumeTrue("Live TV isn't set up", client.liveTvAvailable())
