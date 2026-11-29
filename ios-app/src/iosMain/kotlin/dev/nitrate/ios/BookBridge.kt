@@ -9,10 +9,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * What the Swift app implements over Readium's Swift toolkit: an EPUB reader presented full screen.
- * Nothing implements it yet: the Swift side is drafted in iosApp/Drafts/ReadiumReader.swift and not
- * built (see its TODO), so [IosPlatform.epubReader] stays null and books open in Nitrate's own
- * `EpubScreen` as before.
+ * What the Swift app implements over Readium's Swift toolkit: an EPUB reader presented full screen
+ * (iosApp/Nitrate/ReadiumReader.swift, set at start through [useBookReader]). Without it
+ * [IosPlatform.epubReader] is null and books open in Nitrate's own `EpubScreen`.
  */
 interface NitrateBookReader {
     /**

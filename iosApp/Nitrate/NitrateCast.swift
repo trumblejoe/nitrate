@@ -1,9 +1,6 @@
-// TODO(ios-cast): DRAFT, never compiled. Needs macOS to build and check against the SDK.
-// Package (project.yml):
-//   GoogleCast:
-//     url: https://github.com/SRGSSR/google-cast-sdk   # SPM mirror of Google's Cast SDK; check it's current, or vendor Google's xcframework
-//     from: 4.8.3
-// Product: GoogleCast. Also Info.plist NSBonjourServices and NSLocalNetworkUsageDescription (see README.md).
+// Google Cast for "Play on…" (project.yml's GoogleCast package: SRGSSR's Swift Package of Google's
+// Cast SDK for iOS; Info.plist's NSBonjourServices and NSLocalNetworkUsageDescription let it find
+// Chromecasts on the network).
 //
 // Talks to Jellyfin's own receiver app (core Cast.RECEIVER_APP_ID) on its channel (Cast.NAMESPACE);
 // the messages themselves are built and read in Kotlin (MediaServer.castPlay/castCommand/castStatus).
@@ -48,7 +45,7 @@ final class NitrateCast: NSObject, NitrateCastSdk, GCKDiscoveryManagerListener, 
 
     func send(message: String) {
         var error: GCKError?
-        channel?.sendTextMessage(message, error: &error)
+        _ = channel?.sendTextMessage(message, error: &error)
     }
 
     // MARK: discovery

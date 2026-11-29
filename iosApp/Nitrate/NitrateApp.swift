@@ -14,6 +14,9 @@ struct NitrateApp: App {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         // mpv plays what Apple's player can't (styled subtitles, DTS/TrueHD, Hi10P, MKV as it is).
         MpvBridgeKt.useMpv(make: { NitrateMpvPlayer() })
+        // "Play on…" lists Chromecasts (Google's Cast SDK), and EPUBs open in Readium.
+        CastBridgeKt.useCast(sdk: NitrateCast())
+        BookBridgeKt.useBookReader(reader: ReadiumReader())
     }
 
     var body: some Scene {

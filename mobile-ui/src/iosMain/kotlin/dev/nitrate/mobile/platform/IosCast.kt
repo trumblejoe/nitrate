@@ -9,9 +9,9 @@ import platform.darwin.dispatch_get_main_queue
 
 /**
  * What the Swift app implements over Google's Cast SDK for iOS (one session with Jellyfin's receiver,
- * `Cast.RECEIVER_APP_ID`, on the `Cast.NAMESPACE` channel). Nothing implements it yet: the Swift
- * side is drafted in iosApp/Drafts/NitrateCast.swift and not built (see its TODO), so [IosCast.bridge]
- * stays null and [rememberCast] gives null as before.
+ * `Cast.RECEIVER_APP_ID`, on the `Cast.NAMESPACE` channel): iosApp/Nitrate/NitrateCast.swift, set
+ * at start through ios-app's `useCast`. Without it (a build without the SDK) [IosCast.bridge] stays
+ * null and [rememberCast] gives null.
  */
 interface NitrateCastBridge {
     /** Starts the SDK once and tells [listener] what happens from then on. */

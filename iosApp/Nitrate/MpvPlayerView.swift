@@ -122,6 +122,8 @@ final class NitrateMpvPlayer: NSObject, NitrateMpv {
 
     func play() { setString("pause", "no") }
 
+    func setProperty(name: String, value: String) { setString(name, value) }
+
     func pause() { setString("pause", "yes") }
 
     func seek(seconds: Double) { command(["seek", String(format: "%.3f", seconds), "absolute"]) }

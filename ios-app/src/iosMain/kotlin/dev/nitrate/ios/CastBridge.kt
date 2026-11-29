@@ -5,8 +5,7 @@ import dev.nitrate.mobile.platform.NitrateCastBridge
 import dev.nitrate.mobile.platform.NitrateCastListener
 
 /**
- * What the Swift app implements over Google's Cast SDK (drafted, not yet built, in
- * iosApp/Drafts/NitrateCast.swift). Mirrors mobile-ui's [NitrateCastBridge], kept here so the
+ * What the Swift app implements over Google's Cast SDK (iosApp/Nitrate/NitrateCast.swift). Mirrors mobile-ui's [NitrateCastBridge], kept here so the
  * framework's header names it plainly for Swift, as [NitrateMpv] is.
  */
 interface NitrateCastSdk {

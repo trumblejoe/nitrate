@@ -85,15 +85,39 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed
 
-    /** Whether the speed can change (Apple's player; mpv's bridge has no speed yet). */
-    val canChangeSpeed: Boolean get() = !usingMpv
-
-    /** Plays faster or slower (Apple's player). */
+    /** Plays faster or slower, in either player. */
     fun setSpeed(rate: Float) {
-        if (usingMpv) return
         _speed.value = rate
+        if (usingMpv) { mpv?.setProperty("speed", rate.toString()); return }
         // Playing again after a pause comes back at 1×: the progress loop puts the speed back.
         if (player.rate != 0f) player.rate = rate
+    }
+
+    private val _audioDelay = MutableStateFlow(0)
+    /** Sound later (+) or earlier (−) than the picture, in ms: this device's setting, as on Android. */
+    val audioDelayMs: StateFlow<Int> = _audioDelay
+    private val _subtitleOffset = MutableStateFlow(0L)
+    /** Subtitles later (+) or earlier (−), for this playback. */
+    val subtitleOffsetMs: StateFlow<Long> = _subtitleOffset
+
+    /** Whether the timings can change: mpv only (Apple's player keeps its own). */
+    val canTime: Boolean get() = usingMpv
+
+    fun setAudioDelay(ms: Int) {
+        _audioDelay.value = dev.nitrate.core.playback.AudioSync.clamp(ms)
+        mpv?.takeIf { usingMpv }?.setProperty("audio-delay", (_audioDelay.value / 1000.0).toString())
+    }
+
+    fun setSubtitleOffset(ms: Long) {
+        _subtitleOffset.value = ms
+        mpv?.takeIf { usingMpv }?.setProperty("sub-delay", (ms / 1000.0).toString())
+    }
+
+    /** mpv takes this playback's speed and timings (each time it loads a file). */
+    private fun timeMpv(m: MpvPlayer) {
+        m.setProperty("speed", _speed.value.toString())
+        m.setProperty("audio-delay", (_audioDelay.value / 1000.0).toString())
+        m.setProperty("sub-delay", (_subtitleOffset.value / 1000.0).toString())
     }
 
     /**
@@ -186,10 +210,12 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 if (!apple && factory != null) {
                     player.pause()
                     val m = mpv ?: factory.create().also { mpv = it }
+                    _audioDelay.value = dev.nitrate.core.playback.AudioSync.clamp(container.playbackSettings.current().audioDelayMs)
                     m.load(p.url, "", start / 1000.0,
                         dev.nitrate.core.playback.MpvTracks.audioId(p, p.audioIndex) ?: -1,
                         dev.nitrate.core.playback.MpvTracks.subtitleId(p, p.subtitleIndex),
                         p.externalSubtitles.map { it.url })
+                    timeMpv(m)
                     _engine.value = IosEngine.MPV
                 } else {
                     _engine.value = IosEngine.APPLE
@@ -241,6 +267,8 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     dev.nitrate.core.playback.MpvTracks.subtitleId(p, p.subtitleIndex),
                     p.externalSubtitles.map { it.url },
                 )
+                _audioDelay.value = dev.nitrate.core.playback.AudioSync.clamp(container.playbackSettings.current().audioDelayMs)
+                timeMpv(m)
                 _engine.value = IosEngine.MPV
                 started(p, previous, startMs)
                 return

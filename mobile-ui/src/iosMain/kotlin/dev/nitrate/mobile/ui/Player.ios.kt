@@ -382,9 +382,9 @@ private fun clockOf(ms: Long): String {
 }
 
 /**
- * The iOS player's More: speed (Apple's player), a second subtitle at the top, and how it plays
- * (the plan's rows, with the full media info a press away). Android's has more (sound, timings,
- * sleep...), which Apple's player does itself or doesn't offer.
+ * The iOS player's More: speed, the sleep timer, subtitle timing and audio sync (in mpv; Apple's
+ * player keeps its own), a second subtitle at the top, and how it plays (the plan's rows, with the
+ * full media info a press away). Android's sound modes stay Android's.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -394,6 +394,9 @@ private fun IosPlayerMore(
     groupChat: (@Composable () -> Unit)? = null, onDismiss: () -> Unit,
 ) {
     val speed by session.speed.collectAsState()
+    val offset by session.subtitleOffsetMs.collectAsState()
+    val audioDelay by session.audioDelayMs.collectAsState()
+    val engine by session.engine.collectAsState()
     val second by session.secondSubtitle.collectAsState()
     val item by session.item.collectAsState()
     var info by remember { mutableStateOf(false) }
@@ -408,12 +411,31 @@ private fun IosPlayerMore(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
         ) {
             groupChat?.invoke()
-            if (session.canChangeSpeed) {
-                Text("Speed", style = MaterialTheme.typography.titleSmall)
+            Text("Speed", style = MaterialTheme.typography.titleSmall)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
+                    androidx.compose.material3.FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) "Normal" else "${s}×") })
+                }
+            }
+            if (engine == IosEngine.MPV) {
+                Text("Subtitle timing" + if (offset != 0L) " · ${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "", style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
-                        androidx.compose.material3.FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) "Normal" else "${s}×") })
+                    listOf(-1000L, -250L, 250L, 1000L).forEach { d ->
+                        androidx.compose.material3.OutlinedButton(onClick = { session.setSubtitleOffset(offset + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") }
                     }
+                    if (offset != 0L) TextButton(onClick = { session.setSubtitleOffset(0) }) { Text("Reset") }
+                }
+                // Remembered for this device (Bluetooth headphones, AirPlay to a receiver that adds lag).
+                Text("Audio sync · " + dev.nitrate.core.playback.AudioSync.label(audioDelay), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    fun set(ms: Int) {
+                        session.setAudioDelay(ms)
+                        actions.scope.launch { actions.container.playbackSettings.update { it.copy(audioDelayMs = session.audioDelayMs.value) } }
+                    }
+                    dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
+                        androidx.compose.material3.OutlinedButton(onClick = { set(audioDelay + d) }) { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") }
+                    }
+                    if (audioDelay != 0) TextButton(onClick = { set(0) }) { Text("Reset") }
                 }
             }
             // Sleep timer, as on Android: after a while, or at the end of this (no rolling on).
@@ -439,7 +461,6 @@ private fun IosPlayerMore(
                 }
             }
             Text("How it plays", style = MaterialTheme.typography.titleSmall)
-            val engine by session.engine.collectAsState()
             // Who decodes: mpv says (its properties); Apple's player names no decoder.
             val decoding = remember(engine) { session.mpv?.takeIf { engine == IosEngine.MPV }?.let { m -> dev.nitrate.core.playback.MpvDecoding.read { m.property(it) } } }
             val rows = listOf("Player" to (if (engine == IosEngine.MPV) "mpv" else "Apple's player")) +

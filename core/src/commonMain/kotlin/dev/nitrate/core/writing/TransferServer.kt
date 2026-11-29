@@ -1,8 +1,21 @@
 package dev.nitrate.core.writing
 
+import io.ktor.http.decodeURLPart
+import io.ktor.http.decodeURLQueryComponent
+import io.ktor.network.selector.SelectorManager
+import io.ktor.network.sockets.InetSocketAddress
+import io.ktor.network.sockets.ServerSocket
+import io.ktor.network.sockets.Socket
+import io.ktor.network.sockets.aSocket
+import io.ktor.network.sockets.openReadChannel
+import io.ktor.network.sockets.openWriteChannel
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.ByteWriteChannel
+import io.ktor.utils.io.readByte
+import io.ktor.utils.io.readFully
+import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -10,14 +23,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.io.InputStream
-import java.io.OutputStream
-import java.net.InetAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.URLDecoder
-import java.security.MessageDigest
-import java.security.SecureRandom
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
+import kotlin.time.TimeSource
+
+/*
+ * The screenplay transfer page: a small web server on the local network, the same on every app
+ * (Android phone and TV, the desktop app, iPhone/iPad), over Ktor's sockets.
+ */
 
 /** What the transfer page can do with documents; [WritingStore] in the app, a fake in tests. */
 interface TransferDocs {
@@ -32,15 +45,16 @@ data class HttpRequest(val method: String, val path: String, val query: Map<Stri
         const val MAX_BODY = 25 * 1024 * 1024
         private const val MAX_HEADER_BYTES = 16 * 1024
 
-        /** Reads one HTTP/1.1 request. Returns null for anything malformed or too large. */
-        fun read(input: InputStream): HttpRequest? {
+        /** Reads one HTTP/1.1 request. Returns null for anything malformed, too large or cut short. */
+        suspend fun read(input: ByteReadChannel): HttpRequest? = runCatching { readOrFail(input) }.getOrNull()
+
+        private suspend fun readOrFail(input: ByteReadChannel): HttpRequest? {
             // Headers end at the first blank line.
             val head = StringBuilder()
             while (!head.endsWith("\r\n\r\n") && !head.endsWith("\n\n")) {
                 if (head.length >= MAX_HEADER_BYTES) return null
-                val b = input.read()
-                if (b < 0) return null
-                head.append(b.toChar())
+                if (input.isClosedForRead) return null
+                head.append((input.readByte().toInt() and 0xff).toChar())
             }
             val lines = head.toString().split(Regex("\r?\n")).filter { it.isNotEmpty() }
             val (method, target) = lines.firstOrNull()?.split(' ')?.takeIf { it.size >= 2 }?.let { it[0] to it[1] } ?: return null
@@ -49,29 +63,18 @@ data class HttpRequest(val method: String, val path: String, val query: Map<Stri
             }.toMap()
             val length = headers["content-length"]?.toIntOrNull() ?: 0
             if (length < 0 || length > MAX_BODY) return null
-            val body = input.readNBytesCompat(length) ?: return null
+            val body = ByteArray(length).also { input.readFully(it) }
             val path = target.substringBefore('?')
             val query = target.substringAfter('?', "").split('&').filter { it.contains('=') }.associate {
-                URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('='), "UTF-8")
+                it.substringBefore('=').decodeURLQueryComponent(plusIsSpace = true) to it.substringAfter('=').decodeURLQueryComponent(plusIsSpace = true)
             }
-            return HttpRequest(method.uppercase(), URLDecoder.decode(path, "UTF-8"), query, headers, body)
-        }
-
-        private fun InputStream.readNBytesCompat(n: Int): ByteArray? {
-            val out = ByteArray(n)
-            var read = 0
-            while (read < n) {
-                val r = read(out, read, n - read)
-                if (r < 0) return null
-                read += r
-            }
-            return out
+            return HttpRequest(method.uppercase(), path.decodeURLPart(), query, headers, body)
         }
     }
 }
 
 class HttpResponse(val status: Int, val contentType: String, val body: ByteArray, val headers: Map<String, String> = emptyMap()) {
-    fun write(out: OutputStream) {
+    suspend fun write(out: ByteWriteChannel) {
         val reason = when (status) { 200 -> "OK"; 400 -> "Bad Request"; 403 -> "Forbidden"; 404 -> "Not Found"; 413 -> "Payload Too Large"; else -> "Error" }
         val head = buildString {
             append("HTTP/1.1 $status $reason\r\n")
@@ -83,14 +86,14 @@ class HttpResponse(val status: Int, val contentType: String, val body: ByteArray
             headers.forEach { (k, v) -> append("$k: $v\r\n") }
             append("\r\n")
         }
-        out.write(head.toByteArray())
-        out.write(body)
+        out.writeFully(head.encodeToByteArray())
+        out.writeFully(body)
         out.flush()
     }
 
     companion object {
-        fun text(status: Int, message: String) = HttpResponse(status, "text/plain; charset=utf-8", message.toByteArray())
-        fun json(body: String) = HttpResponse(200, "application/json; charset=utf-8", body.toByteArray())
+        fun text(status: Int, message: String) = HttpResponse(status, "text/plain; charset=utf-8", message.encodeToByteArray())
+        fun json(body: String) = HttpResponse(200, "application/json; charset=utf-8", body.encodeToByteArray())
     }
 }
 
@@ -102,11 +105,11 @@ class TransferHandler(private val docs: TransferDocs, private val pin: String, p
 
     suspend fun handle(req: HttpRequest): HttpResponse {
         if (req.method == "GET" && (req.path == "/" || req.path == "/index.html")) {
-            return HttpResponse(200, "text/html; charset=utf-8", PAGE.toByteArray())
+            return HttpResponse(200, "text/html; charset=utf-8", PAGE.encodeToByteArray())
         }
         if (!req.path.startsWith("/api/")) return HttpResponse.text(404, "Not found")
         val given = req.headers["x-nitrate-pin"] ?: req.query["pin"].orEmpty()
-        if (!MessageDigest.isEqual(given.toByteArray(), pin.toByteArray())) {
+        if (!sameInConstantTime(given.encodeToByteArray(), pin.encodeToByteArray())) {
             onBadPin()
             return HttpResponse.text(403, "Wrong PIN")
         }
@@ -140,10 +143,17 @@ class TransferHandler(private val docs: TransferDocs, private val pin: String, p
         for (c in s) when {
             c == '"' -> append("\\\"")
             c == '\\' -> append("\\\\")
-            c < ' ' -> append("\\u%04x".format(c.code))
+            c < ' ' -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
             else -> append(c)
         }
         append('"')
+    }
+
+    /** Compares without stopping at the first difference, so timing says nothing about the PIN. */
+    private fun sameInConstantTime(a: ByteArray, b: ByteArray): Boolean {
+        var diff = a.size xor b.size
+        for (i in 0 until maxOf(a.size, b.size)) diff = diff or (a.getOrElse(i) { 0 }.toInt() xor b.getOrElse(i) { 0 }.toInt())
+        return diff == 0
     }
 
     companion object {
@@ -199,52 +209,63 @@ class TransferServer(private val docs: TransferDocs) {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
     private var scope: CoroutineScope? = null
+    private var selector: SelectorManager? = null
     private var socket: ServerSocket? = null
-    @Volatile private var lastRequest = 0L
+    @Volatile private var lastRequest = TimeSource.Monotonic.markNow()
     @Volatile private var badPins = 0
 
+    /** Starts listening; [state] says running (with the address and PIN) once it is. */
     fun start(hostAddress: String?) {
-        if (_state.value.running) return
-        val pin = (SecureRandom().nextInt(900_000) + 100_000).toString()
-        val server = PORTS.firstNotNullOfOrNull { port -> runCatching { ServerSocket(port, 8, InetAddress.getByName("0.0.0.0")) }.getOrNull() }
-        if (server == null) {
-            _state.value = State(note = "Couldn't start: ports ${PORTS.first}–${PORTS.last} are in use")
-            return
-        }
-        socket = server
-        badPins = 0
-        lastRequest = System.currentTimeMillis()
-        val handler = TransferHandler(docs, pin) {
-            if (++badPins >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS wrong PINs")
-        }
-        val s = CoroutineScope(SupervisorJob() + Dispatchers.IO).also { scope = it }
-        _state.value = State(true, hostAddress?.let { "http://$it:${server.localPort}" }, pin)
-
+        if (_state.value.running || scope != null) return
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.Default).also { scope = it }
         s.launch {
+            val sel = SelectorManager(Dispatchers.Default).also { selector = it }
+            val server = PORTS.firstNotNullOfOrNull { port -> runCatching { aSocket(sel).tcp().bind("0.0.0.0", port) }.getOrNull() }
+            if (server == null) {
+                stop("Couldn't start: ports ${PORTS.first}–${PORTS.last} are in use")
+                return@launch
+            }
+            socket = server
+            badPins = 0
+            lastRequest = TimeSource.Monotonic.markNow()
+            val pin = newPin()
+            val handler = TransferHandler(docs, pin) {
+                if (++badPins >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS wrong PINs")
+            }
+            val port = (server.localAddress as? InetSocketAddress)?.port
+            _state.value = State(true, hostAddress?.let { h -> port?.let { "http://$h:$it" } }, pin)
+            launch {
+                while (isActive) {
+                    delay(30_000)
+                    if (lastRequest.elapsedNow().inWholeMilliseconds > IDLE_MS) stop("Turned off after 15 minutes without use")
+                }
+            }
             while (isActive) {
                 val client = runCatching { server.accept() }.getOrNull() ?: break
                 launch { serve(client, handler) }
             }
         }
-        s.launch {
-            while (isActive) {
-                delay(30_000)
-                if (System.currentTimeMillis() - lastRequest > IDLE_MS) stop("Turned off after 15 minutes without use")
-            }
-        }
     }
 
-    private suspend fun serve(client: Socket, handler: TransferHandler) = client.use {
-        it.soTimeout = 20_000
-        lastRequest = System.currentTimeMillis()
-        val req = runCatching { HttpRequest.read(it.getInputStream()) }.getOrNull()
-        val response = if (req == null) HttpResponse.text(413, "Request too large or malformed") else handler.handle(req)
-        runCatching { response.write(it.getOutputStream()) }
+    private suspend fun serve(client: Socket, handler: TransferHandler) {
+        try {
+            lastRequest = TimeSource.Monotonic.markNow()
+            withTimeoutOrNull(20_000) {
+                val req = HttpRequest.read(client.openReadChannel())
+                val response = if (req == null) HttpResponse.text(413, "Request too large or malformed") else handler.handle(req)
+                val out = client.openWriteChannel(autoFlush = false)
+                runCatching { response.write(out); out.flushAndClose() }
+            }
+        } finally {
+            runCatching { client.close() }
+        }
     }
 
     fun stop(note: String? = null) {
         runCatching { socket?.close() }
         socket = null
+        runCatching { selector?.close() }
+        selector = null
         scope?.cancel()
         scope = null
         _state.value = State(note = note)
@@ -254,5 +275,12 @@ class TransferServer(private val docs: TransferDocs) {
         val PORTS = 8765..8775
         const val IDLE_MS = 15 * 60 * 1000L
         const val MAX_BAD_PINS = 5
+
+        /** Six digits from the platform's secure random source (a random UUID's bits). */
+        @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+        private fun newPin(): String {
+            val bits = kotlin.uuid.Uuid.random().toLongs { high, _ -> high }
+            return ((bits ushr 1) % 900_000 + 100_000).toString()
+        }
     }
 }

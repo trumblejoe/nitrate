@@ -24,6 +24,8 @@ interface NitrateMpv {
     fun isEnded(): Boolean
     /** One of mpv's properties as a string (mpv_get_property_string), or null. */
     fun property(name: String): String?
+    /** Sets one of mpv's properties (mpv_set_property_string): speed, audio-delay, sub-delay. */
+    fun setProperty(name: String, value: String)
 
     /** Ends the player (not "release", which Objective-C's NSObject already has). */
     fun close()
@@ -48,6 +50,7 @@ fun useMpv(make: () -> NitrateMpv) {
                 override fun isPaused() = m.isPaused()
                 override fun isEnded() = m.isEnded()
                 override fun property(name: String) = m.property(name)
+                override fun setProperty(name: String, value: String) = m.setProperty(name, value)
                 override fun release() = m.close()
             }
         }

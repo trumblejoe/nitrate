@@ -1,5 +1,5 @@
 // Platform-neutral models and logic, shared by the Android apps (jvm) and, later, iOS.
-// commonMain must stay free of java.* and Android APIs; JVM-only pieces live in jvmMain.
+// commonMain must stay free of java.* and Android APIs; anything JVM-only would live in jvmMain.
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {

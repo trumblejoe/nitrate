@@ -27,6 +27,8 @@ interface MpvPlayer {
     fun isEnded(): Boolean
     /** One of mpv's properties as a string (null when it has none yet), for Info's decoders. */
     fun property(name: String): String? = null
+    /** Sets one of mpv's properties: `speed`, `audio-delay` and `sub-delay` (seconds). */
+    fun setProperty(name: String, value: String) {}
     fun release()
 }
 

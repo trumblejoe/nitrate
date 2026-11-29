@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.platform
 
+import dev.nitrate.android.writing.asTransferDocs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
@@ -177,17 +178,10 @@ internal fun lanAddress(): String? = runCatching {
         .firstOrNull { it is java.net.Inet4Address && it.isSiteLocalAddress }?.hostAddress
 }.getOrNull()
 
-/** The transfer page, served from this PC (the same small server Android uses). */
+/** The transfer page, served from this PC (the same small server every app uses). */
 @Composable
 actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = remember(store) {
-    val server = dev.nitrate.core.writing.TransferServer(object : dev.nitrate.core.writing.TransferDocs {
-        override fun list(): List<dev.nitrate.core.writing.WritingDoc> = store.docs.value
-
-        // Only ids of existing scripts: the id comes from a URL, so it must never reach other files.
-        override suspend fun read(id: String): String? = if (store.docs.value.any { it.id == id }) store.read(id) else null
-
-        override suspend fun create(text: String): String = store.create(text)
-    })
+    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs())
     val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main)
     object : ScriptTransfer {
         override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->

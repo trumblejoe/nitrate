@@ -1,12 +1,12 @@
 package dev.nitrate.core.writing
 
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -18,7 +18,8 @@ private class FakeDocs : TransferDocs {
 }
 
 class TransferServerTest {
-    private fun request(raw: String) = HttpRequest.read(ByteArrayInputStream(raw.toByteArray()))
+    private fun request(raw: String) = read(raw.toByteArray())
+    private fun read(bytes: ByteArray) = runBlocking { HttpRequest.read(io.ktor.utils.io.ByteReadChannel(bytes)) }
 
     @Test
     fun `parses method, path, query, headers and body`() {
@@ -34,7 +35,7 @@ class TransferServerTest {
     fun `accepts an upload right at the limit`() {
         val body = ByteArray(HttpRequest.MAX_BODY) { 'a'.code.toByte() }
         val head = "POST /api/upload HTTP/1.1\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray()
-        val req = HttpRequest.read(ByteArrayInputStream(head + body))!!
+        val req = read(head + body)!!
         assertEquals(25 * 1024 * 1024, req.body.size)
     }
 
@@ -98,7 +99,8 @@ class TransferServerTest {
         val server = TransferServer(FakeDocs())
         server.start("127.0.0.1")
         try {
-            val state = server.state.value
+            // Listening a moment after start.
+            val state = runBlocking { kotlinx.coroutines.withTimeout(5_000) { server.state.first { it.running } } }
             assertTrue(state.running)
             val base = state.address!!
             fun get(path: String): Pair<Int, String> {
@@ -108,7 +110,7 @@ class TransferServerTest {
             assertTrue(get("/").second.contains("Nitrate scripts"))
             assertEquals(200, get("/api/docs?pin=${state.pin}").first)
             repeat(TransferServer.MAX_BAD_PINS) { assertEquals(403, get("/api/docs?pin=0").first) }
-            Thread.sleep(200)
+            runBlocking { kotlinx.coroutines.withTimeout(5_000) { server.state.first { !it.running } } }
             assertFalse(server.state.value.running)
             assertTrue(server.state.value.note!!.contains("wrong PINs"))
         } finally {

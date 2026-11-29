@@ -17,6 +17,14 @@ packages:
   MPVKit:
     url: https://github.com/mpvkit/MPVKit
     exactVersion: 1.1.0-n9.0.2
+  # Google's Cast SDK for iOS, as SRGSSR's Swift Package of it ("Play on…" Chromecasts: NitrateCast.swift).
+  GoogleCast:
+    url: https://github.com/SRGSSR/google-cast-sdk
+    exactVersion: 4.8.6
+  # EPUB books (ReadiumReader.swift); BSD-3, its own dependencies MIT, zlib and Apache 2.0.
+  Readium:
+    url: https://github.com/readium/swift-toolkit
+    exactVersion: 3.11.1
 targets:
   Nitrate:
     type: application
@@ -30,6 +38,14 @@ targets:
     dependencies:
       - package: MPVKit
         product: MPVKit
+      - package: GoogleCast
+        product: GoogleCast
+      - package: Readium
+        product: ReadiumShared
+      - package: Readium
+        product: ReadiumStreamer
+      - package: Readium
+        product: ReadiumNavigator
     scheme: {}
     info:
       path: Nitrate/Info.plist
@@ -45,7 +61,9 @@ targets:
         # Home servers are usually plain http on the local network.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
-        NSLocalNetworkUsageDescription: Nitrate looks for your Jellyfin server on this network.
+        NSLocalNetworkUsageDescription: Nitrate looks for your Jellyfin server and Chromecasts on this network.
+        # Google Cast discovery (Jellyfin's receiver app, F007D354).
+        NSBonjourServices: [_googlecast._tcp, _F007D354._googlecast._tcp]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

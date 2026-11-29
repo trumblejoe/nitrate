@@ -56,6 +56,11 @@ object OpenSource {
                 "dependencies keep their licences (jsoup: MIT; AndroidX: Apache 2.0).",
         ),
         OpenSourceComponent(
+            "Readium Swift Toolkit (iPhone and iPad)", "BSD 3-Clause License", "BSD-3-Readium-Swift.txt", "https://github.com/readium/swift-toolkit",
+            note = "Opens and lays out EPUB books on iPhone and iPad (3.11.1). Its own dependencies keep their licences: " +
+                "SwiftSoup, Zip, Fuzi and ZIPFoundation (MIT), CryptoSwift (zlib-style), DifferenceKit (Apache 2.0).",
+        ),
+        OpenSourceComponent(
             "mpv, via MPVKit (iPhone and iPad)", "GNU LGPL 3.0 (the LGPL build)", "LGPL-3.0.txt", "https://github.com/mpvkit/MPVKit",
             note = "The iPhone/iPad app only: plays what Apple's player can't (styled subtitles exactly, DTS and TrueHD, " +
                 "Hi10P, MKV and other containers as they are). MPVKit 1.1.0-n9.0.2's LGPL product, never its GPL one: " +

@@ -29,6 +29,15 @@ import platform.Foundation.create
 import platform.Foundation.writeToFile
 import platform.UIKit.popoverPresentationController
 import kotlinx.cinterop.usePinned
+import kotlinx.cinterop.alloc
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.pointed
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.reinterpret
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.value
+import dev.nitrate.android.writing.asTransferDocs
 
 private fun date(ms: Long) = NSDate.dateWithTimeIntervalSince1970(ms / 1000.0)
 
@@ -213,9 +222,48 @@ actual fun rememberLicenceText(name: String): String? = androidx.compose.runtime
 actual fun fullScreenDialog() = DialogProperties(usePlatformDefaultWidth = false)
 
 
-// A local web server for the transfer page comes later on iOS (Files and the share sheet first).
+/** This iPhone's or iPad's IPv4 address on the Wi-Fi (en0, else another en interface), for the transfer page's link. */
+@OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+internal fun lanAddress(): String? = kotlinx.cinterop.memScoped {
+    val list = alloc<kotlinx.cinterop.CPointerVar<platform.darwin.ifaddrs>>()
+    if (platform.darwin.getifaddrs(list.ptr) != 0) return null
+    try {
+        var other: String? = null
+        var p = list.value
+        while (p != null) {
+            val entry = p.pointed
+            val name = entry.ifa_name?.toKString()
+            val address = entry.ifa_addr
+            if (name != null && name.startsWith("en") && address != null && address.pointed.sa_family.toInt() == platform.posix.AF_INET) {
+                val text = allocArray<kotlinx.cinterop.ByteVar>(platform.posix.INET_ADDRSTRLEN)
+                val inet = address.reinterpret<platform.posix.sockaddr_in>()
+                if (platform.darwin.inet_ntop(platform.posix.AF_INET, inet.pointed.sin_addr.ptr, text, platform.posix.INET_ADDRSTRLEN.convert()) != null) {
+                    val ip = text.toKString()
+                    if (name == "en0") return ip
+                    if (other == null) other = ip
+                }
+            }
+            p = entry.ifa_next
+        }
+        other
+    } finally {
+        platform.darwin.freeifaddrs(list.value)
+    }
+}
+
+/** The transfer page, served from this iPhone or iPad on the Wi-Fi while switched on (the same server every app uses). */
 @Composable
-actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = null
+actual fun rememberScriptTransfer(store: dev.nitrate.android.writing.WritingStore): ScriptTransfer? = remember(store) {
+    val server = dev.nitrate.core.writing.TransferServer(store.asTransferDocs())
+    val scope = kotlinx.coroutines.MainScope()
+    object : ScriptTransfer {
+        override val state = kotlinx.coroutines.flow.MutableStateFlow(TransferState()).also { out ->
+            scope.launch { server.state.collect { s -> out.value = TransferState(s.running, s.address, s.pin, s.note) } }
+        }
+        override fun start() = server.start(lanAddress())
+        override fun stop(note: String?) = server.stop(note)
+    }
+}
 
 actual fun toImageBitmap(image: coil3.Image): androidx.compose.ui.graphics.ImageBitmap = image.toBitmap().asComposeImageBitmap()
 
