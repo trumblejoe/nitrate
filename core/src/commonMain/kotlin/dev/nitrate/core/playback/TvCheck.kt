@@ -47,7 +47,7 @@ object TvCheck {
                 s.answer == Answer.YES && s.format !in caps.hdr && settings.overrides[id] != Override.ALWAYS ->
                     add(TestAdvice("The TV showed $name, but Android doesn't report it on this display: let the server send $name as it is.", SettingsChange.ForceAllow(id), "Set $name to Always"))
                 s.answer == Answer.YES && settings.overrides[id] == Override.NEVER ->
-                    add(TestAdvice("The TV showed $name, but it's set to Never here.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
+                    add(TestAdvice("The TV showed $name, but it's set to Server converts here.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
                 s.answer == Answer.NO && settings.overrides[id] == Override.ALWAYS ->
                     add(TestAdvice("The TV didn't show $name, but it's set to Always here: the device has to convert it to SDR itself.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
             }
