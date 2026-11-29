@@ -435,7 +435,7 @@ private fun UserDialog(
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text("Metadata editor", color = MaterialTheme.colorScheme.onSurface)
-                                Text("May change titles' details, images and matches; every change is logged", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Changes are logged", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = e.isEditor, onCheckedChange = null)
                         }

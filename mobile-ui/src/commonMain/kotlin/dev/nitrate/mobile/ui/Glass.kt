@@ -80,9 +80,12 @@ fun NitrateDialog(
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
-    properties: DialogProperties = DialogProperties(),
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
 ) {
-    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier, properties = properties) {
+    // Our own width (Material's 280–560 dp, kept off the screen's edges), not the platform's: a
+    // dialog window sized by the platform could flip between two widths on every frame when its
+    // contents' width followed the window's (a list of switches), and never settle.
+    BasicAlertDialog(onDismissRequest = onDismissRequest, modifier = modifier.padding(horizontal = 24.dp), properties = properties) {
         OnGlass {
         Column(Modifier.darkGlass(RoundedCornerShape(28.dp), solid = true).padding(24.dp)) {
             icon?.let {
