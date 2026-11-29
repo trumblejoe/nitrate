@@ -705,7 +705,8 @@ class JellyfinLiveTest {
         val letters = all.map { dev.nitrate.core.pages.Browse.letterOf(it.name) }
         assertEquals(letters, letters.sortedBy { if (it == "#") "" else it })
         val (page2, total2) = client.queryPage(query, 1, 1)
-        assertEquals(total, total2)
+        // A full page doesn't ask for the count (server load): -1, "not counted".
+        if (total2 >= 0) assertEquals(total, total2)
         if (total > 1) assertEquals(all[1].id, page2.single().id)
         // Where each letter starts matches the full list.
         for (letter in all.map { dev.nitrate.core.pages.Browse.letterOf(it.name) }.distinct().filter { it != "#" }) {
@@ -730,9 +731,14 @@ class JellyfinLiveTest {
 
         val playlist = client.createPlaylist("Nitrate test list", movies.take(2).map { it.id })
         try {
+            // Each step's order on its own, so a failure says whether making or adding moved things.
+            val made = client.playlistItems(playlist).map { it.name }
+            println("Made with ${movies.take(2).map { it.name }}: $made")
+            assertEquals("made in the order given", movies.take(2).map { it.name }, made)
             client.addToPlaylist(playlist, listOf(movies[2].id))
             var items = client.playlistItems(playlist)
-            assertEquals(movies.map { it.id }, items.map { it.id })
+            println("After adding ${movies[2].name}: ${items.map { it.name }}")
+            assertEquals("added at the end", movies.map { it.name }, items.map { it.name })
             assertTrue(items.all { it.playlistEntryId != null })
             client.movePlaylistItem(playlist, items[2].playlistEntryId!!, 0)
             items = client.playlistItems(playlist)

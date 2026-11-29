@@ -2,7 +2,7 @@
 # Builds the small library JellyfinLiveTest's strict checks expect (JELLYFIN_FIXTURE): three films
 # (two in the collection "Test Saga", released 2020 and 2022; "Test Film" sorts first), a show with
 # two seasons, a special placed before season 2 (airs before S2:E1), an episode dated 2030 (still to
-# air), an episode with two sound tracks and a subtitle file, chapters, NFO credits, an English
+# air), an episode with two sound tracks and two subtitle files, chapters, NFO credits, an English
 # subtitle file on the film, and a music album of two songs, one with timed lyrics (.lrc).
 # Thirty-second test-pattern files made with ffmpeg (long enough for the watch-together test's 0:15).
 # Usage: tools/live-library.sh <dir>
@@ -76,6 +76,12 @@ cat > "$show/Season 01/S01E02.en.srt" <<'EOF'
 1
 00:00:01,000 --> 00:00:04,000
 The booth is open.
+EOF
+# A second subtitle, so the track-choice test has one to switch to.
+cat > "$show/Season 01/S01E02.es.srt" <<'EOF'
+1
+00:00:01,000 --> 00:00:04,000
+La cabina está abierta.
 EOF
 song() { # number, title, frequency
   ffmpeg -loglevel error -y -f lavfi -i sine=frequency=$3:duration=20 -c:a libmp3lame -b:a 128k \

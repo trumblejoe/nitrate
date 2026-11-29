@@ -5,7 +5,6 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Rule
@@ -50,24 +49,39 @@ class MobileBaselineProfile {
 
     /** Home's rows, a library and a details page. */
     private fun browse(d: UiDevice) {
-        if (!d.has("Shows", 30_000)) return stop("Home")
-        d.waitForIdle()
-        // Fling Home's rows, open a title and come back.
-        val list = d.findObject(By.scrollable(true)) ?: return stop("Home's list")
-        list.setGestureMargin(d.displayWidth / 5)
-        repeat(2) { list.fling(Direction.DOWN); d.waitForIdle() }
-        repeat(2) { list.fling(Direction.UP); d.waitForIdle() }
+        if (!d.atHome(30_000)) return stop("Home")
+        // Scroll Home's rows by screen position: the page redraws as rows arrive, so no element is held.
+        repeat(2) { d.scrollPage(up = true) }
+        repeat(2) { d.scrollPage(up = false) }
         // The Library tab (the bottom bar), then the shows library.
         d.findObject(By.text("Library"))?.click() ?: return stop("Library tab")
         if (!d.has("Shows", 15_000)) return stop("library list")
         d.findObject(By.text("Shows"))?.click() ?: return stop("Shows library")
         d.waitForIdle()
-        d.findObject(By.scrollable(true))?.fling(Direction.DOWN)
-        d.waitForIdle()
+        d.scrollPage(up = true)
         d.pressBack(); d.waitForIdle()
     }
 
+    /** Home is up once the sign-in and setup screens have gone and the page has settled. */
+    private fun UiDevice.atHome(ms: Long): Boolean {
+        val gone = listOf("Connect to your Jellyfin server", "Sign in", "Skip the rest", "Getting ready")
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (gone.none { hasObject(By.textContains(it)) }) { waitForIdle(); Thread.sleep(3_000); return true }
+            Thread.sleep(500)
+        }
+        return false
+    }
+
     private fun stop(where: String) { Log.w("BaselineProfile", "Journey stopped at: $where") }
+
+    /** One swipe across the middle of the screen: up moves the page on (down the list). */
+    private fun UiDevice.scrollPage(up: Boolean) {
+        val x = displayWidth / 2
+        val (from, to) = if (up) displayHeight * 3 / 4 to displayHeight / 4 else displayHeight / 4 to displayHeight * 3 / 4
+        swipe(x, from, x, to, 12)
+        waitForIdle()
+    }
 
     private fun UiDevice.has(text: String, ms: Long): Boolean = wait(Until.hasObject(By.textContains(text)), ms) == true
 

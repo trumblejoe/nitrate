@@ -46,7 +46,8 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          # With sound: the TV image's own system UI keeps crashing (its volume dialog) when the emulator has none.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           # The emulator reaches the runner's Jellyfin at 10.0.2.2.
           script: ./gradlew :${{ matrix.app }}:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.server=10.0.2.2:8096 -Pandroid.testInstrumentationRunnerArguments.user=nitrate -Pandroid.testInstrumentationRunnerArguments.password=nitrate-live
       - name: Where the journeys stopped

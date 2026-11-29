@@ -5,7 +5,6 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import org.junit.Rule
@@ -50,8 +49,7 @@ class TvBaselineProfile {
 
     /** Home's rows, a library and a details page. */
     private fun browse(d: UiDevice) {
-        if (!d.has("Shows", 30_000)) return stop("Home")
-        d.waitForIdle()
+        if (!d.atHome(30_000)) return stop("Home")
         // Down the rows and along them, as a remote would.
         repeat(4) { d.pressDPadDown(); d.waitForIdle() }
         repeat(6) { d.pressDPadRight(); d.waitForIdle() }
@@ -60,6 +58,17 @@ class TvBaselineProfile {
         repeat(3) { d.pressDPadDown(); d.waitForIdle() }
         d.pressBack(); d.waitForIdle()
         repeat(4) { d.pressDPadUp(); d.waitForIdle() }
+    }
+
+    /** Home is up once the sign-in and setup screens have gone and the page has settled. */
+    private fun UiDevice.atHome(ms: Long): Boolean {
+        val gone = listOf("Connect to your Jellyfin server", "Sign in", "Skip the rest", "Getting ready")
+        val until = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < until) {
+            if (gone.none { hasObject(By.textContains(it)) }) { waitForIdle(); Thread.sleep(3_000); return true }
+            Thread.sleep(500)
+        }
+        return false
     }
 
     private fun stop(where: String) { Log.w("BaselineProfile", "Journey stopped at: $where") }
