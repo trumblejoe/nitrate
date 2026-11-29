@@ -2870,7 +2870,8 @@ class TvScreenshotTest {
         repeat(6) { press("down") }
         settle(800)
         check(focusedHasText("server's record") || focusedHasText("watch diary")) { "▼ should reach the note at the bottom" }
-        compose.onNode(androidx.compose.ui.test.hasText("server's record", substring = true)).assertIsDisplayed()
+        // The note says where the figures come from: the watch diary, else the server's record.
+        compose.onNode(androidx.compose.ui.test.hasText("server's record", substring = true) or androidx.compose.ui.test.hasText("watch diary", substring = true)).assertIsDisplayed()
     }) { c -> dev.nitrate.tv.ui.settings.StatsScreen(c.server) }
 
     /** Timed lyrics beside a song's cover. */
