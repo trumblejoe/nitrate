@@ -610,19 +610,7 @@ private fun DrawScope.banner(top: Offset, bw: Float, bh: Float, t: Float) {
         close()
     }
     drawPath(path, red)
-    hammerAndSickle(Offset(top.x + bw / 2, top.y + bh * 0.5f), bw * 0.28f, Color(0xFFFFD700))
-    star(Offset(top.x + bw / 2, top.y + bh * 0.17f), bw * 0.1f, Color(0xFFFFD700))
-}
-
-private fun DrawScope.hammerAndSickle(c: Offset, s: Float, color: Color) {
-    // The sickle: an open arc with a short handle.
-    drawArc(color, startAngle = 200f, sweepAngle = 250f, useCenter = false, topLeft = Offset(c.x - s, c.y - s), size = Size(s * 2, s * 2), style = Stroke(s * 0.22f, cap = StrokeCap.Round))
-    drawLine(color, Offset(c.x - s * 0.55f, c.y + s * 0.75f), Offset(c.x - s * 0.95f, c.y + s * 1.15f), s * 0.24f, cap = StrokeCap.Round)
-    // The hammer, crossed over it.
-    withTransform({ rotate(-45f, c) }) {
-        drawLine(color, Offset(c.x, c.y - s * 0.6f), Offset(c.x, c.y + s * 1.2f), s * 0.2f, cap = StrokeCap.Round)
-        drawRect(color, topLeft = Offset(c.x - s * 0.45f, c.y - s * 0.85f), size = Size(s * 0.9f, s * 0.35f))
-    }
+    cog(Offset(top.x + bw / 2, top.y + bh * 0.42f), bw * 0.26f, Color(0xFFFFD700))
 }
 
 private fun DrawScope.marcher(foot: Offset, hgt: Float, phase: Float, flag: Boolean) {

@@ -591,7 +591,8 @@ private fun DrawScope.clothFlag(hoist: Offset, fw: Float, fh: Float, t: Float, s
     val amp = fh * 0.09f
     fun disp(x: Float) = sin(x / fw * 7f - t * 4.2f - seed) * amp * (x / fw) + sin(x / fw * 13f - t * 6.3f + seed) * amp * 0.3f * (x / fw)
     fun slope(x: Float) = cos(x / fw * 7f - t * 4.2f - seed)
-    val red = Color(0xFFC8102E)
+    // Red and navy banners by turn (a union march's colours), never one country's or party's flag.
+    val red = if (seed % 2 == 0) Color(0xFFC8102E) else Color(0xFF1F3F7A)
     for (i in 0 until strips) {
         val x0 = i * fw / strips
         val x1 = (i + 1) * fw / strips + 0.8f
@@ -606,47 +607,34 @@ private fun DrawScope.clothFlag(hoist: Offset, fw: Float, fh: Float, t: Float, s
             close()
         }
         val light = 0.72f + 0.28f * slope((x0 + x1) / 2)
-        drawPath(p, lerp(Color(0xFF3A0008), lerp(red, Color(0xFFFF4D5E), 0.25f), light))
+        drawPath(p, lerp(lerp(red, Color.Black, 0.7f), lerp(red, Color.White, 0.2f), light))
     }
     if (emblem) {
         val ex = fw * 0.24f
         val shade = 0.75f + 0.25f * slope(ex)
         val gold = lerp(Color(0xFF7A5A00), Color(0xFFFFD54A), shade)
         val c = Offset(hoist.x + ex, hoist.y + fh * 0.42f + disp(ex))
-        withTransform({ scale(0.9f + 0.1f * slope(ex), 1f, c) }) {
-            sickleAndHammer(c, fh * 0.17f, gold)
-            fivePoint(c + Offset(0f, -fh * 0.3f), fh * 0.07f, gold)
-        }
+        withTransform({ scale(0.9f + 0.1f * slope(ex), 1f, c) }) { cog(c, fh * 0.2f, gold) }
     }
     // The pole, lit down one side.
     drawRect(Brush.horizontalGradient(listOf(Color(0xFF3A2A1A), Color(0xFFB08A5A), Color(0xFF2A1C10)), startX = hoist.x - 6f, endX = hoist.x + 2f), topLeft = Offset(hoist.x - 6f, hoist.y - 10f), size = Size(8f, size.height - hoist.y + 10f))
     glow(Offset(hoist.x - 2f, hoist.y - 12f), 10f, Color(0xFFFFD54A), 0.8f, additive = false)
 }
 
-private fun DrawScope.fivePoint(c: Offset, r: Float, color: Color) {
+/** A cogwheel: Labor Day's sign of work (teeth round a ring), no party's or country's emblem. */
+internal fun DrawScope.cog(c: Offset, r: Float, color: Color) {
+    val teeth = 10
     val p = Path()
-    for (i in 0 until 10) {
-        val a = PI.toFloat() * i / 5 - PI.toFloat() / 2
-        val rr = if (i % 2 == 0) r else r * 0.4f
-        if (i == 0) p.moveTo(c.x + cos(a) * rr, c.y + sin(a) * rr) else p.lineTo(c.x + cos(a) * rr, c.y + sin(a) * rr)
+    for (i in 0 until teeth * 2) {
+        val a0 = PI.toFloat() * 2 * i / (teeth * 2)
+        val a1 = PI.toFloat() * 2 * (i + 1) / (teeth * 2)
+        val rr = if (i % 2 == 0) r else r * 0.8f
+        if (i == 0) p.moveTo(c.x + cos(a0) * rr, c.y + sin(a0) * rr) else p.lineTo(c.x + cos(a0) * rr, c.y + sin(a0) * rr)
+        p.lineTo(c.x + cos(a1) * rr, c.y + sin(a1) * rr)
     }
     p.close()
     drawPath(p, color)
-}
-
-private fun DrawScope.sickleAndHammer(c: Offset, s: Float, color: Color) {
-    // The sickle: a crescent blade (two arcs) with a short handle.
-    val blade = Path().apply {
-        addArc(androidx.compose.ui.geometry.Rect(c - Offset(s, s), Size(s * 2, s * 2)), 160f, 250f)
-        arcTo(androidx.compose.ui.geometry.Rect(c - Offset(s * 0.78f, s * 0.86f), Size(s * 1.56f, s * 1.62f)), 50f, -250f, false)
-        close()
-    }
-    drawPath(blade, color)
-    drawLine(color, c + Offset(-s * 0.62f, s * 0.7f), c + Offset(-s * 1.0f, s * 1.08f), s * 0.2f, StrokeCap.Round)
-    withTransform({ rotate(-45f, c) }) {
-        drawLine(color, Offset(c.x, c.y - s * 0.45f), Offset(c.x, c.y + s * 1.15f), s * 0.17f, StrokeCap.Round)
-        drawRoundRect(color, topLeft = Offset(c.x - s * 0.42f, c.y - s * 0.75f), size = Size(s * 0.84f, s * 0.32f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(s * 0.05f))
-    }
+    drawCircle(Color.Black.copy(alpha = 0.55f), r * 0.36f, c)
 }
 
 internal fun DrawScope.laborDay(t: Float, k: Float) {
