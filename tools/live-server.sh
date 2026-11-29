@@ -36,19 +36,21 @@ client='MediaBrowser Client="live-check", Device="ci", DeviceId="live-check", Ve
 token=$(curl -sf -X POST "$url/Users/AuthenticateByName" -H "$json" -H "Authorization: $client" -d '{"Username":"nitrate","Pw":"nitrate-live"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["AccessToken"])')
 auth="Authorization: $client, Token=\"$token\""
 # The folder both as the query's paths and in the body's PathInfos (which is what 12.4 reads).
+# Films go into collections by their NFO <set> (AutomaticallyAddToCollection).
 add() {
   q=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$3")
   step -X POST "$url/Library/VirtualFolders?name=$1&collectionType=$2&paths=$q&refreshLibrary=false" -H "$auth" -H "$json" \
-    -d "{\"LibraryOptions\":{\"PathInfos\":[{\"Path\":\"$3\"}]}}"
+    -d "{\"LibraryOptions\":{\"PathInfos\":[{\"Path\":\"$3\"}]${4:-}}}"
 }
-add Films movies "$dir/media/movies"
+add Films movies "$dir/media/movies" ',"AutomaticallyAddToCollection":true'
 add Shows tvshows "$dir/media/shows"
+add Music music "$dir/media/music"
 echo "Libraries:"; curl -sf "$url/Library/VirtualFolders" -H "$auth" | python3 -c 'import json,sys; [print(" ", f["Name"], f.get("CollectionType"), f.get("Locations")) for f in json.load(sys.stdin)]'
 step -X POST "$url/Library/Refresh" -H "$auth"
-# Scanned: the film and all five episodes known.
+# Scanned: the three films, all five episodes and both songs known.
 for _ in $(seq 1 90); do
-  n=$(curl -sf "$url/Items?recursive=true&includeItemTypes=Episode,Movie&enableTotalRecordCount=true&limit=0" -H "$auth" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("TotalRecordCount",0))' || echo 0)
-  [ "$n" -ge 6 ] && { echo "Scanned: $n items"; exit 0; }
+  n=$(curl -sf "$url/Items?recursive=true&includeItemTypes=Episode,Movie,Audio&enableTotalRecordCount=true&limit=0" -H "$auth" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("TotalRecordCount",0))' || echo 0)
+  [ "$n" -ge 10 ] && { echo "Scanned: $n items"; exit 0; }
   sleep 2
 done
 echo "Library scan didn't finish: $n items"

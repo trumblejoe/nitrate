@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Builds the small library JellyfinLiveTest's strict checks expect (JELLYFIN_FIXTURE): a film, and a
-# show with two seasons, a special placed before season 2 (airs before S2:E1), an episode dated 2030
-# (still to air), chapters, NFO credits and an English subtitle file on the film. Thirty-second
-# test-pattern files made with ffmpeg (long enough for the watch-together test's 0:15).
+# Builds the small library JellyfinLiveTest's strict checks expect (JELLYFIN_FIXTURE): three films
+# (two in the collection "Test Saga", released 2020 and 2022; "Test Film" sorts first), a show with
+# two seasons, a special placed before season 2 (airs before S2:E1), an episode dated 2030 (still to
+# air), an episode with two sound tracks and a subtitle file, chapters, NFO credits, an English
+# subtitle file on the film, and a music album of two songs, one with timed lyrics (.lrc).
+# Thirty-second test-pattern files made with ffmpeg (long enough for the watch-together test's 0:15).
 # Usage: tools/live-library.sh <dir>
 set -euo pipefail
 dir=${1:?usage: live-library.sh <dir>}
 show="$dir/shows/Test Show"
-mkdir -p "$dir/movies/Test Film (2020)" "$show/Season 01" "$show/Season 02" "$show/Specials"
+album="$dir/music/Test Artist/Test Album"
+mkdir -p "$dir/movies/Test Film (2020)" "$dir/movies/Test Film II (2022)" "$dir/movies/Third Film (2021)" \
+  "$show/Season 01" "$show/Season 02" "$show/Specials" "$album"
 chapters=$(mktemp)
 cat > "$chapters" <<'EOF'
 ;FFMETADATA1
@@ -26,7 +30,22 @@ video() {
   ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=30:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=30 \
     -i "$chapters" -map 0 -map 1 -map_metadata 2 -map_chapters 2 -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng "$1"
 }
-video "$dir/movies/Test Film (2020)/Test Film (2020).mkv"
+# Two sound tracks (English, Spanish) for the track-choice test.
+video_two_tracks() {
+  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=30:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=30 \
+    -f lavfi -i sine=frequency=660:duration=30 -i "$chapters" -map 0 -map 1 -map 2 -map_metadata 3 -map_chapters 3 \
+    -c:v libx264 -preset ultrafast -c:a aac -metadata:s:a:0 language=eng -metadata:s:a:1 language=spa "$1"
+}
+film() { # folder, title, year, extra NFO
+  video "$dir/movies/$1/$1.mkv"
+  cat > "$dir/movies/$1/$1.nfo" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<movie><title>$2</title><year>$3</year><premiered>$3-06-01</premiered>$4</movie>
+EOF
+}
+film "Test Film (2020)" "Test Film" 2020 "<set><name>Test Saga</name></set>"
+film "Test Film II (2022)" "Test Film II" 2022 "<set><name>Test Saga</name></set>"
+film "Third Film (2021)" "Third Film" 2021 ""
 cat > "$dir/movies/Test Film (2020)/Test Film (2020).en.srt" <<'EOF'
 1
 00:00:01,000 --> 00:00:04,000
@@ -42,7 +61,7 @@ cat > "$show/tvshow.nfo" <<'EOF'
 <actor><name>Maya Ortiz</name><role>Iris Vale</role><type>Actor</type></actor></tvshow>
 EOF
 episode() { # file, title, season, number, aired, extra
-  video "$show/$1.mkv"
+  if [ "$1" = "Season 01/S01E02" ]; then video_two_tracks "$show/$1.mkv"; else video "$show/$1.mkv"; fi
   cat > "$show/$1.nfo" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
 <episodedetails><title>$2</title><season>$3</season><episode>$4</episode><aired>$5</aired>$6<director>Ana Bell</director><credits>Lena Frame</credits><actor><name>Maya Ortiz</name><role>Iris Vale</role><type>Actor</type></actor></episodedetails>
@@ -53,4 +72,21 @@ episode "Season 01/S01E02" "The Booth" 1 2 2021-01-10 ""
 episode "Season 02/S02E01" "Return" 2 1 2022-01-02 ""
 episode "Season 02/S02E02" "Still to Come" 2 2 2030-01-06 ""
 episode "Specials/S00E01" "The Lost Reel" 0 1 2021-12-25 "<airsbefore_season>2</airsbefore_season><airsbefore_episode>1</airsbefore_episode>"
+cat > "$show/Season 01/S01E02.en.srt" <<'EOF'
+1
+00:00:01,000 --> 00:00:04,000
+The booth is open.
+EOF
+song() { # number, title, frequency
+  ffmpeg -loglevel error -y -f lavfi -i sine=frequency=$3:duration=20 -c:a libmp3lame -b:a 128k \
+    -metadata title="$2" -metadata artist="Test Artist" -metadata album_artist="Test Artist" -metadata album="Test Album" \
+    -metadata track="$1" -metadata date=2023 "$album/0$1 - $2.mp3"
+}
+song 1 "First Song" 330
+song 2 "Second Song" 392
+cat > "$album/01 - First Song.lrc" <<'EOF'
+[00:01.00]The first line
+[00:04.00]The second line
+[00:08.00]The last line
+EOF
 rm -f "$chapters"

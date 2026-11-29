@@ -538,10 +538,11 @@ class JellyfinLiveTest {
             val group = me.partners().groups.single { g -> g.others.any { it.name == name } }
             assertEquals(show.id, group.seriesId)
             me.cancelPartnerRequest(toNobody.id)
-            // Their progress, then an episode watched together counts for them.
+            // Their progress, then an episode watched together counts for them in the group's own
+            // record, never in their own Watched (docs/features/partners.md).
             assertTrue(me.partnerProgress(show.id).single().watched.isEmpty())
             assertEquals(listOf(quietUser.id), me.watchedTogether(episode.id, group.id))
-            assertTrue(quiet.getItem(episode.id).user.played)
+            org.junit.Assert.assertFalse(quiet.getItem(episode.id).user.played)
             assertEquals(setOf(episode.id), me.partnerProgress(show.id).single().watched)
             me.leaveGroup(group.id)
             assertTrue(me.partners().groups.none { it.id == group.id })
