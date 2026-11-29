@@ -254,7 +254,7 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
 
     if (settings) NitrateSheet(onDismissRequest = { settings = false }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reading", style = MaterialTheme.typography.titleMedium)
+            Text("Reading", style = glassTitleStyle())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, label = { Text(d.label) }) }
             }

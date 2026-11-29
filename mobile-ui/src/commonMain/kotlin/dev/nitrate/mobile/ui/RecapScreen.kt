@@ -70,10 +70,12 @@ fun RecapScreen(actions: AppActions) {
                 Column(Modifier.weight(1f)) {
                     Text(Recaps.label(item), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     item.user.lastPlayedMs?.let { Text("Watched ${Recaps.since(it, dev.nitrate.android.nowMs())}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    // What happened, beside its picture (it used to sit under the picture, apart from its title).
+                    item.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 4.dp).copyOnLongPress(it))
+                    }
                 }
-            }
-            item.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.copyOnLongPress(it))
             }
         }
         TextButton(onClick = ::playOn) { Text("Skip the recap") }

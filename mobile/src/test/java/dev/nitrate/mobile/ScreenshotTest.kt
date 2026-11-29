@@ -1019,10 +1019,10 @@ class ScreenshotTest {
         val marks = dev.nitrate.testing.FakeBookmarks(mapOf("ab1" to listOf(dev.nitrate.core.music.Bookmark("m1", 4_300_000, "The projectionist's confession"))))
         shoot("phone-now-playing-book") { actions -> dev.nitrate.mobile.ui.NowPlayingScreen(actions, onBack = {}, player = player, bookmarkStore = marks) }
         // One tap marks where it's playing.
-        compose.onNodeWithText("Bookmark").performClick()
+        compose.onNodeWithText("Bookmark").performScrollTo().performClick()
         compose.waitForIdle()
         check(marks.all.value["ab1"]!!.map { it.positionMs } == listOf(2_400_000L, 4_300_000L)) { marks.all.value.toString() }
-        compose.onNodeWithText("+30 s").performClick()
+        compose.onNodeWithText("+30 s").performScrollTo().performClick()
         compose.onNode(androidx.compose.ui.test.hasScrollAction()).performScrollToNode(androidx.compose.ui.test.hasText("Changeover"))
         compose.onNodeWithText("Changeover").performClick()
         compose.waitForIdle()

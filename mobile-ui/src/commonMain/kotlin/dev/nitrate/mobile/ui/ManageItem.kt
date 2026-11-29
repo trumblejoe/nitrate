@@ -662,9 +662,12 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
-                Text("${type.label} from providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                // The title keeps the line's width; the note goes under it rather than squeezing it onto two lines.
+                Column(Modifier.weight(1f)) {
+                    Text("${type.label} from providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (type != ImageType.BACKDROP) Text("Replaces the current one", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (type == ImageType.BACKDROP) TextButton(onClick = onDismiss) { Text("Done") }
-            else Text("Replaces the current one", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 12.dp))
             }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.FilterChip(provider == null, { provider = null }, label = { Text("All providers") })

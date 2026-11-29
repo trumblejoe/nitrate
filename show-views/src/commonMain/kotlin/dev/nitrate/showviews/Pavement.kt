@@ -202,7 +202,8 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                 (if (wide) Modifier.align(Alignment.CenterEnd).width(maxWidth * 0.44f).padding(end = 48.dp, bottom = 40.dp)
                 else Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 20.dp))
                     .zIndex(60f)
-                    .background(Color(0xCC1B1713), RoundedCornerShape(14.dp)).padding(22.dp)
+                    // Solid: the road's centre line never runs through the words.
+                    .background(Color(0xFF1B1713), RoundedCornerShape(14.dp)).padding(22.dp)
                     .graphicsLayer { alpha = k },
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {

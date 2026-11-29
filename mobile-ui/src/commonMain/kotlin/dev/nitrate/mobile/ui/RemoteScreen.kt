@@ -119,7 +119,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 Column(Modifier.weight(1f)) {
-                    Text(if (sessionId == CAST_REMOTE) "Casting" else "Remote", style = MaterialTheme.typography.labelLarge, color = accentColor())
+                    Text(if (sessionId == CAST_REMOTE) "Casting" else "Remote", style = MaterialTheme.typography.labelLarge, color = accentTextColor())
                     Text(view?.deviceName ?: "Device", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (view?.navigable == true) Chip(if (arrows) "Playback" else "Arrows", selected = arrows) { arrows = !arrows }

@@ -80,6 +80,9 @@ private fun Modifier.sideways() = layout { measurable, _ ->
     layout(p.height, p.width) { p.place((p.height - p.width) / 2, (p.width - p.height) / 2) }
 }.rotate(-90f)
 
+/** A title over busy art (a lightning bolt, ink): a soft dark shadow keeps its letters clear. */
+private val TitleOverArt = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.85f), blurRadius = 14f))
+
 // ---- Film strip ----
 
 /**
@@ -187,12 +190,12 @@ private fun DoubleBill(left: MediaItem, right: MediaItem, actions: AppActions, m
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent, Color(0xAA000000)))))
         Canvas(Modifier.fillMaxSize()) { drawBolt(accent) }
         Column(Modifier.align(Alignment.TopStart).padding(20.dp).fillMaxWidth(0.55f)) {
-            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(left.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(left.episodeLabel ?: left.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             LocalCardLine.current(left)?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
         }
         Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.55f), horizontalAlignment = Alignment.End) {
-            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(right.displayTitle.uppercase(), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TitleOverArt)
             Text(listOfNotNull(right.episodeLabel ?: right.productionYear?.toString()).joinToString(), color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp)
             LocalCardLine.current(right)?.let { Text(it, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2) }
         }

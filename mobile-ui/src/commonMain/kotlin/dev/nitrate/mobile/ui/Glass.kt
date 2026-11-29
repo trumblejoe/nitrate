@@ -94,7 +94,7 @@ fun NitrateDialog(
             }
             title?.let {
                 Box(Modifier.padding(bottom = 16.dp)) {
-                    CompositionLocalProvider(LocalContentColor provides GlassTitle) { ProvideTextStyle(MaterialTheme.typography.headlineSmall) { it() } }
+                    CompositionLocalProvider(LocalContentColor provides GlassTitle) { ProvideTextStyle(glassTitleStyle()) { it() } }
                 }
             }
             text?.let {
@@ -188,3 +188,8 @@ fun NitrateTab(selected: Boolean, onClick: () -> Unit, text: @Composable () -> U
         selectedContentColor = MaterialTheme.colorScheme.primary,
         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+
+/** The one title style for dialogs and sheets, so every glass surface reads the same. */
+@Composable
+fun glassTitleStyle(): androidx.compose.ui.text.TextStyle =
+    MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)

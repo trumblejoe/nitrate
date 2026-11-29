@@ -236,11 +236,12 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 detailsSettings(prefs, updatePrefs)
             }
             SettingsPage.WATCHING -> {
-                heading("Your display profile", dev.nitrate.core.settings.SettingScope.PROFILE, profile)
+                // Each heading names where its settings apply, so no tag repeating it underneath.
+                heading(dev.nitrate.core.settings.SettingScope.PROFILE.label("phone", profile))
                 watchingSettings(prefs, updatePrefs)
-                heading("All your devices", dev.nitrate.core.settings.SettingScope.EVERYWHERE)
+                heading("All your devices")
                 item { Toggle("Hide spoilers", null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
-                heading("This phone", dev.nitrate.core.settings.SettingScope.DEVICE)
+                heading("This device only")
                 item { Toggle("Ask \"Still watching?\"", "After 2 episodes untouched", playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
             }
             SettingsPage.NOTIFICATIONS -> {

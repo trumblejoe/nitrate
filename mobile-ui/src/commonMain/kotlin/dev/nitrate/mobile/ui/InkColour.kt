@@ -1,5 +1,9 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,13 +78,15 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
                             }
                         }
                         Text("Your own", style = MaterialTheme.typography.labelLarge)
-                        Box(
-                            Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp))
-                                .background(Brush.horizontalGradient((0..6).map { Color(InkPalette.hsv(it * 60.0 % 360, 0.6, 0.95).toInt()) })),
-                        )
-                        Slider(hue, { hue = it; argb = InkPalette.hsv(it.toDouble(), 0.6, light.toDouble()) }, valueRange = 0f..359f)
+                        // The sliders' tracks are the colours themselves (the hues, then dark to bright), the thumb
+                        // a white ring on them: no accent-coloured track sitting apart from what it picks.
+                        ColourSlider(hue, { hue = it; argb = InkPalette.hsv(it.toDouble(), 0.6, light.toDouble()) }, 0f..359f,
+                            Brush.horizontalGradient((0..6).map { Color(InkPalette.hsv(it * 60.0 % 360, 0.6, 0.95).toInt()) }),
+                            "Hue: ${hue.toInt()}°")
                         Text("Brightness", style = MaterialTheme.typography.labelMedium)
-                        Slider(light, { light = it; argb = InkPalette.hsv(hue.toDouble(), 0.6, it.toDouble()) }, valueRange = 0.15f..1f)
+                        ColourSlider(light, { light = it; argb = InkPalette.hsv(hue.toDouble(), 0.6, it.toDouble()) }, 0.15f..1f,
+                            Brush.horizontalGradient(listOf(Color(InkPalette.hsv(hue.toDouble(), 0.6, 0.15).toInt()), Color(InkPalette.hsv(hue.toDouble(), 0.6, 1.0).toInt()))),
+                            "Brightness: ${(light * 100).toInt()}%")
                         Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(argb.toInt())))
                     }
                 }
@@ -89,4 +95,24 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
         confirmButton = { TextButton(onClick = { onSave(display.copy(inkTint = tint, inkArgb = argb)) }) { Text("Done") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+
+/** A slider drawn on its own colours: [track] behind it, a white ring for the thumb; [said] for screen readers. */
+@Composable
+private fun ColourSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float>, track: Brush, said: String) {
+    Box(Modifier.fillMaxWidth().height(36.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(12.dp).clip(RoundedCornerShape(6.dp)).background(track))
+        Slider(
+            value, onChange, valueRange = range,
+            colors = androidx.compose.material3.SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color.Transparent,
+                inactiveTrackColor = Color.Transparent,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+            modifier = Modifier.fillMaxWidth().semantics { stateDescription = said },
+        )
+    }
 }

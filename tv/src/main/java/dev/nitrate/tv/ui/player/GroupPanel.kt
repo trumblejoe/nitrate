@@ -160,9 +160,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     fun firstOne(own: FocusRequester): Modifier = (if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }).focusRequester(own)
     // What this play is for: chosen before it started (the page's pill, the card), so only said here.
     Text(chip.label, style = MaterialTheme.typography.titleLarge)
-    Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+    // In a session the title already says who's in it ("In a Group Watch Session with Will").
+    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     if (chip.inSession) {
-        Action("Leave the Group Watch Session", null, firstOne(remember { FocusRequester() }), onLeaveSession)
+        Action("Leave the session", null, firstOne(remember { FocusRequester() }), onLeaveSession)
         if (chip.startedByMe) Action("End it for everyone", null, Modifier, onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(

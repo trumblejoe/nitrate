@@ -306,14 +306,15 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
 private fun BookChoices(listening: Listening, state: dev.nitrate.core.music.ListenState, position: Long) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Each heading on its own line, its chips below (as in the player's own sheet).
+        Text("Speed", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Speed", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
             dev.nitrate.core.music.Audiobooks.SPEEDS.forEach { s ->
                 androidx.compose.material3.FilterChip(state.speed == s, { listening.setSpeed(s) }, label = { Text(dev.nitrate.core.music.Audiobooks.speedLabel(s)) })
             }
         }
+        Text("Sleep", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Sleep", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 8.dp))
             androidx.compose.material3.FilterChip(state.sleep == null, { listening.setSleep(null) }, label = { Text("Off") })
             dev.nitrate.core.music.Sleep.CHOICES.forEach { s ->
                 androidx.compose.material3.FilterChip(state.sleep == s, { listening.setSleep(s) }, label = { Text(s.label) })

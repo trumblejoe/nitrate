@@ -1,5 +1,10 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -309,12 +314,19 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${i + 1}. ${s.name}", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(s.kind.label + if (s.shuffle) " · shuffled" else "", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(s.kind.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0) { Text("▲") }
-                TextButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex) { Text("▼") }
-                TextButton(onClick = { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }) { Text(if (s.shuffle) "In order" else "Shuffle") }
-                TextButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }) { Text("✕") }
+                // Compact: the title keeps the room. Shuffle is a state (chosen or not), the rest one-tap icons.
+                androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text("Shuffle") })
+                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0, modifier = Modifier.size(40.dp)) {
+                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowUp, "Move ${s.name} up")
+                }
+                androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex, modifier = Modifier.size(40.dp)) {
+                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowDown, "Move ${s.name} down")
+                }
+                androidx.compose.material3.IconButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.size(40.dp)) {
+                    androidx.compose.material3.Icon(Icons.Default.Close, "Remove ${s.name}")
+                }
             }
         }
         OutlinedTextField(query, { query = it }, label = { Text("Find a show, movie or collection") }, singleLine = true, modifier = Modifier.fillMaxWidth())

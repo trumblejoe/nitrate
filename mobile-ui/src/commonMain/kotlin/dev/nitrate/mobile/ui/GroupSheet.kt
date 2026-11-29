@@ -139,10 +139,10 @@ private fun GroupMain(
 ) {
     // What this play is for: chosen before it started (the page's pill, the card), so only said here.
     Text(chip.label, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // In a session the title already says who's in it ("In a Group Watch Session with Will").
+    if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
-        Heading("Group Watch Session")
-        Action("Leave the Group Watch Session", null, onClick = onLeaveSession)
+        Action("Leave the session", null, onClick = onLeaveSession)
         if (chip.startedByMe) Action("End it for everyone", null, onClick = onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(

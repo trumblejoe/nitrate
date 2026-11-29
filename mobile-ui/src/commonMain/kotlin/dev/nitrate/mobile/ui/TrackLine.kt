@@ -155,6 +155,8 @@ private fun ChatPicker(
                             if (t.current) {
                                 // What's written while watching Individual goes here: nothing to replay.
                                 androidx.compose.material3.ListItem(
+                                    // An empty slot the radio's size keeps its words in line with the others.
+                                    leadingContent = { androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp)) },
                                     headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
                                     supportingContent = { Text(detail) },
                                 )

@@ -124,7 +124,8 @@ private fun DrawScope.drawIvy(ink: Color) {
             drawLine(ink, Offset(x, y), Offset(x + 40f * unit, y), 1.2f * unit)
         }
     }
-    listOf(Offset(0.18f, 0.22f) to 34f, Offset(0.30f, 0.48f) to 22f, Offset(0.14f, 0.70f) to 28f).forEach { (f, r0) ->
+    // Spirals stay right of the left strip, where the title runs up the edge.
+    listOf(Offset(0.18f, 0.22f) to 34f, Offset(0.30f, 0.48f) to 22f, Offset(0.27f, 0.74f) to 26f).forEach { (f, r0) ->
         val c = Offset(size.width * f.x, size.height * f.y)
         val r = r0 * unit
         val p = Path()

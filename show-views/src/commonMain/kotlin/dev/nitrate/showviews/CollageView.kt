@@ -287,7 +287,7 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
             } }
             // What the lines mean, and how to move.
             Row(
-                Modifier.align(Alignment.TopStart).zIndex(5f).padding(14.dp).background(Board.copy(alpha = 0.92f), RoundedCornerShape(50))
+                Modifier.align(Alignment.TopStart).zIndex(5f).padding(14.dp).background(Board, RoundedCornerShape(50))
                     .border(1.dp, Hairline.copy(alpha = 0.3f), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
