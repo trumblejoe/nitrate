@@ -120,6 +120,17 @@ object AvSync {
     /** Ways out no clip can be made for (no free encoder): timed only if a file of the user's could be, so never yet. */
     val UNTIMED = listOf("dtshd", "eac3joc", "dtsuhd")
 
+    /**
+     * The devices the phone can time: the signed-in account's other Nitrate devices, not phones
+     * ([dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT]); the ones that report a TV's remote
+     * commands ([dev.nitrate.core.admin.ServerSession.choosable]) first. Only a Nitrate TV answers;
+     * a device that doesn't ends the check with "The TV didn't answer".
+     */
+    fun tvCandidates(sessions: List<dev.nitrate.core.admin.ServerSession>, thisDevice: String?, userId: String?): List<dev.nitrate.core.admin.ServerSession> =
+        dev.nitrate.core.remote.RemoteDevices.controllable(sessions, thisDevice, userId)
+            .filter { it.client?.startsWith("Nitrate") == true && it.client != dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT }
+            .sortedByDescending { it.choosable }
+
     /** The device's [DeviceCapabilities.passthroughExtras] as [UNTIMED] keys. */
     fun untimedOf(extras: Set<String>): List<String> = buildList {
         if (DeviceCapabilities.DTS_HD in extras) add("dtshd")

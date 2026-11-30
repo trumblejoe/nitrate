@@ -1542,10 +1542,14 @@ class ScreenshotTest {
         c.refreshAccount()
     }) { SettingsPageScreen(it, SettingsPage.UPDATES) }
 
-    /** Audio sync check: the user's Nitrate TV (only those taking Nitrate's commands), the time it takes, Start. */
+    /**
+     * Audio sync check: the account's Nitrate TVs to choose from (the one taking Nitrate's remote
+     * commands first and chosen), Look again, the time it takes, Start.
+     */
     @Test fun avSync() = shoot("phone-av-sync", act = {
         compose.onNodeWithText("Point the camera at Living room TV from where you sit").assertExists()
-        compose.onNodeWithText("Bedroom TV").assertDoesNotExist()
+        compose.onNodeWithText("Bedroom TV").assertExists()
+        compose.onNodeWithText("Look again").assertExists()
         compose.onNodeWithText("Start (about 2 min)").assertExists()
     }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
 

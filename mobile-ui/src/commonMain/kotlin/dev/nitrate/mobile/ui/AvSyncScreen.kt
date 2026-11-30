@@ -67,8 +67,15 @@ fun AvSyncScreen(
     val server = actions.server
     val scope = rememberCoroutineScope()
     // The user's Nitrate TVs (the ones the phone can choose on), and the sync clips the Companion carries.
-    val tvs by produceState<List<ServerSession>?>(null) {
-        value = runCatching { RemoteDevices.controllable(server.controllableSessions(), server.deviceId, server.userId).filter { it.choosable } }.getOrDefault(emptyList())
+    // Read again with Look again (the TV may have been opened after this screen).
+    var looked by remember { mutableStateOf(0) }
+    var lookError by remember { mutableStateOf<String?>(null) }
+    val tvs by produceState<List<ServerSession>?>(null, looked) {
+        value = null
+        lookError = null
+        value = runCatching { AvSync.tvCandidates(server.controllableSessions(), server.deviceId, server.userId) }
+            .onFailure { lookError = it.message ?: "Couldn't ask the server" }
+            .getOrDefault(emptyList())
     }
     val clips by produceState<Map<String, String>?>(null) {
         value = runCatching { server.checkClips().filter { it.kind.equals("Sync", ignoreCase = true) }.associate { it.format to it.id } }.getOrDefault(emptyMap())
@@ -156,11 +163,15 @@ fun AvSyncScreen(
         when {
             list == null || clips == null -> Text("Looking for your TVs…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            list.isEmpty() -> Text("Open Nitrate on your TV", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list.isEmpty() -> {
+                Text(lookError ?: "Open Nitrate on your TV, signed in as you", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { looked++ }) { Text("Look again") }
+            }
             else -> {
-                if (list.size > 1 && !running) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (list.size > 1 && !running) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     list.forEach { s -> FilterChip(chosen?.id == s.id, { tv = s }, label = { Text(RemoteDevices.name(s)) }) }
                 }
+                if (!running) androidx.compose.material3.TextButton(onClick = { looked++ }) { Text("Look again") }
                 Text("Point the camera at ${chosen?.let { RemoteDevices.name(it) } ?: "the TV"} from where you sit", style = MaterialTheme.typography.titleMedium)
                 val s = step
                 if (running) {

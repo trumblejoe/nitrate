@@ -179,6 +179,26 @@ class AvSyncTest {
         assertEquals("The TV didn't answer: is Nitrate open on it?", results.single().why)
     }
 
+    /**
+     * The devices offered: the account's other Nitrate devices but not phones, a TV reporting its
+     * remote commands first; another account's never. And the TV acts on the check's messages.
+     */
+    @Test fun devicesOfferedAndMessagesHeard() {
+        fun session(id: String, client: String, user: String = "u1", commands: List<String> = emptyList()) = dev.nitrate.core.admin.ServerSession(
+            id, "Joe", client, id, "d-$id", null, null, false, null, null, null, true, true, userId = user, supportedCommands = commands,
+        )
+        val tvCommands = dev.nitrate.core.admin.GeneralCommand.NAVIGATION.map { it.wire } + dev.nitrate.core.admin.GeneralCommand.CHOOSING
+        val sessions = listOf(
+            session("desktop", "Nitrate"),
+            session("tv", "Nitrate", commands = tvCommands),
+            session("phone", "Nitrate Mobile"),
+            session("other", "Nitrate", user = "u2", commands = tvCommands),
+            session("web", "Jellyfin Web"),
+        )
+        assertEquals(listOf("tv", "desktop"), AvSync.tvCandidates(sessions, thisDevice = "d-me", userId = "u1").map { it.id })
+        assertTrue(dev.nitrate.core.remote.RemotePrompt.isOurs(RemoteSync.HEADER))
+    }
+
     @Test fun messagesRoundTrip() {
         val m = RemoteSync(RemoteSync.Kind.SAVE, "run-1", delays = mapOf("dts" to -60))
         assertEquals(m, RemoteSync.decode(RemoteSync.encode(m)))
