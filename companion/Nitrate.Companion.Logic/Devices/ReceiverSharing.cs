@@ -16,6 +16,7 @@ public record SharedLine(string Label, string Value);
 /// </summary>
 /// <param name="Receiver">The HDMI device's own name ("DENON-AVR").</param>
 /// <param name="Model">Its model as the person chose or typed it ("AVR-S540BT"), empty when not said.</param>
+/// <param name="Tv">The TV's model as the person chose or typed it ("OLED C3"), empty when not said.</param>
 /// <param name="Connection">"HDMI", "HDMI eARC"….</param>
 /// <param name="MaxChannels">The most PCM channels it takes.</param>
 /// <param name="Claims">Formats it says it takes untouched.</param>
@@ -36,6 +37,7 @@ public record SharedLine(string Label, string Value);
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
+    string Tv,
     string Connection,
     int? MaxChannels,
     IReadOnlyList<string> Claims,
@@ -97,7 +99,8 @@ public static class ReceiverSharing
     /// </summary>
     public static string ShareUrl(SharedReceiverRecord record)
     {
-        var title = "[Receiver] " + (record.Model.Length > 0 ? record.Model : record.Receiver) + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
+        var named = new[] { record.Model, record.Receiver, record.Tv }.FirstOrDefault(n => n.Length > 0) ?? "No receiver";
+        var title = "[Receiver] " + named + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
         var json = JsonSerializer.Serialize(record, Compact);
         return $"{Repository}/issues/new?template={Form}&title={Uri.EscapeDataString(title)}&record={Uri.EscapeDataString(json)}";
     }
@@ -108,22 +111,28 @@ public static class ReceiverSharing
 
     private static SharedReceiverRecord? Record(JsonElement s)
     {
-        if (DeviceHub.ReceiverOf(s) is not { } receiver || !s.TryGetProperty("Output", out var output))
+        // A receiver (its HDMI name), or with none (a TV box straight into a TV, or the TV's own
+        // speakers) the TV box and what it knows of the picture.
+        var picture = s.TryGetProperty("Picture", out var pi) && pi.ValueKind == JsonValueKind.Object ? pi : default;
+        var receiver = DeviceHub.ReceiverOf(s) ?? string.Empty;
+        var tv = Fit(Text(picture, "Tv"));
+        if (receiver.Length == 0 && (picture.ValueKind != JsonValueKind.Object || Text(s, "Model").Length == 0))
         {
             return null;
         }
 
+        var output = s.TryGetProperty("Output", out var o) && o.ValueKind == JsonValueKind.Object ? o : default;
         var sound = s.TryGetProperty("Sound", out var so) && so.ValueKind == JsonValueKind.Object ? so : default;
-        var picture = s.TryGetProperty("Picture", out var pi) && pi.ValueKind == JsonValueKind.Object ? pi : default;
         var choices = picture.ValueKind == JsonValueKind.Object && picture.TryGetProperty("Choices", out var ch) && ch.ValueKind == JsonValueKind.Object ? ch : default;
-        var channels = output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var c) && c is >= 1 and <= 32 ? c : (int?)null;
+        var channels = output.ValueKind == JsonValueKind.Object && output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var c) && c is >= 1 and <= 32 ? c : (int?)null;
         var model = Fit(Text(output, "Model"));
         return new SharedReceiverRecord(
             Fit(receiver),
             model.Length <= MaxModel ? model : model[..MaxModel],
+            tv.Length <= MaxModel ? tv : tv[..MaxModel],
             Fit(Text(output, "Kind")),
             channels,
-            FormatsOf(output, "Claims"),
+            output.ValueKind == JsonValueKind.Object ? FormatsOf(output, "Claims") : [],
             Fit(Text(s, "Model")),
             Fit(Text(s, "App")),
             sound.ValueKind == JsonValueKind.Object ? FormatsOf(sound, "DecodeHere") : [],

@@ -62,14 +62,14 @@ public class DevicesController : ControllerBase
     /// </summary>
     [HttpGet("Models")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ModelBrand>>> Models([FromQuery] string? name, CancellationToken cancel)
+    public async Task<ActionResult<IReadOnlyList<ModelBrand>>> Models([FromQuery] string? name, [FromQuery] string? kind, CancellationToken cancel)
     {
         if (Caller() is null)
         {
             return Unauthorized();
         }
 
-        return Ok(_community is null ? [] : await _community.Models(name ?? string.Empty, cancel).ConfigureAwait(false));
+        return Ok(_community is null ? [] : await _community.Models(name ?? string.Empty, string.Equals(kind, "tv", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false));
     }
 
     /// <summary>

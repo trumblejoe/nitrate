@@ -155,11 +155,13 @@ public class DeviceTests
         {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1,
           "Models":[{"Model":"AVR-S540BT","Records":3,"DecodedHere":{"dts":3},"DtsCoreOnly":0,"Devices":[{"Device":"AFTKRT","Records":2,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
           "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
-         "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{}}]}
+         "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{},
+           "Tvs":[{"Tv":"OLED C3","Records":2,"ServerConverts":{},"EightBitOnly":{"hevc":2},"HeightLimited":{}}]}]}
         """;
 
     private const string CommunityModels = """
-        {"Brands":[{"Brand":"Sony","Hdmi":["SONY"],"Models":["STR-DH590"]},{"Brand":"Denon","Hdmi":["DENON"],"Models":["AVR-S540BT","AVR-X3800H"]}]}
+        {"Brands":[{"Brand":"Sony","Hdmi":["SONY"],"Models":["STR-DH590"]},{"Brand":"Denon","Hdmi":["DENON"],"Models":["AVR-S540BT","AVR-X3800H"]}],
+         "Tvs":[{"Brand":"LG","Hdmi":["LG"],"Models":["OLED C3"]},{"Brand":"Sony","Hdmi":["SONY"],"Models":["A80L"]}]}
         """;
 
     [Fact]
@@ -183,6 +185,9 @@ public class DeviceTests
         Assert.Null(await community.Find("SONY TV"));
         var box = await community.Box("aftkrt");
         Assert.Equal(3, box!.EightBitOnly["hevc"]);
+        Assert.Equal("OLED C3", Assert.Single(box.Tvs).Tv);
+        // The TVs to choose from: the brand the TV's HDMI name names first.
+        Assert.Equal(new[] { "LG", "Sony" }, (await community.Models("LG TV SSCR2", tvs: true)).Select(b => b.Brand));
         Assert.Null(await community.Box("SHIELD"));
         Assert.Single(github.Fetched, ReceiverCommunity.SummaryUrl);
 
@@ -201,6 +206,18 @@ public class DeviceTests
         Assert.Equal(1, (await restarted.Find("DENON-AVR"))!.DtsCoreOnly);
         Assert.Equal(2, (await restarted.Models("")).Count);
         Assert.Null(ReceiverCommunity.Parse("not json"));
+    }
+
+    [Fact]
+    public void ATvBoxStraightIntoATvSharesWithoutAReceiver()
+    {
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT","Picture":{"Tv":"OLED C3","Hdr":["HDR10"]}}"""));
+        hub.Report(Guid.NewGuid(), "joe", "tv-2", "TV", Json("""{"Output":{"Name":""}}"""));
+        var shared = Assert.Single(ReceiverSharing.Shared(hub.All()));
+        Assert.Equal("", shared.Record.Receiver);
+        Assert.Equal("OLED C3", shared.Record.Tv);
+        Assert.Equal("[Receiver] OLED C3 · AFTKRT", System.Web.HttpUtility.ParseQueryString(new Uri(shared.ShareUrl).Query)["title"]);
     }
 
     [Fact]

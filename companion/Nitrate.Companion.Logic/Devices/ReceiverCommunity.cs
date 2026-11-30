@@ -33,7 +33,16 @@ public record CommunityReceiver(
 /// <param name="ServerConverts">How many set each format to Server converts.</param>
 /// <param name="EightBitOnly">How many convert each codec when 10-bit.</param>
 /// <param name="HeightLimited">How many convert each codec above 1080p.</param>
-public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited);
+/// <param name="Tvs">The same per TV it's plugged into.</param>
+public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited, IReadOnlyList<BoxTv> Tvs);
+
+/// <summary>What everyone with one TV box and one TV has the server convert.</summary>
+/// <param name="Tv">The TV's model.</param>
+/// <param name="Records">How many records.</param>
+/// <param name="ServerConverts">How many set each format to Server converts.</param>
+/// <param name="EightBitOnly">How many convert each codec when 10-bit.</param>
+/// <param name="HeightLimited">How many convert each codec above 1080p.</param>
+public record BoxTv(string Tv, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited);
 
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
@@ -65,7 +74,7 @@ public class ReceiverCommunity
     public const int MaxBytes = 8 * 1024 * 1024;
 
     private readonly Published<Summary> _summary;
-    private readonly Published<IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)>> _models;
+    private readonly Published<ModelLists> _models;
 
     /// <summary>Initializes a new instance of the <see cref="ReceiverCommunity"/> class.</summary>
     public ReceiverCommunity(HttpClient http, TimeProvider time, Nitrate.Companion.Storage.CompanionDb? db = null)
@@ -117,7 +126,14 @@ public class ReceiverCommunity
 
             return list.EnumerateArray()
                 .Where(b => b.ValueKind == JsonValueKind.Object && Text(b, "Device") is { Length: > 0 })
-                .Select(b => new BoxCommunity(Text(b, "Device")!, Count(b, "Records"), Counts(b, "ServerConverts"), Counts(b, "EightBitOnly"), Counts(b, "HeightLimited")))
+                .Select(b => new BoxCommunity(
+                    Text(b, "Device")!, Count(b, "Records"), Counts(b, "ServerConverts"), Counts(b, "EightBitOnly"), Counts(b, "HeightLimited"),
+                    b.TryGetProperty("Tvs", out var tvs) && tvs.ValueKind == JsonValueKind.Array
+                        ? tvs.EnumerateArray()
+                            .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Tv") is { Length: > 0 })
+                            .Select(t => new BoxTv(Text(t, "Tv")!, Count(t, "Records"), Counts(t, "ServerConverts"), Counts(t, "EightBitOnly"), Counts(t, "HeightLimited")))
+                            .ToList()
+                        : []))
                 .GroupBy(b => b.Device.ToUpperInvariant())
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
@@ -127,10 +143,14 @@ public class ReceiverCommunity
         }
     }
 
-    /// <summary>The models to choose from, the brands the HDMI name <paramref name="receiver"/> names first; empty when the list can't be read.</summary>
-    public async Task<IReadOnlyList<ModelBrand>> Models(string receiver, CancellationToken cancel = default)
+    /// <summary>
+    /// The models to choose from (receivers and soundbars, or with <paramref name="tvs"/> TVs), the
+    /// brands the HDMI name <paramref name="receiver"/> names first; empty when the list can't be read.
+    /// </summary>
+    public async Task<IReadOnlyList<ModelBrand>> Models(string receiver, bool tvs = false, CancellationToken cancel = default)
     {
-        var brands = await _models.Get(cancel).ConfigureAwait(false);
+        var lists = await _models.Get(cancel).ConfigureAwait(false);
+        var brands = tvs ? lists?.Tvs : lists?.Brands;
         if (brands is null)
         {
             return [];
@@ -175,8 +195,13 @@ public class ReceiverCommunity
         }
     }
 
-    /// <summary>The model list's brands; null when it isn't the list's shape.</summary>
-    public static IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)>? ParseModels(string json)
+    /// <summary>The model lists: receivers and soundbars (Brands) and TVs (Tvs).</summary>
+    public sealed record ModelLists(
+        IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)> Brands,
+        IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)> Tvs);
+
+    /// <summary>The model lists; null when it isn't the list's shape.</summary>
+    public static ModelLists? ParseModels(string json)
     {
         try
         {
@@ -186,10 +211,12 @@ public class ReceiverCommunity
                 return null;
             }
 
-            return list.EnumerateArray()
-                .Where(b => Text(b, "Brand") is { Length: > 0 })
-                .Select(b => (Text(b, "Brand")!, Strings(b, "Hdmi"), Strings(b, "Models")))
-                .ToList();
+            static IReadOnlyList<(string, IReadOnlyList<string>, IReadOnlyList<string>)> Read(JsonElement l) =>
+                l.EnumerateArray()
+                    .Where(b => Text(b, "Brand") is { Length: > 0 })
+                    .Select(b => (Text(b, "Brand")!, Strings(b, "Hdmi"), Strings(b, "Models")))
+                    .ToList();
+            return new ModelLists(Read(list), doc.RootElement.TryGetProperty("Tvs", out var tvs) && tvs.ValueKind == JsonValueKind.Array ? Read(tvs) : []);
         }
         catch (JsonException)
         {

@@ -2725,16 +2725,20 @@ class TvScreenshotTest {
             )
         }
     }, act = {
-        repeat(40) { if (!focusedHasText("DTS-HD MA / DTS:X untouched drifted in 3 of 4 plays")) press("down") }
-        check(focusedHasText("DTS-HD MA / DTS:X untouched drifted in 3 of 4 plays")) { "the drift seen in real plays is offered a fix; focused: ${focusedNodes()}" }
+        // The suggestions come first, under their own heading, and take focus as the page opens.
+        repeat(20) { if (!focusedHasText("drifted in 3 of 4 plays")) settle(100) }
+        check(focusedHasText("DTS-HD MA / DTS:X untouched drifted in 3 of 4 plays")) { "the drift seen in real plays is offered a fix first; focused: ${focusedNodes()}" }
         check(focusedHasText("Decode here")) { "the fix is on the line; focused: ${focusedNodes()}" }
-        press("up")
-        check(focusedHasText("Another device on DENON-AVR decodes Dolby TrueHD here")) { "the receiver's other device's choice; focused: ${focusedNodes()}" }
         press("down")
+        check(focusedHasText("Not now")) { "or left as it is; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Another device on DENON-AVR decodes Dolby TrueHD here")) { "the receiver's other device's choice, under the same heading; focused: ${focusedNodes()}" }
+        press("up")
+        press("up")
         press("ok")
         repeat(20) { if (focusedHasText("drifted in 3 of 4")) { Thread.sleep(25); settle(100) } }
         check(!focusedHasText("drifted in 3 of 4")) { "taken, the offer goes; focused: ${focusedNodes()}" }
-        repeat(40) { if (!focusedHasText("Receiver on the network")) press("up") }
+        repeat(40) { if (!focusedHasText("Receiver on the network")) press("down") }
         check(focusedHasText("Now: DTS HD MSTR")) { "the receiver says what it plays; focused: ${focusedNodes()}" }
     }) { c ->
         val reader = object : dev.nitrate.core.receiver.ReceiverReader {

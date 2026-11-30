@@ -39,6 +39,18 @@ data class BoxCommunity(
     val serverConverts: Map<String, Int> = emptyMap(),
     val eightBitOnly: Map<String, Int> = emptyMap(),
     val heightLimited: Map<String, Int> = emptyMap(),
+    /** The same per TV it's plugged into. */
+    val tvs: List<BoxTv> = emptyList(),
+)
+
+/** What everyone with one TV box and one TV has the server convert ([BoxCommunity]). */
+@kotlinx.serialization.Serializable
+data class BoxTv(
+    val tv: String,
+    val records: Int = 0,
+    val serverConverts: Map<String, Int> = emptyMap(),
+    val eightBitOnly: Map<String, Int> = emptyMap(),
+    val heightLimited: Map<String, Int> = emptyMap(),
 )
 
 /** A sound or picture choice others made that this device hasn't. */
@@ -107,8 +119,12 @@ object ReceiverFixes {
      * least half) have the server convert for its picture, where this device doesn't:
      * "3 of 4 people with AFTKRT convert 10-bit HEVC".
      */
-    fun boxOffers(own: PlaybackSettings, box: BoxCommunity?): List<ReceiverOffer> {
-        val b = box ?: return emptyList()
+    fun boxOffers(own: PlaybackSettings, box: BoxCommunity?, tv: String = ""): List<ReceiverOffer> {
+        val whole = box ?: return emptyList()
+        // The same TV box on the same TV first, when enough people shared it.
+        val onTv = tv.takeIf { it.isNotBlank() }?.let { t -> whole.tvs.firstOrNull { ReceiverModels.key(it.tv) == ReceiverModels.key(t) } }
+            ?.takeIf { it.records >= MIN_SHARED }
+        val b = onTv?.let { BoxCommunity("${whole.device} and ${it.tv}", it.records, it.serverConverts, it.eightBitOnly, it.heightLimited) } ?: whole
         if (b.records < MIN_SHARED) return emptyList()
         fun popular(n: Int) = n >= MIN_SHARED && n * 2 >= b.records
         fun offer(n: Int, what: String, change: SettingsChange) = ReceiverOffer(null, n, "$n of ${b.records} people with ${b.device} $what", change)

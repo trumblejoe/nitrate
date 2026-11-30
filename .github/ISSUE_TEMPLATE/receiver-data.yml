@@ -7,7 +7,7 @@ body:
       value: |
         Opened from the Nitrate Companion's dashboard ("Shared receiver database"). Submitting adds this record to the shared receiver database (the `receivers` and `receivers-db` branches), shared under CC0 (public domain).
 
-        **Public:** this issue and your GitHub name on it can be seen by anyone. The record itself holds no people, accounts, devices' names, titles or server. Anything else in it is refused.
+        **Public:** this issue and your GitHub name on it can be seen by anyone. The record itself holds no people, accounts, devices' names, titles or server. Anything else in it is refused. What's in a record, the licence and how to have one removed: [docs/receiver-database.md](https://github.com/trumblejoe/nitrate/blob/main/docs/receiver-database.md).
   - type: textarea
     id: record
     attributes:

@@ -596,7 +596,7 @@ interface MediaServer {
     suspend fun boxCommunity(model: String): dev.nitrate.core.playback.BoxCommunity? = null
 
     /** The receiver models to choose from (Nitrate's shared list, via the Companion), the brands [receiver] names first; empty without it. */
-    suspend fun receiverModels(receiver: String): List<dev.nitrate.core.playback.ModelBrand> = emptyList()
+    suspend fun receiverModels(receiver: String, tvs: Boolean = false): List<dev.nitrate.core.playback.ModelBrand> = emptyList()
 
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()

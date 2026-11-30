@@ -100,6 +100,48 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
         when (page) {
             SettingsPage.SOUND -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
+                // Suggestions first, only when there are some: what real plays showed (PlayTrouble), a fix
+                // offered, never applied by itself.
+                val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback)
+                if (troubles.isNotEmpty()) heading("Suggestions")
+                troubles.forEach { t ->
+                    item {
+                        ListItem(
+                            headlineContent = { Text("⚠ ${t.headline}") },
+                            supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
+                            trailingContent = {
+                                androidx.compose.foundation.layout.Row {
+                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) "Not now" else "Count again") }
+                                    t.fix?.let { fix ->
+                                        androidx.compose.material3.TextButton(onClick = {
+                                            updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
+                                        }) { Text(t.fixLabel ?: "Change it") }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
+                // Then what others with the same receiver or TV box chose (ReceiverFixes), under the same heading.
+                item {
+                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+                    val receiver = output?.name.orEmpty()
+                    val model = output?.let { playback.receiverModels[it.key] }.orEmpty()
+                    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, playback.tvModel, playback.decodeHere, playback.dtsCoreOnly, playback.eightBitOnly, playback.codecMaxHeight, playback.overrides) {
+                        value = c.receiverOffers(receiver, model)
+                    }
+                    Column {
+                        if (offers.isNotEmpty() && dev.nitrate.core.playback.PlayTrouble.suggestions(playback).isEmpty()) {
+                            Text("Suggestions", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
+                        }
+                        offers.forEach { o ->
+                            ListItem(
+                                headlineContent = { Text("🔁 ${o.headline}") },
+                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text("Do the same") } },
+                            )
+                        }
+                    }
+                }
                 heading("Audio")
                 item {
                     ListItem(
@@ -164,42 +206,6 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val all = dev.nitrate.core.playback.DtsOutput.entries
                     val o = playback.dtsOutput
                     Choice("DTS", o.label) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
-                }
-                // What other devices on this receiver chose (ReceiverFixes): offered, never applied by itself.
-                item {
-                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
-                    val receiver = output?.name.orEmpty()
-                    val model = output?.let { playback.receiverModels[it.key] }.orEmpty()
-                    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, playback.decodeHere, playback.dtsCoreOnly) {
-                        value = c.receiverOffers(receiver, model)
-                    }
-                    Column {
-                        offers.forEach { o ->
-                            ListItem(
-                                headlineContent = { Text("🔁 ${o.headline}") },
-                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text("Do the same") } },
-                            )
-                        }
-                    }
-                }
-                // Ways out most real plays had trouble with (PlayTrouble): a fix offered, never applied by itself.
-                dev.nitrate.core.playback.PlayTrouble.suggestions(playback).forEach { t ->
-                    item {
-                        ListItem(
-                            headlineContent = { Text("⚠ ${t.headline}") },
-                            supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
-                            trailingContent = {
-                                androidx.compose.foundation.layout.Row {
-                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) "Not now" else "Count again") }
-                                    t.fix?.let { fix ->
-                                        androidx.compose.material3.TextButton(onClick = {
-                                            updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
-                                        }) { Text(t.fixLabel ?: "Change it") }
-                                    }
-                                }
-                            },
-                        )
-                    }
                 }
                 (playback.decodeHere - "dts").sorted().forEach { codec ->
                     item {
@@ -810,7 +816,7 @@ internal fun ScriptSyncSettings(actions: AppActions) {
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReceiverModelLine(
+fun ReceiverModelLine(
     playback: PlaybackSettings,
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,

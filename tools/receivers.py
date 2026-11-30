@@ -11,7 +11,11 @@ each time so its history stays one commit.
   receivers.py build <records-dir> <out-dir> [models.json]          receivers.db, summary.json, models.json
 
 models.json is the list of models the apps offer: the starting list (tools/receiver-models.json)
-with every model people shared added under its brand (by the HDMI name), or under "Other".
+with every model people shared added under its brand (by the HDMI name), or under "Other"; the
+same for TVs ("Tvs").
+
+A record names a receiver (its HDMI name), or for a TV box plugged straight into a TV, no receiver
+and the box and the TV. An identical record already kept is refused.
 
 A record holds only these fields, every one checked: nothing about people, accounts, devices'
 names, titles or servers gets in, whatever the issue says.
@@ -27,7 +31,7 @@ MAX_TEXT = 120
 MAX_MODEL = 60
 MAX_LINES = 40
 FIELDS = {
-    "Receiver": str, "Model": str, "Connection": str, "MaxChannels": (int, type(None)), "Claims": list, "Device": str,
+    "Receiver": str, "Model": str, "Tv": str, "Connection": str, "MaxChannels": (int, type(None)), "Claims": list, "Device": str,
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
     "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict,
@@ -98,8 +102,11 @@ def check(record):
     if extra:
         raise Refused("Unknown fields: " + ", ".join(sorted(extra)))
     receiver = text(record.get("Receiver", ""), "Receiver")
-    if not receiver:
-        raise Refused("Receiver is needed")
+    tv = text(record.get("Tv", ""), "Tv")
+    if len(tv) > MAX_MODEL:
+        raise Refused("Tv is too long")
+    if not receiver and not tv and not text(record.get("Device", ""), "Device"):
+        raise Refused("A receiver, TV box or TV is needed")
     channels = record.get("MaxChannels")
     if channels is not None and (not isinstance(channels, int) or isinstance(channels, bool) or not 1 <= channels <= 32):
         raise Refused("MaxChannels must be 1 to 32")
@@ -111,6 +118,7 @@ def check(record):
     return {
         "Receiver": receiver,
         "Model": model,
+        "Tv": tv,
         "Connection": text(record.get("Connection", ""), "Connection"),
         "MaxChannels": channels,
         "Claims": formats(record.get("Claims", []), "Claims"),
@@ -151,10 +159,22 @@ def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "unnamed"
 
 
+def folder_of(record):
+    """Records are kept by receiver, or (with none) "tv-<model>", else "no-receiver"."""
+    if record["Receiver"]:
+        return slug(record["Receiver"])
+    return "tv-" + slug(record["Tv"]) if record["Tv"] else "no-receiver"
+
+
 def add(body_path, records_dir, issue):
     with open(body_path, encoding="utf-8") as f:
         record = from_issue(f.read())
-    folder = os.path.join(records_dir, slug(record["Receiver"]))
+    # The same record again (the same setup shared twice) adds nothing.
+    same = json.dumps(record, sort_keys=True)
+    for kept_issue, kept in records(records_dir):
+        if json.dumps(kept, sort_keys=True) == same:
+            raise Refused(f"Already in the database (#{kept_issue})")
+    folder = os.path.join(records_dir, folder_of(record))
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{int(issue)}.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -164,6 +184,8 @@ def add(body_path, records_dir, issue):
 
 
 def records(records_dir):
+    if not os.path.isdir(records_dir):
+        return
     for root, _, files in os.walk(records_dir):
         for name in sorted(files):
             if name.endswith(".json"):
@@ -195,7 +217,7 @@ def build(records_dir, out_dir, models_path=None):
         os.remove(db_path)
     db = sqlite3.connect(db_path)
     db.executescript("""
-        CREATE TABLE records(issue INTEGER PRIMARY KEY, receiver TEXT NOT NULL, model TEXT, connection TEXT, max_channels INTEGER,
+        CREATE TABLE records(issue INTEGER PRIMARY KEY, receiver TEXT NOT NULL, model TEXT, tv TEXT, connection TEXT, max_channels INTEGER,
             device TEXT, app TEXT, dts_core_only INTEGER NOT NULL, json TEXT NOT NULL);
         CREATE TABLE claims(issue INTEGER NOT NULL, format TEXT NOT NULL);
         CREATE TABLE decoded(issue INTEGER NOT NULL, codec TEXT NOT NULL);
@@ -205,43 +227,69 @@ def build(records_dir, out_dir, models_path=None):
     summary = {}
     boxes = {}
     shared_models = []
+    shared_tvs = []
     count = 0
     for issue, r in records(records_dir):
         count += 1
-        db.execute("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?)", (issue, r["Receiver"], r["Model"], r["Connection"], r["MaxChannels"], r["Device"], r["App"], int(r["DtsCoreOnly"]), json.dumps(r, sort_keys=True)))
+        db.execute("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?,?)", (issue, r["Receiver"], r["Model"], r["Tv"], r["Connection"], r["MaxChannels"], r["Device"], r["App"], int(r["DtsCoreOnly"]), json.dumps(r, sort_keys=True)))
         db.executemany("INSERT INTO claims VALUES (?,?)", [(issue, c) for c in r["Claims"]])
         db.executemany("INSERT INTO decoded VALUES (?,?)", [(issue, c) for c in r["DecodedHere"]])
         for kind in ("Plays", "Measured", "Checked"):
             db.executemany("INSERT INTO lines VALUES (?,?,?,?)", [(issue, kind, l["Label"], l["Value"]) for l in r[kind]])
         # The summary the apps can read: per receiver (HDMI name), how many sent records, what it
         # claims, what they decode; the same per model, per model and playing device, and per device.
-        s = summary.setdefault(r["Receiver"].upper(), dict(group(Receiver=r["Receiver"]), Claims={}, Models={}, Devices={}))
-        tally(s, r)
-        for c in r["Claims"]:
-            s["Claims"][c] = s["Claims"].get(c, 0) + 1
-        if r["Device"]:
-            tally(s["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
-        if r["Model"]:
-            m = s["Models"].setdefault(model_key(r["Model"]), dict(group(Model=r["Model"]), Devices={}))
-            tally(m, r)
-            if r["Device"]:
-                tally(m["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
+        if r["Receiver"]:
+            receiver_tally(summary, r)
         shared_models.append((r["Receiver"], r["Model"]))
-        # Per playing device (the TV box), across receivers: what it has the server convert for its picture.
+        # A TV box plugged straight into a TV reports the TV's own HDMI name as "Receiver".
+        shared_tvs.append((r["Receiver"], r["Tv"]))
+        # Per playing device (the TV box), across receivers: what it has the server convert for its
+        # picture; the same per TV it's plugged into.
         if r["Device"]:
-            b = boxes.setdefault(r["Device"].upper(), {"Device": r["Device"], "Records": 0, "ServerConverts": {}, "EightBitOnly": {}, "HeightLimited": {}})
-            b["Records"] += 1
-            for c in r["ServerConverts"]:
-                b["ServerConverts"][c] = b["ServerConverts"].get(c, 0) + 1
-            for c in r["EightBitOnly"]:
-                b["EightBitOnly"][c] = b["EightBitOnly"].get(c, 0) + 1
-            for c, h in r["HeightLimits"].items():
-                if h <= 1080:
-                    b["HeightLimited"][c] = b["HeightLimited"].get(c, 0) + 1
+            b = boxes.setdefault(r["Device"].upper(), dict(picture_group(Device=r["Device"]), Tvs={}))
+            picture_tally(b, r)
+            if r["Tv"]:
+                picture_tally(b["Tvs"].setdefault(model_key(r["Tv"]), picture_group(Tv=r["Tv"])), r)
     db.commit()
     db.close()
+    write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs)
+    return count
+
+
+def picture_group(**names):
+    return dict(names, Records=0, ServerConverts={}, EightBitOnly={}, HeightLimited={})
+
+
+def picture_tally(b, r):
+    b["Records"] += 1
+    for c in r["ServerConverts"]:
+        b["ServerConverts"][c] = b["ServerConverts"].get(c, 0) + 1
+    for c in r["EightBitOnly"]:
+        b["EightBitOnly"][c] = b["EightBitOnly"].get(c, 0) + 1
+    for c, h in r["HeightLimits"].items():
+        if h <= 1080:
+            b["HeightLimited"][c] = b["HeightLimited"].get(c, 0) + 1
+
+
+def receiver_tally(summary, r):
+    s = summary.setdefault(r["Receiver"].upper(), dict(group(Receiver=r["Receiver"]), Claims={}, Models={}, Devices={}))
+    tally(s, r)
+    for c in r["Claims"]:
+        s["Claims"][c] = s["Claims"].get(c, 0) + 1
+    if r["Device"]:
+        tally(s["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
+    if r["Model"]:
+        m = s["Models"].setdefault(model_key(r["Model"]), dict(group(Model=r["Model"]), Devices={}))
+        tally(m, r)
+        if r["Device"]:
+            tally(m["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
+
+
+def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs):
     def listed(d):
-        return sorted(d.values(), key=lambda g: (-g["Records"], next(v for k, v in g.items() if k in ("Model", "Device"))))
+        return sorted(d.values(), key=lambda g: (-g["Records"], next(v for k, v in g.items() if k in ("Model", "Device", "Tv"))))
+    for b in boxes.values():
+        b["Tvs"] = listed(b["Tvs"])
     for s in summary.values():
         for m in s["Models"].values():
             m["Devices"] = listed(m["Devices"])
@@ -255,22 +303,26 @@ def build(records_dir, out_dir, models_path=None):
         f.write("\n")
     # The models the apps offer: the starting list, and every model shared (under its brand by the HDMI name).
     with open(models_path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "receiver-models.json"), encoding="utf-8") as f:
-        brands = json.load(f)["Brands"]
-    other = []
-    for hdmi, model in shared_models:
-        if not model:
-            continue
-        brand = brand_of(hdmi, brands)
-        names = brand["Models"] if brand else other
-        if all(model_key(m) != model_key(model) for m in names):
-            names.append(model)
-    out = [{"Brand": b["Brand"], "Hdmi": b.get("Hdmi", []), "Models": sorted(b["Models"], key=str.upper)} for b in brands]
-    if other:
-        out.append({"Brand": "Other", "Hdmi": [], "Models": sorted(other, key=str.upper)})
+        starting = json.load(f)
+
+    def merged(brands, shared):
+        """The starting brands with every shared model added under the brand its HDMI name (or its own name) names."""
+        other = []
+        for hdmi, model in shared:
+            if not model:
+                continue
+            brand = brand_of(hdmi, brands) or next((b for b in brands if b["Brand"].upper() in model.upper()), None)
+            names = brand["Models"] if brand else other
+            if all(model_key(m) != model_key(model) for m in names):
+                names.append(model)
+        out = [{"Brand": b["Brand"], "Hdmi": b.get("Hdmi", []), "Models": sorted(b["Models"], key=str.upper)} for b in brands]
+        if other:
+            out.append({"Brand": "Other", "Hdmi": [], "Models": sorted(other, key=str.upper)})
+        return out
+
     with open(os.path.join(out_dir, "models.json"), "w", encoding="utf-8") as f:
-        json.dump({"Brands": out}, f, indent=1, ensure_ascii=False)
+        json.dump({"Brands": merged(starting["Brands"], shared_models), "Tvs": merged(starting.get("Tvs", []), shared_tvs)}, f, indent=1, ensure_ascii=False)
         f.write("\n")
-    return count
 
 
 if __name__ == "__main__":
@@ -278,7 +330,7 @@ if __name__ == "__main__":
     try:
         if command == "add" and len(args) == 3:
             path, record = add(*args)
-            print(f"Added {record['Receiver']} ({record['Device'] or 'a device'}) as {path}")
+            print(f"Added {record['Receiver'] or record['Tv'] or 'no receiver'} ({record['Device'] or 'a device'}) as {path}")
         elif command == "build" and len(args) in (2, 3):
             print(f"Built from {build(*args)} records")
         else:

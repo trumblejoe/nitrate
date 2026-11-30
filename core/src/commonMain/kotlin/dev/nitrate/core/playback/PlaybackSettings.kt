@@ -159,6 +159,8 @@ data class PlaybackSettings(
     val receiver: dev.nitrate.core.receiver.ReceiverLink? = null,
     /** Each sound output's receiver or soundbar model, as the user chose or typed it ([SoundOutput.key] → "AVR-S540BT"; [ReceiverModels]). */
     val receiverModels: Map<String, String> = emptyMap(),
+    /** The TV this device shows on, as the user chose or typed it ("OLED C3"; [ReceiverModels]), empty when not said. */
+    val tvModel: String = "",
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

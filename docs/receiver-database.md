@@ -1,0 +1,53 @@
+# Nitrate's shared receiver database
+
+What Nitrate users have found about their receivers, soundbars, TV boxes and TVs: which sound
+formats to send untouched or decode on the TV box, and which pictures to have the server convert.
+Nitrate's apps use it to suggest settings to people with the same equipment. Nothing changes on
+anyone's device until they choose it.
+
+## Where it is
+
+- Each record: one file on the [`receivers`](https://github.com/trumblejoe/nitrate/tree/receivers) branch, `records/<receiver>/<issue>.json`.
+- The database built from them: the [`receivers-db`](https://github.com/trumblejoe/nitrate/tree/receivers-db) branch:
+  `receivers.db` (SQLite), `summary.json` (what the apps read), `models.json` (the model lists the
+  apps offer).
+
+## How a record gets here
+
+An admin of a Jellyfin server with the Nitrate Companion plugin opens its dashboard, **Shared
+receiver database → Show receivers**, reads each record and chooses **Share on GitHub**. That opens
+a "Receiver data" issue here, filled in. Submitting it is the consent. Nothing is ever sent from a
+server by itself.
+
+The `receivers` workflow then checks the record again (`tools/receivers.py`): only the fields
+below, each of the right kind and size. Anything else, a repeat of a record already kept, or more
+than 5 records a day from one account is refused with a comment saying why.
+
+## What a record holds
+
+- **Receiver**: the name the receiver, soundbar or TV gives itself over HDMI ("DENON-AVR").
+- **Model** and **Tv**: the receiver's and the TV's model, as the person chose or typed them.
+- **Device**: the playing device's model ("AFTKRT", a Fire TV Stick 4K Max).
+- **App**: Nitrate's version.
+- **Sound**: the connection, its channels, the formats it says it takes untouched, the formats
+  decoded on the device instead, DTS-HD sent as its core.
+- **Picture**: the HDR formats and Dolby Vision profiles the device reports, the display's refresh
+  rates, frame-rate matching, and what the server converts (formats, 10-bit, above a height).
+- **Plays**, **Measured**, **Checked**: how real plays went per format, the phone's audio sync
+  measurements, and the answers to Nitrate's TV & receiver check (by its own clips' titles).
+
+**Never in a record:** people, accounts, devices' own names or ids, film or episode titles, the
+server's name or address.
+
+**Public:** the issue, and the GitHub name of whoever opened it, can be seen by anyone.
+
+## Licence
+
+The records and the database are dedicated to the public domain under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): anyone may use them for anything.
+
+## Removing a record
+
+Open an issue (not from the form) naming the record's issue number. A maintainer deletes its file
+from the `receivers` branch and runs the **Receiver data** workflow by hand (Actions → Receiver data
+→ Run workflow), which rebuilds the database without it.

@@ -1183,9 +1183,9 @@ class AppContainer(
     private var shareJob: kotlinx.coroutines.Job? = null
 
     /** The receiver models to choose from for [receiver] (Nitrate's shared list); empty without the Companion. */
-    suspend fun receiverModels(receiver: String): List<dev.nitrate.core.playback.ModelBrand> =
+    suspend fun receiverModels(receiver: String, tvs: Boolean = false): List<dev.nitrate.core.playback.ModelBrand> =
         if (companionState.value?.features?.contains("devices") != true) emptyList()
-        else runCatching { server.receiverModels(receiver) }.getOrDefault(emptyList())
+        else runCatching { server.receiverModels(receiver, tvs) }.getOrDefault(emptyList())
 
     /**
      * What other household devices on the receiver named [receiver] chose for their sound, as fixes
@@ -1195,7 +1195,7 @@ class AppContainer(
         if (companionState.value?.features?.contains("devices") != true) return emptyList()
         val own = playbackSettings.current()
         // The picture side: what people with this same TV box have the server convert (whatever the receiver).
-        val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull())
+        val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull(), own.tvModel)
         if (receiver.isBlank()) return box
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)

@@ -221,10 +221,10 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.BoxCommunity.serializer(), response.bodyAsText())
     }
 
-    suspend fun receiverModels(receiver: String): List<dev.nitrate.core.playback.ModelBrand> =
+    suspend fun receiverModels(receiver: String, tvs: Boolean = false): List<dev.nitrate.core.playback.ModelBrand> =
         JellyfinJson.decodeFromString(
             kotlinx.serialization.builtins.ListSerializer(dev.nitrate.core.playback.ModelBrand.serializer()),
-            client.get("Nitrate", "Devices", "Models", query = mapOf("name" to receiver)).bodyAsText(),
+            client.get("Nitrate", "Devices", "Models", query = mapOf("name" to receiver, "kind" to if (tvs) "tv" else null)).bodyAsText(),
         )
 
     suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> =

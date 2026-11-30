@@ -68,12 +68,14 @@ fun PlaybackSettingsScreen(
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     /** The receiver models to choose from ([dev.nitrate.android.AppContainer.receiverModels]). */
     receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
+    /** The TV models to choose from. */
+    tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
 ) {
     val settings by store.settings.collectAsState(PlaybackSettings())
     val soundOutput = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value
     val receiver = soundOutput?.name.orEmpty()
     val model = soundOutput?.let { settings.receiverModels[it.key] }.orEmpty()
-    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.decodeHere, settings.dtsCoreOnly) {
+    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.tvModel, settings.decodeHere, settings.dtsCoreOnly, settings.eightBitOnly, settings.codecMaxHeight, settings.overrides) {
         value = if (page == PlaybackPage.MAIN) receiverOffers(receiver, model) else emptyList()
     }
     val scope = rememberCoroutineScope()
@@ -87,7 +89,10 @@ fun PlaybackSettingsScreen(
                 ?.let { dev.nitrate.tv.ui.player.resetRefreshRate(it) }
         }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    // The page's first line takes focus, again when the settings arrive with a suggestion at the top
+    // (shared offers come later from the network and never take it).
+    val troubled = dev.nitrate.core.playback.PlayTrouble.suggestions(settings).isNotEmpty()
+    LaunchedEffect(troubled) { runCatching { first.requestFocus() } }
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = PagePadding, vertical = 36.dp),
@@ -113,7 +118,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -128,7 +133,37 @@ private fun LazyListScope.mainPage(
     offers: List<dev.nitrate.core.playback.ReceiverOffer> = emptyList(),
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
+    tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
 ) {
+    // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
+    // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
+    val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings)
+    val suggesting = offers.isNotEmpty() || suggestions.isNotEmpty()
+    if (suggesting) section("Suggestions")
+    suggestions.forEachIndexed { i, t ->
+        val device = t.tally.label.substringBefore(" · ")
+        item {
+            val fix = t.fix
+            // A picture's way is the same whatever the sound output: no device under it.
+            val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
+            val focusFirst = if (i == 0) Modifier.focusRequester(first) else Modifier
+            if (fix != null) {
+                ChoiceRow("⚠ ${t.headline}", t.fixLabel ?: "Change it", under, focusFirst) {
+                    update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
+                }
+            } else {
+                ChoiceRow("⚠ ${t.headline}", "Count again", under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+            }
+        }
+        if (t.fix != null) item {
+            ChoiceRow("Keep it as it is", "Not now", null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+        }
+    }
+    offers.forEachIndexed { i, o ->
+        item {
+            ChoiceRow("🔁 ${o.headline}", "Do the same", null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
+        }
+    }
     section("Audio")
     item {
         val mode = settings.soundMode
@@ -138,7 +173,7 @@ private fun LazyListScope.mainPage(
             headlineContent = { Text("Sound") },
             supportingContent = if (mode == SoundMode.NORMAL) null else { { Text("Decoded here · no Atmos") } },
             trailingContent = { Text("${mode.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            modifier = Modifier.focusRequester(first),
+            modifier = if (suggestions.isNotEmpty()) Modifier else Modifier.focusRequester(first),
         )
     }
     item {
@@ -181,29 +216,6 @@ private fun LazyListScope.mainPage(
         val o = settings.dtsOutput
         ChoiceRow("DTS", o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
     }
-    // What other devices on this receiver chose (ReceiverFixes): offered, never applied by itself.
-    offers.forEach { o ->
-        item { ChoiceRow("🔁 ${o.headline}", "Do the same", null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } } }
-    }
-    // Ways out most real plays had trouble with (PlayTrouble): a fix offered, never applied by itself.
-    dev.nitrate.core.playback.PlayTrouble.suggestions(settings).forEach { t ->
-        val device = t.tally.label.substringBefore(" · ")
-        item {
-            val fix = t.fix
-            // A picture's way is the same whatever the sound output: no device under it.
-            val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
-            if (fix != null) {
-                ChoiceRow("⚠ ${t.headline}", t.fixLabel ?: "Change it", under) {
-                    update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
-                }
-            } else {
-                ChoiceRow("⚠ ${t.headline}", "Count again", under) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
-            }
-        }
-        if (t.fix != null) item {
-            ChoiceRow("Keep it as it is", "Not now", null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
-        }
-    }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
     settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
@@ -222,6 +234,11 @@ private fun LazyListScope.mainPage(
         }
     }
     section("Picture")
+    // The TV this device shows on: shared picture fixes match this TV box on this TV.
+    item {
+        val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+        TvModelRow(settings, output?.name.orEmpty(), update, tvModels)
+    }
     item {
         val m = settings.frameRateMatch
         ChoiceRow("Match frame rate", m.label, null) {

@@ -41,6 +41,8 @@ data class PictureFacts(
     /** Match frame rate's choice ("Seamless only", "Always", "Off"). */
     val frameRateMatch: String = "",
     val choices: PictureChoices = PictureChoices(),
+    /** The TV's model as the user chose or typed it ([PlaybackSettings.tvModel]). */
+    val tv: String = "",
 ) {
     companion object {
         fun of(caps: DeviceCapabilities, settings: PlaybackSettings, display: DisplaySnapshot?) = PictureFacts(
@@ -52,6 +54,7 @@ data class PictureFacts(
             }.orEmpty(),
             frameRateMatch = settings.frameRateMatch.label,
             choices = PictureChoices.of(settings),
+            tv = settings.tvModel,
         )
 
         /** "23.976", "24", "59.94": to three places, no trailing zeros. */

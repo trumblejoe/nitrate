@@ -13,6 +13,9 @@ on:
     paths:
       - tools/receiver-models.json
       - tools/receivers.py
+      - docs/receiver-database.md
+  # By hand: after a record file is deleted from the receivers branch (a removal), rebuild without it.
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -25,7 +28,7 @@ concurrency:
 
 jobs:
   rebuild:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -35,6 +38,7 @@ jobs:
           sparse-checkout: |
             tools/receivers.py
             tools/receiver-models.json
+            docs/receiver-database.md
           sparse-checkout-cone-mode: false
 
       - name: Rebuild the database
@@ -50,8 +54,9 @@ jobs:
           python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
           git worktree add --orphan -b receivers-db built
           cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
-          git -C built add receivers.db summary.json models.json
-          git -C built commit -q -m "Receiver database (models list $GITHUB_SHA)"
+          cp docs/receiver-database.md built/README.md
+          git -C built add receivers.db summary.json models.json README.md
+          git -C built commit -q -m "Receiver database (rebuilt at $GITHUB_SHA)"
           git -C built push -q --force origin receivers-db
 
   add:
@@ -65,6 +70,7 @@ jobs:
           sparse-checkout: |
             tools/receivers.py
             tools/receiver-models.json
+            docs/receiver-database.md
           sparse-checkout-cone-mode: false
 
       - name: Check and keep the record
@@ -73,6 +79,8 @@ jobs:
           # The issue's text only ever reaches the script as a file, never the shell.
           BODY: ${{ github.event.issue.body }}
           ISSUE: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -83,7 +91,14 @@ jobs:
             git worktree add --orphan -b receivers data
           fi
           printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
-          if python3 -I tools/receivers.py add "$RUNNER_TEMP/body.md" data/records "$ISSUE" > "$RUNNER_TEMP/added.txt" 2> "$RUNNER_TEMP/why.txt"; then
+          # At most a few a day from one account: a slip or spam can't flood the database.
+          since=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
+          today=$(gh issue list --repo "$GITHUB_REPOSITORY" --author "$AUTHOR" --state all --limit 50 \
+            --search "\"[Receiver]\" in:title created:>=$since" --json number --jq length || echo 0)
+          if [ "$today" -gt 5 ]; then
+            echo "Not added: at most 5 records a day from one account. Try again tomorrow." > "$RUNNER_TEMP/why.txt"
+            echo "added=false" >> "$GITHUB_OUTPUT"
+          elif python3 -I tools/receivers.py add "$RUNNER_TEMP/body.md" data/records "$ISSUE" > "$RUNNER_TEMP/added.txt" 2> "$RUNNER_TEMP/why.txt"; then
             echo "added=true" >> "$GITHUB_OUTPUT"
           else
             echo "added=false" >> "$GITHUB_OUTPUT"
@@ -101,7 +116,8 @@ jobs:
           # receivers-db: the database and summary only, one commit replaced each time.
           git worktree add --orphan -b receivers-db built
           cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
-          git -C built add receivers.db summary.json models.json
+          cp docs/receiver-database.md built/README.md
+          git -C built add receivers.db summary.json models.json README.md
           git -C built commit -q -m "Receiver database (after #$ISSUE)"
           git -C built push -q --force origin receivers-db
 

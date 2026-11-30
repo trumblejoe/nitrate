@@ -85,6 +85,8 @@ import dev.nitrate.mobile.ui.MainScreen
 import dev.nitrate.mobile.ui.NitrateTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.dp
@@ -1631,6 +1633,44 @@ class ScreenshotTest {
     }
 
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
+
+    /** Suggestions from real plays head the Sound page, each with its fix and Not now. */
+    @Test fun soundSuggestions() = shoot("phone-sound-suggestions", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(troubles = mapOf(
+                dev.nitrate.core.playback.PlayTrouble.pictureKey("hevc", 10, "hdr10", 2160, false) to
+                    dev.nitrate.core.playback.TroubleTally("Picture · HEVC 10-bit HDR10 4K", plays = 4, jerky = 3, lastMs = 2),
+            ))
+        }
+    }, act = {
+        compose.onNodeWithText("Suggestions").assertExists()
+        compose.onNodeWithText("⚠ HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertExists()
+        compose.onNodeWithText("Convert above 1080p").performClick()
+        compose.waitForIdle()
+        settle(300)
+        compose.onNodeWithText("⚠ HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertDoesNotExist()
+    }) { SettingsPageScreen(it, SettingsPage.SOUND) }
+
+    /** Receiver model: the brands the HDMI name names first, searched, or typed in. */
+    @Test fun receiverModelPicker() = shoot("phone-receiver-model", wholeScreen = true, act = {
+        compose.onNodeWithText("Receiver model").performClick()
+        compose.waitForIdle()
+        settle(300)
+        compose.onNodeWithText("AVR-S540BT").assertExists()
+        compose.onNodeWithText("Search or type the model").performTextInput("avr x5")
+        compose.waitForIdle()
+        compose.onNodeWithText("Use \u201cavr x5\u201d").assertExists()
+    }) { a ->
+        val c = a.container
+        val playback by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        dev.nitrate.mobile.ui.ReceiverModelLine(playback, dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8), { f -> scope.launch { c.playbackSettings.update(f) } }) {
+            listOf(
+                dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
+                dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
+            )
+        }
+    }
 
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }
 

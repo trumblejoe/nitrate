@@ -66,6 +66,10 @@ class ReceiverFixesTest {
         assertEquals(setOf("hevc"), taken.eightBitOnly)
         assertEquals(listOf("2 of 4 people with AFTKRT convert AV1 above 1080p"), ReceiverFixes.boxOffers(taken, box).map { it.headline })
         assertTrue(ReceiverFixes.boxOffers(PlaybackSettings(), box.copy(records = 1)).isEmpty())
+        // The same box on the same TV first, when enough people shared it; else the box alone.
+        val withTv = box.copy(tvs = listOf(BoxTv("OLED C3", records = 2, serverConverts = mapOf("range:DOVI" to 2))))
+        assertEquals(listOf("2 of 2 people with AFTKRT and OLED C3 have the server convert Dolby Vision"), ReceiverFixes.boxOffers(PlaybackSettings(), withTv, "oled c3").map { it.headline })
+        assertEquals("3 of 4 people with AFTKRT convert 10-bit HEVC", ReceiverFixes.boxOffers(PlaybackSettings(), withTv, "A80L").first().headline)
     }
 
     @Test
