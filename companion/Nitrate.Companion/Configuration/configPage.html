@@ -93,11 +93,13 @@
 
                 <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
                 <div id="LogicSettings"></div>
-                <!-- Exactly what would go to Nitrate's shared receiver database (Nitrate/Devices/Shared), before anything goes. -->
-                <div id="SharedReceivers" style="margin-bottom: 1.5em;">
-                    <button is="emby-button" type="button" id="SharedShow" class="raised emby-button"><span>See what would be shared</span></button>
+                <!-- Nitrate's shared receiver database (Nitrate/Devices/Shared): each record shown in full, shared only by the admin submitting it on GitHub. -->
+                <h3>Shared receiver database</h3>
+                <div class="fieldDescription">Each receiver's technical data: its name and what it says it plays, the device's model, how sound goes to it, how plays went. Never people, accounts, devices' names, titles or this server. Shared opens a public GitHub issue under your GitHub name, for you to check and submit (CC0). Nothing is sent from here.</div>
+                <div id="SharedReceivers" style="margin: 0.8em 0 1.5em;">
+                    <button is="emby-button" type="button" id="SharedShow" class="raised emby-button"><span>Show receivers</span></button>
                     <div id="SharedStatus" class="fieldDescription"></div>
-                    <pre id="SharedPreview" style="display: none; max-height: 24em; overflow: auto; white-space: pre-wrap;"></pre>
+                    <div id="SharedList"></div>
                 </div>
 
                 <h3>Smart collections</h3>
@@ -376,13 +378,26 @@
             page.addEventListener('pageshow', loadLogicSettings);
             page.querySelector('#SharedShow').addEventListener('click', function () {
                 var status = page.querySelector('#SharedStatus');
-                var preview = page.querySelector('#SharedPreview');
-                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Devices/Shared'), dataType: 'json' }).then(function (s) {
-                    status.textContent = (s.Consent ? 'Sharing: on' : 'Sharing: off') + ' · ' +
-                        (s.Running ? (s.LastSentAt ? 'last sent ' + new Date(s.LastSentAt).toLocaleString() : 'not sent yet') : 'the database isn\'t running yet: nothing is sent') +
-                        ' · ' + s.Records.length + ' receiver record' + (s.Records.length === 1 ? '' : 's');
-                    preview.textContent = JSON.stringify(s.Records, null, 2);
-                    preview.style.display = s.Records.length ? 'block' : 'none';
+                var list = page.querySelector('#SharedList');
+                list.innerHTML = '';
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Devices/Shared'), dataType: 'json' }).then(function (shared) {
+                    status.textContent = shared.length ? '' : 'No receivers yet: devices report theirs as they play.';
+                    shared.forEach(function (s) {
+                        var title = document.createElement('h4');
+                        title.textContent = s.Record.Receiver + (s.Record.Device ? ' · ' + s.Record.Device : '');
+                        var record = document.createElement('pre');
+                        record.style.cssText = 'max-height: 16em; overflow: auto; white-space: pre-wrap;';
+                        record.textContent = JSON.stringify(s.Record, null, 2);
+                        var share = document.createElement('a');
+                        share.href = s.ShareUrl;
+                        share.target = '_blank';
+                        share.rel = 'noopener';
+                        share.className = 'button-link';
+                        share.textContent = 'Share on GitHub';
+                        list.appendChild(title);
+                        list.appendChild(record);
+                        list.appendChild(share);
+                    });
                 }, function () { status.textContent = 'Needs a newer plugin logic.'; });
             });
 

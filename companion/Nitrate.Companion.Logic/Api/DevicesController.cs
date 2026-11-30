@@ -28,16 +28,13 @@ public class DevicesController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly DeviceHub _devices;
     private readonly IUserManager _users;
-    private readonly ReceiverSharing _sharing;
 
     /// <summary>Initializes a new instance of the <see cref="DevicesController"/> class.</summary>
-    public DevicesController(DeviceHub devices, IUserManager users, ReceiverSharing sharing)
+    public DevicesController(DeviceHub devices, IUserManager users)
     {
         _devices = devices;
         _users = users;
-        _sharing = sharing;
     }
-
 
 
     /// <summary>Keeps the caller's summary for one of their devices (replacing its last).</summary>
@@ -54,13 +51,6 @@ public class DevicesController : ControllerBase
         try
         {
             _devices.Report(user.Id, user.Username, post.DeviceId, post.DeviceName, post.Summary);
-            // Receivers' technical data, when the admin agreed (at most once a day; never anything about people or titles).
-            if (_sharing.Consent && _sharing.Running)
-            {
-                var all = _devices.All();
-                _ = Task.Run(() => _sharing.SendIfDue(all));
-            }
-
             return NoContent();
         }
         catch (DeviceReportException e)
@@ -100,20 +90,21 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
-    /// Exactly what would go to Nitrate's shared database, whether the admin agreed, and whether it's
-    /// running (admins only).
+    /// Each receiver's record for Nitrate's shared receiver database, exactly as it would be shared,
+    /// with the link that opens it as a GitHub issue for the admin to check and submit (admins only).
+    /// Nothing is ever sent from here.
     /// </summary>
     [HttpGet("Shared")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<SharedReceivers> Shared()
+    public ActionResult<IReadOnlyList<SharedReceiver>> Shared()
     {
         if (Caller() is not { } user)
         {
             return Unauthorized();
         }
 
-        return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(_sharing.Preview(_devices.All())) : StatusCode(StatusCodes.Status403Forbidden);
+        return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(ReceiverSharing.Shared(_devices.All())) : StatusCode(StatusCodes.Status403Forbidden);
     }
 
     /// <summary>Forgets one device's summary (admins, or the person it belongs to).</summary>

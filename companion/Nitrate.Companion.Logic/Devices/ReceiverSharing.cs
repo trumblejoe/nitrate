@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 
 namespace Nitrate.Companion.Devices;
@@ -9,10 +8,11 @@ namespace Nitrate.Companion.Devices;
 public record SharedLine(string Label, string Value);
 
 /// <summary>
-/// One receiver's technical data as it would go to Nitrate's shared database: the receiver and what
-/// it claims over HDMI, the playing device's model and Nitrate's version, how sound is sent to it,
-/// how real plays went, what the phone measured and what the TV and receiver check saw. Never a
-/// person, a device's own name or id, a title, or the server.
+/// One receiver's technical data as it would go to Nitrate's shared receiver database: the receiver
+/// and what it claims over HDMI, the playing device's model and Nitrate's version, how sound is sent
+/// to it, how real plays went, what the phone measured and what the TV and receiver check saw.
+/// Never a person, a device's own name or id, a title, or the server. The fields are the ones
+/// tools/receivers.py accepts (names, sizes): keep them in step.
 /// </summary>
 /// <param name="Receiver">The HDMI device's own name ("DENON-AVR").</param>
 /// <param name="Connection">"HDMI", "HDMI eARC"….</param>
@@ -38,117 +38,49 @@ public record SharedReceiverRecord(
     IReadOnlyList<SharedLine> Measured,
     IReadOnlyList<SharedLine> Checked);
 
-/// <summary>What would be shared, whether the admin agreed, and whether the database is there to take it.</summary>
-/// <param name="Consent">The admin ticked the box (the plugin's settings).</param>
-/// <param name="Running">Nitrate's shared database is taking data (none yet: nothing is sent).</param>
-/// <param name="LastSentAt">When it was last sent (Unix ms), if ever.</param>
-/// <param name="Records">Exactly what would be sent.</param>
-public record SharedReceivers(bool Consent, bool Running, long? LastSentAt, IReadOnlyList<SharedReceiverRecord> Records);
+/// <summary>A record and the link that opens it as a GitHub issue to check and submit.</summary>
+/// <param name="Record">Exactly what would be shared.</param>
+/// <param name="ShareUrl">GitHub's "new issue" page with the "Receiver data" form filled in.</param>
+public record SharedReceiver(SharedReceiverRecord Record, string ShareUrl);
 
 /// <summary>
-/// Receivers' technical data for Nitrate's shared database, only with the admin's consent (off by
-/// default): built from the household devices' summaries with everything about people, devices'
-/// names and titles left out, shown to the admin exactly as it would be sent, and sent at most once
-/// a day when the database has an address. It has none yet, so nothing leaves the server.
+/// Nitrate's shared receiver database lives in Nitrate's own GitHub repository, with no service
+/// and nothing sent from the server: each receiver's record (built from the household devices'
+/// summaries, with everything about people, devices' names and titles left out) is shown to the
+/// admin with a link that opens it as a GitHub issue ("Receiver data" form); they check it and
+/// submit it themselves, and the repository's workflow checks it again and adds it.
 /// </summary>
-public class ReceiverSharing
+public static class ReceiverSharing
 {
-    /// <summary>Where the shared database takes data. Empty until it's running: nothing is sent.</summary>
-    public const string DatabaseAddress = "";
+    /// <summary>Nitrate's repository, where the database and its issue form live.</summary>
+    public const string Repository = "https://github.com/trumblejoe/nitrate";
 
-    /// <summary>The least time between two sendings.</summary>
-    public static readonly TimeSpan Every = TimeSpan.FromDays(1);
+    /// <summary>The issue form's file (.github/ISSUE_TEMPLATE).</summary>
+    public const string Form = "receiver-data.yml";
 
-    /// <summary>Where the admin's consent is kept (the plugin database's pairs).</summary>
-    public const string ConsentKind = "settings";
+    /// <summary>The longest text and the most lines a record field may hold (tools/receivers.py's limits).</summary>
+    public const int MaxText = 120;
 
-    /// <summary>The consent's key (<see cref="Api.SettingsController"/> draws it as a check box).</summary>
-    public const string ConsentKey = "Receivers.Share";
+    /// <summary>The most lines in each list.</summary>
+    public const int MaxLines = 40;
 
-    private readonly string _address;
-    private readonly HttpClient _http;
-    private readonly TimeProvider _time;
-    private readonly Nitrate.Companion.Storage.CompanionDb? _db;
-    private bool _consent;
-    private readonly object _lock = new();
-    private long? _lastSentAt;
-    private bool _sending;
+    private static readonly HashSet<string> Formats = new(StringComparer.Ordinal) { "ac3", "eac3", "eac3joc", "dts", "dtshd", "dtsuhd", "truehd", "mat" };
 
-    /// <summary>Initializes a new instance of the <see cref="ReceiverSharing"/> class.</summary>
-    public ReceiverSharing(string address, HttpClient http, TimeProvider time, Nitrate.Companion.Storage.CompanionDb? db = null)
-    {
-        _address = address;
-        _http = http;
-        _time = time;
-        _db = db;
-    }
+    private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
 
-    /// <summary>Gets a value indicating whether the admin agreed to share (off until they tick it).</summary>
-    public bool Consent => _db is null ? _consent : _db.Pair(ConsentKind, ConsentKey) == "true";
-
-    /// <summary>Keeps the admin's answer.</summary>
-    public void SetConsent(bool consent)
-    {
-        _consent = consent;
-        _db?.PutPair(ConsentKind, ConsentKey, consent ? "true" : "false");
-    }
-
-    /// <summary>Gets a value indicating whether the shared database has an address to send to.</summary>
-    public bool Running => _address.Length > 0;
-
-    /// <summary>What would be shared from <paramref name="reports"/>.</summary>
-    public SharedReceivers Preview(IEnumerable<DeviceReport> reports) => new(Consent, Running, _lastSentAt, Records(reports));
+    /// <summary>Each record with its link, one per device summary that names an HDMI device.</summary>
+    public static IReadOnlyList<SharedReceiver> Shared(IEnumerable<DeviceReport> reports) =>
+        Records(reports).Select(r => new SharedReceiver(r, ShareUrl(r))).ToList();
 
     /// <summary>
-    /// Sends the records when the admin agreed, the database has an address, there's something to
-    /// send and a day has passed since the last time. Answers whether it sent.
+    /// GitHub's "new issue" page with the form filled in: the title names the receiver and the
+    /// device's model, the Record field holds the record as compact JSON.
     /// </summary>
-    public async Task<bool> SendIfDue(IEnumerable<DeviceReport> reports, CancellationToken cancel = default)
+    public static string ShareUrl(SharedReceiverRecord record)
     {
-        if (!Consent || !Running)
-        {
-            return false;
-        }
-
-        var now = _time.GetUtcNow().ToUnixTimeMilliseconds();
-        lock (_lock)
-        {
-            if (_sending || (_lastSentAt is { } last && now - last < (long)Every.TotalMilliseconds))
-            {
-                return false;
-            }
-
-            _sending = true;
-        }
-
-        try
-        {
-            var records = Records(reports);
-            if (records.Count == 0)
-            {
-                return false;
-            }
-
-            using var response = await _http.PostAsJsonAsync(_address, records, cancel).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
-            {
-                return false;
-            }
-
-            _lastSentAt = now;
-            return true;
-        }
-        catch (HttpRequestException)
-        {
-            return false;
-        }
-        finally
-        {
-            lock (_lock)
-            {
-                _sending = false;
-            }
-        }
+        var title = "[Receiver] " + record.Receiver + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
+        var json = JsonSerializer.Serialize(record, Compact);
+        return $"{Repository}/issues/new?template={Form}&title={Uri.EscapeDataString(title)}&record={Uri.EscapeDataString(json)}";
     }
 
     /// <summary>One record per device summary that names an HDMI device, with nothing about people, names or titles.</summary>
@@ -163,30 +95,38 @@ public class ReceiverSharing
         }
 
         var sound = s.TryGetProperty("Sound", out var so) && so.ValueKind == JsonValueKind.Object ? so : default;
+        var channels = output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var c) && c is >= 1 and <= 32 ? c : (int?)null;
         return new SharedReceiverRecord(
-            receiver,
-            Text(output, "Kind"),
-            output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number ? m.GetInt32() : null,
-            Strings(output, "Claims"),
-            Text(s, "Model"),
-            Text(s, "App"),
-            sound.ValueKind == JsonValueKind.Object ? Strings(sound, "DecodeHere") : [],
-            sound.ValueKind == JsonValueKind.Object && sound.TryGetProperty("DtsCoreOnly", out var c) && c.ValueKind == JsonValueKind.True,
+            Fit(receiver),
+            Fit(Text(output, "Kind")),
+            channels,
+            FormatsOf(output, "Claims"),
+            Fit(Text(s, "Model")),
+            Fit(Text(s, "App")),
+            sound.ValueKind == JsonValueKind.Object ? FormatsOf(sound, "DecodeHere") : [],
+            sound.ValueKind == JsonValueKind.Object && sound.TryGetProperty("DtsCoreOnly", out var core) && core.ValueKind == JsonValueKind.True,
             Lines(s, "Plays"),
             Lines(s, "Measured"),
             Lines(s, "Seen"));
     }
 
+    // Kept within what the repository's check accepts, so a record never comes back refused.
+    private static string Fit(string text)
+    {
+        var one = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return one.Length <= MaxText ? one : one[..MaxText];
+    }
+
     private static string Text(JsonElement e, string name) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
-    private static IReadOnlyList<string> Strings(JsonElement e, string name) =>
+    private static IReadOnlyList<string> FormatsOf(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
-            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList()
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(Formats.Contains).Distinct().Order(StringComparer.Ordinal).ToList()
             : [];
 
     private static IReadOnlyList<SharedLine> Lines(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
-            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).Select(x => new SharedLine(Text(x, "Label"), Text(x, "Value"))).ToList()
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object).Take(MaxLines).Select(x => new SharedLine(Fit(Text(x, "Label")), Fit(Text(x, "Value")))).ToList()
             : [];
 }

@@ -69,17 +69,6 @@ public class DeviceTests
         Assert.Empty(hub.SameReceiver("", sam, "tv-new"));
     }
 
-    private sealed class Recorder : HttpMessageHandler
-    {
-        public List<string> Sent { get; } = new();
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Sent.Add(await request.Content!.ReadAsStringAsync(cancellationToken));
-            return new HttpResponseMessage(System.Net.HttpStatusCode.OK);
-        }
-    }
-
     private const string Summary = """
         {"DeviceName":"Joe's living room","Model":"AFTKRT","App":"Nitrate 0.1.124",
          "Converted":[{"ItemId":"abc","Name":"A Secret Film","Delivery":"Converted"}],
@@ -111,46 +100,35 @@ public class DeviceTests
     }
 
     [Fact]
-    public async Task NothingIsSentWithoutConsentAndADatabase()
+    public void SharedOnlyThroughAGitHubIssueTheAdminSubmits()
     {
         var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
         hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json(Summary));
-        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
-        var recorder = new Recorder();
-
-        // No database yet: never sent, whatever the admin says.
-        var none = new ReceiverSharing(ReceiverSharing.DatabaseAddress, new HttpClient(recorder), time);
-        none.SetConsent(true);
-        Assert.False(none.Running);
-        Assert.False(await none.SendIfDue(hub.All()));
-
-        // A database, but the admin hasn't ticked it: off by default.
-        var sharing = new ReceiverSharing("https://example.invalid/receivers", new HttpClient(recorder), time);
-        Assert.False(sharing.Consent);
-        Assert.False(await sharing.SendIfDue(hub.All()));
-        Assert.Empty(recorder.Sent);
-
-        // Ticked: sent, then not again within a day.
-        sharing.SetConsent(true);
-        Assert.True(await sharing.SendIfDue(hub.All()));
-        Assert.False(await sharing.SendIfDue(hub.All()));
-        time.Advance(TimeSpan.FromDays(1));
-        Assert.True(await sharing.SendIfDue(hub.All()));
-        Assert.Equal(2, recorder.Sent.Count);
-        Assert.Contains("DENON-AVR", recorder.Sent[0], StringComparison.Ordinal);
-        Assert.DoesNotContain("joe", recorder.Sent[0], StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(1_000_000 + 86_400_000, sharing.Preview(hub.All()).LastSentAt);
+        var shared = Assert.Single(ReceiverSharing.Shared(hub.All()));
+        var url = new Uri(shared.ShareUrl);
+        Assert.Equal("github.com", url.Host);
+        Assert.Equal("/trumblejoe/nitrate/issues/new", url.AbsolutePath);
+        var query = System.Web.HttpUtility.ParseQueryString(url.Query);
+        Assert.Equal("receiver-data.yml", query["template"]);
+        Assert.Equal("[Receiver] DENON-AVR · AFTKRT", query["title"]);
+        // The form's Record field holds exactly the record, and the link fits in a browser's address.
+        var record = JsonSerializer.Deserialize<SharedReceiverRecord>(query["record"]!);
+        Assert.Equal("DENON-AVR", record!.Receiver);
+        Assert.Equal(new[] { "dts" }, record.DecodedHere);
+        Assert.True(shared.ShareUrl.Length < 8_000, shared.ShareUrl.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     [Fact]
-    public void TheConsentIsAChoiceOnTheSettingsPage()
+    public void RecordsStayWithinWhatTheRepositoryAccepts()
     {
-        var page = Nitrate.Companion.Api.SettingsController.Page(new Nitrate.Companion.Insights.ChatKeepingSettings(), [], shareReceivers: false);
-        var share = page.Sections.Single(s => s.Title == "Shared receiver database").Fields.Single();
-        Assert.Equal(ReceiverSharing.ConsentKey, share.Key);
-        Assert.Equal("check", share.Type);
-        Assert.False(share.Value.GetBoolean());
-        // Without the sharing service (an older setup), the section isn't there.
-        Assert.DoesNotContain(Nitrate.Companion.Api.SettingsController.Page(new Nitrate.Companion.Insights.ChatKeepingSettings(), []).Sections, s => s.Title == "Shared receiver database");
+        var long_ = new string('x', 500);
+        var lines = string.Join(',', Enumerable.Range(0, 60).Select(i => $$"""{"Label":"L{{i}}","Value":"{{long_}}"}"""));
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json($$"""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR","Claims":["dts","not-a-format"],"MaxChannels":99},"Plays":[{{lines}}]}"""));
+        var r = Assert.Single(ReceiverSharing.Records(hub.All()));
+        Assert.Equal(ReceiverSharing.MaxLines, r.Plays.Count);
+        Assert.All(r.Plays, l => Assert.True(l.Value.Length <= ReceiverSharing.MaxText));
+        Assert.Equal(new[] { "dts" }, r.Claims);
+        Assert.Null(r.MaxChannels);
     }
 }

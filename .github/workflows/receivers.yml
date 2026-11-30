@@ -1,0 +1,84 @@
+# The shared receiver database (tools/receivers.py): a "Receiver data" issue (opened from the
+# Nitrate Companion's dashboard) is checked, kept as one file on the `receivers` branch, and the
+# database (receivers.db) and summary.json rebuilt onto the `receivers-db` branch, replaced each
+# time. Only GitHub's own token for the run is used: nothing to keep or renew.
+name: Receiver data
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+# One at a time, so two contributions never push over each other.
+concurrency:
+  group: receiver-data
+  cancel-in-progress: false
+
+jobs:
+  add:
+    if: startsWith(github.event.issue.title, '[Receiver]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: tools/receivers.py
+          sparse-checkout-cone-mode: false
+
+      - name: Check and keep the record
+        id: add
+        env:
+          # The issue's text only ever reaches the script as a file, never the shell.
+          BODY: ${{ github.event.issue.body }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin receivers >/dev/null; then
+            git fetch --depth 1 origin receivers
+            git worktree add -B receivers data origin/receivers
+          else
+            git worktree add --orphan -b receivers data
+          fi
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          if python3 -I tools/receivers.py add "$RUNNER_TEMP/body.md" data/records "$ISSUE" > "$RUNNER_TEMP/added.txt" 2> "$RUNNER_TEMP/why.txt"; then
+            echo "added=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "added=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep it and rebuild the database
+        if: steps.add.outputs.added == 'true'
+        env:
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          git -C data add records
+          git -C data commit -q -m "Receiver data from #$ISSUE"
+          git -C data push -q origin receivers
+          python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
+          # receivers-db: the database and summary only, one commit replaced each time.
+          git worktree add --orphan -b receivers-db built
+          cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" built/
+          git -C built add receivers.db summary.json
+          git -C built commit -q -m "Receiver database (after #$ISSUE)"
+          git -C built push -q --force origin receivers-db
+
+      - name: Answer and close
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          ADDED: ${{ steps.add.outputs.added }}
+        run: |
+          if [ "$ADDED" = "true" ]; then
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "✓ Added to the shared receiver database. Thank you."
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
+          else
+            { echo "✗ Not added."; echo; cat "$RUNNER_TEMP/why.txt" 2>/dev/null; } > "$RUNNER_TEMP/answer.md"
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/answer.md"
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason "not planned"
+          fi
