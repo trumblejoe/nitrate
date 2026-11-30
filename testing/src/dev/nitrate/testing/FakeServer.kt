@@ -29,22 +29,28 @@ class FakeServer : MediaServer {
     private val movies = MediaItem("lib-movies", "Movies", ItemKind.LIBRARY, collection = CollectionKind.MOVIES)
     private val shows = MediaItem("lib-shows", "Shows", ItemKind.LIBRARY, collection = CollectionKind.TV_SHOWS)
 
+    /**
+     * Descriptions as long as a real library's (several sentences, as Jellyfin's metadata gives them),
+     * for checking pages lay out with Plot overviews on. Off: one short line each.
+     */
+    var longOverviews = false
+
     private fun movie(id: String, name: String, year: Int, pct: Double? = null) = MediaItem(
         id, name, ItemKind.MOVIE, productionYear = year, officialRating = "PG-13", runtimeMs = 6_960_000, communityRating = 7.8f,
-        genres = listOf("Drama", "Mystery"), overview = "A projectionist discovers a reel that shouldn't exist.",
+        genres = listOf("Drama", "Mystery"), overview = if (longOverviews) LONG_FILM else "A projectionist discovers a reel that shouldn't exist.",
         user = UserState(playedPercentage = pct, positionMs = if (pct != null) 2_100_000 else 0),
     )
 
-    val series = MediaItem(
+    val series get() = MediaItem(
         "series-1", "The Night Reel", ItemKind.SERIES, productionYear = 2021, endYear = 2024, officialRating = "TV-14",
-        communityRating = 8.4f, genres = listOf("Thriller"), overview = "Three seasons inside a cinema that never closes.", tags = listOf("haunted", "mystery"),
+        communityRating = 8.4f, genres = listOf("Thriller"), overview = if (longOverviews) LONG_SHOW else "Three seasons inside a cinema that never closes.", tags = listOf("haunted", "mystery"),
         people = listOf(Person("p1", "Maya Ortiz", "Iris Vale", type = "Actor"), Person("p2", "Sam Reel", "The Projectionist", type = "Actor"), Person("p3", "Ana Bell", "Director", type = "Director"), Person("p4", "Lena Frame", null, type = "Creator")),
         studios = listOf("Nitrate Pictures"), airing = dev.nitrate.core.model.Airing("Continuing", listOf("Sunday"), "21:00"),
     )
 
     private fun episode(season: Int, n: Int, played: Boolean) = MediaItem(
         "s${season}e$n", "Episode title $n", ItemKind.EPISODE, seriesId = series.id, seriesName = series.name, seasonId = "season-$season", seasonNumber = season,
-        indexNumber = n, runtimeMs = 2_700_000, overview = "Something flickers in booth $n.", user = UserState(played = played),
+        indexNumber = n, runtimeMs = 2_700_000, overview = if (longOverviews) LONG_EPISODE.replace("#", "$n") else "Something flickers in booth $n.", user = UserState(played = played),
         // A week apart from 3 Jan 2021, each with its own rating.
         premiereDateMs = 1_609_632_000_000L + ((season - 1) * 6 + n - 1) * 604_800_000L, communityRating = 7.4f + n * 0.2f,
     )
@@ -56,12 +62,12 @@ class FakeServer : MediaServer {
     )
 
     // Six episodes each, as episodes() gives them: season 1 watched, season 2 three in, season 3 not started.
-    private val seasonList = (1..3).map {
+    private val seasonList get() = (1..3).map {
         val left = when (it) { 1 -> 0; 2 -> 3; else -> 6 }
         MediaItem("season-$it", "Season $it", ItemKind.SEASON, seriesId = series.id, seasonNumber = it, indexNumber = it, childCount = 6,
-            user = UserState(played = left == 0, unplayedCount = left))
+            overview = if (longOverviews) LONG_SEASON else null, user = UserState(played = left == 0, unplayedCount = left))
     }
-    private val films = listOf(movie("m1", "Nitrate", 2023, 34.0), movie("m2", "Silver Screen", 2019), movie("m3", "Gate Weave", 2024), movie("m4", "Persistence", 2020))
+    private val films get() = listOf(movie("m1", "Nitrate", 2023, 34.0), movie("m2", "Silver Screen", 2019), movie("m3", "Gate Weave", 2024), movie("m4", "Persistence", 2020))
 
     override suspend fun restoreSession() = SessionState.VALID
     override suspend fun checkSession() = SessionState.VALID
@@ -900,4 +906,11 @@ class FakeServer : MediaServer {
     override suspend fun reportProgress(plan: PlaybackPlan, positionMs: Long, isPaused: Boolean) = Unit
     override fun reportStopped(plan: PlaybackPlan, positionMs: Long) = Unit
     override suspend fun channelTestClips() = emptyList<ChannelClip>()
+
+    companion object {
+        private const val LONG_FILM = "A night projectionist at a failing picture palace finds an unmarked reel in the booth. Each time it runs, the audience in it looks a little more like tonight's crowd, and by the third showing she recognises herself in the back row. With the cinema due to close at the end of the week, she has six screenings to work out who left it there and what happens when the film catches up with the present."
+        private const val LONG_SHOW = "The Paragon has shown films every night for ninety years without once closing its doors. When a new manager arrives to shut it down, the staff discover that the building keeps its own programme: rooms that weren't there yesterday, audiences that never leave, and a projection booth that runs whether anyone is in it or not. Over three seasons the ushers, the projectionist and a reluctant heir uncover what the cinema has been keeping, and why it can never go dark."
+        private const val LONG_SEASON = "The heir takes over the Paragon and tries to sell it, but every buyer who tours the building comes out changed. Iris begins mapping the rooms that appear after midnight, while the projectionist finds the first of the missing reels hidden behind the screen and learns who has been changing the programme."
+        private const val LONG_EPISODE = "Iris works a double shift and notices that screen # has been sold out every night for a month, though nobody remembers buying a ticket. The projectionist refuses to let her into the booth, and when the lights come up the audience has changed seats. Meanwhile the manager receives an offer for the building that is too good to be true."
+    }
 }

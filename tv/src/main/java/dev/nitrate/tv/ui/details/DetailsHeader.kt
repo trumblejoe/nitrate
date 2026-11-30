@@ -11,8 +11,6 @@ import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
-import dev.nitrate.core.pages.hidesDescription
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.android.viewmodel.DetailsViewModel
 import androidx.compose.foundation.layout.Arrangement
@@ -110,7 +108,7 @@ internal fun Header(
         Modifier.padding(start = PagePadding, end = PagePadding, top = 48.dp).fillMaxWidth(if (wideHeader) 0.95f else 0.6f),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.height(60.dp))
+        Spacer(Modifier.height(24.dp))
         if (item.kind == ItemKind.EPISODE) {
             WhereItBelongs(item, state, onOpen)
             // An episode not seen yet goes by "Episode 5" here too.
@@ -149,11 +147,11 @@ internal fun Header(
         item.tagline?.takeIf { prefs.tagline && season == null }?.let {
             Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
         }
-        // A season's own description when it has one, else the show's.
+        // A season's own description when it has one, else the show's. Spoiler hiding goes by what the
+        // page is about (the season on a season's page): until it's seen, the description waits.
         (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
-            // Spoiler hiding: unwatched movies and episodes keep their description until asked for.
-            var revealed by remember(item.id) { mutableStateOf(false) }
-            if (!dev.nitrate.tv.ui.partners.descriptionHidden(item) || revealed) Text(overview, style = MaterialTheme.typography.bodyLarge, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
+            if (!dev.nitrate.tv.ui.partners.descriptionHidden(season ?: item) || revealed) Description(overview, title = (season ?: item).name)
             else OutlinedButton(onClick = { revealed = true }) { Text("Plot hidden · Show") }
         }
         Spacer(Modifier.height(4.dp))
@@ -616,4 +614,46 @@ private fun IndividualChatChoices(
         }
     }
     LaunchedEffect(page) { kotlinx.coroutines.delay(50); runCatching { first.requestFocus() } }
+}
+
+/**
+ * A description on a details page: two lines, so the page's rows stay in view. Cut short, it can be
+ * focused, and OK opens the whole of it in a dialog.
+ */
+@Composable
+private fun Description(text: String, title: String) {
+    var cut by remember(text) { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
+    androidx.tv.material3.Surface(
+        onClick = { open = true },
+        enabled = cut,
+        shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+        colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            focusedContainerColor = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.14f),
+            focusedContentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+        ),
+        border = androidx.tv.material3.ClickableSurfaceDefaults.border(
+            focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(2.dp, androidx.compose.ui.graphics.Color.White)),
+        ),
+        scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Text(
+            text, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            onTextLayout = { cut = it.hasVisualOverflow },
+            modifier = Modifier.padding(vertical = 2.dp),
+        )
+    }
+    if (open) {
+        val close = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ open = false }, width = 640) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = { open = false }, modifier = Modifier.focusRequester(close)) { Text("Close") }
+        }
+        LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
+    }
 }

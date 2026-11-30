@@ -41,7 +41,6 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
-import dev.nitrate.core.pages.hidesDescription
 import dev.nitrate.tv.ui.components.Backdrop
 import dev.nitrate.tv.ui.components.ItemMetaLine
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs

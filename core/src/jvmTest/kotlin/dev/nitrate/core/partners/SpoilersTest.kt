@@ -61,4 +61,17 @@ class SpoilersTest {
         assertEquals("Heat", safeFilm.name)
         assertNull(safeFilm.overview)
     }
+
+    @Test fun aShowsOrASeasonsDescriptionWaitsUntilItsSeen() {
+        val show = MediaItem("bear", "The Bear", ItemKind.SERIES, overview = "What happens in it.")
+        val season = MediaItem("s2", "Season 2", ItemKind.SEASON, seriesId = "bear", overview = "What happens in season 2.")
+        // Hide spoilers on: not watched all through, held back; every episode watched, shown.
+        assertTrue(Spoilers.description(on, show, emptyList(), null, false))
+        assertTrue(Spoilers.description(on, season, emptyList(), null, false))
+        assertFalse(Spoilers.description(on, season.copy(user = UserState(played = true)), emptyList(), null, false))
+        assertNull(Spoilers.safe(show, on, emptyList(), null, noLock).overview)
+        // Off: shown, and a show is never blurred or renamed.
+        assertFalse(Spoilers.description(off, show, emptyList(), null, false))
+        assertEquals("The Bear", Spoilers.safe(show, on, emptyList(), null, noLock).name)
+    }
 }

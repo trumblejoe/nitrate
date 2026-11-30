@@ -48,8 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.pages.hidesDescription
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.WatchPartners
 import kotlinx.coroutines.launch

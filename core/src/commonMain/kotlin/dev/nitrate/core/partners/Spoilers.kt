@@ -14,8 +14,9 @@ import dev.nitrate.core.pages.DisplayPrefs
  *   hidden too (unless the user keeps that show to their own spoiler rules).
  * - Whatever a group's schedule locks now is hidden whatever the setting.
  *
- * Hidden means: an episode's picture blurred and its name "Episode 5"; an episode's or a film's
- * description held back. [safe] makes the copy every screen shows, so no screen has to remember.
+ * Hidden means: an episode's picture blurred and its name "Episode 5"; the description of an episode,
+ * a film, a season or a show held back (a show or season is seen once all of it is: Jellyfin marks it
+ * played then). [safe] makes the copy every screen shows, so no screen has to remember.
  */
 object Spoilers {
     /**
@@ -44,16 +45,20 @@ object Spoilers {
     fun picture(prefs: DisplayPrefs, item: MediaItem, progress: List<PartnerProgress>, info: PartnersInfo?, locked: Boolean): Boolean =
         item.spoiler || (item.kind == ItemKind.EPISODE && hidden(prefs, item, progress, info, locked))
 
-    /** Whether an episode's or a film's description gives something away. */
+    /** Whether the description of an episode, a film, a season or a show gives something away. */
     fun description(prefs: DisplayPrefs, item: MediaItem, progress: List<PartnerProgress>, info: PartnersInfo?, locked: Boolean): Boolean =
-        item.spoiler || ((item.kind == ItemKind.EPISODE || item.kind == ItemKind.MOVIE) && hidden(prefs, item, progress, info, locked))
+        item.spoiler || (item.kind in DESCRIBED && hidden(prefs, item, progress, info, locked))
+
+    /** What a description can give away for: a season's or a show's tells what happens in it too. */
+    private val DESCRIBED = setOf(ItemKind.EPISODE, ItemKind.MOVIE, ItemKind.SEASON, ItemKind.SERIES)
 
     /** The name a hidden episode goes by: "Episode 5" (just "Episode" without a number). */
     fun name(item: MediaItem): String = item.indexNumber?.let { "Episode $it" } ?: "Episode"
 
     /**
      * [item] as screens show it: a hidden episode named "Episode 5", without its description and marked
-     * to be blurred; a film whose description would give something away, without it; anything else as it is.
+     * to be blurred; a film, season or show whose description would give something away, without it;
+     * anything else as it is.
      */
     fun safe(item: MediaItem, prefs: DisplayPrefs, progress: List<PartnerProgress>, info: PartnersInfo?, locked: (MediaItem) -> Boolean): MediaItem {
         if (item.spoiler) return item

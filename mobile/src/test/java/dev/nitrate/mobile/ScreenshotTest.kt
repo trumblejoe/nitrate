@@ -1556,6 +1556,39 @@ class ScreenshotTest {
         c.refreshAccount()
     }) { DetailsScreen(it, "m2", null) }
 
+    // Hide spoilers and Plot overviews both on: nothing unseen gives its plot away, on any page.
+    private val spoilerOverviews: suspend (dev.nitrate.android.AppContainer) -> Unit = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true, overview = true))
+    }
+    @Test fun spoilerOverviewShow() {
+        shoot("phone-spoiler-overview-show", setup = spoilerOverviews) { DetailsScreen(it, "series-1", null) }
+        compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Plot hidden · Show").onFirst().assertExists()
+    }
+    @Test fun spoilerOverviewSeason() {
+        shoot("phone-spoiler-overview-season", setup = spoilerOverviews) { DetailsScreen(it, "series-1", "season-2") }
+        compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
+    }
+    @Test fun spoilerOverviewEpisode() = shoot("phone-spoiler-overview-episode", setup = spoilerOverviews) { DetailsScreen(it, "s1e3", null) }
+    @Test fun spoilerOverviewLibrary() = shoot("phone-spoiler-overview-library", setup = spoilerOverviews) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
+    // Plot overviews on, with descriptions as long as a real library's: every page still lays out.
+    private val longOverviews: suspend (dev.nitrate.android.AppContainer) -> Unit = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).longOverviews = true
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(overview = true))
+    }
+    @Test fun longOverviewShow() = shoot("phone-long-overview-show", setup = longOverviews) { DetailsScreen(it, "series-1", null) }
+    @Test fun longOverviewSeason() = shoot("phone-long-overview-season", setup = longOverviews) { DetailsScreen(it, "series-1", "season-2") }
+    @Test fun longOverviewEpisode() = shoot("phone-long-overview-episode", setup = longOverviews) { DetailsScreen(it, "s1e3", null) }
+    @Test fun longOverviewMovie() = shoot("phone-long-overview-movie", setup = longOverviews) { DetailsScreen(it, "m2", null) }
+    @Test fun longOverviewHome() = shoot("phone-long-overview-home", setup = longOverviews) { MainScreen(it) {} }
+    @Test fun longOverviewLibrary() = shoot("phone-long-overview-library", setup = { c ->
+        longOverviews(c)
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.LIST))
+    }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun longOverviewTablet() = shoot("tablet-long-overview-show", setup = longOverviews) { DetailsScreen(it, "series-1", null) }
+
     @Test fun manageDetails() = shoot("phone-manage-details") { ManageItemScreen(it, "m1") }
 
     @Test fun serverAdmin() = shoot("phone-server-admin") { ServerAdminScreen(it) }

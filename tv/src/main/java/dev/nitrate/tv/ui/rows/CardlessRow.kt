@@ -2,7 +2,6 @@ package dev.nitrate.tv.ui.rows
 
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
-import dev.nitrate.core.pages.hidesDescription
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

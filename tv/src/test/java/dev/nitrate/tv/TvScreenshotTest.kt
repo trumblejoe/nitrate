@@ -3073,6 +3073,48 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideSpoilers = true))
     }) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
 
+    // Hide spoilers and Plot overviews both on: nothing unseen gives its plot away, on any page.
+    private val spoilerOverviews: suspend (dev.nitrate.android.AppContainer) -> Unit = { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(hideSpoilers = true, overview = true))
+    }
+    @Test fun spoilerOverviewShow() {
+        shoot("tv-spoiler-overview-show", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("Plot hidden · Show").onFirst().assertExists()
+    }
+    @Test fun spoilerOverviewSeason() {
+        shoot("tv-spoiler-overview-season", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodesWithText("Three seasons inside", substring = true).assertCountEquals(0)
+    }
+    @Test fun spoilerOverviewEpisode() = shoot("tv-spoiler-overview-episode", setup = spoilerOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e3", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
+    @Test fun spoilerOverviewLibrary() = shoot("tv-spoiler-overview-library", setup = spoilerOverviews) { c ->
+        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = {}, onOpen = {}, onPlay = {})
+    }
+
+    // Plot overviews on, with descriptions as long as a real library's: every page still lays out.
+    private val longOverviews: suspend (dev.nitrate.android.AppContainer) -> Unit = { c ->
+        (c.server as FakeServer).longOverviews = true
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(overview = true))
+    }
+    /** Two lines, the rows in view; cut short, OK on it opens the whole description. */
+    @Test fun longOverviewShow() {
+        shoot("tv-long-overview-show", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("The Paragon has shown films", substring = true) and androidx.compose.ui.test.hasClickAction()).onFirst()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText("Close").assertExists()
+        compose.onAllNodes(androidx.compose.ui.test.isDialog()).onFirst().captureRoboImage("build/outputs/roborazzi/tv-long-overview-dialog.png")
+    }
+    @Test fun longOverviewSeason() = shoot("tv-long-overview-season", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", "season-2", onPlay = { _, _ -> }, onOpen = {}) }
+    @Test fun longOverviewEpisode() = shoot("tv-long-overview-episode", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "s1e3", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
+    @Test fun longOverviewMovie() = shoot("tv-long-overview-movie", setup = longOverviews) { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "m2", null, onPlay = { _, _ -> }, onOpen = {}, onManage = {}) }
+    @Test fun longOverviewHome() = shoot("tv-long-overview-home", { c -> longOverviews(c); customize(c); c.displaySettings.savePrefs("user-1", rowsHome.copy(overview = true)) }) { c ->
+        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = listOf(dev.nitrate.core.pages.CustomPage("pg1", "Friday night")))
+    }
+    @Test fun longOverviewLibrary() = shoot("tv-long-overview-library", setup = longOverviews) { c ->
+        dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, moviesLibrary, header = {}, onOpen = {}, onPlay = {})
+    }
+
     @Test fun movieTracks() = shoot("tv-movie-tracks") { c ->
         dev.nitrate.tv.ui.details.DetailsScreen(
             c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {},

@@ -11,8 +11,6 @@ import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
-import dev.nitrate.core.pages.hidesDescription
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.android.viewmodel.DetailsState
 import dev.nitrate.android.viewmodel.DetailsViewModel
 import androidx.compose.foundation.layout.Arrangement

@@ -1,7 +1,6 @@
 package dev.nitrate.tv.ui.components
 
 import androidx.compose.ui.draw.blur
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.core.pages.CardTitles
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box

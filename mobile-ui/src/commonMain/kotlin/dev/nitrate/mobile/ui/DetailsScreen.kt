@@ -3,8 +3,6 @@ package dev.nitrate.mobile.ui
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import dev.nitrate.core.pages.facts
-import dev.nitrate.core.pages.hidesDescription
-import dev.nitrate.core.pages.isSpoiler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -188,6 +186,20 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     }
                 }
             }
+        val wide = wideDetails()
+        // A season's own description when it has one, else the show's. Spoiler hiding goes by what
+        // the page is about (the season on a season's page): until it's seen, the description waits.
+        val about: @Composable () -> Unit = {
+            (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
+                var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
+                if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview)
+                else Text(
+                    "Plot hidden · Show",
+                    style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
+                    modifier = Modifier.pressable({ revealed = true }).padding(vertical = 6.dp),
+                )
+            }
+        }
         val facts: @Composable () -> Unit = {
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // A season: its own facts line in place of the show's facts.
@@ -251,17 +263,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // A change the server refused, and why (the marks stay as the server has them).
                     state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                     item.tagline?.takeIf { prefs.tagline }?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = Color.White) }
-                    // A season's own description when it has one, else the show's.
-                    (season?.overview ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
-                        // Spoiler hiding: unwatched movies and episodes keep their description until asked for.
-                        var revealed by remember(item.id) { mutableStateOf(false) }
-                        if (!descriptionHidden(item) || revealed) ExpandableText(overview)
-                        else Text(
-                            "Plot hidden · Show",
-                            style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
-                            modifier = Modifier.pressable({ revealed = true }).padding(vertical = 6.dp),
-                        )
-                    }
+                    // Narrow, the description follows the actions; wide, it heads the column beside them.
+                    if (!wide) about()
                 }
             }
         // An episode's people are its credits (none while it's a spoiler); a show's, with spoilers
@@ -492,7 +495,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 }
             }
         }
-        if (!wideDetails()) {
+        if (!wide) {
             LazyColumn(state = list, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset(40.dp))) {
                 item(key = "hero") { hero(false) }
                 item(key = "facts") { facts() }
@@ -508,7 +511,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     state = list,
                     modifier = Modifier.weight(0.58f).fillMaxHeight(),
                     contentPadding = PaddingValues(top = 24.dp, bottom = bottomInset(40.dp)),
-                ) { rows() }
+                ) {
+                    item(key = "about") { Box(Modifier.padding(horizontal = ScreenPadding).padding(bottom = 8.dp)) { about() } }
+                    rows()
+                }
             }
         }
         IconButton(

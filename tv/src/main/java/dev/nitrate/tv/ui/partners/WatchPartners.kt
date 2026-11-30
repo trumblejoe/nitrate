@@ -41,8 +41,6 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.model.MediaItem
-import dev.nitrate.core.pages.hidesDescription
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.WatchPartners
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs

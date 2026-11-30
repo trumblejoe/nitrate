@@ -12,7 +12,6 @@ import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.ArtworkFirst
 import dev.nitrate.core.pages.facts
-import dev.nitrate.core.pages.isSpoiler
 import dev.nitrate.core.pages.PageKeys
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
