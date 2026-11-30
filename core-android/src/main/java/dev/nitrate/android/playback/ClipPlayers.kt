@@ -38,10 +38,35 @@ object ClipPlayers {
             .build()
     }
 
-    /** What goes out for an audio track's encoding ([dev.nitrate.core.playback.AvSync.outputKey]): "pcm" or the codec sent untouched. */
+    /**
+     * How an audio track's sound goes out ([dev.nitrate.core.playback.AvSync.outputLabel] keys): decoded
+     * by its channels, or each encoding sent untouched (DTS-HD and Atmos in E-AC-3 apart from their cores).
+     */
     @OptIn(UnstableApi::class)
-    fun outputOf(encoding: Int, format: androidx.media3.common.Format?): String =
-        dev.nitrate.core.playback.AvSync.outputKey(
-            if (androidx.media3.common.util.Util.isEncodingLinearPcm(encoding)) null else format?.let { NightModeDecoding.codecOf(it) },
-        )
+    fun outputOf(encoding: Int, channels: Int): String = when (encoding) {
+        androidx.media3.common.C.ENCODING_AC3 -> "ac3"
+        androidx.media3.common.C.ENCODING_E_AC3 -> "eac3"
+        androidx.media3.common.C.ENCODING_E_AC3_JOC -> "eac3joc"
+        androidx.media3.common.C.ENCODING_DOLBY_TRUEHD -> "truehd"
+        androidx.media3.common.C.ENCODING_DTS -> "dts"
+        androidx.media3.common.C.ENCODING_DTS_HD -> "dtshd"
+        androidx.media3.common.C.ENCODING_DTS_UHD_P2 -> "dtsuhd"
+        else -> dev.nitrate.core.playback.AvSync.pcm(channels)
+    }
+
+    /** The display's refresh rate as a key ([dev.nitrate.core.playback.AvSync.rateKey]), or null where it can't be read. */
+    fun displayRate(context: Context): String? = runCatching {
+        val display = context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+        display?.refreshRate?.takeIf { it > 0 }?.let { dev.nitrate.core.playback.AvSync.rateKey(it) }
+    }.getOrNull()
+
+    /** A video format's range as a key: "dovi" for Dolby Vision, "hdr10" for PQ or HLG, null for SDR (or not known yet). */
+    @OptIn(UnstableApi::class)
+    fun rangeOf(format: androidx.media3.common.Format?): String? = when {
+        format == null -> null
+        format.sampleMimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "dovi"
+        format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 ||
+            format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_HLG -> "hdr10"
+        else -> null
+    }
 }

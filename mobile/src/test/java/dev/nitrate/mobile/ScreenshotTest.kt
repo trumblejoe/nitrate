@@ -1549,16 +1549,29 @@ class ScreenshotTest {
         compose.onNodeWithText("Start (about 2 min)").assertExists()
     }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
 
-    /** Audio sync check results: decoded here in sync, DTS untouched 80 ms late, and Save on the TV. */
+    /**
+     * Audio sync check results: sound by way out (stereo in sync, 5.1 and DTS corrected), picture
+     * (60 Hz and Dolby Vision against 24 Hz), a clip that wasn't heard, the lossless format no clip
+     * can time that the library holds, and Save on the TV.
+     */
     @Test fun avSyncResults() = shoot("phone-av-sync-results", act = {
-        compose.onNodeWithText("Sound 80 ms late → −80 ms").assertExists()
-        compose.onNodeWithText("Save on Living room TV").assertExists()
+        compose.onNodeWithText("Decoded here · 5.1").assertExists()
+        compose.onNodeWithText("−80 ms (sound earlier)").assertExists()
+        compose.onNodeWithText("Dolby Vision").assertExists()
+        // The TV sends both untouched, but the library holds only DTS-HD MA (no Atmos in E-AC-3), so only it is named.
+        compose.onNodeWithText("Not timed: DTS-HD MA / DTS:X. No test clip can be made for these, so they get no correction.").assertExists()
+        compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
     }) { a ->
+        fun r(format: String, output: String, late: Int, rate: String = "24") =
+            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = rate)
         dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(
-            dev.nitrate.core.playback.AvSync.Result("pcm", "pcm", dev.nitrate.core.playback.AvMeasure(6, 15, 4)),
-            dev.nitrate.core.playback.AvSync.Result("dts", "dts", dev.nitrate.core.playback.AvMeasure(80, 14, 6)),
-            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up"),
-        ))
+            r("pcm", "pcm2", 6),
+            r("pcm6", "pcm6", 40),
+            r("dts", "dts", 80),
+            r("picture:60", "pcm2", 26, rate = "60"),
+            r("picture:dovi", "pcm2", 61),
+            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
+        ), shownUntimed = listOf("dtshd", "eac3joc"))
     }
 
     /** A meter that records nothing (the screen's layout only). */

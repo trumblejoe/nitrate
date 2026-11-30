@@ -27,15 +27,25 @@ import kotlinx.coroutines.launch
 
 /**
  * The phone's audio sync check on the TV: a sync clip (flashes and beeps) full screen, played the way
- * real playback sends sound here, while the phone times it. Tells the phone when it's playing and how
- * the sound goes out (decoded here, or which format untouched), and when it ended; then closes
- * itself. Back stops it.
+ * real playback sends sound here (and, with Match frame rate on Always, at the clip's [fps] as a film
+ * would switch), while the phone times it. Tells the phone when it's playing, how the sound goes out
+ * (decoded here by channels, or which format untouched), the display's rate, and which ways out no
+ * clip can time; and when it ended; then closes itself, handing the rate back. Back stops it.
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun SyncClipScreen(container: AppContainer, clipId: String, run: String, phone: String?, onDone: () -> Unit) {
-    // This device's sound choices first (read off the main thread), then the clip.
-    val settings by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackSettings?>(null) { value = container.playbackSettings.current() }
+fun SyncClipScreen(container: AppContainer, clipId: String, run: String, phone: String?, fps: Float, onDone: () -> Unit) {
+    val activity = LocalContext.current.let { dev.nitrate.tv.ui.player.findActivityOf(it) }
+    // This device's sound choices first (read off the main thread), then the TV at the clip's rate as
+    // for a film, then the clip.
+    val settings by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackSettings?>(null) {
+        val s = container.playbackSettings.current()
+        if (s.frameRateMatch == dev.nitrate.core.playback.FrameRateMatch.ALWAYS && activity != null) {
+            runCatching { dev.nitrate.tv.ui.player.switchForClip(activity, fps) }
+        }
+        value = s
+    }
+    DisposableEffect(activity) { onDispose { activity?.let { dev.nitrate.tv.ui.player.releaseClipRate(it) } } }
     val s = settings
     if (s == null) {
         Box(Modifier.fillMaxSize().background(Color.Black))
@@ -54,19 +64,24 @@ private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.p
     DisposableEffect(player) {
         view.keepScreenOn = true
         var told = false
-        fun tell(kind: RemoteSync.Kind, output: String? = null, error: String? = null) = scope.launch {
-            container.remote.answerSync(phone, RemoteSync(kind, run, clipId = clipId, output = output, error = error))
-        }
+        fun tell(message: RemoteSync) = scope.launch { container.remote.answerSync(phone, message) }
         player.addAnalyticsListener(object : AnalyticsListener {
             override fun onAudioTrackInitialized(e: AnalyticsListener.EventTime, config: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig) {
-                if (!told) { told = true; tell(RemoteSync.Kind.PLAYING, output = ClipPlayers.outputOf(config.encoding, player.audioFormat)) }
+                if (told) return
+                told = true
+                tell(RemoteSync(
+                    RemoteSync.Kind.PLAYING, run, clipId = clipId,
+                    output = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig)),
+                    rate = ClipPlayers.displayRate(context),
+                    untimed = dev.nitrate.core.playback.AvSync.untimedOf(container.capabilities.passthroughExtras),
+                ))
             }
         })
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) { tell(RemoteSync.Kind.ENDED); onDone() }
+                if (state == Player.STATE_ENDED) { tell(RemoteSync(RemoteSync.Kind.ENDED, run, clipId = clipId)); onDone() }
             }
-            override fun onPlayerError(e: PlaybackException) { tell(RemoteSync.Kind.ENDED, error = e.errorCodeName); onDone() }
+            override fun onPlayerError(e: PlaybackException) { tell(RemoteSync(RemoteSync.Kind.ENDED, run, clipId = clipId, error = e.errorCodeName)); onDone() }
         })
         container.server.checkClipUrl(clipId)?.let { player.setMediaItem(MediaItem.fromUri(it)) }
         player.prepare()

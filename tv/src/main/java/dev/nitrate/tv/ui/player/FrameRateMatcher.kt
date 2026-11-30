@@ -309,3 +309,40 @@ internal suspend fun refreshCheck(activity: Activity): dev.nitrate.core.playback
         blackMs = took?.plus(SETTLE_MS), surroundBefore = before, surroundBackMs = back,
     )
 }
+
+/**
+ * The phone's audio sync check: the TV switches for a clip's [fps] as it would for a film (when
+ * matching is Always), waits for the picture and for surround passthrough to come back, and keeps the
+ * rate until [releaseClipRate]. Answers the display's rate after.
+ */
+internal suspend fun switchForClip(activity: Activity, fps: Float): Float? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+    if (Build.VERSION.SDK_INT < 23) return@withContext null
+    val display = activity.windowManager.defaultDisplay ?: return@withContext null
+    fun mode(m: android.view.Display.Mode) = DisplayMode(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
+    val current = mode(display.mode)
+    ModeHold.claim()
+    val target = DisplayModes.best(display.supportedModes.map(::mode), current, fps) ?: return@withContext current.refreshRate
+    val before = passthroughEncodings(activity)
+    val changed = CompletableDeferred<Unit>()
+    val manager = activity.getSystemService(DisplayManager::class.java)
+    val listener = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(displayId: Int) { if (displayId == display.displayId && display.mode.modeId == target.id) changed.complete(Unit) }
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+    }
+    manager?.registerDisplayListener(listener, Handler(Looper.getMainLooper()))
+    activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = target.id }
+    val switched = withTimeoutOrNull(4_000) { changed.await() } != null || display.mode.modeId == target.id
+    manager?.unregisterDisplayListener(listener)
+    if (switched) {
+        kotlinx.coroutines.delay(SETTLE_MS)
+        awaitPassthrough(activity, before)
+    }
+    display.mode.refreshRate
+}
+
+/** The audio sync check is done with the clip: the rate goes back as it does after a film. */
+internal fun releaseClipRate(activity: Activity) = ModeHold.release(activity)
+
+/** The activity behind a Compose context (for the audio sync check's clip). */
+internal fun findActivityOf(context: Context): Activity? = context.findActivity()

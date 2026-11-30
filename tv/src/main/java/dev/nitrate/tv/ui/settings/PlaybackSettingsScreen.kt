@@ -158,9 +158,9 @@ private fun LazyListScope.mainPage(
         ChoiceRow("DTS", o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
     }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
-    if (settings.outputDelays.isNotEmpty()) item {
-        ChoiceRow("Measured by your phone", "Clear", dev.nitrate.core.playback.AvSync.summary(settings.outputDelays)) {
-            update { it.copy(outputDelays = emptyMap()) }
+    if (settings.outputDelays.isNotEmpty() || settings.pictureDelays.isNotEmpty()) item {
+        ChoiceRow("Measured by your phone", "Clear", dev.nitrate.core.playback.AvSync.summary(settings.outputDelays, settings.pictureDelays)) {
+            update { it.copy(outputDelays = emptyMap(), pictureDelays = emptyMap()) }
         }
     }
     // Other formats chosen to be decoded here because they kept drifting: each can go back to the receiver.

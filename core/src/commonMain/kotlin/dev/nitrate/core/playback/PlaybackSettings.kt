@@ -153,6 +153,11 @@ data class PlaybackSettings(
      * [audioDelayMs] for plays whose sound goes out that way.
      */
     val outputDelays: Map<String, Int> = emptyMap(),
+    /**
+     * The picture's part of the measured audio sync ([AvSync]): by display rate ("60", "50") and
+     * range ("hdr10", "dovi"), against the check's reference picture (SDR at its rate), in ms.
+     */
+    val pictureDelays: Map<String, Int> = emptyMap(),
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

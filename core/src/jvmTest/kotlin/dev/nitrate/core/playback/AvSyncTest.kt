@@ -78,33 +78,68 @@ class AvSyncTest {
         assertNull(AvSync.measure(light, tone))
     }
 
-    @Test fun savedByOutputAndAddedToTheUsersOwn() {
+    @Test fun savedByWayOutAndPictureAndAddedToTheUsersOwn() {
         var s = PlaybackSettings(audioDelayMs = 25)
-        s = AvSync.saved(s, mapOf("dts" to -60, "pcm" to 0))
+        s = AvSync.saved(s, mapOf("dts" to -60, "pcm2" to 0), mapOf("60" to 20, "dovi" to -40))
         assertEquals(mapOf("dts" to -60), s.outputDelays)
+        assertEquals(mapOf("60" to 20, "dovi" to -40), s.pictureDelays)
         assertEquals(-35, AvSync.delayFor(s, "dts"))
-        assertEquals(25, AvSync.delayFor(s, "pcm"))
-        assertEquals(25, AvSync.delayFor(s, null))
-        assertEquals("DTS untouched −60 ms", AvSync.summary(s.outputDelays))
-        assertEquals("Decoded here", AvSync.outputLabel(AvSync.outputKey(null)))
+        assertEquals(-15, AvSync.delayFor(s, "dts", rate = "60"))
+        assertEquals(-75, AvSync.delayFor(s, "dts", rate = "24", range = "dovi"))
+        // A way out never timed (DTS-HD MA) adds nothing.
+        assertEquals(25, AvSync.delayFor(s, "dtshd"))
+        assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", AvSync.summary(s.outputDelays, s.pictureDelays))
+        assertEquals("Decoded here · 5.1", AvSync.outputLabel(AvSync.pcm(6)))
+        assertEquals("24", AvSync.rateKey(23.976f))
+        assertEquals("50", AvSync.rateKey(50f))
+        assertEquals("60", AvSync.rateKey(59.94f))
+    }
+
+    /**
+     * The split: stereo PCM at 24 Hz is the reference; 5.1 PCM and DTS are sound ways; 60 Hz is the
+     * picture at that rate less the stereo way; Dolby Vision less the stereo way (at 24 Hz).
+     */
+    @Test fun correctionsSplitSoundFromPicture() {
+        fun r(format: String, output: String, late: Int, rate: String = "24") = AvSync.Result(format, output, AvMeasure(late, 15, 4), rate = rate)
+        val c = AvSync.corrections(listOf(
+            r("pcm", "pcm2", 40),
+            r("pcm6", "pcm6", 60),
+            r("dts", "dts", 120),
+            r("picture:60", "pcm2", 20, rate = "60"),
+            r("picture:dovi", "pcm2", 90),
+            AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
+        ))
+        assertEquals(mapOf("pcm2" to -40, "pcm6" to -60, "dts" to -120), c.sound)
+        assertEquals(mapOf("60" to 20, "dovi" to -50), c.picture)
+    }
+
+    @Test fun untimedFormatsAreThoseTheTvSendsAndTheLibraryHolds() {
+        val tv = AvSync.untimedOf(setOf(DeviceCapabilities.DTS_HD, DeviceCapabilities.ATMOS_EAC3))
+        assertEquals(listOf("dtshd", "eac3joc"), tv)
+        val library = listOf(SoundFile("dts", "a", "DTS-HD MA", 6), SoundFile("eac3", "b", "Dolby Digital Plus", 6))
+        assertEquals(listOf("dtshd"), AvSync.untimedInLibrary(tv, library))
+        assertEquals(tv, AvSync.untimedInLibrary(tv, null))
     }
 
     /** Decoded first; a second format the TV decodes too is stopped and skipped; each output timed once. */
-    @Test fun runTimesEachOutputOnce() = kotlinx.coroutines.test.runTest {
+    @Test fun runTimesEachWayAndPictureOnce() = kotlinx.coroutines.test.runTest {
+        // A format the TV decodes to a way already timed is skipped; a rate clip the TV didn't switch
+        // for (still 24 Hz) too; HDR always times.
         val played = mutableListOf<String>()
         var stops = 0
-        val outputs = mapOf("pcm" to "pcm", "dts" to "dts", "truehd" to "pcm")
+        val outputs = mapOf("pcm" to "pcm2", "dts" to "dts", "truehd" to "pcm2", "picture:60" to "pcm2", "picture:hdr10" to "pcm2")
         val results = AvSync.run(
-            formats = listOf("truehd", "dts", "pcm"),
+            formats = listOf("picture:hdr10", "truehd", "dts", "picture:60", "pcm"),
             play = { played += it },
-            playing = { f, _ -> outputs[f] },
+            playing = { f, _ -> AvSync.Playing(outputs.getValue(f), "24") },
             stop = { stops++ },
             record = { kotlinx.coroutines.delay(AvSync.SETTLE_MS + 1); recording(if (played.last() == "dts") 80 else 0, seed = played.size) },
         )
-        assertEquals(listOf("pcm", "dts", "truehd"), played)
-        assertEquals(1, stops)
-        assertEquals(listOf("pcm", "dts"), results.map { it.output })
-        assertEquals(0, results[0].correction)
+        assertEquals(listOf("pcm", "dts", "truehd", "picture:60", "picture:hdr10"), played)
+        assertEquals(2, stops)
+        assertEquals(listOf("pcm", "dts", "picture:hdr10"), results.map { it.format })
+        assertEquals("hdr10", results[2].range)
+        assertTrue(kotlin.math.abs(results[0].correction!!) < 15)
         assertTrue(results[1].correction!! in -90..-70)
     }
 

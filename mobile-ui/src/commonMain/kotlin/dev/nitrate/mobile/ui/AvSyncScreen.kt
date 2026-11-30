@@ -58,8 +58,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 fun AvSyncScreen(
     actions: AppActions,
     meter: SyncMeter,
-    /** Results to show at once (screenshot tests). */
+    /** Results to show at once (screenshot tests), and the ways out that TV sends untouched that no clip times. */
     shown: List<AvSync.Result>? = null,
+    shownUntimed: List<String> = emptyList(),
 ) {
     val container = actions.container
     val server = actions.server
@@ -71,6 +72,11 @@ fun AvSyncScreen(
     val clips by produceState<Map<String, String>?>(null) {
         value = runCatching { server.checkClips().filter { it.kind.equals("Sync", ignoreCase = true) }.associate { it.format to it.id } }.getOrDefault(emptyMap())
     }
+    // Which lossless and Atmos formats the library holds (by the Companion's sound files; null: not known).
+    val library by produceState<List<dev.nitrate.core.playback.SoundFile>?>(null) {
+        value = runCatching { server.soundFiles(listOf("dts", "eac3")) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+    var untimedTv by remember { mutableStateOf(shownUntimed) }
     var tv by remember { mutableStateOf<ServerSession?>(null) }
     val chosen = tv ?: tvs?.firstOrNull()
     var step by remember { mutableStateOf<AvSync.Step?>(null) }
@@ -92,13 +98,16 @@ fun AvSyncScreen(
             try {
                 results = AvSync.run(
                     formats = byFormat.keys.toList(),
-                    play = { f -> container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.PLAY, run, clipId = byFormat.getValue(f))) },
+                    play = { f -> container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.PLAY, run, clipId = byFormat.getValue(f), fps = AvSync.fpsOf(f))) },
                     playing = { f, timeout ->
                         withTimeoutOrNull(timeout) {
-                            var out: String? = null
+                            var out: AvSync.Playing? = null
                             while (out == null) {
                                 val m = news.receive()
-                                if (m.kind == RemoteSync.Kind.PLAYING && m.clipId == byFormat[f]) out = m.output ?: "pcm"
+                                if (m.kind == RemoteSync.Kind.PLAYING && m.clipId == byFormat[f]) {
+                                    untimedTv = m.untimed
+                                    out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate)
+                                }
                             }
                             out
                         }
@@ -119,13 +128,13 @@ fun AvSyncScreen(
     }
 
     fun save(target: ServerSession, measured: List<AvSync.Result>) {
-        val corrections = measured.mapNotNull { r -> r.output?.let { o -> r.correction?.let { o to it } } }.toMap()
+        val corrections = AvSync.corrections(measured)
         saved = "Saving…"
         scope.launch {
             val run = "save-" + dev.nitrate.android.nowMs()
             // Listening before asking, so the TV's answer isn't missed.
             val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
-            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, delays = corrections)) }
+            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, delays = corrections.sound, pictures = corrections.picture)) }
             saved = if (answer.await() != null) "Saved on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
         }
     }
@@ -150,7 +159,7 @@ fun AvSyncScreen(
                 val s = step
                 if (running) {
                     Text(
-                        if (s == null) "Starting…" else (s.output?.let { AvSync.outputLabel(it) } ?: dev.nitrate.core.playback.codecLabel(s.format)) + " · ${s.index + 1} of ${s.count}",
+                        if (s == null) "Starting…" else formatLabel(s.format) + " · ${s.index + 1} of ${s.count}",
                         style = MaterialTheme.typography.titleLarge,
                     )
                     Level("Light", levels.first / 255f)
@@ -162,9 +171,25 @@ fun AvSyncScreen(
                     }
                 }
                 results?.takeIf { it.isNotEmpty() }?.let { done ->
-                    Text("Results", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                    done.forEach { r -> ResultRow(r) }
-                    if (done.any { it.correction != null } && chosen != null) {
+                    val c = AvSync.corrections(done)
+                    if (c.sound.isNotEmpty()) {
+                        Text("Sound", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k), v) }
+                    }
+                    if (c.picture.isNotEmpty()) {
+                        Text("Picture", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k), v) }
+                    }
+                    done.filter { it.measure == null }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+                    // Ways out no clip can be made for: none is corrected, said once at the end.
+                    val untimed = AvSync.untimedInLibrary(untimedTv, library)
+                    if (untimed.isNotEmpty()) Text(
+                        "Not timed: " + untimed.joinToString(", ") { AvSync.outputLabel(it).removeSuffix(" untouched") } + ". No test clip can be made for these, so they get no correction.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    if (c.sound.isNotEmpty() && chosen != null) {
                         val note = saved
                         if (note == null) Button(onClick = { save(chosen, done) }) { Text("Save on ${RemoteDevices.name(chosen)}") }
                         else Text(note, style = MaterialTheme.typography.titleMedium)
@@ -175,18 +200,23 @@ fun AvSyncScreen(
     }
 }
 
-/** One way out: what it measured and the correction, or why there's none. */
+/** A clip's format in words: its picture, or its way out. */
+private fun formatLabel(format: String): String = when {
+    AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
+    format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))
+    else -> AvSync.outputLabel(format)
+}
+
+/** One result: what it is, and its correction ("In sync", "−80 ms") or why there's none. */
 @Composable
-private fun ResultRow(r: AvSync.Result) {
-    val what = r.output?.let { AvSync.outputLabel(it) } ?: dev.nitrate.core.playback.codecLabel(r.format)
-    val m = r.measure
+private fun Line(what: String, correction: Int?, why: String? = null) {
     Column {
         Text(what, style = MaterialTheme.typography.titleSmall)
         Text(
             when {
-                m == null -> r.why ?: "No answer"
-                r.correction == 0 -> "In sync"
-                else -> "Sound ${kotlin.math.abs(m.soundLateMs)} ms ${if (m.soundLateMs > 0) "late" else "early"} → ${AvSync.signed(r.correction ?: 0)}"
+                correction == null -> why ?: "No answer"
+                correction == 0 -> "In sync"
+                else -> "${AvSync.signed(correction)} (sound ${if (correction < 0) "earlier" else "later"})"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,61 +1,131 @@
 #!/usr/bin/env bash
 # Generates the audio sync clips shipped inside the Nitrate Companion plugin
-# (companion/Nitrate.Companion/TestClips/sync_*.mkv, served at /Nitrate/TestClips), one per sound
-# format. A phone's camera and microphone time them while a Nitrate TV plays one (the phone's audio
-# sync check): black, and every 2.002 s (48 frames at 23.976) from 3.003 s a white frame pair with a
-# 1 kHz beep in every channel starting on the same instant. Sound and picture are exactly together
-# in the file, so whatever gap the phone measures is the TV's and receiver's own.
+# (companion/Nitrate.Companion/TestClips/sync_*.mkv, served at /Nitrate/TestClips). A phone's camera
+# and microphone time them while a Nitrate TV plays one (the phone's audio sync check, core AvSync):
+# black, and every ~2 s from ~3 s a white flash with a 1 kHz beep in every channel starting on the
+# same instant. Sound and picture are exactly together in the file, so whatever gap the phone
+# measures is the TV's and receiver's own.
 #
-# Requires ffmpeg (libx264; its experimental DTS and TrueHD encoders).
+# Sound clips (each way the sound can leave the TV), all SDR at 23.976: stereo, 5.1 and 7.1 PCM
+# (FLAC), Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS. Picture clips (stereo PCM, so the
+# sound is the stereo clip's): SDR at 59.94 and 50, HDR10 and Dolby Vision 8.1 at 23.976.
+#
+# Requires ffmpeg (libx264, libx265; its experimental DTS and TrueHD encoders), dovi_tool
+# (https://github.com/quietvoid/dovi_tool) and mkvmerge (it writes the Dolby Vision configuration).
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
+DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool)}"
+FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$OUT"
 FF=(ffmpeg -hide_banner -loglevel error -y)
 D=33        # seconds: 15 flashes
-FPS=24000/1001
-FIRST=72    # first flash frame (3.003 s)
-EVERY=48    # frames between flashes (2.002 s)
-START=3.003
-PERIOD=2.002
-BEEP=0.06   # seconds of beep (a little longer than the two white frames)
-FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
+BEEP=0.06   # seconds of beep (a little longer than the flash)
+HDR10_PARAMS="log-level=error:hdr10=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400"
 
-video="color=c=black:size=1920x1080:rate=$FPS:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$FIRST)*lt(mod(n-$FIRST\\,$EVERY)\\,2)',drawtext=fontfile=$FONT:text='Nitrate audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
-# The beep, starting [early] seconds before the flash: some encoders delay the sound they make
-# (AC-3 and E-AC-3 by 5 ms, DTS by 10.5 ms, measured below), so theirs starts that much sooner.
-tone() { local s; s=$(echo "$START - $1" | bc -l); echo "0.7*sin(2*PI*1000*t)*gte(t\\,$s)*lt(mod(t-$s\\,$PERIOD)\\,$BEEP)"; }
-
-clip() { # file layout early codec-args...
-  local file=$1 layout=$2 early=$3; shift 3
-  local tone; tone=$(tone "$early")
-  local n; n=$( [[ $layout == stereo ]] && echo 2 || echo 6 )
-  local exprs=() i
-  for ((i = 0; i < n; i++)); do exprs+=("$tone"); done
-  local IFS='|'
-  local audio="aevalsrc=exprs=${exprs[*]}:s=48000:d=$D:c=$layout"
-  unset IFS
-  "${FF[@]}" -f lavfi -i "$video" -f lavfi -i "$audio" -map 0:v -map 1:a \
-    -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint=48 "$@" -shortest "$OUT/$file"
+# Timing per frame rate: rate, first flash frame, frames between flashes, frames lit, and the same in seconds.
+timing() {
+  case $1 in
+    24) echo "24000/1001 72 48 2 3.003 2.002" ;;
+    60) echo "60000/1001 180 120 5 3.003 2.002" ;;
+    50) echo "50 150 100 4 3.0 2.0" ;;
+  esac
 }
-clip sync_pcm.mkv stereo 0 -c:a flac
-clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
-clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
-clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
-clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a 1509k
 
-# Check: each beep (decoded, from the stream's own start) begins on its flash, within a millisecond.
-for f in sync_pcm sync_ac3 sync_eac3 sync_truehd sync_dts; do
-  ffmpeg -hide_banner -loglevel error -i "$OUT/$f.mkv" -map 0:a -ac 1 -af aresample=async=1:first_pts=0 -ar 48000 -f f32le - | python3 -I -c '
+# The picture: black with a white flash on the beat (and a quiet line saying what it is).
+picture() { # rate first every lit
+  echo "color=c=black:size=1920x1080:rate=$1:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$2)*lt(mod(n-$2\\,$3)\\,$4)',drawtext=fontfile=$FONT:text='Nitrate audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
+}
+
+# The sound: a beep in every channel on the beat, starting [early] seconds sooner, since some encoders
+# delay the sound they make (AC-3 and E-AC-3 by 5 ms, DTS by 10.5 ms; checked at the end).
+sound() { # layout start period early
+  local n s exprs=() i
+  case $1 in stereo) n=2 ;; 5.1) n=6 ;; 7.1) n=8 ;; esac
+  s=$(echo "$2 - $4" | bc -l)
+  for ((i = 0; i < n; i++)); do exprs+=("0.7*sin(2*PI*1000*t)*gte(t\\,$s)*lt(mod(t-$s\\,$3)\\,$BEEP)"); done
+  local IFS='|'
+  echo "aevalsrc=exprs=${exprs[*]}:s=48000:d=$D:c=$1"
+}
+
+# A sound clip: SDR at 23.976, the sound in the given layout and codec.
+sound_clip() { # file layout early codec-args...
+  local file=$1 layout=$2 early=$3; shift 3
+  read -r rate first every lit start period <<<"$(timing 24)"
+  "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit")" -f lavfi -i "$(sound "$layout" "$start" "$period" "$early")" -map 0:v -map 1:a \
+    -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" "$@" -shortest "$OUT/$file"
+}
+
+# A picture clip: stereo PCM sound, the picture at another rate or range.
+picture_clip() { # file fps kind(sdr|hdr10|dovi)
+  local file=$1 fps=$2 kind=$3
+  read -r rate first every lit start period <<<"$(timing "$fps")"
+  local v; v=$(picture "$rate" "$first" "$every" "$lit")
+  local a; a=$(sound stereo "$start" "$period" 0)
+  case $kind in
+    sdr)
+      "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \
+        -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" -c:a flac -shortest "$OUT/$file" ;;
+    hdr10)
+      "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \
+        -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc \
+        -x265-params "$HDR10_PARAMS:keyint=$every" -c:a flac -shortest "$OUT/$file" ;;
+    dovi)
+      # Dolby Vision 8.1: HDR10 underneath, an RPU on every frame, muxed by mkvmerge (which writes the configuration).
+      "${FF[@]}" -f lavfi -i "$v" -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -x265-params "$HDR10_PARAMS:keyint=$every" -f hevc "$WORK/base.hevc"
+      local frames; frames=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$WORK/base.hevc")
+      cat > "$WORK/rpu.json" <<JSON
+{ "cm_version": "V40", "profile": "8.1", "length": $frames,
+  "level6": { "max_display_mastering_luminance": 1000, "min_display_mastering_luminance": 1, "max_content_light_level": 1000, "max_frame_average_light_level": 400 } }
+JSON
+      "$DOVI_TOOL" generate -j "$WORK/rpu.json" -o "$WORK/rpu.bin" >/dev/null
+      "$DOVI_TOOL" inject-rpu -i "$WORK/base.hevc" --rpu-in "$WORK/rpu.bin" -o "$WORK/dv.hevc" >/dev/null
+      "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound.mka"
+      mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/dv.hevc" "$WORK/sound.mka" ;;
+  esac
+}
+
+sound_clip sync_pcm.mkv stereo 0 -c:a flac
+sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
+sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
+sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
+sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
+sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
+sound_clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a 1509k
+picture_clip sync_60.mkv 60 sdr
+picture_clip sync_50.mkv 50 sdr
+picture_clip sync_hdr10.mkv 24 hdr10
+picture_clip sync_dovi.mkv 24 dovi
+
+# Check: each beep (decoded, from the stream's own start) begins on its flash, within a millisecond;
+# and each flash is where it should be.
+check() { # file start period
+  ffmpeg -hide_banner -loglevel error -i "$OUT/$1" -map 0:a -ac 1 -af aresample=async=1:first_pts=0 -ar 48000 -f f32le - | python3 -I -c '
 import array, sys
+start, period = float(sys.argv[2]), float(sys.argv[3])
 a = array.array("f"); a.frombytes(sys.stdin.buffer.read())
 on, quiet = [], 0
 for i in range(0, len(a), 24):
     loud = max(abs(x) for x in a[i:i + 24]) > 0.2
     if loud and quiet > 40: on.append(i / 48000)
     quiet = 0 if loud else quiet + 1
-off = [(t - (3.003 + 2.002 * k)) * 1000 for k, t in enumerate(on)]
+off = [(t - (start + period * k)) * 1000 for k, t in enumerate(on)]
 print(sys.argv[1], len(on), "beeps, off by", "%+.1f" % max(off, key=abs), "ms")
-assert len(on) == 15 and max(abs(o) for o in off) <= 1, off
-' "$f"
-done
+assert len(on) >= 15 and max(abs(o) for o in off) <= 1, off
+' "$1" "$2" "$3"
+  # The first bright frame (mean luma well above black) is the first flash.
+  ffprobe -v error -f lavfi -i "movie=$OUT/$1,scale=192:108,signalstats" -show_entries frame=pts_time:frame_tags=lavfi.signalstats.YAVG -of csv=p=0 | python3 -I -c '
+import sys
+start = float(sys.argv[1])
+lines = sys.stdin.read().splitlines()  # all of it, so the reader never stops early
+t = next(float(p) for p, y in (l.strip().split(",")[:2] for l in lines if l.count(",") >= 1) if float(y) > 100)
+assert abs(t - start) < 0.002, (t, start)
+print("  first flash at", t)
+' "$2"
+}
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_dovi; do check "$f.mkv" 3.003 2.002; done
+check sync_60.mkv 3.003 2.002
+check sync_50.mkv 3.0 2.0
+mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }
 ls -la "$OUT"/sync_*

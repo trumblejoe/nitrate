@@ -211,10 +211,31 @@ class PlaybackSession(
     @Volatile private var decodeHere: Set<String> = emptySet()
     /** DTS-HD MA and DTS:X sent as their DTS core ([dev.nitrate.core.playback.PlaybackSettings.dtsCoreOnly]). */
     @Volatile private var dtsCoreOnly = false
-    /** Audio sync the phone measured, by what goes out ([dev.nitrate.core.playback.PlaybackSettings.outputDelays]). */
-    @Volatile private var outputDelays: Map<String, Int> = emptyMap()
-    /** The measured audio sync for how the sound goes out now, added to the user's own. */
+    /** The settings holding the phone's measurements ([dev.nitrate.core.playback.AvSync]). */
+    @Volatile private var measuredIn: dev.nitrate.core.playback.PlaybackSettings? = null
+    /** How the sound goes out now ([ClipPlayers.outputOf]), once the audio track says. */
+    @Volatile private var soundOut: String? = null
+    /** The measured audio sync for how the sound goes out and the picture shows now, added to the user's own. */
     @Volatile private var outputDelayUs = 0L
+
+    /**
+     * Puts in the audio sync the phone measured for this play: the way the sound goes out, the
+     * display's rate and the picture's range ([dev.nitrate.core.playback.AvSync.delayFor], less the
+     * user's own, which [audioDelayUs] holds).
+     */
+    private fun applyMeasured() {
+        val s = measuredIn ?: return
+        val out = soundOut ?: return
+        val rate = ClipPlayers.displayRate(appContext)
+        val range = ClipPlayers.rangeOf(videoFormat)
+        val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), out, rate, range)
+        if (measured * 1000L != outputDelayUs) {
+            outputDelayUs = measured * 1000L
+            log("Audio sync measured by the phone for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}" +
+                listOfNotNull(rate, range).joinToString("") { " · " + dev.nitrate.core.playback.AvSync.pictureLabel(it) } +
+                ": ${dev.nitrate.core.playback.AvSync.signed(measured)}")
+        }
+    }
     /** The encoded format going out untouched to a receiver now (server codec name), if any. */
     @Volatile private var passedThrough: String? = null
     private val _syncWarning = MutableStateFlow<dev.nitrate.core.playback.SyncWarning?>(null)
@@ -724,7 +745,7 @@ class PlaybackSession(
                 autoResync = s.autoResync
                 decodeHere = s.decodeHere
                 dtsCoreOnly = s.dtsCoreOnly
-                outputDelays = s.outputDelays
+                measuredIn = s
                 val upmixChanged = s.upmixStereo != upmixOn || s.speakerLayouts != speakerLayouts
                 upmixOn = s.upmixStereo
                 speakerLayouts = s.speakerLayouts
@@ -794,6 +815,7 @@ class PlaybackSession(
 
             override fun onVideoInputFormatChanged(e: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
                 videoFormat = format
+                applyMeasured()
                 log("Video in: ${format.sampleMimeType} ${format.codecs ?: ""} ${format.width}x${format.height} ${format.frameRate}fps ${format.colorInfo?.toLogString() ?: ""}")
                 val fromServer = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
                 _videoFrameRate.value = format.frameRate.takeIf { it > 0 } ?: fromServer
@@ -845,12 +867,8 @@ class PlaybackSession(
                 // What drift warnings name, and what "decode it here" would apply to.
                 passedThrough = if (decoded) null else audioInFormat?.let { NightModeDecoding.codecOf(it) }
                 // The audio sync the phone measured for this way out (the TV and receiver's own delay).
-                val out = dev.nitrate.core.playback.AvSync.outputKey(passedThrough)
-                val measured = outputDelays[out] ?: 0
-                if (measured * 1000L != outputDelayUs) {
-                    outputDelayUs = measured * 1000L
-                    if (measured != 0) log("Audio sync measured by the phone for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}: ${dev.nitrate.core.playback.AvSync.signed(measured)}")
-                }
+                soundOut = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig))
+                applyMeasured()
                 syncWatch.soundPath(passedThrough?.let { "${dev.nitrate.core.playback.codecLabel(it)} passed through to the receiver" } ?: "")
                 log("Audio out: ${encodingName(config.encoding)} ${Integer.bitCount(config.channelConfig)}ch ${config.sampleRate}Hz${if (config.tunneling) " tunneled" else ""}${if (config.offload) " offloaded" else ""}; mixer ${mixer ?: "?"}Hz")
             }

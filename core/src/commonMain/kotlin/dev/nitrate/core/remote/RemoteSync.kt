@@ -16,10 +16,17 @@ data class RemoteSync(
     /** This check's id, so answers from an earlier one are ignored. */
     val run: String,
     val clipId: String? = null,
-    /** PLAYING: what goes out ([dev.nitrate.core.playback.AvSync.outputKey]). */
+    /** PLAY: the clip's frame rate, for the TV to switch to as it does for a film. */
+    val fps: Float? = null,
+    /** PLAYING: how the sound goes out ([dev.nitrate.core.playback.AvSync.outputLabel] keys). */
     val output: String? = null,
-    /** SAVE: corrections by output, ms. */
+    /** PLAYING: the display's rate ([dev.nitrate.core.playback.AvSync.rateKey]). */
+    val rate: String? = null,
+    /** PLAYING: ways out this TV sends untouched that no clip can time ([dev.nitrate.core.playback.AvSync.UNTIMED]). */
+    val untimed: List<String> = emptyList(),
+    /** SAVE: corrections by way out, and by picture (rate, range), ms. */
     val delays: Map<String, Int> = emptyMap(),
+    val pictures: Map<String, Int> = emptyMap(),
     /** The sender's device id (so the answer finds its way back). */
     val deviceId: String? = null,
     /** ENDED: why it stopped early, if it did. */
