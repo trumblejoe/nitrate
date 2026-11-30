@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -2742,9 +2743,38 @@ class TvScreenshotTest {
         }
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
             c.playbackSettings, c.capabilities,
-            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
+            receiverOffers = { _, _ -> listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
             receivers = reader,
         )
+    }
+
+    /** Receiver model: the brands the HDMI name names first, a search, and "Use" for a model typed in. */
+    @Test fun receiverModelPicker() = shoot("tv-receiver-model", act = {
+        check(focusedHasText("Receiver model")) { "the line takes focus first; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("Search or type the model")) { "the picker opens on its search; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("AVR-S540BT")) { "Denon first for DENON-AVR; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("AVR-S540BT")) { "chosen, the line shows it; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+    }) { c ->
+        val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val output = dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8)
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
+            dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } }) {
+                listOf(
+                    dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
+                    dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
+                )
+            }
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 
     /** Travelling: the quality away from home (Auto by default) and lowering it by itself, reached with the D-pad. */

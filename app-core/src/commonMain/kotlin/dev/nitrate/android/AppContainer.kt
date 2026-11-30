@@ -1182,17 +1182,22 @@ class AppContainer(
 
     private var shareJob: kotlinx.coroutines.Job? = null
 
+    /** The receiver models to choose from for [receiver] (Nitrate's shared list); empty without the Companion. */
+    suspend fun receiverModels(receiver: String): List<dev.nitrate.core.playback.ModelBrand> =
+        if (companionState.value?.features?.contains("devices") != true) emptyList()
+        else runCatching { server.receiverModels(receiver) }.getOrDefault(emptyList())
+
     /**
      * What other household devices on the receiver named [receiver] chose for their sound, as fixes
      * to offer here ([dev.nitrate.core.playback.ReceiverFixes]); none without the Companion.
      */
-    suspend fun receiverOffers(receiver: String): List<dev.nitrate.core.playback.ReceiverOffer> {
+    suspend fun receiverOffers(receiver: String, model: String = ""): List<dev.nitrate.core.playback.ReceiverOffer> {
         if (receiver.isBlank() || companionState.value?.features?.contains("devices") != true) return emptyList()
         val own = playbackSettings.current()
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)
         // Then what people elsewhere chose for the same receiver (the shared database), unless the household already offers it.
-        val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull())
+        val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull(), model, capabilities.model)
         return household + community.filter { c -> household.none { it.decode == c.decode } }
     }
 

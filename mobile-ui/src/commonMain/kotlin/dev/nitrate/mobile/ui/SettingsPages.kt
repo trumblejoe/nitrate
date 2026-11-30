@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -117,6 +118,11 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val output by dev.nitrate.mobile.platform.rememberSoundOutput()
                     SpeakersSettings(playback, output, updatePlayback)
                 }
+                // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
+                item {
+                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+                    output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback) { name -> c.receiverModels(name) } }
+                }
                 item {
                     // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
                     ListItem(
@@ -163,8 +169,9 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item {
                     val output by dev.nitrate.mobile.platform.rememberSoundOutput()
                     val receiver = output?.name.orEmpty()
-                    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, playback.decodeHere, playback.dtsCoreOnly) {
-                        value = c.receiverOffers(receiver)
+                    val model = output?.let { playback.receiverModels[it.key] }.orEmpty()
+                    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, playback.decodeHere, playback.dtsCoreOnly) {
+                        value = c.receiverOffers(receiver, model)
                     }
                     Column {
                         offers.forEach { o ->
@@ -798,3 +805,53 @@ internal fun ScriptSyncSettings(actions: AppActions) {
         }
     }
 }
+
+/**
+ * Sound → Receiver model: the receiver or soundbar on this sound output, chosen from Nitrate's
+ * shared list (the brands its HDMI name names first) or typed, kept per output
+ * ([dev.nitrate.core.playback.ReceiverModels]).
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReceiverModelLine(
+    playback: PlaybackSettings,
+    output: dev.nitrate.core.playback.SoundOutput,
+    update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
+    models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val chosen = playback.receiverModels[output.key]
+    Choice("Receiver model", chosen ?: "Choose", output.label) { open = true }
+    if (open) NitrateSheet(onDismissRequest = { open = false }) {
+        val brands by androidx.compose.runtime.produceState<List<dev.nitrate.core.playback.ModelBrand>?>(null, output.name) { value = models(output.name) }
+        var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+        fun choose(model: String) {
+            update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
+            open = false
+        }
+        Column(Modifier.padding(horizontal = 20.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Receiver model", style = MaterialTheme.typography.titleLarge)
+            androidx.compose.material3.OutlinedTextField(
+                query, { query = it }, singleLine = true,
+                label = { Text("Search or type the model") },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            val choices = dev.nitrate.core.playback.ReceiverModels.choices(brands.orEmpty(), query)
+            val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
+            if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
+                ListItem(headlineContent = { Text("Use \u201c$typed\u201d") }, modifier = Modifier.clickable { choose(typed) })
+            }
+            if (brands == null) Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            choices.forEach { ch ->
+                ListItem(
+                    headlineContent = { Text(ch.model) },
+                    supportingContent = { Text(ch.brand) },
+                    trailingContent = if (dev.nitrate.core.playback.ReceiverModels.key(ch.model) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key)) { { Text("✓") } } else null,
+                    modifier = Modifier.clickable { choose(ch.model) },
+                )
+            }
+            if (chosen != null) ListItem(headlineContent = { Text("None") }, modifier = Modifier.clickable { choose("") })
+        }
+    }
+}
+

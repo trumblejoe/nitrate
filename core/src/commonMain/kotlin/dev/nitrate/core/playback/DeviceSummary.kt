@@ -18,9 +18,11 @@ data class OutputFacts(
     val maxChannels: Int? = null,
     /** What it says it takes untouched ([SoundOutput.claims]). */
     val claims: List<String> = emptyList(),
+    /** Its model as the user chose or typed it ([PlaybackSettings.receiverModels]), empty when not said. */
+    val model: String = "",
 ) {
     companion object {
-        fun of(o: SoundOutput) = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims)
+        fun of(o: SoundOutput, model: String = "") = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim())
     }
 }
 
@@ -115,7 +117,7 @@ data class DeviceSummary(
                 SummaryLine(s.title, s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: ""))
             },
             plays = PlayTrouble.summaryLines(settings),
-            output = output?.let(OutputFacts::of),
+            output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty()) },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(it.label, AvSync.summary(it.sound, it.picture)) },
         )

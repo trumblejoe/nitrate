@@ -1,12 +1,18 @@
 # The shared receiver database (tools/receivers.py): a "Receiver data" issue (opened from the
 # Nitrate Companion's dashboard) is checked, kept as one file on the `receivers` branch, and the
-# database (receivers.db) and summary.json rebuilt onto the `receivers-db` branch, replaced each
-# time. Only GitHub's own token for the run is used: nothing to keep or renew.
+# database (receivers.db), summary.json and models.json rebuilt onto the `receivers-db` branch,
+# replaced each time; a change to the starting list of models (or the script) on main rebuilds
+# them too. Only GitHub's own token for the run is used: nothing to keep or renew.
 name: Receiver data
 
 on:
   issues:
     types: [opened]
+  push:
+    branches: [main]
+    paths:
+      - tools/receiver-models.json
+      - tools/receivers.py
 
 permissions:
   contents: write
@@ -18,15 +24,47 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  add:
-    if: startsWith(github.event.issue.title, '[Receiver]')
+  rebuild:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-          sparse-checkout: tools/receivers.py
+          sparse-checkout: |
+            tools/receivers.py
+            tools/receiver-models.json
+          sparse-checkout-cone-mode: false
+
+      - name: Rebuild the database
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p data/records
+          if git ls-remote --exit-code --heads origin receivers >/dev/null; then
+            git fetch --depth 1 origin receivers
+            git --work-tree=data checkout origin/receivers -- records 2>/dev/null || true
+            git reset -q
+          fi
+          python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
+          git worktree add --orphan -b receivers-db built
+          cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
+          git -C built add receivers.db summary.json models.json
+          git -C built commit -q -m "Receiver database (models list $GITHUB_SHA)"
+          git -C built push -q --force origin receivers-db
+
+  add:
+    if: github.event_name == 'issues' && startsWith(github.event.issue.title, '[Receiver]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          sparse-checkout: |
+            tools/receivers.py
+            tools/receiver-models.json
           sparse-checkout-cone-mode: false
 
       - name: Check and keep the record
@@ -62,8 +100,8 @@ jobs:
           python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
           # receivers-db: the database and summary only, one commit replaced each time.
           git worktree add --orphan -b receivers-db built
-          cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" built/
-          git -C built add receivers.db summary.json
+          cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
+          git -C built add receivers.db summary.json models.json
           git -C built commit -q -m "Receiver database (after #$ISSUE)"
           git -C built push -q --force origin receivers-db
 

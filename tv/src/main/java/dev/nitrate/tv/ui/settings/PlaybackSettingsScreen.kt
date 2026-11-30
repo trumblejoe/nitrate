@@ -63,14 +63,18 @@ fun PlaybackSettingsScreen(
     page: PlaybackPage = PlaybackPage.MAIN,
     onAdvanced: () -> Unit = {},
     /** Fixes other devices on the same receiver use ([dev.nitrate.android.AppContainer.receiverOffers]). */
-    receiverOffers: suspend (String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { emptyList() },
+    receiverOffers: suspend (String, String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { _, _ -> emptyList() },
     /** Receivers on the home network (null: not offered). */
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
+    /** The receiver models to choose from ([dev.nitrate.android.AppContainer.receiverModels]). */
+    receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
 ) {
     val settings by store.settings.collectAsState(PlaybackSettings())
-    val receiver = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value?.name.orEmpty()
-    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, settings.decodeHere, settings.dtsCoreOnly) {
-        value = if (page == PlaybackPage.MAIN) receiverOffers(receiver) else emptyList()
+    val soundOutput = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value
+    val receiver = soundOutput?.name.orEmpty()
+    val model = soundOutput?.let { settings.receiverModels[it.key] }.orEmpty()
+    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.decodeHere, settings.dtsCoreOnly) {
+        value = if (page == PlaybackPage.MAIN) receiverOffers(receiver, model) else emptyList()
     }
     val scope = rememberCoroutineScope()
     val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { store.update(f) } }
@@ -109,7 +113,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -123,6 +127,7 @@ private fun LazyListScope.mainPage(
     first: FocusRequester,
     offers: List<dev.nitrate.core.playback.ReceiverOffer> = emptyList(),
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
+    receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
 ) {
     section("Audio")
     item {
@@ -140,7 +145,15 @@ private fun LazyListScope.mainPage(
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         dev.nitrate.tv.ui.player.SpeakersSettings(settings, output, update)
     }
-    if (receivers != null) item { ReceiverRow(settings, update, receivers) }
+    // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
+    item {
+        val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+        output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelRow(settings, it, update, receiverModels) }
+    }
+    if (receivers != null) item {
+        val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+        ReceiverRow(settings, update, receivers, output)
+    }
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
         val levelling = dev.nitrate.core.music.Levelling.entries

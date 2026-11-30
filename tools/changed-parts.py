@@ -18,7 +18,7 @@ NOT_ANDROID_PREFIXES = (
     "companion/", "iosApp/", ".github/workflows/ios.yml", ".github/workflows/release.yml", ".github/workflows/ios-release.yml", ".github/workflows/baseline-profiles.yml",
     ".github/workflows/effect-clips.yml",
     # The shared receiver database: its issue form, workflow and script are read by no build.
-    ".github/ISSUE_TEMPLATE/", ".github/workflows/receivers.yml", "tools/receivers.py",
+    ".github/ISSUE_TEMPLATE/", ".github/workflows/receivers.yml", "tools/receivers.py", "tools/receiver-models.json",
 )
 
 

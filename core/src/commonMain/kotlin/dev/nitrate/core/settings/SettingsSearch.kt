@@ -82,6 +82,7 @@ object SettingsSearch {
         SettingEntry("Audio sync", SettingsPlace.SOUND, "delay lip sync lag offset out of step"),
         SettingEntry("Keep sound in sync", SettingsPlace.SOUND, "line up drift drifting out of sync resync re-sync passthrough receiver dts lip"),
         SettingEntry("DTS", SettingsPlace.SOUND, "dts-hd dts:x core passthrough receiver decode drift out of sync master audio"),
+        SettingEntry("Receiver model", SettingsPlace.SOUND, "receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg"),
         SettingEntry("Receiver on the network", SettingsPlace.SOUND, "denon marantz yamaha onkyo pioneer integra avr amplifier what it plays signal format network", T),
         SettingEntry("Match frame rate", SettingsPlace.SOUND, "refresh rate judder 24p 23.976 hz display mode", T),
         SettingEntry("Stay at the film's rate", SettingsPlace.SOUND, "refresh rate hold keep afterwards", T),

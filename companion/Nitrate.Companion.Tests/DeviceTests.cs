@@ -134,30 +134,40 @@ public class DeviceTests
 
     private sealed class FakeGitHub : HttpMessageHandler
     {
-        public string? Body { get; set; }
+        public Dictionary<string, string> Files { get; } = new();
 
-        public int Fetches { get; private set; }
+        public List<string> Fetched { get; } = new();
+
+        public bool Down { get; set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Fetches++;
-            Assert.Equal(ReceiverCommunity.SummaryUrl, request.RequestUri!.ToString());
+            var url = request.RequestUri!.ToString();
+            Fetched.Add(url);
             Assert.Null(request.Headers.Authorization);
-            return Task.FromResult(Body is null
+            return Task.FromResult(Down || !Files.TryGetValue(url, out var body)
                 ? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
-                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(Body) });
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
         }
     }
 
     private const string CommunitySummary = """
-        {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1}]}
+        {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1,
+          "Models":[{"Model":"AVR-S540BT","Records":3,"DecodedHere":{"dts":3},"DtsCoreOnly":0,"Devices":[{"Device":"AFTKRT","Records":2,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
+          "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}]}
+        """;
+
+    private const string CommunityModels = """
+        {"Brands":[{"Brand":"Sony","Hdmi":["SONY"],"Models":["STR-DH590"]},{"Brand":"Denon","Hdmi":["DENON"],"Models":["AVR-S540BT","AVR-X3800H"]}]}
         """;
 
     [Fact]
     public async Task TheSharedSummaryIsFetchedOnceADayAndKept()
     {
         var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
-        var github = new FakeGitHub { Body = CommunitySummary };
+        var github = new FakeGitHub();
+        github.Files[ReceiverCommunity.SummaryUrl] = CommunitySummary;
+        github.Files[ReceiverCommunity.ModelsUrl] = CommunityModels;
         using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
         var community = new ReceiverCommunity(new HttpClient(github), time, db);
 
@@ -165,16 +175,37 @@ public class DeviceTests
         Assert.NotNull(denon);
         Assert.Equal(5, denon!.Records);
         Assert.Equal(3, denon.DecodedHere["dts"]);
+        var model = Assert.Single(denon.Models);
+        Assert.Equal("AVR-S540BT", model.Name);
+        Assert.Equal(2, Assert.Single(model.Devices).Records);
+        Assert.Equal("AFTKRT", Assert.Single(denon.Devices).Name);
         Assert.Null(await community.Find("SONY TV"));
-        Assert.Equal(1, github.Fetches);
+        Assert.Single(github.Fetched, ReceiverCommunity.SummaryUrl);
 
-        // GitHub away a day later: the copy kept stands, and a restart reads it from the database.
+        // The models: the brands the HDMI name names first.
+        var brands = await community.Models("DENON-AVR");
+        Assert.Equal(new[] { "Denon", "Sony" }, brands.Select(b => b.Brand));
+        Assert.True(brands[0].Matches);
+        Assert.False(brands[1].Matches);
+
+        // GitHub away a day later: the copies kept stand, and a restart reads them from the database.
         time.Advance(TimeSpan.FromDays(1));
-        github.Body = null;
+        github.Down = true;
         Assert.NotNull(await community.Find("DENON-AVR"));
-        Assert.Equal(2, github.Fetches);
+        Assert.Equal(2, github.Fetched.Count(u => u == ReceiverCommunity.SummaryUrl));
         var restarted = new ReceiverCommunity(new HttpClient(github), time, db);
         Assert.Equal(1, (await restarted.Find("DENON-AVR"))!.DtsCoreOnly);
+        Assert.Equal(2, (await restarted.Models("")).Count);
         Assert.Null(ReceiverCommunity.Parse("not json"));
+    }
+
+    [Fact]
+    public void TheModelChosenGoesInTheRecordAndTitle()
+    {
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR","Model":"AVR-S540BT"}}"""));
+        var shared = Assert.Single(ReceiverSharing.Shared(hub.All()));
+        Assert.Equal("AVR-S540BT", shared.Record.Model);
+        Assert.Equal("[Receiver] AVR-S540BT · AFTKRT", System.Web.HttpUtility.ParseQueryString(new Uri(shared.ShareUrl).Query)["title"]);
     }
 }

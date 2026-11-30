@@ -17,7 +17,7 @@ enum class ReceiverBrand(val label: String) {
 
 /** A receiver on the home network to ask what it's playing (kept per device in `PlaybackSettings.receiver`). */
 @Serializable
-data class ReceiverLink(val brand: ReceiverBrand, val host: String, val name: String = "") {
+data class ReceiverLink(val brand: ReceiverBrand, val host: String, val name: String = "", val model: String = "") {
     /** "Denon AVR-X3800H (192.168.1.40)". */
     val label: String get() = (name.ifBlank { brand.label }) + " ($host)"
 }
@@ -182,8 +182,9 @@ object ReceiverSignals {
         fun tag(name: String) = Regex("<$name>([^<]*)</$name>", RegexOption.IGNORE_CASE).find(xml)?.groupValues?.get(1)?.trim()
         val maker = tag("manufacturer").orEmpty()
         val brand = brandOf(maker) ?: return null
-        val name = tag("friendlyName") ?: listOfNotNull(maker, tag("modelName")).joinToString(" ")
-        return ReceiverLink(brand, host, name)
+        val model = tag("modelName").orEmpty()
+        val name = tag("friendlyName") ?: listOf(maker, model).filter { it.isNotBlank() }.joinToString(" ")
+        return ReceiverLink(brand, host, name, model)
     }
 
     fun brandOf(maker: String): ReceiverBrand? {

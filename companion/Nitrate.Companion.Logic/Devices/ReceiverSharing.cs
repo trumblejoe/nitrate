@@ -15,6 +15,7 @@ public record SharedLine(string Label, string Value);
 /// tools/receivers.py accepts (names, sizes): keep them in step.
 /// </summary>
 /// <param name="Receiver">The HDMI device's own name ("DENON-AVR").</param>
+/// <param name="Model">Its model as the person chose or typed it ("AVR-S540BT"), empty when not said.</param>
 /// <param name="Connection">"HDMI", "HDMI eARC"….</param>
 /// <param name="MaxChannels">The most PCM channels it takes.</param>
 /// <param name="Claims">Formats it says it takes untouched.</param>
@@ -27,6 +28,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="Checked">The TV and receiver check's answers (the plugin's clips, by their own titles).</param>
 public record SharedReceiverRecord(
     string Receiver,
+    string Model,
     string Connection,
     int? MaxChannels,
     IReadOnlyList<string> Claims,
@@ -61,6 +63,9 @@ public static class ReceiverSharing
     /// <summary>The longest text and the most lines a record field may hold (tools/receivers.py's limits).</summary>
     public const int MaxText = 120;
 
+    /// <summary>The longest model name.</summary>
+    public const int MaxModel = 60;
+
     /// <summary>The most lines in each list.</summary>
     public const int MaxLines = 40;
 
@@ -78,7 +83,7 @@ public static class ReceiverSharing
     /// </summary>
     public static string ShareUrl(SharedReceiverRecord record)
     {
-        var title = "[Receiver] " + record.Receiver + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
+        var title = "[Receiver] " + (record.Model.Length > 0 ? record.Model : record.Receiver) + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
         var json = JsonSerializer.Serialize(record, Compact);
         return $"{Repository}/issues/new?template={Form}&title={Uri.EscapeDataString(title)}&record={Uri.EscapeDataString(json)}";
     }
@@ -96,8 +101,10 @@ public static class ReceiverSharing
 
         var sound = s.TryGetProperty("Sound", out var so) && so.ValueKind == JsonValueKind.Object ? so : default;
         var channels = output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var c) && c is >= 1 and <= 32 ? c : (int?)null;
+        var model = Fit(Text(output, "Model"));
         return new SharedReceiverRecord(
             Fit(receiver),
+            model.Length <= MaxModel ? model : model[..MaxModel],
             Fit(Text(output, "Kind")),
             channels,
             FormatsOf(output, "Claims"),

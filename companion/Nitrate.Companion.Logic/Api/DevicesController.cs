@@ -39,6 +39,22 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// The receiver models to choose from (the shared database's list), the brands this HDMI name
+    /// names first (any signed-in person); empty when the list can't be read.
+    /// </summary>
+    [HttpGet("Models")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<ModelBrand>>> Models([FromQuery] string? name, CancellationToken cancel)
+    {
+        if (Caller() is null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(_community is null ? [] : await _community.Models(name ?? string.Empty, cancel).ConfigureAwait(false));
+    }
+
+    /// <summary>
     /// What everyone who shared a record for this receiver says about it (the shared receiver
     /// database's summary, fetched by the server; any signed-in person). 204 when nobody did.
     /// </summary>

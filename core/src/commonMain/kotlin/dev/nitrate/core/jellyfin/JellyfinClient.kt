@@ -2073,6 +2073,7 @@ class JellyfinClient(
     override suspend fun householdDevices() = companionApi.householdDevices()
     override suspend fun receiverChoices(receiver: String) = companionApi.receiverChoices(receiver, identity.deviceId)
     override suspend fun receiverCommunity(receiver: String) = companionApi.receiverCommunity(receiver)
+    override suspend fun receiverModels(receiver: String) = companionApi.receiverModels(receiver)
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk) = companionApi.imageOverview(ask)
     override suspend fun forgetHouseholdDevice(userId: String, deviceId: String) = companionApi.forgetHouseholdDevice(userId, deviceId)
     override fun checkClipUrl(id: String): String = url("Nitrate", "TestClips", id)

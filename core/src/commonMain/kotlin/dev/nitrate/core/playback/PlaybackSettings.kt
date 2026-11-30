@@ -157,6 +157,8 @@ data class PlaybackSettings(
     val troubles: Map<String, TroubleTally> = emptyMap(),
     /** A receiver on the home network to ask what it's playing ([dev.nitrate.core.receiver.NetworkReceivers]); null: none. */
     val receiver: dev.nitrate.core.receiver.ReceiverLink? = null,
+    /** Each sound output's receiver or soundbar model, as the user chose or typed it ([SoundOutput.key] → "AVR-S540BT"; [ReceiverModels]). */
+    val receiverModels: Map<String, String> = emptyMap(),
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

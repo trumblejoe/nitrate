@@ -2,50 +2,68 @@ using System.Text.Json;
 
 namespace Nitrate.Companion.Devices;
 
+/// <summary>What the shared records of one model, or one playing device, chose.</summary>
+/// <param name="Name">The model ("AVR-S540BT") or the playing device's model ("AFTKRT").</param>
+/// <param name="Records">How many records.</param>
+/// <param name="DecodedHere">How many decode each codec on the device rather than sending it untouched.</param>
+/// <param name="DtsCoreOnly">How many send DTS-HD as its DTS core.</param>
+/// <param name="Devices">For a model: the same per playing device.</param>
+public record CommunityGroup(string Name, int Records, IReadOnlyDictionary<string, int> DecodedHere, int DtsCoreOnly, IReadOnlyList<CommunityGroup> Devices);
+
 /// <summary>What everyone who shared a receiver's record says about it (the shared database's summary.json).</summary>
 /// <param name="Receiver">The HDMI device's name as shared.</param>
 /// <param name="Records">How many records were shared for it.</param>
 /// <param name="Claims">How many of them say it takes each format untouched.</param>
 /// <param name="DecodedHere">How many decode each codec on the device rather than sending it untouched.</param>
 /// <param name="DtsCoreOnly">How many send DTS-HD as its DTS core.</param>
-public record CommunityReceiver(string Receiver, int Records, IReadOnlyDictionary<string, int> Claims, IReadOnlyDictionary<string, int> DecodedHere, int DtsCoreOnly);
+/// <param name="Models">The same per model people named.</param>
+/// <param name="Devices">The same per playing device.</param>
+public record CommunityReceiver(
+    string Receiver,
+    int Records,
+    IReadOnlyDictionary<string, int> Claims,
+    IReadOnlyDictionary<string, int> DecodedHere,
+    int DtsCoreOnly,
+    IReadOnlyList<CommunityGroup> Models,
+    IReadOnlyList<CommunityGroup> Devices);
+
+/// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
+/// <param name="Brand">"Denon".</param>
+/// <param name="Models">Its models, from the starting list and every one people shared.</param>
+/// <param name="Matches">The receiver's HDMI name names this brand (listed first).</param>
+public record ModelBrand(string Brand, IReadOnlyList<string> Models, bool Matches);
 
 /// <summary>
-/// The shared receiver database read back: this server fetches its public summary from Nitrate's
-/// repository (the `receivers-db` branch) at most once a day, keeps the last good copy, and
-/// answers the apps for one receiver at a time. Only the server fetches it (the apps never reach
-/// GitHub for it), and it sends nothing: a plain download of a public file.
+/// The shared receiver database read back: this server fetches its public summary and model list
+/// from Nitrate's repository (the `receivers-db` branch) at most once a day each, keeps the last
+/// good copies, and answers the apps. Only the server fetches them (the apps never reach GitHub for
+/// them), and nothing is sent: plain downloads of public files.
 /// </summary>
 public class ReceiverCommunity
 {
     /// <summary>Where the summary is published (tools/receivers.py build, .github/workflows/receivers.yml).</summary>
     public const string SummaryUrl = "https://raw.githubusercontent.com/trumblejoe/nitrate/receivers-db/summary.json";
 
-    /// <summary>How long a fetched summary is used before fetching again.</summary>
+    /// <summary>Where the list of models is published.</summary>
+    public const string ModelsUrl = "https://raw.githubusercontent.com/trumblejoe/nitrate/receivers-db/models.json";
+
+    /// <summary>How long a fetched file is used before fetching again.</summary>
     public static readonly TimeSpan Every = TimeSpan.FromDays(1);
 
     /// <summary>After a failed fetch, how long before trying again.</summary>
     public static readonly TimeSpan RetryAfter = TimeSpan.FromHours(1);
 
-    /// <summary>The largest summary read.</summary>
+    /// <summary>The largest file read.</summary>
     public const int MaxBytes = 8 * 1024 * 1024;
 
-    private const string PairKind = "receivers";
-    private const string PairKey = "summary";
-
-    private readonly HttpClient _http;
-    private readonly TimeProvider _time;
-    private readonly Nitrate.Companion.Storage.CompanionDb? _db;
-    private readonly SemaphoreSlim _fetching = new(1, 1);
-    private IReadOnlyDictionary<string, CommunityReceiver>? _summary;
-    private DateTimeOffset _nextFetch = DateTimeOffset.MinValue;
+    private readonly Published<IReadOnlyDictionary<string, CommunityReceiver>> _summary;
+    private readonly Published<IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)>> _models;
 
     /// <summary>Initializes a new instance of the <see cref="ReceiverCommunity"/> class.</summary>
     public ReceiverCommunity(HttpClient http, TimeProvider time, Nitrate.Companion.Storage.CompanionDb? db = null)
     {
-        _http = http;
-        _time = time;
-        _db = db;
+        _summary = new(http, time, db, SummaryUrl, "summary", Parse);
+        _models = new(http, time, db, ModelsUrl, "models", ParseModels);
     }
 
     /// <summary>What the shared database says about <paramref name="receiver"/>, or null when nobody shared one (or it can't be read).</summary>
@@ -57,62 +75,24 @@ public class ReceiverCommunity
             return null;
         }
 
-        var summary = await Summary(cancel).ConfigureAwait(false);
+        var summary = await _summary.Get(cancel).ConfigureAwait(false);
         return summary is not null && summary.TryGetValue(name.ToUpperInvariant(), out var found) ? found : null;
     }
 
-    private async Task<IReadOnlyDictionary<string, CommunityReceiver>?> Summary(CancellationToken cancel)
+    /// <summary>The models to choose from, the brands the HDMI name <paramref name="receiver"/> names first; empty when the list can't be read.</summary>
+    public async Task<IReadOnlyList<ModelBrand>> Models(string receiver, CancellationToken cancel = default)
     {
-        if (_time.GetUtcNow() < _nextFetch && _summary is not null)
+        var brands = await _models.Get(cancel).ConfigureAwait(false);
+        if (brands is null)
         {
-            return _summary;
+            return [];
         }
 
-        await _fetching.WaitAsync(cancel).ConfigureAwait(false);
-        try
-        {
-            if (_time.GetUtcNow() < _nextFetch && _summary is not null)
-            {
-                return _summary;
-            }
-
-            // The copy kept from before a restart, until a fresh one comes.
-            if (_summary is null && _db?.Pair(PairKind, PairKey) is { } kept)
-            {
-                _summary = Parse(kept);
-            }
-
-            if (_time.GetUtcNow() >= _nextFetch)
-            {
-                try
-                {
-                    using var response = await _http.GetAsync(SummaryUrl, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
-                    if (response.IsSuccessStatusCode && (response.Content.Headers.ContentLength ?? 0) <= MaxBytes)
-                    {
-                        var json = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
-                        if (json.Length <= MaxBytes && Parse(json) is { } fresh)
-                        {
-                            _summary = fresh;
-                            _db?.PutPair(PairKind, PairKey, json);
-                            _nextFetch = _time.GetUtcNow() + Every;
-                            return _summary;
-                        }
-                    }
-                }
-                catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
-                {
-                    // Offline or GitHub unreachable: the kept copy stands, and it's tried again later.
-                }
-
-                _nextFetch = _time.GetUtcNow() + RetryAfter;
-            }
-
-            return _summary;
-        }
-        finally
-        {
-            _fetching.Release();
-        }
+        var upper = receiver.Trim().ToUpperInvariant();
+        return brands
+            .Select(b => new ModelBrand(b.Brand, b.Models, upper.Length > 0 && b.Hdmi.Any(h => h.Length > 0 && upper.Contains(h.ToUpperInvariant(), StringComparison.Ordinal))))
+            .OrderByDescending(b => b.Matches)
+            .ToList();
     }
 
     /// <summary>The summary's receivers by their upper-case name; null when it isn't the summary's shape.</summary>
@@ -129,13 +109,14 @@ public class ReceiverCommunity
             var found = new Dictionary<string, CommunityReceiver>(StringComparer.Ordinal);
             foreach (var r in list.EnumerateArray())
             {
-                if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("Receiver", out var n) || n.ValueKind != JsonValueKind.String || n.GetString() is not { Length: > 0 } name)
+                if (Text(r, "Receiver") is not { Length: > 0 } name)
                 {
                     continue;
                 }
 
                 found[name.Trim().ToUpperInvariant()] = new CommunityReceiver(
-                    name.Trim(), Count(r, "Records"), Counts(r, "Claims"), Counts(r, "DecodedHere"), Count(r, "DtsCoreOnly"));
+                    name.Trim(), Count(r, "Records"), Counts(r, "Claims"), Counts(r, "DecodedHere"), Count(r, "DtsCoreOnly"),
+                    Groups(r, "Models", "Model"), Groups(r, "Devices", "Device"));
             }
 
             return found;
@@ -146,6 +127,44 @@ public class ReceiverCommunity
         }
     }
 
+    /// <summary>The model list's brands; null when it isn't the list's shape.</summary>
+    public static IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)>? ParseModels(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("Brands", out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                return null;
+            }
+
+            return list.EnumerateArray()
+                .Where(b => Text(b, "Brand") is { Length: > 0 })
+                .Select(b => (Text(b, "Brand")!, Strings(b, "Hdmi"), Strings(b, "Models")))
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static IReadOnlyList<CommunityGroup> Groups(JsonElement e, string name, string key) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray()
+                .Where(g => g.ValueKind == JsonValueKind.Object && Text(g, key) is { Length: > 0 })
+                .Select(g => new CommunityGroup(Text(g, key)!, Count(g, "Records"), Counts(g, "DecodedHere"), Count(g, "DtsCoreOnly"), key == "Model" ? Groups(g, "Devices", "Device") : []))
+                .ToList()
+            : [];
+
+    private static string? Text(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()?.Trim() : null;
+
+    private static IReadOnlyList<string> Strings(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!.Trim()).Where(x => x.Length > 0).ToList()
+            : [];
+
     private static int Count(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) && n >= 0 ? n : 0;
 
@@ -153,4 +172,68 @@ public class ReceiverCommunity
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object
             ? v.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var n) && n > 0).ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
             : new Dictionary<string, int>();
+
+    /// <summary>One published file: fetched at most once a day, the last good copy kept (also across restarts).</summary>
+    private sealed class Published<T>(HttpClient http, TimeProvider time, Nitrate.Companion.Storage.CompanionDb? db, string url, string key, Func<string, T?> parse)
+        where T : class
+    {
+        private const string PairKind = "receivers";
+        private readonly SemaphoreSlim _fetching = new(1, 1);
+        private T? _value;
+        private DateTimeOffset _nextFetch = DateTimeOffset.MinValue;
+
+        public async Task<T?> Get(CancellationToken cancel)
+        {
+            if (time.GetUtcNow() < _nextFetch && _value is not null)
+            {
+                return _value;
+            }
+
+            await _fetching.WaitAsync(cancel).ConfigureAwait(false);
+            try
+            {
+                if (time.GetUtcNow() < _nextFetch && _value is not null)
+                {
+                    return _value;
+                }
+
+                // The copy kept from before a restart, until a fresh one comes.
+                if (_value is null && db?.Pair(PairKind, key) is { } kept)
+                {
+                    _value = parse(kept);
+                }
+
+                if (time.GetUtcNow() >= _nextFetch)
+                {
+                    try
+                    {
+                        using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+                        if (response.IsSuccessStatusCode && (response.Content.Headers.ContentLength ?? 0) <= MaxBytes)
+                        {
+                            var json = await response.Content.ReadAsStringAsync(cancel).ConfigureAwait(false);
+                            if (json.Length <= MaxBytes && parse(json) is { } fresh)
+                            {
+                                _value = fresh;
+                                db?.PutPair(PairKind, key, json);
+                                _nextFetch = time.GetUtcNow() + Every;
+                                return _value;
+                            }
+                        }
+                    }
+                    catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+                    {
+                        // Offline or GitHub unreachable: the kept copy stands, and it's tried again later.
+                    }
+
+                    _nextFetch = time.GetUtcNow() + RetryAfter;
+                }
+
+                return _value;
+            }
+            finally
+            {
+                _fetching.Release();
+            }
+        }
+    }
 }

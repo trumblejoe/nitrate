@@ -1,0 +1,100 @@
+{
+ "About": "The starting list of receiver and soundbar models Nitrate offers (tools/receivers.py merges in every model people share). Not complete: any model can be typed in. Add models here; the receivers workflow rebuilds the list on the receivers-db branch.",
+ "Brands": [
+  {
+   "Brand": "Denon",
+   "Hdmi": ["DENON"],
+   "Models": ["AVR-S540BT", "AVR-S550BT", "AVR-S640H", "AVR-S650H", "AVR-S660H", "AVR-S740H", "AVR-S750H", "AVR-S760H", "AVR-S940H", "AVR-S950H", "AVR-S960H", "AVR-S970H", "AVR-X1500H", "AVR-X1600H", "AVR-X1700H", "AVR-X1800H", "AVR-X2500H", "AVR-X2600H", "AVR-X2700H", "AVR-X2800H", "AVR-X3500H", "AVR-X3600H", "AVR-X3700H", "AVR-X3800H", "AVR-X4500H", "AVR-X4700H", "AVR-X4800H", "AVR-X6500H", "AVR-X6700H", "AVR-X8500H", "AVR-X8500HA", "AVR-A1H", "AVR-A10H", "AVC-X3800H", "AVC-X4800H", "AVC-X6800H", "AVC-A1H", "AVC-A10H", "DHT-S216", "DHT-S217", "DHT-S416", "DHT-S517", "Home Sound Bar 550"]
+  },
+  {
+   "Brand": "Marantz",
+   "Hdmi": ["MARANTZ"],
+   "Models": ["NR1510", "NR1608", "NR1609", "NR1710", "NR1711", "SR5013", "SR5014", "SR5015", "SR6013", "SR6014", "SR6015", "SR7013", "SR7015", "SR8015", "Cinema 30", "Cinema 40", "Cinema 50", "Cinema 60", "Cinema 70s", "AV 10", "AV7706", "AV8805A"]
+  },
+  {
+   "Brand": "Yamaha",
+   "Hdmi": ["YAMAHA", "RX-", "TSR-"],
+   "Models": ["RX-V385", "RX-V485", "RX-V585", "RX-V685", "RX-V785", "RX-V4A", "RX-V6A", "RX-A2A", "RX-A4A", "RX-A6A", "RX-A8A", "RX-A1080", "RX-A2080", "RX-A3080", "TSR-400", "TSR-700", "CX-A5200", "SR-B20A", "SR-B30A", "SR-B40A", "SR-X40A", "SR-X50A", "YAS-209", "YAS-109"]
+  },
+  {
+   "Brand": "Onkyo",
+   "Hdmi": ["ONKYO", "TX-"],
+   "Models": ["TX-SR393", "TX-SR494", "TX-NR595", "TX-NR696", "TX-NR6100", "TX-NR7100", "TX-RZ50", "TX-RZ70", "TX-RZ740", "TX-RZ840", "TX-RZ1100"]
+  },
+  {
+   "Brand": "Pioneer",
+   "Hdmi": ["PIONEER", "VSX"],
+   "Models": ["VSX-534", "VSX-834", "VSX-934", "VSX-935", "VSX-LX104", "VSX-LX304", "VSX-LX305", "VSX-LX505", "VSA-LX805"]
+  },
+  {
+   "Brand": "Integra",
+   "Hdmi": ["INTEGRA", "DRX-"],
+   "Models": ["DRX-3.4", "DRX-5.4", "DRX-7.4", "DRX-8.4", "DTR-40.7", "DTR-50.7", "DTR-60.7", "DTR-70.7"]
+  },
+  {
+   "Brand": "Sony",
+   "Hdmi": ["SONY", "STR-", "HT-"],
+   "Models": ["STR-DH190", "STR-DH590", "STR-DH790", "STR-DN1080", "STR-AN1000", "STR-AZ1000ES", "STR-AZ3000ES", "STR-AZ5000ES", "HT-A3000", "HT-A5000", "HT-A7000", "HT-A9", "HT-S2000", "HT-S400", "Bravia Theater Bar 8", "Bravia Theater Bar 9", "Bravia Theater Quad"]
+  },
+  {
+   "Brand": "Anthem",
+   "Hdmi": ["ANTHEM"],
+   "Models": ["MRX 520", "MRX 540", "MRX 720", "MRX 740", "MRX 1120", "MRX 1140", "AVM 70", "AVM 90"]
+  },
+  {
+   "Brand": "Arcam",
+   "Hdmi": ["ARCAM"],
+   "Models": ["AVR5", "AVR10", "AVR11", "AVR20", "AVR21", "AVR30", "AVR31", "AV40", "AV41"]
+  },
+  {
+   "Brand": "NAD",
+   "Hdmi": ["NAD"],
+   "Models": ["T 758 V3", "T 778", "T 777 V3"]
+  },
+  {
+   "Brand": "Sonos",
+   "Hdmi": ["SONOS"],
+   "Models": ["Arc", "Arc Ultra", "Beam", "Beam (Gen 2)", "Ray", "Playbar", "Playbase", "Amp"]
+  },
+  {
+   "Brand": "Samsung",
+   "Hdmi": ["SAMSUNG", "HW-", "[AV] SAMSUNG"],
+   "Models": ["HW-Q600A", "HW-Q600B", "HW-Q600C", "HW-Q700A", "HW-Q700B", "HW-Q700C", "HW-Q800A", "HW-Q800B", "HW-Q800C", "HW-Q800D", "HW-Q900A", "HW-Q910B", "HW-Q930B", "HW-Q930C", "HW-Q930D", "HW-Q950A", "HW-Q990B", "HW-Q990C", "HW-Q990D", "HW-Q990F", "HW-S60B", "HW-S800B", "HW-S800D"]
+  },
+  {
+   "Brand": "LG",
+   "Hdmi": ["LG"],
+   "Models": ["SN4", "SN5Y", "SN6Y", "SN7Y", "SN8YG", "SN10YG", "SN11RG", "SP8YA", "SP9YA", "SP11RA", "S80QY", "S90QY", "S95QR", "S75Q", "SC9S", "S95TR", "S90TY", "S70TY", "S77S"]
+  },
+  {
+   "Brand": "Vizio",
+   "Hdmi": ["VIZIO"],
+   "Models": ["Elevate P514a-H6", "Elevate P514a-J6", "M-Series M512a-H6", "M-Series M51ax-J6", "V-Series V51-H6", "SB46514-F6"]
+  },
+  {
+   "Brand": "Bose",
+   "Hdmi": ["BOSE"],
+   "Models": ["Smart Soundbar 300", "Smart Soundbar 600", "Smart Soundbar 700", "Smart Soundbar 900", "Smart Ultra Soundbar", "Smart Soundbar", "TV Speaker"]
+  },
+  {
+   "Brand": "Polk",
+   "Hdmi": ["POLK"],
+   "Models": ["MagniFi 2", "MagniFi Max", "MagniFi Max AX", "MagniFi Max AX SR", "React", "Signa S4"]
+  },
+  {
+   "Brand": "JBL",
+   "Hdmi": ["JBL"],
+   "Models": ["Bar 5.1", "Bar 9.1", "Bar 1000", "Bar 1300", "Bar 800", "Bar 500"]
+  },
+  {
+   "Brand": "Sennheiser",
+   "Hdmi": ["SENNHEISER", "AMBEO"],
+   "Models": ["AMBEO Soundbar Max", "AMBEO Soundbar Plus", "AMBEO Soundbar Mini"]
+  },
+  {
+   "Brand": "Nakamichi",
+   "Hdmi": ["NAKAMICHI"],
+   "Models": ["Shockwafe Ultra 9.2.4", "Shockwafe Elite 7.2.4", "Dragon 11.4.6"]
+  }
+ ]
+}
