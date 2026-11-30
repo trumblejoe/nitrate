@@ -1550,6 +1550,8 @@ class ScreenshotTest {
         compose.onNodeWithText("Point the camera at Living room TV from where you sit").assertExists()
         compose.onNodeWithText("Bedroom TV").assertExists()
         compose.onNodeWithText("Look again").assertExists()
+        // The flashing and beeping is said before Start, and Start asks first.
+        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertExists()
         compose.onNodeWithText("Start (about 2 min)").assertExists()
     }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
 
@@ -1565,6 +1567,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Dolby Vision").assertExists()
         // The TV sends both untouched, but the library holds only DTS-HD MA (no Atmos in E-AC-3), so only it is named.
         compose.onNodeWithText("Not timed: DTS-HD MA / DTS:X. No test clip can be made for these, so they get no correction.").assertExists()
+        compose.onNodeWithText("✓ Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
         compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
     }) { a ->
         fun r(format: String, output: String, late: Int, rate: String = "24") =
@@ -1576,7 +1579,26 @@ class ScreenshotTest {
             r("picture:60", "pcm2", 26, rate = "60"),
             r("picture:dovi", "pcm2", 61),
             dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
+            r("again:pcm", "pcm2", 14),
         ), shownUntimed = listOf("dtshd", "eac3joc"), shownDevice = "DENON-AVR (HDMI)")
+    }
+
+    /** Start shows the warning first: flashing light and loud beeps, Start or Cancel. */
+    @Test fun avSyncWarning() = shoot("phone-av-sync-warning", wholeScreen = true, act = {
+        compose.onNodeWithText("Start (about 2 min)").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Flashing light and loud beeps").assertExists()
+        compose.onNodeWithText("Cancel").assertExists()
+    }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
+
+    /** Results whose repeat disagrees aren't offered for saving. */
+    @Test fun avSyncUnreliable() = shoot("phone-av-sync-unreliable", act = {
+        compose.onNodeWithText("✗ Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again").performScrollTo().assertExists()
+        compose.onNodeWithText("Save on Living room TV").assertDoesNotExist()
+    }) { a ->
+        fun r(format: String, output: String, late: Int) =
+            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = "24")
+        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(r("pcm", "pcm2", 35), r("pcm6", "pcm6", -165), r("again:pcm", "pcm2", -150)), shownDevice = "AFTKRT (HDMI)")
     }
 
     /** A meter that records nothing (the screen's layout only). */

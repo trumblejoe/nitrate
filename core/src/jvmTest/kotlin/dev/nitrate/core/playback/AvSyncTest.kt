@@ -165,12 +165,28 @@ class AvSyncTest {
             stop = { stops++ },
             record = { kotlinx.coroutines.delay(AvSync.SETTLE_MS + 1); recording(if (played.last() == "dts") 80 else 0, seed = played.size) },
         )
-        assertEquals(listOf("pcm", "dts", "truehd", "picture:60", "picture:hdr10"), played)
+        // Stereo again at the end, to check the run against itself.
+        assertEquals(listOf("pcm", "dts", "truehd", "picture:60", "picture:hdr10", "pcm"), played)
         assertEquals(2, stops)
-        assertEquals(listOf("pcm", "dts", "picture:hdr10"), results.map { it.format })
+        assertEquals(listOf("pcm", "dts", "picture:hdr10", "again:pcm"), results.map { it.format })
         assertEquals("hdr10", results[2].range)
         assertTrue(kotlin.math.abs(results[0].correction!!) < 15)
         assertTrue(results[1].correction!! in -90..-70)
+        assertTrue(AvSync.consistency(results).reliable)
+        // The repeat never counts as a sound way of its own.
+        assertEquals(setOf("pcm2", "dts"), AvSync.corrections(results).sound.keys)
+    }
+
+    /** The run is trusted only when the first sound clip and its repeat at the end agree within 30 ms. */
+    @Test fun consistencyCheck() {
+        fun r(format: String, late: Int?) = AvSync.Result(format, "pcm2", late?.let { AvMeasure(it, 15, 4) }, rate = "24")
+        assertTrue(AvSync.consistency(listOf(r("pcm", 40), r("dts", 120), r("again:pcm", 55))).reliable)
+        val apart = AvSync.consistency(listOf(r("pcm", -35), r("pcm6", -165), r("again:pcm", 150)))
+        assertEquals(185, apart.gapMs)
+        assertTrue(!apart.reliable)
+        // A repeat that couldn't be timed, or none at all, isn't trusted either.
+        assertTrue(!AvSync.consistency(listOf(r("pcm", 40), r("again:pcm", null))).reliable)
+        assertTrue(!AvSync.consistency(listOf(r("pcm", 40))).reliable)
     }
 
     @Test fun aTvThatDoesntAnswerEndsTheRun() = kotlinx.coroutines.test.runTest {

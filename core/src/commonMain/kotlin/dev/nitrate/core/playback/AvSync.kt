@@ -308,7 +308,7 @@ object AvSync {
      * one for its sound way, its display's rate and its range ([delayFor]).
      */
     fun corrections(results: List<Result>): Corrections {
-        val timed = results.filter { it.measure != null && it.output != null }
+        val timed = results.filter { it.measure != null && it.output != null && !isRepeat(it.format) }
         val reference = timed.firstOrNull { !isPicture(it.format) } ?: return Corrections(emptyMap(), emptyMap())
         val refRate = reference.rate
         val sound = mutableMapOf<String, Int>()
@@ -355,10 +355,16 @@ object AvSync {
         record: suspend (durationMs: Long) -> Pair<List<LightSample>, List<ToneSample>>?,
         step: (Step) -> Unit = {},
     ): List<Result> = coroutineScope {
-        val ordered = formats.sortedBy { FORMATS.indexOf(it).let { i -> if (i < 0) FORMATS.size else i } }
+        val sorted = formats.sortedBy { FORMATS.indexOf(it).let { i -> if (i < 0) FORMATS.size else i } }
+        // The first sound clip again at the end, to see the phone timed the same thing the same way.
+        val ordered = sorted + listOfNotNull(sorted.firstOrNull { !isPicture(it) }?.let { REPEAT_PREFIX + it })
         val results = mutableListOf<Result>()
-        for ((i, format) in ordered.withIndex()) {
-            step(Step(format, i, ordered.size))
+        for ((i, entry) in ordered.withIndex()) {
+            val format = entry.removePrefix(REPEAT_PREFIX)
+            val repeat = entry != format
+            // The repeat only once the first time was measured.
+            if (repeat && results.none { it.format == format && it.measure != null }) continue
+            step(Step(entry, i, ordered.size))
             val recording = async { record(CLIP_MS + SETTLE_MS + 3_000) }
             delay(SETTLE_MS)
             play(format)
@@ -369,9 +375,9 @@ object AvSync {
                 results += Result(format, null, null, "The TV didn't answer: is Nitrate open on it?")
                 break
             }
-            step(Step(format, i, ordered.size, answer.output, answer.rate))
-            val timed = results.filter { it.measure != null }
-            val nothingNew = if (isPicture(format)) {
+            step(Step(entry, i, ordered.size, answer.output, answer.rate))
+            val timed = results.filter { it.measure != null && !isRepeat(it.format) }
+            val nothingNew = if (repeat) false else if (isPicture(format)) {
                 // A rate clip the TV played at a rate already timed (it didn't switch), or HDR already timed.
                 rangeOf(format)?.let { range -> timed.any { it.range == range } } ?: timed.any { it.rate == answer.rate }
             } else {
@@ -383,11 +389,33 @@ object AvSync {
                 continue
             }
             val heard = recording.await()
-            results += if (heard == null) Result(format, answer.output, null, "The camera or microphone couldn't be used", answer.rate)
-            else measure(heard.first, heard.second)?.let { Result(format, answer.output, it, rate = answer.rate) }
-                ?: Result(format, answer.output, null, whyNot(heard.first, heard.second), answer.rate)
+            results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone couldn't be used", answer.rate)
+            else measure(heard.first, heard.second)?.let { Result(entry, answer.output, it, rate = answer.rate) }
+                ?: Result(entry, answer.output, null, whyNot(heard.first, heard.second), answer.rate)
         }
         results
+    }
+
+    /** A result's format for the repeat of the first sound clip at the end ([consistency]). */
+    const val REPEAT_PREFIX = "again:"
+
+    fun isRepeat(format: String) = format.startsWith(REPEAT_PREFIX)
+
+    /** The most the first sound clip may differ from its repeat at the end before the results aren't trusted. */
+    const val MAX_REPEAT_GAP_MS = 30
+
+    /** How the first sound clip and its repeat at the end compared: both measures, the gap, and whether to trust the run. */
+    data class Consistency(val first: Int?, val again: Int?) {
+        val gapMs: Int? get() = if (first != null && again != null) kotlin.math.abs(first - again) else null
+        val reliable: Boolean get() = gapMs?.let { it <= MAX_REPEAT_GAP_MS } == true
+    }
+
+    /** The run's consistency check ([REPEAT_PREFIX]): the first sound clip's measure against its repeat's. */
+    fun consistency(results: List<Result>): Consistency {
+        val again = results.firstOrNull { isRepeat(it.format) }
+        val first = again?.let { a -> results.firstOrNull { it.format == a.format.removePrefix(REPEAT_PREFIX) } }
+            ?: results.firstOrNull { !isPicture(it.format) && !isRepeat(it.format) }
+        return Consistency(first?.measure?.soundLateMs, again?.measure?.soundLateMs)
     }
 
     fun signed(ms: Int): String = if (ms == 0) "0 ms" else "${if (ms > 0) "+" else "−"}${kotlin.math.abs(ms)} ms"

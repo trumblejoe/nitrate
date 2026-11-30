@@ -91,11 +91,12 @@ object PlaybackGuide {
             "On an Android phone, Settings → Tools → Audio sync check times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.",
             steps = listOf(
                 "Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.",
-                "Choose Start. Each format plays for about half a minute.",
+                "Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.",
                 "Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture & sound there shows them, with Clear.",
                 "The results are for the speakers in use (a receiver, a soundbar, Bluetooth headphones): check again with each one you watch with. With Tunneled playback on, it's checked that way, and kept apart.",
             ),
             tips = listOf(
+                "The TV flashes bright white and beeps for several minutes: don't run it with anyone in the room who has photosensitive epilepsy or is sensitive to flashing light or loud sound.",
                 "DTS-HD MA, DTS:X and Dolby Digital Plus with Atmos can't be timed: no test clip can be made for them, so they get no correction. The check says which of yours these are.",
                 "Nothing the camera sees or the microphone hears is kept or sent anywhere.",
             ),

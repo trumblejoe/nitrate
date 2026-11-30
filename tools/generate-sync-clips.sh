@@ -74,21 +74,11 @@ picture_clip() { # file fps kind(sdr|hdr10|dovi)
       "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \
         -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" -c:a flac -shortest "$OUT/$file" ;;
     hdr10)
-      "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \
-        -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc \
-        -x265-params "$HDR10_PARAMS:keyint=$every" -c:a flac -shortest "$OUT/$file" ;;
-    dovi)
-      # Dolby Vision 8.1: HDR10 underneath, an RPU on every frame, muxed by mkvmerge (which writes the configuration).
-      "${FF[@]}" -f lavfi -i "$v" -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -x265-params "$HDR10_PARAMS:keyint=$every" -f hevc "$WORK/base.hevc"
-      local frames; frames=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$WORK/base.hevc")
-      cat > "$WORK/rpu.json" <<JSON
-{ "cm_version": "V40", "profile": "8.1", "length": $frames,
-  "level6": { "max_display_mastering_luminance": 1000, "min_display_mastering_luminance": 1, "max_content_light_level": 1000, "max_frame_average_light_level": 400 } }
-JSON
-      "$DOVI_TOOL" generate -j "$WORK/rpu.json" -o "$WORK/rpu.bin" >/dev/null
-      "$DOVI_TOOL" inject-rpu -i "$WORK/base.hevc" --rpu-in "$WORK/rpu.bin" -o "$WORK/dv.hevc" >/dev/null
-      "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound.mka"
-      mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/dv.hevc" "$WORK/sound.mka" ;;
+      # Made as the HDR10+ clip is (the stream, then mkvmerge), without its dynamic metadata: with
+      # FFmpeg's own Matroska writer a Fire TV showed no picture at all for it.
+      "${FF[@]}" -f lavfi -i "$v" -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -x265-params "$HDR10_PARAMS:keyint=$every" -f hevc "$WORK/h10only.hevc"
+      "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound10.mka"
+      mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/h10only.hevc" "$WORK/sound10.mka" ;;
     hlg)
       # HLG (broadcast HDR): many TVs switch to a picture mode of its own.
       "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \

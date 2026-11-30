@@ -217,3 +217,12 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
         }
     }
 }
+
+@Composable
+actual fun KeepScreenOn(on: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view, on) {
+        view.keepScreenOn = on
+        onDispose { view.keepScreenOn = false }
+    }
+}

@@ -153,6 +153,17 @@ fun AvSyncScreen(
     }
 
     val askFirst = rememberCameraAndMicPermission { chosen?.let { start(it) } }
+    // The phone locking mid-run stops the camera: the screen stays on while it runs.
+    dev.nitrate.mobile.platform.KeepScreenOn(running)
+    // The TV flashes white and beeps for minutes: said before every start, and asked.
+    var warning by remember { mutableStateOf(false) }
+    if (warning) NitrateDialog(
+        onDismissRequest = { warning = false },
+        title = { Text("Flashing light and loud beeps") },
+        text = { Text("The TV flashes bright white and beeps about every 2 seconds for several minutes. If anyone watching has photosensitive epilepsy, or is sensitive to flashing light or loud sound, don't run it with them in the room.") },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { warning = false; askFirst { chosen?.let { start(it) } } }) { Text("Start") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { warning = false }) { Text("Cancel") } },
+    )
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = ScreenPadding, vertical = 12.dp),
@@ -183,7 +194,8 @@ fun AvSyncScreen(
                     Level("Beep", levels.second)
                     OutlinedButton(onClick = { job?.cancel() }) { Text("Stop") }
                 } else {
-                    Button(onClick = { askFirst { chosen?.let { start(it) } } }) {
+                    Text("⚠ Flashing light and loud beeps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    Button(onClick = { warning = true }) {
                         Text(if (results.isNullOrEmpty()) "Start (about ${clips!!.size * 40 / 60 + 1} min)" else "Check again")
                     }
                 }
@@ -200,6 +212,19 @@ fun AvSyncScreen(
                         c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k), v) }
                     }
                     done.filter { it.measure == null }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+                    // The first sound clip timed again at the end: the run is trusted only if they agree.
+                    val check = AvSync.consistency(done)
+                    val gap = check.gapMs
+                    Text(
+                        when {
+                            check.reliable -> "✓ Checked: the first clip timed again within $gap ms"
+                            gap != null -> "✗ Not reliable: the first clip timed again ${gap} ms apart. Hold the phone still and check again"
+                            else -> "✗ Not checked: the first clip couldn't be timed again. Check again"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (check.reliable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                     // Ways out no clip can be made for: none is corrected, said once at the end.
                     val untimed = AvSync.untimedInLibrary(untimedTv, library)
                     if (untimed.isNotEmpty()) Text(
@@ -208,7 +233,7 @@ fun AvSyncScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp),
                     )
-                    if (c.sound.isNotEmpty() && chosen != null) {
+                    if (c.sound.isNotEmpty() && chosen != null && check.reliable) {
                         val note = saved
                         if (note == null) Button(onClick = { save(chosen, done) }) { Text("Save on ${RemoteDevices.name(chosen)}") }
                         else Text(note, style = MaterialTheme.typography.titleMedium)
@@ -219,8 +244,9 @@ fun AvSyncScreen(
     }
 }
 
-/** A clip's format in words: its picture, or its way out. */
+/** A clip's format in words: its picture, or its way out (the end's repeat as "… again"). */
 private fun formatLabel(format: String): String = when {
+    AvSync.isRepeat(format) -> formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)) + " again"
     AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
     format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))
     else -> AvSync.outputLabel(format)

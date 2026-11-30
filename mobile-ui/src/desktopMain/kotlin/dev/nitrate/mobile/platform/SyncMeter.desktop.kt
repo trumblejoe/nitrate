@@ -8,3 +8,6 @@ actual fun rememberSyncMeter(): SyncMeter? = null
 
 @Composable
 actual fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit = { it() }
+
+@Composable
+actual fun KeepScreenOn(on: Boolean) = Unit

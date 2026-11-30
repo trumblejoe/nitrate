@@ -26,3 +26,7 @@ expect fun rememberSyncMeter(): SyncMeter?
 /** Asks for the camera and microphone if needed, then [onGranted]; the answer runs `proceed` when already allowed. */
 @Composable
 expect fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit
+
+/** Keeps the screen on while [on] (the audio sync check: a phone locking mid-run stops the camera). */
+@Composable
+expect fun KeepScreenOn(on: Boolean)
