@@ -61,6 +61,7 @@ fun AvSyncScreen(
     /** Results to show at once (screenshot tests), and the ways out that TV sends untouched that no clip times. */
     shown: List<AvSync.Result>? = null,
     shownUntimed: List<String> = emptyList(),
+    shownDevice: String? = null,
 ) {
     val container = actions.container
     val server = actions.server
@@ -77,6 +78,8 @@ fun AvSyncScreen(
         value = runCatching { server.soundFiles(listOf("dts", "eac3")) }.getOrNull()?.takeIf { it.isNotEmpty() }
     }
     var untimedTv by remember { mutableStateOf(shownUntimed) }
+    // The TV's sound output measured (and in words), from its first answer.
+    var device by remember { mutableStateOf(shownDevice?.let { "test" to it }) }
     var tv by remember { mutableStateOf<ServerSession?>(null) }
     val chosen = tv ?: tvs?.firstOrNull()
     var step by remember { mutableStateOf<AvSync.Step?>(null) }
@@ -90,6 +93,7 @@ fun AvSyncScreen(
         val byFormat = clips.orEmpty()
         results = null
         saved = null
+        device = null
         job = scope.launch {
             val run = "sync-" + dev.nitrate.android.nowMs()
             // The TV's answers for this run, kept from the start so none is missed.
@@ -106,7 +110,9 @@ fun AvSyncScreen(
                                 val m = news.receive()
                                 if (m.kind == RemoteSync.Kind.PLAYING && m.clipId == byFormat[f]) {
                                     untimedTv = m.untimed
-                                    out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate)
+                                    val d = m.device
+                                    if (device == null && d != null) device = d to (m.deviceLabel ?: d)
+                                    out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate, m.device, m.deviceLabel)
                                 }
                             }
                             out
@@ -134,7 +140,7 @@ fun AvSyncScreen(
             val run = "save-" + dev.nitrate.android.nowMs()
             // Listening before asking, so the TV's answer isn't missed.
             val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
-            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, delays = corrections.sound, pictures = corrections.picture)) }
+            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, delays = corrections.sound, pictures = corrections.picture, device = device?.first, deviceLabel = device?.second)) }
             saved = if (answer.await() != null) "Saved on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
         }
     }
@@ -172,6 +178,8 @@ fun AvSyncScreen(
                 }
                 results?.takeIf { it.isNotEmpty() }?.let { done ->
                     val c = AvSync.corrections(done)
+                    // What these numbers are for: the sound output measured (they're kept for it alone).
+                    device?.let { Text("On ${it.second}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                     if (c.sound.isNotEmpty()) {
                         Text("Sound", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k), v) }

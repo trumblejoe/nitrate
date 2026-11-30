@@ -32,7 +32,13 @@ object ClipPlayers {
         }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(mapOf("Authorization" to server.authorizationHeader()))
+        // Tunneled playback as this device plays films, when it's on (the TV's hardware then keeps
+        // sound and picture together, so it's timed apart).
+        val selector = androidx.media3.exoplayer.trackselection.DefaultTrackSelector(context).apply {
+            parameters = buildUponParameters().setTunnelingEnabled(settings.tunneling).build()
+        }
         return ExoPlayer.Builder(context)
+            .setTrackSelector(selector)
             .setRenderersFactory(renderers)
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
@@ -69,13 +75,13 @@ object ClipPlayers {
         display?.refreshRate?.takeIf { it > 0 }?.let { dev.nitrate.core.playback.AvSync.rateKey(it) }
     }.getOrNull()
 
-    /** A video format's range as a key: "dovi" for Dolby Vision, "hdr10" for PQ or HLG, null for SDR (or not known yet). */
+    /** A video format's range as a key: "dovi" for Dolby Vision, "hdr10" for PQ, "hlg", null for SDR (or not known yet). */
     @OptIn(UnstableApi::class)
     fun rangeOf(format: androidx.media3.common.Format?): String? = when {
         format == null -> null
         format.sampleMimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "dovi"
-        format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 ||
-            format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_HLG -> "hdr10"
+        format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_ST2084 -> "hdr10"
+        format.colorInfo?.colorTransfer == androidx.media3.common.C.COLOR_TRANSFER_HLG -> "hlg"
         else -> null
     }
 }

@@ -78,21 +78,42 @@ class AvSyncTest {
         assertNull(AvSync.measure(light, tone))
     }
 
-    @Test fun savedByWayOutAndPictureAndAddedToTheUsersOwn() {
+    @Test fun savedPerSoundOutputAndAddedToTheUsersOwn() {
+        val receiver = AvSync.deviceKey("HDMI:DENON-AVR", tunneled = false)
+        val headphones = AvSync.deviceKey("BLUETOOTH:Buds", tunneled = false)
         var s = PlaybackSettings(audioDelayMs = 25)
-        s = AvSync.saved(s, mapOf("dts" to -60, "pcm2" to 0), mapOf("60" to 20, "dovi" to -40))
-        assertEquals(mapOf("dts" to -60), s.outputDelays)
-        assertEquals(mapOf("60" to 20, "dovi" to -40), s.pictureDelays)
-        assertEquals(-35, AvSync.delayFor(s, "dts"))
-        assertEquals(-15, AvSync.delayFor(s, "dts", rate = "60"))
-        assertEquals(-75, AvSync.delayFor(s, "dts", rate = "24", range = "dovi"))
+        s = AvSync.saved(s, receiver, "DENON-AVR (HDMI)", mapOf("dts" to -60, "pcm2" to 0), mapOf("60" to 20, "dovi" to -40))
+        assertEquals(MeasuredSync("DENON-AVR (HDMI)", mapOf("dts" to -60), mapOf("60" to 20, "dovi" to -40)), s.measuredSync[receiver])
+        assertEquals(-35, AvSync.delayFor(s, receiver, "dts"))
+        assertEquals(-15, AvSync.delayFor(s, receiver, "dts", rate = "60"))
+        assertEquals(-75, AvSync.delayFor(s, receiver, "dts", rate = "24", range = "dovi"))
         // A way out never timed (DTS-HD MA) adds nothing.
-        assertEquals(25, AvSync.delayFor(s, "dtshd"))
-        assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", AvSync.summary(s.outputDelays, s.pictureDelays))
+        assertEquals(25, AvSync.delayFor(s, receiver, "dtshd"))
+        // The receiver's corrections never land on other outputs, or on tunneled playback through it.
+        assertEquals(25, AvSync.delayFor(s, headphones, "pcm2"))
+        assertEquals(25, AvSync.delayFor(s, AvSync.deviceKey("HDMI:DENON-AVR", tunneled = true), "dts"))
+        // Each output keeps its own; nothing to correct removes the output's entry.
+        s = AvSync.saved(s, headphones, "Buds (Bluetooth)", mapOf("pcm2" to -180), emptyMap())
+        assertEquals(setOf(receiver, headphones), s.measuredSync.keys)
+        s = AvSync.saved(s, headphones, "Buds (Bluetooth)", mapOf("pcm2" to 0), emptyMap())
+        assertEquals(setOf(receiver), s.measuredSync.keys)
+        assertEquals("DTS untouched −60 ms · 60 Hz +20 ms · Dolby Vision −40 ms", s.measuredSync.getValue(receiver).let { AvSync.summary(it.sound, it.picture) })
+        assertEquals("DENON-AVR (HDMI) · tunneled", AvSync.deviceLabel("DENON-AVR (HDMI)", tunneled = true))
         assertEquals("Decoded here · 5.1", AvSync.outputLabel(AvSync.pcm(6)))
         assertEquals("24", AvSync.rateKey(23.976f))
         assertEquals("50", AvSync.rateKey(50f))
         assertEquals("60", AvSync.rateKey(59.94f))
+    }
+
+    /** Which picture correction a play uses: profile 7's and HDR10+'s own when measured; HLG falls back to HDR10's. */
+    @Test fun pictureCorrectionForAPlay() {
+        val m = MeasuredSync(picture = mapOf("dovi7" to -60, "hdr10plus" to -20, "hdr10" to -10))
+        assertEquals("dovi7", AvSync.rangeFor("dovi", profile7 = true, hdr10Plus = false, measured = m))
+        assertEquals("hdr10", AvSync.rangeFor("hdr10", profile7 = true, hdr10Plus = false, measured = MeasuredSync()))
+        assertEquals("hdr10plus", AvSync.rangeFor("hdr10", profile7 = false, hdr10Plus = true, measured = m))
+        assertEquals("hdr10", AvSync.rangeFor("hlg", profile7 = false, hdr10Plus = false, measured = m))
+        assertEquals("hlg", AvSync.rangeFor("hlg", profile7 = false, hdr10Plus = false, measured = m.copy(picture = m.picture + ("hlg" to -30))))
+        assertNull(AvSync.rangeFor(null, profile7 = false, hdr10Plus = false, measured = m))
     }
 
     /**

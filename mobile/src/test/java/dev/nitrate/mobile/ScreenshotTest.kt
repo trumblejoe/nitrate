@@ -1550,11 +1550,12 @@ class ScreenshotTest {
     }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
 
     /**
-     * Audio sync check results: sound by way out (stereo in sync, 5.1 and DTS corrected), picture
+     * Audio sync check results, for the sound output measured: sound by way out (stereo in sync, 5.1 and DTS corrected), picture
      * (60 Hz and Dolby Vision against 24 Hz), a clip that wasn't heard, the lossless format no clip
      * can time that the library holds, and Save on the TV.
      */
     @Test fun avSyncResults() = shoot("phone-av-sync-results", act = {
+        compose.onNodeWithText("On DENON-AVR (HDMI)").assertExists()
         compose.onNodeWithText("Decoded here · 5.1").assertExists()
         compose.onNodeWithText("−80 ms (sound earlier)").assertExists()
         compose.onNodeWithText("Dolby Vision").assertExists()
@@ -1571,7 +1572,7 @@ class ScreenshotTest {
             r("picture:60", "pcm2", 26, rate = "60"),
             r("picture:dovi", "pcm2", 61),
             dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
-        ), shownUntimed = listOf("dtshd", "eac3joc"))
+        ), shownUntimed = listOf("dtshd", "eac3joc"), shownDevice = "DENON-AVR (HDMI)")
     }
 
     /** A meter that records nothing (the screen's layout only). */

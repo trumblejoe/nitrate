@@ -22,6 +22,9 @@ data class RemoteSync(
     val output: String? = null,
     /** PLAYING: the display's rate ([dev.nitrate.core.playback.AvSync.rateKey]). */
     val rate: String? = null,
+    /** PLAYING, SAVE: the sound output measured ([dev.nitrate.core.playback.AvSync.deviceKey]) and in words. */
+    val device: String? = null,
+    val deviceLabel: String? = null,
     /** PLAYING: ways out this TV sends untouched that no clip can time ([dev.nitrate.core.playback.AvSync.UNTIMED]). */
     val untimed: List<String> = emptyList(),
     /** SAVE: corrections by way out, and by picture (rate, range), ms. */

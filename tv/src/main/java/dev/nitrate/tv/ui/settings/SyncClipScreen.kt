@@ -69,10 +69,14 @@ private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.p
             override fun onAudioTrackInitialized(e: AnalyticsListener.EventTime, config: androidx.media3.exoplayer.audio.AudioSink.AudioTrackConfig) {
                 if (told) return
                 told = true
+                // The sound output being measured (tunneled playback apart), so the phone's numbers are kept for it alone.
+                val output = dev.nitrate.android.playback.SoundOutputs.current(context).value
                 tell(RemoteSync(
                     RemoteSync.Kind.PLAYING, run, clipId = clipId,
                     output = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig)),
                     rate = ClipPlayers.displayRate(context),
+                    device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, config.tunneling),
+                    deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: "This TV", config.tunneling),
                     untimed = dev.nitrate.core.playback.AvSync.untimedOf(container.capabilities.passthroughExtras),
                 ))
             }

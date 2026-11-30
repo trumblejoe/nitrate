@@ -215,6 +215,8 @@ class PlaybackSession(
     @Volatile private var measuredIn: dev.nitrate.core.playback.PlaybackSettings? = null
     /** How the sound goes out now ([ClipPlayers.outputOf]), once the audio track says. */
     @Volatile private var soundOut: String? = null
+    /** The audio track is tunneled (the TV's hardware keeps sound and picture together). */
+    @Volatile private var soundTunneled = false
     /** This file is dual-layer Dolby Vision (profile 7), as opened ([DolbyVisionProfile7]). */
     @Volatile private var isProfile7 = false
     /** The measured audio sync for how the sound goes out and the picture shows now, added to the user's own. */
@@ -229,19 +231,18 @@ class PlaybackSession(
         val s = measuredIn ?: return
         val out = soundOut ?: return
         val rate = ClipPlayers.displayRate(appContext)
-        // Profile 7 and HDR10+ use their own measurements where the phone made them, else what
-        // they play as here (Dolby Vision or HDR10; HDR10+ is HDR10 with metadata the TV may use).
-        val seen = ClipPlayers.rangeOf(videoFormat)
+        // What was measured on this sound output (tunneled playback apart): a receiver's
+        // corrections never land on Bluetooth headphones.
+        val device = dev.nitrate.core.playback.AvSync.deviceKey(SoundOutputs.current(appContext).value?.key, soundTunneled)
+        val m = s.measuredSync[device]
+        // Profile 7, HDR10+ and HLG use their own measurements where the phone made them, else what
+        // they play as here (Dolby Vision or HDR10).
         val hdr10Plus = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.rangeType?.equals("HDR10Plus", ignoreCase = true) == true
-        val range = when {
-            isProfile7 && "dovi7" in s.pictureDelays -> "dovi7"
-            hdr10Plus && seen == "hdr10" && "hdr10plus" in s.pictureDelays -> "hdr10plus"
-            else -> seen
-        }
-        val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), out, rate, range)
+        val range = dev.nitrate.core.playback.AvSync.rangeFor(ClipPlayers.rangeOf(videoFormat), isProfile7, hdr10Plus, m)
+        val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), device, out, rate, range)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L
-            log("Audio sync measured by the phone for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}" +
+            log("Audio sync measured by the phone on ${m?.label ?: device} for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}" +
                 listOfNotNull(rate, range).joinToString("") { " · " + dev.nitrate.core.playback.AvSync.pictureLabel(it) } +
                 ": ${dev.nitrate.core.playback.AvSync.signed(measured)}")
         }
@@ -878,6 +879,7 @@ class PlaybackSession(
                 passedThrough = if (decoded) null else audioInFormat?.let { NightModeDecoding.codecOf(it) }
                 // The audio sync the phone measured for this way out (the TV and receiver's own delay).
                 soundOut = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig))
+                soundTunneled = config.tunneling
                 applyMeasured()
                 syncWatch.soundPath(passedThrough?.let { "${dev.nitrate.core.playback.codecLabel(it)} passed through to the receiver" } ?: "")
                 log("Audio out: ${encodingName(config.encoding)} ${Integer.bitCount(config.channelConfig)}ch ${config.sampleRate}Hz${if (config.tunneling) " tunneled" else ""}${if (config.offload) " offloaded" else ""}; mixer ${mixer ?: "?"}Hz")

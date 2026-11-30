@@ -11,6 +11,20 @@ data class LightSample(val atNs: Long, val exposureNs: Long, val luma: Float)
 /** The microphone's level at the beep's pitch over one short block starting [atNs] (the same clock). */
 data class ToneSample(val atNs: Long, val level: Float)
 
+/**
+ * What the phone measured on one sound output: a correction per way the sound goes out ([sound], by
+ * [AvSync.outputLabel] keys) and per picture ([picture]: display rate "60"/"50" and range
+ * "hdr10"/"hdr10plus"/"hlg"/"dovi"/"dovi7", against the check's reference picture), in ms.
+ */
+@kotlinx.serialization.Serializable
+data class MeasuredSync(
+    /** The output in words, e.g. "DENON-AVR (HDMI)", "· tunneled" added for tunneled playback. */
+    val label: String = "",
+    val sound: Map<String, Int> = emptyMap(),
+    val picture: Map<String, Int> = emptyMap(),
+    val atMs: Long = 0,
+)
+
 /** What one clip measured: the sound's lead or lag against the picture ([soundLateMs] positive: sound later). */
 data class AvMeasure(val soundLateMs: Int, val pairs: Int, val spreadMs: Int) {
     /** The Audio sync that puts them together (positive moves the sound later), to the nearest 5 ms. */
@@ -24,8 +38,8 @@ data class AvMeasure(val soundLateMs: Int, val pairs: Int, val spreadMs: Int) {
  * between each flash and its beep is how far the TV and receiver put the sound off the picture
  * (the phone a few metres away hears what the viewer hears). Measured per way the sound leaves
  * the TV (decoded here by channels, or each format untouched) and per picture (display rate, HDR,
- * Dolby Vision), and saved on the TV as [PlaybackSettings.outputDelays] and
- * [PlaybackSettings.pictureDelays].
+ * Dolby Vision), and saved on the TV per sound output ([PlaybackSettings.measuredSync]), tunneled
+ * playback apart.
  */
 object AvSync {
     /** Time between flashes in the clips (48 frames at 23.976). */
@@ -51,7 +65,7 @@ object AvSync {
      * first (stereo PCM is the reference), each way the sound can leave the TV, all SDR at 23.976;
      * then the picture clips (stereo PCM sound) at other rates and in HDR.
      */
-    val FORMATS = listOf("pcm", "pcm6", "pcm8", "dts", "truehd", "eac3", "ac3", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:dovi", "picture:dovi7")
+    val FORMATS = listOf("pcm", "pcm6", "pcm8", "dts", "truehd", "eac3", "ac3", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
 
     /** The frame rate a clip plays at, for the TV to switch to as it does for a film. */
     fun fpsOf(format: String): Float = when (format) {
@@ -63,7 +77,7 @@ object AvSync {
     /** A picture clip's range ("hdr10", "hdr10plus", "dovi", "dovi7": dual-layer profile 7, however this TV plays it), or null for SDR. */
     fun rangeOf(format: String): String? = format.removePrefix("picture:").takeIf { format.startsWith("picture:") && it in RANGES }
 
-    private val RANGES = setOf("hdr10", "hdr10plus", "dovi", "dovi7")
+    private val RANGES = setOf("hdr10", "hdr10plus", "hlg", "dovi", "dovi7")
 
     /** Whether a clip times the picture (its sound is the stereo reference's). */
     fun isPicture(format: String) = format.startsWith("picture:")
@@ -96,6 +110,7 @@ object AvSync {
     fun pictureLabel(key: String): String = when (key) {
         "hdr10" -> "HDR10"
         "hdr10plus" -> "HDR10+"
+        "hlg" -> "HLG"
         "dovi" -> "Dolby Vision"
         "dovi7" -> "Dolby Vision 7"
         "24" -> "24 Hz"
@@ -194,23 +209,56 @@ object AvSync {
         else -> "The timings disagreed: hold the phone still and try again"
     }
 
-    /** [settings] with a check's corrections in place of any earlier ones (zeros left out). */
-    fun saved(settings: PlaybackSettings, sound: Map<String, Int>, picture: Map<String, Int>): PlaybackSettings = settings.copy(
-        outputDelays = sound.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
-        pictureDelays = picture.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
-    )
+    /** A sound output's key for [PlaybackSettings.measuredSync]: its [SoundOutput.key], "#tunneled" for tunneled playback. */
+    fun deviceKey(output: String?, tunneled: Boolean): String = (output ?: "unknown") + if (tunneled) "#tunneled" else ""
+
+    /** The output in words for [MeasuredSync.label]. */
+    fun deviceLabel(output: String, tunneled: Boolean): String = output + if (tunneled) " · tunneled" else ""
 
     /**
-     * The Audio sync for a play: the user's own, plus what was measured for how its sound goes out
-     * ([output]), the display's rate ([rate], [rateKey]) and its picture's range ([range]: "hdr10",
-     * "dovi"; null for SDR). A way out never timed adds nothing.
+     * [settings] with a check's corrections for the output [device] in place of any earlier ones for
+     * it (zeros left out; none at all removes the output's entry). Other outputs keep theirs.
      */
-    fun delayFor(settings: PlaybackSettings, output: String?, rate: String? = null, range: String? = null): Int = AudioSync.clamp(
-        settings.audioDelayMs +
-            (output?.let { settings.outputDelays[it] } ?: 0) +
-            (rate?.let { settings.pictureDelays[it] } ?: 0) +
-            (range?.let { settings.pictureDelays[it] } ?: 0),
-    )
+    fun saved(settings: PlaybackSettings, device: String, label: String, sound: Map<String, Int>, picture: Map<String, Int>, atMs: Long = 0): PlaybackSettings {
+        val m = MeasuredSync(
+            label = label,
+            sound = sound.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
+            picture = picture.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
+            atMs = atMs,
+        )
+        val all = if (m.sound.isEmpty() && m.picture.isEmpty()) settings.measuredSync - device else settings.measuredSync + (device to m)
+        return settings.copy(measuredSync = all)
+    }
+
+    /**
+     * Which picture correction a play uses: the range it shows as here ([seen]: "dovi", "hdr10",
+     * "hlg"), or a finer one measured for it (a dual-layer profile 7 file: "dovi7"; an HDR10+ file
+     * shown as HDR10: "hdr10plus"); HLG not measured uses HDR10's.
+     */
+    fun rangeFor(seen: String?, profile7: Boolean, hdr10Plus: Boolean, measured: MeasuredSync?): String? {
+        val m = measured?.picture.orEmpty()
+        return when {
+            profile7 && "dovi7" in m -> "dovi7"
+            hdr10Plus && seen == "hdr10" && "hdr10plus" in m -> "hdr10plus"
+            seen == "hlg" && "hlg" !in m -> "hdr10"
+            else -> seen
+        }
+    }
+
+    /**
+     * The Audio sync for a play: the user's own, plus what was measured on this sound output
+     * ([device], [deviceKey]) for how its sound goes out ([output]), the display's rate ([rate],
+     * [rateKey]) and its picture's range ([range]). An output or way out never timed adds nothing.
+     */
+    fun delayFor(settings: PlaybackSettings, device: String?, output: String?, rate: String? = null, range: String? = null): Int {
+        val m = device?.let { settings.measuredSync[it] }
+        return AudioSync.clamp(
+            settings.audioDelayMs +
+                (output?.let { m?.sound?.get(it) } ?: 0) +
+                (rate?.let { m?.picture?.get(it) } ?: 0) +
+                (range?.let { m?.picture?.get(it) } ?: 0),
+        )
+    }
 
     /** "DTS untouched −60 ms · 60 Hz +20 ms" for Picture & sound. */
     fun summary(sound: Map<String, Int>, picture: Map<String, Int> = emptyMap()): String =
@@ -233,7 +281,7 @@ object AvSync {
         val correction: Int? get() = measure?.correctionMs
     }
 
-    /** What the TV saves: by way out ([PlaybackSettings.outputDelays]) and by picture ([PlaybackSettings.pictureDelays]). */
+    /** What the TV saves for the output measured: by way out and by picture ([MeasuredSync]). */
     data class Corrections(val sound: Map<String, Int>, val picture: Map<String, Int>)
 
     /** Closer than this is in sync: no correction. */
@@ -276,8 +324,11 @@ object AvSync {
     /** How long to wait for the TV to say it's playing (a refresh-rate switch first takes a few seconds). */
     const val ANSWER_MS = 25_000L
 
-    /** What the TV says as a clip starts: how its sound goes out ([outputLabel] key) and the display's rate ([rateKey]). */
-    data class Playing(val output: String, val rate: String?)
+    /**
+     * What the TV says as a clip starts: how its sound goes out ([outputLabel] key), the display's
+     * rate ([rateKey]), and the sound output it's measuring ([deviceKey], in words [deviceLabel]).
+     */
+    data class Playing(val output: String, val rate: String?, val device: String? = null, val deviceLabel: String? = null)
 
     /**
      * Times each clip in [formats] (in [FORMATS] order): starts [record]ing, has the TV [play] the

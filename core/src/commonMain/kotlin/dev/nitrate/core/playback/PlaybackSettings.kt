@@ -148,16 +148,11 @@ data class PlaybackSettings(
      */
     val dtsCoreOnly: Boolean = false,
     /**
-     * Audio sync measured by the phone's audio sync check ([AvSync]), by what goes out: "pcm"
-     * (decoded here) or the codec sent untouched ("dts"…), in ms (positive: sound later). Added to
-     * [audioDelayMs] for plays whose sound goes out that way.
+     * Audio sync measured by the phone's audio sync check ([AvSync]), by sound output
+     * ([AvSync.deviceKey]: the output's [SoundOutput.key], "#tunneled" added for tunneled playback):
+     * a correction per way the sound goes out and per picture, added to [audioDelayMs].
      */
-    val outputDelays: Map<String, Int> = emptyMap(),
-    /**
-     * The picture's part of the measured audio sync ([AvSync]): by display rate ("60", "50") and
-     * range ("hdr10", "dovi"), against the check's reference picture (SDR at its rate), in ms.
-     */
-    val pictureDelays: Map<String, Int> = emptyMap(),
+    val measuredSync: Map<String, MeasuredSync> = emptyMap(),
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

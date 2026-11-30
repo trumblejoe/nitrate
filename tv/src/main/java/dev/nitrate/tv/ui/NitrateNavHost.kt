@@ -851,7 +851,9 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     nav.navigate(SyncClipRoute(clip, ask.run, ask.deviceId, ask.fps ?: 23.976f))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
-                    container.playbackSettings.update { dev.nitrate.core.playback.AvSync.saved(it, ask.delays, ask.pictures) }
+                    container.playbackSettings.update {
+                        dev.nitrate.core.playback.AvSync.saved(it, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, System.currentTimeMillis())
+                    }
                     container.remote.answerSync(ask.deviceId, dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.SAVED, ask.run))
                 }
                 else -> Unit
