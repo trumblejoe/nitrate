@@ -47,6 +47,9 @@ class SyncWatch {
     // The last look's offset in this steady stretch (null: none yet), to tell a stall from drift.
     private var prevOffsetMs: Long? = null
     private var stallCount = 0
+    // The last look's jump, when the last look was one: a jump straight back is the clock wobbling.
+    private var pendingJumpMs: Long? = null
+    private var wobbleCount = 0
 
     /** How many times drift was fixed in this playback. */
     val driftFixes: Int get() = fixes
@@ -57,6 +60,17 @@ class SyncWatch {
     /** How far the last stall moved the clock, in ms. */
     var lastStallMs: Long = 0
         private set
+
+    /**
+     * Whether the last jump undid the one before it (one look apart, opposite ways, within
+     * [STALL_STEP_MS] of each other): the device's sound clock wobbling (Fire TV passing DTS
+     * through), not the sound stopping.
+     */
+    var lastJumpWasReturn: Boolean = false
+        private set
+
+    /** How many times the clock jumped and straight back in this playback. */
+    val wobbles: Int get() = wobbleCount
 
     val warning: SyncWarning? get() = current
 
@@ -76,6 +90,7 @@ class SyncWatch {
         lastOffsetMs = 0
         overSamples = 0
         prevOffsetMs = null
+        pendingJumpMs = null
     }
 
     /** What the sound goes out as, for the warning's words (e.g. "DTS passed through to the receiver"). */
@@ -96,6 +111,7 @@ class SyncWatch {
             baseline = null
             overSamples = 0
             prevOffsetMs = null
+            pendingJumpMs = null
             return null
         }
         val base = baseline ?: (positionMs to realMs).also {
@@ -110,6 +126,11 @@ class SyncWatch {
         if (before != null && kotlin.math.abs(offset - before) > STALL_STEP_MS) {
             stallCount++
             lastStallMs = offset - before
+            val previous = pendingJumpMs
+            lastJumpWasReturn = previous != null && (previous > 0) != (lastStallMs > 0) &&
+                kotlin.math.abs(previous + lastStallMs) <= STALL_STEP_MS
+            if (lastJumpWasReturn) wobbleCount++
+            pendingJumpMs = if (lastJumpWasReturn) null else lastStallMs
             carriedMs = before
             baseline = positionMs to realMs
             lastOffsetMs = before
@@ -118,6 +139,7 @@ class SyncWatch {
         }
         prevOffsetMs = offset
         lastOffsetMs = offset
+        pendingJumpMs = null
         val elapsed = (realMs - steadySinceMs).coerceAtLeast(1)
         val drifting = kotlin.math.abs(offset) >= DRIFT_MS && kotlin.math.abs(offset).toDouble() / elapsed >= DRIFT_RATE
         overSamples = if (drifting) overSamples + 1 else 0

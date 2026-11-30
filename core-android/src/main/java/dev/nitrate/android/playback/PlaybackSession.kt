@@ -775,7 +775,10 @@ class PlaybackSession(
                 val steady = exo.isPlaying && exo.playbackState == Player.STATE_READY && exo.playbackParameters.speed == 1f && !quiet && group == null
                 val stallsBefore = syncWatch.stalls
                 val fixed = syncWatch.clock(exo.currentPosition, System.currentTimeMillis(), steady)
-                if (syncWatch.stalls > stallsBefore) log("Sound held up for a moment (${syncWatch.lastStallMs} ms); not drift, so not lined up again")
+                if (syncWatch.stalls > stallsBefore) log(
+                    if (syncWatch.lastJumpWasReturn) "Sound clock jumped back (${syncWatch.lastStallMs} ms): its timing wobbled, the sound didn't stop; not drift"
+                    else "Sound clock jumped (${syncWatch.lastStallMs} ms): the sound held up, or its timing wobbled; not drift, so not lined up again",
+                )
                 val drift = fixed ?: continue
                 if (autoResync) {
                     log("Sound and picture drifted ${drift} ms apart; lined up again")

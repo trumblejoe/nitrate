@@ -154,6 +154,27 @@ class SyncWatchTest {
         assertTrue(later.isNotEmpty())
     }
 
+    /** The clock jumping 142 ms behind and straight back (Fire TV passing DTS through) is a wobble, not drift. */
+    @Test fun aJumpStraightBackIsAWobble() {
+        val w = SyncWatch()
+        w.settling(0)
+        var t = 5_000L
+        var pos = 0L
+        val asked = mutableListOf<Long>()
+        while (t < 60_000) {
+            if (t == 25_000L) pos -= 142
+            if (t == 27_000L) pos += 145
+            w.clock(pos, t, steady = true)?.let { asked += it }
+            if (t == 25_000L) assertTrue(!w.lastJumpWasReturn)
+            if (t == 27_000L) assertTrue(w.lastJumpWasReturn)
+            t += SyncWatch.CLOCK_EVERY_MS
+            pos += SyncWatch.CLOCK_EVERY_MS
+        }
+        assertTrue(asked.isEmpty(), "asked to re-sync: $asked")
+        assertEquals(1, w.wobbles)
+        assertEquals(145L, w.lastStallMs)
+    }
+
     /** Drift with the sound decoded here: the advice is converting just the sound, not decoding it here (it already is). */
     @Test fun driftWithSoundDecodedHereAdvisesConvertingTheSound() {
         val w = SyncWatch()
