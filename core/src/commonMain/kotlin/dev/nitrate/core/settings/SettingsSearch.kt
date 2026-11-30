@@ -79,6 +79,7 @@ object SettingsSearch {
         SettingEntry("Music loudness", SettingsPlace.SOUND, "levelling normalization volume album songs"),
         SettingEntry("Audio sync", SettingsPlace.SOUND, "delay lip sync lag offset out of step"),
         SettingEntry("Line up drifting sound", SettingsPlace.SOUND, "drift drifting out of sync resync re-sync passthrough receiver dts lip"),
+        SettingEntry("DTS", SettingsPlace.SOUND, "dts-hd dts:x core passthrough receiver decode drift out of sync master audio"),
         SettingEntry("Match frame rate", SettingsPlace.SOUND, "refresh rate judder 24p 23.976 hz display mode", T),
         SettingEntry("Stay at the film's rate", SettingsPlace.SOUND, "refresh rate hold keep afterwards", T),
         SettingEntry("How refresh rate works", SettingsPlace.SOUND, "refresh rate judder black screen", T),

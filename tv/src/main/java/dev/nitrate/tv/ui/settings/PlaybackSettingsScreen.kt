@@ -149,8 +149,15 @@ private fun LazyListScope.mainPage(
             "Line up drifting sound", settings.autoResync, null,
         ) { v -> update { it.copy(autoResync = v) } }
     }
-    // Formats chosen to be decoded here because they kept drifting: each can go back to the receiver.
-    settings.decodeHere.sorted().forEach { codec ->
+    item {
+        // DTS to a receiver: the whole DTS-HD stream, its DTS core only (keeps time on devices
+        // that pass DTS-HD unreliably), or decoded here.
+        val all = dev.nitrate.core.playback.DtsOutput.entries
+        val o = settings.dtsOutput
+        ChoiceRow("DTS", o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+    }
+    // Other formats chosen to be decoded here because they kept drifting: each can go back to the receiver.
+    (settings.decodeHere - "dts").sorted().forEach { codec ->
         item {
             ChoiceRow(
                 "${dev.nitrate.core.playback.codecLabel(codec)} decoded here", "Pass through again", null,

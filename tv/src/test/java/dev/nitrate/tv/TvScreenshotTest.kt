@@ -2648,18 +2648,27 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities)
     }
 
-    /** Drift: "Line up drifting sound" (on by default), and a format chosen to decode here can go back to the receiver. */
+    /**
+     * Drift: "Line up drifting sound" (on by default); DTS's own line (here Decode here, as the drift
+     * fix sets it) cycles to Pass through DTS-HD, then Core only; another format chosen to decode
+     * here can go back to the receiver.
+     */
     @Test fun driftSettings() = shoot("tv-drift-settings", setup = { c ->
-        c.playbackSettings.update { it.copy(decodeHere = setOf("dts")) }
+        c.playbackSettings.update { it.copy(decodeHere = setOf("dts", "eac3")) }
     }, act = {
         repeat(30) { if (!focusedHasText("Line up drifting sound")) press("down") }
         check(focusedHasText("Line up drifting sound")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("DTS decoded here")) { "the DTS choice can be undone; focused: ${focusedNodes()}" }
+        check(focusedHasText("Decode here")) { "DTS has its own line; focused: ${focusedNodes()}" }
         press("ok")
         // The choice is saved to the device's settings and read back: give it a few frames.
-        repeat(20) { if (shows("DTS decoded here")) { Thread.sleep(25); settle(100) } }
-        check(!shows("DTS decoded here")) { "OK sends DTS to the receiver again" }
+        repeat(20) { if (!focusedHasText("Pass through DTS-HD")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Pass through DTS-HD")) { "OK moves to the next choice; focused: ${focusedNodes()}" }
+        press("ok")
+        repeat(20) { if (!focusedHasText("Core only")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Core only")) { "then the core alone; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("decoded here")) { "other formats can be undone; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities) }
 
     /** Travelling: the quality away from home (Auto by default) and lowering it by itself, reached with the D-pad. */

@@ -209,6 +209,8 @@ class PlaybackSession(
     /** How smoothly the player's screen drew while this played (fed by the app's player on the main thread), for the report. */
     val frames = dev.nitrate.core.playback.FrameStats()
     @Volatile private var decodeHere: Set<String> = emptySet()
+    /** DTS-HD MA and DTS:X sent as their DTS core ([dev.nitrate.core.playback.PlaybackSettings.dtsCoreOnly]). */
+    @Volatile private var dtsCoreOnly = false
     /** The encoded format going out untouched to a receiver now (server codec name), if any. */
     @Volatile private var passedThrough: String? = null
     private val _syncWarning = MutableStateFlow<dev.nitrate.core.playback.SyncWarning?>(null)
@@ -485,7 +487,20 @@ class PlaybackSession(
                         if (nightMode.active && NightModeDecoding.decodeInstead(format)) return androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED
                         // Formats the user chose to decode here (they drifted when passed through).
                         if (NightModeDecoding.codecOf(format) in decodeHere && NightModeDecoding.decodeInstead(format)) return androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED
-                        return super.getFormatSupport(format)
+                        return super.getFormatSupport(NightModeDecoding.coreOnly(format, dtsCoreOnly))
+                    }
+
+                    // DTS core only: DTS-HD MA and DTS:X go out as plain DTS, which Media3 sends as
+                    // the stream's core (its own fallback when a device has no DTS-HD passthrough).
+                    override fun configure(config: androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig) {
+                        val core = NightModeDecoding.coreOnly(config.format, dtsCoreOnly)
+                        if (core === config.format) return super.configure(config)
+                        val b = androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig.Builder(core)
+                            .setPreferredBufferSizeOverride(config.preferredBufferSizeOverride)
+                            .setOutputChannelMapping(config.outputChannelMapping)
+                            .setTimeline(config.timeline)
+                        config.mediaPeriodId?.let { b.setMediaPeriodId(it) }
+                        super.configure(b.build())
                     }
 
                     override fun supportsFormat(format: androidx.media3.common.Format): Boolean =
@@ -720,6 +735,7 @@ class PlaybackSession(
                 threeDMode = s.threeD
                 autoResync = s.autoResync
                 decodeHere = s.decodeHere
+                dtsCoreOnly = s.dtsCoreOnly
                 val upmixChanged = s.upmixStereo != upmixOn || s.speakerLayouts != speakerLayouts
                 upmixOn = s.upmixStereo
                 speakerLayouts = s.speakerLayouts
@@ -1973,6 +1989,15 @@ internal object NightModeDecoding {
         MimeTypes.AUDIO_TRUEHD -> "truehd"
         else -> null
     }
+
+    /**
+     * [format] as plain DTS when [on] and it's DTS-HD MA or DTS:X (both carry a DTS core; DTS Express
+     * has none), so passthrough sends only the core. Otherwise [format] itself.
+     */
+    fun coreOnly(format: androidx.media3.common.Format, on: Boolean): androidx.media3.common.Format =
+        if (on && format.sampleMimeType in CORE_CARRYING) format.buildUpon().setSampleMimeType(MimeTypes.AUDIO_DTS).build() else format
+
+    private val CORE_CARRYING = setOf(MimeTypes.AUDIO_DTS_HD, MimeTypes.AUDIO_DTS_X)
 
     /** An encoded (not PCM) format this device can decode itself, with its own decoder or FFmpeg. */
     fun decodeInstead(format: androidx.media3.common.Format): Boolean {

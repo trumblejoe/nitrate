@@ -151,7 +151,14 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     )
                 }
                 item { Toggle("Line up drifting sound", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
-                playback.decodeHere.sorted().forEach { codec ->
+                // DTS to a receiver (only where this device passes DTS through): the whole DTS-HD
+                // stream, its DTS core only, or decoded here.
+                if (caps.audio["dts"]?.passthrough == true || playback.dtsOutput != dev.nitrate.core.playback.DtsOutput.PASS_THROUGH) item {
+                    val all = dev.nitrate.core.playback.DtsOutput.entries
+                    val o = playback.dtsOutput
+                    Choice("DTS", o.label) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+                }
+                (playback.decodeHere - "dts").sorted().forEach { codec ->
                     item {
                         ListItem(
                             headlineContent = { Text("${dev.nitrate.core.playback.codecLabel(codec)} decoded here") },

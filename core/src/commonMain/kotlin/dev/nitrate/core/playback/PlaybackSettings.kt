@@ -11,6 +11,13 @@ import kotlinx.serialization.Serializable
  */
 enum class Override(val label: String) { ALWAYS("This device"), NEVER("Server converts") }
 
+/** How DTS sound leaves this device ([PlaybackSettings.dtsOutput]). */
+enum class DtsOutput(val label: String) {
+    PASS_THROUGH("Pass through DTS-HD"),
+    CORE("Core only"),
+    DECODE("Decode here"),
+}
+
 @Serializable
 enum class MaxResolution(val label: String, val width: Int?, val height: Int?) {
     AUTO("Auto", null, null),
@@ -135,7 +142,24 @@ data class PlaybackSettings(
      * passed through to a receiver: the lasting fix when they keep drifting from the picture.
      */
     val decodeHere: Set<String> = emptySet(),
+    /**
+     * DTS-HD MA and DTS:X sent to the receiver as their DTS core only (lossy 5.1). Some devices
+     * (Fire TV) pass the whole stream with unreliable timing; the core alone keeps time. See [dtsOutput].
+     */
+    val dtsCoreOnly: Boolean = false,
 ) {
+    /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
+    val dtsOutput: DtsOutput get() = when {
+        "dts" in decodeHere -> DtsOutput.DECODE
+        dtsCoreOnly -> DtsOutput.CORE
+        else -> DtsOutput.PASS_THROUGH
+    }
+
+    fun withDtsOutput(o: DtsOutput): PlaybackSettings = copy(
+        dtsCoreOnly = o == DtsOutput.CORE,
+        decodeHere = if (o == DtsOutput.DECODE) decodeHere + "dts" else decodeHere - "dts",
+    )
+
     /** Whether [id] may be direct played, given what the device claims: the user's choice, else Automatic. */
     fun allows(id: String, claimed: Boolean): Boolean = when (overrides[id]) {
         Override.ALWAYS -> true
