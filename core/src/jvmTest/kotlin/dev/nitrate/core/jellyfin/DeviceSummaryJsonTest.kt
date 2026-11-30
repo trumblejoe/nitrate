@@ -16,6 +16,12 @@ class DeviceSummaryJsonTest {
         assertEquals("\"DENON-AVR\"", json["Output"]!!.jsonObject["Name"].toString())
         assertEquals("[\"dts\"]", json["Sound"]!!.jsonObject["DecodeHere"].toString())
         assertEquals("false", json["Sound"]!!.jsonObject["DtsCoreOnly"].toString())
+        // The picture part as ReceiverSharing reads it: Picture.Hdr, .Rates, .Choices.EightBitOnly.
+        val withPicture = summary.copy(picture = dev.nitrate.core.playback.PictureFacts(hdr = listOf("HDR10"), rates = listOf("24"), choices = dev.nitrate.core.playback.PictureChoices(eightBitOnly = listOf("hevc"))))
+        val picture = JellyfinJson.encodeToJsonElement(DeviceSummary.serializer(), withPicture).jsonObject["Picture"]!!.jsonObject
+        assertEquals("[\"HDR10\"]", picture["Hdr"].toString())
+        assertEquals("[\"24\"]", picture["Rates"].toString())
+        assertEquals("[\"hevc\"]", picture["Choices"]!!.jsonObject["EightBitOnly"].toString())
     }
 
     /** The Companion answers the shared database's summary for one receiver in its own (PascalCase) names. */

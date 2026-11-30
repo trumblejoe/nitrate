@@ -27,6 +27,14 @@ public record CommunityReceiver(
     IReadOnlyList<CommunityGroup> Models,
     IReadOnlyList<CommunityGroup> Devices);
 
+/// <summary>What everyone who shared a record from one playing device (TV box model) has the server convert for its picture.</summary>
+/// <param name="Device">The playing device's model ("AFTKRT").</param>
+/// <param name="Records">How many records.</param>
+/// <param name="ServerConverts">How many set each format to Server converts.</param>
+/// <param name="EightBitOnly">How many convert each codec when 10-bit.</param>
+/// <param name="HeightLimited">How many convert each codec above 1080p.</param>
+public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited);
+
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
 /// <param name="Models">Its models, from the starting list and every one people shared.</param>
@@ -56,13 +64,13 @@ public class ReceiverCommunity
     /// <summary>The largest file read.</summary>
     public const int MaxBytes = 8 * 1024 * 1024;
 
-    private readonly Published<IReadOnlyDictionary<string, CommunityReceiver>> _summary;
+    private readonly Published<Summary> _summary;
     private readonly Published<IReadOnlyList<(string Brand, IReadOnlyList<string> Hdmi, IReadOnlyList<string> Models)>> _models;
 
     /// <summary>Initializes a new instance of the <see cref="ReceiverCommunity"/> class.</summary>
     public ReceiverCommunity(HttpClient http, TimeProvider time, Nitrate.Companion.Storage.CompanionDb? db = null)
     {
-        _summary = new(http, time, db, SummaryUrl, "summary", Parse);
+        _summary = new(http, time, db, SummaryUrl, "summary", ParseSummary);
         _models = new(http, time, db, ModelsUrl, "models", ParseModels);
     }
 
@@ -76,7 +84,47 @@ public class ReceiverCommunity
         }
 
         var summary = await _summary.Get(cancel).ConfigureAwait(false);
-        return summary is not null && summary.TryGetValue(name.ToUpperInvariant(), out var found) ? found : null;
+        return summary is not null && summary.Receivers.TryGetValue(name.ToUpperInvariant(), out var found) ? found : null;
+    }
+
+    /// <summary>What the shared database says about the playing device <paramref name="model"/>'s picture choices, or null when nobody shared one.</summary>
+    public async Task<BoxCommunity?> Box(string model, CancellationToken cancel = default)
+    {
+        var name = model.Trim();
+        if (name.Length == 0)
+        {
+            return null;
+        }
+
+        var summary = await _summary.Get(cancel).ConfigureAwait(false);
+        return summary is not null && summary.Boxes.TryGetValue(name.ToUpperInvariant(), out var found) ? found : null;
+    }
+
+    private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes);
+
+    private static Summary? ParseSummary(string json) => Parse(json) is { } receivers ? new Summary(receivers, ParseBoxes(json)) : null;
+
+    /// <summary>The summary's playing devices by their upper-case model; empty when it has none.</summary>
+    public static IReadOnlyDictionary<string, BoxCommunity> ParseBoxes(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("Boxes", out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                return new Dictionary<string, BoxCommunity>();
+            }
+
+            return list.EnumerateArray()
+                .Where(b => b.ValueKind == JsonValueKind.Object && Text(b, "Device") is { Length: > 0 })
+                .Select(b => new BoxCommunity(Text(b, "Device")!, Count(b, "Records"), Counts(b, "ServerConverts"), Counts(b, "EightBitOnly"), Counts(b, "HeightLimited")))
+                .GroupBy(b => b.Device.ToUpperInvariant())
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return new Dictionary<string, BoxCommunity>();
+        }
     }
 
     /// <summary>The models to choose from, the brands the HDMI name <paramref name="receiver"/> names first; empty when the list can't be read.</summary>

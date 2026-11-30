@@ -39,6 +39,24 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// What everyone who shared a record from this playing device (TV box model) has the server
+    /// convert for its picture (any signed-in person). 204 when nobody did.
+    /// </summary>
+    [HttpGet("Box")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult<BoxCommunity>> Box([FromQuery] string model, CancellationToken cancel)
+    {
+        if (Caller() is null)
+        {
+            return Unauthorized();
+        }
+
+        var found = _community is null ? null : await _community.Box(model ?? string.Empty, cancel).ConfigureAwait(false);
+        return found is null ? NoContent() : Ok(found);
+    }
+
+    /// <summary>
     /// The receiver models to choose from (the shared database's list), the brands this HDMI name
     /// names first (any signed-in person); empty when the list can't be read.
     /// </summary>

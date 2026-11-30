@@ -266,9 +266,10 @@ class PlaybackSession(
         val played = smoothMs
         val seen = troublesSeen.toSet()
         val dropped = droppedFrames
+        val picture = pictureWay()
         smoothMs = 0
         troublesSeen.clear()
-        if (out == null || quiet || played < dev.nitrate.core.playback.PlayTrouble.MIN_PLAY_MS) return
+        if ((out == null && picture == null) || quiet || played < dev.nitrate.core.playback.PlayTrouble.MIN_PLAY_MS) return
         val output = SoundOutputs.current(appContext).value
         val outcome = dev.nitrate.core.playback.PlayOutcome(
             device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, soundTunneled),
@@ -278,10 +279,30 @@ class PlaybackSession(
             drifted = dev.nitrate.core.playback.SyncTrouble.DRIFT in seen || syncWatch.driftFixes > 0 || syncWatch.wobbles >= WOBBLES_FOR_TROUBLE,
             dropouts = dev.nitrate.core.playback.SyncTrouble.SOUND_GAPS in seen || dev.nitrate.core.playback.SyncTrouble.SOUND_RESTARTED in seen,
             jerky = dev.nitrate.core.playback.PlayTrouble.jerky(dropped, played),
+            picture = picture,
         )
-        log("Counted for ${outcome.deviceLabel} · ${dev.nitrate.core.playback.AvSync.outputLabel(out)}: ${played / 60_000} min" +
+        log("Counted for ${outcome.deviceLabel} · ${out?.let(dev.nitrate.core.playback.AvSync::outputLabel) ?: "sound not known"}" +
+            (picture?.let { " · picture ${dev.nitrate.core.playback.PlayTrouble.pictureLabel(it)}" } ?: "") + ": ${played / 60_000} min" +
             listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" })
         appScope.launch { runCatching { settings.update { dev.nitrate.core.playback.PlayTrouble.record(it, outcome, System.currentTimeMillis()) } } }
+    }
+
+    /**
+     * How this play's picture played here ([dev.nitrate.core.playback.PlayTrouble.pictureKey]): the
+     * file's codec and bit depth, the range and size as decoded, hardware or Nitrate's software
+     * decoder. Null when the server converted the picture (nothing on this device to fix).
+     */
+    private fun pictureWay(): String? {
+        val plan = _plan.value ?: return null
+        val converted = plan.method == dev.nitrate.core.model.PlayMethod.TRANSCODE && plan.transcodeReasons.any { it.contains("Video", ignoreCase = true) }
+        if (converted) return null
+        val stream = plan.source.streams.firstOrNull { it.kind == StreamKind.VIDEO } ?: return null
+        val codec = stream.codec?.lowercase() ?: return null
+        val format = videoFormat
+        val height = format?.height?.takeIf { it > 0 } ?: stream.height ?: return null
+        val range = ClipPlayers.rangeOf(format) ?: stream.rangeType?.lowercase()?.takeIf { it != "sdr" }
+        val software = _videoDecoder.value?.startsWith(dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER) == true
+        return dev.nitrate.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, software)
     }
 
     private fun syncChanged() {

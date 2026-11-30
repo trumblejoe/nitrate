@@ -47,6 +47,16 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(overrides = s.overrides + (id to Override.NEVER))
     }
 
+    /** The server converts [codec] above [height] on this device (a picture that kept stuttering at 4K). */
+    data class LimitHeight(val codec: String, val height: Int) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(codecMaxHeight = s.codecMaxHeight + (codec to height))
+    }
+
+    /** The server converts 10-bit [codec] on this device (a 10-bit picture that kept stuttering). */
+    data class EightBitOnly(val codec: String) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(eightBitOnly = s.eightBitOnly + codec, tenBitAllowed = s.tenBitAllowed - codec)
+    }
+
     data object AllowDirectPlay : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(allowDirectPlay = true)
     }

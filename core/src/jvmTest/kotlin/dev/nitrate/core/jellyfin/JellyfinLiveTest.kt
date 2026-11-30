@@ -1219,4 +1219,51 @@ class JellyfinLiveTest {
         assertTrue("its sound", facts!!.audio.isNotEmpty())
         assertTrue("its chapters", client.getItem(episode!!.id).chapters.size >= 2)
     }
+
+    /**
+     * Receivers on the Companion: one device's summary names its receiver and how it sends sound;
+     * another device on it hears those choices (never its own); the admin sees the record exactly
+     * as it would be shared, with its GitHub link and nothing about people or devices' names; and
+     * the shared database's lookups answer (nothing shared yet is fine).
+     */
+    @Test
+    fun `receivers on the Companion`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        fun device(id: String) = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", id, id), object : SessionStorage {
+            override suspend fun load(): StoredSession? = null
+            override suspend fun save(session: StoredSession) {}
+            override suspend fun clear() {}
+        }, { caps() }, settings)
+        val user = System.getenv("JELLYFIN_USER") ?: "nitrate"
+        val password = System.getenv("JELLYFIN_PASSWORD").orEmpty()
+        val a = device("nitrate-rx-living-room").also { it.login(url!!, user, password) }
+        val b = device("nitrate-rx-den").also { it.login(url!!, user, password) }
+        assumeTrue("No Companion devices on this server", a.companion()?.features?.contains("devices") == true)
+        val receiver = "NITRATE-TEST-AVR-${System.currentTimeMillis() % 100000}"
+        val summary = dev.nitrate.core.playback.DeviceSummary(
+            "nitrate-rx-living-room", "AFTKRT", "Nitrate live", 0,
+            output = dev.nitrate.core.playback.OutputFacts(receiver, "HDMI", 8, listOf("dts", "dtshd"), model = "AVR-S540BT"),
+            sound = dev.nitrate.core.playback.SoundChoices(listOf("dts")),
+            picture = dev.nitrate.core.playback.PictureFacts(hdr = listOf("HDR10"), rates = listOf("23.976", "60"), choices = dev.nitrate.core.playback.PictureChoices(eightBitOnly = listOf("hevc"))),
+        )
+        a.sendDeviceSummary(summary)
+        try {
+            // Fixes follow the receiver: the den hears the living room's choice, by any spelling of the name.
+            assertEquals(listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
+            assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
+            // The shared database's lookups answer whether or not anything was shared yet.
+            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }}")
+            // Admins: the record as it would be shared.
+            val shared = a.get("Nitrate", "Devices", "Shared")
+            if (shared.status.value == 200) {
+                val text = shared.bodyAsText()
+                assertTrue("the record is there", receiver in text)
+                assertTrue("with its GitHub link", "issues/new?template=receiver-data.yml" in text)
+                assertTrue("never the device's own name", "nitrate-rx-living-room" !in text)
+                assertTrue("the model and picture facts go in it", "AVR-S540BT" in text && "EightBitOnly" in text)
+            }
+        } finally {
+            runCatching { a.forgetHouseholdDevice(a.userId!!, "nitrate-rx-living-room") }
+        }
+    }
 }

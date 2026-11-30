@@ -189,19 +189,18 @@ private fun LazyListScope.mainPage(
     dev.nitrate.core.playback.PlayTrouble.suggestions(settings).forEach { t ->
         val device = t.tally.label.substringBefore(" · ")
         item {
-            val codec = t.decode
-            if (codec != null) {
-                ChoiceRow("⚠ ${t.headline}", "Decode here", device) {
-                    update {
-                        val decoded = if (codec == "dts") it.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else it.copy(decodeHere = it.decodeHere + codec)
-                        dev.nitrate.core.playback.PlayTrouble.dismissed(decoded, t.key)
-                    }
+            val fix = t.fix
+            // A picture's way is the same whatever the sound output: no device under it.
+            val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
+            if (fix != null) {
+                ChoiceRow("⚠ ${t.headline}", t.fixLabel ?: "Change it", under) {
+                    update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
                 }
             } else {
-                ChoiceRow("⚠ ${t.headline}", "Count again", device) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+                ChoiceRow("⚠ ${t.headline}", "Count again", under) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
             }
         }
-        if (t.decode != null) item {
+        if (t.fix != null) item {
             ChoiceRow("Keep it as it is", "Not now", null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
         }
     }

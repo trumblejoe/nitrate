@@ -592,6 +592,9 @@ interface MediaServer {
      */
     suspend fun receiverCommunity(receiver: String): dev.nitrate.core.playback.CommunityReceiver? = null
 
+    /** What people who shared records from the playing device [model] have the server convert for its picture; null when nobody did. */
+    suspend fun boxCommunity(model: String): dev.nitrate.core.playback.BoxCommunity? = null
+
     /** The receiver models to choose from (Nitrate's shared list, via the Companion), the brands [receiver] names first; empty without it. */
     suspend fun receiverModels(receiver: String): List<dev.nitrate.core.playback.ModelBrand> = emptyList()
 

@@ -28,14 +28,29 @@ data class CommunityGroup(
     val devices: List<CommunityGroup> = emptyList(),
 )
 
-/** A sound choice another device on the same receiver made that this one hasn't. */
+/**
+ * What everyone who shared a record from one playing device (TV box model) has the server convert
+ * for its picture (the Companion's `/Nitrate/Devices/Box`).
+ */
+@kotlinx.serialization.Serializable
+data class BoxCommunity(
+    val device: String,
+    val records: Int = 0,
+    val serverConverts: Map<String, Int> = emptyMap(),
+    val eightBitOnly: Map<String, Int> = emptyMap(),
+    val heightLimited: Map<String, Int> = emptyMap(),
+)
+
+/** A sound or picture choice others made that this device hasn't. */
 data class ReceiverOffer(
-    /** The codec to decode here ("dts", "truehd"…), or null for DTS-HD as its DTS core. */
+    /** The codec to decode here ("dts", "truehd"…), or null for DTS-HD as its DTS core (or a picture choice, [change]). */
     val decode: String?,
     /** How many other devices on the receiver do it. */
     val devices: Int,
     /** "Another device on DENON-AVR decodes DTS here". */
     val headline: String,
+    /** A picture choice instead ([SettingsChange]: convert 10-bit, above 1080p, or always). */
+    val change: SettingsChange? = null,
 )
 
 /**
@@ -87,8 +102,27 @@ object ReceiverFixes {
         return (decodes + listOfNotNull(core)).sortedByDescending { it.devices }
     }
 
+    /**
+     * What most people who shared a record from this playing device (at least [MIN_SHARED], and at
+     * least half) have the server convert for its picture, where this device doesn't:
+     * "3 of 4 people with AFTKRT convert 10-bit HEVC".
+     */
+    fun boxOffers(own: PlaybackSettings, box: BoxCommunity?): List<ReceiverOffer> {
+        val b = box ?: return emptyList()
+        if (b.records < MIN_SHARED) return emptyList()
+        fun popular(n: Int) = n >= MIN_SHARED && n * 2 >= b.records
+        fun offer(n: Int, what: String, change: SettingsChange) = ReceiverOffer(null, n, "$n of ${b.records} people with ${b.device} $what", change)
+        val always = b.serverConverts.filter { (id, n) -> popular(n) && own.overrides[id] != Override.NEVER }
+            .map { (id, n) -> offer(n, "have the server convert ${if (id.startsWith("range:")) capabilityLabel(id) else codecLabel(id)}", SettingsChange.ConvertHere(id)) }
+        val tenBit = b.eightBitOnly.filter { (codec, n) -> popular(n) && codec !in own.eightBitOnly && own.overrides[codec] != Override.NEVER }
+            .map { (codec, n) -> offer(n, "convert 10-bit ${codecLabel(codec)}", SettingsChange.EightBitOnly(codec)) }
+        val above = b.heightLimited.filter { (codec, n) -> popular(n) && (own.codecMaxHeight[codec] ?: Int.MAX_VALUE) > 1080 && own.overrides[codec] != Override.NEVER }
+            .map { (codec, n) -> offer(n, "convert ${codecLabel(codec)} above 1080p", SettingsChange.LimitHeight(codec, 1080)) }
+        return (always + tenBit + above).sortedByDescending { it.devices }
+    }
+
     /** [settings] with [offer] taken. */
-    fun take(settings: PlaybackSettings, offer: ReceiverOffer): PlaybackSettings = when (offer.decode) {
+    fun take(settings: PlaybackSettings, offer: ReceiverOffer): PlaybackSettings = offer.change?.apply(settings) ?: when (offer.decode) {
         null -> settings.withDtsOutput(DtsOutput.CORE)
         "dts" -> settings.withDtsOutput(DtsOutput.DECODE)
         else -> settings.copy(decodeHere = settings.decodeHere + offer.decode)

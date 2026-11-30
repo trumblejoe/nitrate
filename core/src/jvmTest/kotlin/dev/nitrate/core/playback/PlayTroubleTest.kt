@@ -42,12 +42,31 @@ class PlayTroubleTest {
     }
 
     @Test
-    fun decodedSoundIsToldNotFixed() {
+    fun soundAndPictureAreCountedApart() {
+        val hevc4k = PlayTrouble.pictureKey("hevc", 10, "hdr10", 2160, software = false)
         var s = PlaybackSettings()
-        repeat(3) { s = PlayTrouble.record(s, play(output = "pcm6", jerky = true), it.toLong()) }
+        repeat(3) { s = PlayTrouble.record(s, play(output = "pcm6", jerky = true).copy(picture = hevc4k), it.toLong()) }
+        // Decoded sound that played fine offers nothing; the stuttering 4K picture is offered its narrowest fix.
         val t = PlayTrouble.suggestions(s).single()
-        assertNull(t.decode)
-        assertEquals("Decoded here · 5.1 stuttered in 3 of 3 plays", t.headline)
+        assertEquals("HEVC 10-bit HDR10 4K stuttered in 3 of 3 plays", t.headline)
+        assertEquals("Convert above 1080p", t.fixLabel)
+        val fixed = t.fix!!.apply(s)
+        assertEquals(1080, fixed.codecMaxHeight["hevc"])
+        // Taken, it isn't offered again.
+        assertTrue(PlayTrouble.suggestions(fixed).isEmpty())
+        assertEquals("Picture · HEVC 10-bit HDR10 4K", s.troubles.getValue(hevc4k).label)
+    }
+
+    @Test
+    fun theNarrowestPictureFix() {
+        fun fix(key: String) = PlayTrouble.pictureFix(key, PlaybackSettings())!!
+        assertEquals("Convert 10-bit", fix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false)).second)
+        assertEquals(SettingsChange.EightBitOnly("hevc"), fix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false)).first)
+        assertEquals("Server converts", fix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true)).second)
+        assertEquals(SettingsChange.ConvertHere("vc1"), fix(PlayTrouble.pictureKey("vc1", 8, null, 1080, false)).first)
+        assertEquals("H.264 10-bit HD · software", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
+        // Already converting that codec: nothing more to offer.
+        assertNull(PlayTrouble.pictureFix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false), PlaybackSettings(overrides = mapOf("hevc" to Override.NEVER))))
     }
 
     @Test

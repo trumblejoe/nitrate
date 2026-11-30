@@ -58,6 +58,28 @@ class ReceiverFixesTest {
     }
 
     @Test
+    fun whatPeopleWithTheSameTvBoxConvert() {
+        val box = BoxCommunity("AFTKRT", records = 4, serverConverts = mapOf("vc1" to 1), eightBitOnly = mapOf("hevc" to 3), heightLimited = mapOf("av1" to 2))
+        val offers = ReceiverFixes.boxOffers(PlaybackSettings(), box)
+        assertEquals(listOf("3 of 4 people with AFTKRT convert 10-bit HEVC", "2 of 4 people with AFTKRT convert AV1 above 1080p"), offers.map { it.headline })
+        val taken = ReceiverFixes.take(PlaybackSettings(), offers.first())
+        assertEquals(setOf("hevc"), taken.eightBitOnly)
+        assertEquals(listOf("2 of 4 people with AFTKRT convert AV1 above 1080p"), ReceiverFixes.boxOffers(taken, box).map { it.headline })
+        assertTrue(ReceiverFixes.boxOffers(PlaybackSettings(), box.copy(records = 1)).isEmpty())
+    }
+
+    @Test
+    fun pictureFactsForTheSummary() {
+        assertEquals("23.976", PictureFacts.rateLabel(23.976f))
+        assertEquals("24", PictureFacts.rateLabel(24f))
+        assertEquals("59.94", PictureFacts.rateLabel(59.94f))
+        val choices = PictureChoices.of(PlaybackSettings(overrides = mapOf("vc1" to Override.NEVER, "range:DOVI" to Override.NEVER, "dts" to Override.NEVER), eightBitOnly = setOf("hevc"), codecMaxHeight = mapOf("av1" to 1080)))
+        // Sound formats aren't picture choices.
+        assertEquals(listOf("range:DOVI", "vc1"), choices.serverConverts)
+        assertEquals(mapOf("av1" to 1080), choices.heightLimits)
+    }
+
+    @Test
     fun noReceiverNameNoOffers() {
         assertTrue(ReceiverFixes.offers(PlaybackSettings(), " ", listOf(SoundChoices(listOf("dts")))).isEmpty())
     }

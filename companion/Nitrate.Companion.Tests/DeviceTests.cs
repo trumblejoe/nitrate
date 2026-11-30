@@ -154,7 +154,8 @@ public class DeviceTests
     private const string CommunitySummary = """
         {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1,
           "Models":[{"Model":"AVR-S540BT","Records":3,"DecodedHere":{"dts":3},"DtsCoreOnly":0,"Devices":[{"Device":"AFTKRT","Records":2,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
-          "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}]}
+          "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
+         "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{}}]}
         """;
 
     private const string CommunityModels = """
@@ -180,6 +181,9 @@ public class DeviceTests
         Assert.Equal(2, Assert.Single(model.Devices).Records);
         Assert.Equal("AFTKRT", Assert.Single(denon.Devices).Name);
         Assert.Null(await community.Find("SONY TV"));
+        var box = await community.Box("aftkrt");
+        Assert.Equal(3, box!.EightBitOnly["hevc"]);
+        Assert.Null(await community.Box("SHIELD"));
         Assert.Single(github.Fetched, ReceiverCommunity.SummaryUrl);
 
         // The models: the brands the HDMI name names first.
@@ -207,5 +211,24 @@ public class DeviceTests
         var shared = Assert.Single(ReceiverSharing.Shared(hub.All()));
         Assert.Equal("AVR-S540BT", shared.Record.Model);
         Assert.Equal("[Receiver] AVR-S540BT · AFTKRT", System.Web.HttpUtility.ParseQueryString(new Uri(shared.ShareUrl).Query)["title"]);
+    }
+
+    [Fact]
+    public void PictureFactsGoInTheRecordWithinTheLimits()
+    {
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json("""
+            {"Model":"AFTKRT","Output":{"Name":"DENON-AVR"},
+             "Picture":{"Hdr":["DOVI","HDR10","no spaces allowed"],"DolbyVision":[5,8,99],"Rates":["23.976","60","fast"],"FrameRateMatch":"Always",
+               "Choices":{"ServerConverts":["vc1"],"EightBitOnly":["hevc"],"HeightLimits":{"hevc":1080,"av1":99999}}}}
+            """));
+        var r = Assert.Single(ReceiverSharing.Records(hub.All()));
+        Assert.Equal(new[] { "DOVI", "HDR10" }, r.DisplayHdr);
+        Assert.Equal(new[] { 5, 8 }, r.DolbyVision);
+        Assert.Equal(new[] { "23.976", "60" }, r.Rates);
+        Assert.Equal("Always", r.FrameRateMatch);
+        Assert.Equal(new[] { "vc1" }, r.ServerConverts);
+        Assert.Equal(new[] { "hevc" }, r.EightBitOnly);
+        Assert.Equal(1080, Assert.Single(r.HeightLimits).Value);
     }
 }

@@ -1192,13 +1192,16 @@ class AppContainer(
      * to offer here ([dev.nitrate.core.playback.ReceiverFixes]); none without the Companion.
      */
     suspend fun receiverOffers(receiver: String, model: String = ""): List<dev.nitrate.core.playback.ReceiverOffer> {
-        if (receiver.isBlank() || companionState.value?.features?.contains("devices") != true) return emptyList()
+        if (companionState.value?.features?.contains("devices") != true) return emptyList()
         val own = playbackSettings.current()
+        // The picture side: what people with this same TV box have the server convert (whatever the receiver).
+        val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull())
+        if (receiver.isBlank()) return box
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)
         // Then what people elsewhere chose for the same receiver (the shared database), unless the household already offers it.
         val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull(), model, capabilities.model)
-        return household + community.filter { c -> household.none { it.decode == c.decode } }
+        return household + community.filter { c -> household.none { it.decode == c.decode } } + box
     }
 
     /**
@@ -1218,6 +1221,7 @@ class AppContainer(
                 deviceName = platform.identity.deviceName, model = capabilities.model, app = "$clientName $version", atMs = nowMs(),
                 caps = capabilities, settings = settings, overview = lastOverview?.second, tests = testPlays.value.values,
                 output = platform.soundOutput(),
+                display = runCatching { platform.displaySnapshot() }.getOrNull(),
             )
             runCatching { server.sendDeviceSummary(summary) }
         }

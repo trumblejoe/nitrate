@@ -29,7 +29,35 @@ MAX_LINES = 40
 FIELDS = {
     "Receiver": str, "Model": str, "Connection": str, "MaxChannels": (int, type(None)), "Claims": list, "Device": str,
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
+    "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
+    "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict,
 }
+TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
+RATE = re.compile(r"^\d{1,3}(\.\d{1,3})?$")
+MAX_TOKENS = 20
+
+
+def tokens(value, field, pattern=TOKEN):
+    if not isinstance(value, list) or len(value) > MAX_TOKENS or any(not isinstance(v, str) or not pattern.match(v) for v in value):
+        raise Refused(f"{field} holds only short names")
+    return sorted(set(value))
+
+
+def profiles(value, field):
+    if not isinstance(value, list) or len(value) > MAX_TOKENS or any(isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 20 for v in value):
+        raise Refused(f"{field} holds only Dolby Vision profile numbers")
+    return sorted(set(value))
+
+
+def heights(value, field):
+    if not isinstance(value, dict) or len(value) > MAX_TOKENS:
+        raise Refused(f"{field} must be codecs and heights")
+    out = {}
+    for k, v in value.items():
+        if not TOKEN.match(k) or isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 4320:
+            raise Refused(f"{field} must be codecs and heights")
+        out[k] = v
+    return dict(sorted(out.items()))
 
 
 class Refused(Exception):
@@ -93,6 +121,13 @@ def check(record):
         "Plays": lines(record.get("Plays", []), "Plays"),
         "Measured": lines(record.get("Measured", []), "Measured"),
         "Checked": lines(record.get("Checked", []), "Checked"),
+        "DisplayHdr": tokens(record.get("DisplayHdr", []), "DisplayHdr"),
+        "DolbyVision": profiles(record.get("DolbyVision", []), "DolbyVision"),
+        "Rates": tokens(record.get("Rates", []), "Rates", RATE),
+        "FrameRateMatch": text(record.get("FrameRateMatch", ""), "FrameRateMatch"),
+        "ServerConverts": tokens(record.get("ServerConverts", []), "ServerConverts"),
+        "EightBitOnly": tokens(record.get("EightBitOnly", []), "EightBitOnly"),
+        "HeightLimits": heights(record.get("HeightLimits", {}), "HeightLimits"),
     }
 
 
@@ -168,6 +203,7 @@ def build(records_dir, out_dir, models_path=None):
         CREATE INDEX records_receiver ON records(receiver COLLATE NOCASE);
     """)
     summary = {}
+    boxes = {}
     shared_models = []
     count = 0
     for issue, r in records(records_dir):
@@ -191,6 +227,17 @@ def build(records_dir, out_dir, models_path=None):
             if r["Device"]:
                 tally(m["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
         shared_models.append((r["Receiver"], r["Model"]))
+        # Per playing device (the TV box), across receivers: what it has the server convert for its picture.
+        if r["Device"]:
+            b = boxes.setdefault(r["Device"].upper(), {"Device": r["Device"], "Records": 0, "ServerConverts": {}, "EightBitOnly": {}, "HeightLimited": {}})
+            b["Records"] += 1
+            for c in r["ServerConverts"]:
+                b["ServerConverts"][c] = b["ServerConverts"].get(c, 0) + 1
+            for c in r["EightBitOnly"]:
+                b["EightBitOnly"][c] = b["EightBitOnly"].get(c, 0) + 1
+            for c, h in r["HeightLimits"].items():
+                if h <= 1080:
+                    b["HeightLimited"][c] = b["HeightLimited"].get(c, 0) + 1
     db.commit()
     db.close()
     def listed(d):
@@ -201,7 +248,10 @@ def build(records_dir, out_dir, models_path=None):
         s["Models"] = listed(s["Models"])
         s["Devices"] = listed(s["Devices"])
     with open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8") as f:
-        json.dump({"Receivers": sorted(summary.values(), key=lambda s: s["Receiver"].upper())}, f, indent=1, ensure_ascii=False, sort_keys=True)
+        json.dump({
+            "Receivers": sorted(summary.values(), key=lambda s: s["Receiver"].upper()),
+            "Boxes": sorted(boxes.values(), key=lambda b: b["Device"].upper()),
+        }, f, indent=1, ensure_ascii=False, sort_keys=True)
         f.write("\n")
     # The models the apps offer: the starting list, and every model shared (under its brand by the HDMI name).
     with open(models_path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "receiver-models.json"), encoding="utf-8") as f:

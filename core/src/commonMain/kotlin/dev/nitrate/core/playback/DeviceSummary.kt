@@ -26,6 +26,63 @@ data class OutputFacts(
     }
 }
 
+/**
+ * What a device's picture side is like, for its admin and (when shared) Nitrate's shared receiver
+ * database: the HDR its display reports, its Dolby Vision decoder profiles, the display's refresh
+ * rates, its frame-rate matching, and what it has the server convert.
+ */
+@Serializable
+data class PictureFacts(
+    /** HDR formats Android reports for the display ("HDR10", "HDR10Plus", "HLG", "DOVI"). */
+    val hdr: List<String> = emptyList(),
+    val dolbyVision: List<Int> = emptyList(),
+    /** The display's refresh rates at its current size ("23.976", "50", "59.94"…). */
+    val rates: List<String> = emptyList(),
+    /** Match frame rate's choice ("Seamless only", "Always", "Off"). */
+    val frameRateMatch: String = "",
+    val choices: PictureChoices = PictureChoices(),
+) {
+    companion object {
+        fun of(caps: DeviceCapabilities, settings: PlaybackSettings, display: DisplaySnapshot?) = PictureFacts(
+            hdr = caps.hdr.sorted(),
+            dolbyVision = caps.dolbyVisionProfiles.sorted(),
+            rates = display?.let { d ->
+                d.modes.filter { it.width == d.current.width && it.height == d.current.height }
+                    .map { rateLabel(it.refreshRate) }.distinct().sortedBy { it.toDoubleOrNull() ?: 0.0 }
+            }.orEmpty(),
+            frameRateMatch = settings.frameRateMatch.label,
+            choices = PictureChoices.of(settings),
+        )
+
+        /** "23.976", "24", "59.94": to three places, no trailing zeros. */
+        fun rateLabel(hz: Float): String {
+            val thousandths = kotlin.math.round(hz * 1000.0).toLong()
+            val whole = thousandths / 1000
+            val part = (thousandths % 1000).toString().padStart(3, '0').trimEnd('0')
+            return if (part.isEmpty()) whole.toString() else "$whole.$part"
+        }
+    }
+}
+
+/** What a device has the server convert for its picture ([PlaybackSettings] overrides, 10-bit and height limits). */
+@Serializable
+data class PictureChoices(
+    /** Formats set to Server converts (codecs, "range:DOVI"…). */
+    val serverConverts: List<String> = emptyList(),
+    /** Codecs converted when 10-bit. */
+    val eightBitOnly: List<String> = emptyList(),
+    /** Codecs converted above a height. */
+    val heightLimits: Map<String, Int> = emptyMap(),
+) {
+    companion object {
+        fun of(s: PlaybackSettings) = PictureChoices(
+            serverConverts = s.overrides.filterValues { it == Override.NEVER }.keys.filter { it.startsWith("range:") || it in DeviceCapabilities.VIDEO_CODECS }.sorted(),
+            eightBitOnly = s.eightBitOnly.sorted(),
+            heightLimits = s.codecMaxHeight.entries.sortedBy { it.key }.associate { it.key to it.value },
+        )
+    }
+}
+
 /** How a device sends sound, where another device on the same receiver could do the same. */
 @Serializable
 data class SoundChoices(
@@ -78,6 +135,8 @@ data class DeviceSummary(
     val sound: SoundChoices = SoundChoices(),
     /** The phone's audio sync check per output: label → "Sound … · Picture …" ([AvSync.summary]). */
     val measured: List<SummaryLine> = emptyList(),
+    /** The picture side ([PictureFacts]). */
+    val picture: PictureFacts? = null,
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
@@ -93,6 +152,7 @@ data class DeviceSummary(
             overview: PlaybackOverview?,
             tests: Collection<TestPlayResult>,
             output: SoundOutput? = null,
+            display: DisplaySnapshot? = null,
         ): DeviceSummary = DeviceSummary(
             deviceName = deviceName,
             model = model,
@@ -120,6 +180,7 @@ data class DeviceSummary(
             output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty()) },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(it.label, AvSync.summary(it.sound, it.picture)) },
+            picture = PictureFacts.of(caps, settings, display),
         )
     }
 }

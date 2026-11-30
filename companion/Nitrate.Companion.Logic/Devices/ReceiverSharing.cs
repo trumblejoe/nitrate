@@ -26,6 +26,13 @@ public record SharedLine(string Label, string Value);
 /// <param name="Plays">How real plays went, per way out.</param>
 /// <param name="Measured">The phone's audio sync check, per output.</param>
 /// <param name="Checked">The TV and receiver check's answers (the plugin's clips, by their own titles).</param>
+/// <param name="DisplayHdr">HDR formats Android reports for the display.</param>
+/// <param name="DolbyVision">Its Dolby Vision decoder profiles.</param>
+/// <param name="Rates">The display's refresh rates ("23.976"…).</param>
+/// <param name="FrameRateMatch">Match frame rate's choice.</param>
+/// <param name="ServerConverts">Picture formats set to Server converts.</param>
+/// <param name="EightBitOnly">Codecs converted when 10-bit.</param>
+/// <param name="HeightLimits">Codecs converted above a height.</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -38,7 +45,14 @@ public record SharedReceiverRecord(
     bool DtsCoreOnly,
     IReadOnlyList<SharedLine> Plays,
     IReadOnlyList<SharedLine> Measured,
-    IReadOnlyList<SharedLine> Checked);
+    IReadOnlyList<SharedLine> Checked,
+    IReadOnlyList<string> DisplayHdr,
+    IReadOnlyList<int> DolbyVision,
+    IReadOnlyList<string> Rates,
+    string FrameRateMatch,
+    IReadOnlyList<string> ServerConverts,
+    IReadOnlyList<string> EightBitOnly,
+    IReadOnlyDictionary<string, int> HeightLimits);
 
 /// <summary>A record and the link that opens it as a GitHub issue to check and submit.</summary>
 /// <param name="Record">Exactly what would be shared.</param>
@@ -100,6 +114,8 @@ public static class ReceiverSharing
         }
 
         var sound = s.TryGetProperty("Sound", out var so) && so.ValueKind == JsonValueKind.Object ? so : default;
+        var picture = s.TryGetProperty("Picture", out var pi) && pi.ValueKind == JsonValueKind.Object ? pi : default;
+        var choices = picture.ValueKind == JsonValueKind.Object && picture.TryGetProperty("Choices", out var ch) && ch.ValueKind == JsonValueKind.Object ? ch : default;
         var channels = output.TryGetProperty("MaxChannels", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out var c) && c is >= 1 and <= 32 ? c : (int?)null;
         var model = Fit(Text(output, "Model"));
         return new SharedReceiverRecord(
@@ -114,8 +130,31 @@ public static class ReceiverSharing
             sound.ValueKind == JsonValueKind.Object && sound.TryGetProperty("DtsCoreOnly", out var core) && core.ValueKind == JsonValueKind.True,
             Lines(s, "Plays"),
             Lines(s, "Measured"),
-            Lines(s, "Seen"));
+            Lines(s, "Seen"),
+            Tokens(picture, "Hdr"),
+            picture.ValueKind == JsonValueKind.Object && picture.TryGetProperty("DolbyVision", out var dv) && dv.ValueKind == JsonValueKind.Array
+                ? dv.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number && x.TryGetInt32(out var p) && p is >= 0 and <= 20).Select(x => x.GetInt32()).Distinct().Take(MaxTokens).ToList()
+                : [],
+            Tokens(picture, "Rates").Where(r => RateName.IsMatch(r)).ToList(),
+            Fit(Text(picture, "FrameRateMatch")),
+            Tokens(choices, "ServerConverts"),
+            Tokens(choices, "EightBitOnly"),
+            choices.ValueKind == JsonValueKind.Object && choices.TryGetProperty("HeightLimits", out var hl) && hl.ValueKind == JsonValueKind.Object
+                ? hl.EnumerateObject().Where(p => TokenName.IsMatch(p.Name) && p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var h) && h is >= 1 and <= 4320).Take(MaxTokens).ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
+                : new Dictionary<string, int>());
     }
+
+    // Short names only (codecs, "range:DOVI", rates), as tools/receivers.py accepts them.
+    private static readonly System.Text.RegularExpressions.Regex TokenName = new("^[A-Za-z0-9:+_.-]{1,30}$");
+    private static readonly System.Text.RegularExpressions.Regex RateName = new(@"^\d{1,3}(\.\d{1,3})?$");
+
+    /// <summary>The most short names in a list.</summary>
+    public const int MaxTokens = 20;
+
+    private static IReadOnlyList<string> Tokens(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).Where(x => TokenName.IsMatch(x)).Distinct().Take(MaxTokens).ToList()
+            : [];
 
     // Kept within what the repository's check accepts, so a record never comes back refused.
     private static string Fit(string text)

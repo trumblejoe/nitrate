@@ -187,17 +187,14 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     item {
                         ListItem(
                             headlineContent = { Text("⚠ ${t.headline}") },
-                            supportingContent = { Text(t.tally.label.substringBefore(" · ")) },
+                            supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
                             trailingContent = {
                                 androidx.compose.foundation.layout.Row {
-                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.decode != null) "Not now" else "Count again") }
-                                    t.decode?.let { codec ->
+                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) "Not now" else "Count again") }
+                                    t.fix?.let { fix ->
                                         androidx.compose.material3.TextButton(onClick = {
-                                            updatePlayback {
-                                                val decoded = if (codec == "dts") it.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else it.copy(decodeHere = it.decodeHere + codec)
-                                                dev.nitrate.core.playback.PlayTrouble.dismissed(decoded, t.key)
-                                            }
-                                        }) { Text("Decode here") }
+                                            updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
+                                        }) { Text(t.fixLabel ?: "Change it") }
                                     }
                                 }
                             },
