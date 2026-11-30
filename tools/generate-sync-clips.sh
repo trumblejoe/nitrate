@@ -8,7 +8,9 @@
 #
 # Sound clips (each way the sound can leave the TV), all SDR at 23.976: stereo, 5.1 and 7.1 PCM
 # (FLAC), Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS. Picture clips (stereo PCM, so the
-# sound is the stereo clip's): SDR at 59.94 and 50, HDR10, Dolby Vision 8.1 and Dolby Vision 7 (dual
+# sound is the stereo clip's): SDR at 59.94 and 50, HDR10, HDR10+ (tools/hdr10plus-sei.py writes its
+# ST 2094-40 metadata on every picture, since this x265 is built without HDR10+), Dolby Vision 8.1 and
+# Dolby Vision 7 (dual
 # layer, MEL, one track as disc copies are: a 4K HDR10 base layer and a near-empty 1080p enhancement
 # layer) at 23.976. Profile 7's RPU is dovi_tool's own MEL test RPU (assets/tests/mel_orig.bin, MIT;
 # one frame) repeated for every frame, as tools/generate-dolby-vision-clips.sh does.
@@ -87,6 +89,14 @@ JSON
       "$DOVI_TOOL" inject-rpu -i "$WORK/base.hevc" --rpu-in "$WORK/rpu.bin" -o "$WORK/dv.hevc" >/dev/null
       "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound.mka"
       mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/dv.hevc" "$WORK/sound.mka" ;;
+    hdr10plus)
+      # HDR10 with HDR10+ dynamic metadata on every picture, then into MKV with the sound.
+      "${FF[@]}" -f lavfi -i "$v" -c:v libx265 -preset slow -crf 30 -pix_fmt yuv420p10le -x265-params "$HDR10_PARAMS:keyint=$every" -f hevc "$WORK/h10.hevc"
+      python3 -I "$(dirname "$0")/hdr10plus-sei.py" "$WORK/h10.hevc" "$WORK/h10p.hevc" >/dev/null
+      "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound10p.mka"
+      mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/h10p.hevc" "$WORK/sound10p.mka"
+      local tagged; tagged=$(ffprobe -v error -select_streams v:0 -read_intervals "%+#5" -show_frames -show_entries frame_side_data=side_data_type -of csv=p=0 "$OUT/$file" | grep -c "2094-40" || true)
+      [[ $tagged -ge 5 ]] || { echo "$file: no HDR10+ metadata on its first frames" >&2; exit 1; } ;;
     dovi7)
       # Dolby Vision 7 MEL: a 4K HDR10 base layer with the flashes, a flat 1080p enhancement layer
       # carrying the RPU, muxed into one track by dovi_tool, then into MKV by mkvmerge.
@@ -122,6 +132,7 @@ want sync_dts.mkv && sound_clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a
 want sync_60.mkv && picture_clip sync_60.mkv 60 sdr
 want sync_50.mkv && picture_clip sync_50.mkv 50 sdr
 want sync_hdr10.mkv && picture_clip sync_hdr10.mkv 24 hdr10
+want sync_hdr10plus.mkv && picture_clip sync_hdr10plus.mkv 24 hdr10plus
 want sync_dovi.mkv && picture_clip sync_dovi.mkv 24 dovi
 want sync_dovi7.mkv && picture_clip sync_dovi7.mkv 24 dovi7
 
@@ -151,7 +162,7 @@ assert abs(t - start) < 0.002, (t, start)
 print("  first flash at", t)
 ' "$2"
 }
-for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_hdr10plus sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
 want sync_60.mkv && check sync_60.mkv 3.003 2.002
 want sync_50.mkv && check sync_50.mkv 3.0 2.0
 if want sync_dovi.mkv; then mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }; fi

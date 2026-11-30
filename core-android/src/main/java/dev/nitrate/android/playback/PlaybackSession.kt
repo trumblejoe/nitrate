@@ -229,8 +229,15 @@ class PlaybackSession(
         val s = measuredIn ?: return
         val out = soundOut ?: return
         val rate = ClipPlayers.displayRate(appContext)
-        // Profile 7 uses its own measurement where the phone made one, else what it plays as here.
-        val range = if (isProfile7 && "dovi7" in s.pictureDelays) "dovi7" else ClipPlayers.rangeOf(videoFormat)
+        // Profile 7 and HDR10+ use their own measurements where the phone made them, else what
+        // they play as here (Dolby Vision or HDR10; HDR10+ is HDR10 with metadata the TV may use).
+        val seen = ClipPlayers.rangeOf(videoFormat)
+        val hdr10Plus = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.rangeType?.equals("HDR10Plus", ignoreCase = true) == true
+        val range = when {
+            isProfile7 && "dovi7" in s.pictureDelays -> "dovi7"
+            hdr10Plus && seen == "hdr10" && "hdr10plus" in s.pictureDelays -> "hdr10plus"
+            else -> seen
+        }
         val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), out, rate, range)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L

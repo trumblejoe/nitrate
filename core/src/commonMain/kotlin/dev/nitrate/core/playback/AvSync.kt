@@ -51,7 +51,7 @@ object AvSync {
      * first (stereo PCM is the reference), each way the sound can leave the TV, all SDR at 23.976;
      * then the picture clips (stereo PCM sound) at other rates and in HDR.
      */
-    val FORMATS = listOf("pcm", "pcm6", "pcm8", "dts", "truehd", "eac3", "ac3", "picture:60", "picture:50", "picture:hdr10", "picture:dovi", "picture:dovi7")
+    val FORMATS = listOf("pcm", "pcm6", "pcm8", "dts", "truehd", "eac3", "ac3", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:dovi", "picture:dovi7")
 
     /** The frame rate a clip plays at, for the TV to switch to as it does for a film. */
     fun fpsOf(format: String): Float = when (format) {
@@ -60,10 +60,10 @@ object AvSync {
         else -> 23.976f
     }
 
-    /** A picture clip's range ("hdr10", "dovi", "dovi7": dual-layer profile 7, however this TV plays it), or null for SDR. */
+    /** A picture clip's range ("hdr10", "hdr10plus", "dovi", "dovi7": dual-layer profile 7, however this TV plays it), or null for SDR. */
     fun rangeOf(format: String): String? = format.removePrefix("picture:").takeIf { format.startsWith("picture:") && it in RANGES }
 
-    private val RANGES = setOf("hdr10", "dovi", "dovi7")
+    private val RANGES = setOf("hdr10", "hdr10plus", "dovi", "dovi7")
 
     /** Whether a clip times the picture (its sound is the stereo reference's). */
     fun isPicture(format: String) = format.startsWith("picture:")
@@ -95,6 +95,7 @@ object AvSync {
     /** A picture key in words: "60 Hz", "HDR10", "Dolby Vision". */
     fun pictureLabel(key: String): String = when (key) {
         "hdr10" -> "HDR10"
+        "hdr10plus" -> "HDR10+"
         "dovi" -> "Dolby Vision"
         "dovi7" -> "Dolby Vision 7"
         "24" -> "24 Hz"

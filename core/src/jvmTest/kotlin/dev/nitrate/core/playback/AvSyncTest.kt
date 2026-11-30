@@ -116,6 +116,10 @@ class AvSyncTest {
         assertEquals(mapOf("dovi7" to -65), with7.picture)
         assertEquals("dovi7", AvSync.rangeOf("picture:dovi7"))
         assertEquals("Dolby Vision 7", AvSync.pictureLabel("dovi7"))
+        // HDR10+ has its own too.
+        val with10p = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:hdr10plus", "pcm2", 70)))
+        assertEquals(mapOf("hdr10plus" to -30), with10p.picture)
+        assertEquals("HDR10+", AvSync.pictureLabel("hdr10plus"))
     }
 
     @Test fun untimedFormatsAreThoseTheTvSendsAndTheLibraryHolds() {
