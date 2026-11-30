@@ -64,6 +64,8 @@ internal data class SetupData(
     val backups: List<BackupSummary>,
     val output: SoundOutput?,
     val suggestions: List<GroupSuggestion>,
+    /** Surround formats passed through here that the sound timing check would time. */
+    val timing: List<String> = emptyList(),
 )
 
 /**
@@ -73,7 +75,13 @@ internal data class SetupData(
  * question and update offers wait while it shows.
  */
 @Composable
-fun FirstRunSetupHost(container: AppContainer, catalog: MenuCatalog?, onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit) {
+fun FirstRunSetupHost(
+    container: AppContainer,
+    catalog: MenuCatalog?,
+    /** "Check now" on the sound timing step: the setup closes and the check starts. */
+    onSoundTiming: () -> Unit = {},
+    onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit,
+) {
     val active by container.setup.active.collectAsState()
     if (!active) return
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -88,7 +96,7 @@ fun FirstRunSetupHost(container: AppContainer, catalog: MenuCatalog?, onSignInAg
             Text("Getting ready…", style = MaterialTheme.typography.headlineMedium)
             return@SetupFrame
         }
-        SetupSteps(container, d, catalog, onSignInAgain)
+        SetupSteps(container, d, catalog, onSignInAgain, onSoundTiming = onSoundTiming)
     }
 }
 
@@ -108,14 +116,19 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
     val askSound = settings.upmixStereo && Speakers.shouldAsk(o, settings.speakerLayouts, emptyMap(), System.currentTimeMillis())
     val libraries = catalog?.entries?.filterKeys { it.startsWith("library:") }?.mapValues { it.value.label }.orEmpty()
     val suggestions = MenuGroups.suggest(libraries, prefs.tvMenuGroups, prefs.tvGroupSuggestionsDismissed)
+    // Surround passed through here, and the Companion to name a file of each (checked when the step shows).
+    val timing = dev.nitrate.core.playback.SoundTiming.toCheck(container.capabilities)
+        .takeIf { it.isNotEmpty() && runCatching { container.server.companion() }.getOrNull()?.features?.contains("formats") == true }
+        .orEmpty()
     val facts = SetupFacts(
         tv = true,
         profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
         backupsOffered = backups.isNotEmpty(),
         askSound = askSound,
         menuSuggestions = suggestions.isNotEmpty(),
+        soundTiming = timing.isNotEmpty(),
     )
-    return SetupData(FirstRunSetup.steps(facts), accounts, backups, o, suggestions)
+    return SetupData(FirstRunSetup.steps(facts), accounts, backups, o, suggestions, timing)
 }
 
 /** Full screen, dark, the step in a readable column. */
@@ -132,7 +145,14 @@ internal fun SetupFrame(content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun SetupSteps(container: AppContainer, data: SetupData, catalog: MenuCatalog?, onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit, startAt: SetupStep? = null) {
+internal fun SetupSteps(
+    container: AppContainer,
+    data: SetupData,
+    catalog: MenuCatalog?,
+    onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit,
+    startAt: SetupStep? = null,
+    onSoundTiming: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var index by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startAt?.let { data.steps.indexOf(it).coerceAtLeast(0) } ?: 0) }
     val step = data.steps[index.coerceIn(data.steps.indices)]
@@ -147,6 +167,7 @@ internal fun SetupSteps(container: AppContainer, data: SetupData, catalog: MenuC
         SetupStep.PROFILE -> ProfileStep(container, data, primary, onSignInAgain) { next() }
         SetupStep.COPY_SETTINGS -> CopyStep(container, data, primary) { next() }
         SetupStep.SOUND -> SoundStep(container, data.output, primary) { next() }
+        SetupStep.SOUND_TIMING -> SoundTimingStep(data, primary, onCheck = { scope.launch { container.setup.finish(); onSoundTiming() } })
         SetupStep.MENU -> MenuStep(container, data, catalog, primary) { next() }
         SetupStep.DONE -> DoneStep(primary) { finish() }
     }
@@ -221,6 +242,18 @@ private fun SoundStep(container: AppContainer, output: SoundOutput?, primary: Fo
     }
 }
 
+/** The sound timing check, now (the setup ends and it starts), or Skip for later (Settings → Tools). */
+@Composable
+private fun SoundTimingStep(data: SetupData, primary: FocusRequester, onCheck: () -> Unit) {
+    val names = data.timing.map { dev.nitrate.core.playback.codecLabel(it) }
+    Intro("Sound sent untouched to a receiver drifts on some devices.")
+    Text(
+        names.joinToString(" · ") + " · about ${dev.nitrate.core.playback.SoundTiming.minutes(names.size)} min · plays sound from your library",
+        style = MaterialTheme.typography.titleMedium,
+    )
+    Button(onClick = onCheck, modifier = Modifier.focusRequester(primary)) { Text("Check now") }
+}
+
 @Composable
 private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCatalog?, primary: FocusRequester, onNext: () -> Unit) {
     val prefs = rememberStoredPrefs(container)
@@ -267,6 +300,7 @@ private fun DoneStep(primary: FocusRequester, onFinish: () -> Unit) {
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",
+        "Sound timing" to "Settings → Tools → Sound timing check",
         "The menu" to "Settings → Display → Menu stops",
         "This setup" to "Settings → Set up this device again",
     ).forEach { (what, where) ->

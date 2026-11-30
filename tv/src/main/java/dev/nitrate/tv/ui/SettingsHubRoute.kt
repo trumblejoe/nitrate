@@ -128,6 +128,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test") { nav.navigate(AudioChannelTestRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · sound formats") { nav.navigate(TvCheckRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Sound timing check", "Drift passed through to the receiver") { nav.navigate(SoundTimingRoute()) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview") { nav.navigate(PlaybackOverviewRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Network · server · this TV") { nav.navigate(SpeedCheckRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Query analyzer") { nav.navigate(QueryAnalyzerRoute) },
@@ -194,6 +195,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
                     dev.nitrate.core.settings.SettingsPlace.AUDIO_TEST -> nav.navigate(AudioChannelTestRoute)
                     dev.nitrate.core.settings.SettingsPlace.TV_CHECK -> nav.navigate(TvCheckRoute)
+                    dev.nitrate.core.settings.SettingsPlace.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
                     dev.nitrate.core.settings.SettingsPlace.OVERVIEW -> nav.navigate(PlaybackOverviewRoute)
                     dev.nitrate.core.settings.SettingsPlace.SPEED_CHECK -> nav.navigate(SpeedCheckRoute)
                     dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> nav.navigate(QueryAnalyzerRoute)

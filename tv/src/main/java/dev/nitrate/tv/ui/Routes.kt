@@ -56,6 +56,9 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → TV & receiver check (the Companion plugin's clips). */
 @Serializable object TvCheckRoute
 
+/** Settings → Tools → Sound timing check ([dev.nitrate.core.playback.SoundTiming]); [start] begins at once (from setup). */
+@Serializable data class SoundTimingRoute(val start: Boolean = false)
+
 /** Settings → Tools → Checking how things play (the guide to the playback tools). */
 @Serializable object GuideRoute
 

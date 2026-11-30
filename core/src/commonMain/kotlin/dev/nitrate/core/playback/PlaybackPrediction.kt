@@ -136,8 +136,8 @@ object PlaybackPredictor {
         val (sound, soundDetail) = when {
             audio == null -> SoundRoute.NONE to null
             verdict.convertsSoundTo != null -> SoundRoute.CONVERTED to "$audioDesc, converted to ${codecLabel(verdict.convertsSoundTo)}"
-            audioCodec in AudioPath.BITSTREAM_CODECS && caps.audio[audioCodec]?.passthrough == true && processing.isEmpty() -> SoundRoute.PASSTHROUGH to audioDesc
-            audioCodec in AudioPath.BITSTREAM_CODECS -> SoundRoute.DECODED to (audioDesc + ": " + (AudioPath.decodeReason(audioCodec, processing, 1f, outputAccepts = caps.audio[audioCodec]?.passthrough == true) ?: "decoded here"))
+            audioCodec in AudioPath.BITSTREAM_CODECS && caps.audio[audioCodec]?.passthrough == true && processing.isEmpty() && audioCodec !in settings.decodeHere -> SoundRoute.PASSTHROUGH to audioDesc
+            audioCodec in AudioPath.BITSTREAM_CODECS -> SoundRoute.DECODED to (audioDesc + ": " + (AudioPath.decodeReason(audioCodec, processing, 1f, outputAccepts = caps.audio[audioCodec]?.passthrough == true, chosen = audioCodec in settings.decodeHere) ?: "decoded here"))
             else -> SoundRoute.DECODED to audioDesc
         }
 
@@ -256,6 +256,8 @@ object PlaybackPredictor {
         // What the user saw at the TV and receiver for this kind of file (the TV & receiver check).
         val hdrKind = fileRange?.let { r -> when { r.startsWith("DOVI") -> "DOVI"; r.startsWith("HDR10") -> "HDR10"; r == "HLG" -> "HLG"; else -> null } }
         addAll(TvCheck.quoted(check.seen, hdrKind, audioCodec.takeIf { sound == SoundRoute.PASSTHROUGH }))
+        // How its sound kept time passed through (the sound timing check).
+        audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
         if (audioCodec != null) {
             check.clips.entries.firstOrNull { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }?.let { (asset, r) ->
                 val label = clips.getValue(asset).label

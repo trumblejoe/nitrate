@@ -480,32 +480,16 @@ class PlaybackSession(
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
                 // Audio sync: the player follows the audio clock, so moving the clock moves the
                 // picture against the sound (decoded or passed through to a receiver alike).
-                return object : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
-                    // Night mode only works on decoded sound: while it's on, encoded formats this
-                    // device can decode aren't passed through, so the player decodes them instead.
-                    override fun getFormatSupport(format: androidx.media3.common.Format): Int {
-                        if (nightMode.active && NightModeDecoding.decodeInstead(format)) return androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED
-                        // Formats the user chose to decode here (they drifted when passed through).
-                        if (NightModeDecoding.codecOf(format) in decodeHere && NightModeDecoding.decodeInstead(format)) return androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED
-                        return super.getFormatSupport(NightModeDecoding.coreOnly(format, dtsCoreOnly))
-                    }
-
-                    // DTS core only: DTS-HD MA and DTS:X go out as plain DTS, which Media3 sends as
-                    // the stream's core (its own fallback when a device has no DTS-HD passthrough).
-                    override fun configure(config: androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig) {
-                        val core = NightModeDecoding.coreOnly(config.format, dtsCoreOnly)
-                        if (core === config.format) return super.configure(config)
-                        val b = androidx.media3.exoplayer.audio.AudioSink.AudioSinkConfig.Builder(core)
-                            .setPreferredBufferSizeOverride(config.preferredBufferSizeOverride)
-                            .setOutputChannelMapping(config.outputChannelMapping)
-                            .setTimeline(config.timeline)
-                        config.mediaPeriodId?.let { b.setMediaPeriodId(it) }
-                        super.configure(b.build())
-                    }
-
-                    override fun supportsFormat(format: androidx.media3.common.Format): Boolean =
-                        getFormatSupport(format) != androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED
-
+                // Night mode only works on decoded sound: while it's on, encoded formats this
+                // device can decode aren't passed through, so the player decodes them instead; so
+                // are formats the user chose to decode here. DTS core only: see ChoosingAudioSink.
+                return object : ChoosingAudioSink(
+                    sink,
+                    decode = { format ->
+                        NightModeDecoding.decodeInstead(format) && (nightMode.active || NightModeDecoding.codecOf(format) in decodeHere)
+                    },
+                    coreOnly = { dtsCoreOnly },
+                ) {
                     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
                         val position = super.getCurrentPositionUs(sourceEnded)
                         if (position == androidx.media3.exoplayer.audio.AudioSink.CURRENT_POSITION_NOT_SET) return position

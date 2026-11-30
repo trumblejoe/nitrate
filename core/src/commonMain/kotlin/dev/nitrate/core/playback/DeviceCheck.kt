@@ -17,6 +17,8 @@ data class DeviceCheck(
     val refresh: RefreshCheck? = null,
     /** The TV and receiver check: what the user saw for each of the plugin's clips (by clip id). */
     val seen: Map<String, SeenClip> = emptyMap(),
+    /** The sound timing check, by codec ([SoundTiming]). */
+    val sound: Map<String, SoundTimingResult> = emptyMap(),
 )
 
 @Serializable

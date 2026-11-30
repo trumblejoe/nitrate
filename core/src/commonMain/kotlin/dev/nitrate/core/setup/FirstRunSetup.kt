@@ -11,6 +11,8 @@ enum class SetupStep(val title: String) {
     COPY_SETTINGS("Copy settings from another device?"),
     /** The speakers on the sound output in use (not for stereo-only outputs). */
     SOUND("Your sound"),
+    /** TV: the sound timing check ([dev.nitrate.core.playback.SoundTiming]), now or later. */
+    SOUND_TIMING("Check sound timing"),
     /** TV: menu group suggestions and what goes in More. */
     MENU("Tidy the menu"),
     /** Where to change all of this later. */
@@ -28,6 +30,8 @@ data class SetupFacts(
     val askSound: Boolean,
     /** TV: menu groups worth suggesting. */
     val menuSuggestions: Boolean,
+    /** TV: surround formats passed through here that the sound timing check can time (needs the Companion). */
+    val soundTiming: Boolean = false,
 )
 
 object FirstRunSetup {
@@ -36,6 +40,7 @@ object FirstRunSetup {
         if (facts.profilesToAsk) add(SetupStep.PROFILE)
         if (facts.backupsOffered) add(SetupStep.COPY_SETTINGS)
         if (facts.askSound) add(SetupStep.SOUND)
+        if (facts.tv && facts.soundTiming) add(SetupStep.SOUND_TIMING)
         if (facts.tv && facts.menuSuggestions) add(SetupStep.MENU)
         add(SetupStep.DONE)
     }

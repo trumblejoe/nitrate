@@ -596,6 +596,12 @@ interface MediaServer {
      */
     suspend fun heaviestFiles(codecs: Collection<String>): List<dev.nitrate.core.playback.HeaviestFile> = emptyList()
 
+    /**
+     * A file for each sound codec in [codecs] that the user can see, one they've watched first
+     * (Companion feature `formats`; empty without it), for the sound timing check.
+     */
+    suspend fun soundFiles(codecs: Collection<String>): List<dev.nitrate.core.playback.SoundFile> = emptyList()
+
     /** A video file as it is (seekable, with [authorizationHeader]), for the device check to play a stretch of. */
     fun videoFileUrl(itemId: String): String? = null
 

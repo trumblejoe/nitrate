@@ -81,6 +81,35 @@ public class OptimizationTests
     }
 
     [Fact]
+    public void TheSoundFileIsOneTheyWatchedThenAFilmThenTheRichest()
+    {
+        const long Hour = 3_600_000;
+        (SoundFile, bool) S(int n, string codec, string? profile, int channels, bool watched, bool film, long ms = Hour) =>
+            (new SoundFile(codec, G(n), profile, channels, ms, watched), film);
+        var picked = FormatIndex.PickSound(new[]
+        {
+            S(1, "dts", "DTS-HD MA", 8, watched: false, film: true),
+            S(2, "dts", "DTS", 6, watched: true, film: false),
+            S(3, "dts", "DTS", 6, watched: true, film: true),
+            S(4, "dts", "DTS-HD MA", 6, watched: true, film: true),
+            S(5, "truehd", null, 8, watched: false, film: false),
+            S(6, "eac3", null, 6, watched: true, film: true, ms: 60_000),
+        });
+        Assert.Equal(new[] { ("dts", G(4)), ("truehd", G(5)) }, picked.Select(f => (f.Codec, f.ItemId)));
+
+        var streams = new[]
+        {
+            new MediaStream { Type = MediaStreamType.Audio, Codec = "DTS", Profile = "DTS", Channels = 6 },
+            new MediaStream { Type = MediaStreamType.Audio, Codec = "dts", Profile = "DTS-HD MA", Channels = 8 },
+            new MediaStream { Type = MediaStreamType.Audio, Codec = "ac3", Channels = 6 },
+            new MediaStream { Type = MediaStreamType.Video, Codec = "h264" },
+        };
+        var sound = FormatIndex.SoundOf(G(7), streams, 72_000_000_000, watched: true);
+        Assert.Equal(new[] { ("dts", "DTS-HD MA"), ("ac3", (string?)null) }, sound.Select(f => (f.Codec, f.Profile)));
+        Assert.Equal(7_200_000L, sound[0].RunTimeMs);
+    }
+
+    [Fact]
     public void HouseholdShowsShapesNeverValues()
     {
         var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000));

@@ -666,6 +666,13 @@ class FakeServer : MediaServer {
     /** The Companion's features; tests add `notes` for group chat pinned to the timeline. */
     var companionFeatures = setOf(dev.nitrate.core.companion.CompanionInfo.CHAT, "scripts", "channels", "partners", "diary", "lines", "invitebatch", "schedulelock")
 
+    /** A file per surround format for the sound timing check (one watched, as the Companion picks). */
+    override suspend fun soundFiles(codecs: Collection<String>) = listOf(
+        dev.nitrate.core.playback.SoundFile("dts", "movie-1", "DTS-HD MA", 6, 7_200_000, watched = true),
+        dev.nitrate.core.playback.SoundFile("truehd", "movie-2", null, 8, 8_400_000, watched = true),
+        dev.nitrate.core.playback.SoundFile("eac3", "movie-3", null, 6, 6_000_000, watched = false),
+    ).filter { it.codec in codecs }
+
     override suspend fun companion() = dev.nitrate.core.companion.CompanionInfo("0.1.0", companionFeatures)
 
     /** The Companion's own updates (feature `updates`, admins): a newer version waiting for a restart. */

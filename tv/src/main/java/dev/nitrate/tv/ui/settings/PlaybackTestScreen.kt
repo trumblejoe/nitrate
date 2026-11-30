@@ -207,6 +207,9 @@ fun PlaybackTestScreen(
                     model = capabilities.model,
                     clips = results.associate { r -> r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped) },
                     refresh = refresh,
+                    // What only the TV & receiver check and the sound timing check found stays.
+                    seen = s.deviceCheck?.seen.orEmpty(),
+                    sound = s.deviceCheck?.sound.orEmpty(),
                 ))
             }
         }

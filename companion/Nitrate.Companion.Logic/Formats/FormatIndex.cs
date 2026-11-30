@@ -40,6 +40,19 @@ public record TitleFormats(Guid Id, IReadOnlyList<VideoFormat> Video, IReadOnlyL
 public record HeaviestFile(string Codec, Guid ItemId, int Width, int Height, double? FrameRate, int? BitRate, int? BitDepth, bool Interlaced, long RunTimeMs);
 
 /// <summary>
+/// A file with one surround sound format, for the sound timing check: the app plays a few minutes of
+/// it passed through to the receiver and watches the sound's clock. No name (an episode's would be a
+/// spoiler); one the person has watched is picked first, since its sound is heard.
+/// </summary>
+/// <param name="Codec">The sound codec ("dts").</param>
+/// <param name="ItemId">The film, episode or video.</param>
+/// <param name="Profile">The codec's profile, when known ("DTS-HD MA").</param>
+/// <param name="Channels">Channels, when known.</param>
+/// <param name="RunTimeMs">How long the file runs.</param>
+/// <param name="Watched">Whether the person has watched it.</param>
+public record SoundFile(string Codec, Guid ItemId, string? Profile, int? Channels, long RunTimeMs, bool Watched);
+
+/// <summary>
 /// What each title is made of (codecs, bit depth, HDR, sound), from the server's database only, for
 /// the apps' format filters: kept in memory per title once read, and forgotten for a title as soon
 /// as the library says it changed, so a filter never needs every title's full stream details sent
@@ -95,6 +108,63 @@ public class FormatIndex : IHostedService
             .Where(f => wanted.Contains(f.Codec));
         return Pick(all);
     }
+
+    /// <summary>
+    /// A file for each sound codec in [codecs] among the films, episodes and videos the person can
+    /// see ([watched] says which they've watched), picked by [PickSound].
+    /// </summary>
+    public IReadOnlyList<SoundFile> Sound(User user, IReadOnlyCollection<string> codecs, Func<BaseItem, bool> watched)
+    {
+        var wanted = new HashSet<string>(codecs, StringComparer.OrdinalIgnoreCase);
+        var all = new List<(SoundFile File, bool Film)>();
+        foreach (var item in List(user, null, new[] { BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video }))
+        {
+            var (_, audio) = Of(item);
+            if (!audio.Any(wanted.Contains))
+            {
+                continue;
+            }
+
+            var seen = watched(item);
+            all.AddRange(SoundOf(item.Id, item.GetMediaStreams(), item.RunTimeTicks, seen)
+                .Where(f => wanted.Contains(f.Codec))
+                .Select(f => (f, item is MediaBrowser.Controller.Entities.Movies.Movie)));
+        }
+
+        return PickSound(all);
+    }
+
+    /// <summary>
+    /// One file per sound codec: long enough to play minutes from a third of the way in, then
+    /// watched first (its sound is heard), films before episodes, the richest kind of the codec
+    /// (DTS-HD MA or DTS:X, Atmos), the most channels, the longest.
+    /// </summary>
+    public static IReadOnlyList<SoundFile> PickSound(IEnumerable<(SoundFile File, bool Film)> files) => files
+        .Where(f => f.File.RunTimeMs >= MinSoundRunTimeMs)
+        .GroupBy(f => f.File.Codec, StringComparer.OrdinalIgnoreCase)
+        .Select(g => g
+            .OrderByDescending(f => f.File.Watched)
+            .ThenByDescending(f => f.Film)
+            .ThenByDescending(f => Rich(f.File.Profile))
+            .ThenByDescending(f => f.File.Channels ?? 0)
+            .ThenByDescending(f => f.File.RunTimeMs)
+            .First().File)
+        .OrderBy(f => f.Codec, StringComparer.Ordinal)
+        .ToList();
+
+    /// <summary>One file's sound streams, one per codec.</summary>
+    public static IReadOnlyList<SoundFile> SoundOf(Guid itemId, IEnumerable<MediaStream> streams, long? runTimeTicks, bool watched) => streams
+        .Where(s => s.Type == MediaStreamType.Audio && !string.IsNullOrEmpty(s.Codec))
+        .GroupBy(s => s.Codec!.ToLowerInvariant())
+        .Select(g => g.OrderByDescending(s => Rich(s.Profile)).ThenByDescending(s => s.Channels ?? 0).First())
+        .Select(s => new SoundFile(s.Codec!.ToLowerInvariant(), itemId, s.Profile, s.Channels, (runTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond, watched))
+        .ToList();
+
+    /// <summary>Files shorter than this aren't used (minutes are played from a third of the way in).</summary>
+    public const long MinSoundRunTimeMs = 15 * 60_000;
+
+    private static bool Rich(string? profile) => profile != null &&
+        (profile.Contains("MA", StringComparison.Ordinal) || profile.Contains("X", StringComparison.Ordinal) || profile.Contains("Atmos", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The hardest file of each codec in [files].</summary>
     public static IReadOnlyList<HeaviestFile> Pick(IEnumerable<HeaviestFile> files) => files

@@ -444,6 +444,17 @@ internal data class TitleFormatsDto(val id: String, val video: List<VideoFormatD
 @Serializable
 internal data class VideoFormatDto(val codec: String? = null, val bitDepth: Int? = null, val rangeType: String? = null, val dvProfile: Int? = null)
 
+/** A file with one sound format (Companion `/Nitrate/Formats/Sound`). */
+@Serializable
+internal data class SoundFileDto(
+    val codec: String = "",
+    val itemId: String = "",
+    val profile: String? = null,
+    val channels: Int? = null,
+    val runTimeMs: Long = 0,
+    val watched: Boolean = false,
+)
+
 /** The hardest file of one format (Companion `/Nitrate/Formats/Heaviest`). */
 @Serializable
 internal data class HeaviestFileDto(

@@ -359,7 +359,7 @@ class TvScreenshotTest {
             emptyList(), dev.nitrate.tv.ui.home.MenuActions(),
         )
         val data = dev.nitrate.tv.ui.setup.SetupData(
-            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true)),
+            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true)),
             accounts = listOf(
                 dev.nitrate.core.model.SavedAccount(c.server.currentAccountKey ?: "me", "http://demo", "Home server", "user-1", "Alex", null),
                 dev.nitrate.core.model.SavedAccount("other", "http://demo", "Home server", "user-2", "Sam", null),
@@ -370,6 +370,7 @@ class TvScreenshotTest {
             ),
             output = dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "Living room soundbar", 6),
             suggestions = listOf(dev.nitrate.core.pages.GroupSuggestion("Anime", listOf("library:anime-movies", "library:anime-shows"))),
+            timing = listOf("dts", "truehd", "eac3"),
         )
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B0D12)).padding(horizontal = 72.dp, vertical = 48.dp),
@@ -382,6 +383,12 @@ class TvScreenshotTest {
         compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 4").onFirst().assertExists()
     }
     @Test fun setupSound() = setupShot("tv-setup-sound", dev.nitrate.core.setup.SetupStep.SOUND)
+
+    /** The sound timing check offered at setup: the formats, how long, Check now taking focus. */
+    @Test fun setupSoundTiming() = setupShot("tv-setup-sound-timing", dev.nitrate.core.setup.SetupStep.SOUND_TIMING) {
+        check(focusedHasText("Check now")) { "Check now takes focus; focused: ${focusedNodes()}" }
+        check(shows("DTS · Dolby TrueHD · Dolby Digital Plus · about 12 min · plays sound from your library")) { "formats and time shown" }
+    }
     @Test fun setupMenu() = setupShot("tv-setup-menu", dev.nitrate.core.setup.SetupStep.MENU) { compose.onAllNodesWithText("Your menu:", substring = true).onFirst().assertExists() }
     @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { check(focusedHasText("Start watching")) { "Start watching should take focus" } }
 
@@ -1724,6 +1731,40 @@ class TvScreenshotTest {
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Biggest files"))
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
+
+    /**
+     * Sound timing check: the library's files by their sound only (never named), Start with the time
+     * it takes, and an earlier result: DTS wobbled passed through, decoded here since, with Undo
+     * putting it back.
+     */
+    @Test fun soundTiming() = shoot("tv-sound-timing", setup = { c ->
+        c.playbackSettings.update {
+            val r = dev.nitrate.core.playback.SoundTimingResult(
+                "dts", dev.nitrate.core.playback.TimingVerdict.PASSTHROUGH_UNSTEADY,
+                passedThrough = dev.nitrate.core.playback.TimingRun(playedMs = 9_000, jumps = 2, wobbles = 1),
+                decoded = dev.nitrate.core.playback.TimingRun(playedMs = 120_000),
+                change = dev.nitrate.core.playback.TimingChange.DECODE_HERE, file = "DTS-HD MA 5.1",
+            )
+            it.copy(decodeHere = setOf("dts"), deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "test", sound = mapOf("dts" to r)))
+        }
+    }, act = {
+        settle(300)
+        check(focusedHasText("Check again")) { "Check again takes focus; focused: ${focusedNodes()}" }
+        check(shows("DTS-HD MA 5.1 · Dolby TrueHD 7.1 · plays sound from your library through your receiver")) { "files described by their sound only" }
+        check(shows("DTS-HD MA 5.1 · Drifts passed through → Decoded here")) { "the result and what changed" }
+        press("down")
+        check(focusedHasText("Undo")) { "Undo is reached; focused: ${focusedNodes()}" }
+        press("ok")
+        repeat(20) { if (shows("Undo")) { Thread.sleep(25); settle(100) } }
+        check(shows("DTS-HD MA 5.1 · Drifts passed through · Undone")) { "Undo puts DTS back to the receiver" }
+        check(focusedHasText("Check again")) { "focus back on the check, not lost; focused: ${focusedNodes()}" }
+    }) { c ->
+        val caps = c.capabilities.copy(audio = c.capabilities.audio + mapOf(
+            "dts" to dev.nitrate.core.playback.AudioCodecCaps("dts", "ffmpeg", passthrough = true),
+            "truehd" to dev.nitrate.core.playback.AudioCodecCaps("truehd", "ffmpeg", passthrough = true),
+        ))
+        dev.nitrate.tv.ui.settings.SoundTimingScreen(c, caps = caps)
+    }
 
     @Test fun tvCheck() = shoot("tv-tv-check", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(

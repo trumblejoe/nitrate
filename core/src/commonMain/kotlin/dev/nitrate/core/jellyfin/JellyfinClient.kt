@@ -2082,6 +2082,12 @@ class JellyfinClient(
             )
         }
     }
+    override suspend fun soundFiles(codecs: Collection<String>): List<dev.nitrate.core.playback.SoundFile> {
+        if (codecs.isEmpty() || !companionHas("formats")) return emptyList()
+        return get("Nitrate", "Formats", "Sound", query = mapOf("codecs" to codecs.sorted().joinToString(","))).decode<List<SoundFileDto>>().map {
+            dev.nitrate.core.playback.SoundFile(Codecs.normalize(it.codec) ?: it.codec, normalizeId(it.itemId), it.profile, it.channels, it.runTimeMs, it.watched)
+        }
+    }
     override fun videoFileUrl(itemId: String): String = streamUrl(itemId, isAudio = false, mediaSourceId = null, playSessionId = null, tag = null)
     override suspend fun chatMessages(groupId: String, after: Long, waitMs: Int) = companionApi.messages(groupId, after, waitMs)
     override suspend fun sendChat(groupId: String, kind: dev.nitrate.core.companion.ChatKind, text: String, positionMs: Long?) =

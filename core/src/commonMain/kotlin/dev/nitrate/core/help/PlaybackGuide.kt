@@ -87,6 +87,17 @@ object PlaybackGuide {
             tvOnly = true,
         ),
         GuideSection(
+            "soundtiming", "Sound timing check",
+            "Settings → Tools → Sound timing check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you've watched, sound only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.",
+            steps = listOf(
+                "Choose Start and leave it: it runs on its own, about 4 minutes a format.",
+                "A format that drifted sent untouched, and kept time decoded here, is set to decode here (or the server converts its sound when this TV can't decode it).",
+                "Undo beside a result puts it back. How it plays quotes what it found.",
+            ),
+            tips = listOf("It can't hear a delay that stays the same all the way through: for that, use Audio sync in Picture & sound."),
+            tvOnly = true,
+        ),
+        GuideSection(
             "devicecheck", "Playback test",
             "Settings → Tools → Playback test plays tiny samples of each video and sound format to find what this TV really decodes, then times one refresh-rate switch. Run it once, and again after a system update. Its results make How it plays and the overview more exact.",
             tvOnly = true,

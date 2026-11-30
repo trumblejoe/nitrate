@@ -469,6 +469,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
         composable<TvCheckRoute> { dev.nitrate.tv.ui.settings.TvCheckScreen(container) }
+        composable<SoundTimingRoute> { e -> dev.nitrate.tv.ui.settings.SoundTimingScreen(container, start = e.toRoute<SoundTimingRoute>().start) }
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
@@ -663,7 +664,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // The first-run setup, once signed in; while it shows, the prompts it replaces wait.
     val setupActive by container.setup.active.collectAsState()
     val onHome = nav.currentBackStack.collectAsState().value.any { it.destination.hasRoute(HomeRoute::class) }
-    if (onHome) dev.nitrate.tv.ui.setup.FirstRunSetupHost(container, menuCatalog) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(LoginRoute(a.serverUrl, a.serverName)) }
+    if (onHome) dev.nitrate.tv.ui.setup.FirstRunSetupHost(
+        container, menuCatalog,
+        onSoundTiming = { nav.navigate(SoundTimingRoute(start = true)) },
+    ) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(LoginRoute(a.serverUrl, a.serverName)) }
     if (!setupActive) {
         dev.nitrate.tv.ui.components.UpdatePrompt(container.updater)
         dev.nitrate.tv.ui.settings.BackupPrompt(container.backups)
