@@ -18,7 +18,7 @@ import dev.nitrate.core.playback.PlaybackSettings
  */
 object ClipPlayers {
     @OptIn(UnstableApi::class)
-    fun create(context: Context, server: MediaServer, settings: PlaybackSettings): ExoPlayer {
+    fun create(context: Context, server: MediaServer, settings: PlaybackSettings, caps: dev.nitrate.core.playback.DeviceCapabilities? = null): ExoPlayer {
         val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
                 val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
@@ -34,7 +34,16 @@ object ClipPlayers {
             .setDefaultRequestProperties(mapOf("Authorization" to server.authorizationHeader()))
         return ExoPlayer.Builder(context)
             .setRenderersFactory(renderers)
-            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http)))
+            .setMediaSourceFactory(
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                    androidx.media3.datasource.DefaultDataSource.Factory(context, http),
+                    // Dual-layer Dolby Vision (profile 7) as real playback has it here: as it is, as 8.1, or its base layer.
+                    DolbyVisionProfile7({
+                        caps?.let { runCatching { dev.nitrate.core.playback.CapabilityRules.profile7(it, settings) }.getOrNull() }
+                            ?: dev.nitrate.core.playback.Profile7Playback.BASE_LAYER
+                    }),
+                ),
+            )
             .build()
     }
 

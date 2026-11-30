@@ -58,6 +58,7 @@ public static class TestClipCatalog
         ("sync_50.mkv", "Audio sync · 50 Hz", TestClipKind.Sync, "picture:50", "Flashes and beeps for the phone to time."),
         ("sync_hdr10.mkv", "Audio sync · HDR10", TestClipKind.Sync, "picture:hdr10", "Flashes and beeps for the phone to time."),
         ("sync_dovi.mkv", "Audio sync · Dolby Vision", TestClipKind.Sync, "picture:dovi", "Flashes and beeps for the phone to time."),
+        ("sync_dovi7.mkv", "Audio sync · Dolby Vision 7", TestClipKind.Sync, "picture:dovi7", "Flashes and beeps for the phone to time."),
         ("sync_ac3.mkv", "Audio sync · Dolby Digital", TestClipKind.Sync, "ac3", "Flashes and beeps for the phone to time."),
         ("sync_eac3.mkv", "Audio sync · Dolby Digital Plus", TestClipKind.Sync, "eac3", "Flashes and beeps for the phone to time."),
         ("sync_truehd.mkv", "Audio sync · Dolby TrueHD", TestClipKind.Sync, "truehd", "Flashes and beeps for the phone to time."),

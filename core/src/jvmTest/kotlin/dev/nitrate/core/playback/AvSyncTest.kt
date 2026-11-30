@@ -111,6 +111,11 @@ class AvSyncTest {
         ))
         assertEquals(mapOf("pcm2" to -40, "pcm6" to -60, "dts" to -120), c.sound)
         assertEquals(mapOf("60" to 20, "dovi" to -50), c.picture)
+        // Profile 7 has its own picture correction, used for profile 7 plays only.
+        val with7 = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:dovi7", "pcm2", 105)))
+        assertEquals(mapOf("dovi7" to -65), with7.picture)
+        assertEquals("dovi7", AvSync.rangeOf("picture:dovi7"))
+        assertEquals("Dolby Vision 7", AvSync.pictureLabel("dovi7"))
     }
 
     @Test fun untimedFormatsAreThoseTheTvSendsAndTheLibraryHolds() {

@@ -59,7 +59,7 @@ fun SyncClipScreen(container: AppContainer, clipId: String, run: String, phone: 
 private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.playback.PlaybackSettings, clipId: String, run: String, phone: String?, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val player = remember { ClipPlayers.create(context, container.server, settings) }
+    val player = remember { ClipPlayers.create(context, container.server, settings, container.capabilities) }
     val view = LocalView.current
     DisposableEffect(player) {
         view.keepScreenOn = true

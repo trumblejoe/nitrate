@@ -8,10 +8,14 @@
 #
 # Sound clips (each way the sound can leave the TV), all SDR at 23.976: stereo, 5.1 and 7.1 PCM
 # (FLAC), Dolby Digital, Dolby Digital Plus, Dolby TrueHD, DTS. Picture clips (stereo PCM, so the
-# sound is the stereo clip's): SDR at 59.94 and 50, HDR10 and Dolby Vision 8.1 at 23.976.
+# sound is the stereo clip's): SDR at 59.94 and 50, HDR10, Dolby Vision 8.1 and Dolby Vision 7 (dual
+# layer, MEL, one track as disc copies are: a 4K HDR10 base layer and a near-empty 1080p enhancement
+# layer) at 23.976. Profile 7's RPU is dovi_tool's own MEL test RPU (assets/tests/mel_orig.bin, MIT;
+# one frame) repeated for every frame, as tools/generate-dolby-vision-clips.sh does.
 #
 # Requires ffmpeg (libx264, libx265; its experimental DTS and TrueHD encoders), dovi_tool
-# (https://github.com/quietvoid/dovi_tool) and mkvmerge (it writes the Dolby Vision configuration).
+# (https://github.com/quietvoid/dovi_tool) and its sources (DOVI_TOOL_SRC=..., else cloned), and
+# mkvmerge (it writes the Dolby Vision configuration).
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
 DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool)}"
@@ -34,8 +38,8 @@ timing() {
 }
 
 # The picture: black with a white flash on the beat (and a quiet line saying what it is).
-picture() { # rate first every lit
-  echo "color=c=black:size=1920x1080:rate=$1:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$2)*lt(mod(n-$2\\,$3)\\,$4)',drawtext=fontfile=$FONT:text='Nitrate audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
+picture() { # rate first every lit [size]
+  echo "color=c=black:size=${5:-1920x1080}:rate=$1:duration=$D,drawbox=x=0:y=0:w=iw:h=ih:color=white:t=fill:enable='gte(n\\,$2)*lt(mod(n-$2\\,$3)\\,$4)',drawtext=fontfile=$FONT:text='Nitrate audio sync check · point your phone here':fontcolor=0x606060:fontsize=h*0.03:x=(w-tw)/2:y=h*0.9"
 }
 
 # The sound: a beep in every channel on the beat, starting [early] seconds sooner, since some encoders
@@ -83,20 +87,43 @@ JSON
       "$DOVI_TOOL" inject-rpu -i "$WORK/base.hevc" --rpu-in "$WORK/rpu.bin" -o "$WORK/dv.hevc" >/dev/null
       "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound.mka"
       mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/dv.hevc" "$WORK/sound.mka" ;;
+    dovi7)
+      # Dolby Vision 7 MEL: a 4K HDR10 base layer with the flashes, a flat 1080p enhancement layer
+      # carrying the RPU, muxed into one track by dovi_tool, then into MKV by mkvmerge.
+      local src="${DOVI_TOOL_SRC:-}"
+      if [[ -z $src ]]; then src="$WORK/dovi_tool"; git clone -q --depth 1 https://github.com/quietvoid/dovi_tool.git "$src"; fi
+      "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit" 3840x2160)" -c:v libx265 -preset medium -crf 32 -pix_fmt yuv420p10le \
+        -x265-params "$HDR10_PARAMS:keyint=$every" -f hevc "$WORK/p7-bl.hevc"
+      local frames; frames=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 "$WORK/p7-bl.hevc")
+      "${FF[@]}" -f lavfi -i "color=c=0x808080:size=1920x1080:rate=$rate:duration=$D" -frames:v "$frames" -c:v libx265 -pix_fmt yuv420p10le -crf 51 \
+        -x265-params "log-level=error:repeat-headers=1:keyint=$every" -f hevc "$WORK/p7-el.hevc"
+      cat > "$WORK/p7-edit.json" <<JSON
+{ "duplicate": [ { "source": 0, "offset": 1, "length": $((frames - 1)) } ], "active_area": { "crop": true } }
+JSON
+      "$DOVI_TOOL" editor -i "$src/assets/tests/mel_orig.bin" -j "$WORK/p7-edit.json" -o "$WORK/p7-mel.bin" >/dev/null
+      "$DOVI_TOOL" inject-rpu -i "$WORK/p7-el.hevc" --rpu-in "$WORK/p7-mel.bin" -o "$WORK/p7-el-rpu.hevc" >/dev/null
+      "$DOVI_TOOL" mux --bl "$WORK/p7-bl.hevc" --el "$WORK/p7-el-rpu.hevc" -o "$WORK/p7.hevc" >/dev/null
+      "${FF[@]}" -f lavfi -i "$a" -c:a flac "$WORK/sound7.mka"
+      mkvmerge -q -o "$OUT/$file" --default-duration "0:$rate"fps "$WORK/p7.hevc" "$WORK/sound7.mka"
+      local conf; conf=$(ffprobe -v error -select_streams v:0 -show_entries stream_side_data=dv_profile,el_present_flag -of csv=p=0 "$OUT/$file")
+      [[ $conf == 7,* || $conf == *7* ]] || { echo "$file: expected Dolby Vision profile 7, got [$conf]" >&2; exit 1; } ;;
   esac
 }
 
-sound_clip sync_pcm.mkv stereo 0 -c:a flac
-sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
-sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
-sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
-sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
-sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
-sound_clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a 1509k
-picture_clip sync_60.mkv 60 sdr
-picture_clip sync_50.mkv 50 sdr
-picture_clip sync_hdr10.mkv 24 hdr10
-picture_clip sync_dovi.mkv 24 dovi
+# ONLY=<file> makes (and checks) just that clip.
+want() { [[ -z ${ONLY:-} || $ONLY == "$1" ]]; }
+want sync_pcm.mkv && sound_clip sync_pcm.mkv stereo 0 -c:a flac
+want sync_pcm51.mkv && sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
+want sync_pcm71.mkv && sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
+want sync_ac3.mkv && sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
+want sync_eac3.mkv && sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
+want sync_truehd.mkv && sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
+want sync_dts.mkv && sound_clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a 1509k
+want sync_60.mkv && picture_clip sync_60.mkv 60 sdr
+want sync_50.mkv && picture_clip sync_50.mkv 50 sdr
+want sync_hdr10.mkv && picture_clip sync_hdr10.mkv 24 hdr10
+want sync_dovi.mkv && picture_clip sync_dovi.mkv 24 dovi
+want sync_dovi7.mkv && picture_clip sync_dovi7.mkv 24 dovi7
 
 # Check: each beep (decoded, from the stream's own start) begins on its flash, within a millisecond;
 # and each flash is where it should be.
@@ -124,8 +151,8 @@ assert abs(t - start) < 0.002, (t, start)
 print("  first flash at", t)
 ' "$2"
 }
-for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_dovi; do check "$f.mkv" 3.003 2.002; done
-check sync_60.mkv 3.003 2.002
-check sync_50.mkv 3.0 2.0
-mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
+want sync_60.mkv && check sync_60.mkv 3.003 2.002
+want sync_50.mkv && check sync_50.mkv 3.0 2.0
+if want sync_dovi.mkv; then mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }; fi
 ls -la "$OUT"/sync_*

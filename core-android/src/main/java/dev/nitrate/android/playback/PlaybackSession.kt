@@ -215,6 +215,8 @@ class PlaybackSession(
     @Volatile private var measuredIn: dev.nitrate.core.playback.PlaybackSettings? = null
     /** How the sound goes out now ([ClipPlayers.outputOf]), once the audio track says. */
     @Volatile private var soundOut: String? = null
+    /** This file is dual-layer Dolby Vision (profile 7), as opened ([DolbyVisionProfile7]). */
+    @Volatile private var isProfile7 = false
     /** The measured audio sync for how the sound goes out and the picture shows now, added to the user's own. */
     @Volatile private var outputDelayUs = 0L
 
@@ -227,7 +229,8 @@ class PlaybackSession(
         val s = measuredIn ?: return
         val out = soundOut ?: return
         val rate = ClipPlayers.displayRate(appContext)
-        val range = ClipPlayers.rangeOf(videoFormat)
+        // Profile 7 uses its own measurement where the phone made one, else what it plays as here.
+        val range = if (isProfile7 && "dovi7" in s.pictureDelays) "dovi7" else ClipPlayers.rangeOf(videoFormat)
         val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), out, rate, range)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L
@@ -535,7 +538,7 @@ class PlaybackSession(
                 DefaultMediaSourceFactory(context, DolbyVisionProfile7(
                     { profile7Now() },
                     onFailures = { n -> log("Dolby Vision: $n frames' metadata couldn't be converted (shown as HDR10)") },
-                    onProfile7 = { way -> log("Dolby Vision profile 7 opened: plays ${way.label}") },
+                    onProfile7 = { way -> isProfile7 = true; log("Dolby Vision profile 7 opened: plays ${way.label}") },
                     onLayers = { layers, bytes ->
                         dvLayers = layers
                         log("Dolby Vision profile 7: ${layers.label}, enhancement layer ${bytes / 1024} KB a frame, removed before the decoder")
@@ -987,6 +990,7 @@ class PlaybackSession(
 
     private fun load(itemId: String, fromStart: Boolean, startMs: Long?, nextPart: Boolean) {
         dvLayers = null
+        isProfile7 = false
         log("Load $itemId (fromStart=$fromStart, startMs=$startMs${if (nextPart) ", next part" else ""})")
         if (!nextPart) remainingParts = emptyList()
         pendingItem = itemId to (startMs ?: 0)
