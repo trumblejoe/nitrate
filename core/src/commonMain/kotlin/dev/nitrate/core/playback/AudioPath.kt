@@ -83,11 +83,13 @@ data class AudioPath(
          * needs decoded sound), a playback speed other than 1×, or Android saying the output doesn't
          * take it ([outputAccepts]; null when unknown). Null for formats that are always decoded.
          */
-        fun decodeReason(codec: String?, processing: List<String>, speed: Float, outputAccepts: Boolean?): String? {
+        fun decodeReason(codec: String?, processing: List<String>, speed: Float, outputAccepts: Boolean?, chosen: Boolean = false): String? {
             val c = codec?.lowercase() ?: return null
             if (c !in BITSTREAM_CODECS) return null
             val name = when (c) { "ac3" -> "Dolby Digital"; "eac3" -> "Dolby Digital Plus"; "truehd", "mlp" -> "Dolby TrueHD"; else -> "DTS" }
             return when {
+                // The user's own choice (Picture & sound → Sync, or the drift fix): no trouble to explain.
+                chosen -> "$name decoded here, as chosen in Picture & sound."
                 processing.isNotEmpty() -> "${processing.joinToString(" and ").replaceFirstChar { it.uppercase() }} is on, and works only on decoded sound; Sound: Normal sends $name untouched."
                 speed != 1f -> "Playing at ${formatOneDecimal(speed.toDouble())}×: sound at another speed has to be decoded."
                 outputAccepts == false -> "Android says this output won't take $name untouched: check the device's own surround setting (Fire TV: Display & Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital)."

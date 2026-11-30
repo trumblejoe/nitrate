@@ -16,6 +16,9 @@ class AudioDecodeReasonTest {
 
     @Test fun outputRefuses() = assertTrue("won't take Dolby Digital Plus untouched" in AudioPath.decodeReason("eac3", emptyList(), 1f, outputAccepts = false)!!)
 
+    /** Decode here chosen by the user: said plainly, never as a fault. */
+    @Test fun chosenByTheUser() = assertTrue(AudioPath.decodeReason("dts", emptyList(), 1f, true, chosen = true)!!.startsWith("DTS decoded here, as chosen"))
+
     @Test fun outputTakesItButDecoded() = assertTrue("takes Dolby Digital Plus untouched" in AudioPath.decodeReason("EAC3", emptyList(), 1f, true)!!)
 
     @Test fun formatsAlwaysDecodedSayNothing() {

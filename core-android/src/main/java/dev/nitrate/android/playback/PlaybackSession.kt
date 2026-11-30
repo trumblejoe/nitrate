@@ -845,8 +845,9 @@ class PlaybackSession(
                         if (encoding == C.ENCODING_INVALID) null
                         else runCatching { androidx.media3.exoplayer.audio.AudioCapabilities.getCapabilities(appContext, androidx.media3.common.AudioAttributes.DEFAULT, null).supportsEncoding(encoding) }.getOrNull()
                     }
-                    dev.nitrate.core.playback.AudioPath.decodeReason(path.inCodec, path.processing, exo.playbackParameters.speed, accepts)
-                        ?.also { log("Decoded rather than passed through: $it") }
+                    val chosen = audioInFormat?.let { NightModeDecoding.codecOf(it) }?.let { it in decodeHere } == true
+                    dev.nitrate.core.playback.AudioPath.decodeReason(path.inCodec, path.processing, exo.playbackParameters.speed, accepts, chosen)
+                        ?.also { log(if (chosen) it else "Decoded rather than passed through: $it") }
                 }
                 _audioPath.value = _audioPath.value.copy(decodedWhy = why)
                 // What drift warnings name, and what "decode it here" would apply to.
