@@ -9,8 +9,8 @@ import dev.nitrate.core.playlists.PlaylistRecord
 interface PlaylistRecordStore {
     suspend fun get(playlistId: String): PlaylistRecord?
 
-    /** Keeps [record] and gives back what's kept; [onlyIfNew]: only when there's none yet (a seed never replaces one kept). */
-    suspend fun put(record: PlaylistRecord, onlyIfNew: Boolean = false): PlaylistRecord
+    /** Keeps [record] and gives back what's kept. */
+    suspend fun put(record: PlaylistRecord): PlaylistRecord
 
     suspend fun all(): List<PlaylistRecord>
 
@@ -18,8 +18,7 @@ interface PlaylistRecordStore {
     class InMemory : PlaylistRecordStore {
         private val records = HashMap<String, PlaylistRecord>()
         override suspend fun get(playlistId: String) = records[playlistId]
-        override suspend fun put(record: PlaylistRecord, onlyIfNew: Boolean): PlaylistRecord {
-            if (onlyIfNew) records[record.playlistId]?.let { return it }
+        override suspend fun put(record: PlaylistRecord): PlaylistRecord {
             records[record.playlistId] = record
             return record
         }

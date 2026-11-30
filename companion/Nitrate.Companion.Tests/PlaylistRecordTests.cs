@@ -47,10 +47,6 @@ public class PlaylistRecordTests
         Assert.Null(book.Get(Alex, Playlist));
         Assert.Empty(book.All(Alex));
 
-        // One started from the person's own progress never replaces one kept.
-        var kept = book.Put(Sam, PlaylistRecord.Empty(Playlist), onlyIfNew: true);
-        Assert.Equal([One], kept.Watched);
-
         book.Stopped(Sam, Playlist, Two, 300_000, 1_200_000, ended: false, atMs: 50);
         var now = Assert.Single(book.All(Sam));
         Assert.Equal(300_000, now.Resume[Two]);

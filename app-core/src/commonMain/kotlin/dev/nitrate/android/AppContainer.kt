@@ -105,8 +105,8 @@ class AppContainer(
         private suspend fun onServer(): Boolean = runCatching { server.keepsPlaylistRecords() }.getOrDefault(false)
 
         override suspend fun get(playlistId: String) = if (onServer()) server.playlistRecord(playlistId) else inSettings.get(playlistId)
-        override suspend fun put(record: dev.nitrate.core.playlists.PlaylistRecord, onlyIfNew: Boolean) =
-            if (onServer()) server.putPlaylistRecord(record, onlyIfNew) else inSettings.put(record, onlyIfNew)
+        override suspend fun put(record: dev.nitrate.core.playlists.PlaylistRecord) =
+            if (onServer()) server.putPlaylistRecord(record) else inSettings.put(record)
         override suspend fun all(): List<dev.nitrate.core.playlists.PlaylistRecord> {
             inSettings.dropOld()
             return if (onServer()) server.playlistRecords() else inSettings.all()
@@ -122,8 +122,7 @@ class AppContainer(
             val raw = displaySettings.entriesStartingWith(user, name(playlistId)).first()[name(playlistId)] ?: return null
             return runCatching { json.decodeFromString(dev.nitrate.core.playlists.PlaylistRecord.serializer(), raw) }.getOrNull()
         }
-        override suspend fun put(record: dev.nitrate.core.playlists.PlaylistRecord, onlyIfNew: Boolean): dev.nitrate.core.playlists.PlaylistRecord {
-            if (onlyIfNew) get(record.playlistId)?.let { return it }
+        override suspend fun put(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord {
             val user = server.userId ?: return record
             displaySettings.saveEntry(user, name(record.playlistId), json.encodeToString(dev.nitrate.core.playlists.PlaylistRecord.serializer(), record))
             return record

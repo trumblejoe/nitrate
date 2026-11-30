@@ -85,10 +85,9 @@ public class PlaylistRecordBook
         _db.Record(Kind, user.ToString("N"), playlistId.ToString("N")) is { } json ? Read(json) : null;
 
     /// <summary>
-    /// Keeps [record] as [user]'s for its playlist and gives back what's kept; [onlyIfNew]: only when
-    /// there's none yet (a record started from the person's own progress never replaces one kept).
+    /// Keeps [record] as [user]'s for its playlist and gives back what's kept.
     /// </summary>
-    public PlaylistRecord Put(Guid user, PlaylistRecord record, bool onlyIfNew = false)
+    public PlaylistRecord Put(Guid user, PlaylistRecord record)
     {
         if (record.Watched.Count + record.Resume.Count > MaxEntries)
         {
@@ -97,11 +96,6 @@ public class PlaylistRecordBook
 
         lock (_lock)
         {
-            if (onlyIfNew && Get(user, record.PlaylistId) is { } kept)
-            {
-                return kept;
-            }
-
             var clean = record with { Watched = record.Watched.Distinct().ToList(), Resume = record.Resume.Where(r => r.Value > 0).ToDictionary(r => r.Key, r => r.Value) };
             Write(user, clean);
             return clean;

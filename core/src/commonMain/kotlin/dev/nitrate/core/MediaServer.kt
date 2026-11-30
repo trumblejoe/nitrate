@@ -1168,10 +1168,9 @@ interface MediaServer {
     suspend fun playlistRecord(playlistId: String): dev.nitrate.core.playlists.PlaylistRecord? = unsupported()
 
     /**
-     * Keeps [record] on the server and gives back what's kept; [onlyIfNew]: only when there's none yet (a
-     * record started from the user's own progress never replaces one kept). Only when [keepsPlaylistRecords].
+     * Keeps [record] on the server and gives back what's kept. Only when [keepsPlaylistRecords].
      */
-    suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord, onlyIfNew: Boolean = false): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
+    suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord = unsupported()
 
     /** Every playback stop reported from this app, once it's been sent (for playlist records). */
     val playStops: kotlinx.coroutines.flow.Flow<dev.nitrate.core.model.PlayStop> get() = kotlinx.coroutines.flow.emptyFlow()

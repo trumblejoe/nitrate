@@ -206,7 +206,7 @@ class WatchStateNowTest {
         assertTrue("nothing put back by the app: $asked", asked.none { it.startsWith("POST /UserItems/") })
         // Records: none yet is null; one kept comes back as the server keeps it.
         assertEquals(null, c.playlistRecord(playlist))
-        val kept = c.putPlaylistRecord(dev.nitrate.core.playlists.PlaylistRecord(playlist), onlyIfNew = true)
+        val kept = c.putPlaylistRecord(dev.nitrate.core.playlists.PlaylistRecord(playlist))
         assertEquals(setOf(id), kept.watched)
         assertEquals(playlist, kept.playlistId)
     }

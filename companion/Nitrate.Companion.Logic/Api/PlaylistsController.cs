@@ -59,12 +59,11 @@ public class PlaylistsController : ControllerBase
         Me() is not { } me ? Unauthorized() : _book.Get(me, id) is { } r ? r : NotFound();
 
     /// <summary>
-    /// Keeps the caller's record of one playlist, and gives back what's kept; [onlyIfNew]: only when there's
-    /// none yet (one started from the caller's own progress never replaces one kept).
+    /// Keeps the caller's record of one playlist, and gives back what's kept.
     /// </summary>
     [HttpPut("Records/{id}")]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body, [FromQuery] bool onlyIfNew = false)
+    public ActionResult<PlaylistRecord> Put([FromRoute] Guid id, [FromBody] PlaylistRecordPut body)
     {
         if (Me() is not { } me)
         {
@@ -73,7 +72,7 @@ public class PlaylistsController : ControllerBase
 
         try
         {
-            return _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs), onlyIfNew);
+            return _book.Put(me, new PlaylistRecord(id, body.Watched ?? Array.Empty<Guid>(), body.Resume ?? new Dictionary<Guid, long>(), body.LastId, body.LastAtMs));
         }
         catch (ArgumentException e)
         {

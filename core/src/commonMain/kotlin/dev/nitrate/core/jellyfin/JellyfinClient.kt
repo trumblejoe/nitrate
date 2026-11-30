@@ -2798,8 +2798,8 @@ class JellyfinClient(
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
-    override suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord, onlyIfNew: Boolean): dev.nitrate.core.playlists.PlaylistRecord =
-        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(record.playlistId)), query = mapOf("onlyIfNew" to onlyIfNew))) {
+    override suspend fun putPlaylistRecord(record: dev.nitrate.core.playlists.PlaylistRecord): dev.nitrate.core.playlists.PlaylistRecord =
+        http.put(url("Nitrate", "Playlists", "Records", dashless(listOf(record.playlistId)))) {
             auth()
             contentType(ContentType.Application.Json)
             setBody(
