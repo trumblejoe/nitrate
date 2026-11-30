@@ -132,6 +132,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         },
                     )
                 }
+                heading("Sync")
                 item {
                     ListItem(
                         headlineContent = { Text("Audio sync") },
@@ -150,7 +151,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         },
                     )
                 }
-                item { Toggle("Line up drifting sound", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                item { Toggle("Keep sound in sync", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
                 // DTS to a receiver (only where this device passes DTS through): the whole DTS-HD
                 // stream, its DTS core only, or decoded here.
                 if (caps.audio["dts"]?.passthrough == true || playback.dtsOutput != dev.nitrate.core.playback.DtsOutput.PASS_THROUGH) item {

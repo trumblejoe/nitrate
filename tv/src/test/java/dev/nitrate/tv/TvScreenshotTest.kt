@@ -2649,15 +2649,15 @@ class TvScreenshotTest {
     }
 
     /**
-     * Drift: "Line up drifting sound" (on by default); DTS's own line (here Decode here, as the drift
+     * Drift: "Keep sound in sync" (on by default); DTS's own line (here Decode here, as the drift
      * fix sets it) cycles to Pass through DTS-HD, then Core only; another format chosen to decode
      * here can go back to the receiver.
      */
     @Test fun driftSettings() = shoot("tv-drift-settings", setup = { c ->
         c.playbackSettings.update { it.copy(decodeHere = setOf("dts", "eac3")) }
     }, act = {
-        repeat(30) { if (!focusedHasText("Line up drifting sound")) press("down") }
-        check(focusedHasText("Line up drifting sound")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
+        repeat(30) { if (!focusedHasText("Keep sound in sync")) press("down") }
+        check(focusedHasText("Keep sound in sync")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Decode here")) { "DTS has its own line; focused: ${focusedNodes()}" }
         press("ok")

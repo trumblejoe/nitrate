@@ -137,6 +137,7 @@ private fun LazyListScope.mainPage(
             update { it.copy(levelling = levelling[(it.levelling.ordinal + 1) % levelling.size]) }
         }
     }
+    section("Sync")
     item {
         // Coarse steps here; the player's menu fine-tunes while you listen.
         val steps = listOf(-300, -200, -100, -50, 0, 50, 100, 200, 300)
@@ -146,7 +147,7 @@ private fun LazyListScope.mainPage(
     }
     item {
         ToggleRow(
-            "Line up drifting sound", settings.autoResync, null,
+            "Keep sound in sync", settings.autoResync, null,
         ) { v -> update { it.copy(autoResync = v) } }
     }
     item {
