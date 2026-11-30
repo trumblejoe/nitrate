@@ -211,6 +211,10 @@ class PlaybackSession(
     @Volatile private var decodeHere: Set<String> = emptySet()
     /** DTS-HD MA and DTS:X sent as their DTS core ([dev.nitrate.core.playback.PlaybackSettings.dtsCoreOnly]). */
     @Volatile private var dtsCoreOnly = false
+    /** Audio sync the phone measured, by what goes out ([dev.nitrate.core.playback.PlaybackSettings.outputDelays]). */
+    @Volatile private var outputDelays: Map<String, Int> = emptyMap()
+    /** The measured audio sync for how the sound goes out now, added to the user's own. */
+    @Volatile private var outputDelayUs = 0L
     /** The encoded format going out untouched to a receiver now (server codec name), if any. */
     @Volatile private var passedThrough: String? = null
     private val _syncWarning = MutableStateFlow<dev.nitrate.core.playback.SyncWarning?>(null)
@@ -493,7 +497,7 @@ class PlaybackSession(
                     override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
                         val position = super.getCurrentPositionUs(sourceEnded)
                         if (position == androidx.media3.exoplayer.audio.AudioSink.CURRENT_POSITION_NOT_SET) return position
-                        return dev.nitrate.core.playback.AudioSync.shiftedPositionUs(position, audioDelayUs)
+                        return dev.nitrate.core.playback.AudioSync.shiftedPositionUs(position, audioDelayUs + outputDelayUs)
                     }
                 }
             }
@@ -720,6 +724,7 @@ class PlaybackSession(
                 autoResync = s.autoResync
                 decodeHere = s.decodeHere
                 dtsCoreOnly = s.dtsCoreOnly
+                outputDelays = s.outputDelays
                 val upmixChanged = s.upmixStereo != upmixOn || s.speakerLayouts != speakerLayouts
                 upmixOn = s.upmixStereo
                 speakerLayouts = s.speakerLayouts
@@ -839,6 +844,13 @@ class PlaybackSession(
                 _audioPath.value = _audioPath.value.copy(decodedWhy = why)
                 // What drift warnings name, and what "decode it here" would apply to.
                 passedThrough = if (decoded) null else audioInFormat?.let { NightModeDecoding.codecOf(it) }
+                // The audio sync the phone measured for this way out (the TV and receiver's own delay).
+                val out = dev.nitrate.core.playback.AvSync.outputKey(passedThrough)
+                val measured = outputDelays[out] ?: 0
+                if (measured * 1000L != outputDelayUs) {
+                    outputDelayUs = measured * 1000L
+                    if (measured != 0) log("Audio sync measured by the phone for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}: ${dev.nitrate.core.playback.AvSync.signed(measured)}")
+                }
                 syncWatch.soundPath(passedThrough?.let { "${dev.nitrate.core.playback.codecLabel(it)} passed through to the receiver" } ?: "")
                 log("Audio out: ${encodingName(config.encoding)} ${Integer.bitCount(config.channelConfig)}ch ${config.sampleRate}Hz${if (config.tunneling) " tunneled" else ""}${if (config.offload) " offloaded" else ""}; mixer ${mixer ?: "?"}Hz")
             }

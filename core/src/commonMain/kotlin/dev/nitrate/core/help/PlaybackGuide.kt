@@ -87,6 +87,16 @@ object PlaybackGuide {
             tvOnly = true,
         ),
         GuideSection(
+            "avsync", "Audio sync check with your phone",
+            "On an Android phone, Settings → Tools → Audio sync check times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps in each sound format; the phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.",
+            steps = listOf(
+                "Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.",
+                "Choose Start. Each format plays for about half a minute.",
+                "Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture & sound there shows them, with Clear.",
+            ),
+            tips = listOf("Nothing the camera sees or the microphone hears is kept or sent anywhere."),
+        ),
+        GuideSection(
             "soundtiming", "Sound timing check",
             "Settings → Tools → Sound timing check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you've watched, sound only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.",
             steps = listOf(

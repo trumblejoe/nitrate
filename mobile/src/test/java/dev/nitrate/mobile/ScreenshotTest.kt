@@ -1542,6 +1542,30 @@ class ScreenshotTest {
         c.refreshAccount()
     }) { SettingsPageScreen(it, SettingsPage.UPDATES) }
 
+    /** Audio sync check: the user's Nitrate TV (only those taking Nitrate's commands), the time it takes, Start. */
+    @Test fun avSync() = shoot("phone-av-sync", act = {
+        compose.onNodeWithText("Point the camera at Living room TV from where you sit").assertExists()
+        compose.onNodeWithText("Bedroom TV").assertDoesNotExist()
+        compose.onNodeWithText("Start (about 2 min)").assertExists()
+    }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
+
+    /** Audio sync check results: decoded here in sync, DTS untouched 80 ms late, and Save on the TV. */
+    @Test fun avSyncResults() = shoot("phone-av-sync-results", act = {
+        compose.onNodeWithText("Sound 80 ms late → −80 ms").assertExists()
+        compose.onNodeWithText("Save on Living room TV").assertExists()
+    }) { a ->
+        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(
+            dev.nitrate.core.playback.AvSync.Result("pcm", "pcm", dev.nitrate.core.playback.AvMeasure(6, 15, 4)),
+            dev.nitrate.core.playback.AvSync.Result("dts", "dts", dev.nitrate.core.playback.AvMeasure(80, 14, 6)),
+            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up"),
+        ))
+    }
+
+    /** A meter that records nothing (the screen's layout only). */
+    private object NoMeter : dev.nitrate.mobile.platform.SyncMeter {
+        override suspend fun record(durationMs: Long, live: (Float, Float) -> Unit) = dev.nitrate.mobile.platform.SyncRecording(emptyList(), emptyList())
+    }
+
     @Test fun pictureAndSound() = shoot("phone-picture-and-sound") { SettingsPageScreen(it, SettingsPage.SOUND) }
 
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }

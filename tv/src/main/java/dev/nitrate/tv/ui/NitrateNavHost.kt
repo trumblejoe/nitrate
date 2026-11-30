@@ -469,6 +469,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
         composable<TvCheckRoute> { dev.nitrate.tv.ui.settings.TvCheckScreen(container) }
+        composable<SyncClipRoute> { e ->
+            val r = e.toRoute<SyncClipRoute>()
+            dev.nitrate.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone) { nav.popBackStack() }
+        }
         composable<SoundTimingRoute> { e -> dev.nitrate.tv.ui.settings.SoundTimingScreen(container, start = e.toRoute<SoundTimingRoute>().start) }
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
@@ -837,6 +841,23 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     // A phone's remote: "Start a Group Watch Session" hosted here. It gathers longer than the usual minute
     // (the phone's Start now says when) and plays here, counting for the group, through the guards.
+    // The phone's audio sync check: play its clip here (in place of one already playing), or save
+    // what it measured for this TV (per way the sound goes out) and say so.
+    LaunchedEffect(Unit) {
+        container.remote.syncAsks.collect { ask ->
+            when (ask.kind) {
+                dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> ask.clipId?.let { clip ->
+                    if (nav.currentBackStackEntry?.destination?.hasRoute(SyncClipRoute::class) == true) nav.popBackStack()
+                    nav.navigate(SyncClipRoute(clip, ask.run, ask.deviceId))
+                }
+                dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
+                    container.playbackSettings.update { dev.nitrate.core.playback.AvSync.saved(it, ask.delays) }
+                    container.remote.answerSync(ask.deviceId, dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.SAVED, ask.run))
+                }
+                else -> Unit
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         container.remote.sessionStarts.collect { ask ->
             val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }

@@ -75,8 +75,8 @@ fun TvCheckScreen(container: AppContainer) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clips by produceState<List<CheckClip>?>(null) {
-        // Clips for the playback test (kind "Playback") aren't for looking at the TV or receiver.
-        value = runCatching { container.server.checkClips().filterNot { it.kind.equals("Playback", ignoreCase = true) } }.getOrDefault(emptyList())
+        // Clips for the playback test ("Playback") and the phone's audio sync check ("Sync") aren't for looking at the TV or receiver.
+        value = runCatching { container.server.checkClips().filter { it.kind.equals("Picture", ignoreCase = true) || it.kind.equals("Sound", ignoreCase = true) } }.getOrDefault(emptyList())
     }
     val settings by container.playbackSettings.settings.collectAsState(null)
     val seen = settings?.deviceCheck?.seen.orEmpty()

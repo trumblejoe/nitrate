@@ -147,6 +147,12 @@ data class PlaybackSettings(
      * (Fire TV) pass the whole stream with unreliable timing; the core alone keeps time. See [dtsOutput].
      */
     val dtsCoreOnly: Boolean = false,
+    /**
+     * Audio sync measured by the phone's audio sync check ([AvSync]), by what goes out: "pcm"
+     * (decoded here) or the codec sent untouched ("dts"…), in ms (positive: sound later). Added to
+     * [audioDelayMs] for plays whose sound goes out that way.
+     */
+    val outputDelays: Map<String, Int> = emptyMap(),
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

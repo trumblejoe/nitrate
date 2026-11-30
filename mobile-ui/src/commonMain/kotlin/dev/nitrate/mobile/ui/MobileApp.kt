@@ -78,6 +78,9 @@ import kotlinx.serialization.Serializable
 @Serializable object HouseholdDevicesRoute
 @Serializable object GuideRoute
 @Serializable object PlaybackOverviewRoute
+
+/** Settings → Tools → Audio sync check (phones with a camera and microphone: Android). */
+@Serializable object AvSyncRoute
 @Serializable object ImagesOverviewRoute
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
@@ -469,6 +472,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<HouseholdDevicesRoute> { HouseholdDevicesScreen(actions) }
             screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
+            screen<AvSyncRoute> { dev.nitrate.mobile.platform.rememberSyncMeter()?.let { m -> AvSyncScreen(actions, m) } }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }

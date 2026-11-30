@@ -661,6 +661,8 @@ class FakeServer : MediaServer {
         dev.nitrate.core.playback.CheckClip("hdr10", "HDR10 · 4K", "Picture", "HDR10", "The TV shows HDR (or HDR10), or switches to its HDR picture mode."),
         dev.nitrate.core.playback.CheckClip("dolby_vision_81", "Dolby Vision 8.1 · 4K", "Picture", "DOVI", "A Dolby Vision TV shows Dolby Vision; other HDR TVs show HDR10."),
         dev.nitrate.core.playback.CheckClip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd", "The receiver shows Dolby TrueHD, and each speaker plays when it's named."),
+        dev.nitrate.core.playback.CheckClip("sync_pcm", "Audio sync · PCM", "Sync", "pcm", "Flashes and beeps for the phone to time."),
+        dev.nitrate.core.playback.CheckClip("sync_dts", "Audio sync · DTS", "Sync", "dts", "Flashes and beeps for the phone to time."),
     )
 
     /** The Companion's features; tests add `notes` for group chat pinned to the timeline. */

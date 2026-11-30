@@ -135,7 +135,34 @@ class RemoteControlHub(
             dev.nitrate.core.remote.RemoteChatState.STATE -> dev.nitrate.core.remote.RemoteChatState.decode(text)?.let { c -> _chats.value = _chats.value + (c.deviceId to (c to dev.nitrate.android.nowMs())) }
             dev.nitrate.core.remote.RemoteChatState.GONE -> _chats.value = _chats.value - text
             dev.nitrate.core.remote.RemoteChatDo.HEADER -> dev.nitrate.core.remote.RemoteChatDo.decode(text)?.let { _chatDos.tryEmit(it) }
+            dev.nitrate.core.remote.RemoteSync.HEADER -> dev.nitrate.core.remote.RemoteSync.decode(text)?.let { m ->
+                when (m.kind) {
+                    dev.nitrate.core.remote.RemoteSync.Kind.PLAY, dev.nitrate.core.remote.RemoteSync.Kind.SAVE, dev.nitrate.core.remote.RemoteSync.Kind.STOP -> _syncAsks.tryEmit(m)
+                    else -> _syncNews.tryEmit(m)
+                }
+            }
         }
+    }
+
+    // ---- The phone's audio sync check (core AvSync) ----
+
+    private val _syncAsks = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 8)
+    /** TV: a phone's audio sync check asks to play a clip, stop, or save what it measured. */
+    val syncAsks: SharedFlow<dev.nitrate.core.remote.RemoteSync> = _syncAsks
+
+    private val _syncNews = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 8)
+    /** Phone: the TV's answers (playing and how its sound goes out, ended, saved). */
+    val syncNews: SharedFlow<dev.nitrate.core.remote.RemoteSync> = _syncNews
+
+    /** Sends [message] to the session [sessionId] (phone to TV). */
+    suspend fun sendSync(sessionId: String, message: dev.nitrate.core.remote.RemoteSync) =
+        server.sendMessage(sessionId, dev.nitrate.core.remote.RemoteSync.HEADER, dev.nitrate.core.remote.RemoteSync.encode(message.copy(deviceId = server.deviceId)))
+
+    /** TV: answers the phone whose device is [phoneDeviceId] (the user's own sessions only). */
+    suspend fun answerSync(phoneDeviceId: String?, message: dev.nitrate.core.remote.RemoteSync) {
+        val text = dev.nitrate.core.remote.RemoteSync.encode(message.copy(deviceId = server.deviceId))
+        runCatching { phones() }.getOrDefault(emptyList()).filter { phoneDeviceId == null || it.deviceId == phoneDeviceId }
+            .forEach { runCatching { server.sendMessage(it.id, dev.nitrate.core.remote.RemoteSync.HEADER, text) } }
     }
 
     /** The user's phones running Nitrate (not this device), which may answer for it. */

@@ -13,6 +13,12 @@ public enum TestClipKind
 
     /// <summary>For Nitrate's playback test, played by the app itself (not offered in the TV and receiver check).</summary>
     Playback,
+
+    /// <summary>
+    /// For the phone's audio sync check (tools/generate-sync-clips.sh): white flashes with a beep on
+    /// the same instant, timed by a phone's camera and microphone while a TV plays it.
+    /// </summary>
+    Sync,
 }
 
 /// <summary>One check clip shipped inside the plugin.</summary>
@@ -45,6 +51,11 @@ public static class TestClipCatalog
         ("dolby_truehd_51.mkv", "Dolby TrueHD 5.1", TestClipKind.Sound, "truehd", "The receiver shows Dolby TrueHD, and each speaker plays when it's named."),
         ("dts_51.mkv", "DTS 5.1", TestClipKind.Sound, "dts", "The receiver shows DTS, and each speaker plays when it's named."),
         ("pcm_71.mkv", "7.1 lossless (PCM)", TestClipKind.Sound, "pcm", "The receiver shows multichannel PCM, and all eight speakers play when named."),
+        ("sync_pcm.mkv", "Audio sync · PCM", TestClipKind.Sync, "pcm", "Flashes and beeps for the phone to time."),
+        ("sync_ac3.mkv", "Audio sync · Dolby Digital", TestClipKind.Sync, "ac3", "Flashes and beeps for the phone to time."),
+        ("sync_eac3.mkv", "Audio sync · Dolby Digital Plus", TestClipKind.Sync, "eac3", "Flashes and beeps for the phone to time."),
+        ("sync_truehd.mkv", "Audio sync · Dolby TrueHD", TestClipKind.Sync, "truehd", "Flashes and beeps for the phone to time."),
+        ("sync_dts.mkv", "Audio sync · DTS", TestClipKind.Sync, "dts", "Flashes and beeps for the phone to time."),
         ("dolby_vision_7_fel_heavy.mkv", "Dolby Vision 7 FEL · 4K, disc-like", TestClipKind.Playback, "DOVI",
             "Played by Nitrate's playback test: dual-layer Dolby Vision at disc-like bitrate, converted and as its base layer."),
     ];
