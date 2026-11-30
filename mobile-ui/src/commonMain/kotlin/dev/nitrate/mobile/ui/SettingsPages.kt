@@ -159,6 +159,44 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val o = playback.dtsOutput
                     Choice("DTS", o.label) { updatePlayback { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
                 }
+                // What other devices on this receiver chose (ReceiverFixes): offered, never applied by itself.
+                item {
+                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+                    val receiver = output?.name.orEmpty()
+                    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, playback.decodeHere, playback.dtsCoreOnly) {
+                        value = c.receiverOffers(receiver)
+                    }
+                    Column {
+                        offers.forEach { o ->
+                            ListItem(
+                                headlineContent = { Text("🔁 ${o.headline}") },
+                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text("Do the same") } },
+                            )
+                        }
+                    }
+                }
+                // Ways out most real plays had trouble with (PlayTrouble): a fix offered, never applied by itself.
+                dev.nitrate.core.playback.PlayTrouble.suggestions(playback).forEach { t ->
+                    item {
+                        ListItem(
+                            headlineContent = { Text("⚠ ${t.headline}") },
+                            supportingContent = { Text(t.tally.label.substringBefore(" · ")) },
+                            trailingContent = {
+                                androidx.compose.foundation.layout.Row {
+                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.decode != null) "Not now" else "Count again") }
+                                    t.decode?.let { codec ->
+                                        androidx.compose.material3.TextButton(onClick = {
+                                            updatePlayback {
+                                                val decoded = if (codec == "dts") it.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else it.copy(decodeHere = it.decodeHere + codec)
+                                                dev.nitrate.core.playback.PlayTrouble.dismissed(decoded, t.key)
+                                            }
+                                        }) { Text("Decode here") }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
                 (playback.decodeHere - "dts").sorted().forEach { codec ->
                     item {
                         ListItem(

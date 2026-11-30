@@ -376,7 +376,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
         composable<SettingsRoute> {
-            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) })
+            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, receiverOffers = container::receiverOffers, receivers = container.receivers)
         }
         composable<AdvancedPlaybackRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED) }
         composable<SubtitleSettingsRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
@@ -471,7 +471,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<TvCheckRoute> { dev.nitrate.tv.ui.settings.TvCheckScreen(container) }
         composable<SyncClipRoute> { e ->
             val r = e.toRoute<SyncClipRoute>()
-            dev.nitrate.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone, r.fps) { nav.popBackStack() }
+            dev.nitrate.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone, r.fps, r.itemId?.let { dev.nitrate.tv.ui.settings.LibrarySound(it, r.startMs, r.durationMs) }) { nav.popBackStack() }
         }
         composable<SoundTimingRoute> { e -> dev.nitrate.tv.ui.settings.SoundTimingScreen(container, start = e.toRoute<SoundTimingRoute>().start) }
         composable<ImagesOverviewRoute> {
@@ -846,13 +846,19 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     LaunchedEffect(Unit) {
         container.remote.syncAsks.collect { ask ->
             when (ask.kind) {
-                dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> ask.clipId?.let { clip ->
+                dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> if (ask.clipId != null || ask.itemId != null) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(SyncClipRoute::class) == true) nav.popBackStack()
-                    nav.navigate(SyncClipRoute(clip, ask.run, ask.deviceId, ask.fps ?: 23.976f))
+                    nav.navigate(SyncClipRoute(ask.clipId.orEmpty(), ask.run, ask.deviceId, ask.fps ?: 23.976f, ask.itemId, ask.startMs ?: 0, ask.durationMs ?: 0))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
-                    container.playbackSettings.update {
-                        dev.nitrate.core.playback.AvSync.saved(it, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, System.currentTimeMillis())
+                    container.playbackSettings.update { s ->
+                        // Corrections only when some were sent (a SAVE of fixes alone keeps those measured before).
+                        val timed = if (ask.delays.isEmpty() && ask.pictures.isEmpty()) s
+                        else dev.nitrate.core.playback.AvSync.saved(s, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, System.currentTimeMillis())
+                        // Ways out the phone heard nothing (or noise) from, decoded here from now on, as the user chose there.
+                        ask.decode.fold(timed) { acc, codec ->
+                            if (codec == "dts") acc.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else acc.copy(decodeHere = acc.decodeHere + codec)
+                        }
                     }
                     container.remote.answerSync(ask.deviceId, dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.SAVED, ask.run))
                 }

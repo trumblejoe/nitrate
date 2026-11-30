@@ -93,6 +93,12 @@
 
                 <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
                 <div id="LogicSettings"></div>
+                <!-- Exactly what would go to Nitrate's shared receiver database (Nitrate/Devices/Shared), before anything goes. -->
+                <div id="SharedReceivers" style="margin-bottom: 1.5em;">
+                    <button is="emby-button" type="button" id="SharedShow" class="raised emby-button"><span>See what would be shared</span></button>
+                    <div id="SharedStatus" class="fieldDescription"></div>
+                    <pre id="SharedPreview" style="display: none; max-height: 24em; overflow: auto; white-space: pre-wrap;"></pre>
+                </div>
 
                 <h3>Smart collections</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
@@ -368,6 +374,17 @@
                 return values;
             }
             page.addEventListener('pageshow', loadLogicSettings);
+            page.querySelector('#SharedShow').addEventListener('click', function () {
+                var status = page.querySelector('#SharedStatus');
+                var preview = page.querySelector('#SharedPreview');
+                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Devices/Shared'), dataType: 'json' }).then(function (s) {
+                    status.textContent = (s.Consent ? 'Sharing: on' : 'Sharing: off') + ' · ' +
+                        (s.Running ? (s.LastSentAt ? 'last sent ' + new Date(s.LastSentAt).toLocaleString() : 'not sent yet') : 'the database isn\'t running yet: nothing is sent') +
+                        ' · ' + s.Records.length + ' receiver record' + (s.Records.length === 1 ? '' : 's');
+                    preview.textContent = JSON.stringify(s.Records, null, 2);
+                    preview.style.display = s.Records.length ? 'block' : 'none';
+                }, function () { status.textContent = 'Needs a newer plugin logic.'; });
+            });
 
             // Smart collections: one card per rule.
             var libraries = [];

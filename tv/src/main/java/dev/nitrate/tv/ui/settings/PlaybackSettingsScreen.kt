@@ -62,8 +62,16 @@ fun PlaybackSettingsScreen(
     capabilities: DeviceCapabilities,
     page: PlaybackPage = PlaybackPage.MAIN,
     onAdvanced: () -> Unit = {},
+    /** Fixes other devices on the same receiver use ([dev.nitrate.android.AppContainer.receiverOffers]). */
+    receiverOffers: suspend (String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { emptyList() },
+    /** Receivers on the home network (null: not offered). */
+    receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
 ) {
     val settings by store.settings.collectAsState(PlaybackSettings())
+    val receiver = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value?.name.orEmpty()
+    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, settings.decodeHere, settings.dtsCoreOnly) {
+        value = if (page == PlaybackPage.MAIN) receiverOffers(receiver) else emptyList()
+    }
     val scope = rememberCoroutineScope()
     val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { store.update(f) } }
     val first = remember { FocusRequester() }
@@ -101,7 +109,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -113,6 +121,8 @@ private fun LazyListScope.mainPage(
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     onAdvanced: () -> Unit,
     first: FocusRequester,
+    offers: List<dev.nitrate.core.playback.ReceiverOffer> = emptyList(),
+    receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
 ) {
     section("Audio")
     item {
@@ -130,6 +140,7 @@ private fun LazyListScope.mainPage(
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         dev.nitrate.tv.ui.player.SpeakersSettings(settings, output, update)
     }
+    if (receivers != null) item { ReceiverRow(settings, update, receivers) }
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
         val levelling = dev.nitrate.core.music.Levelling.entries
@@ -156,6 +167,30 @@ private fun LazyListScope.mainPage(
         val all = dev.nitrate.core.playback.DtsOutput.entries
         val o = settings.dtsOutput
         ChoiceRow("DTS", o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+    }
+    // What other devices on this receiver chose (ReceiverFixes): offered, never applied by itself.
+    offers.forEach { o ->
+        item { ChoiceRow("🔁 ${o.headline}", "Do the same", null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } } }
+    }
+    // Ways out most real plays had trouble with (PlayTrouble): a fix offered, never applied by itself.
+    dev.nitrate.core.playback.PlayTrouble.suggestions(settings).forEach { t ->
+        val device = t.tally.label.substringBefore(" · ")
+        item {
+            val codec = t.decode
+            if (codec != null) {
+                ChoiceRow("⚠ ${t.headline}", "Decode here", device) {
+                    update {
+                        val decoded = if (codec == "dts") it.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else it.copy(decodeHere = it.decodeHere + codec)
+                        dev.nitrate.core.playback.PlayTrouble.dismissed(decoded, t.key)
+                    }
+                }
+            } else {
+                ChoiceRow("⚠ ${t.headline}", "Count again", device) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+            }
+        }
+        if (t.decode != null) item {
+            ChoiceRow("Keep it as it is", "Not now", null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+        }
     }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
     // One line per sound output measured (tunneled playback apart), each cleared on its own.

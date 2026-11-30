@@ -189,6 +189,90 @@ class AvSyncTest {
         assertTrue(!AvSync.consistency(listOf(r("pcm", 40))).reliable)
     }
 
+    /** The speaker walk: the first beep in every speaker, then one at a time; [levels] each speaker's beep. */
+    private fun walk(levels: List<Float>, firstMs: Long = 1_700, lengthMs: Long = 32_000): Pair<List<LightSample>, List<ToneSample>> {
+        val (light, _) = recording(0, firstMs = firstMs, lengthMs = lengthMs)
+        val flashes = generateSequence(firstMs) { it + AvSync.PERIOD_MS }.takeWhile { it < lengthMs - 500 }.toList()
+        val tone = generateSequence(0L) { it + 2_500_000 }.takeWhile { it < lengthMs * ms }.map { t ->
+            val k = flashes.indexOfFirst { f -> t >= f * ms && t < (f + 60) * ms }
+            val level = when {
+                k < 0 -> 1f
+                k == 0 -> 80f
+                else -> levels[(k - 1) % levels.size]
+            }
+            ToneSample(t, level, 0.02f)
+        }.toList()
+        return light to tone
+    }
+
+    /** Room quiet throughout, or (with [soundFromMs]) sound without beeps from then on. */
+    private fun quiet(soundFromMs: Long? = null, lengthMs: Long = 32_000): List<ToneSample> {
+        val r = Random(3)
+        return generateSequence(0L) { it + 2_500_000 }.takeWhile { it < lengthMs * ms }.map { t ->
+            val loud = soundFromMs != null && t >= soundFromMs * ms
+            ToneSample(t, 1f + r.nextFloat(), if (loud) 0.05f + r.nextFloat() * 0.02f else 0.001f + r.nextFloat() * 0.0005f)
+        }.toList()
+    }
+
+    @Test fun silenceAndNoiseToldApart() {
+        val (light, _) = recording(0)
+        assertEquals(AvSync.HEARD_NOTHING, AvSync.whyNot(light, quiet()))
+        assertEquals(AvSync.HEARD_NOISE, AvSync.whyNot(light, quiet(soundFromMs = 4_000)))
+        assertTrue(AvSync.heardSound(quiet(soundFromMs = 4_000)))
+        assertTrue(!AvSync.heardSound(quiet()))
+    }
+
+    @Test fun speakerWalkFindsAMissingAndAQuietSpeaker() {
+        val (light, tone) = walk(listOf(50f, 50f, 1f, 50f, 10f))
+        val speakers = AvSync.speakers(light, tone, 6)!!
+        assertEquals(listOf("Front left", "Front right", "Centre", "Surround left", "Surround right"), speakers.map { it.name })
+        assertTrue(speakers[2].missing)
+        assertTrue(speakers[4].quiet)
+        assertEquals("✗ Centre: not heard · Surround right: -14 dB", AvSync.speakerSummary(speakers))
+        val all = AvSync.speakers(walk(listOf(50f, 48f, 52f, 45f, 50f)).first, walk(listOf(50f, 48f, 52f, 45f, 50f)).second, 6)!!
+        assertEquals("✓ All 5 speakers heard", AvSync.speakerSummary(all))
+    }
+
+    @Test fun walkAndLibraryAreHeardNotTimed() = kotlinx.coroutines.test.runTest {
+        val played = mutableListOf<String>()
+        val outputs = mapOf("pcm" to "pcm2", "walk6" to "pcm6", "walk8" to "pcm6", "library:dtshd" to "dtshd")
+        val results = AvSync.run(
+            formats = listOf("library:dtshd", "walk8", "walk6", "pcm"),
+            play = { played += it },
+            playing = { f, _ -> AvSync.Playing(outputs.getValue(f), "24") },
+            stop = {},
+            record = {
+                kotlinx.coroutines.delay(AvSync.SETTLE_MS + 1)
+                when (played.last()) {
+                    "walk6" -> walk(listOf(50f, 50f, 1f, 50f, 50f))
+                    "library:dtshd" -> recording(0).first to quiet()
+                    else -> recording(0, seed = played.size)
+                }
+            },
+        )
+        // The 7.1 walk is skipped on a 5.1 way out; the repeat is of the first timed clip.
+        assertEquals(listOf("pcm", "walk6", "walk8", "library:dtshd", "pcm"), played)
+        assertEquals(listOf("pcm", "walk6", "library:dtshd", "again:pcm"), results.map { it.format })
+        assertEquals("✗ Centre: not heard", results[1].why)
+        assertEquals(AvSync.HEARD_NOTHING, results[2].why)
+        assertEquals(listOf("dts"), AvSync.unheard(results))
+        assertEquals(setOf("pcm2"), AvSync.corrections(results).sound.keys)
+        assertTrue(AvSync.consistency(results).reliable)
+    }
+
+    @Test fun libraryStepsPickAWatchedTitle() {
+        val files = listOf(
+            SoundFile("dts", "a", "DTS-HD MA", 8, 7_200_000, watched = false),
+            SoundFile("dts", "b", "DTS-HD MA", 8, 5_400_000, watched = true),
+            SoundFile("eac3", "c", "Dolby Digital Plus + Dolby Atmos", 6, 1_500_000),
+            SoundFile("dts", "d", "DTS", 6, 3_000_000),
+        )
+        assertEquals(listOf("library:dtshd", "library:eac3joc"), AvSync.libraryFormats(files))
+        assertEquals("b" to 600_000L, AvSync.libraryPick("library:dtshd", files)!!.let { it.first.itemId to it.second })
+        // A shorter title starts a third of the way in.
+        assertEquals(500_000L, AvSync.libraryPick("library:eac3joc", files)!!.second)
+    }
+
     @Test fun aTvThatDoesntAnswerEndsTheRun() = kotlinx.coroutines.test.runTest {
         val results = AvSync.run(listOf("pcm", "dts"), play = {}, playing = { _, _ -> null }, stop = {}, record = { null })
         assertEquals(1, results.size)

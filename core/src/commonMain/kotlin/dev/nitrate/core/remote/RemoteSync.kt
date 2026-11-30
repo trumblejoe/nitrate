@@ -30,6 +30,16 @@ data class RemoteSync(
     /** SAVE: corrections by way out, and by picture (rate, range), ms. */
     val delays: Map<String, Int> = emptyMap(),
     val pictures: Map<String, Int> = emptyMap(),
+    /**
+     * PLAY a library title's sound instead of a clip (the check's library steps,
+     * [dev.nitrate.core.playback.AvSync.isLibrary]): sound only, from [startMs] for [durationMs].
+     * PLAYING and ENDED answer with it in place of [clipId].
+     */
+    val itemId: String? = null,
+    val startMs: Long? = null,
+    val durationMs: Long? = null,
+    /** SAVE: codecs to decode on the TV from now on (ways out the phone heard nothing, or noise, from). */
+    val decode: List<String> = emptyList(),
     /** The sender's device id (so the answer finds its way back). */
     val deviceId: String? = null,
     /** ENDED: why it stopped early, if it did. */

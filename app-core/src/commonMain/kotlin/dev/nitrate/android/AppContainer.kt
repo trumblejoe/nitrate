@@ -278,6 +278,11 @@ class AppContainer(
         }
     }
 
+    /** Receivers on the home network ([dev.nitrate.core.receiver.NetworkReceivers]): its own HTTP client, never carrying the server's credentials. */
+    val receivers: dev.nitrate.core.receiver.ReceiverReader by lazy {
+        dev.nitrate.core.receiver.NetworkReceivers(io.ktor.client.HttpClient(platform.downloadEngine()))
+    }
+
     val remote by lazy {
         // A TV can be steered round its menus from a phone (arrows, OK, Back, Home).
         if (deviceKind == dev.nitrate.core.pages.DeviceKind.TV) server.acceptCommands(
@@ -1178,6 +1183,16 @@ class AppContainer(
     private var shareJob: kotlinx.coroutines.Job? = null
 
     /**
+     * What other household devices on the receiver named [receiver] chose for their sound, as fixes
+     * to offer here ([dev.nitrate.core.playback.ReceiverFixes]); none without the Companion.
+     */
+    suspend fun receiverOffers(receiver: String): List<dev.nitrate.core.playback.ReceiverOffer> {
+        if (receiver.isBlank() || companionState.value?.features?.contains("devices") != true) return emptyList()
+        val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
+        return dev.nitrate.core.playback.ReceiverFixes.offers(playbackSettings.current(), receiver, others)
+    }
+
+    /**
      * Sends this device's playback summary (its last overview, test plays and TV check) for the
      * server's admin, a few seconds after the latest change, when the server has the Companion
      * plugin and this device hasn't switched it off ([dev.nitrate.core.playback.PlaybackSettings.shareWithAdmin]).
@@ -1193,6 +1208,7 @@ class AppContainer(
             val summary = dev.nitrate.core.playback.DeviceSummary.build(
                 deviceName = platform.identity.deviceName, model = capabilities.model, app = "$clientName $version", atMs = nowMs(),
                 caps = capabilities, settings = settings, overview = lastOverview?.second, tests = testPlays.value.values,
+                output = platform.soundOutput(),
             )
             runCatching { server.sendDeviceSummary(summary) }
         }

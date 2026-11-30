@@ -8,8 +8,17 @@ import kotlin.math.roundToInt
 /** One camera frame's brightness: when its exposure started (ns, the phone's clock), how long it lasted, mean luma 0–255. */
 data class LightSample(val atNs: Long, val exposureNs: Long, val luma: Float)
 
-/** The microphone's level at the beep's pitch over one short block starting [atNs] (the same clock). */
-data class ToneSample(val atNs: Long, val level: Float)
+/**
+ * The microphone over one short block starting [atNs] (the same clock): its level at the beep's
+ * pitch, and its overall [loudness] (RMS, 0–1; 0 where not measured).
+ */
+data class ToneSample(val atNs: Long, val level: Float, val loudness: Float = 0f)
+
+/** One speaker in the speaker walk: its name and how loud the phone heard it against the loudest (dB, 0 the loudest; null: not heard). */
+data class HeardSpeaker(val name: String, val db: Int?) {
+    val missing: Boolean get() = db == null || db <= AvSync.SPEAKER_MISSING_DB
+    val quiet: Boolean get() = !missing && db!! <= AvSync.SPEAKER_QUIET_DB
+}
 
 /**
  * What the phone measured on one sound output: a correction per way the sound goes out ([sound], by
@@ -65,7 +74,7 @@ object AvSync {
      * first (stereo PCM is the reference), each way the sound can leave the TV, all SDR at 23.976;
      * then the picture clips (stereo PCM sound) at other rates and in HDR.
      */
-    val FORMATS = listOf("pcm", "pcm6", "pcm8", "dts", "truehd", "eac3", "ac3", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
+    val FORMATS = listOf("pcm", "pcm6", "pcm8", "walk6", "walk8", "dts", "truehd", "eac3", "ac3", "library:dtshd", "library:eac3joc", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
 
     /** The frame rate a clip plays at, for the TV to switch to as it does for a film. */
     fun fpsOf(format: String): Float = when (format) {
@@ -81,6 +90,80 @@ object AvSync {
 
     /** Whether a clip times the picture (its sound is the stereo reference's). */
     fun isPicture(format: String) = format.startsWith("picture:")
+
+    /** The speaker walk ("walk6", "walk8"): one beep per speaker in turn, for each to be heard, not timed. */
+    fun isWalk(format: String) = format.startsWith("walk")
+
+    /**
+     * A way out no clip can be made for, heard from a title in the library instead ("library:dtshd",
+     * "library:eac3joc"): played sound only, the phone listening for any sound at all, not timing it.
+     */
+    fun isLibrary(format: String) = format.startsWith(LIBRARY_PREFIX)
+
+    const val LIBRARY_PREFIX = "library:"
+
+    /** How long a library title plays for the phone to listen. */
+    const val LIBRARY_MS = 20_000L
+
+    /** Only the timed clips: the walk and the library titles say what was heard, not when. */
+    fun isTimed(format: String) = !isWalk(format) && !isLibrary(format)
+
+    /** The speakers the walk names, in order (the subwoofer's channel never walked: its beep would be filtered out). */
+    fun walkNames(channels: Int): List<String> = when (channels) {
+        8 -> listOf("Front left", "Front right", "Centre", "Side left", "Side right", "Back left", "Back right")
+        else -> listOf("Front left", "Front right", "Centre", "Surround left", "Surround right")
+    }
+
+    /** A speaker heard this far below the loudest is missing; this far, quiet. */
+    const val SPEAKER_MISSING_DB = -25
+    const val SPEAKER_QUIET_DB = -12
+
+    /**
+     * Whether the microphone heard sound at all: its loudest stretches well above its quietest (the
+     * room before the TV started). A receiver that can't play a format plays silence; one playing it
+     * wrongly plays noise, which is sound without the beeps.
+     */
+    fun heardSound(tone: List<ToneSample>): Boolean {
+        val l = tone.map { it.loudness }.filter { it > 0f }.sorted()
+        if (l.size < 20) return false
+        val quiet = l[l.size / 10]
+        val loud = l[(l.size * 9) / 10]
+        return loud > 0.002f && loud > quiet * 2.5f
+    }
+
+    /**
+     * The speaker walk's levels: each flash's beep, the loudest of the first three (every speaker at
+     * once) taken as the start, then one speaker at a time in [walkNames] order. Null without enough
+     * flashes to tell which beep is which.
+     */
+    fun speakers(light: List<LightSample>, tone: List<ToneSample>, channels: Int): List<HeardSpeaker>? {
+        val names = walkNames(channels)
+        val flashes = flashes(light)
+        if (flashes.size < names.size + 1) return null
+        fun beepAt(f: Long): Float = tone.filter { it.atNs in (f - 300_000_000L)..(f + 700_000_000L) }.maxOfOrNull { it.level } ?: 0f
+        val levels = flashes.map { it to beepAt(it) }
+        val start = levels.take(3).maxByOrNull { it.second }?.first ?: return null
+        val period = PERIOD_MS * 1_000_000L
+        val heard = names.indices.associateWith { mutableListOf<Float>() }
+        levels.forEach { (f, level) ->
+            val k = ((f - start).toDouble() / period).roundToInt()
+            if (k >= 1) heard.getValue((k - 1) % names.size) += level
+        }
+        if (heard.values.any { it.isEmpty() }) return null
+        val medians = heard.mapValues { (_, l) -> l.sorted()[l.size / 2] }
+        val loudest = medians.values.maxOrNull()?.takeIf { it > 0f } ?: return null
+        return names.mapIndexed { i, name ->
+            val m = medians.getValue(i)
+            HeardSpeaker(name, if (m <= 0f) null else (20 * kotlin.math.log10(m / loudest)).roundToInt())
+        }
+    }
+
+    /** The speaker walk in a line: "✓ All 5 speakers heard", or the missing and quiet ones. */
+    fun speakerSummary(speakers: List<HeardSpeaker>): String {
+        val off = speakers.filter { it.missing || it.quiet }
+        return if (off.isEmpty()) "✓ All ${speakers.size} speakers heard"
+        else "✗ " + off.joinToString(" · ") { s -> if (s.missing) "${s.name}: not heard" else "${s.name}: ${s.db} dB" }
+    }
 
     /** Decoded sound's way out, by its channels: "pcm2", "pcm6", "pcm8". */
     fun pcm(channels: Int): String = "pcm${channels.coerceAtLeast(1)}"
@@ -144,14 +227,34 @@ object AvSync {
      */
     fun untimedInLibrary(tv: List<String>, library: List<SoundFile>?): List<String> {
         if (library == null) return tv
-        val held = buildSet {
-            library.forEach { f ->
-                val p = f.profile.orEmpty()
-                if (f.codec == "dts" && ("MA" in p || "X" in p || "HRA" in p)) add("dtshd")
-                if (f.codec == "eac3" && "Atmos" in p) add("eac3joc")
-            }
-        }
+        val held = library.mapNotNull(::untimedKind).toSet()
         return tv.filter { it in held || it == "dtsuhd" && "dtshd" in held }
+    }
+
+    /** The untimed way out a library file's sound would be sent untouched as ("dtshd", "eac3joc"), if any. */
+    fun untimedKind(f: SoundFile): String? {
+        val p = f.profile.orEmpty()
+        return when {
+            f.codec == "dts" && ("MA" in p || "X" in p || "HRA" in p) -> "dtshd"
+            f.codec == "eac3" && "Atmos" in p -> "eac3joc"
+            else -> null
+        }
+    }
+
+    /** The library steps for the formats the library holds that no clip can be made for ([isLibrary]). */
+    fun libraryFormats(library: List<SoundFile>?): List<String> =
+        library.orEmpty().mapNotNull(::untimedKind).distinct().map { LIBRARY_PREFIX + it }
+
+    /**
+     * The title a library step plays and from where: one the user has watched first (its picture
+     * isn't shown, but its sound could still spoil), from a third of the way in (or 10 minutes,
+     * whichever is sooner), well into the sound.
+     */
+    fun libraryPick(format: String, library: List<SoundFile>?): Pair<SoundFile, Long>? {
+        val kind = format.removePrefix(LIBRARY_PREFIX)
+        val file = library.orEmpty().filter { untimedKind(it) == kind && it.runTimeMs > LIBRARY_MS * 3 }
+            .sortedByDescending { it.watched }.firstOrNull() ?: return null
+        return file to minOf(10 * 60_000L, file.runTimeMs / 3)
     }
 
     /** When each flash began: the first frame clearly brighter than the dark, eased back by how much of its exposure it lit. */
@@ -215,10 +318,26 @@ object AvSync {
 
     /** Why there's no answer, in words, from what was seen and heard. */
     fun whyNot(light: List<LightSample>, tone: List<ToneSample>): String = when {
+        beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } && !heardSound(tone) -> HEARD_NOTHING
+        beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } -> HEARD_NOISE
         flashes(light).size < MIN_PAIRS -> "Didn't see the flashes: point the camera at the screen"
         beeps(tone).size < MIN_PAIRS -> "Didn't hear the beeps: turn the sound up"
         else -> "The timings disagreed: hold the phone still and try again"
     }
+
+    const val HEARD_NOTHING = "✗ Heard nothing"
+    const val HEARD_NOISE = "✗ Heard sound, not the beeps"
+    const val HEARD_IT = "✓ Heard"
+
+    /**
+     * Ways out sent untouched that played nothing, or not the beeps (the receiver couldn't play
+     * them): each one's codec, to decode on the TV instead ([PlayTrouble.codecOf]). Offered, never
+     * applied by itself.
+     */
+    fun unheard(results: List<Result>): List<String> = results
+        .filter { !isPicture(it.format) && !isRepeat(it.format) && (it.why == HEARD_NOTHING || it.why == HEARD_NOISE) }
+        .mapNotNull { r -> r.output?.let(PlayTrouble::codecOf) }
+        .distinct()
 
     /** A sound output's key for [PlaybackSettings.measuredSync]: its [SoundOutput.key], "#tunneled" for tunneled playback. */
     fun deviceKey(output: String?, tunneled: Boolean): String = (output ?: "unknown") + if (tunneled) "#tunneled" else ""
@@ -287,6 +406,8 @@ object AvSync {
         val why: String? = null,
         val rate: String? = null,
         val range: String? = rangeOf(format),
+        /** The speaker walk's levels ([speakers]). */
+        val speakers: List<HeardSpeaker>? = null,
     ) {
         /** This clip's whole correction, before it's split into sound and picture. */
         val correction: Int? get() = measure?.correctionMs
@@ -308,7 +429,7 @@ object AvSync {
      * one for its sound way, its display's rate and its range ([delayFor]).
      */
     fun corrections(results: List<Result>): Corrections {
-        val timed = results.filter { it.measure != null && it.output != null && !isRepeat(it.format) }
+        val timed = results.filter { it.measure != null && it.output != null && !isRepeat(it.format) && isTimed(it.format) }
         val reference = timed.firstOrNull { !isPicture(it.format) } ?: return Corrections(emptyMap(), emptyMap())
         val refRate = reference.rate
         val sound = mutableMapOf<String, Int>()
@@ -357,7 +478,7 @@ object AvSync {
     ): List<Result> = coroutineScope {
         val sorted = formats.sortedBy { FORMATS.indexOf(it).let { i -> if (i < 0) FORMATS.size else i } }
         // The first sound clip again at the end, to see the phone timed the same thing the same way.
-        val ordered = sorted + listOfNotNull(sorted.firstOrNull { !isPicture(it) }?.let { REPEAT_PREFIX + it })
+        val ordered = sorted + listOfNotNull(sorted.firstOrNull { !isPicture(it) && isTimed(it) }?.let { REPEAT_PREFIX + it })
         val results = mutableListOf<Result>()
         for ((i, entry) in ordered.withIndex()) {
             val format = entry.removePrefix(REPEAT_PREFIX)
@@ -365,7 +486,7 @@ object AvSync {
             // The repeat only once the first time was measured.
             if (repeat && results.none { it.format == format && it.measure != null }) continue
             step(Step(entry, i, ordered.size))
-            val recording = async { record(CLIP_MS + SETTLE_MS + 3_000) }
+            val recording = async { record((if (isLibrary(format)) LIBRARY_MS else CLIP_MS) + SETTLE_MS + 3_000) }
             delay(SETTLE_MS)
             play(format)
             val answer = playing(format, ANSWER_MS)
@@ -377,7 +498,10 @@ object AvSync {
             }
             step(Step(entry, i, ordered.size, answer.output, answer.rate))
             val timed = results.filter { it.measure != null && !isRepeat(it.format) }
-            val nothingNew = if (repeat) false else if (isPicture(format)) {
+            val nothingNew = if (repeat || isLibrary(format)) false else if (isWalk(format)) {
+                // The walk needs its channels to reach the receiver as they are.
+                answer.output != pcm(format.removePrefix("walk").toIntOrNull() ?: 6)
+            } else if (isPicture(format)) {
                 // A rate clip the TV played at a rate already timed (it didn't switch), or HDR already timed.
                 rangeOf(format)?.let { range -> timed.any { it.range == range } } ?: timed.any { it.rate == answer.rate }
             } else {
@@ -390,6 +514,10 @@ object AvSync {
             }
             val heard = recording.await()
             results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone couldn't be used", answer.rate)
+            else if (isLibrary(format)) Result(entry, answer.output, null, if (heardSound(heard.second)) HEARD_IT else HEARD_NOTHING, answer.rate)
+            else if (isWalk(format)) speakers(heard.first, heard.second, format.removePrefix("walk").toIntOrNull() ?: 6)
+                ?.let { Result(entry, answer.output, null, speakerSummary(it), answer.rate, speakers = it) }
+                ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else "Didn't see every flash: point the camera at the screen", answer.rate)
             else measure(heard.first, heard.second)?.let { Result(entry, answer.output, it, rate = answer.rate) }
                 ?: Result(entry, answer.output, null, whyNot(heard.first, heard.second), answer.rate)
         }
@@ -414,7 +542,7 @@ object AvSync {
     fun consistency(results: List<Result>): Consistency {
         val again = results.firstOrNull { isRepeat(it.format) }
         val first = again?.let { a -> results.firstOrNull { it.format == a.format.removePrefix(REPEAT_PREFIX) } }
-            ?: results.firstOrNull { !isPicture(it.format) && !isRepeat(it.format) }
+            ?: results.firstOrNull { !isPicture(it.format) && !isRepeat(it.format) && isTimed(it.format) }
         return Consistency(first?.measure?.soundLateMs, again?.measure?.soundLateMs)
     }
 

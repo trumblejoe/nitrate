@@ -153,6 +153,10 @@ data class PlaybackSettings(
      * a correction per way the sound goes out and per picture, added to [audioDelayMs].
      */
     val measuredSync: Map<String, MeasuredSync> = emptyMap(),
+    /** How real plays went per sound output and way out ([PlayTrouble]): fixes are offered from it, never applied by it. */
+    val troubles: Map<String, TroubleTally> = emptyMap(),
+    /** A receiver on the home network to ask what it's playing ([dev.nitrate.core.receiver.NetworkReceivers]); null: none. */
+    val receiver: dev.nitrate.core.receiver.ReceiverLink? = null,
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

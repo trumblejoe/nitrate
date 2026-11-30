@@ -1591,6 +1591,30 @@ class ScreenshotTest {
         compose.onNodeWithText("Cancel").assertExists()
     }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
 
+    /** What was only listened for: the speaker walk, a library title, and a format heard as noise; decoding offered for those. */
+    @Test fun avSyncHeard() = shoot("phone-av-sync-heard", act = {
+        compose.onNodeWithText("Heard").performScrollTo().assertExists()
+        compose.onNodeWithText("✗ Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
+        compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
+        compose.onNodeWithText(dev.nitrate.core.playback.AvSync.HEARD_NOISE).performScrollTo().assertExists()
+        compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
+    }) { a ->
+        fun r(format: String, output: String, late: Int) =
+            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = "24")
+        val speakers = listOf(
+            dev.nitrate.core.playback.HeardSpeaker("Front left", 0), dev.nitrate.core.playback.HeardSpeaker("Front right", -1),
+            dev.nitrate.core.playback.HeardSpeaker("Centre", null), dev.nitrate.core.playback.HeardSpeaker("Surround left", -2),
+            dev.nitrate.core.playback.HeardSpeaker("Surround right", -14),
+        )
+        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(
+            r("pcm", "pcm2", 6),
+            dev.nitrate.core.playback.AvSync.Result("walk6", "pcm6", null, dev.nitrate.core.playback.AvSync.speakerSummary(speakers), "24", speakers = speakers),
+            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, dev.nitrate.core.playback.AvSync.HEARD_NOISE, "24"),
+            dev.nitrate.core.playback.AvSync.Result("library:dtshd", "dtshd", null, dev.nitrate.core.playback.AvSync.HEARD_NOTHING, "24"),
+            r("again:pcm", "pcm2", 10),
+        ), shownDevice = "DENON-AVR (HDMI)")
+    }
+
     /** Results whose repeat disagrees aren't offered for saving. */
     @Test fun avSyncUnreliable() = shoot("phone-av-sync-unreliable", act = {
         compose.onNodeWithText("✗ Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again").performScrollTo().assertExists()

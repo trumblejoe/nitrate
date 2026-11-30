@@ -28,13 +28,17 @@ public class DevicesController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly DeviceHub _devices;
     private readonly IUserManager _users;
+    private readonly ReceiverSharing _sharing;
 
     /// <summary>Initializes a new instance of the <see cref="DevicesController"/> class.</summary>
-    public DevicesController(DeviceHub devices, IUserManager users)
+    public DevicesController(DeviceHub devices, IUserManager users, ReceiverSharing sharing)
     {
         _devices = devices;
         _users = users;
+        _sharing = sharing;
     }
+
+
 
     /// <summary>Keeps the caller's summary for one of their devices (replacing its last).</summary>
     [HttpPost("Report")]
@@ -50,6 +54,13 @@ public class DevicesController : ControllerBase
         try
         {
             _devices.Report(user.Id, user.Username, post.DeviceId, post.DeviceName, post.Summary);
+            // Receivers' technical data, when the admin agreed (at most once a day; never anything about people or titles).
+            if (_sharing.Consent && _sharing.Running)
+            {
+                var all = _devices.All();
+                _ = Task.Run(() => _sharing.SendIfDue(all));
+            }
+
             return NoContent();
         }
         catch (DeviceReportException e)
@@ -70,6 +81,39 @@ public class DevicesController : ControllerBase
         }
 
         return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(_devices.All()) : StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    /// <summary>
+    /// How other household devices on the same receiver send their sound (any signed-in person):
+    /// only the choices, nothing about whose devices they are.
+    /// </summary>
+    [HttpGet("Receiver")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<IReadOnlyList<JsonElement>> Receiver([FromQuery] string name, [FromQuery] string deviceId)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(_devices.SameReceiver(name ?? string.Empty, user.Id, deviceId ?? string.Empty));
+    }
+
+    /// <summary>
+    /// Exactly what would go to Nitrate's shared database, whether the admin agreed, and whether it's
+    /// running (admins only).
+    /// </summary>
+    [HttpGet("Shared")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<SharedReceivers> Shared()
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(_sharing.Preview(_devices.All())) : StatusCode(StatusCodes.Status403Forbidden);
     }
 
     /// <summary>Forgets one device's summary (admins, or the person it belongs to).</summary>

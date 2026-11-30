@@ -55,6 +55,28 @@ sound() { # layout start period early
   echo "aevalsrc=exprs=${exprs[*]}:s=48000:d=$D:c=$1"
 }
 
+# The speaker walk: the first beep in every channel, then one speaker at a time (front left, front
+# right, centre, the surrounds; never the subwoofer's channel), so the phone can hear each one play.
+walk() { # layout start period
+  local order n i j exprs=()
+  case $1 in 5.1) n=6; order=(0 1 2 - 3 4) ;; 7.1) n=8; order=(0 1 2 - 5 6 3 4) ;; esac
+  local m=$((n - 1)) k="floor((t-$2)/$3)"
+  for ((i = 0; i < n; i++)); do
+    j=${order[$i]}
+    local which="eq($k\\,0)"
+    [[ $j != - ]] && which="($which+eq(mod($k-1\\,$m)\\,$j))"
+    exprs+=("0.7*sin(2*PI*1000*t)*gte(t\\,$2)*lt(mod(t-$2\\,$3)\\,$BEEP)*$which")
+  done
+  local IFS='|'
+  echo "aevalsrc=exprs=${exprs[*]}:s=48000:d=$D:c=$1"
+}
+
+walk_clip() { # file layout
+  read -r rate first every lit start period <<<"$(timing 24)"
+  "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit")" -f lavfi -i "$(walk "$2" "$start" "$period")" -map 0:v -map 1:a \
+    -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" -c:a flac -shortest "$OUT/$1"
+}
+
 # A sound clip: SDR at 23.976, the sound in the given layout and codec.
 sound_clip() { # file layout early codec-args...
   local file=$1 layout=$2 early=$3; shift 3
@@ -120,6 +142,8 @@ want() { [[ -z ${ONLY:-} || $ONLY == "$1" ]]; }
 want sync_pcm.mkv && sound_clip sync_pcm.mkv stereo 0 -c:a flac
 want sync_pcm51.mkv && sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
 want sync_pcm71.mkv && sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
+want sync_walk51.mkv && walk_clip sync_walk51.mkv 5.1
+want sync_walk71.mkv && walk_clip sync_walk71.mkv 7.1
 want sync_ac3.mkv && sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
 want sync_eac3.mkv && sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
 want sync_truehd.mkv && sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
@@ -158,7 +182,7 @@ assert abs(t - start) < 0.002, (t, start)
 print("  first flash at", t)
 ' "$2"
 }
-for f in sync_pcm sync_pcm51 sync_pcm71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_walk51 sync_walk71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
 want sync_60.mkv && check sync_60.mkv 3.003 2.002
 want sync_50.mkv && check sync_50.mkv 3.0 2.0
 if want sync_dovi.mkv; then mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }; fi

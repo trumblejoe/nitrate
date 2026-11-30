@@ -31,6 +31,8 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
     }
     override val identity = androidIdentity(appContext, clientName, version)
 
+    override fun soundOutput(): dev.nitrate.core.playback.SoundOutput? = dev.nitrate.android.playback.SoundOutputs.current(appContext).value
+
     override fun displaySnapshot(): dev.nitrate.core.playback.DisplaySnapshot? {
         if (deviceKind != DeviceKind.TV) return null
         val display = appContext.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return null

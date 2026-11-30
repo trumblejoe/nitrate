@@ -93,13 +93,17 @@ fun AvSyncScreen(
     var levels by remember { mutableStateOf(0f to 0f) }
     var results by remember { mutableStateOf(shown) }
     var saved by remember { mutableStateOf<String?>(null) }
+    var decodeNote by remember { mutableStateOf<String?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
     val running = job?.isActive == true && results == null
 
     fun start(target: ServerSession) {
         val byFormat = clips.orEmpty()
+        // Formats no clip can be made for: a title from the library, listened for.
+        val picks = AvSync.libraryFormats(library).mapNotNull { f -> AvSync.libraryPick(f, library)?.let { f to it } }.toMap()
         results = null
         saved = null
+        decodeNote = null
         device = null
         job = scope.launch {
             val run = "sync-" + dev.nitrate.android.nowMs()
@@ -108,14 +112,22 @@ fun AvSyncScreen(
             val listening = launch { container.remote.syncNews.collect { if (it.run == run) news.send(it) } }
             try {
                 results = AvSync.run(
-                    formats = byFormat.keys.toList(),
-                    play = { f -> container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.PLAY, run, clipId = byFormat.getValue(f), fps = AvSync.fpsOf(f))) },
+                    formats = byFormat.keys.toList() + picks.keys,
+                    play = { f ->
+                        val pick = picks[f]
+                        container.remote.sendSync(
+                            target.id,
+                            if (pick != null) RemoteSync(RemoteSync.Kind.PLAY, run, itemId = pick.first.itemId, startMs = pick.second, durationMs = AvSync.LIBRARY_MS)
+                            else RemoteSync(RemoteSync.Kind.PLAY, run, clipId = byFormat.getValue(f), fps = AvSync.fpsOf(f)),
+                        )
+                    },
                     playing = { f, timeout ->
                         withTimeoutOrNull(timeout) {
                             var out: AvSync.Playing? = null
                             while (out == null) {
                                 val m = news.receive()
-                                if (m.kind == RemoteSync.Kind.PLAYING && m.clipId == byFormat[f]) {
+                                val mine = picks[f]?.let { m.itemId == it.first.itemId } ?: (m.clipId == byFormat[f])
+                                if (m.kind == RemoteSync.Kind.PLAYING && mine) {
                                     untimedTv = m.untimed
                                     val d = m.device
                                     if (device == null && d != null) device = d to (m.deviceLabel ?: d)
@@ -137,6 +149,17 @@ fun AvSyncScreen(
                 step = null
                 if (results == null) results = emptyList()
             }
+        }
+    }
+
+    // Ways out the phone heard nothing (or noise) from, decoded on the TV from now on, when the user says.
+    fun decodeOnTv(target: ServerSession, codecs: List<String>) {
+        decodeNote = "Saving…"
+        scope.launch {
+            val run = "decode-" + dev.nitrate.android.nowMs()
+            val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
+            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, decode = codecs)) }
+            decodeNote = if (answer.await() != null) "✓ Decoded on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
         }
     }
 
@@ -211,7 +234,21 @@ fun AvSyncScreen(
                         Text("Picture", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k), v) }
                     }
-                    done.filter { it.measure == null }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+                    done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+                    // What was only listened for: each speaker in turn, and the formats no clip times.
+                    val heard = done.filter { !AvSync.isTimed(it.format) }
+                    if (heard.isNotEmpty()) {
+                        Text("Heard", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        heard.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+                    }
+                    // Sent untouched and heard nothing (or noise): the receiver can't play it as it is.
+                    val unheard = AvSync.unheard(done)
+                    if (unheard.isNotEmpty() && chosen != null) {
+                        val note = decodeNote
+                        if (note == null) Button(onClick = { decodeOnTv(chosen, unheard) }) {
+                            Text("Decode ${unheard.joinToString(", ") { dev.nitrate.core.playback.codecLabel(it) }} on ${RemoteDevices.name(chosen)}")
+                        } else Text(note, style = MaterialTheme.typography.titleMedium)
+                    }
                     // The first sound clip timed again at the end: the run is trusted only if they agree.
                     val check = AvSync.consistency(done)
                     val gap = check.gapMs
@@ -247,6 +284,8 @@ fun AvSyncScreen(
 /** A clip's format in words: its picture, or its way out (the end's repeat as "… again"). */
 private fun formatLabel(format: String): String = when {
     AvSync.isRepeat(format) -> formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)) + " again"
+    AvSync.isWalk(format) -> "Speakers · " + if (format == "walk8") "7.1" else "5.1"
+    AvSync.isLibrary(format) -> AvSync.outputLabel(format.removePrefix(AvSync.LIBRARY_PREFIX)).removeSuffix(" untouched") + " · from your library"
     AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
     format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))
     else -> AvSync.outputLabel(format)

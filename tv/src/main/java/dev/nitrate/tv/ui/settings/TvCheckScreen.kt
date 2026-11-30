@@ -85,19 +85,23 @@ fun TvCheckScreen(container: AppContainer) {
     var playing by remember { mutableStateOf<CheckClip?>(null) }
     var asking by remember { mutableStateOf<CheckClip?>(null) }
     var encoding by remember { mutableStateOf<Int?>(null) }
+    // What a receiver on the network said while a sound clip played (it answers for the user when it can tell).
+    var receiverSaid by remember { mutableStateOf<dev.nitrate.core.receiver.ReceiverSignal?>(null) }
     var applied by remember { mutableStateOf(emptySet<String>()) }
     val first = remember { FocusRequester() }
 
     fun play(clip: CheckClip) {
         encoding = null
+        receiverSaid = null
         playing = clip
     }
 
-    fun answer(clip: CheckClip, a: Answer) {
+    fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null) {
         val record = SeenClip(
             answer = a, format = clip.format, title = clip.title, atMs = System.currentTimeMillis(),
             passthrough = encoding?.let { it !in PCM }?.takeIf { !clip.isPicture },
             displayHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.takeIf { clip.isPicture },
+            receiver = fromReceiver,
         )
         scope.launch {
             container.playbackSettings.update { s ->
@@ -137,7 +141,8 @@ fun TvCheckScreen(container: AppContainer) {
                         s?.let {
                             Text(
                                 when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" } +
-                                    (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: ""),
+                                    (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: "") +
+                                    (it.receiver?.let { r -> " · 📡 $r" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
                         } ?: Text("Not checked", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -162,6 +167,26 @@ fun TvCheckScreen(container: AppContainer) {
         }
     }
     LaunchedEffect(clips) { if (!clips.isNullOrEmpty()) runCatching { first.requestFocus() } }
+
+    // A receiver on the network asked what it's playing every few seconds while a sound clip plays.
+    val link = settings?.receiver
+    LaunchedEffect(playing?.id, link) {
+        val clip = playing ?: return@LaunchedEffect
+        if (clip.isPicture || link == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(2_500)
+        while (true) {
+            container.receivers.signal(link)?.let { receiverSaid = it }
+            kotlinx.coroutines.delay(2_000)
+        }
+    }
+    // When it can tell, the receiver answers for the user.
+    LaunchedEffect(asking?.id) {
+        val clip = asking ?: return@LaunchedEffect
+        val said = receiverSaid?.takeIf { !clip.isPicture } ?: return@LaunchedEffect
+        dev.nitrate.core.receiver.ReceiverSignals.matches(said, clip.format)?.let { shows ->
+            answer(clip, if (shows) Answer.YES else Answer.NO, said.label)
+        }
+    }
 
     playing?.let { clip ->
         Dialog(onDismissRequest = { playing = null; asking = clip }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -202,6 +227,7 @@ fun TvCheckScreen(container: AppContainer) {
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; queue = emptyList() }, width = 760) {
             Text(clip.title, style = MaterialTheme.typography.headlineSmall)
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
+            receiverSaid?.takeIf { !clip.isPicture }?.let { Text("📡 Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
             Text(if (clip.isPicture) "Did the TV show it?" else "Did the receiver show it?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
             val firstAnswer = remember { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

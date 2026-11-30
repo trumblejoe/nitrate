@@ -176,10 +176,13 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
                     val got = rec.read(samples, 0, block)
                     if (got <= 0) continue
                     // Goertzel: the level at the beep's pitch over this block.
+                    // And the block's overall loudness (RMS), to tell silence from sound without the beeps.
                     var s1 = 0.0
                     var s2 = 0.0
-                    for (i in 0 until got) { val s0 = samples[i] / 32768.0 + coeff * s1 - s2; s2 = s1; s1 = s0 }
+                    var power = 0.0
+                    for (i in 0 until got) { val x = samples[i] / 32768.0; power += x * x; val s0 = x + coeff * s1 - s2; s2 = s1; s1 = s0 }
                     val level = (sqrt((s1 * s1 + s2 * s2 - coeff * s1 * s2).coerceAtLeast(0.0)) / got).toFloat()
+                    val loudness = sqrt(power / got).toFloat()
                     // When the block's first frame reached the microphone, by the recorder's own clock.
                     val at = if (android.os.Build.VERSION.SDK_INT >= 24 && rec.getTimestamp(stamp, AudioTimestamp.TIMEBASE_BOOTTIME) == AudioRecord.SUCCESS) {
                         stamp.nanoTime + (frames - stamp.framePosition) * 1_000_000_000L / rate
@@ -188,7 +191,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
                     }
                     frames += got
                     now.sound = level
-                    tone += ToneSample(at, level)
+                    tone += ToneSample(at, level, loudness)
                 }
             }.apply { name = "sync-microphone"; start() }
 

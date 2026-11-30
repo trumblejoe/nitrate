@@ -124,6 +124,42 @@ public class DeviceHub
         }
     }
 
+    /// <summary>
+    /// How other devices playing through the HDMI device named <paramref name="receiver"/> send their
+    /// sound: the "Sound" part of each one's summary (codecs decoded there, DTS-HD as its core) where
+    /// it chose anything, every device but <paramref name="deviceId"/> of <paramref name="userId"/>.
+    /// Nothing says whose devices they are.
+    /// </summary>
+    public IReadOnlyList<JsonElement> SameReceiver(string receiver, Guid userId, string deviceId)
+    {
+        var name = receiver.Trim();
+        if (name.Length == 0)
+        {
+            return Array.Empty<JsonElement>();
+        }
+
+        lock (_lock)
+        {
+            return _storage.Load()
+                .Where(r => !(r.UserId == userId && r.DeviceId == deviceId))
+                .Where(r => ReceiverOf(r.Summary) is { } n && string.Equals(n, name, StringComparison.OrdinalIgnoreCase))
+                .Select(r => r.Summary.TryGetProperty("Sound", out var sound) && sound.ValueKind == JsonValueKind.Object ? sound.Clone() : (JsonElement?)null)
+                .OfType<JsonElement>()
+                .Where(Chose)
+                .ToList();
+        }
+    }
+
+    /// <summary>The HDMI device a summary's sound goes to ("Output"."Name"), if it named one.</summary>
+    public static string? ReceiverOf(JsonElement summary) =>
+        summary.TryGetProperty("Output", out var output) && output.ValueKind == JsonValueKind.Object
+            && output.TryGetProperty("Name", out var name) && name.ValueKind == JsonValueKind.String
+            && name.GetString() is { Length: > 0 } n ? n.Trim() : null;
+
+    private static bool Chose(JsonElement sound) =>
+        (sound.TryGetProperty("DecodeHere", out var d) && d.ValueKind == JsonValueKind.Array && d.GetArrayLength() > 0)
+        || (sound.TryGetProperty("DtsCoreOnly", out var c) && c.ValueKind == JsonValueKind.True);
+
     /// <summary>Forgets one report.</summary>
     public bool Forget(Guid userId, string deviceId)
     {

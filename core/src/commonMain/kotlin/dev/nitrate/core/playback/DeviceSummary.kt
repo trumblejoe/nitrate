@@ -8,6 +8,37 @@ data class SummaryLine(val label: String, val value: String)
 @Serializable
 data class SummaryTitle(val itemId: String, val name: String, val delivery: String, val reason: String? = null)
 
+/** The sound output a device plays through, as it describes itself ([SoundOutput]). */
+@Serializable
+data class OutputFacts(
+    /** The HDMI device's own name ("DENON-AVR"), empty when it gives none. */
+    val name: String,
+    /** "HDMI", "HDMI eARC", "Bluetooth"… */
+    val kind: String,
+    val maxChannels: Int? = null,
+    /** What it says it takes untouched ([SoundOutput.claims]). */
+    val claims: List<String> = emptyList(),
+) {
+    companion object {
+        fun of(o: SoundOutput) = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims)
+    }
+}
+
+/** How a device sends sound, where another device on the same receiver could do the same. */
+@Serializable
+data class SoundChoices(
+    /** Codecs decoded here rather than sent untouched ([PlaybackSettings.decodeHere]). */
+    val decodeHere: List<String> = emptyList(),
+    /** DTS-HD sent as its DTS core ([PlaybackSettings.dtsCoreOnly]). */
+    val dtsCoreOnly: Boolean = false,
+) {
+    val isEmpty: Boolean get() = decodeHere.isEmpty() && !dtsCoreOnly
+
+    companion object {
+        fun of(s: PlaybackSettings) = SoundChoices(s.decodeHere.sorted(), s.dtsCoreOnly)
+    }
+}
+
 @Serializable
 data class SummaryTest(
     val itemId: String,
@@ -37,6 +68,14 @@ data class DeviceSummary(
     val converted: List<SummaryTitle> = emptyList(),
     val tests: List<SummaryTest> = emptyList(),
     val seen: List<SummaryLine> = emptyList(),
+    /** How real plays went per sound output and way out ([PlayTrouble.summaryLines]). */
+    val plays: List<SummaryLine> = emptyList(),
+    /** The sound output it plays through now, and what it claims. */
+    val output: OutputFacts? = null,
+    /** How it sends sound there ([ReceiverFixes]). */
+    val sound: SoundChoices = SoundChoices(),
+    /** The phone's audio sync check per output: label → "Sound … · Picture …" ([AvSync.summary]). */
+    val measured: List<SummaryLine> = emptyList(),
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
@@ -51,6 +90,7 @@ data class DeviceSummary(
             settings: PlaybackSettings,
             overview: PlaybackOverview?,
             tests: Collection<TestPlayResult>,
+            output: SoundOutput? = null,
         ): DeviceSummary = DeviceSummary(
             deviceName = deviceName,
             model = model,
@@ -72,8 +112,12 @@ data class DeviceSummary(
                 )
             },
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
-                SummaryLine(s.title, s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: ""))
+                SummaryLine(s.title, s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: ""))
             },
+            plays = PlayTrouble.summaryLines(settings),
+            output = output?.let(OutputFacts::of),
+            sound = SoundChoices.of(settings),
+            measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(it.label, AvSync.summary(it.sound, it.picture)) },
         )
     }
 }
@@ -99,6 +143,7 @@ data class HouseholdDevice(
             val s = summary ?: return@buildList
             s.tests.filter { !it.ok }.forEach { add("${it.name}: ${it.summary}") }
             s.seen.filter { it.value.startsWith(Answer.NO.label) }.forEach { add("${it.label}: not seen at the TV or receiver") }
+            s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
         }
 }
 

@@ -253,8 +253,40 @@ class PlaybackSession(
     /** What knocked sound and picture out of step in this playback, if anything. */
     val syncWarning: StateFlow<dev.nitrate.core.playback.SyncWarning?> = _syncWarning
 
+    // This play's trouble so far, counted when it closes ([closePlay]).
+    @Volatile private var smoothMs = 0L
+    private val troublesSeen = java.util.concurrent.ConcurrentHashMap.newKeySet<dev.nitrate.core.playback.SyncTrouble>()
+
+    /**
+     * Counts how this play went for the way its sound went out ([dev.nitrate.core.playback.PlayTrouble]):
+     * plays too short to judge count for nothing. Then starts the count afresh for the next.
+     */
+    private fun closePlay() {
+        val out = soundOut
+        val played = smoothMs
+        val seen = troublesSeen.toSet()
+        val dropped = droppedFrames
+        smoothMs = 0
+        troublesSeen.clear()
+        if (out == null || quiet || played < dev.nitrate.core.playback.PlayTrouble.MIN_PLAY_MS) return
+        val output = SoundOutputs.current(appContext).value
+        val outcome = dev.nitrate.core.playback.PlayOutcome(
+            device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, soundTunneled),
+            deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: deviceNoun, soundTunneled),
+            output = out,
+            playedMs = played,
+            drifted = dev.nitrate.core.playback.SyncTrouble.DRIFT in seen || syncWatch.driftFixes > 0 || syncWatch.wobbles >= WOBBLES_FOR_TROUBLE,
+            dropouts = dev.nitrate.core.playback.SyncTrouble.SOUND_GAPS in seen || dev.nitrate.core.playback.SyncTrouble.SOUND_RESTARTED in seen,
+            jerky = dev.nitrate.core.playback.PlayTrouble.jerky(dropped, played),
+        )
+        log("Counted for ${outcome.deviceLabel} · ${dev.nitrate.core.playback.AvSync.outputLabel(out)}: ${played / 60_000} min" +
+            listOfNotNull("drifted".takeIf { outcome.drifted }, "dropped out".takeIf { outcome.dropouts }, "stuttered".takeIf { outcome.jerky }).joinToString("") { ", $it" })
+        appScope.launch { runCatching { settings.update { dev.nitrate.core.playback.PlayTrouble.record(it, outcome, System.currentTimeMillis()) } } }
+    }
+
     private fun syncChanged() {
         val w = syncWatch.warning
+        w?.let { troublesSeen += it.trouble }
         if (w == _syncWarning.value) return
         _syncWarning.value = w
         if (w != null) log("Out of step: ${w.trouble.title}. ${w.text}")
@@ -795,6 +827,7 @@ class PlaybackSession(
                 delay(dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS)
                 val steady = exo.isPlaying && exo.playbackState == Player.STATE_READY && exo.playbackParameters.speed == 1f && !quiet && group == null
                 val stallsBefore = syncWatch.stalls
+                if (steady) smoothMs += dev.nitrate.core.playback.SyncWatch.CLOCK_EVERY_MS
                 val fixed = syncWatch.clock(exo.currentPosition, System.currentTimeMillis(), steady)
                 if (syncWatch.stalls > stallsBefore) log(
                     if (syncWatch.lastJumpWasReturn) "Sound clock jumped back (${syncWatch.lastStallMs} ms): its timing wobbled, the sound didn't stop; not drift"
@@ -883,6 +916,7 @@ class PlaybackSession(
                 applyMeasured()
                 syncWatch.soundPath(passedThrough?.let { "${dev.nitrate.core.playback.codecLabel(it)} passed through to the receiver" } ?: "")
                 log("Audio out: ${encodingName(config.encoding)} ${Integer.bitCount(config.channelConfig)}ch ${config.sampleRate}Hz${if (config.tunneling) " tunneled" else ""}${if (config.offload) " offloaded" else ""}; mixer ${mixer ?: "?"}Hz")
+                output?.let { o -> log("Sound output ${o.label}: up to ${o.maxChannels ?: "?"} channels, says it takes ${o.claims.joinToString(", ").ifEmpty { "PCM only" }} untouched") }
             }
 
             override fun onBandwidthEstimate(e: AnalyticsListener.EventTime, totalLoadTimeMs: Int, totalBytesLoaded: Long, bitrateEstimate: Long) {
@@ -1463,6 +1497,7 @@ class PlaybackSession(
 
     /** A new item: subtitle timing and its cached files belong to the old one. */
     private fun forgetItemState() {
+        closePlay()
         videoFormat = null
         droppedFrames = 0
         syncWatch.reset(System.currentTimeMillis())
@@ -1956,6 +1991,7 @@ class PlaybackSession(
     /** Reports the stop to the server and frees the exo. Call once, when leaving playback. */
     fun release() {
         logKeeper.cancel()
+        runCatching { closePlay() }
         runCatching { report() }.getOrNull()?.takeIf { it.item != null }?.let(keepLog)
         val local = localProgress
         if (local != null) {
@@ -1980,6 +2016,9 @@ class PlaybackSession(
     private companion object {
         /** How often this playback's log is kept on the device while it plays. */
         const val LOG_KEEP_MS = 10_000L
+
+        /** The sound's clock jumping and straight back this often in one play counts as drift (Fire TV passing DTS-HD through). */
+        const val WOBBLES_FOR_TROUBLE = 3
 
         /** Stack frames of a playback error kept in the log. */
         private const val FAILURE_FRAMES = 4

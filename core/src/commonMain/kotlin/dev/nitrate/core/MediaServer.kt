@@ -578,6 +578,13 @@ interface MediaServer {
     /** Every household device's latest summary (admins). */
     suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> = unsupported()
 
+    /**
+     * How other household devices playing through the HDMI device named [receiver] send their
+     * sound (Companion feature `devices`; [dev.nitrate.core.playback.ReceiverFixes]): this device's
+     * own summary left out, and nothing about whose they are.
+     */
+    suspend fun receiverChoices(receiver: String): List<dev.nitrate.core.playback.SoundChoices> = emptyList()
+
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
 

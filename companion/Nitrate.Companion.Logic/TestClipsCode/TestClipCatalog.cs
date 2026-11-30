@@ -54,6 +54,8 @@ public static class TestClipCatalog
         ("sync_pcm.mkv", "Audio sync · PCM", TestClipKind.Sync, "pcm", "Flashes and beeps for the phone to time."),
         ("sync_pcm51.mkv", "Audio sync · PCM 5.1", TestClipKind.Sync, "pcm6", "Flashes and beeps for the phone to time."),
         ("sync_pcm71.mkv", "Audio sync · PCM 7.1", TestClipKind.Sync, "pcm8", "Flashes and beeps for the phone to time."),
+        ("sync_walk51.mkv", "Speaker walk · 5.1", TestClipKind.Sync, "walk6", "One beep per speaker in turn, for the phone to hear each play."),
+        ("sync_walk71.mkv", "Speaker walk · 7.1", TestClipKind.Sync, "walk8", "One beep per speaker in turn, for the phone to hear each play."),
         ("sync_60.mkv", "Audio sync · 59.94 Hz", TestClipKind.Sync, "picture:60", "Flashes and beeps for the phone to time."),
         ("sync_50.mkv", "Audio sync · 50 Hz", TestClipKind.Sync, "picture:50", "Flashes and beeps for the phone to time."),
         ("sync_hdr10.mkv", "Audio sync · HDR10", TestClipKind.Sync, "picture:hdr10", "Flashes and beeps for the phone to time."),

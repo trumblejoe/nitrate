@@ -47,24 +47,29 @@ public class SettingsController : ControllerBase
     /// <summary>"Metadata editors" (users who may edit titles; ticked here: every library).</summary>
     public const string MetadataEditors = "Metadata.Editors";
 
+    /// <summary>"Share receivers' technical data" (<see cref="Nitrate.Companion.Devices.ReceiverSharing"/>; off unless ticked).</summary>
+    public const string ShareReceivers = Nitrate.Companion.Devices.ReceiverSharing.ConsentKey;
+
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly IUserManager _users;
     private readonly ChatKeeping _chats;
     private readonly Nitrate.Companion.Metadata.MetadataEditorStore _editors;
+    private readonly Nitrate.Companion.Devices.ReceiverSharing? _sharing;
 
     /// <summary>Initializes a new instance of the <see cref="SettingsController"/> class.</summary>
-    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors)
+    public SettingsController(IUserManager users, ChatKeeping chats, Nitrate.Companion.Metadata.MetadataEditorStore editors, Nitrate.Companion.Devices.ReceiverSharing? sharing = null)
     {
         _editors = editors;
         _users = users;
         _chats = chats;
+        _sharing = sharing;
     }
 
     /// <summary>The settings as they are now, by section.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors());
+    public ActionResult<LogicSettingsPage> Get() => Admin() is { } refused ? refused : Page(_chats.Settings, _editors.Editors(), _sharing?.Consent);
 
     /// <summary>Saves changed settings (unknown keys are ignored); answers with them as saved.</summary>
     [HttpPost]
@@ -80,6 +85,7 @@ public class SettingsController : ControllerBase
 
         var settings = _chats.Settings;
         List<Guid>? editors = null;
+        bool? share = null;
         try
         {
             if (post.Values.TryGetValue(ChatDays, out var days))
@@ -90,6 +96,11 @@ public class SettingsController : ControllerBase
             if (post.Values.TryGetValue(ChatKeepFrom, out var people))
             {
                 settings = settings with { KeepFrom = people.ValueKind == JsonValueKind.Array ? people.EnumerateArray().Select(p => Guid.Parse(p.GetString() ?? string.Empty)).ToList() : new List<Guid>() };
+            }
+
+            if (post.Values.TryGetValue(ShareReceivers, out var agreed))
+            {
+                share = agreed.ValueKind == JsonValueKind.True;
             }
 
             if (post.Values.TryGetValue(MetadataEditors, out var chosen))
@@ -108,11 +119,16 @@ public class SettingsController : ControllerBase
             SaveEditors(editors);
         }
 
-        return Page(_chats.Settings, _editors.Editors());
+        if (share is { } s)
+        {
+            _sharing?.SetConsent(s);
+        }
+
+        return Page(_chats.Settings, _editors.Editors(), _sharing?.Consent);
     }
 
     /// <summary>The settings page for these chat settings and metadata editors.</summary>
-    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors) => new(new[]
+    public static LogicSettingsPage Page(ChatKeepingSettings chats, IReadOnlyList<Nitrate.Companion.Metadata.EditorScope> editors, bool? shareReceivers = null) => new(new[]
     {
         new LogicSettingsSection(
             "Group chat",
@@ -129,7 +145,16 @@ public class SettingsController : ControllerBase
             {
                 new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here edits every library; to limit someone to some libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
             }),
-    });
+    }.Concat(shareReceivers is { } share ? new[]
+    {
+        new LogicSettingsSection(
+            "Shared receiver database",
+            "Helps every Nitrate play to receivers and soundbars it has never met. Sent: each receiver's own name and what it says it plays over HDMI, the playing device's model, Nitrate's version, how sound is sent to it, how plays went, the phone's sync measurements and the TV & receiver check's answers. Never sent: people, accounts, devices' names, titles, the server's name or address. Shown in full below before anything goes. Off unless ticked; nothing is sent until the database is running.",
+            new[]
+            {
+                new LogicSetting(ShareReceivers, "Share receivers' technical data", "At most once a day.", "check", JsonSerializer.SerializeToElement(share)),
+            }),
+    } : []).ToList());
 
     // Ticked: an editor (a new one edits every library; one already an editor keeps their libraries). Unticked: not an editor.
     private void SaveEditors(IReadOnlyCollection<Guid> chosen)

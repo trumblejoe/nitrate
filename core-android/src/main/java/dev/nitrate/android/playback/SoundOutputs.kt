@@ -70,6 +70,22 @@ object SoundOutputs {
             else -> OutputKind.OTHER
         }
         val counts = d.channelCounts.toList() + d.channelMasks.map { Integer.bitCount(it) }
-        return SoundOutput(kind, d.productName?.toString().orEmpty(), counts.maxOrNull())
+        // What it claims to take untouched: its encodings, and on Android 12+ its audio profiles.
+        val encodings = d.encodings.toList() + if (Build.VERSION.SDK_INT >= 31) d.audioProfiles.map { it.format } else emptyList()
+        val claims = encodings.mapNotNull(::claimOf).distinct().sorted()
+        return SoundOutput(kind, d.productName?.toString().orEmpty(), counts.maxOrNull(), claims)
+    }
+
+    /** A sound format a device can take untouched, by Nitrate's name for it (PCM is left out). */
+    internal fun claimOf(encoding: Int): String? = when (encoding) {
+        android.media.AudioFormat.ENCODING_AC3 -> "ac3"
+        android.media.AudioFormat.ENCODING_E_AC3 -> "eac3"
+        android.media.AudioFormat.ENCODING_E_AC3_JOC -> "eac3joc"
+        android.media.AudioFormat.ENCODING_DTS -> "dts"
+        android.media.AudioFormat.ENCODING_DTS_HD -> "dtshd"
+        android.media.AudioFormat.ENCODING_DTS_UHD_P1, android.media.AudioFormat.ENCODING_DTS_UHD_P2 -> "dtsuhd"
+        android.media.AudioFormat.ENCODING_DOLBY_TRUEHD -> "truehd"
+        android.media.AudioFormat.ENCODING_DOLBY_MAT -> "mat"
+        else -> null
     }
 }

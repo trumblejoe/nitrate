@@ -57,7 +57,8 @@ import kotlinx.serialization.Serializable
 @Serializable object TvCheckRoute
 
 /** The phone's audio sync check playing one of its clips here ([dev.nitrate.core.playback.AvSync]). */
-@Serializable data class SyncClipRoute(val clipId: String, val run: String, val phone: String? = null, val fps: Float = 23.976f)
+/** A sync clip for the phone's check, or (with [itemId]) a library title's sound from [startMs] for [durationMs]. */
+@Serializable data class SyncClipRoute(val clipId: String, val run: String, val phone: String? = null, val fps: Float = 23.976f, val itemId: String? = null, val startMs: Long = 0, val durationMs: Long = 0)
 
 /** Settings → Tools → Sound timing check ([dev.nitrate.core.playback.SoundTiming]); [start] begins at once (from setup). */
 @Serializable data class SoundTimingRoute(val start: Boolean = false)

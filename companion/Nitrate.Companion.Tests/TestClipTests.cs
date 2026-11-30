@@ -9,11 +9,11 @@ public class TestClipTests
     public void EveryCheckClipShipsAndOpens()
     {
         var clips = TestClipCatalog.All();
-        Assert.Equal(24, clips.Count);
+        Assert.Equal(26, clips.Count);
         Assert.Equal(4, clips.Count(c => c.Kind == TestClipKind.Picture));
         // The phone's audio sync check: one flash-and-beep clip per sound format.
         Assert.Equal(
-            new[] { "ac3", "dts", "eac3", "pcm", "pcm6", "pcm8", "picture:50", "picture:60", "picture:dovi", "picture:dovi7", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "truehd" },
+            new[] { "ac3", "dts", "eac3", "pcm", "pcm6", "pcm8", "picture:50", "picture:60", "picture:dovi", "picture:dovi7", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "truehd", "walk6", "walk8" },
             clips.Where(c => c.Kind == TestClipKind.Sync).Select(c => c.Format).Order(StringComparer.Ordinal).ToArray());
         // The playback test's disc-like profile 7 clip: big (disc-like bitrate), Matroska, not for the TV check.
         var heavy = Assert.Single(clips, c => c.Kind == TestClipKind.Playback);

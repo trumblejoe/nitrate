@@ -92,6 +92,7 @@ object PlaybackGuide {
             steps = listOf(
                 "Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.",
                 "Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.",
+                "It also listens: each speaker in turn, and a few seconds of a film you've watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.",
                 "Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture & sound there shows them, with Clear.",
                 "The results are for the speakers in use (a receiver, a soundbar, Bluetooth headphones): check again with each one you watch with. With Tunneled playback on, it's checked that way, and kept apart.",
             ),

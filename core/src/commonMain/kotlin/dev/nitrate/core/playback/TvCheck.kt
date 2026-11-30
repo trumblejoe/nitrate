@@ -29,6 +29,8 @@ data class SeenClip(
     val passthrough: Boolean? = null,
     /** Picture: the HDR the display reported at the time (Android), to tell "TV shows it though Android says no". */
     val displayHdr: Set<String>? = null,
+    /** Sound: what a receiver on the network said it was playing, when it answered for the user ([dev.nitrate.core.receiver.ReceiverSignals]). */
+    val receiver: String? = null,
 )
 
 /**

@@ -24,6 +24,12 @@ data class SoundOutput(
     val name: String,
     /** The most PCM channels it takes (null: it doesn't say). */
     val maxChannels: Int?,
+    /**
+     * The sound formats it says it takes untouched ([AvSync.outputLabel]'s keys: "ac3", "eac3",
+     * "eac3joc", "dts", "dtshd", "dtsuhd", "truehd", "mat"), as the HDMI device told Android: what it
+     * claims, not what it plays well.
+     */
+    val claims: List<String> = emptyList(),
 ) {
     /** How it's remembered: kind and name. */
     val key: String get() = "${kind.name}:${name.trim()}"

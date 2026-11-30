@@ -2712,6 +2712,41 @@ class TvScreenshotTest {
         check(focusedHasText("decoded here")) { "other formats can be undone; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities) }
 
+    /**
+     * Fixes offered from what real plays showed and from another device on the same receiver, and
+     * a receiver on the network: each a line reached with the D-pad, nothing changed until chosen.
+     */
+    @Test fun troubleSettings() = shoot("tv-trouble-settings", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(
+                troubles = mapOf("HDMI:DENON-AVR|dtshd" to dev.nitrate.core.playback.TroubleTally("DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched", plays = 4, drifted = 3, lastMs = 1)),
+                receiver = dev.nitrate.core.receiver.ReceiverLink(dev.nitrate.core.receiver.ReceiverBrand.DENON, "192.168.1.40", "Living Room"),
+            )
+        }
+    }, act = {
+        repeat(40) { if (!focusedHasText("DTS-HD MA / DTS:X untouched drifted in 3 of 4 plays")) press("down") }
+        check(focusedHasText("DTS-HD MA / DTS:X untouched drifted in 3 of 4 plays")) { "the drift seen in real plays is offered a fix; focused: ${focusedNodes()}" }
+        check(focusedHasText("Decode here")) { "the fix is on the line; focused: ${focusedNodes()}" }
+        press("up")
+        check(focusedHasText("Another device on DENON-AVR decodes Dolby TrueHD here")) { "the receiver's other device's choice; focused: ${focusedNodes()}" }
+        press("down")
+        press("ok")
+        repeat(20) { if (focusedHasText("drifted in 3 of 4")) { Thread.sleep(25); settle(100) } }
+        check(!focusedHasText("drifted in 3 of 4")) { "taken, the offer goes; focused: ${focusedNodes()}" }
+        repeat(40) { if (!focusedHasText("Receiver on the network")) press("up") }
+        check(focusedHasText("Now: DTS HD MSTR")) { "the receiver says what it plays; focused: ${focusedNodes()}" }
+    }) { c ->
+        val reader = object : dev.nitrate.core.receiver.ReceiverReader {
+            override suspend fun signal(link: dev.nitrate.core.receiver.ReceiverLink) = dev.nitrate.core.receiver.ReceiverSignals.signal("DTS HD MSTR")
+            override suspend fun find() = emptyList<dev.nitrate.core.receiver.ReceiverLink>()
+        }
+        dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
+            c.playbackSettings, c.capabilities,
+            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
+            receivers = reader,
+        )
+    }
+
     /** Travelling: the quality away from home (Auto by default) and lowering it by itself, reached with the D-pad. */
     @Test fun travelQualitySettings() = shoot("tv-travel-quality-settings", act = {
         repeat(40) { if (!focusedHasText("Quality away from home")) press("down") }
