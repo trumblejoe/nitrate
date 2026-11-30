@@ -209,6 +209,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             client.get("Nitrate", "Devices", "Receiver", query = mapOf("name" to receiver, "deviceId" to deviceId)).bodyAsText(),
         )
 
+    suspend fun receiverCommunity(receiver: String): dev.nitrate.core.playback.CommunityReceiver? {
+        val response = client.get("Nitrate", "Devices", "Community", query = mapOf("name" to receiver))
+        if (response.status.value != 200) return null
+        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityReceiver.serializer(), response.bodyAsText())
+    }
+
     suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> =
         JellyfinJson.decodeFromString<List<HouseholdReportDto>>(client.get("Nitrate", "Devices").bodyAsText()).map { r ->
             dev.nitrate.core.playback.HouseholdDevice(

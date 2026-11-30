@@ -1188,8 +1188,12 @@ class AppContainer(
      */
     suspend fun receiverOffers(receiver: String): List<dev.nitrate.core.playback.ReceiverOffer> {
         if (receiver.isBlank() || companionState.value?.features?.contains("devices") != true) return emptyList()
+        val own = playbackSettings.current()
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
-        return dev.nitrate.core.playback.ReceiverFixes.offers(playbackSettings.current(), receiver, others)
+        val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)
+        // Then what people elsewhere chose for the same receiver (the shared database), unless the household already offers it.
+        val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull())
+        return household + community.filter { c -> household.none { it.decode == c.decode } }
     }
 
     /**

@@ -17,4 +17,15 @@ class DeviceSummaryJsonTest {
         assertEquals("[\"dts\"]", json["Sound"]!!.jsonObject["DecodeHere"].toString())
         assertEquals("false", json["Sound"]!!.jsonObject["DtsCoreOnly"].toString())
     }
+
+    /** The Companion answers the shared database's summary for one receiver in its own (PascalCase) names. */
+    @Test
+    fun communityAnswerAsTheCompanionSendsIt() {
+        val c = JellyfinJson.decodeFromString(
+            dev.nitrate.core.playback.CommunityReceiver.serializer(),
+            """{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5},"DecodedHere":{"dts":3},"DtsCoreOnly":1}""",
+        )
+        assertEquals(3, c.decodedHere["dts"])
+        assertEquals(5, c.records)
+    }
 }

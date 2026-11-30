@@ -585,6 +585,13 @@ interface MediaServer {
      */
     suspend fun receiverChoices(receiver: String): List<dev.nitrate.core.playback.SoundChoices> = emptyList()
 
+    /**
+     * What Nitrate's shared receiver database says about the HDMI device named [receiver] (the
+     * Companion fetches its public summary; the app never reaches GitHub for it). Null when nobody
+     * shared one.
+     */
+    suspend fun receiverCommunity(receiver: String): dev.nitrate.core.playback.CommunityReceiver? = null
+
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
 

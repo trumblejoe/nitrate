@@ -131,4 +131,50 @@ public class DeviceTests
         Assert.Equal(new[] { "dts" }, r.Claims);
         Assert.Null(r.MaxChannels);
     }
+
+    private sealed class FakeGitHub : HttpMessageHandler
+    {
+        public string? Body { get; set; }
+
+        public int Fetches { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Fetches++;
+            Assert.Equal(ReceiverCommunity.SummaryUrl, request.RequestUri!.ToString());
+            Assert.Null(request.Headers.Authorization);
+            return Task.FromResult(Body is null
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(Body) });
+        }
+    }
+
+    private const string CommunitySummary = """
+        {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1}]}
+        """;
+
+    [Fact]
+    public async Task TheSharedSummaryIsFetchedOnceADayAndKept()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
+        var github = new FakeGitHub { Body = CommunitySummary };
+        using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
+        var community = new ReceiverCommunity(new HttpClient(github), time, db);
+
+        var denon = await community.Find(" denon-avr ");
+        Assert.NotNull(denon);
+        Assert.Equal(5, denon!.Records);
+        Assert.Equal(3, denon.DecodedHere["dts"]);
+        Assert.Null(await community.Find("SONY TV"));
+        Assert.Equal(1, github.Fetches);
+
+        // GitHub away a day later: the copy kept stands, and a restart reads it from the database.
+        time.Advance(TimeSpan.FromDays(1));
+        github.Body = null;
+        Assert.NotNull(await community.Find("DENON-AVR"));
+        Assert.Equal(2, github.Fetches);
+        var restarted = new ReceiverCommunity(new HttpClient(github), time, db);
+        Assert.Equal(1, (await restarted.Find("DENON-AVR"))!.DtsCoreOnly);
+        Assert.Null(ReceiverCommunity.Parse("not json"));
+    }
 }

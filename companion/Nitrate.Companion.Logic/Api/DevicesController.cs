@@ -28,12 +28,32 @@ public class DevicesController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly DeviceHub _devices;
     private readonly IUserManager _users;
+    private readonly ReceiverCommunity? _community;
 
     /// <summary>Initializes a new instance of the <see cref="DevicesController"/> class.</summary>
-    public DevicesController(DeviceHub devices, IUserManager users)
+    public DevicesController(DeviceHub devices, IUserManager users, ReceiverCommunity? community = null)
     {
         _devices = devices;
         _users = users;
+        _community = community;
+    }
+
+    /// <summary>
+    /// What everyone who shared a record for this receiver says about it (the shared receiver
+    /// database's summary, fetched by the server; any signed-in person). 204 when nobody did.
+    /// </summary>
+    [HttpGet("Community")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult<CommunityReceiver>> Community([FromQuery] string name, CancellationToken cancel)
+    {
+        if (Caller() is null)
+        {
+            return Unauthorized();
+        }
+
+        var found = _community is null ? null : await _community.Find(name ?? string.Empty, cancel).ConfigureAwait(false);
+        return found is null ? NoContent() : Ok(found);
     }
 
 

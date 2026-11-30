@@ -1,5 +1,18 @@
 package dev.nitrate.core.playback
 
+/**
+ * What everyone who shared a record for a receiver says about it (Nitrate's shared receiver
+ * database, read by the Companion: `/Nitrate/Devices/Community`).
+ */
+@kotlinx.serialization.Serializable
+data class CommunityReceiver(
+    val receiver: String,
+    val records: Int = 0,
+    val claims: Map<String, Int> = emptyMap(),
+    val decodedHere: Map<String, Int> = emptyMap(),
+    val dtsCoreOnly: Int = 0,
+)
+
 /** A sound choice another device on the same receiver made that this one hasn't. */
 data class ReceiverOffer(
     /** The codec to decode here ("dts", "truehd"…), or null for DTS-HD as its DTS core. */
@@ -26,6 +39,25 @@ object ReceiverFixes {
         val core = others.count { it.dtsCoreOnly }
             .takeIf { it > 0 && !own.dtsCoreOnly && "dts" !in own.decodeHere }
             ?.let { n -> ReceiverOffer(null, n, headline(n, (if (n == 1) "sends" else "send") + " DTS-HD as its DTS core")) }
+        return (decodes + listOfNotNull(core)).sortedByDescending { it.devices }
+    }
+
+    /** Fewest shared records, and fewest of them making a choice, before it's offered. */
+    const val MIN_SHARED = 2
+
+    /**
+     * What most people who shared a record for this receiver chose (at least [MIN_SHARED] of them,
+     * and at least half), where this device hasn't: "3 of 5 people with DENON-AVR decode DTS here".
+     */
+    fun communityOffers(own: PlaybackSettings, community: CommunityReceiver?): List<ReceiverOffer> {
+        val c = community ?: return emptyList()
+        if (c.records < MIN_SHARED) return emptyList()
+        fun popular(n: Int) = n >= MIN_SHARED && n * 2 >= c.records
+        fun headline(n: Int, what: String) = "$n of ${c.records} people with ${c.receiver} $what"
+        val decodes = c.decodedHere.filter { (codec, n) -> popular(n) && codec !in own.decodeHere }
+            .map { (codec, n) -> ReceiverOffer(codec, n, headline(n, "decode ${codecLabel(codec)} here")) }
+        val core = c.dtsCoreOnly.takeIf { popular(it) && !own.dtsCoreOnly && "dts" !in own.decodeHere }
+            ?.let { n -> ReceiverOffer(null, n, headline(n, "send DTS-HD as its DTS core")) }
         return (decodes + listOfNotNull(core)).sortedByDescending { it.devices }
     }
 
