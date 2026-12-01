@@ -39,6 +39,10 @@ data class MeasuredSync(
     val shared: Int = 0,
     /** A correction for every way out and picture, from the HDMI device's own latency report ([EdidFacts.suggestedDelayMs]); 0 when none. */
     val base: Int = 0,
+    /** Which phone measured it ([MeterCalibration]); empty for older results. */
+    val meter: String = "",
+    /** An iPhone's result with no calibration taken off it: kept until an Android phone's timing replaces it. */
+    val uncalibrated: Boolean = false,
 ) {
     /** Measured by the phone here (not a shared or reported starting point): only these are ever shared on. */
     val byPhone: Boolean get() = shared == 0 && base == 0
@@ -382,12 +386,14 @@ object AvSync {
      * [settings] with a check's corrections for the output [device] in place of any earlier ones for
      * it (zeros left out; none at all removes the output's entry). Other outputs keep theirs.
      */
-    fun saved(settings: PlaybackSettings, device: String, label: String, sound: Map<String, Int>, picture: Map<String, Int>, atMs: Long = 0): PlaybackSettings {
+    fun saved(settings: PlaybackSettings, device: String, label: String, sound: Map<String, Int>, picture: Map<String, Int>, atMs: Long = 0, meter: String = "", uncalibrated: Boolean = false): PlaybackSettings {
         val m = MeasuredSync(
             label = label,
             sound = sound.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
             picture = picture.filterValues { it != 0 }.mapValues { AudioSync.clamp(it.value) },
             atMs = atMs,
+            meter = meter,
+            uncalibrated = uncalibrated,
         )
         val all = if (m.sound.isEmpty() && m.picture.isEmpty()) settings.measuredSync - device else settings.measuredSync + (device to m)
         return settings.copy(measuredSync = all)

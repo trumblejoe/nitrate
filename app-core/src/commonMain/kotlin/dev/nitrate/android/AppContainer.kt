@@ -1209,6 +1209,7 @@ class AppContainer(
         if (note) {
             noteHdmi(report)
             noteVersions()
+            noteCheckupAsk()
         }
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
@@ -1254,6 +1255,15 @@ class AppContainer(
         playbackSettings.update { it.copy(versions = after.versions) }
         // An update: the admin's Household devices page hears which checks it makes due.
         if (after.versions.values.any { v -> before.versions.values.none { it.version == v.version && it.label == v.label } && v.sinceMs > 0 }) shareWithAdmin()
+    }
+
+    /** Whether an admin asked this device for a checkup since last time (Companion `devices`): its checks come due. */
+    suspend fun noteCheckupAsk() {
+        if (companionState.value?.features?.contains("devices") != true) return
+        val at = runCatching { server.checkupAsked() }.getOrNull() ?: return
+        val before = playbackSettings.current()
+        if (dev.nitrate.core.setup.Checkup.noteAsked(before, at) == before) return
+        playbackSettings.update { dev.nitrate.core.setup.Checkup.noteAsked(it, at) }
     }
 
     /** The user said the TV or receiver was updated: its timing checks come due (Checkup). */
@@ -1310,7 +1320,10 @@ class AppContainer(
         val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull(), model, capabilities.model)
         // Audio sync others measured with this receiver and TV, for an output the phone never timed
         // here; failing that this device's own HDMI report, then what such setups report over HDMI.
-        val shared = output?.takeIf { own.tvModel.isNotBlank() }?.let { runCatching { server.communityDelays(receiver, model, own.tvModel, capabilities.model) }.getOrNull() }
+        val shared = output?.takeIf { own.tvModel.isNotBlank() }?.let { runCatching {
+            // Measured on the same receiver firmware first, where the receiver says which it runs.
+            server.communityDelays(receiver, model, own.tvModel, capabilities.model, own.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { own.receiver != null }.orEmpty())
+        }.getOrNull() }
         val start = output?.let { o ->
             val key = dev.nitrate.core.playback.AvSync.deviceKey(o.key, tunneled = false)
             val label = dev.nitrate.core.playback.AvSync.deviceLabel(o.label, tunneled = false)

@@ -44,6 +44,12 @@ data class RemoteSync(
     val deviceId: String? = null,
     /** ENDED: why it stopped early, if it did. */
     val error: String? = null,
+    /** SAVE: which phone measured ([dev.nitrate.core.playback.MeterCalibration]: "ios:iPhone15,2", "android:Google Pixel 8"). */
+    val meter: String? = null,
+    /** SAVE: the phone already took its own calibration off [delays]. */
+    val corrected: Boolean = false,
+    /** SAVED: this phone's offset against an Android phone's timing on the same setup, ms, for it to keep. */
+    val calibration: Int? = null,
 ) {
     @Serializable
     enum class Kind { PLAY, PLAYING, ENDED, SAVE, SAVED, STOP }

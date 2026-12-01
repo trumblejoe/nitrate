@@ -137,6 +137,8 @@ fun DesktopContent(container: AppContainer, openItem: MutableStateFlow<String?>,
     LaunchedEffect(Unit) { DesktopToasts.messages.collect { snackbar.showSnackbar(it) } }
     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }) {
         MobileApp(container, openItem)
+        // A phone's audio sync check playing its clips here, over everything while it runs.
+        dev.nitrate.mobile.ui.DesktopSyncHost(container)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
     }
 }

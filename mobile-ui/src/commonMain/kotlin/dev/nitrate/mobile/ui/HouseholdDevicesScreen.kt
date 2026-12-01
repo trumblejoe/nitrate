@@ -119,7 +119,13 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                             lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
                         }
-                        group("Device", listOf("Model: ${it.model}", "App: ${it.app}", "Sent ${agoLabel(d.atMs, now)}", "HDR Android reports: ${it.displayHdr.joinToString().ifEmpty { "none" }}"))
+                        group("Device", listOfNotNull("Model: ${it.model}", "App: ${it.app}", "Sent ${agoLabel(d.atMs, now)}", "HDR Android reports: ${it.displayHdr.joinToString().ifEmpty { "none" }}",
+                            d.checkupAskedMs?.let { at -> "Checkup asked ${agoLabel(at, now)}" }))
+                        var asked by remember(d.deviceId) { mutableStateOf(false) }
+                        TextButton(onClick = {
+                            asked = true
+                            scope.launch { runCatching { actions.server.askCheckup(d.userId, d.deviceId) }; load() }
+                        }, enabled = !asked) { Text(if (asked) "Asked for a checkup" else "Ask for a checkup") }
                         group("Settings that decide it", it.settings.map { l -> "${l.label}: ${l.value}" })
                         group("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> "${l.label}: ${l.value}" })
                         group("TV & receiver check", it.seen.map { l -> "${l.label}: ${l.value}" })

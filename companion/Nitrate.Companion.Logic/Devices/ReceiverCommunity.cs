@@ -57,7 +57,7 @@ public record BoxTv(string Tv, int Records, IReadOnlyDictionary<string, int> Ser
 /// <param name="ReportedAudioMs">Their reported sound latency's median.</param>
 public record CommunityDelays(
     string Receiver, string Model, string Tv, string Device, int Records, IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture,
-    int ReportedRecords = 0, int? ReportedVideoMs = null, int? ReportedAudioMs = null);
+    int ReportedRecords = 0, int? ReportedVideoMs = null, int? ReportedAudioMs = null, string Firmware = "");
 
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
@@ -129,7 +129,14 @@ public class ReceiverCommunity
     /// database has it: the receiver's model and the TV box too, then the model only, then the box
     /// only, then any. Null without the TV's model, or when nobody measured such a setup.
     /// </summary>
-    public async Task<CommunityDelays?> Delays(string receiver, string model, string tv, string device, CancellationToken cancel = default)
+    public async Task<CommunityDelays?> Delays(string receiver, string model, string tv, string device, CancellationToken cancel = default) =>
+        await Delays(receiver, model, tv, device, string.Empty, cancel).ConfigureAwait(false);
+
+    /// <summary>
+    /// As [Delays], measured on the same receiver [firmware] first (a firmware update can change its
+    /// lip-sync), then on any.
+    /// </summary>
+    public async Task<CommunityDelays?> Delays(string receiver, string model, string tv, string device, string firmware, CancellationToken cancel = default)
     {
         if (receiver.Trim().Length == 0 || ModelKey(tv).Length == 0)
         {
@@ -142,11 +149,15 @@ public class ReceiverCommunity
             return null;
         }
 
-        foreach (var (m, d) in new[] { (model, device), (model, string.Empty), (string.Empty, device), (string.Empty, string.Empty) })
+        var fw = ReceiverSharing.FirmwareOf(firmware);
+        foreach (var f in fw.Length > 0 ? new[] { fw, string.Empty } : new[] { string.Empty })
         {
-            if (summary.Delays.TryGetValue(DelayKey(receiver, m, tv, d), out var found))
+            foreach (var (m, d) in new[] { (model, device), (model, string.Empty), (string.Empty, device), (string.Empty, string.Empty) })
             {
-                return found;
+                if (summary.Delays.TryGetValue(DelayKey(receiver, m, tv, d, f), out var found))
+                {
+                    return found;
+                }
             }
         }
 
@@ -157,8 +168,9 @@ public class ReceiverCommunity
     public static string ModelKey(string model) => System.Text.RegularExpressions.Regex.Replace(model.ToUpperInvariant(), "[^A-Z0-9]+", string.Empty);
 
     /// <summary>A setup's key in summary.json's Delays (tools/receivers.py's delay_key).</summary>
-    public static string DelayKey(string receiver, string model, string tv, string device) =>
-        string.Join('|', receiver.Trim().ToUpperInvariant(), ModelKey(model), ModelKey(tv), device.Trim().ToUpperInvariant());
+    public static string DelayKey(string receiver, string model, string tv, string device, string firmware = "") =>
+        string.Join('|', receiver.Trim().ToUpperInvariant(), ModelKey(model), ModelKey(tv), device.Trim().ToUpperInvariant())
+        + (firmware.Trim().Length > 0 ? "|" + firmware.Trim().ToUpperInvariant() : string.Empty);
 
     private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes, IReadOnlyDictionary<string, CommunityDelays> Delays);
 
@@ -187,8 +199,8 @@ public class ReceiverCommunity
                 .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Key") is { Length: > 0 } && Text(t, "Receiver") is { Length: > 0 })
                 .Select(t => new CommunityDelays(
                     Text(t, "Receiver")!, Text(t, "Model") ?? string.Empty, Text(t, "Tv") ?? string.Empty, Text(t, "Device") ?? string.Empty, Count(t, "Records"), Ms(t, "Sound"), Ms(t, "Picture"),
-                    Count(t, "ReportedRecords"), Latency(t, "ReportedVideoMs"), Latency(t, "ReportedAudioMs")))
-                .GroupBy(t => DelayKey(t.Receiver, t.Model, t.Tv, t.Device))
+                    Count(t, "ReportedRecords"), Latency(t, "ReportedVideoMs"), Latency(t, "ReportedAudioMs"), ReceiverSharing.FirmwareOf(Text(t, "Firmware") ?? string.Empty)))
+                .GroupBy(t => DelayKey(t.Receiver, t.Model, t.Tv, t.Device, t.Firmware))
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }
         catch (JsonException)

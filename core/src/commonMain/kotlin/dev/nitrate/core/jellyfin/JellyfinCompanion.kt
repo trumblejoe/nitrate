@@ -215,8 +215,8 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityReceiver.serializer(), response.bodyAsText())
     }
 
-    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String): dev.nitrate.core.playback.CommunityDelays? {
-        val response = client.get("Nitrate", "Devices", "Delays", query = mapOf("receiver" to receiver, "model" to model, "tv" to tv, "device" to device))
+    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = ""): dev.nitrate.core.playback.CommunityDelays? {
+        val response = client.get("Nitrate", "Devices", "Delays", query = mapOf("receiver" to receiver, "model" to model, "tv" to tv, "device" to device) + (if (firmware.isNotBlank()) mapOf("firmware" to firmware) else emptyMap()))
         if (response.status.value != 200) return null
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityDelays.serializer(), response.bodyAsText())
     }
@@ -245,6 +245,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             dev.nitrate.core.playback.HouseholdDevice(
                 userId = normalizeId(r.userId), userName = r.userName, deviceId = r.deviceId, deviceName = r.deviceName, atMs = r.at,
                 summary = runCatching { JellyfinJson.decodeFromJsonElement(dev.nitrate.core.playback.DeviceSummary.serializer(), r.summary) }.getOrNull(),
+                checkupAskedMs = r.checkupAsked,
             )
         }
 
@@ -268,6 +269,16 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
 
     suspend fun forgetHouseholdDevice(userId: String, deviceId: String) {
         client.http.delete(client.url("Nitrate", "Devices", userId, deviceId)) { with(client) { auth() } }
+    }
+
+    suspend fun askCheckup(userId: String, deviceId: String) {
+        client.http.post(client.url("Nitrate", "Devices", userId, deviceId, "Checkup")) { with(client) { auth() } }
+    }
+
+    suspend fun checkupAsked(deviceId: String): Long? {
+        val response = client.get("Nitrate", "Devices", "Checkup", query = mapOf("deviceId" to deviceId))
+        if (response.status.value != 200) return null
+        return JellyfinJson.decodeFromString<CheckupAskDto>(response.bodyAsText()).askedAt
     }
 
     suspend fun checkClips(): List<dev.nitrate.core.playback.CheckClip> = try {
@@ -556,7 +567,11 @@ internal data class HouseholdReportDto(
     val deviceName: String = "",
     val at: Long = 0,
     val summary: kotlinx.serialization.json.JsonElement = kotlinx.serialization.json.JsonObject(emptyMap()),
+    val checkupAsked: Long? = null,
 )
+
+@Serializable
+internal data class CheckupAskDto(val askedAt: Long = 0)
 
 @Serializable
 internal data class CatalogInfoDto(val id: String = "", val name: String = "", val url: String = "", val kind: String = "OPDS")

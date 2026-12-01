@@ -21,6 +21,11 @@ server by itself. A record too long for a link (GitHub's pages take about 8,000 
 loses its oldest play and timing lines; if it's still too long, the dashboard offers **Copy record**
 and **Open the form on GitHub** instead, to paste it into the form's record field.
 
+A record carries the receiver's firmware version (`Firmware`) where the receiver reports it on the
+home network (Denon/Marantz, Yamaha, Onkyo/Pioneer/Integra), a plain version only. Measured audio
+sync is also kept per firmware (`Delays` entries with `Firmware`, keyed with it), and the starting
+point offered to others prefers records on the same firmware, then any.
+
 The `receivers` workflow then checks the record again (`tools/receivers.py`): only the fields
 below, each of the right kind and size. Anything else, a repeat of a record already kept, or more
 than 5 records a day from one account is refused with a comment saying why.

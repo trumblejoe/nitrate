@@ -48,11 +48,16 @@ import kotlinx.coroutines.launch
  * sitting, and Undo.
  */
 @Composable
-fun CheckupRunScreen(container: AppContainer, onDone: () -> Unit) {
+fun CheckupRunScreen(
+    container: AppContainer,
+    onDone: () -> Unit,
+    /** The checks to run (tests); null: what's due here now. */
+    fixed: List<CheckupItem>? = null,
+) {
     // Which checks, worked out once as the run starts (they stop being due as they run).
-    val plan by produceState<List<CheckupItem>?>(null) {
+    val plan by produceState(fixed) {
         container.beforeCheck("run")
-        value = Checkup.runOrder(Checkup.items(container.checkupFacts(tv = true)))
+        if (fixed == null) value = Checkup.runOrder(Checkup.items(container.checkupFacts(tv = true)))
     }
     var at by rememberSaveable { mutableStateOf(0) }
     val parts = plan ?: return Box(Modifier.fillMaxSize().padding(58.dp)) { Text("Looking…", style = MaterialTheme.typography.titleLarge) }
@@ -143,7 +148,8 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
             )
         }
         if (!undone) items(changes, key = { "${it.section}/${it.setting}" }) { d ->
-            Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
+            // Undo's list runs now → before; what changed reads before → now.
+            Text("${d.setting}: ${d.to} → ${d.from}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
         }
     }
 }

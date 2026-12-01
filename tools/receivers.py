@@ -35,7 +35,9 @@ FIELDS = {
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
     "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict, "Reported": (dict, type(None)),
+    "Firmware": str,
 }
+FIRMWARE = re.compile(r"^[A-Za-z0-9 ._:/-]{0,40}$")
 MAX_DELAY_MS = 2000
 MAX_LATENCY_MS = 500
 TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
@@ -160,6 +162,9 @@ def check(record):
     model = text(record.get("Model", ""), "Model")
     if len(model) > MAX_MODEL:
         raise Refused("Model is too long")
+    firmware = record.get("Firmware", "")
+    if not isinstance(firmware, str) or not FIRMWARE.match(firmware.strip()):
+        raise Refused("Firmware holds only a short version")
     return {
         "Receiver": receiver,
         "Model": model,
@@ -183,6 +188,7 @@ def check(record):
         "HeightLimits": heights(record.get("HeightLimits", {}), "HeightLimits"),
         "Delays": delays(record.get("Delays", {}), "Delays"),
         "Reported": reported(record.get("Reported"), "Reported"),
+        "Firmware": firmware.strip(),
     }
 
 
@@ -265,7 +271,7 @@ def build(records_dir, out_dir, models_path=None):
     db = sqlite3.connect(db_path)
     db.executescript("""
         CREATE TABLE records(issue INTEGER PRIMARY KEY, receiver TEXT NOT NULL, model TEXT, tv TEXT, connection TEXT, max_channels INTEGER,
-            device TEXT, app TEXT, dts_core_only INTEGER NOT NULL, json TEXT NOT NULL);
+            device TEXT, app TEXT, dts_core_only INTEGER NOT NULL, json TEXT NOT NULL, firmware TEXT);
         CREATE TABLE claims(issue INTEGER NOT NULL, format TEXT NOT NULL);
         CREATE TABLE decoded(issue INTEGER NOT NULL, codec TEXT NOT NULL);
         CREATE TABLE lines(issue INTEGER NOT NULL, kind TEXT NOT NULL, label TEXT NOT NULL, value TEXT NOT NULL);
@@ -279,7 +285,7 @@ def build(records_dir, out_dir, models_path=None):
     count = 0
     for issue, r in records(records_dir):
         count += 1
-        db.execute("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?,?)", (issue, r["Receiver"], r["Model"], r["Tv"], r["Connection"], r["MaxChannels"], r["Device"], r["App"], int(r["DtsCoreOnly"]), json.dumps(r, sort_keys=True)))
+        db.execute("INSERT INTO records VALUES (?,?,?,?,?,?,?,?,?,?,?)", (issue, r["Receiver"], r["Model"], r["Tv"], r["Connection"], r["MaxChannels"], r["Device"], r["App"], int(r["DtsCoreOnly"]), json.dumps(r, sort_keys=True), r.get("Firmware", "")))
         db.executemany("INSERT INTO claims VALUES (?,?)", [(issue, c) for c in r["Claims"]])
         db.executemany("INSERT INTO decoded VALUES (?,?)", [(issue, c) for c in r["DecodedHere"]])
         for kind in ("Plays", "Measured", "Checked"):
@@ -309,29 +315,33 @@ def build(records_dir, out_dir, models_path=None):
     return count
 
 
-def delay_key(receiver, model, tv, device):
-    """One setup's key in summary.json's Delays: the Companion builds the same to look it up."""
-    return "|".join((receiver.strip().upper(), model_key(model), model_key(tv), device.strip().upper()))
+def delay_key(receiver, model, tv, device, firmware=""):
+    """One setup's key in summary.json's Delays: the Companion builds the same to look it up (with the receiver's firmware, a narrower key)."""
+    key = "|".join((receiver.strip().upper(), model_key(model), model_key(tv), device.strip().upper()))
+    return key + "|" + firmware.strip().upper() if firmware.strip() else key
 
 
 def timing_tally(timings, r):
     models = {model_key(r["Model"]): r["Model"], "": ""}
     devices = {r["Device"].strip().upper(): r["Device"], "": ""}
+    # Each setup also on its own receiver firmware, where the record says it: a firmware update can change lip-sync.
+    firmwares = {"", r.get("Firmware", "").strip()}
     for mk, model in models.items():
         for dk, device in devices.items():
-            key = delay_key(r["Receiver"], model, r["Tv"], device)
-            t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Records": 0, "Sound": {}, "Picture": {},
-                                         "ReportedRecords": 0, "ReportedVideoMs": [], "ReportedAudioMs": []})
-            if r["Delays"].get("Sound") or r["Delays"].get("Picture"):
-                t["Records"] += 1
-                for part in ("Sound", "Picture"):
-                    for k, v in r["Delays"].get(part, {}).items():
-                        t[part].setdefault(k, []).append(v)
-            rep = r["Reported"] or {}
-            if rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None:
-                t["ReportedRecords"] += 1
-                t["ReportedVideoMs"].append(rep["VideoLatencyMs"])
-                t["ReportedAudioMs"].append(rep["AudioLatencyMs"])
+            for firmware in firmwares:
+                key = delay_key(r["Receiver"], model, r["Tv"], device, firmware)
+                t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Firmware": firmware, "Records": 0, "Sound": {}, "Picture": {},
+                                             "ReportedRecords": 0, "ReportedVideoMs": [], "ReportedAudioMs": []})
+                if r["Delays"].get("Sound") or r["Delays"].get("Picture"):
+                    t["Records"] += 1
+                    for part in ("Sound", "Picture"):
+                        for k, v in r["Delays"].get(part, {}).items():
+                            t[part].setdefault(k, []).append(v)
+                rep = r["Reported"] or {}
+                if rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None:
+                    t["ReportedRecords"] += 1
+                    t["ReportedVideoMs"].append(rep["VideoLatencyMs"])
+                    t["ReportedAudioMs"].append(rep["AudioLatencyMs"])
 
 
 def median(values):

@@ -7,7 +7,8 @@ namespace Nitrate.Companion.Devices;
 /// plays and what its user saw at the TV and receiver. The summary itself is the app's own JSON,
 /// kept as it came (only its size is limited), so newer apps can add to it without a plugin update.
 /// </summary>
-public record DeviceReport(Guid UserId, string UserName, string DeviceId, string DeviceName, long At, JsonElement Summary);
+/// <param name="CheckupAsked">When an admin last asked this device to run its checks (ms), if ever: the device's Checkup shows it.</param>
+public record DeviceReport(Guid UserId, string UserName, string DeviceId, string DeviceName, long At, JsonElement Summary, long? CheckupAsked = null);
 
 /// <summary>Where the reports are kept.</summary>
 public interface IDeviceReportStorage
@@ -102,7 +103,10 @@ public class DeviceHub
         lock (_lock)
         {
             var all = _storage.Load();
+            // An admin's ask outlives the device's next report: the device clears it by running its checks.
+            var asked = all.FirstOrDefault(r => r.UserId == userId && r.DeviceId == deviceId)?.CheckupAsked;
             all.RemoveAll(r => r.UserId == userId && r.DeviceId == deviceId);
+            report = report with { CheckupAsked = asked };
             all.Add(report);
             if (all.Count > MaxReports)
             {
@@ -159,6 +163,33 @@ public class DeviceHub
     private static bool Chose(JsonElement sound) =>
         (sound.TryGetProperty("DecodeHere", out var d) && d.ValueKind == JsonValueKind.Array && d.GetArrayLength() > 0)
         || (sound.TryGetProperty("DtsCoreOnly", out var c) && c.ValueKind == JsonValueKind.True);
+
+    /// <summary>An admin asks this device to run its checks; false when it never sent a report.</summary>
+    public bool AskCheckup(Guid userId, string deviceId)
+    {
+        lock (_lock)
+        {
+            var all = _storage.Load();
+            var at = all.FindIndex(r => r.UserId == userId && r.DeviceId == deviceId);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            all[at] = all[at] with { CheckupAsked = _time.GetUtcNow().ToUnixTimeMilliseconds() };
+            _storage.Save(all);
+            return true;
+        }
+    }
+
+    /// <summary>When an admin last asked this person's device to run its checks, if ever.</summary>
+    public long? CheckupAsked(Guid userId, string deviceId)
+    {
+        lock (_lock)
+        {
+            return _storage.Load().FirstOrDefault(r => r.UserId == userId && r.DeviceId == deviceId)?.CheckupAsked;
+        }
+    }
 
     /// <summary>Forgets one report.</summary>
     public bool Forget(Guid userId, string deviceId)

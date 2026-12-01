@@ -170,6 +170,10 @@ data class PlaybackSettings(
     val hdmi: dev.nitrate.core.setup.HdmiStamp? = null,
     /** Software versions the Checkup watches (this device's system, the networked receiver's firmware, ones the user said were updated) and since when. */
     val versions: Map<String, dev.nitrate.core.setup.VersionStamp> = emptyMap(),
+    /** TV: each iPhone model's offset against an Android phone's timing here ([MeterCalibration]), taken off its later results. */
+    val meterCorrections: Map<String, Int> = emptyMap(),
+    /** Phone: this iPhone's own offset, learned from a TV ([MeterCalibration]); null until calibrated. */
+    val ownMeterCorrection: Int? = null,
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

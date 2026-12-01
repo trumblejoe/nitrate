@@ -168,6 +168,36 @@ public class DeviceTests
         Assert.Null(r.MaxChannels);
     }
 
+    [Fact]
+    public void AnAdminsCheckupAskStaysUntilAskedAgain()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(5_000));
+        var hub = new DeviceHub(new MemoryStorage(), time);
+        var joe = Guid.NewGuid();
+        Assert.False(hub.AskCheckup(joe, "tv-1"));
+        hub.Report(joe, "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT"}"""));
+        Assert.Null(hub.CheckupAsked(joe, "tv-1"));
+        Assert.True(hub.AskCheckup(joe, "tv-1"));
+        Assert.Equal(5_000, hub.CheckupAsked(joe, "tv-1"));
+        // The device's next report keeps it; another device of the same person isn't asked.
+        time.Advance(TimeSpan.FromSeconds(1));
+        hub.Report(joe, "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT"}"""));
+        Assert.Equal(5_000, hub.CheckupAsked(joe, "tv-1"));
+        Assert.Null(hub.CheckupAsked(joe, "tv-2"));
+        Assert.Null(hub.CheckupAsked(Guid.NewGuid(), "tv-1"));
+    }
+
+    [Fact]
+    public void RecordsCarryTheReceiversFirmwareOnlyAsAPlainVersion()
+    {
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR","Firmware":"0013-7642-2030"}}"""));
+        hub.Report(Guid.NewGuid(), "ann", "tv-2", "TV", Json("""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR","Firmware":"joe's receiver at 192.168.1.4"}}"""));
+        var records = ReceiverSharing.Records(hub.All());
+        Assert.Contains(records, r => r.Firmware == "0013-7642-2030");
+        Assert.Contains(records, r => r.Firmware == string.Empty);
+    }
+
     private sealed class FakeGitHub : HttpMessageHandler
     {
         public Dictionary<string, string> Files { get; } = new();
@@ -202,6 +232,33 @@ public class DeviceTests
         {"Brands":[{"Brand":"Sony","Hdmi":["SONY"],"Models":["STR-DH590"]},{"Brand":"Denon","Hdmi":["DENON"],"Models":["AVR-S540BT","AVR-X3800H"]}],
          "Tvs":[{"Brand":"LG","Hdmi":["LG"],"Models":["OLED C3"]},{"Brand":"Sony","Hdmi":["SONY"],"Models":["A80L"]}]}
         """;
+
+    [Fact]
+    public async Task SharedDelaysPreferTheSameReceiverFirmware()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
+        var github = new FakeGitHub();
+        github.Files[ReceiverCommunity.SummaryUrl] = """
+            {"Receivers":[],"Delays":[
+              {"Key":"DENON-AVR|AVRX3800H|OLEDC3|AFTKRT","Receiver":"DENON-AVR","Model":"AVR-X3800H","Tv":"OLED C3","Device":"AFTKRT","Records":3,"Sound":{"ac3":60},"Picture":{}},
+              {"Key":"DENON-AVR|AVRX3800H|OLEDC3|AFTKRT|1.31","Receiver":"DENON-AVR","Model":"AVR-X3800H","Tv":"OLED C3","Device":"AFTKRT","Firmware":"1.31","Records":1,"Sound":{"ac3":40},"Picture":{}}
+            ]}
+            """;
+        github.Files[ReceiverCommunity.ModelsUrl] = CommunityModels;
+        using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
+        var community = new ReceiverCommunity(new HttpClient(github), time, db);
+
+        // Measured on the same firmware first.
+        var same = await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT", "1.31");
+        Assert.Equal(40, same!.Sound["ac3"]);
+        Assert.Equal("1.31", same.Firmware);
+        // Another firmware, or none said: every firmware together.
+        Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT", "1.40"))!.Sound["ac3"]);
+        Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT"))!.Sound["ac3"]);
+        // A firmware with anything but a plain version in it is left out.
+        Assert.Equal(string.Empty, ReceiverSharing.FirmwareOf("<script>"));
+        Assert.Equal("0013-7642", ReceiverSharing.FirmwareOf(" 0013-7642 "));
+    }
 
     [Fact]
     public async Task TheSharedSummaryIsFetchedOnceADayAndKept()

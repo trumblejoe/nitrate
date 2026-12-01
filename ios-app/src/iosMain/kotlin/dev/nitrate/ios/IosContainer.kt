@@ -118,6 +118,6 @@ object IosApp {
 
     val container: AppContainer by lazy {
         val version = platform.Foundation.NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0"
-        AppContainer(IosPlatform(version), clientName = "Nitrate", version = version)
+        AppContainer(IosPlatform(version), clientName = dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT, version = version)
     }
 }

@@ -79,6 +79,8 @@ private class Live {
  * 2.5 ms, each block placed by the recorder's own timestamps so its delay is taken out.
  */
 private class AndroidSyncMeter(private val context: Context) : SyncMeter {
+    override val identity: String = "android:${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}"
+
     @SuppressLint("MissingPermission")
     override suspend fun record(durationMs: Long, live: (light: Float, sound: Float) -> Unit): SyncRecording = withContext(Dispatchers.Default) {
         val light = Collections.synchronizedList(mutableListOf<LightSample>())

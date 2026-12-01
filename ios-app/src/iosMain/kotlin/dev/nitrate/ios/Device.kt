@@ -17,7 +17,7 @@ internal fun iosIdentity(): ClientIdentity {
     val id = defaults.stringForKey(DEVICE_ID)
         ?: (UIDevice.currentDevice.identifierForVendor?.UUIDString ?: NSUUID().UUIDString).also { defaults.setObject(it, forKey = DEVICE_ID) }
     val version = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "0"
-    return ClientIdentity(clientName = "Nitrate", version = version, deviceId = id, deviceName = UIDevice.currentDevice.name)
+    return ClientIdentity(clientName = dev.nitrate.core.remote.RemotePrompt.PHONE_CLIENT, version = version, deviceId = id, deviceName = UIDevice.currentDevice.name)
 }
 
 private const val DEVICE_ID = "device_id"

@@ -689,6 +689,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     if (onHome) dev.nitrate.tv.ui.setup.FirstRunSetupHost(
         container, menuCatalog,
         onSoundTiming = { nav.navigate(SoundTimingRoute(start = true)) },
+        onRunChecks = { nav.navigate(CheckupRunRoute) },
     ) { a -> container.saveScope.launch { container.setup.finish() }; nav.navigate(LoginRoute(a.serverUrl, a.serverName)) }
     if (!setupActive) {
         dev.nitrate.tv.ui.components.UpdatePrompt(container.updater)
@@ -726,7 +727,12 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) to it.versions }.collect { container.refreshCheckupNudge() }
     }
     // This device's system build and the networked receiver's firmware, noted once a start.
-    LaunchedEffect(Unit) { container.noteVersions() }
+    LaunchedEffect(Unit) {
+        container.noteVersions()
+        // An admin's ask for a checkup, once the Companion is known (after Home, never before it).
+        container.companion.first { it != null }
+        container.noteCheckupAsk()
+    }
     // A new TV or receiver noted as it happens, so the Checkup can say which checks ran before it.
     val hdmiContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
@@ -885,16 +891,20 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
                     // Picture & sound as they were, for the Checkup's Undo.
                     container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
+                    var calibration: Int? = null
                     container.playbackSettings.update { s ->
-                        // Corrections only when some were sent (a SAVE of fixes alone keeps those measured before).
+                        // Corrections only when some were sent (a SAVE of fixes alone keeps those measured before);
+                        // an iPhone's calibrated against an Android phone's on the same setup (MeterCalibration).
                         val timed = if (ask.delays.isEmpty() && ask.pictures.isEmpty()) s
-                        else dev.nitrate.core.playback.AvSync.saved(s, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, System.currentTimeMillis())
+                        else dev.nitrate.core.playback.MeterCalibration.onSave(
+                            s, ask.device ?: "unknown", ask.deviceLabel.orEmpty(), ask.delays, ask.pictures, ask.meter, ask.corrected, System.currentTimeMillis(),
+                        ).also { calibration = it.calibration }.settings
                         // Ways out the phone heard nothing (or noise) from, decoded here from now on, as the user chose there.
                         ask.decode.fold(timed) { acc, codec ->
                             if (codec == "dts") acc.withDtsOutput(dev.nitrate.core.playback.DtsOutput.DECODE) else acc.copy(decodeHere = acc.decodeHere + codec)
                         }
                     }
-                    container.remote.answerSync(ask.deviceId, dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.SAVED, ask.run))
+                    container.remote.answerSync(ask.deviceId, dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.SAVED, ask.run, calibration = calibration))
                 }
                 else -> Unit
             }

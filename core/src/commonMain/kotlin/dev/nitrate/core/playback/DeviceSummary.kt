@@ -22,9 +22,12 @@ data class OutputFacts(
     val model: String = "",
     /** What the HDMI device's EDID says, where this box lets Nitrate read it. */
     val reported: EdidFacts? = null,
+    /** The networked receiver's firmware, where it says ([dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]). */
+    val firmware: String = "",
 ) {
     companion object {
-        fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null) = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported)
+        fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null, firmware: String = "") =
+            OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported, firmware.trim().take(40))
     }
 }
 
@@ -196,7 +199,10 @@ data class DeviceSummary(
                 )
             },
             plays = PlayTrouble.summaryLines(settings),
-            output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported) },
+            output = output?.let {
+                OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported,
+                    settings.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { _ -> settings.receiver != null }.orEmpty())
+            },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
                     it.label + (if (it.shared > 0) " · shared start" else if (it.base != 0) " · HDMI report" else ""),
@@ -219,6 +225,8 @@ data class HouseholdDevice(
     val atMs: Long,
     /** Null when it came from an app that sends something this one can't read. */
     val summary: DeviceSummary?,
+    /** When an admin last asked it to run its checks, if ever. */
+    val checkupAskedMs: Long? = null,
 ) {
     /** Picture or sound converted: the count from its overview, when it read one. */
     val convertedCount: Int?

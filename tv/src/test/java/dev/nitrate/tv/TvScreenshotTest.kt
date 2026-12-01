@@ -4084,6 +4084,46 @@ class TvScreenshotTest {
 
     private var nudged = false
 
+    /**
+     * Run what's due from start to end: the strip says where it is, Next goes on (speakers with no
+     * output to ask about, then the phone's audio sync hand-off), Finish gives the summary with
+     * what changed in Picture & sound since the sitting began and Undo.
+     */
+    @Test fun checkupRun() = shoot("tv-checkup-run", setup = { c ->
+        c.playbackSettings.forgetSnapshot()
+        c.playbackSettings.update { it.copy(audioDelayMs = 0) }
+    }, act = {
+        check(shows("Checkup · 1 of 2")) { "the strip says where the run is" }
+        check(shows("Next: Audio sync check")) { "Next names what comes" }
+        // Up from the speakers step reaches the strip's Next; OK goes on.
+        repeat(4) { if (!focusedHasText("Next: Audio sync check")) press("up") }
+        check(focusedHasText("Next: Audio sync check")) { "Up reaches the strip's Next; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(shows("Checkup · 2 of 2")) { "on to the phone's part" }
+        check(shows("Nitrate › Settings › Tools › Audio sync check", )) { "where to start it on the phone" }
+        check(focusedHasText("Finish")) { "focus on Finish while the phone does its part; focused: ${focusedNodes()}" }
+        // Meanwhile the phone's check saved a correction here.
+        kotlinx.coroutines.runBlocking { runContainer!!.playbackSettings.update { it.copy(audioDelayMs = 40) } }
+        settle(300)
+        press("ok")
+        settle(800)
+        check(shows("Checkup done")) { "the summary" }
+        check(shows("Changed in Picture & sound")) { "what the sitting changed" }
+        check(shows("Undo these changes")) { "and a way back" }
+    }) { c ->
+        runContainer = c
+        dev.nitrate.tv.ui.settings.CheckupRunScreen(
+            c, onDone = {},
+            fixed = listOf(
+                dev.nitrate.core.setup.CheckupItem(dev.nitrate.core.setup.CheckupPart.SPEAKERS, dev.nitrate.core.setup.CheckupState.TO_DO),
+                dev.nitrate.core.setup.CheckupItem(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC, dev.nitrate.core.setup.CheckupState.TO_DO),
+            ),
+        )
+    }
+
+    private var runContainer: AppContainer? = null
+
     /** Checks to run: a dot on the rail's Settings stop (said as "Checks to run"), never a pop-up. */
     @Test fun railSettingsCheckupDot() = shoot("tv-rail-checkup-dot", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT))

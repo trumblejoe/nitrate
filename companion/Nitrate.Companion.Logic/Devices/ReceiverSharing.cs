@@ -36,6 +36,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="HeightLimits">Codecs converted above a height.</param>
 /// <param name="Delays">The phone's measured audio sync on this output, as numbers (never a shared starting point).</param>
 /// <param name="Reported">What the HDMI device says of itself in its EDID, where the box could read it (never its serial number or place on the chain).</param>
+/// <param name="Firmware">The receiver's firmware version as it reports it over the home network ("1234-5678-9012"), empty when it doesn't say.</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -58,7 +59,8 @@ public record SharedReceiverRecord(
     IReadOnlyList<string> EightBitOnly,
     IReadOnlyDictionary<string, int> HeightLimits,
     SharedDelays Delays,
-    SharedReported? Reported);
+    SharedReported? Reported,
+    string Firmware = "");
 
 /// <summary>What an HDMI device's EDID says: its name, lip-sync latencies and sound formats.</summary>
 /// <param name="Name">The name it gives.</param>
@@ -214,7 +216,20 @@ public static class ReceiverSharing
                 ? hl.EnumerateObject().Where(p => TokenName.IsMatch(p.Name) && p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var h) && h is >= 1 and <= 4320).Take(MaxTokens).ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
                 : new Dictionary<string, int>(),
             DelaysOf(s),
-            ReportedOf(output));
+            ReportedOf(output),
+            FirmwareOf(Text(output, "Firmware")));
+    }
+
+    /// <summary>The longest firmware version kept.</summary>
+    public const int MaxFirmware = 40;
+
+    private static readonly System.Text.RegularExpressions.Regex FirmwareText = new("^[A-Za-z0-9 ._:/-]{1,40}$");
+
+    /// <summary>A firmware version as kept: short, plain characters only; anything else is left out.</summary>
+    public static string FirmwareOf(string text)
+    {
+        var t = text.Trim();
+        return FirmwareText.IsMatch(t) ? t : string.Empty;
     }
 
     /// <summary>The longest lip-sync latency an EDID can give (HDMI: 251 means 500 ms).</summary>

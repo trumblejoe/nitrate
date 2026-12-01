@@ -167,11 +167,28 @@ fun AvSyncScreen(
         val corrections = AvSync.corrections(measured)
         saved = "Saving…"
         scope.launch {
+            // An iPhone takes its calibration off first (learned from a TV, else the built-in table for its model).
+            val own = dev.nitrate.core.playback.MeterCalibration.takeIf { it.isIphone(meter.identity) }?.let {
+                container.playbackSettings.current().ownMeterCorrection ?: it.KNOWN[meter.identity]
+            }
+            val sound = own?.let { dev.nitrate.core.playback.MeterCalibration.corrected(corrections.sound, it) } ?: corrections.sound
             val run = "save-" + dev.nitrate.android.nowMs()
             // Listening before asking, so the TV's answer isn't missed.
             val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
-            runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, delays = corrections.sound, pictures = corrections.picture, device = device?.first, deviceLabel = device?.second)) }
-            saved = if (answer.await() != null) "Saved on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
+            runCatching {
+                container.remote.sendSync(target.id, RemoteSync(
+                    RemoteSync.Kind.SAVE, run, delays = sound, pictures = corrections.picture, device = device?.first, deviceLabel = device?.second,
+                    meter = meter.identity.ifBlank { null }, corrected = own != null,
+                ))
+            }
+            val reply = answer.await()
+            // The TV worked out (or knew) this iPhone's offset against an Android phone: kept here for every TV.
+            reply?.calibration?.let { c -> container.playbackSettings.update { it.copy(ownMeterCorrection = c) } }
+            saved = when {
+                reply == null -> "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
+                reply.calibration != null && own == null -> "Calibrated against an Android phone's check · ${dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0)} off, corrected from now on"
+                else -> "Saved on ${RemoteDevices.name(target)}"
+            }
         }
     }
 
@@ -274,6 +291,14 @@ fun AvSyncScreen(
                         val note = saved
                         if (note == null) Button(onClick = { save(chosen, done) }) { Text("Save on ${RemoteDevices.name(chosen)}") }
                         else Text(note, style = MaterialTheme.typography.titleMedium)
+                    }
+                    // An iPhone not yet calibrated: the way to make its timing exact.
+                    val ownCorrection by produceState<Int?>(null) { value = container.playbackSettings.current().ownMeterCorrection }
+                    if (dev.nitrate.core.playback.MeterCalibration.isIphone(meter.identity) && ownCorrection == null && dev.nitrate.core.playback.MeterCalibration.KNOWN[meter.identity] == null) {
+                        Text(
+                            "Not calibrated · run the check with an Android phone on this TV, then with this iPhone within two hours",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

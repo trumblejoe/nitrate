@@ -86,6 +86,8 @@ data class CommunityDelays(
     val reportedRecords: Int = 0,
     val reportedVideoMs: Int? = null,
     val reportedAudioMs: Int? = null,
+    /** The receiver firmware these were measured on, when they were picked for matching ours. */
+    val firmware: String = "",
 )
 
 /**
@@ -172,7 +174,8 @@ object ReceiverFixes {
         val setup = listOfNotNull(c.model.ifBlank { c.receiver }.takeIf { it.isNotBlank() }, c.tv.takeIf { it.isNotBlank() }).joinToString(" + ")
         return ReceiverOffer(
             decode = null, devices = c.records,
-            headline = "Audio sync from ${c.records} ${if (c.records == 1) "setup" else "setups"} with $setup: ${AvSync.summary(c.sound, c.picture)}",
+            headline = "Audio sync from ${c.records} ${if (c.records == 1) "setup" else "setups"} with $setup" +
+                (if (c.firmware.isNotBlank()) " on firmware ${c.firmware}" else "") + ": ${AvSync.summary(c.sound, c.picture)}",
             change = SettingsChange.UseSharedDelays(device, label, c.sound, c.picture, c.records),
             action = "Use as a start",
         )

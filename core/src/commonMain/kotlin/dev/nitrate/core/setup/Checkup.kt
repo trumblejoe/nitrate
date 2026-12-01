@@ -186,6 +186,21 @@ object Checkup {
     /** Run what's due: the due checks that can run here, in the Checkup's order (speakers first, the phone's audio sync last). */
     fun runOrder(items: List<CheckupItem>): List<CheckupItem> = items.filter { it.due }.sortedBy { it.part.ordinal }
 
+    /**
+     * Roughly how long [items] take, in minutes, for "about 25 min": speakers a moment, the playback
+     * test 3, the TV check a half minute a clip (8 when its clips aren't known), sound timing 4 a
+     * format, the phone's audio sync about 10.
+     */
+    fun minutes(items: List<CheckupItem>, clips: Int? = null, formats: Int = 1): Int = items.sumOf { i ->
+        when (i.part) {
+            CheckupPart.SPEAKERS -> 1
+            CheckupPart.PLAYBACK_TEST -> if (i.state == CheckupState.NEW_PARTS) 1 else 3
+            CheckupPart.TV_CHECK -> if (i.state == CheckupState.NEW_PARTS) (i.newParts.size + 1) / 2 else clips?.let { (it + 1) / 2 } ?: 8
+            CheckupPart.SOUND_TIMING -> 4 * (if (i.state == CheckupState.NEW_PARTS) i.newParts.size else formats).coerceAtLeast(1)
+            CheckupPart.AUDIO_SYNC -> 10
+        }
+    }.coerceAtLeast(1)
+
     /** A snapshot's check in words ("run": Run what's due). */
     fun partTitle(id: String): String = if (id == "run") "Run what's due" else CheckupPart.entries.firstOrNull { it.id == id }?.title ?: "a check"
 
@@ -212,6 +227,9 @@ object Checkup {
         val dc = f.settings.deviceCheck
         if (dc == null || dc.clips.isEmpty()) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.TO_DO)
         if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Run on another model (${dc.model})"), dc.atMs)
+        f.settings.versions[VERSION_ASKED]?.takeIf { it.sinceMs > dc.atMs }?.let {
+            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Your server's admin asked for a checkup"), dc.atMs)
+        }
         if (dc.system.isNotBlank() && f.system != null && dc.system != f.system) {
             return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software updated"), dc.atMs)
         }
@@ -281,6 +299,7 @@ object Checkup {
         s.hdmi?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver changed: ${it.label}" }
         s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return "Receiver software updated: ${it.label} ${it.version}" }
         s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver updated" }
+        s.versions[VERSION_ASKED]?.takeIf { it.sinceMs > lastMs }?.let { return "Your server's admin asked for a checkup" }
         s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return "This device's software updated" }
         return null
     }
@@ -290,6 +309,14 @@ object Checkup {
     const val VERSION_SYSTEM = "system"
     const val VERSION_RECEIVER = "receiver"
     const val VERSION_SAID = "said"
+    const val VERSION_ASKED = "asked"
+
+    /** An admin asked this device to run its checks at [askedAtMs]: everything run before it comes due (once per ask). */
+    fun noteAsked(settings: PlaybackSettings, askedAtMs: Long?): PlaybackSettings {
+        val at = askedAtMs?.takeIf { it > 0 } ?: return settings
+        if ((settings.versions[VERSION_ASKED]?.sinceMs ?: 0) >= at) return settings
+        return settings.copy(versions = settings.versions + (VERSION_ASKED to VersionStamp(at.toString(), "Your server's admin asked", sinceMs = at)))
+    }
 
     /**
      * [settings] with [key]'s version noted: the first reading counts from 0, a different one from
@@ -395,6 +422,8 @@ object SettingsUndo {
         troubles = current.troubles,
         hdmi = current.hdmi,
         versions = current.versions,
+        meterCorrections = current.meterCorrections,
+        ownMeterCorrection = current.ownMeterCorrection,
         speakerAskLater = current.speakerAskLater,
         learnedFailures = current.learnedFailures,
         failedTitles = current.failedTitles,

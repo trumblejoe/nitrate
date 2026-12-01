@@ -16,6 +16,10 @@ namespace Nitrate.Companion.Api;
 /// <param name="Summary">The app's summary (its own JSON).</param>
 public record DeviceReportPost(string DeviceId, string DeviceName, JsonElement Summary);
 
+/// <summary>When an admin asked a device to run its checks.</summary>
+/// <param name="AskedAt">Milliseconds since 1970.</param>
+public record CheckupAsk(long AskedAt);
+
 /// <summary>
 /// Household devices: every signed-in device sends its own playback summary; only admins read them.
 /// </summary>
@@ -63,14 +67,14 @@ public class DevicesController : ControllerBase
     [HttpGet("Delays")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, CancellationToken cancel)
+    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, [FromQuery] string? firmware, CancellationToken cancel)
     {
         if (Caller() is null)
         {
             return Unauthorized();
         }
 
-        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, cancel).ConfigureAwait(false);
+        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, firmware ?? string.Empty, cancel).ConfigureAwait(false);
         return found is null ? NoContent() : Ok(found);
     }
 
@@ -177,6 +181,40 @@ public class DevicesController : ControllerBase
         }
 
         return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(ReceiverSharing.Shared(_devices.All())) : StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    /// <summary>Asks one device to run its checks (admins): its Checkup and Settings mark show it.</summary>
+    [HttpPost("{userId}/{deviceId}/Checkup")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult AskCheckup([FromRoute] Guid userId, [FromRoute] string deviceId)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        if (!user.HasPermission(PermissionKind.IsAdministrator))
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return _devices.AskCheckup(userId, deviceId) ? NoContent() : NotFound();
+    }
+
+    /// <summary>When an admin last asked the caller's own device to run its checks; 204 when never.</summary>
+    [HttpGet("Checkup")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult<CheckupAsk> CheckupAsked([FromQuery] string deviceId)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        return _devices.CheckupAsked(user.Id, deviceId ?? string.Empty) is { } at ? Ok(new CheckupAsk(at)) : NoContent();
     }
 
     /// <summary>Forgets one device's summary (admins, or the person it belongs to).</summary>

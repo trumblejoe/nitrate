@@ -80,6 +80,8 @@ fun FirstRunSetupHost(
     catalog: MenuCatalog?,
     /** "Check now" on the sound timing step: the setup closes and the check starts. */
     onSoundTiming: () -> Unit = {},
+    /** "Run the checks now" on the last page: the setup closes and the Checkup's Run what's due starts. */
+    onRunChecks: () -> Unit = {},
     onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit,
 ) {
     val active by container.setup.active.collectAsState()
@@ -96,7 +98,7 @@ fun FirstRunSetupHost(
             Text("Getting ready…", style = MaterialTheme.typography.headlineMedium)
             return@SetupFrame
         }
-        SetupSteps(container, d, catalog, onSignInAgain, onSoundTiming = onSoundTiming)
+        SetupSteps(container, d, catalog, onSignInAgain, onSoundTiming = onSoundTiming, onRunChecks = onRunChecks)
     }
 }
 
@@ -152,6 +154,7 @@ internal fun SetupSteps(
     onSignInAgain: (dev.nitrate.core.model.SavedAccount) -> Unit,
     startAt: SetupStep? = null,
     onSoundTiming: () -> Unit = {},
+    onRunChecks: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var index by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startAt?.let { data.steps.indexOf(it).coerceAtLeast(0) } ?: 0) }
@@ -169,7 +172,7 @@ internal fun SetupSteps(
         SetupStep.SOUND -> SoundStep(container, data.output, primary) { next() }
         SetupStep.SOUND_TIMING -> SoundTimingStep(data, primary, onCheck = { scope.launch { container.setup.finish(); onSoundTiming() } })
         SetupStep.MENU -> MenuStep(container, data, catalog, primary) { next() }
-        SetupStep.DONE -> DoneStep(primary) { finish() }
+        SetupStep.DONE -> DoneStep(container, primary, onRunChecks = { scope.launch { container.setup.finish(); onRunChecks() } }) { finish() }
     }
     // The way out of every step: on to the next (or, at the start, out of the setup altogether).
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 8.dp)) {
@@ -295,7 +298,11 @@ private fun tidied(prefs: DisplayPrefs, catalog: MenuCatalog, chosen: List<Group
 }
 
 @Composable
-private fun DoneStep(primary: FocusRequester, onFinish: () -> Unit) {
+private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChecks: () -> Unit, onFinish: () -> Unit) {
+    // The checks this TV would run now (from what's kept here, no server question), and roughly how long.
+    val due by produceState<List<dev.nitrate.core.setup.CheckupItem>?>(null) {
+        value = runCatching { dev.nitrate.core.setup.Checkup.runOrder(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrDefault(emptyList())
+    }
     Intro("Change it later")
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
@@ -309,5 +316,17 @@ private fun DoneStep(primary: FocusRequester, onFinish: () -> Unit) {
             Text(where, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
-    Button(onClick = onFinish, modifier = Modifier.padding(top = 12.dp).focusRequester(primary)) { Text("Start watching") }
+    val checks = due.orEmpty()
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
+        if (checks.isNotEmpty()) {
+            Button(onClick = onRunChecks, modifier = Modifier.focusRequester(primary)) {
+                Text("Run the checks now (${checks.size}, about ${dev.nitrate.core.setup.Checkup.minutes(checks)} min)")
+            }
+            OutlinedButton(onClick = onFinish) { Text("Later") }
+        } else {
+            Button(onClick = onFinish, modifier = Modifier.focusRequester(primary)) { Text("Start watching") }
+        }
+    }
+    // Focus once the button it lands on is known.
+    LaunchedEffect(due != null) { if (due != null) { kotlinx.coroutines.delay(60); runCatching { primary.requestFocus() } } }
 }

@@ -236,4 +236,22 @@ class CheckupTest {
         // Undo keeps what was noted.
         assertEquals(updated.versions, SettingsUndo.restore(updated, SettingsSnapshot("run", 0, timed)).versions)
     }
+
+    @Test fun `an admin's ask brings every check round once`() {
+        val key = AvSync.deviceKey(denon.key, tunneled = false)
+        val done = PlaybackSettings(
+            deviceCheck = DeviceCheck(100, "Box", clips = allPlayed),
+            measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)),
+        )
+        assertEquals(CheckupState.UP_TO_DATE, item(done, CheckupPart.PLAYBACK_TEST).state)
+        val asked = Checkup.noteAsked(done, 500)
+        assertEquals(listOf("Your server's admin asked for a checkup"), item(asked, CheckupPart.PLAYBACK_TEST).reasons)
+        assertEquals(listOf("Your server's admin asked for a checkup"), item(asked, CheckupPart.AUDIO_SYNC).reasons)
+        // The same ask again changes nothing; none, nothing.
+        assertEquals(asked, Checkup.noteAsked(asked, 500))
+        assertEquals(done, Checkup.noteAsked(done, null))
+        // Run afterwards: up to date.
+        val rerun = asked.copy(deviceCheck = DeviceCheck(600, "Box", clips = allPlayed))
+        assertEquals(CheckupState.UP_TO_DATE, item(rerun, CheckupPart.PLAYBACK_TEST).state)
+    }
 }

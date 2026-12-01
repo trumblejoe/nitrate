@@ -12,6 +12,9 @@ import dev.nitrate.core.playback.LightSample
 import dev.nitrate.core.playback.ToneSample
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.get
+import kotlinx.cinterop.toKString
+import kotlinx.cinterop.ptr
+import kotlinx.cinterop.alloc
 import kotlinx.cinterop.reinterpret
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -164,6 +167,15 @@ private class FrameReader(private val shared: Shared) : NSObject(), AVCaptureVid
  * measured (Goertzel) every 2.5 ms, each block placed by the input's host time less the input latency.
  */
 private class IosSyncMeter : SyncMeter {
+    /** "ios:" and the hardware model ("iPhone15,2"), which says which microphone and latency it has. */
+    override val identity: String = "ios:" + (runCatching<String> {
+        kotlinx.cinterop.memScoped {
+            val info = alloc<platform.posix.utsname>()
+            platform.posix.uname(info.ptr)
+            info.machine.toKString()
+        }
+    }.getOrNull() ?: "iPhone")
+
     override suspend fun record(durationMs: Long, live: (light: Float, sound: Float) -> Unit): SyncRecording {
         val shared = Shared()
         val device = backCamera() ?: return SyncRecording(emptyList(), emptyList(), "No camera")

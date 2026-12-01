@@ -9,6 +9,9 @@ import dev.nitrate.core.playback.ToneSample
  * (core `AvSync`): each camera frame's brightness and the microphone's level at the beep's pitch.
  */
 interface SyncMeter {
+    /** Which phone this is, for calibration ([dev.nitrate.core.playback.MeterCalibration]): "ios:iPhone15,2", "android:Google Pixel 8". */
+    val identity: String get() = ""
+
     /**
      * Records for [durationMs]. [live] hears the latest brightness (0–255) and beep level (0–1) a
      * few times a second, so the screen can show the flashes and beeps arriving.

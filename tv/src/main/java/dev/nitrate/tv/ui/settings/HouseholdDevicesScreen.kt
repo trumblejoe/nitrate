@@ -130,7 +130,8 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 440, takeFocus = true) {
             if (s == null) Text("This device's app sent a summary this one can't read: update Nitrate on it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             s?.let {
-                Rows("Device", listOf("Model" to it.model, "App" to it.app, "Sent" to agoLabel(d.atMs, now), "HDR Android reports" to it.displayHdr.joinToString().ifEmpty { "none" }))
+                Rows("Device", listOfNotNull("Model" to it.model, "App" to it.app, "Sent" to agoLabel(d.atMs, now), "HDR Android reports" to it.displayHdr.joinToString().ifEmpty { "none" },
+                    d.checkupAskedMs?.let { at -> "Checkup asked" to agoLabel(at, now) }))
                 Rows("Settings that decide it", it.settings.map { l -> l.label to l.value })
                 if (it.counts.isNotEmpty()) Rows("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> l.label to l.value })
                 if (it.seen.isNotEmpty()) Rows("TV & receiver check", it.seen.map { l -> l.label to l.value })
@@ -153,6 +154,12 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
                 OutlinedButton(onClick = { open = null }) { Text("Close") }
+                // Its Checkup comes due and its Settings stop is marked; the device sees it at its next start.
+                var asked by remember(d.deviceId) { mutableStateOf(false) }
+                OutlinedButton(onClick = {
+                    asked = true
+                    scope.launch { runCatching { container.server.askCheckup(d.userId, d.deviceId) }; load() }
+                }, enabled = !asked) { Text(if (asked) "Asked for a checkup" else "Ask for a checkup") }
                 OutlinedButton(onClick = {
                     open = null
                     scope.launch { runCatching { container.server.forgetHouseholdDevice(d.userId, d.deviceId) }; load() }

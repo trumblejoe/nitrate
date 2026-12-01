@@ -128,12 +128,28 @@ data class MpvDecoding(
     val videoCodec: String? = null,
     val audioCodec: String? = null,
     val audioOut: String? = null,
+    /** How many channels the sound goes out with (mpv's audio-out-params/channel-count). */
+    val audioChannels: Int? = null,
 ) {
+    /**
+     * How the sound goes out, as the audio sync check names it ([AvSync.outputLabel] keys): a format
+     * sent untouched (mpv's "spdif-…" output) or decoded here by channels.
+     */
+    val syncOutput: String
+        get() = when (audioOut?.lowercase()) {
+            "spdif-ac3" -> "ac3"
+            "spdif-eac3" -> "eac3"
+            "spdif-dts" -> "dts"
+            "spdif-dtshd" -> "dtshd"
+            "spdif-truehd" -> "truehd"
+            else -> AvSync.pcm(audioChannels ?: 2)
+        }
+
     companion object {
         /** Read through [property] (mpv's property as a string, or null). */
         fun read(property: (String) -> String?): MpvDecoding {
             fun p(name: String) = property(name)?.takeIf { it.isNotBlank() }
-            return MpvDecoding(p("hwdec-current"), p("video-format"), p("audio-codec-name"), p("audio-out-params/format"))
+            return MpvDecoding(p("hwdec-current"), p("video-format"), p("audio-codec-name"), p("audio-out-params/format"), p("audio-out-params/channel-count")?.toIntOrNull())
         }
     }
 }
