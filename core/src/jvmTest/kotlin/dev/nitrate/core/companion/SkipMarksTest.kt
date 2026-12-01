@@ -14,7 +14,7 @@ class SkipMarksTest {
                "Credits":{"Found":0,"NotYet":2},
                "Episodes":[{"Id":"e1","Season":1,"Number":2,"Name":"Chestnut","RuntimeMs":3600000,
                  "Intro":{"State":"none","StartMs":null,"EndMs":null,"Why":"no sound shared"},"Recap":{"State":"none"},
-                 "Credits":{"State":"notYet","Why":"waiting"},"CreditScenes":0,"Held":[{"Kind":"Intro","StartMs":612000,"EndMs":722000}],"Path":"/tv/F/x.mkv"}]}],
+                 "Credits":{"State":"notYet","Why":"waiting"},"Scenes":[{"CreditsStartMs":3500000,"SceneStartMs":3535000,"AfterCredits":false,"Spoken":true},{"CreditsStartMs":3560000,"SceneStartMs":3590000,"AfterCredits":true,"Spoken":false}],"Held":[{"Kind":"Intro","StartMs":612000,"EndMs":722000}],"Path":"/tv/F/x.mkv"}]}],
              "Film":null}
         """.trimIndent()
         val d = JellyfinJson.decodeFromString<SkipDetail>(json)
@@ -23,6 +23,7 @@ class SkipMarksTest {
         assertEquals("None", e.intro!!.words)
         assertEquals("Intro 10:12–12:02", e.held.single().words)
         assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary())
+        assertEquals(listOf("Scene during the credits at 58:55 · spoken", "Scene after the credits at 59:50"), e.scenes.map { it.words })
         assertNull(d.film)
     }
 

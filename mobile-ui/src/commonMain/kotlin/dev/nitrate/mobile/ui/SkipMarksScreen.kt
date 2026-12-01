@@ -90,6 +90,7 @@ fun SkipMarksScreen(actions: AppActions) {
                             l.intros?.let { Text("Intros: " + it.summary()) }
                             if (l.episodes > 0) Text("Recaps: ${l.recaps}")
                             Text("Credits: " + l.credits.summary())
+                            if (l.withScenes > 0) Text("Scenes in the credits: " + count(l.withScenes, if (l.episodes > 0) "title" else "film"))
                             if (l.off) Text("⚠ Switched off in this library's media segment providers: no app gets these", color = MaterialTheme.colorScheme.error)
                         }
                     },
@@ -120,12 +121,16 @@ fun SkipMarksScreen(actions: AppActions) {
     }
 }
 
-/** "Intros 4 of 34 · Recaps 0 · Credits 0 of 36" for a show; "Credits ✓" for a film. */
+/** "Intros 4 of 34 · Recaps 0 · Credits 30 of 36 · 2 with scenes in the credits" for a show; "Credits ✓ · Scene in the credits" for a film. */
 internal fun titleLine(t: SkipTitle): String = listOfNotNull(
     t.intros?.let { "Intros ${it.found} of ${it.possible}" },
     t.intros?.let { "Recaps ${t.recaps}" },
     if (t.show) "Credits ${t.credits.found} of ${t.credits.possible}" else "Credits " + creditsWord(t.credits),
+    t.withScenes.takeIf { it > 0 }?.let { if (t.show) "$it with scenes in the credits" else "Scene in the credits" },
 ).joinToString(" · ")
+
+/** "1 episode", "3 episodes". */
+private fun count(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 
 private fun creditsWord(c: SkipCounts) = when {
     c.found > 0 -> "✓"
@@ -187,6 +192,7 @@ fun SkipDetailScreen(actions: AppActions, itemId: String) {
                     Text(season.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     Text("Intros: " + season.intros.summary(), style = MaterialTheme.typography.bodySmall)
                     Text("Recaps: ${season.recaps} · Credits: " + season.credits.summary(), style = MaterialTheme.typography.bodySmall)
+                    if (season.withScenes > 0) Text("Scenes in the credits: " + count(season.withScenes, "episode"), style = MaterialTheme.typography.bodySmall)
                     if (season.intros.found < season.intros.possible) {
                         TextButton(enabled = hinting == null, onClick = {
                             hinting = season.number ?: -1
@@ -216,7 +222,8 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
                 e.intro?.let { Text("Intro: ${it.mark}${it.words}" + (it.why?.takeIf { _ -> !it.found }?.let { w -> " · $w" } ?: "")) }
                 hint?.let { Text("  " + it.why, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
                 e.recap?.let { if (it.state != dev.nitrate.core.companion.SkipMark.NONE) Text("Recap: ${it.mark}${it.words}") }
-                Text("Credits: ${e.credits.mark}${e.credits.words}" + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: "") + (if (e.creditScenes > 0) " · ${e.creditScenes} scene(s) in them" else ""))
+                Text("Credits: ${e.credits.mark}${e.credits.words}" + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: ""))
+                e.scenes.forEach { Text(it.words) }
                 if (open) {
                     Text("Jellyfin holds: " + (e.held.joinToString(" · ") { it.words }.ifEmpty { "nothing" }), style = MaterialTheme.typography.bodySmall)
                     e.path?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

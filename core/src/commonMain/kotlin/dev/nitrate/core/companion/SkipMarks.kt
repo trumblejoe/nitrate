@@ -108,6 +108,8 @@ data class SkipLibrary(
     val credits: SkipCounts = SkipCounts(),
     /** The Companion is switched off among the library's media segment providers: nothing it finds reaches the apps. */
     val off: Boolean = false,
+    /** Films and episodes with a scene during or after their credits. */
+    val withScenes: Int = 0,
 )
 
 /** Every library's marks. */
@@ -130,6 +132,8 @@ data class SkipTitle(
     val intros: SkipCounts? = null,
     val recaps: Int = 0,
     val credits: SkipCounts = SkipCounts(),
+    /** Its episodes (or the film) with a scene during or after the credits. */
+    val withScenes: Int = 0,
 )
 
 /** A segment Jellyfin holds now (any provider): what the apps are given. */
@@ -149,7 +153,8 @@ data class SkipEpisode(
     val intro: SkipMark? = null,
     val recap: SkipMark? = null,
     val credits: SkipMark = SkipMark(SkipMark.NOT_YET),
-    val creditScenes: Int = 0,
+    /** Scenes during or after the credits, in order. */
+    val scenes: List<SkipScene> = emptyList(),
     /** What Jellyfin holds for it now. */
     val held: List<SkipSegment> = emptyList(),
     val path: String? = null,
@@ -164,6 +169,8 @@ data class SkipSeason(
     val recaps: Int = 0,
     val credits: SkipCounts = SkipCounts(),
     val episodes: List<SkipEpisode> = emptyList(),
+    /** Its episodes with a scene during or after the credits. */
+    val withScenes: Int = 0,
 )
 
 /** A show's or film's marks, episode by episode. */
@@ -183,3 +190,20 @@ data class SkipDetail(
 /** Why an episode has no intro: the closest its opening came to an episode beside it. */
 @Serializable
 data class SkipHint(val episodeId: String, val atMs: Long? = null, val sharedMs: Long? = null, val why: String = "")
+
+/** A scene during or after a title's credits. */
+@Serializable
+data class SkipScene(
+    /** Where the stretch of credits before it starts. */
+    val creditsStartMs: Long,
+    val sceneStartMs: Long,
+    /** After the credits (the last one), rather than during them. */
+    val afterCredits: Boolean = false,
+    /** The subtitles have someone speaking in it. */
+    val spoken: Boolean = false,
+) {
+    /** "Scene during the credits at 42:15 · spoken", "Scene after the credits at 44:02". */
+    val words: String
+        get() = (if (afterCredits) "Scene after the credits at " else "Scene during the credits at ") + formatClock(sceneStartMs) +
+            (if (spoken) " · spoken" else "")
+}

@@ -710,6 +710,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.companion.SkipLibrary(
                 "lib-films", "Films", films = 380,
                 credits = dev.nitrate.core.companion.SkipCounts(found = 341, none = 36, unreadable = 1, short = 2),
+                withScenes = 27,
             ),
         ),
         creditEpisodesWaiting = 780,
@@ -727,9 +728,10 @@ class FakeServer : MediaServer {
             "show-bright", "Bright Harbour", 2019, show = true, episodes = 20,
             intros = dev.nitrate.core.companion.SkipCounts(found = 20), recaps = 12,
             credits = dev.nitrate.core.companion.SkipCounts(found = 18, none = 2),
+            withScenes = 2,
         ),
         dev.nitrate.core.companion.SkipTitle(
-            "film-night", "The Night Reel", 2021, credits = dev.nitrate.core.companion.SkipCounts(found = 1),
+            "film-night", "The Night Reel", 2021, credits = dev.nitrate.core.companion.SkipCounts(found = 1), withScenes = 1,
         ),
     )
     var skipTitlesAsked = mutableListOf<Triple<String?, String?, Boolean>>()
@@ -745,12 +747,14 @@ class FakeServer : MediaServer {
                 1, "Season 1",
                 intros = dev.nitrate.core.companion.SkipCounts(found = 1, none = 1),
                 credits = dev.nitrate.core.companion.SkipCounts(found = 1, notYet = 1),
+                withScenes = 1,
                 episodes = listOf(
                     dev.nitrate.core.companion.SkipEpisode(
                         "ep-1", 1, 1, "The Original", 4_080_000,
                         intro = dev.nitrate.core.companion.SkipMark("found", 612_000, 722_000),
                         recap = dev.nitrate.core.companion.SkipMark("none"),
                         credits = dev.nitrate.core.companion.SkipMark("found", 3_960_000, 4_080_000),
+                        scenes = listOf(dev.nitrate.core.companion.SkipScene(3_890_000, 3_935_000, afterCredits = false, spoken = true)),
                         held = listOf(dev.nitrate.core.companion.SkipSegment("Intro", 612_000, 722_000), dev.nitrate.core.companion.SkipSegment("Outro", 3_960_000, 4_080_000)),
                     ),
                     dev.nitrate.core.companion.SkipEpisode(

@@ -27,7 +27,8 @@ namespace Nitrate.Companion.Api;
 /// <param name="Recaps">Recaps found.</param>
 /// <param name="Credits">Its films' and episodes' final credits.</param>
 /// <param name="Off">The Companion is switched off among the library's media segment providers: what it finds is never handed to the apps.</param>
-public record SkipLibrary(Guid Id, string Name, int Films, int Shows, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits, bool Off);
+/// <param name="WithScenes">Films and episodes with a scene during or after their credits.</param>
+public record SkipLibrary(Guid Id, string Name, int Films, int Shows, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits, bool Off, int WithScenes = 0);
 
 /// <summary>Every library's skip marks.</summary>
 /// <param name="Libraries">Each library with films or episodes.</param>
@@ -44,7 +45,8 @@ public record SkipOverview(IReadOnlyList<SkipLibrary> Libraries, int CreditEpiso
 /// <param name="Intros">Its episodes' intros (null for a film).</param>
 /// <param name="Recaps">Recaps found.</param>
 /// <param name="Credits">Final credits.</param>
-public record SkipTitle(Guid Id, string Name, int? Year, bool Show, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits);
+/// <param name="WithScenes">Its episodes (or the film) with a scene during or after the credits.</param>
+public record SkipTitle(Guid Id, string Name, int? Year, bool Show, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits, int WithScenes = 0);
 
 /// <summary>A segment Jellyfin holds for a title now, from any provider (what the apps are given).</summary>
 /// <param name="Kind">Intro, Outro, Recap, Preview or Commercial.</param>
@@ -61,10 +63,17 @@ public record SkipSegment(string Kind, long StartMs, long EndMs);
 /// <param name="Intro">Its intro (null for a film).</param>
 /// <param name="Recap">Its recap (null for a film).</param>
 /// <param name="Credits">Its final credits.</param>
-/// <param name="CreditScenes">Scenes found during or after the credits.</param>
+/// <param name="Scenes">Scenes found during or after the credits, in order.</param>
 /// <param name="Held">The segments Jellyfin holds for it now (any provider), as the apps get them.</param>
 /// <param name="Path">Its file.</param>
-public record SkipEpisode(Guid Id, int? Season, int? Number, string Name, long RuntimeMs, SkipMark? Intro, SkipMark? Recap, SkipMark Credits, int CreditScenes, IReadOnlyList<SkipSegment> Held, string? Path);
+public record SkipEpisode(Guid Id, int? Season, int? Number, string Name, long RuntimeMs, SkipMark? Intro, SkipMark? Recap, SkipMark Credits, IReadOnlyList<SkipScene> Scenes, IReadOnlyList<SkipSegment> Held, string? Path);
+
+/// <summary>A scene during or after a title's credits.</summary>
+/// <param name="CreditsStartMs">Where the stretch of credits before it starts.</param>
+/// <param name="SceneStartMs">Where the scene starts.</param>
+/// <param name="AfterCredits">After the credits (the last one), rather than during them.</param>
+/// <param name="Spoken">The subtitles have someone speaking in it.</param>
+public record SkipScene(long CreditsStartMs, long SceneStartMs, bool AfterCredits, bool Spoken);
 
 /// <summary>One season of a show (as compared: with the specials that aired in it).</summary>
 /// <param name="Number">Its number (null: specials not placed in a season).</param>
@@ -73,7 +82,8 @@ public record SkipEpisode(Guid Id, int? Season, int? Number, string Name, long R
 /// <param name="Recaps">Recaps found.</param>
 /// <param name="Credits">Its final credits.</param>
 /// <param name="Episodes">Its episodes.</param>
-public record SkipSeason(int? Number, string Name, SkipCounts Intros, int Recaps, SkipCounts Credits, IReadOnlyList<SkipEpisode> Episodes);
+/// <param name="WithScenes">Its episodes with a scene during or after the credits.</param>
+public record SkipSeason(int? Number, string Name, SkipCounts Intros, int Recaps, SkipCounts Credits, IReadOnlyList<SkipEpisode> Episodes, int WithScenes = 0);
 
 /// <summary>A show's or film's skip marks, episode by episode.</summary>
 /// <param name="Id">The show or film.</param>
@@ -165,7 +175,8 @@ public class SkipsController : ControllerBase
                 rows.Count > 0 ? SkipCounts.Of(rows.Select(r => r.Intro!)) : null,
                 rows.Count(r => r.Recap?.State == SkipMark.Found),
                 SkipCounts.Of(rows.Concat(filmRows).Select(r => r.Credits)),
-                Off(library)));
+                Off(library),
+                rows.Concat(filmRows).Count(r => r.Scenes.Count > 0)));
         }
 
         return Ok(new SkipOverview(libraries, waiting, CreditScanJob.EpisodeBudget.TotalHours));
@@ -205,12 +216,14 @@ public class SkipsController : ControllerBase
                 rows.Count,
                 SkipCounts.Of(rows.Select(r => r.Intro!)),
                 rows.Count(r => r.Recap?.State == SkipMark.Found),
-                SkipCounts.Of(rows.Select(r => r.Credits))));
+                SkipCounts.Of(rows.Select(r => r.Credits)),
+                rows.Count(r => r.Scenes.Count > 0)));
         }
 
         foreach (var film in Titles(ancestor, BaseItemKind.Movie).Where(f => Matches(f.Name, q)))
         {
-            titles.Add(new SkipTitle(film.Id, film.Name, film.ProductionYear, false, 1, null, 0, SkipCounts.Of(new[] { FilmRow(film).Credits })));
+            var row = FilmRow(film);
+            titles.Add(new SkipTitle(film.Id, film.Name, film.ProductionYear, false, 1, null, 0, SkipCounts.Of(new[] { row.Credits }), row.Scenes.Count > 0 ? 1 : 0));
         }
 
         IEnumerable<SkipTitle> ordered = gaps
@@ -261,7 +274,8 @@ public class SkipsController : ControllerBase
                 SkipCounts.Of(rows.Select(r => r.Intro!)),
                 rows.Count(r => r.Recap?.State == SkipMark.Found),
                 SkipCounts.Of(rows.Select(r => r.Credits)),
-                rows));
+                rows,
+                rows.Count(r => r.Scenes.Count > 0)));
         }
 
         var checking = IntroScanJob.IsChecking(series.Id) || CreditScanJob.IsCheckingShow(series.Id);
@@ -428,7 +442,7 @@ public class SkipsController : ControllerBase
             SkipMarks.Intro(intro, introVersion, introFailure, compared, runtimeMs),
             SkipMarks.Recap(intro, introVersion, introFailure),
             SkipMarks.Credits(credits, creditVersion, _creditJob.FailureOf(e.Id), runtimeMs, episode: true),
-            credits?.Version == creditVersion ? credits.Skips.Count : 0,
+            Scenes(credits, creditVersion),
             Array.Empty<SkipSegment>(),
             e.Path);
     }
@@ -447,10 +461,16 @@ public class SkipsController : ControllerBase
             null,
             null,
             SkipMarks.Credits(credits, version, _creditJob.FailureOf(film.Id), runtimeMs, episode: false),
-            credits?.Version == version ? credits.Skips.Count : 0,
+            Scenes(credits, version),
             Array.Empty<SkipSegment>(),
             film.Path);
     }
+
+    /// <summary>The scenes in [credits] found for this [version] of the file, in order.</summary>
+    private static IReadOnlyList<SkipScene> Scenes(CreditResult? credits, string version) =>
+        credits?.Version == version
+            ? credits.Skips.OrderBy(k => k.SceneStartMs).Select(k => new SkipScene(k.CreditsStartMs, k.SceneStartMs, k.AfterCredits, k.Spoken)).ToList()
+            : Array.Empty<SkipScene>();
 
     private async Task<IReadOnlyList<SkipSegment>> HeldAsync(BaseItem item)
     {
