@@ -399,6 +399,10 @@ class PlaybackSession(
             convertingTo = p?.takeIf { it.method == PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) },
             serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
             toneMapped = toneMappedHere,
+            // HDR on a screen Android says can't show it, left as HDR on purpose: why (ToneMapping).
+            sentAsHdr = ToneMappingVideoRenderer.transferOf(f?.colorInfo)?.takeIf { toneMappedHere == null }?.let { t ->
+                dev.nitrate.core.playback.ToneMapping.notAskedBecause(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t)
+            },
         )
     }
 
@@ -565,7 +569,7 @@ class PlaybackSession(
                 // HDR on a screen without it: the decoder is asked for SDR (ToneMapping).
                 ToneMappingVideoRenderer.replaceIn(
                     out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs,
-                    wantSdr = { t -> !dev.nitrate.core.playback.ToneMapping.screenShows(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t) },
+                    wantSdr = { t -> dev.nitrate.core.playback.ToneMapping.wantSdr(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t) },
                     onToneMapped = { done ->
                         toneMappedHere = done
                         log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")

@@ -383,7 +383,10 @@ private fun LazyListScope.advancedPage(
         // HDR on this screen without HDR: tone-mapped by the decoder here rather than the server, once proven.
         dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.let { cap ->
             item(key = cap.id) {
-                CapabilityRow(cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: "not run yet", emptyList(), settings, update, prefix = "Playback test: ")
+                CapabilityRow(
+                    cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: "not run yet",
+                    listOfNotNull(dev.nitrate.core.playback.ToneMapping.leftAsHdr(capabilities, settings)), settings, update, prefix = "Playback test: ",
+                )
             }
         }
 

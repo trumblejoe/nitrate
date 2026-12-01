@@ -2820,18 +2820,22 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
     }
 
-    /** A screen without HDR on Android 12+: Formats has HDR to SDR, from what the playback test found (HDR10 tone-mapped here, HLG not). */
+    /** A screen without HDR on Android 12+: Formats has HDR to SDR, from what the playback test found (HDR10 tone-mapped here), and why HLG is left as HDR (the TV showed it). */
     @Test fun formatsToneMapping() = shoot("tv-formats-tone-mapping", setup = { c ->
         val clip = { label: String -> dev.nitrate.core.playback.PlaybackTest.CLIPS.first { it.label == label }.key }
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
             clip("HEVC 4K HDR10") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = true),
             clip("HEVC 1080p HLG") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = false),
+        ), seen = mapOf(
+            // The TV showed HLG in the TV check, though Android doesn't report it: HLG is left as HDR.
+            "hlg" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HLG", "HLG · 4K", 1_700_000_000_000),
         ))) }
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("HDR to SDR"))
         settle(300)
         check(shows("Playback test: HDR10: done here · HLG: not done here")) { "what the playback test found" }
         check(shows("tone-mapped here")) { "HDR10 plays as it is and is tone-mapped here" }
+        check(shows("Off for HLG: your TV showed it in the TV check")) { "why HLG is left as HDR" }
     }) { c ->
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities.copy(hdr = emptySet(), sdrRequest = true), dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
     }

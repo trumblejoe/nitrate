@@ -1234,9 +1234,13 @@ class AppContainer(
         val id = report?.let(dev.nitrate.core.setup.Checkup::identity)
             ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiStandIn() }.getOrNull() }
             ?: return
+        // With the report, what it lists for HDR is kept too (ToneMapping goes by it).
+        val note = { s: dev.nitrate.core.playback.PlaybackSettings ->
+            if (report != null) dev.nitrate.core.setup.Checkup.noteHdmi(s, report, nowMs()) else dev.nitrate.core.setup.Checkup.noteHdmi(s, id, nowMs())
+        }
         val before = playbackSettings.current()
-        if (dev.nitrate.core.setup.Checkup.noteHdmi(before, id, nowMs()) == before) return
-        playbackSettings.update { dev.nitrate.core.setup.Checkup.noteHdmi(it, id, nowMs()) }
+        if (note(before) == before) return
+        playbackSettings.update(note)
         // A new TV or receiver: the admin's Household devices page hears which checks it makes due.
         if (playbackSettings.current().hdmi?.sinceMs != before.hdmi?.sinceMs) shareWithAdmin()
     }

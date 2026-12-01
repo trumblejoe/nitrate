@@ -62,6 +62,8 @@ data class HdmiStamp(
     /** A different reading not yet confirmed ([HdmiIdentity.confirmed] false), and when it was first seen. */
     val pending: String? = null,
     val pendingSinceMs: Long = 0,
+    /** The HDR formats the HDMI report lists ("HDR10", "HLG"…), when it could be read; null with only Android's stand-in ([dev.nitrate.core.playback.ToneMapping]). */
+    val hdr: Set<String>? = null,
 )
 
 /**
@@ -383,8 +385,15 @@ object Checkup {
      * [settings] with the HDMI device just read ([report]) noted: unchanged when it's the same one (or
      * nothing could be read: that says nothing about a change); the first reading counts from 0.
      */
-    fun noteHdmi(settings: PlaybackSettings, report: EdidFacts?, nowMs: Long): PlaybackSettings =
-        noteHdmi(settings, report?.let(::identity), nowMs)
+    fun noteHdmi(settings: PlaybackSettings, report: EdidFacts?, nowMs: Long): PlaybackSettings {
+        report ?: return settings
+        val id = identity(report)
+        val noted = noteHdmi(settings, id, nowMs)
+        // What the report lists for HDR, kept with the device it's from (not with one still unconfirmed).
+        val h = noted.hdmi ?: return noted
+        val hdr = report.hdr.toSet()
+        return if (h.signature == id.signature && h.hdr != hdr) noted.copy(hdmi = h.copy(hdr = hdr)) else noted
+    }
 
     /**
      * [settings] with [id] noted: the first reading counts from 0; a confirmed change counts at once;

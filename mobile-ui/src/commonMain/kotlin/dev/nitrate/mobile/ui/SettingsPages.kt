@@ -282,7 +282,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { Toggle("Allow direct stream", null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
                 heading("Formats")
                 items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
-                    Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id))
+                    Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id), caps)
                 }
             }
             SettingsPage.SUBTITLES -> {
@@ -552,7 +552,10 @@ internal fun Toggle(label: String, detail: String?, checked: Boolean, onToggle: 
 }
 
 @Composable
-internal fun Capability(cap: EffectiveCapability, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit, decodedBy: String? = null) {
+internal fun Capability(
+    cap: EffectiveCapability, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit, decodedBy: String? = null,
+    caps: dev.nitrate.core.playback.DeviceCapabilities? = null,
+) {
     val override = settings.overrides[cap.id]
     ListItem(
         modifier = Modifier.clickable {
@@ -566,7 +569,7 @@ internal fun Capability(cap: EffectiveCapability, settings: PlaybackSettings, up
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" else if (cap.claimed) "Device supports it" else "Device doesn't report it") +
+                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) "Device supports it" else "Device doesn't report it") +
                     (decodedBy?.let { " · decoded by $it" } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · $it" } ?: ""),
             )

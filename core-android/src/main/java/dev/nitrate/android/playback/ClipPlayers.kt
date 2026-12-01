@@ -44,7 +44,7 @@ object ClipPlayers {
                 // HDR on a screen without it is asked for as SDR, as playback asks.
                 ToneMappingVideoRenderer.replaceIn(
                     out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs,
-                    wantSdr = { t -> caps != null && !dev.nitrate.core.playback.ToneMapping.screenShows(caps, settings, t) },
+                    wantSdr = { t -> caps != null && dev.nitrate.core.playback.ToneMapping.wantSdr(caps, settings, t) },
                     onToneMapped = onToneMapped,
                 )
                 out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)

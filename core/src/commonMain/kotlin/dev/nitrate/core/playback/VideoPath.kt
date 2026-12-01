@@ -49,6 +49,8 @@ data class VideoPath(
     val syncTrouble: String? = null,
     /** HDR on a screen without it: true when this device's decoder turned it into SDR, false when it was asked and didn't ([ToneMapping]); null when not asked. */
     val toneMapped: Boolean? = null,
+    /** HDR on a screen Android says can't show it, not asked for as SDR on purpose: why ("your TV showed it in the TV check"; [ToneMapping.notAskedBecause]). */
+    val sentAsHdr: String? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
@@ -96,6 +98,7 @@ data class VideoPath(
             range == "SDR" -> ""
             toneMapped == true -> ", tone-mapped to SDR here"
             toneMapped == false -> ", sent as HDR (this device's decoder doesn't tone-map; Server converts in Formats has the server do it)"
+            sentAsHdr != null -> ", sent as HDR ($sentAsHdr)"
             displayHdr == null -> ""
             range in displayHdr -> ", shown as $range"
             range == "Dolby Vision" && "HDR10" in displayHdr -> ", shown as HDR10 (the display doesn't take Dolby Vision)"

@@ -7,9 +7,14 @@ package dev.nitrate.core.playback
  * cost), others ignore the request and the picture comes out washed out. So it's never assumed:
  * the playback test plays its HDR10 and HLG clips with the request and keeps whether SDR came out
  * ([CheckedClip.toneMapped]). Proven (Automatic), or chosen (This device), the server is told this
- * device takes those HDR files as they are, so it no longer converts the whole film to tone-map it;
- * Server converts keeps the server's tone-mapping. The player always asks for SDR when the screen
- * can't show the HDR it's given: a picture the decoder can't fix is no worse for asking.
+ * device takes those HDR files as they are, so it no longer converts the whole film to tone-map it.
+ * Server converts turns it off: the server tone-maps, and the player never asks for SDR (HDR that
+ * arrives anyway, a download, goes on to the TV as it is).
+ *
+ * Android can misreport the screen. Automatic doesn't tone-map where there's [evidence] that the
+ * TV takes that HDR: the TV check's answer, else the TV's own HDMI report ([dev.nitrate.core.setup.HdmiStamp.hdr]);
+ * the TV check wins when they disagree. The HDR is then sent on as HDR, and the checks offer the
+ * format on This device so the server sends it too (they never change a setting themselves).
  *
  * Its choice sits with the formats' ([PlaybackSettings.overrides] under [ID]).
  */
@@ -36,6 +41,50 @@ object ToneMapping {
         }
     }
 
+    /** Why Automatic leaves HDR as it is: what says the TV takes it. */
+    enum class Evidence(val words: String) {
+        TV_CHECK("your TV showed it in the TV check"),
+        HDMI_REPORT("the TV's HDMI report lists it"),
+    }
+
+    /**
+     * What says the TV takes [t] though Android doesn't report it: the TV check's latest answer for
+     * that picture (Yes, or No, which outweighs the HDMI report), else the HDMI report's list; null:
+     * nothing does (or the TV check said No).
+     */
+    fun evidence(settings: PlaybackSettings, t: Transfer): Evidence? {
+        val formats = when (t) {
+            Transfer.PQ -> setOf("HDR10", "HDR10Plus")
+            Transfer.HLG -> setOf("HLG")
+        }
+        val answers = settings.deviceCheck?.seen.orEmpty().values.filter { it.format in formats && it.answer != Answer.UNSURE }
+        if (answers.isNotEmpty()) {
+            // Any picture of that kind shown counts (HDR10+ shown is HDR10 shown); else the TV check said No.
+            return if (answers.any { it.answer == Answer.YES }) Evidence.TV_CHECK else null
+        }
+        val listed = settings.hdmi?.hdr ?: return null
+        return if (formats.any { it in listed }) Evidence.HDMI_REPORT else null
+    }
+
+    /**
+     * Whether the player asks the decoder for SDR for HDR of [t]: the screen can't show it (as Android
+     * reports it, or set in Formats), and HDR to SDR isn't Server converts; on Automatic, only without
+     * [evidence] that the TV takes it.
+     */
+    fun wantSdr(caps: DeviceCapabilities, settings: PlaybackSettings, t: Transfer): Boolean =
+        !screenShows(caps, settings, t) && when (settings.overrides[ID]) {
+            Override.ALWAYS -> true
+            Override.NEVER -> false
+            null -> evidence(settings, t) == null
+        }
+
+    /** Why HDR of [t] isn't asked for as SDR on a screen Android says can't show it, in words for Info; null when it is asked (or the screen shows it). */
+    fun notAskedBecause(caps: DeviceCapabilities, settings: PlaybackSettings, t: Transfer): String? = when {
+        screenShows(caps, settings, t) || wantSdr(caps, settings, t) -> null
+        settings.overrides[ID] == Override.NEVER -> "HDR to SDR is set to Server converts"
+        else -> evidence(settings, t)?.words
+    }
+
     /** Whether this device can be asked at all: Media3 on Android 12 or later, with a screen missing some HDR. */
     fun applies(caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
         caps.engine == PlayerEngine.MEDIA3 && caps.sdrRequest && Transfer.entries.any { !screenShows(caps, settings, it) }
@@ -54,7 +103,7 @@ object ToneMapping {
 
     /** Whether HDR of [t] plays here as it is, turned into SDR by the decoder: the screen lacks it, and it's proven or chosen. */
     fun here(caps: DeviceCapabilities, settings: PlaybackSettings, t: Transfer): Boolean =
-        applies(caps, settings) && !screenShows(caps, settings, t) && when (settings.overrides[ID]) {
+        applies(caps, settings) && wantSdr(caps, settings, t) && when (settings.overrides[ID]) {
             Override.ALWAYS -> true
             Override.NEVER -> false
             null -> proven(settings.deviceCheck, t) == true
@@ -73,10 +122,20 @@ object ToneMapping {
         return EffectiveCapability(ID, proven, Transfer.entries.any { here(caps, settings, it) })
     }
 
-    /** What the playback test found, for the Formats line: "Proven by the playback test", "Not done here", or null when untried. */
+    /** What the playback test found, for the Formats line: "HDR10: done here · HLG: not done here", or null when untried. */
     fun found(check: DeviceCheck?): String? {
         val each = Transfer.entries.mapNotNull { t -> proven(check, t)?.let { t to it } }
         if (each.isEmpty()) return null
-        return each.joinToString(" · ") { (t, ok) -> "${if (t == Transfer.PQ) "HDR10" else "HLG"}: " + if (ok) "done here" else "not done here" }
+        return each.joinToString(" · ") { (t, ok) -> "${name(t)}: " + if (ok) "done here" else "not done here" }
     }
+
+    /** On Automatic, the kinds left as HDR because the TV takes them, for the Formats line: "Off for HDR10: your TV showed it in the TV check"; null when none. */
+    fun leftAsHdr(caps: DeviceCapabilities, settings: PlaybackSettings): String? {
+        if (settings.overrides[ID] != null) return null
+        val off = Transfer.entries.filter { !screenShows(caps, settings, it) }.mapNotNull { t -> evidence(settings, t)?.let { t to it } }
+        if (off.isEmpty()) return null
+        return off.groupBy({ it.second }, { it.first }).entries.joinToString(" · ") { (e, ts) -> "Off for ${ts.joinToString(" and ", transform = ::name)}: ${e.words}" }
+    }
+
+    private fun name(t: Transfer) = if (t == Transfer.PQ) "HDR10" else "HLG"
 }
