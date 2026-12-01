@@ -274,6 +274,13 @@ internal fun WiringGuideRow(settings: PlaybackSettings, outputName: String?) {
         )
         val first = remember { FocusRequester() }
         Text(wiring.label, style = MaterialTheme.typography.headlineSmall)
+        // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
+        val (reaches, said) = guide.now(rememberDisplayHdr())
+        Text(
+            (if (reaches == true) "✓ " else if (reaches == false) "⚠ " else "") + said,
+            style = MaterialTheme.typography.titleMedium,
+            color = when (reaches) { true -> androidx.compose.ui.graphics.Color(0xFF81C784); false -> androidx.compose.ui.graphics.Color(0xFFFFB74D); null -> MaterialTheme.colorScheme.onSurfaceVariant },
+        )
         // A handful of steps: a plain column, scrolled as focus moves down it.
         Column(
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -318,4 +325,32 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
+}
+
+/**
+ * The HDR kinds the screen says it takes ([dev.nitrate.android.playback.DisplayInfo]), read again
+ * whenever Android says the display changed (a cable, an input, the receiver's setting) and every
+ * few seconds besides, as some boxes only notice on the next read.
+ */
+@Composable
+internal fun rememberDisplayHdr(): Set<String>? {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val hdr by produceState<Set<String>?>(dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr) {
+        val manager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+        val listener = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) { value = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr }
+        }
+        manager?.registerDisplayListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        try {
+            while (true) {
+                delay(3_000)
+                value = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr
+            }
+        } finally {
+            manager?.unregisterDisplayListener(listener)
+        }
+    }
+    return hdr
 }

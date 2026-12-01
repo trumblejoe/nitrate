@@ -33,4 +33,10 @@ class WiringGuideTest {
         assertTrue(earc.any { it.title == "eARC at both ends" })
         assertTrue(earc.none { it.title == "Plain ARC" })
     }
+
+    @Test fun saysLiveWhatReachesTheTv() {
+        assertEquals(false, WiringGuide.now(emptySet()).first)
+        assertEquals(true to "Right now: the TV takes HDR10, HLG · HDR reaches it", WiringGuide.now(setOf("HLG", "HDR10")))
+        assertNull(WiringGuide.now(null).first)
+    }
 }

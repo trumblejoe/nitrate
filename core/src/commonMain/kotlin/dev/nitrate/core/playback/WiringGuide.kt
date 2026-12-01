@@ -63,7 +63,18 @@ object WiringGuide {
     )
 
     private val CABLE = GuideStep("A cable for 4K HDR", "Premium High Speed (18 Gbps) or Ultra High Speed")
-    private val RESTART = GuideStep("The box reads it again", "Restart the box after changing these: it learns what the screen takes as it starts")
+    private val RESTART = GuideStep("The box reads it again", "The line at the top changes within seconds of each change; if it doesn't, restart the box: some only learn what the screen takes as they start")
+
+    /**
+     * What reaches the TV right now, from what the screen tells the box it takes ([hdr], read again
+     * as things change): true with HDR, false without, null when the box can't tell. The guide shows
+     * it live, so each change is seen to work or not.
+     */
+    fun now(hdr: Set<String>?): Pair<Boolean?, String> = when {
+        hdr == null -> null to "Right now: this box can't tell what the TV takes"
+        hdr.isEmpty() -> false to "Right now: no HDR reaches the TV · this line changes as you do each step"
+        else -> true to "Right now: the TV takes ${hdr.sorted().joinToString(", ")} · HDR reaches it"
+    }
 
     /** The steps for [wiring]. [earc]: whether sound back over the TV is eARC (null: not known). */
     fun steps(wiring: Wiring, receiver: ReceiverMaker? = null, tv: TvMaker? = null, earc: Boolean? = null): List<GuideStep> = when (wiring) {
