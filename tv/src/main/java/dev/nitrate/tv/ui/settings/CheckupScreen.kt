@@ -58,6 +58,7 @@ fun CheckupScreen(
     }
     var phoneHelp by remember { mutableStateOf(false) }
     var confirmUndo by remember { mutableStateOf(false) }
+    var confirmUpdated by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty()) runCatching { first.requestFocus() } }
     // Opened: what it says now has been seen, and the menu's mark goes.
@@ -113,6 +114,27 @@ fun CheckupScreen(
                 )
             }
         }
+        // Software the Checkup watches, and a way to say an update it can't see happened.
+        item(key = "software") {
+            Heading("Software")
+            settings?.versions?.let { v ->
+                listOfNotNull(v[Checkup.VERSION_RECEIVER], v[Checkup.VERSION_SYSTEM]).forEach { stamp ->
+                    ListItem(
+                        selected = false, onClick = {},
+                        headlineContent = { Text(stamp.label) },
+                        supportingContent = { Text(stamp.version + (stamp.sinceMs.takeIf { it > 0 }?.let { " · since ${dateOf(it)}" } ?: "")) },
+                        modifier = Modifier.widthIn(max = 860.dp),
+                    )
+                }
+            }
+            ListItem(
+                selected = false, onClick = { confirmUpdated = true },
+                headlineContent = { Text("TV or receiver updated") },
+                supportingContent = { Text("For ones that don't say · their timing checks come due") },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                modifier = Modifier.widthIn(max = 860.dp),
+            )
+        }
         val plays = settings?.let(Checkup::fromPlays) ?: 0
         if (plays > 0) {
             item(key = "plays") {
@@ -150,6 +172,21 @@ fun CheckupScreen(
                 )
             }
         }
+    }
+
+    if (confirmUpdated) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { confirmUpdated = false }) {
+        val focus = remember { FocusRequester() }
+        Text("TV or receiver updated?", style = MaterialTheme.typography.headlineSmall)
+        Text("TV & receiver check, sound timing and audio sync come due", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
+            Button(onClick = {
+                confirmUpdated = false
+                scope.launch { container.saidUpdated() }
+                runCatching { first.requestFocus() }
+            }, modifier = Modifier.focusRequester(focus)) { Text("Updated") }
+            OutlinedButton(onClick = { confirmUpdated = false }) { Text("Cancel") }
+        }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
 
     if (phoneHelp) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { phoneHelp = false }) {

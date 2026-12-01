@@ -214,4 +214,26 @@ class CheckupTest {
         assertEquals(items.count { it.due }, Checkup.summaryLines(items).size)
         assertEquals("Run what's due", Checkup.partTitle("run"))
     }
+
+    @Test fun `a software update after a timing check brings it round again`() {
+        val key = AvSync.deviceKey(denon.key, tunneled = false)
+        val timed = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)))
+        // The first reading is no change.
+        val first = Checkup.noteVersion(timed, Checkup.VERSION_RECEIVER, "1.20", "Denon AVR-X3800H", 50)
+        assertEquals(0, first.versions[Checkup.VERSION_RECEIVER]?.sinceMs)
+        assertEquals(CheckupState.UP_TO_DATE, item(first, CheckupPart.AUDIO_SYNC).state)
+        // Nothing read says nothing.
+        assertEquals(first, Checkup.noteVersion(first, Checkup.VERSION_RECEIVER, null, "Denon AVR-X3800H", 200))
+        val updated = Checkup.noteVersion(first, Checkup.VERSION_RECEIVER, "1.31", "Denon AVR-X3800H", 200)
+        assertEquals(listOf("Receiver software updated: Denon AVR-X3800H 1.31"), item(updated, CheckupPart.AUDIO_SYNC).reasons)
+        // This device's own update, and one the user says happened.
+        val system = Checkup.noteVersion(Checkup.noteVersion(timed, Checkup.VERSION_SYSTEM, "Android 11 · A", "This device", 50), Checkup.VERSION_SYSTEM, "Android 11 · B", "This device", 300)
+        assertEquals(listOf("This device's software updated"), item(system, CheckupPart.AUDIO_SYNC).reasons)
+        assertEquals(listOf("TV or receiver updated"), item(Checkup.saidUpdated(timed, 400), CheckupPart.AUDIO_SYNC).reasons)
+        // Timed again afterwards: up to date.
+        val again = Checkup.saidUpdated(timed, 400).let { it.copy(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 500))) }
+        assertEquals(CheckupState.UP_TO_DATE, item(again, CheckupPart.AUDIO_SYNC).state)
+        // Undo keeps what was noted.
+        assertEquals(updated.versions, SettingsUndo.restore(updated, SettingsSnapshot("run", 0, timed)).versions)
+    }
 }

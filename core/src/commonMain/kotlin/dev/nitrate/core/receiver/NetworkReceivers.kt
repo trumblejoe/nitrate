@@ -24,6 +24,9 @@ interface ReceiverReader {
 
     /** Receivers on the home network Nitrate can ask (UPnP search, a few seconds). */
     suspend fun find(): List<ReceiverLink>
+
+    /** [link]'s firmware version, as it reports it; null when it doesn't say (or didn't answer). */
+    suspend fun firmware(link: ReceiverLink): String? = null
 }
 
 /**
@@ -38,6 +41,16 @@ class NetworkReceivers(private val http: HttpClient) : ReceiverReader {
                 ReceiverBrand.DENON -> ReceiverSignals.denon(ask(link.host, ReceiverSignals.DENON_PORT, ReceiverSignals.DENON_ASK.encodeToByteArray()).decodeToString().split('\r', '\n'))
                 ReceiverBrand.YAMAHA -> ReceiverSignals.yamaha(http.get("http://${link.host}${ReceiverSignals.YAMAHA_PATH}").bodyAsText())
                 ReceiverBrand.ONKYO -> ReceiverSignals.onkyo(ReceiverSignals.eiscpMessages(ask(link.host, ReceiverSignals.ONKYO_PORT, ReceiverSignals.eiscp(ReceiverSignals.ONKYO_ASK))))
+            }
+        }
+    }.getOrNull()
+
+    override suspend fun firmware(link: ReceiverLink): String? = runCatching {
+        withTimeoutOrNull(ANSWER_MS) {
+            when (link.brand) {
+                ReceiverBrand.DENON -> ReceiverSignals.denonFirmware(ask(link.host, ReceiverSignals.DENON_PORT, ReceiverSignals.DENON_FIRMWARE.encodeToByteArray()).decodeToString().split('\r', '\n'))
+                ReceiverBrand.YAMAHA -> ReceiverSignals.yamahaFirmware(http.get("http://${link.host}${ReceiverSignals.YAMAHA_DEVICE_PATH}").bodyAsText())
+                ReceiverBrand.ONKYO -> ReceiverSignals.onkyoFirmware(ReceiverSignals.eiscpMessages(ask(link.host, ReceiverSignals.ONKYO_PORT, ReceiverSignals.eiscp(ReceiverSignals.ONKYO_FIRMWARE))))
             }
         }
     }.getOrNull()

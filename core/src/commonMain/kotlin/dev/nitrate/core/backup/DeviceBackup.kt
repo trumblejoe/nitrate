@@ -84,7 +84,7 @@ object DeviceBackups {
         )
         return DeviceSettings(
             // The HDMI device this one is plugged into stays this one's.
-            playback = playback.copy(hdmi = current.playback.hdmi),
+            playback = playback.copy(hdmi = current.playback.hdmi, versions = current.playback.versions),
             pluginsEnabled = current.pluginsEnabled + backup.pluginsEnabled,
             pluginSettings = current.pluginSettings + backup.pluginSettings,
             displayProfile = backup.displayProfile ?: current.displayProfile,

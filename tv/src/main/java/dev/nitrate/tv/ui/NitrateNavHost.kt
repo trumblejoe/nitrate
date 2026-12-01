@@ -723,8 +723,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // The Checkup's mark on Settings, worked out again whenever this device's playback settings change
     // (a check finished, a new TV or receiver noted).
     LaunchedEffect(Unit) {
-        container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) }.collect { container.refreshCheckupNudge() }
+        container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) to it.versions }.collect { container.refreshCheckupNudge() }
     }
+    // This device's system build and the networked receiver's firmware, noted once a start.
+    LaunchedEffect(Unit) { container.noteVersions() }
     // A new TV or receiver noted as it happens, so the Checkup can say which checks ran before it.
     val hdmiContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {

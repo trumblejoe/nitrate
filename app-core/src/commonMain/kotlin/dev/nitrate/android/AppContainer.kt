@@ -1206,7 +1206,10 @@ class AppContainer(
      */
     suspend fun checkupFacts(tv: Boolean, askClips: Boolean = tv, note: Boolean = true): dev.nitrate.core.setup.CheckupFacts {
         val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }
-        if (note) noteHdmi(report)
+        if (note) {
+            noteHdmi(report)
+            noteVersions()
+        }
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
         }.getOrNull()
@@ -1234,6 +1237,29 @@ class AppContainer(
         playbackSettings.update { dev.nitrate.core.setup.Checkup.noteHdmi(it, id, nowMs()) }
         // A new TV or receiver: the admin's Household devices page hears which checks it makes due.
         if (playbackSettings.current().hdmi?.sinceMs != before.hdmi?.sinceMs) shareWithAdmin()
+    }
+
+    /**
+     * Notes this device's system build and the networked receiver's firmware (asked over the home
+     * network, never the server), so checks run before an update say so.
+     */
+    suspend fun noteVersions() {
+        val system = runCatching { platform.systemBuild() }.getOrNull()
+        val link = playbackSettings.current().receiver
+        val firmware = link?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { receivers.firmware(it) }.getOrNull() } }
+        val before = playbackSettings.current()
+        var after = dev.nitrate.core.setup.Checkup.noteVersion(before, dev.nitrate.core.setup.Checkup.VERSION_SYSTEM, system, "This device", nowMs())
+        if (link != null) after = dev.nitrate.core.setup.Checkup.noteVersion(after, dev.nitrate.core.setup.Checkup.VERSION_RECEIVER, firmware, link.name.ifBlank { link.brand.label }, nowMs())
+        if (after.versions == before.versions) return
+        playbackSettings.update { it.copy(versions = after.versions) }
+        // An update: the admin's Household devices page hears which checks it makes due.
+        if (after.versions.values.any { v -> before.versions.values.none { it.version == v.version && it.label == v.label } && v.sinceMs > 0 }) shareWithAdmin()
+    }
+
+    /** The user said the TV or receiver was updated: its timing checks come due (Checkup). */
+    suspend fun saidUpdated() {
+        playbackSettings.update { dev.nitrate.core.setup.Checkup.saidUpdated(it, nowMs()) }
+        shareWithAdmin()
     }
 
     private val _checkupNudge = kotlinx.coroutines.flow.MutableStateFlow(false)

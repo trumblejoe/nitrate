@@ -108,7 +108,23 @@ object ReceiverSignals {
         lines.map { it.trim() }.firstOrNull { it.startsWith("MS") && it.length > 2 && !it.startsWith("MSSMART") }
             ?.removePrefix("MS")?.let(::signal)
 
+    /** Newer Denon/Marantz models answer their firmware version ("SSINFFRM 1234-5678-…"); older ones say nothing. */
+    const val DENON_FIRMWARE = "SSINFFRM ?\r"
+
+    /** The firmware version from a Denon/Marantz answer's lines, if it gave one. */
+    fun denonFirmware(lines: List<String>): String? =
+        lines.map { it.trim() }.firstOrNull { it.startsWith("SSINFFRM") }?.removePrefix("SSINFFRM")?.trim()?.takeIf { it.isNotEmpty() && it != "?" }
+
     // Yamaha MusicCast: `/YamahaExtendedControl/v1/main/getSignalInfo`, JSON.
+
+    /** Yamaha's device facts, with its firmware (`system_version`). */
+    const val YAMAHA_DEVICE_PATH = "/YamahaExtendedControl/v1/system/getDeviceInfo"
+
+    /** The firmware version from Yamaha's `getDeviceInfo` answer. */
+    fun yamahaFirmware(json: String): String? = runCatching {
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+        (root["system_version"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
 
     const val YAMAHA_PATH = "/YamahaExtendedControl/v1/main/getSignalInfo"
 
@@ -124,6 +140,13 @@ object ReceiverSignals {
 
     const val ONKYO_PORT = 60128
     const val ONKYO_ASK = "IFAQSTN"
+
+    /** "FWVQSTN": the firmware version ("FWV1234-5678-…"). */
+    const val ONKYO_FIRMWARE = "FWVQSTN"
+
+    /** The firmware version from Onkyo's "FWV" answer. */
+    fun onkyoFirmware(messages: List<String>): String? =
+        messages.firstOrNull { it.startsWith("FWV") && it.length > 3 && it != "FWVN/A" }?.removePrefix("FWV")?.trim()?.takeIf { it.isNotEmpty() }
 
     /** An eISCP packet carrying one ISCP command ("IFAQSTN": what audio is coming in). */
     fun eiscp(command: String): ByteArray {

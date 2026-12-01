@@ -1,5 +1,6 @@
 package dev.nitrate.tv
 
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
@@ -1789,7 +1790,10 @@ class TvScreenshotTest {
         check(shows("Run what's due")) { "one button runs everything due" }
         check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
         check(shows("New parts")) { "an update's new formats show as new parts" }
+        check(shows("Software")) { "the software the Checkup watches, and TV or receiver updated" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Settings from before", substring = true))
         check(shows("Undo")) { "Undo for the last sitting of checks" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToIndex(0)
         check(focusedNodes().isNotBlank()) { "focus lands on the first check" }
     }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }
 

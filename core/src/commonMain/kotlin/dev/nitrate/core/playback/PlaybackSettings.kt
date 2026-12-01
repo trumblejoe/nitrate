@@ -168,6 +168,8 @@ data class PlaybackSettings(
     val deinterlaceOnServer: Boolean = false,
     /** The HDMI device last read here and since when ([dev.nitrate.core.setup.Checkup.noteHdmi]): checks run before it changed say so. */
     val hdmi: dev.nitrate.core.setup.HdmiStamp? = null,
+    /** Software versions the Checkup watches (this device's system, the networked receiver's firmware, ones the user said were updated) and since when. */
+    val versions: Map<String, dev.nitrate.core.setup.VersionStamp> = emptyMap(),
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

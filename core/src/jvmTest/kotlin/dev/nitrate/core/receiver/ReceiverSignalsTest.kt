@@ -81,4 +81,15 @@ class ReceiverSignalsTest {
         assertNull(ReceiverSignals.described("<manufacturer>Samsung Electronics</manufacturer>", "192.168.1.41"))
         assertTrue(ReceiverSignals.brandOf("Pioneer Corporation") == ReceiverBrand.ONKYO)
     }
+
+    @Test fun `firmware versions as each maker reports them`() {
+        assertEquals("0013-7642-2030-0123", ReceiverSignals.denonFirmware(listOf("PWON", "SSINFFRM 0013-7642-2030-0123", "")))
+        assertEquals(null, ReceiverSignals.denonFirmware(listOf("SSINFFRM ?")))
+        assertEquals(null, ReceiverSignals.denonFirmware(listOf("MSDOLBY DIGITAL")))
+        assertEquals("2.54", ReceiverSignals.yamahaFirmware("""{"response_code":0,"model_name":"RX-V6A","system_version":2.54,"api_version":2.11}"""))
+        assertEquals(null, ReceiverSignals.yamahaFirmware("""{"response_code":3}"""))
+        val onkyo = ReceiverSignals.eiscpMessages(ReceiverSignals.eiscp("FWV1234-5678-9012-1234"))
+        assertEquals("1234-5678-9012-1234", ReceiverSignals.onkyoFirmware(onkyo))
+        assertEquals(null, ReceiverSignals.onkyoFirmware(listOf("FWVN/A")))
+    }
 }

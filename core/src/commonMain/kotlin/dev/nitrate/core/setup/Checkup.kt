@@ -65,6 +65,15 @@ data class HdmiStamp(
 )
 
 /**
+ * A software version the Checkup watches ([Checkup.VERSION_SYSTEM]: this device's system build;
+ * [Checkup.VERSION_RECEIVER]: the networked receiver's firmware; [Checkup.VERSION_SAID]: the user
+ * said the TV or receiver was updated) and since when it's been this one ([sinceMs] 0: the first
+ * reading, when nothing is known to have changed).
+ */
+@Serializable
+data class VersionStamp(val version: String, val label: String, val sinceMs: Long = 0)
+
+/**
  * Who's on the other end of HDMI, as far as this device can tell: from the HDMI report (EDID,
  * [confirmed]), or where that can't be read, from what Android itself sees (the TV's picture modes
  * and HDR types, the HDMI sound output's name and formats), which a TV turning off can change for a
@@ -262,12 +271,40 @@ object Checkup {
     }
 
     /** "TV or receiver changed" when the HDMI device changed after [lastMs]. */
+    /**
+     * Why a check run at [lastMs] is out of date: a new TV or receiver, the receiver's or this
+     * device's software updated since, or the user saying the TV or receiver was updated.
+     */
     private fun changedSince(f: CheckupFacts, lastMs: Long?): String? {
-        val h = f.settings.hdmi ?: return null
-        return if (lastMs != null && h.sinceMs > lastMs) "TV or receiver changed: ${h.label}" else null
+        lastMs ?: return null
+        val s = f.settings
+        s.hdmi?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver changed: ${it.label}" }
+        s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return "Receiver software updated: ${it.label} ${it.version}" }
+        s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver updated" }
+        s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return "This device's software updated" }
+        return null
     }
 
     private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
+
+    const val VERSION_SYSTEM = "system"
+    const val VERSION_RECEIVER = "receiver"
+    const val VERSION_SAID = "said"
+
+    /**
+     * [settings] with [key]'s version noted: the first reading counts from 0, a different one from
+     * [nowMs]; nothing read ([version] null or blank) says nothing about a change.
+     */
+    fun noteVersion(settings: PlaybackSettings, key: String, version: String?, label: String, nowMs: Long): PlaybackSettings {
+        val v = version?.trim()?.takeIf { it.isNotEmpty() } ?: return settings
+        val old = settings.versions[key]
+        if (old?.version == v) return settings
+        return settings.copy(versions = settings.versions + (key to VersionStamp(v, label, sinceMs = if (old == null) 0 else nowMs)))
+    }
+
+    /** The user said the TV or receiver was updated (one the box can't read): its timing checks come due. */
+    fun saidUpdated(settings: PlaybackSettings, nowMs: Long): PlaybackSettings =
+        settings.copy(versions = settings.versions + (VERSION_SAID to VersionStamp(nowMs.toString(), "TV or receiver updated", sinceMs = nowMs)))
 
     /** A reading that isn't the HDMI report counts once it's seen again at least this long after. */
     const val CONFIRM_MS = 60_000L
@@ -357,6 +394,7 @@ object SettingsUndo {
         deviceCheck = current.deviceCheck,
         troubles = current.troubles,
         hdmi = current.hdmi,
+        versions = current.versions,
         speakerAskLater = current.speakerAskLater,
         learnedFailures = current.learnedFailures,
         failedTitles = current.failedTitles,
