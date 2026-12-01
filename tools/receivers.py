@@ -34,8 +34,9 @@ FIELDS = {
     "Receiver": str, "Model": str, "Tv": str, "Connection": str, "MaxChannels": (int, type(None)), "Claims": list, "Device": str,
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
-    "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict,
+    "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict,
 }
+MAX_DELAY_MS = 2000
 TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
 RATE = re.compile(r"^\d{1,3}(\.\d{1,3})?$")
 MAX_TOKENS = 20
@@ -66,6 +67,22 @@ def heights(value, field):
 
 class Refused(Exception):
     pass
+
+
+def delays(value, field):
+    """The phone's measured audio sync: Sound and Picture, each short names to whole milliseconds."""
+    if not isinstance(value, dict) or set(value) - {"Sound", "Picture"}:
+        raise Refused(f"{field} holds only Sound and Picture")
+    out = {}
+    for part in ("Sound", "Picture"):
+        d = value.get(part, {})
+        if not isinstance(d, dict) or len(d) > MAX_TOKENS:
+            raise Refused(f"{field} {part} must be names and milliseconds")
+        for k, v in d.items():
+            if not TOKEN.match(k) or isinstance(v, bool) or not isinstance(v, int) or not -MAX_DELAY_MS <= v <= MAX_DELAY_MS:
+                raise Refused(f"{field} {part} must be names and milliseconds")
+        out[part] = dict(sorted(d.items()))
+    return out
 
 
 def text(value, field):
@@ -136,6 +153,7 @@ def check(record):
         "ServerConverts": tokens(record.get("ServerConverts", []), "ServerConverts"),
         "EightBitOnly": tokens(record.get("EightBitOnly", []), "EightBitOnly"),
         "HeightLimits": heights(record.get("HeightLimits", {}), "HeightLimits"),
+        "Delays": delays(record.get("Delays", {}), "Delays"),
     }
 
 
@@ -226,6 +244,7 @@ def build(records_dir, out_dir, models_path=None):
     """)
     summary = {}
     boxes = {}
+    timings = {}
     shared_models = []
     shared_tvs = []
     count = 0
@@ -245,6 +264,10 @@ def build(records_dir, out_dir, models_path=None):
         shared_tvs.append((r["Receiver"], r["Tv"]))
         # Per playing device (the TV box), across receivers: what it has the server convert for its
         # picture; the same per TV it's plugged into.
+        # Audio sync measured with this receiver and TV (the TV decides most of the picture's delay):
+        # gathered per receiver + model + TV + box, and less narrowly, for a starting point elsewhere.
+        if r["Receiver"] and r["Tv"] and (r["Delays"].get("Sound") or r["Delays"].get("Picture")):
+            timing_tally(timings, r)
         if r["Device"]:
             b = boxes.setdefault(r["Device"].upper(), dict(picture_group(Device=r["Device"]), Tvs={}))
             picture_tally(b, r)
@@ -252,8 +275,32 @@ def build(records_dir, out_dir, models_path=None):
                 picture_tally(b["Tvs"].setdefault(model_key(r["Tv"]), picture_group(Tv=r["Tv"])), r)
     db.commit()
     db.close()
-    write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs)
+    write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings)
     return count
+
+
+def delay_key(receiver, model, tv, device):
+    """One setup's key in summary.json's Delays: the Companion builds the same to look it up."""
+    return "|".join((receiver.strip().upper(), model_key(model), model_key(tv), device.strip().upper()))
+
+
+def timing_tally(timings, r):
+    models = {model_key(r["Model"]): r["Model"], "": ""}
+    devices = {r["Device"].strip().upper(): r["Device"], "": ""}
+    for mk, model in models.items():
+        for dk, device in devices.items():
+            key = delay_key(r["Receiver"], model, r["Tv"], device)
+            t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Records": 0, "Sound": {}, "Picture": {}})
+            t["Records"] += 1
+            for part in ("Sound", "Picture"):
+                for k, v in r["Delays"].get(part, {}).items():
+                    t[part].setdefault(k, []).append(v)
+
+
+def median(values):
+    v = sorted(values)
+    n = len(v)
+    return v[n // 2] if n % 2 else round((v[n // 2 - 1] + v[n // 2]) / 2)
 
 
 def picture_group(**names):
@@ -285,7 +332,7 @@ def receiver_tally(summary, r):
             tally(m["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
 
 
-def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs):
+def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings=None):
     def listed(d):
         return sorted(d.values(), key=lambda g: (-g["Records"], next(v for k, v in g.items() if k in ("Model", "Device", "Tv"))))
     for b in boxes.values():
@@ -299,6 +346,9 @@ def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tv
         json.dump({
             "Receivers": sorted(summary.values(), key=lambda s: s["Receiver"].upper()),
             "Boxes": sorted(boxes.values(), key=lambda b: b["Device"].upper()),
+            # Each way out's and picture's median, per setup.
+            "Delays": sorted(({**t, "Sound": {k: median(v) for k, v in t["Sound"].items()}, "Picture": {k: median(v) for k, v in t["Picture"].items()}}
+                              for t in (timings or {}).values()), key=lambda t: t["Key"]),
         }, f, indent=1, ensure_ascii=False, sort_keys=True)
         f.write("\n")
     # The models the apps offer: the starting list, and every model shared (under its brand by the HDMI name).

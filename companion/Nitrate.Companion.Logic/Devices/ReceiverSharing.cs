@@ -34,6 +34,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="ServerConverts">Picture formats set to Server converts.</param>
 /// <param name="EightBitOnly">Codecs converted when 10-bit.</param>
 /// <param name="HeightLimits">Codecs converted above a height.</param>
+/// <param name="Delays">The phone's measured audio sync on this output, as numbers (never a shared starting point).</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -54,7 +55,13 @@ public record SharedReceiverRecord(
     string FrameRateMatch,
     IReadOnlyList<string> ServerConverts,
     IReadOnlyList<string> EightBitOnly,
-    IReadOnlyDictionary<string, int> HeightLimits);
+    IReadOnlyDictionary<string, int> HeightLimits,
+    SharedDelays Delays);
+
+/// <summary>Audio sync the phone measured: per way the sound goes out and per picture, in ms.</summary>
+/// <param name="Sound">"pcm2", "dts"… to ms.</param>
+/// <param name="Picture">"60", "2160", "hdr10"… to ms.</param>
+public record SharedDelays(IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture);
 
 /// <summary>A record and the link that opens it as a GitHub issue to check and submit.</summary>
 /// <param name="Record">Exactly what would be shared.</param>
@@ -150,7 +157,24 @@ public static class ReceiverSharing
             Tokens(choices, "EightBitOnly"),
             choices.ValueKind == JsonValueKind.Object && choices.TryGetProperty("HeightLimits", out var hl) && hl.ValueKind == JsonValueKind.Object
                 ? hl.EnumerateObject().Where(p => TokenName.IsMatch(p.Name) && p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var h) && h is >= 1 and <= 4320).Take(MaxTokens).ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
-                : new Dictionary<string, int>());
+                : new Dictionary<string, int>(),
+            DelaysOf(s));
+    }
+
+    /// <summary>The longest audio sync a record may hold (tools/receivers.py's limit, the apps' too).</summary>
+    public const int MaxDelayMs = 2000;
+
+    private static SharedDelays DelaysOf(JsonElement s)
+    {
+        var d = s.TryGetProperty("Delays", out var v) && v.ValueKind == JsonValueKind.Object ? v : default;
+        IReadOnlyDictionary<string, int> Part(string name) =>
+            d.ValueKind == JsonValueKind.Object && d.TryGetProperty(name, out var p) && p.ValueKind == JsonValueKind.Object
+                ? p.EnumerateObject()
+                    .Where(e => TokenName.IsMatch(e.Name) && e.Value.ValueKind == JsonValueKind.Number && e.Value.TryGetInt32(out var ms) && ms is >= -MaxDelayMs and <= MaxDelayMs)
+                    .Take(MaxTokens)
+                    .ToDictionary(e => e.Name, e => e.Value.GetInt32(), StringComparer.Ordinal)
+                : new Dictionary<string, int>();
+        return new SharedDelays(Part("Sound"), Part("Picture"));
     }
 
     // Short names only (codecs, "range:DOVI", rates), as tools/receivers.py accepts them.

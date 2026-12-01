@@ -57,6 +57,24 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// Audio sync measured elsewhere with this receiver and TV (the shared database; any signed-in
+    /// person), as a starting point for a device the phone never timed. 204 when nobody measured one.
+    /// </summary>
+    [HttpGet("Delays")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, CancellationToken cancel)
+    {
+        if (Caller() is null)
+        {
+            return Unauthorized();
+        }
+
+        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, cancel).ConfigureAwait(false);
+        return found is null ? NoContent() : Ok(found);
+    }
+
+    /// <summary>
     /// The receiver models to choose from (the shared database's list), the brands this HDMI name
     /// names first (any signed-in person); empty when the list can't be read.
     /// </summary>

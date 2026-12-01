@@ -44,6 +44,16 @@ public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<strin
 /// <param name="HeightLimited">How many convert each codec above 1080p.</param>
 public record BoxTv(string Tv, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited);
 
+/// <summary>Audio sync measured with one receiver and TV (and, when narrowed, one receiver model and TV box): each part's median.</summary>
+/// <param name="Receiver">The receiver's HDMI name.</param>
+/// <param name="Model">Its model, or empty when not narrowed to one.</param>
+/// <param name="Tv">The TV's model.</param>
+/// <param name="Device">The TV box's model, or empty when not narrowed to one.</param>
+/// <param name="Records">How many records it's from.</param>
+/// <param name="Sound">Per way the sound goes out, in ms.</param>
+/// <param name="Picture">Per picture (rate, 4K, HDR), in ms.</param>
+public record CommunityDelays(string Receiver, string Model, string Tv, string Device, int Records, IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture);
+
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
 /// <param name="Models">Its models, from the starting list and every one people shared.</param>
@@ -109,9 +119,74 @@ public class ReceiverCommunity
         return summary is not null && summary.Boxes.TryGetValue(name.ToUpperInvariant(), out var found) ? found : null;
     }
 
-    private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes);
+    /// <summary>
+    /// Audio sync measured with the same receiver (its HDMI name) and TV model, as narrow as the
+    /// database has it: the receiver's model and the TV box too, then the model only, then the box
+    /// only, then any. Null without the TV's model, or when nobody measured such a setup.
+    /// </summary>
+    public async Task<CommunityDelays?> Delays(string receiver, string model, string tv, string device, CancellationToken cancel = default)
+    {
+        if (receiver.Trim().Length == 0 || ModelKey(tv).Length == 0)
+        {
+            return null;
+        }
 
-    private static Summary? ParseSummary(string json) => Parse(json) is { } receivers ? new Summary(receivers, ParseBoxes(json)) : null;
+        var summary = await _summary.Get(cancel).ConfigureAwait(false);
+        if (summary is null)
+        {
+            return null;
+        }
+
+        foreach (var (m, d) in new[] { (model, device), (model, string.Empty), (string.Empty, device), (string.Empty, string.Empty) })
+        {
+            if (summary.Delays.TryGetValue(DelayKey(receiver, m, tv, d), out var found))
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>One model however it's typed ("avr s540bt" and "AVR-S540BT" are both AVRS540BT), as tools/receivers.py keys it.</summary>
+    public static string ModelKey(string model) => System.Text.RegularExpressions.Regex.Replace(model.ToUpperInvariant(), "[^A-Z0-9]+", string.Empty);
+
+    /// <summary>A setup's key in summary.json's Delays (tools/receivers.py's delay_key).</summary>
+    public static string DelayKey(string receiver, string model, string tv, string device) =>
+        string.Join('|', receiver.Trim().ToUpperInvariant(), ModelKey(model), ModelKey(tv), device.Trim().ToUpperInvariant());
+
+    private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes, IReadOnlyDictionary<string, CommunityDelays> Delays);
+
+    private static Summary? ParseSummary(string json) => Parse(json) is { } receivers ? new Summary(receivers, ParseBoxes(json), ParseDelays(json)) : null;
+
+    /// <summary>The summary's measured setups by their key ([DelayKey]); empty when it has none.</summary>
+    public static IReadOnlyDictionary<string, CommunityDelays> ParseDelays(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("Delays", out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                return new Dictionary<string, CommunityDelays>();
+            }
+
+            static IReadOnlyDictionary<string, int> Ms(JsonElement e, string name) =>
+                e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object
+                    ? v.EnumerateObject()
+                        .Where(p => p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var ms) && Math.Abs(ms) <= ReceiverSharing.MaxDelayMs)
+                        .ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
+                    : new Dictionary<string, int>();
+            return list.EnumerateArray()
+                .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Key") is { Length: > 0 } && Text(t, "Receiver") is { Length: > 0 })
+                .Select(t => new CommunityDelays(Text(t, "Receiver")!, Text(t, "Model") ?? string.Empty, Text(t, "Tv") ?? string.Empty, Text(t, "Device") ?? string.Empty, Count(t, "Records"), Ms(t, "Sound"), Ms(t, "Picture")))
+                .GroupBy(t => DelayKey(t.Receiver, t.Model, t.Tv, t.Device))
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return new Dictionary<string, CommunityDelays>();
+        }
+    }
 
     /// <summary>The summary's playing devices by their upper-case model; empty when it has none.</summary>
     public static IReadOnlyDictionary<string, BoxCommunity> ParseBoxes(string json)

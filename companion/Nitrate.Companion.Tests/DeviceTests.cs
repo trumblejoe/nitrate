@@ -77,6 +77,7 @@ public class DeviceTests
          "Sound":{"DecodeHere":["dts"],"DtsCoreOnly":false},
          "Plays":[{"Label":"DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched","Value":"4 plays: 3 drifted"}],
          "Measured":[{"Label":"DENON-AVR (HDMI)","Value":"Decoded here · 5.1 +165 ms"}],
+         "Delays":{"Sound":{"pcm6":165,"dts":-60,"bad key!":5},"Picture":{"2160":-30,"60":9999}},
          "Seen":[{"Label":"DTS 5.1","Value":"Yes (sent untouched) · receiver said DTS SURROUND"}]}
         """;
 
@@ -92,6 +93,9 @@ public class DeviceTests
         Assert.Equal(new[] { "ac3", "dts", "dtshd" }, record.Claims);
         Assert.Equal(new[] { "dts" }, record.DecodedHere);
         Assert.Equal("4 plays: 3 drifted", Assert.Single(record.Plays).Value);
+        // The phone's measured delays as numbers, kept within what the repository's check accepts.
+        Assert.Equal(new Dictionary<string, int> { ["pcm6"] = 165, ["dts"] = -60 }, record.Delays.Sound);
+        Assert.Equal(new Dictionary<string, int> { ["2160"] = -30 }, record.Delays.Picture);
         var text = JsonSerializer.Serialize(record);
         foreach (var never in new[] { "joe", "Joe's", "living room", "tv-1", "Secret", "abc", "sam" })
         {
@@ -156,7 +160,10 @@ public class DeviceTests
           "Models":[{"Model":"AVR-S540BT","Records":3,"DecodedHere":{"dts":3},"DtsCoreOnly":0,"Devices":[{"Device":"AFTKRT","Records":2,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
           "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
          "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{},
-           "Tvs":[{"Tv":"OLED C3","Records":2,"ServerConverts":{},"EightBitOnly":{"hevc":2},"HeightLimited":{}}]}]}
+           "Tvs":[{"Tv":"OLED C3","Records":2,"ServerConverts":{},"EightBitOnly":{"hevc":2},"HeightLimited":{}}]}],
+         "Delays":[
+           {"Key":"DENON-AVR|AVRS540BT|OLEDC3|AFTKRT","Receiver":"DENON-AVR","Model":"AVR-S540BT","Tv":"OLED C3","Device":"AFTKRT","Records":2,"Sound":{"pcm2":-40},"Picture":{"2160":-30}},
+           {"Key":"DENON-AVR||OLEDC3|","Receiver":"DENON-AVR","Model":"","Tv":"OLED C3","Device":"","Records":5,"Sound":{"pcm2":-50},"Picture":{}}]}
         """;
 
     private const string CommunityModels = """
@@ -189,6 +196,16 @@ public class DeviceTests
         // The TVs to choose from: the brand the TV's HDMI name names first.
         Assert.Equal(new[] { "LG", "Sony" }, (await community.Models("LG TV SSCR2", tvs: true)).Select(b => b.Brand));
         Assert.Null(await community.Box("SHIELD"));
+        // Audio sync: the narrowest setup the database has, however the models are typed.
+        var exact = await community.Delays("denon-avr", "avr s540bt", "oled-c3", "aftkrt");
+        Assert.Equal(2, exact!.Records);
+        Assert.Equal(-30, exact.Picture["2160"]);
+        var wider = await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "SHIELD");
+        Assert.Equal(5, wider!.Records);
+        Assert.Equal(string.Empty, wider.Model);
+        // Without the TV's model there's no starting point: the TV decides most of the delay.
+        Assert.Null(await community.Delays("DENON-AVR", "AVR-S540BT", string.Empty, "AFTKRT"));
+        Assert.Null(await community.Delays("DENON-AVR", "AVR-S540BT", "A80L", "AFTKRT"));
         Assert.Single(github.Fetched, ReceiverCommunity.SummaryUrl);
 
         // The models: the brands the HDMI name names first.

@@ -239,11 +239,13 @@ class PlaybackSession(
         // they play as here (Dolby Vision or HDR10).
         val hdr10Plus = _plan.value?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }?.rangeType?.equals("HDR10Plus", ignoreCase = true) == true
         val range = dev.nitrate.core.playback.AvSync.rangeFor(ClipPlayers.rangeOf(videoFormat), isProfile7, hdr10Plus, m)
-        val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), device, out, rate, range)
+        // 4K pictures by their own measurement where the phone made one (TVs process them apart).
+        val size = dev.nitrate.core.playback.AvSync.sizeKey(videoFormat?.height?.takeIf { it > 0 })
+        val measured = dev.nitrate.core.playback.AvSync.delayFor(s.copy(audioDelayMs = 0), device, out, rate, range, size)
         if (measured * 1000L != outputDelayUs) {
             outputDelayUs = measured * 1000L
             log("Audio sync measured by the phone on ${m?.label ?: device} for ${dev.nitrate.core.playback.AvSync.outputLabel(out)}" +
-                listOfNotNull(rate, range).joinToString("") { " · " + dev.nitrate.core.playback.AvSync.pictureLabel(it) } +
+                listOfNotNull(rate, size, range).joinToString("") { " · " + dev.nitrate.core.playback.AvSync.pictureLabel(it) } +
                 ": ${dev.nitrate.core.playback.AvSync.signed(measured)}")
         }
     }
@@ -798,6 +800,8 @@ class PlaybackSession(
         scope.launch {
             soundOutput.collect { o ->
                 log("Sound output: ${o?.label ?: "unknown"}${o?.maxChannels?.let { " (up to $it channels)" } ?: ""}")
+                // What the HDMI device says of itself, where this box lets Nitrate read its EDID.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EdidReader.read() }?.let { log("HDMI device reports: ${it.describe()}") }
                 recheckUpmix("output changed")
             }
         }

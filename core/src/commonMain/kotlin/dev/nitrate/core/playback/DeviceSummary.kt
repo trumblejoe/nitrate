@@ -20,9 +20,11 @@ data class OutputFacts(
     val claims: List<String> = emptyList(),
     /** Its model as the user chose or typed it ([PlaybackSettings.receiverModels]), empty when not said. */
     val model: String = "",
+    /** What the HDMI device's EDID says, where this box lets Nitrate read it. */
+    val reported: EdidFacts? = null,
 ) {
     companion object {
-        fun of(o: SoundOutput, model: String = "") = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim())
+        fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null) = OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported)
     }
 }
 
@@ -138,6 +140,8 @@ data class DeviceSummary(
     val sound: SoundChoices = SoundChoices(),
     /** The phone's audio sync check per output: label → "Sound … · Picture …" ([AvSync.summary]). */
     val measured: List<SummaryLine> = emptyList(),
+    /** What the phone measured on this sound output, as numbers (never values taken from the shared database). */
+    val delays: MeasuredDelays? = null,
     /** The picture side ([PictureFacts]). */
     val picture: PictureFacts? = null,
 ) {
@@ -159,6 +163,7 @@ data class DeviceSummary(
             tests: Collection<TestPlayResult>,
             output: SoundOutput? = null,
             display: DisplaySnapshot? = null,
+            reported: EdidFacts? = null,
         ): DeviceSummary = DeviceSummary(
             deviceName = deviceName,
             model = model,
@@ -187,9 +192,15 @@ data class DeviceSummary(
                 )
             },
             plays = PlayTrouble.summaryLines(settings),
-            output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty()) },
+            output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported) },
             sound = SoundChoices.of(settings),
-            measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(it.label, AvSync.summary(it.sound, it.picture)) },
+            measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
+                    it.label + (if (it.shared > 0) " · shared start" else if (it.base != 0) " · HDMI report" else ""),
+                    listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> "All ${AvSync.signed(b)}" }, AvSync.summary(it.sound, it.picture).takeIf { s -> s.isNotEmpty() }).joinToString(" · "),
+                ) },
+            delays = output?.let { o -> settings.measuredSync[AvSync.deviceKey(o.key, tunneled = false)] }
+                ?.takeIf { it.byPhone && (it.sound.isNotEmpty() || it.picture.isNotEmpty()) }
+                ?.let { MeasuredDelays(it.sound, it.picture) },
             picture = PictureFacts.of(caps, settings, display),
         )
     }
@@ -243,3 +254,7 @@ fun agoLabel(atMs: Long, nowMs: Long): String {
         else -> "${s / 86_400} day${if (s / 86_400 == 1L) "" else "s"} ago"
     }
 }
+
+/** Audio sync the phone measured on one sound output, by way out and by picture ([MeasuredSync]), for the shared receiver database. */
+@kotlinx.serialization.Serializable
+data class MeasuredDelays(val sound: Map<String, Int> = emptyMap(), val picture: Map<String, Int> = emptyMap())

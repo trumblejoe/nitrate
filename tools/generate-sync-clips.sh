@@ -86,7 +86,7 @@ sound_clip() { # file layout early codec-args...
 }
 
 # A picture clip: stereo PCM sound, the picture at another rate or range.
-picture_clip() { # file fps kind(sdr|hdr10|dovi)
+picture_clip() { # file fps kind(sdr|sdr4k|hdr10|hlg|hdr10plus|dovi|dovi7)
   local file=$1 fps=$2 kind=$3
   read -r rate first every lit start period <<<"$(timing "$fps")"
   local v; v=$(picture "$rate" "$first" "$every" "$lit")
@@ -95,6 +95,10 @@ picture_clip() { # file fps kind(sdr|hdr10|dovi)
     sdr)
       "${FF[@]}" -f lavfi -i "$v" -f lavfi -i "$a" -map 0:v -map 1:a \
         -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" -c:a flac -shortest "$OUT/$file" ;;
+    sdr4k)
+      # The 1080p reference's picture at 4K (HEVC, as 4K films are): TVs process 4K apart, and so may the box.
+      "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit" 3840x2160)" -f lavfi -i "$a" -map 0:v -map 1:a \
+        -c:v libx265 -preset medium -crf 32 -pix_fmt yuv420p -x265-params "log-level=error:repeat-headers=1:keyint=$every" -tag:v hvc1 -c:a flac -shortest "$OUT/$file" ;;
     hdr10)
       # Made as the HDR10+ clip is (the stream, then mkvmerge), without its dynamic metadata: with
       # FFmpeg's own Matroska writer a Fire TV showed no picture at all for it.
@@ -150,6 +154,7 @@ want sync_truehd.mkv && sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
 want sync_dts.mkv && sound_clip sync_dts.mkv 5.1 0.0105 -c:a dca -strict -2 -b:a 1509k
 want sync_60.mkv && picture_clip sync_60.mkv 60 sdr
 want sync_50.mkv && picture_clip sync_50.mkv 50 sdr
+want sync_2160.mkv && picture_clip sync_2160.mkv 24 sdr4k
 want sync_hdr10.mkv && picture_clip sync_hdr10.mkv 24 hdr10
 want sync_hdr10plus.mkv && picture_clip sync_hdr10plus.mkv 24 hdr10plus
 want sync_hlg.mkv && picture_clip sync_hlg.mkv 24 hlg
@@ -182,7 +187,7 @@ assert abs(t - start) < 0.002, (t, start)
 print("  first flash at", t)
 ' "$2"
 }
-for f in sync_pcm sync_pcm51 sync_pcm71 sync_walk51 sync_walk71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_walk51 sync_walk71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_2160 sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
 want sync_60.mkv && check sync_60.mkv 3.003 2.002
 want sync_50.mkv && check sync_50.mkv 3.0 2.0
 if want sync_dovi.mkv; then mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }; fi

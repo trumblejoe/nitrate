@@ -22,8 +22,8 @@ data class HeardSpeaker(val name: String, val db: Int?) {
 
 /**
  * What the phone measured on one sound output: a correction per way the sound goes out ([sound], by
- * [AvSync.outputLabel] keys) and per picture ([picture]: display rate "60"/"50" and range
- * "hdr10"/"hdr10plus"/"hlg"/"dovi"/"dovi7", against the check's reference picture), in ms.
+ * [AvSync.outputLabel] keys) and per picture ([picture]: display rate "60"/"50", size "2160" (4K)
+ * and range "hdr10"/"hdr10plus"/"hlg"/"dovi"/"dovi7", against the check's 1080p reference picture), in ms.
  */
 @kotlinx.serialization.Serializable
 data class MeasuredSync(
@@ -32,7 +32,17 @@ data class MeasuredSync(
     val sound: Map<String, Int> = emptyMap(),
     val picture: Map<String, Int> = emptyMap(),
     val atMs: Long = 0,
-)
+    /**
+     * How many shared setups these were taken from as a starting point ([SettingsChange.UseSharedDelays]);
+     * 0: the phone measured them here. Only measured ones are ever shared on.
+     */
+    val shared: Int = 0,
+    /** A correction for every way out and picture, from the HDMI device's own latency report ([EdidFacts.suggestedDelayMs]); 0 when none. */
+    val base: Int = 0,
+) {
+    /** Measured by the phone here (not a shared or reported starting point): only these are ever shared on. */
+    val byPhone: Boolean get() = shared == 0 && base == 0
+}
 
 /** What one clip measured: the sound's lead or lag against the picture ([soundLateMs] positive: sound later). */
 data class AvMeasure(val soundLateMs: Int, val pairs: Int, val spreadMs: Int) {
@@ -74,7 +84,7 @@ object AvSync {
      * first (stereo PCM is the reference), each way the sound can leave the TV, all SDR at 23.976;
      * then the picture clips (stereo PCM sound) at other rates and in HDR.
      */
-    val FORMATS = listOf("pcm", "pcm6", "pcm8", "walk6", "walk8", "dts", "truehd", "eac3", "ac3", "library:dtshd", "library:eac3joc", "picture:60", "picture:50", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
+    val FORMATS = listOf("pcm", "pcm6", "pcm8", "walk6", "walk8", "dts", "truehd", "eac3", "ac3", "library:dtshd", "library:eac3joc", "picture:60", "picture:50", "picture:2160", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
 
     /** The frame rate a clip plays at, for the TV to switch to as it does for a film. */
     fun fpsOf(format: String): Float = when (format) {
@@ -87,6 +97,18 @@ object AvSync {
     fun rangeOf(format: String): String? = format.removePrefix("picture:").takeIf { format.startsWith("picture:") && it in RANGES }
 
     private val RANGES = setOf("hdr10", "hdr10plus", "hlg", "dovi", "dovi7")
+
+    /** A picture clip's size key ("2160" for the 4K clip), or null for the 1080p ones. */
+    fun sizeOf(format: String): String? = format.removePrefix("picture:").takeIf { format.startsWith("picture:") && it == UHD }
+
+    /** A play's size key from its picture's height: "2160" for 4K, null below (the clips' 1080p). */
+    fun sizeKey(height: Int?): String? = UHD.takeIf { (height ?: 0) >= 1600 }
+
+    /** The 4K size key. */
+    const val UHD = "2160"
+
+    /** Clips whose picture is 4K besides the 4K clip itself (profile 7's base layer): the 4K part comes off their own. */
+    private val UHD_CLIPS = setOf("picture:dovi7")
 
     /** Whether a clip times the picture (its sound is the stereo reference's). */
     fun isPicture(format: String) = format.startsWith("picture:")
@@ -197,6 +219,7 @@ object AvSync {
         "dovi" -> "Dolby Vision"
         "dovi7" -> "Dolby Vision 7"
         "24" -> "24 Hz"
+        UHD -> "4K"
         else -> "$key Hz"
     }
 
@@ -380,13 +403,14 @@ object AvSync {
      * ([device], [deviceKey]) for how its sound goes out ([output]), the display's rate ([rate],
      * [rateKey]) and its picture's range ([range]). An output or way out never timed adds nothing.
      */
-    fun delayFor(settings: PlaybackSettings, device: String?, output: String?, rate: String? = null, range: String? = null): Int {
+    fun delayFor(settings: PlaybackSettings, device: String?, output: String?, rate: String? = null, range: String? = null, size: String? = null): Int {
         val m = device?.let { settings.measuredSync[it] }
         return AudioSync.clamp(
-            settings.audioDelayMs +
+            settings.audioDelayMs + (m?.base ?: 0) +
                 (output?.let { m?.sound?.get(it) } ?: 0) +
                 (rate?.let { m?.picture?.get(it) } ?: 0) +
-                (range?.let { m?.picture?.get(it) } ?: 0),
+                (range?.let { m?.picture?.get(it) } ?: 0) +
+                (size?.let { m?.picture?.get(it) } ?: 0),
         )
     }
 
@@ -406,6 +430,8 @@ object AvSync {
         val why: String? = null,
         val rate: String? = null,
         val range: String? = rangeOf(format),
+        /** The 4K clip's size key ([sizeOf]). */
+        val size: String? = sizeOf(format),
         /** The speaker walk's levels ([speakers]). */
         val speakers: List<HeardSpeaker>? = null,
     ) {
@@ -443,9 +469,16 @@ object AvSync {
         timed.filter { !isPicture(it.format) && it !== reference }.forEach { r ->
             if (r.output!! !in sound) sound[r.output] = r.correction!! - (r.rate?.takeIf { it != refRate }?.let { picture[it] } ?: 0)
         }
-        // HDR and Dolby Vision, less their sound way and their rate.
+        // 4K, less its sound way and its rate.
+        timed.filter { it.size != null }.forEach { r ->
+            sound[r.output!!]?.let { s -> picture[r.size!!] = r.correction!! - s - (r.rate?.takeIf { it != refRate }?.let { picture[it] } ?: 0) }
+        }
+        // HDR and Dolby Vision, less their sound way, their rate, and 4K for a 4K clip (a 4K HDR play adds both).
         timed.filter { it.range != null }.forEach { r ->
-            sound[r.output!!]?.let { s -> picture[r.range!!] = r.correction!! - s - (r.rate?.takeIf { it != refRate }?.let { picture[it] } ?: 0) }
+            sound[r.output!!]?.let { s ->
+                picture[r.range!!] = r.correction!! - s - (r.rate?.takeIf { it != refRate }?.let { picture[it] } ?: 0) -
+                    (if (r.format in UHD_CLIPS) picture[UHD] ?: 0 else 0)
+            }
         }
         return Corrections(sound.mapValues { tidy(it.value) }, picture.mapValues { tidy(it.value) })
     }
@@ -502,8 +535,9 @@ object AvSync {
                 // The walk needs its channels to reach the receiver as they are.
                 answer.output != pcm(format.removePrefix("walk").toIntOrNull() ?: 6)
             } else if (isPicture(format)) {
-                // A rate clip the TV played at a rate already timed (it didn't switch), or HDR already timed.
-                rangeOf(format)?.let { range -> timed.any { it.range == range } } ?: timed.any { it.rate == answer.rate }
+                // A rate clip the TV played at a rate already timed (it didn't switch), or HDR or 4K already timed.
+                sizeOf(format)?.let { size -> timed.any { it.size == size } }
+                    ?: rangeOf(format)?.let { range -> timed.any { it.range == range } } ?: timed.any { it.rate == answer.rate }
             } else {
                 timed.any { !isPicture(it.format) && it.output == answer.output }
             }

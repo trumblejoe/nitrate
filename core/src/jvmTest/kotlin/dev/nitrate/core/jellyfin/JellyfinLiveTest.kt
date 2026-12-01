@@ -1252,7 +1252,7 @@ class JellyfinLiveTest {
             assertEquals(listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
             assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
             // The shared database's lookups answer whether or not anything was shared yet.
-            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }}")
+            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }} · delays: ${a.communityDelays("DENON-AVR", "AVR-S540BT", "OLED C3", "AFTKRT")}")
             // The conversion reader answers for the caller's own plays only: nothing running is "no content".
             if (a.companion()?.features?.contains("conversion") == true) {
                 assertEquals(204, a.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to "nitrate-live-none")).status.value)

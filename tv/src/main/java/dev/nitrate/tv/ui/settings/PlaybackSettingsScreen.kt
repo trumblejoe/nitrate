@@ -161,7 +161,7 @@ private fun LazyListScope.mainPage(
     }
     offers.forEachIndexed { i, o ->
         item {
-            ChoiceRow("🔁 ${o.headline}", "Do the same", null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
+            ChoiceRow("${o.mark} ${o.headline}", o.action, null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
         }
     }
     section("Audio")
@@ -188,6 +188,14 @@ private fun LazyListScope.mainPage(
     if (receivers != null) item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         ReceiverRow(settings, update, receivers, output)
+    }
+    // What the HDMI device says of itself (name, lip-sync latencies, sound formats), only on boxes that let Nitrate read it.
+    item {
+        val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+        val report by androidx.compose.runtime.produceState<dev.nitrate.core.playback.EdidFacts?>(null, output) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nitrate.android.playback.EdidReader.read() }
+        }
+        report?.let { ChoiceRow("HDMI device report", "", it.describe()) {} }
     }
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
@@ -220,7 +228,13 @@ private fun LazyListScope.mainPage(
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
     settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
         item {
-            ChoiceRow("Measured by your phone · ${m.label.ifBlank { device }}", "Clear", dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture)) {
+            val from = when {
+                m.shared > 0 -> "Shared start (${m.shared}) · "
+                m.base != 0 -> "HDMI report · "
+                else -> "Measured by your phone · "
+            }
+            val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { "All ${dev.nitrate.core.playback.AvSync.signed(it)}" }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture).ifEmpty { null })
+            ChoiceRow(from + m.label.ifBlank { device }, "Clear", values.joinToString(" · ")) {
                 update { it.copy(measuredSync = it.measuredSync - device) }
             }
         }

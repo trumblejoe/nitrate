@@ -143,6 +143,35 @@ class AvSyncTest {
         assertEquals("HDR10+", AvSync.pictureLabel("hdr10plus"))
     }
 
+    /** 4K is timed on its own, and comes off profile 7's 4K clip, so a 4K Dolby Vision 7 play adds each once. */
+    @Test fun fourKIsItsOwnPictureCorrection() {
+        fun r(format: String, output: String, late: Int) = AvSync.Result(format, output, AvMeasure(late, 15, 4), rate = "24")
+        val c = AvSync.corrections(listOf(r("pcm", "pcm2", 40), r("picture:2160", "pcm2", 70), r("picture:dovi7", "pcm2", 105), r("picture:hdr10", "pcm2", 60)))
+        assertEquals(mapOf("2160" to -30, "dovi7" to -35, "hdr10" to -20), c.picture)
+        assertEquals("4K", AvSync.pictureLabel("2160"))
+        assertEquals("2160", AvSync.sizeKey(2160))
+        assertNull(AvSync.sizeKey(1080))
+        // A 4K profile 7 play: the stereo way, 4K and profile 7, once each.
+        val s = AvSync.saved(PlaybackSettings(), "HDMI:AVR", "AVR (HDMI)", c.sound, c.picture)
+        assertEquals(-40 - 30 - 35, AvSync.delayFor(s, "HDMI:AVR", "pcm2", "24", "dovi7", "2160"))
+        // A 1080p HDR10 play: no 4K part.
+        assertEquals(-40 - 20, AvSync.delayFor(s, "HDMI:AVR", "pcm2", "24", "hdr10", AvSync.sizeKey(1080)))
+    }
+
+    /** The 4K clip times even though its rate (24) was timed already; a second run of it would be skipped. */
+    @Test fun fourKClipIsntSkippedForItsRate() = kotlinx.coroutines.test.runTest {
+        val played = mutableListOf<String>()
+        val results = AvSync.run(
+            formats = listOf("picture:2160", "pcm"),
+            play = { played += it },
+            playing = { _, _ -> AvSync.Playing("pcm2", "24") },
+            stop = {},
+            record = { kotlinx.coroutines.delay(AvSync.SETTLE_MS + 1); recording(0, seed = played.size) },
+        )
+        assertEquals(listOf("pcm", "picture:2160", "again:pcm"), results.map { it.format })
+        assertEquals("2160", results[1].size)
+    }
+
     @Test fun untimedFormatsAreThoseTheTvSendsAndTheLibraryHolds() {
         val tv = AvSync.untimedOf(setOf(DeviceCapabilities.DTS_HD, DeviceCapabilities.ATMOS_EAC3))
         assertEquals(listOf("dtshd", "eac3joc"), tv)

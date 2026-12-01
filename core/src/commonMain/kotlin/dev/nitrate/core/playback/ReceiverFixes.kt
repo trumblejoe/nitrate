@@ -61,8 +61,29 @@ data class ReceiverOffer(
     val devices: Int,
     /** "Another device on DENON-AVR decodes DTS here". */
     val headline: String,
-    /** A picture choice instead ([SettingsChange]: convert 10-bit, above 1080p, or always). */
+    /** A picture choice instead ([SettingsChange]: convert 10-bit, above 1080p, or always), or shared audio sync. */
     val change: SettingsChange? = null,
+    /** The button's words. */
+    val action: String = "Do the same",
+    /** Where it's from: 🔁 others with this receiver or TV box, 🔌 the HDMI device's own report. */
+    val mark: String = "🔁",
+)
+
+/**
+ * Audio sync measured by people elsewhere with the same receiver (by its HDMI name, and its model
+ * when they gave one) and the same TV, the median of each way out and picture (the shared database,
+ * read by the Companion: `/Nitrate/Devices/Delays`). [model] and [device] are empty when this answer
+ * isn't narrowed to one receiver model or one TV box.
+ */
+@kotlinx.serialization.Serializable
+data class CommunityDelays(
+    val receiver: String = "",
+    val model: String = "",
+    val tv: String = "",
+    val device: String = "",
+    val records: Int = 0,
+    val sound: Map<String, Int> = emptyMap(),
+    val picture: Map<String, Int> = emptyMap(),
 )
 
 /**
@@ -138,6 +159,40 @@ object ReceiverFixes {
     }
 
     /** [settings] with [offer] taken. */
+    /**
+     * Shared audio sync as a starting point for the sound output [device] ([AvSync.deviceKey]) when
+     * the phone never measured it here: what [community] setups like this one measured. Taken, it
+     * stands until the phone's own check replaces it.
+     */
+    fun delayOffer(own: PlaybackSettings, device: String, label: String, community: CommunityDelays?): ReceiverOffer? {
+        val c = community?.takeIf { it.records > 0 && (it.sound.isNotEmpty() || it.picture.isNotEmpty()) } ?: return null
+        if (device in own.measuredSync) return null
+        val setup = listOfNotNull(c.model.ifBlank { c.receiver }.takeIf { it.isNotBlank() }, c.tv.takeIf { it.isNotBlank() }).joinToString(" + ")
+        return ReceiverOffer(
+            decode = null, devices = c.records,
+            headline = "Audio sync from ${c.records} ${if (c.records == 1) "setup" else "setups"} with $setup: ${AvSync.summary(c.sound, c.picture)}",
+            change = SettingsChange.UseSharedDelays(device, label, c.sound, c.picture, c.records),
+            action = "Use as a start",
+        )
+    }
+
+    /**
+     * The HDMI device's own lip-sync report ([EdidFacts], where the box lets Nitrate read it) as a
+     * starting point for an output never timed here, when its picture and sound latencies differ.
+     */
+    fun reportedOffer(own: PlaybackSettings, device: String, label: String, report: EdidFacts?): ReceiverOffer? {
+        val r = report ?: return null
+        val delay = r.suggestedDelayMs ?: return null
+        if (device in own.measuredSync) return null
+        return ReceiverOffer(
+            decode = null, devices = 0,
+            headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, sound ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
+            change = SettingsChange.UseReportedDelay(device, label, delay),
+            action = "Use as a start",
+            mark = "🔌",
+        )
+    }
+
     fun take(settings: PlaybackSettings, offer: ReceiverOffer): PlaybackSettings = offer.change?.apply(settings) ?: when (offer.decode) {
         null -> settings.withDtsOutput(DtsOutput.CORE)
         "dts" -> settings.withDtsOutput(DtsOutput.DECODE)

@@ -35,6 +35,11 @@ than 5 records a day from one account is refused with a comment saying why.
   rates, frame-rate matching, and what the server converts (formats, 10-bit, above a height).
 - **Plays**, **Measured**, **Checked**: how real plays went per format, the phone's audio sync
   measurements, and the answers to Nitrate's TV & receiver check (by its own clips' titles).
+- **Delays**: the phone's audio sync measurements as numbers (milliseconds per way the sound goes
+  out and per picture: refresh rate, 4K, HDR), only ones the phone measured, never a starting point
+  taken from this database or from the HDMI device's own report. `summary.json`'s `Delays` gives
+  each setup's median (receiver and TV, narrowed by the receiver's model and the TV box where
+  shared), which Nitrate offers as a starting point to people with the same setup.
 
 **Never in a record:** people, accounts, devices' own names or ids, film or episode titles, the
 server's name or address.

@@ -136,8 +136,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         }
                         offers.forEach { o ->
                             ListItem(
-                                headlineContent = { Text("🔁 ${o.headline}") },
-                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text("Do the same") } },
+                                headlineContent = { Text("${o.mark} ${o.headline}") },
+                                trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text(o.action) } },
                             )
                         }
                     }

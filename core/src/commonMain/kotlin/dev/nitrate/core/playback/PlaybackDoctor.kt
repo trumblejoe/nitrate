@@ -62,6 +62,19 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(deinterlaceOnServer = true)
     }
 
+    /** Audio sync others measured with the same receiver and TV, as this output's starting point ([MeasuredSync.shared]). */
+    data class UseSharedDelays(val device: String, val label: String, val sound: Map<String, Int>, val picture: Map<String, Int>, val setups: Int) : SettingsChange {
+        override fun apply(s: PlaybackSettings) =
+            if (device in s.measuredSync) s
+            else s.copy(measuredSync = s.measuredSync + (device to MeasuredSync(label, sound.mapValues { AudioSync.clamp(it.value) }, picture.mapValues { AudioSync.clamp(it.value) }, shared = setups)))
+    }
+
+    /** The HDMI device's own lip-sync report as this output's starting audio sync ([MeasuredSync.base]). */
+    data class UseReportedDelay(val device: String, val label: String, val delayMs: Int) : SettingsChange {
+        override fun apply(s: PlaybackSettings) =
+            if (device in s.measuredSync) s else s.copy(measuredSync = s.measuredSync + (device to MeasuredSync(label, base = AudioSync.clamp(delayMs))))
+    }
+
     data object AllowDirectPlay : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(allowDirectPlay = true)
     }

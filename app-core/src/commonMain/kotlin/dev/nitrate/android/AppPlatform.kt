@@ -73,6 +73,9 @@ interface AppPlatform {
     /** Where media sound goes now (HDMI to a receiver, the TV, headphones…), with what it claims to take; null where unknown. */
     fun soundOutput(): dev.nitrate.core.playback.SoundOutput? = null
 
+    /** What the HDMI device's EDID says, where this box lets an app read it; null elsewhere (most boxes, phones, iOS, Windows). */
+    fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = null
+
     /** Draws PDF pages for the comic reader; null where the device can't. */
     fun pdfPages(): dev.nitrate.android.comics.PdfPages? = null
 

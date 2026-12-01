@@ -1192,16 +1192,32 @@ class AppContainer(
      * to offer here ([dev.nitrate.core.playback.ReceiverFixes]); none without the Companion.
      */
     suspend fun receiverOffers(receiver: String, model: String = ""): List<dev.nitrate.core.playback.ReceiverOffer> {
-        if (companionState.value?.features?.contains("devices") != true) return emptyList()
         val own = playbackSettings.current()
+        // The HDMI device's own lip-sync report (where the box lets Nitrate read it), needing no server.
+        val output = platform.soundOutput()
+        val reported = output?.let { o ->
+            dev.nitrate.core.playback.ReceiverFixes.reportedOffer(
+                own, dev.nitrate.core.playback.AvSync.deviceKey(o.key, tunneled = false), dev.nitrate.core.playback.AvSync.deviceLabel(o.label, tunneled = false),
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() },
+            )
+        }
+        if (companionState.value?.features?.contains("devices") != true) return listOfNotNull(reported)
         // The picture side: what people with this same TV box have the server convert (whatever the receiver).
         val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull(), own.tvModel)
-        if (receiver.isBlank()) return box
+        if (receiver.isBlank()) return listOfNotNull(reported) + box
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)
         // Then what people elsewhere chose for the same receiver (the shared database), unless the household already offers it.
         val community = dev.nitrate.core.playback.ReceiverFixes.communityOffers(own, runCatching { server.receiverCommunity(receiver) }.getOrNull(), model, capabilities.model)
-        return household + community.filter { c -> household.none { it.decode == c.decode } } + box
+        // Audio sync others measured with this receiver and TV, for an output the phone never timed here.
+        val delays = output?.takeIf { own.tvModel.isNotBlank() }?.let { o ->
+            dev.nitrate.core.playback.ReceiverFixes.delayOffer(
+                own, dev.nitrate.core.playback.AvSync.deviceKey(o.key, tunneled = false), dev.nitrate.core.playback.AvSync.deviceLabel(o.label, tunneled = false),
+                runCatching { server.communityDelays(receiver, model, own.tvModel, capabilities.model) }.getOrNull(),
+            )
+        }
+        // The phone's measurements of setups like this one come before the device's own report.
+        return household + community.filter { c -> household.none { it.decode == c.decode } } + listOfNotNull(delays ?: reported) + box
     }
 
     /**
@@ -1222,6 +1238,7 @@ class AppContainer(
                 caps = capabilities, settings = settings, overview = lastOverview?.second, tests = testPlays.value.values,
                 output = platform.soundOutput(),
                 display = runCatching { platform.displaySnapshot() }.getOrNull(),
+                reported = runCatching { platform.hdmiReport() }.getOrNull(),
             )
             runCatching { server.sendDeviceSummary(summary) }
         }
