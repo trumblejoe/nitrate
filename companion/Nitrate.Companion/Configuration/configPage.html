@@ -389,14 +389,33 @@
                         record.style.cssText = 'max-height: 16em; overflow: auto; white-space: pre-wrap;';
                         record.textContent = JSON.stringify(s.Record, null, 2);
                         var share = document.createElement('a');
-                        share.href = s.ShareUrl;
                         share.target = '_blank';
                         share.rel = 'noopener';
                         share.className = 'button-link';
-                        share.textContent = 'Share on GitHub';
                         list.appendChild(title);
                         list.appendChild(record);
-                        list.appendChild(share);
+                        if (s.InLink !== false) {
+                            share.href = s.ShareUrl;
+                            share.textContent = 'Share on GitHub';
+                            list.appendChild(share);
+                        } else {
+                            // Too long for a link: copied, then pasted into the form's Record field.
+                            var note = document.createElement('div');
+                            note.className = 'fieldDescription';
+                            note.textContent = 'Too long for a link: copy it, then paste it into the form\'s Record field.';
+                            var copy = document.createElement('button');
+                            copy.type = 'button';
+                            copy.className = 'raised button-submit';
+                            copy.textContent = 'Copy record';
+                            copy.addEventListener('click', function () {
+                                navigator.clipboard.writeText(s.RecordText).then(function () { copy.textContent = 'Copied ✓'; });
+                            });
+                            share.href = s.FormUrl;
+                            share.textContent = 'Open the form on GitHub';
+                            list.appendChild(note);
+                            list.appendChild(copy);
+                            list.appendChild(share);
+                        }
                     });
                 }, function () { status.textContent = 'Needs a newer plugin logic.'; });
             });

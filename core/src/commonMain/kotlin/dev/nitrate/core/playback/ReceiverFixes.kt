@@ -191,8 +191,25 @@ object ReceiverFixes {
         return ReceiverOffer(
             decode = null, devices = 0,
             headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, sound ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
-            change = SettingsChange.UseReportedDelay(device, label, delay),
+            change = SettingsChange.UseReportedDelay(device, label, delay, r.interlacedExtraMs),
             action = "Use as a start",
+            mark = "🔌",
+        )
+    }
+
+    /**
+     * The speakers the HDMI device lists ([EdidFacts.speakerLayout]) for an output whose speakers
+     * were never set, a device plugged straight in ([OutputKind.HDMI]; over ARC the EDID is the TV's).
+     */
+    fun speakerOffer(own: PlaybackSettings, output: SoundOutput?, report: EdidFacts?): ReceiverOffer? {
+        val o = output?.takeIf { it.kind == OutputKind.HDMI && it.key !in own.speakerLayouts } ?: return null
+        val layout = report?.speakerLayout?.takeIf { it != SpeakerLayout.STEREO } ?: return null
+        val heights = report.heightSpeakers.takeIf { it > 0 }?.let { " and $it height${if (it == 1) "" else "s"}" }.orEmpty()
+        return ReceiverOffer(
+            decode = null, devices = 0,
+            headline = "${report.name.ifBlank { o.name }} lists ${layout.label} speakers$heights",
+            change = SettingsChange.SetSpeakers(o.key, layout),
+            action = "Use",
             mark = "🔌",
         )
     }

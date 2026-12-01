@@ -1,3 +1,4 @@
 /build
 /.cxx
 /src/main/jni/ffmpeg
+/src/main/jni/dav1d-src

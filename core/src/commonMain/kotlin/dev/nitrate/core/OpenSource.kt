@@ -18,10 +18,15 @@ object OpenSource {
         OpenSourceComponent(
             "FFmpeg", "GNU LGPL 2.1 or later", "LGPL-2.1.txt", "https://ffmpeg.org",
             note = "Decodes DTS, Dolby TrueHD, Dolby Digital (Plus), ALAC, MPEG audio (MP1, MP2, MP3) and Opus with more than two channels, and H.264 (including 10-bit), MPEG-2, " +
-                "MPEG-4 Part 2 and VC-1 video up to 1080p, when the device can't. Built from FFmpeg release/6.0 with only " +
+                "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device can't. Built from FFmpeg release/6.0 with only " +
                 "those decoders (plus libswscale and libswresample) and nothing GPL or non-free; it's a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
                 "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
+        ),
+        OpenSourceComponent(
+            "dav1d", "BSD 2-Clause License", "BSD-2-dav1d.txt", "https://code.videolan.org/videolan/dav1d",
+            note = "AV1 decoding for Nitrate's software video decoder on devices without AV1 hardware. dav1d 1.5.1, " +
+                "built static into libffmpegJNI.so; build script: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
         ),
         OpenSourceComponent(
             "libass", "ISC License", "ISC-libass.txt", "https://github.com/libass/libass",

@@ -1,5 +1,5 @@
 // Nitrate's software video decoder over FFmpeg (LGPL build, see tools/build-ffmpeg.sh): H.264
-// (including 10-bit "Hi10P"), MPEG-2, MPEG-4 Part 2 and VC-1, for devices with no decoder of
+// (including 10-bit "Hi10P"), MPEG-2, MPEG-4 Part 2, VC-1, VP9 and AV1 (dav1d), for devices with no decoder of
 // their own. Packets in, frames out as 8-bit 4:2:0 planes into the output buffer, then copied
 // into the Surface as YV12. Nitrate's own code (not part of Media3's extension).
 #include <android/log.h>

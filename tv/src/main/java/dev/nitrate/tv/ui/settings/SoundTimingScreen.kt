@@ -72,6 +72,8 @@ fun SoundTimingScreen(
     val running = job?.isActive == true && !finished
     val primary = remember { FocusRequester() }
     val runner = remember { dev.nitrate.android.playback.SoundTimingRunner(context.applicationContext, container.server) }
+    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.SOUND_TIMING.id) }
 
     // The TV mustn't sleep halfway through: the check plays sound only, with no picture to keep it awake.
     val view = LocalView.current
@@ -127,8 +129,13 @@ fun SoundTimingScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Button(onClick = { begin(f) }, modifier = Modifier.focusRequester(primary)) {
-                            Text((if (results.isEmpty()) "Start" else "Check again") + " (about ${SoundTiming.minutes(f.size)} min)")
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Button(onClick = { begin(f) }, modifier = Modifier.focusRequester(primary)) {
+                                Text((if (results.isEmpty()) "Start" else "Check again") + " (about ${SoundTiming.minutes(f.size)} min)")
+                            }
+                            // Formats not timed yet (a new receiver, an update): just those, the rest kept.
+                            val new = if (results.isEmpty()) emptyList() else f.filter { it.codec !in results }
+                            if (new.isNotEmpty()) OutlinedButton(onClick = { begin(new) }) { Text("✚ New ones only (${new.size})") }
                         }
                     }
                 }

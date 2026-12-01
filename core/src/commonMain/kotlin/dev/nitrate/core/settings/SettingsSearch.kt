@@ -30,6 +30,7 @@ enum class SettingsPlace(val path: String) {
     PARTNERS("Your watching › Watch groups"),
     CATALOGS("Your watching › Comic catalogs"),
     REMOTE("Your watching › Control a device"),
+    CHECKUP("Tools › Checkup"),
     GUIDE("Tools › Checking how things play"),
     PLAYBACK_TEST("Tools › Playback test"),
     AUDIO_TEST("Tools › Audio channel test"),
@@ -198,6 +199,7 @@ object SettingsSearch {
         SettingEntry("Comic catalogs", SettingsPlace.CATALOGS, "opds komga kavita calibre clu books"),
         SettingEntry("Control a device", SettingsPlace.REMOTE, "remote tv play on cast", P),
         // Tools
+        SettingEntry("Checkup", SettingsPlace.CHECKUP, "checks tests run again what to run new since setup undo put back sound picture timing"),
         SettingEntry("Checking how things play", SettingsPlace.GUIDE, "guide help hdr surround stutter troubleshooting"),
         SettingEntry("Playback test", SettingsPlace.PLAYBACK_TEST, "device check samples decoder", T),
         SettingEntry("Audio channel test", SettingsPlace.AUDIO_TEST, "speakers voice each channel surround", T),

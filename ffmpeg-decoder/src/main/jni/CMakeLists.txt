@@ -26,6 +26,14 @@ project(libffmpegJNI C CXX)
 set(ffmpeg_location "${CMAKE_CURRENT_SOURCE_DIR}/ffmpeg")
 set(ffmpeg_binaries "${ffmpeg_location}/android-libs/${ANDROID_ABI}")
 
+# dav1d (AV1, BSD-2-Clause) when this FFmpeg was built with it (tools/build-ffmpeg.sh), linked after libavcodec.
+set(nitrate_dav1d "")
+if(EXISTS "${ffmpeg_binaries}/libdav1d.a")
+    add_library(dav1d STATIC IMPORTED)
+    set_target_properties(dav1d PROPERTIES IMPORTED_LOCATION "${ffmpeg_binaries}/libdav1d.a")
+    set(nitrate_dav1d dav1d)
+endif()
+
 foreach(ffmpeg_lib avutil swresample swscale avcodec)
     set(ffmpeg_lib_filename lib${ffmpeg_lib}.a)
     set(ffmpeg_lib_file_path ${ffmpeg_binaries}/${ffmpeg_lib_filename})
@@ -57,6 +65,7 @@ target_link_libraries(ffmpegJNI
                       PRIVATE swresample
                       PRIVATE swscale
                       PRIVATE avcodec
+                      PRIVATE ${nitrate_dav1d}
                       PRIVATE avutil
                       PRIVATE ${android_log_lib})
 

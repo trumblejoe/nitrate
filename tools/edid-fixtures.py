@@ -43,7 +43,36 @@ def expected(text):
     d = decoded(text)
     name = re.search(r"Display Product Name: '([^']*)'", d)
     out = {"name": name.group(1).strip() if name else "", "formats": [], "pcmChannels": None, "dtsX": False,
-           "truehdAtmos": False, "address": "", "videoLatencyMs": None, "audioLatencyMs": None}
+           "truehdAtmos": False, "address": "", "videoLatencyMs": None, "audioLatencyMs": None,
+           "speakers": [], "interlacedVideoLatencyMs": None, "interlacedAudioLatencyMs": None, "hdr": [], "hdrMaxNits": None,
+           "rgbRangeSelectable": False}
+    block = None
+    hdr = set()
+    for line in d.splitlines():
+        if re.match(r"  \S", line):
+            block = line.strip()
+            if block.startswith("Vendor-Specific Video Data Block (Dolby)"):
+                hdr.add("DOVI")
+            if block.startswith("Vendor-Specific Video Data Block (HDR10+)"):
+                hdr.add("HDR10Plus")
+            continue
+        t = line.strip()
+        if block == "Speaker Allocation Data Block:" and " - " in t:
+            short = t.split(" - ")[0]
+            if short not in out["speakers"]:
+                out["speakers"].append(short)
+        if block == "HDR Static Metadata Data Block:":
+            if t == "SMPTE ST2084":
+                hdr.add("HDR10")
+            if t == "Hybrid Log-Gamma":
+                hdr.add("HLG")
+            m = re.match(r"Desired content max luminance: (\d+) \(([\d.]+) cd/m\^2\)", t)
+            # A raw 0 means "not given" (CTA-861.3); edid-decode still prints the formula's 50.
+            if m and int(m.group(1)) != 0:
+                out["hdrMaxNits"] = round(float(m.group(2)))
+        if block == "Video Capability Data Block:" and t.startswith("RGB quantization: Selectable"):
+            out["rgbRangeSelectable"] = True
+    out["hdr"] = [k for k in ("HDR10", "HLG", "DOVI", "HDR10Plus") if k in hdr]
     formats = set()
     current = None
     in_audio = False
@@ -77,6 +106,10 @@ def expected(text):
         au = re.search(r"^    Audio latency: (\d+) ms", m.group(1), re.M)
         out["videoLatencyMs"] = int(v.group(1)) if v else None
         out["audioLatencyMs"] = int(au.group(1)) if au else None
+        iv = re.search(r"^    Interlaced video latency: (\d+) ms", m.group(1), re.M)
+        ia = re.search(r"^    Interlaced audio latency: (\d+) ms", m.group(1), re.M)
+        out["interlacedVideoLatencyMs"] = int(iv.group(1)) if iv else None
+        out["interlacedAudioLatencyMs"] = int(ia.group(1)) if ia else None
     return out
 
 

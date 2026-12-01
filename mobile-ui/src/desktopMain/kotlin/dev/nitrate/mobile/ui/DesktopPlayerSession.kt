@@ -46,6 +46,12 @@ class DesktopPlayerSession(
     val item: StateFlow<MediaItem?> = _item
     private val _plan = MutableStateFlow<PlaybackPlan?>(null)
     val plan: StateFlow<PlaybackPlan?> = _plan
+    private val conversion = dev.nitrate.android.ServerConversionWatch(server, scope)
+    /** What the server says it's doing with this play while it converts it, for Info. */
+    val serverReport: StateFlow<dev.nitrate.core.playback.ServerConversion?> = conversion.report
+    init {
+        scope.launch { _plan.collect { conversion.follow(it, local = download != null) } }
+    }
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
     private val _positionMs = MutableStateFlow(0L)

@@ -25,6 +25,12 @@ public enum TestClipKind
     /// playback would and records whether it played, on what decoder and how smoothly.
     /// </summary>
     Decode,
+
+    /// <summary>
+    /// How the picture looks (tools/generate-look-clips.sh): the TV check plays it and asks what the
+    /// person sees, e.g. whether the box and TV agree on the colour range (black level).
+    /// </summary>
+    Look,
 }
 
 /// <summary>One check clip shipped inside the plugin.</summary>
@@ -63,6 +69,7 @@ public static class TestClipCatalog
         ("decode_h264_422.mkv", "H.264 4:2:2", TestClipKind.Decode, "h264-422", "Plays smoothly."),
         ("decode_interlaced.mkv", "Interlaced 1080i", TestClipKind.Decode, "interlaced", "The moving bars' edges are smooth, not combed."),
         ("decode_mp2.ts", "MP2 sound (TV recordings)", TestClipKind.Decode, "mp2", "Plays with sound."),
+        ("look_blacklevel.mkv", "Black level", TestClipKind.Look, "blacklevel", "Five numbered dark bars show; the bar marked × doesn't."),
         ("sync_pcm.mkv", "Audio sync · PCM", TestClipKind.Sync, "pcm", "Flashes and beeps for the phone to time."),
         ("sync_pcm51.mkv", "Audio sync · PCM 5.1", TestClipKind.Sync, "pcm6", "Flashes and beeps for the phone to time."),
         ("sync_pcm71.mkv", "Audio sync · PCM 7.1", TestClipKind.Sync, "pcm8", "Flashes and beeps for the phone to time."),

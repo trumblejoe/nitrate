@@ -120,7 +120,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -136,6 +136,7 @@ private fun LazyListScope.mainPage(
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
     tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
+    displayHdr: Set<String> = emptySet(),
 ) {
     // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
     // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
@@ -202,7 +203,7 @@ private fun LazyListScope.mainPage(
             Column {
                 ChoiceRow("HDMI device report", "", r.describe()) {}
                 // Where it and this box disagree about what goes untouched.
-                r.disagreements(output).forEach { note -> ChoiceRow("⚠ $note", "", null) {} }
+                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow("⚠ $note", "", null) {} }
             }
         }
     }

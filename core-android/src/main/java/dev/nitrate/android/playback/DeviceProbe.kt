@@ -117,7 +117,9 @@ object DeviceProbe {
                 ?.let { if (software && codec == "h264" && it.missingProfiles.isNotEmpty()) it.copy(softwareProfiles = true) else it }
                 // The device's own decoders, with 10-bit from Nitrate's when they're 8-bit only (Hi10P H.264).
                 ?.let { if (software && !it.tenBit && codec == "h264") it.copy(softwareTenBit = true) else it }
-                // None of its own: Nitrate's software decoder, up to 1080p (10-bit for H.264).
+                // None of its own: Nitrate's software decoder, up to 1080p (10-bit for H.264; 8-bit for
+                // the rest, AV1 and VP9 included: its pictures go out 8-bit, so 10-bit HDR would be
+                // shown flat; the server converts those).
                 ?: if (software) VideoCodecCaps(codec, mime, DeviceCapabilities.SOFTWARE_VIDEO_DECODER, hardware = false,
                     maxWidth = 1920, maxHeight = 1080, tenBit = codec == "h264") else null
         }.associateBy { it.codec }

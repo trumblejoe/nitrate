@@ -606,6 +606,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
         plan.infoSections(
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
+            serverReport = session.serverReport.collectAsState().value,
         ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + mpvRows) else it }
     NitrateDialog(
         onDismissRequest = onDismiss,

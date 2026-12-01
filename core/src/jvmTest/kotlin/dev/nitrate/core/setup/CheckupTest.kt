@@ -1,0 +1,150 @@
+package dev.nitrate.core.setup
+
+import dev.nitrate.core.playback.Answer
+import dev.nitrate.core.playback.AvSync
+import dev.nitrate.core.playback.CheckClip
+import dev.nitrate.core.playback.CheckedClip
+import dev.nitrate.core.playback.DeviceCheck
+import dev.nitrate.core.playback.EdidFacts
+import dev.nitrate.core.playback.MeasuredSync
+import dev.nitrate.core.playback.OutputKind
+import dev.nitrate.core.playback.Outcome
+import dev.nitrate.core.playback.PlaybackSettings
+import dev.nitrate.core.playback.PlaybackTest
+import dev.nitrate.core.playback.SeenClip
+import dev.nitrate.core.playback.SoundOutput
+import dev.nitrate.core.playback.SoundTimingResult
+import dev.nitrate.core.playback.SpeakerLayout
+import dev.nitrate.core.playback.TimingVerdict
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class CheckupTest {
+    private val denon = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8)
+    private val clips = listOf(
+        CheckClip("hdr10", "HDR10", "Picture", "HDR10", "HDR badge"),
+        CheckClip("dts", "DTS", "Sound", "dts", "DTS on the receiver"),
+    )
+    private val allPlayed = PlaybackTest.CLIPS.associate { it.key to CheckedClip(Outcome.PASSED) }
+
+    private fun facts(s: PlaybackSettings, output: SoundOutput? = denon, report: EdidFacts? = null) = CheckupFacts(
+        tv = true, settings = s, model = "Box", output = output, report = report, clips = clips, timeable = listOf("dts"), companion = true,
+    )
+
+    private fun item(s: PlaybackSettings, part: CheckupPart, output: SoundOutput? = denon, report: EdidFacts? = null) =
+        Checkup.items(facts(s, output, report)).first { it.part == part }
+
+    private fun seen(at: Long) = SeenClip(Answer.YES, "HDR10", "HDR10", at)
+
+    @Test fun `nothing run yet, every check is to do, the due ones first`() {
+        val items = Checkup.items(facts(PlaybackSettings()))
+        assertEquals(CheckupPart.entries.toSet(), items.map { it.part }.toSet())
+        assertTrue(items.all { it.state == CheckupState.TO_DO })
+        assertEquals(listOf("New sound output: DENON-AVR (HDMI)"), items.first { it.part == CheckupPart.SPEAKERS }.reasons)
+    }
+
+    @Test fun `a phone or computer has only its speakers, and none for a stereo output`() {
+        val phone = facts(PlaybackSettings()).copy(tv = false)
+        assertEquals(listOf(CheckupPart.SPEAKERS), Checkup.items(phone).map { it.part })
+        assertTrue(Checkup.items(phone.copy(output = SoundOutput(OutputKind.entries.first { it.stereoOnly }, "", 2))).isEmpty())
+    }
+
+    @Test fun `clips an update added are new parts, run on their own`() {
+        val s = PlaybackSettings(deviceCheck = DeviceCheck(10, "Box", clips = allPlayed - PlaybackTest.CLIPS.last().key, seen = mapOf("hdr10" to seen(10))))
+        val test = item(s, CheckupPart.PLAYBACK_TEST)
+        assertEquals(CheckupState.NEW_PARTS, test.state)
+        assertEquals(listOf(PlaybackTest.CLIPS.last().key), test.newParts)
+        val tv = item(s, CheckupPart.TV_CHECK)
+        assertEquals(CheckupState.NEW_PARTS, tv.state)
+        assertEquals(listOf("dts"), tv.newParts)
+        assertEquals(listOf("1 new clip"), tv.reasons)
+    }
+
+    @Test fun `a check run on another model is run again`() {
+        val s = PlaybackSettings(deviceCheck = DeviceCheck(10, "Other box", clips = allPlayed))
+        assertEquals(CheckupState.RUN_AGAIN, item(s, CheckupPart.PLAYBACK_TEST).state)
+    }
+
+    @Test fun `a new TV or receiver after a check asks for it again`() {
+        val check = DeviceCheck(10, "Box", clips = allPlayed, seen = clips.associate { it.id to seen(100) },
+            sound = mapOf("dts" to SoundTimingResult("dts", TimingVerdict.STEADY, atMs = 100)))
+        val before = PlaybackSettings(deviceCheck = check, hdmi = HdmiStamp("a", "DON DENON-AVR", sinceMs = 50))
+        assertEquals(CheckupState.UP_TO_DATE, item(before, CheckupPart.TV_CHECK).state)
+        assertEquals(CheckupState.UP_TO_DATE, item(before, CheckupPart.SOUND_TIMING).state)
+        val after = before.copy(hdmi = HdmiStamp("b", "SNY Bravia", sinceMs = 500))
+        assertEquals(CheckupState.RUN_AGAIN, item(after, CheckupPart.TV_CHECK).state)
+        assertEquals(listOf("TV or receiver changed: SNY Bravia"), item(after, CheckupPart.SOUND_TIMING).reasons)
+    }
+
+    @Test fun `audio sync measured here is up to date, a starting point asks to be timed`() {
+        val key = AvSync.deviceKey(denon.key, tunneled = false)
+        val measured = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)))
+        assertEquals(CheckupState.UP_TO_DATE, item(measured, CheckupPart.AUDIO_SYNC).state)
+        val reported = PlaybackSettings(measuredSync = mapOf(key to MeasuredSync("Denon", base = 30, atMs = 100)))
+        assertEquals(CheckupState.RUN_AGAIN, item(reported, CheckupPart.AUDIO_SYNC).state)
+        val elsewhere = PlaybackSettings(measuredSync = mapOf("HDMI:Other" to MeasuredSync("Other", mapOf("ac3" to 40), atMs = 100)))
+        assertEquals(listOf("Not timed for DENON-AVR (HDMI)"), item(elsewhere, CheckupPart.AUDIO_SYNC).reasons)
+    }
+
+    @Test fun `speakers chosen against what the receiver reports`() {
+        val s = PlaybackSettings(speakerLayouts = mapOf(denon.key to SpeakerLayout.STEREO))
+        val report = EdidFacts(name = "DENON-AVR", speakers = listOf("FL/FR", "LFE1", "FC", "RLC/RRC", "BL/BR"))
+        assertEquals(CheckupState.RUN_AGAIN, item(s, CheckupPart.SPEAKERS, report = report).state)
+        assertEquals(CheckupState.UP_TO_DATE, item(s, CheckupPart.SPEAKERS).state)
+    }
+
+    @Test fun `without the Companion its checks say so and aren't due`() {
+        val f = facts(PlaybackSettings()).copy(clips = emptyList(), companion = false)
+        val items = Checkup.items(f)
+        assertEquals(CheckupState.NOT_HERE, items.first { it.part == CheckupPart.TV_CHECK }.state)
+        assertEquals(CheckupState.NOT_HERE, items.first { it.part == CheckupPart.SOUND_TIMING }.state)
+        assertEquals(3, Checkup.dueCount(items))
+    }
+
+    @Test fun `the HDMI device is noted, the first reading counting as no change`() {
+        val r = EdidFacts(name = "DENON-AVR", maker = "DON", audioLatencyMs = 40)
+        val first = Checkup.noteHdmi(PlaybackSettings(), r, 1000)
+        assertEquals(0, first.hdmi?.sinceMs)
+        assertEquals(first, Checkup.noteHdmi(first, r, 2000))
+        assertEquals(first, Checkup.noteHdmi(first, null, 2000))
+        assertEquals(3000, Checkup.noteHdmi(first, r.copy(audioLatencyMs = 60), 3000).hdmi?.sinceMs)
+    }
+
+    @Test fun `undo puts settings back and keeps what the checks found`() {
+        val before = PlaybackSettings(audioDelayMs = 0, decodeHere = emptySet())
+        val found = DeviceCheck(10, "Box", clips = allPlayed)
+        val now = before.copy(audioDelayMs = 80, decodeHere = setOf("dts"), deviceCheck = found, hdmi = HdmiStamp("a", "x"))
+        val snap = SettingsSnapshot("tvcheck", 5, before)
+        val back = SettingsUndo.restore(now, snap)
+        assertEquals(0, back.audioDelayMs)
+        assertEquals(emptySet(), back.decodeHere)
+        assertEquals(found, back.deviceCheck)
+        assertEquals(now.hdmi, back.hdmi)
+        val lines = SettingsUndo.changes(now, snap).map { it.setting }
+        assertTrue("Audio sync" in lines && "Decoded here" in lines, lines.toString())
+        assertTrue(SettingsUndo.changes(back, snap).isEmpty())
+    }
+
+    @Test fun `one snapshot per sitting`() {
+        val s = PlaybackSettings()
+        assertTrue(SettingsUndo.shouldTake(null, s, 0))
+        val snap = SettingsSnapshot("playback", 1000, s)
+        // Nothing changed since: a fresh one is as good.
+        assertTrue(SettingsUndo.shouldTake(snap, s, 2000))
+        val changed = s.copy(audioDelayMs = 40)
+        assertFalse(SettingsUndo.shouldTake(snap, changed, 2000))
+        assertTrue(SettingsUndo.shouldTake(snap, changed, 1000 + SettingsUndo.SITTING_MS + 1))
+    }
+
+    @Test fun `setup steps an update added are offered alone`() {
+        val seen = setOf("PROFILE", "COPY_SETTINGS", "SOUND", "DONE")
+        assertEquals(listOf(SetupStep.MENU), Checkup.newSetupSteps(seen, SetupStep.entries))
+        assertEquals(emptyList(), Checkup.newSetupSteps(SetupStep.entries.map { it.name }.toSet(), SetupStep.entries))
+        // No setup finished here: nothing is new since one.
+        assertEquals(emptyList(), Checkup.newSetupSteps(null, SetupStep.entries))
+        val facts = SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true)
+        assertEquals(listOf(SetupStep.MENU, SetupStep.DONE), FirstRunSetup.steps(facts, only = setOf(SetupStep.MENU)))
+    }
+}

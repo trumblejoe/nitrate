@@ -75,6 +75,8 @@ fun PlaybackPlan.infoSections(
     /** The quality limit this plays with (away, mobile data, lowered); a row only when it's more than home with no limit. */
     quality: QualityDecision? = null,
     video: VideoPath? = null,
+    /** The server's report, for players without a [VideoPath] of their own (iPhone, Windows). */
+    serverReport: ServerConversion? = null,
 ): List<InfoSection> {
     val fileVideo = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
     val fileAudio = source.streams.firstOrNull { it.index == audioIndex }
@@ -87,10 +89,14 @@ fun PlaybackPlan.infoSections(
         fileAudio?.let { add("Audio" to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinToString(" · ")) }
     }
     val server = buildList {
-        add("Sends" to Decoders.sends(this@infoSections, video?.serverReport))
+        add("Sends" to Decoders.sends(this@infoSections, video?.serverReport ?: serverReport))
         if (transcodeReasons.isNotEmpty()) add("Why" to transcodeReasons.joinToString(", ") { it.toReadableReason() })
         quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add("Quality" to it.describe()) }
-        addAll(video?.serverRows().orEmpty())
+        addAll(
+            (video ?: serverReport?.let { r ->
+                VideoPath(convertingTo = VideoPath.convertingTo(url).takeIf { method == PlayMethod.TRANSCODE }, serverReport = r)
+            })?.serverRows().orEmpty(),
+        )
     }
     val device = buildList {
         val rows = video?.deviceRows().orEmpty()

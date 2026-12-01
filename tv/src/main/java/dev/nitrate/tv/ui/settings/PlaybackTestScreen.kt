@@ -155,12 +155,35 @@ fun PlaybackTestScreen(
         }
     }
 
-    fun runAll() {
+    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    LaunchedEffect(Unit) { store.beforeCheck(dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST.id, System.currentTimeMillis()) }
+
+    /** The whole test, or (an update added formats) only [only]'s clips, kept beside the earlier results. */
+    fun runAll(only: Set<String>? = null) {
         job?.cancel()
         results.clear()
         job = scope.launch {
             passthrough.clear()
             refresh = null
+            if (only != null) {
+                for (clip in PlaybackTest.CLIPS.filter { it.key in only }) {
+                    running = clip
+                    decoder = null
+                    audioEncoding = null
+                    val result = player.runClip(clip, clip.uri) { decoder }
+                    results += result
+                    if (clip.kind == ClipKind.AUDIO && result.ok) audioEncoding?.let { passthrough[clip.asset] = it !in PCM_ENCODINGS }
+                }
+                running = null
+                player.stop()
+                store.update { s ->
+                    val old = s.deviceCheck ?: return@update s
+                    s.copy(deviceCheck = old.copy(clips = old.clips + results.associate { r ->
+                        r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped)
+                    }))
+                }
+                return@launch
+            }
             // The profile 7 clips after the rest; the heavy one only when the Companion has it.
             val heavy = runCatching { server?.checkClips().orEmpty().any { it.id == PlaybackTest.HEAVY_FEL_CLIP } }.getOrDefault(false)
             profile7List = PlaybackTest.profile7Clips(heavy, native)
@@ -231,9 +254,12 @@ fun PlaybackTestScreen(
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Playback test", style = MaterialTheme.typography.headlineMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = ::runAll, enabled = running == null, modifier = Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }) {
+                        Button(onClick = { runAll() }, enabled = running == null, modifier = Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }) {
                             Text(if (results.isEmpty()) "Start test" else "Run again")
                         }
+                        // An update added formats: just those, the rest kept.
+                        val new = saved?.takeIf { it.deviceCheck?.clips?.isNotEmpty() == true }?.let(dev.nitrate.core.setup.Checkup::newPlaybackClips).orEmpty()
+                        if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text("✚ New ones only (${new.size})") }
                         if (running != null) OutlinedButton(onClick = { job?.cancel(); running = null; player.stop() }, modifier = Modifier.focusRequester(stopFocus)) { Text("Stop") }
                     }
                 }

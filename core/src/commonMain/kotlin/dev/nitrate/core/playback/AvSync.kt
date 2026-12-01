@@ -107,6 +107,9 @@ object AvSync {
     /** The 4K size key. */
     const val UHD = "2160"
 
+    /** Interlaced video's own picture key (from the HDMI device's interlaced latencies; no clip times it). */
+    const val INTERLACED = "interlaced"
+
     /** Clips whose picture is 4K besides the 4K clip itself (profile 7's base layer): the 4K part comes off their own. */
     private val UHD_CLIPS = setOf("picture:dovi7")
 
@@ -220,6 +223,7 @@ object AvSync {
         "dovi7" -> "Dolby Vision 7"
         "24" -> "24 Hz"
         UHD -> "4K"
+        INTERLACED -> "1080i"
         else -> "$key Hz"
     }
 
@@ -409,14 +413,15 @@ object AvSync {
      * ([device], [deviceKey]) for how its sound goes out ([output]), the display's rate ([rate],
      * [rateKey]) and its picture's range ([range]). An output or way out never timed adds nothing.
      */
-    fun delayFor(settings: PlaybackSettings, device: String?, output: String?, rate: String? = null, range: String? = null, size: String? = null): Int {
+    fun delayFor(settings: PlaybackSettings, device: String?, output: String?, rate: String? = null, range: String? = null, size: String? = null, interlaced: Boolean = false): Int {
         val m = device?.let { settings.measuredSync[it] }
         return AudioSync.clamp(
             settings.audioDelayMs + (m?.base ?: 0) +
                 (output?.let { m?.sound?.get(it) } ?: 0) +
                 (rate?.let { m?.picture?.get(it) } ?: 0) +
                 (range?.let { m?.picture?.get(it) } ?: 0) +
-                (size?.let { m?.picture?.get(it) } ?: 0),
+                (size?.let { m?.picture?.get(it) } ?: 0) +
+                (if (interlaced) m?.picture?.get(INTERLACED) ?: 0 else 0),
         )
     }
 

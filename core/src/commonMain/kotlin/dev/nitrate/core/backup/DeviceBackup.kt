@@ -83,7 +83,8 @@ object DeviceBackups {
             speakerLayouts = current.playback.speakerLayouts,
         )
         return DeviceSettings(
-            playback = playback,
+            // The HDMI device this one is plugged into stays this one's.
+            playback = playback.copy(hdmi = current.playback.hdmi),
             pluginsEnabled = current.pluginsEnabled + backup.pluginsEnabled,
             pluginSettings = current.pluginSettings + backup.pluginSettings,
             displayProfile = backup.displayProfile ?: current.displayProfile,

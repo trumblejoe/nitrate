@@ -17,7 +17,9 @@ anyone's device until they choose it.
 An admin of a Jellyfin server with the Nitrate Companion plugin opens its dashboard, **Shared
 receiver database → Show receivers**, reads each record and chooses **Share on GitHub**. That opens
 a "Receiver data" issue here, filled in. Submitting it is the consent. Nothing is ever sent from a
-server by itself.
+server by itself. A record too long for a link (GitHub's pages take about 8,000 characters) first
+loses its oldest play and timing lines; if it's still too long, the dashboard offers **Copy record**
+and **Open the form on GitHub** instead, to paste it into the form's record field.
 
 The `receivers` workflow then checks the record again (`tools/receivers.py`): only the fields
 below, each of the right kind and size. Anything else, a repeat of a record already kept, or more

@@ -128,6 +128,30 @@ public class DeviceTests
         Assert.Equal("DENON-AVR", record!.Receiver);
         Assert.Equal(new[] { "dts" }, record.DecodedHere);
         Assert.True(shared.ShareUrl.Length < 8_000, shared.ShareUrl.Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.True(shared.InLink);
+    }
+
+    /// <summary>A record too long for a link: its long lists cut first, else copied and pasted into the form.</summary>
+    [Fact]
+    public void ALongRecordStillReachesTheForm()
+    {
+        static string Lines(int n, int width) => "[" + string.Join(",", Enumerable.Range(0, n).Select(i => $$"""{"Label":"Line {{i}} {{new string('x', width)}}","Value":"{{new string('y', width)}}"}""")) + "]";
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        var summary = $$"""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR","Kind":"HDMI"},"Plays":{{Lines(40, 50)}},"Seen":{{Lines(40, 50)}}}""";
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json(summary));
+        var cut = Assert.Single(ReceiverSharing.Shared(hub.All()));
+        Assert.True(cut.InLink);
+        Assert.True(cut.ShareUrl.Length <= ReceiverSharing.MaxLinkLength);
+        Assert.True(cut.Record.Plays.Count < 40, "the long lists are cut to their first lines");
+        Assert.Equal("DENON-AVR", cut.Record.Receiver);
+
+        // Even four lines each too long for a link (accented text escapes long): copied and pasted into the form.
+        var wide = Enumerable.Repeat(new SharedLine(new string('é', 120), new string('é', 120)), 4).ToList();
+        var offer = ReceiverSharing.Offer(cut.Record with { Plays = wide, Measured = wide, Checked = wide });
+        Assert.False(offer.InLink);
+        Assert.Equal(string.Empty, offer.ShareUrl);
+        Assert.DoesNotContain("record=", offer.FormUrl, StringComparison.Ordinal);
+        Assert.Equal("DENON-AVR", JsonSerializer.Deserialize<SharedReceiverRecord>(offer.RecordText)!.Receiver);
     }
 
     [Fact]

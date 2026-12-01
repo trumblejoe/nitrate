@@ -1199,6 +1199,39 @@ class AppContainer(
     fun soundOutputOrHdmi(report: dev.nitrate.core.playback.EdidFacts? = runCatching { platform.hdmiReport() }.getOrNull()): dev.nitrate.core.playback.SoundOutput? =
         platform.soundOutput() ?: report?.asOutput()
 
+    /**
+     * What the Checkup (core `setup/Checkup`) goes by here: the checks' kept results, the sound
+     * output, the HDMI device's report (noted, so a check run before it changed says so), and the
+     * Companion's TV & receiver clips (asked only on the TV, which runs that check).
+     */
+    suspend fun checkupFacts(tv: Boolean, askClips: Boolean = tv): dev.nitrate.core.setup.CheckupFacts {
+        val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }
+        noteHdmi(report)
+        val clips = if (!askClips) null else runCatching {
+            server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
+        }.getOrNull()
+        return dev.nitrate.core.setup.CheckupFacts(
+            tv = tv,
+            settings = playbackSettings.current(),
+            model = capabilities.model,
+            output = soundOutputOrHdmi(report),
+            report = report,
+            clips = clips,
+            timeable = dev.nitrate.core.playback.SoundTiming.toCheck(capabilities),
+            companion = companion.value != null,
+        )
+    }
+
+    /** Notes the HDMI device just read ([dev.nitrate.core.setup.Checkup.noteHdmi]); nothing when it's the same one. */
+    suspend fun noteHdmi(report: dev.nitrate.core.playback.EdidFacts?) {
+        if (report == null) return
+        if (dev.nitrate.core.setup.Checkup.noteHdmi(playbackSettings.current(), report, nowMs()) == playbackSettings.current()) return
+        playbackSettings.update { dev.nitrate.core.setup.Checkup.noteHdmi(it, report, nowMs()) }
+    }
+
+    /** A check opened ([dev.nitrate.core.setup.CheckupPart.id]): Picture & sound kept as they are, for the Checkup's Undo. */
+    suspend fun beforeCheck(part: String) = playbackSettings.beforeCheck(part, nowMs())
+
     suspend fun receiverOffers(receiver: String, model: String = ""): List<dev.nitrate.core.playback.ReceiverOffer> {
         val own = playbackSettings.current()
         // The HDMI device's own lip-sync report (where the box lets Nitrate read it), needing no server.
@@ -1212,10 +1245,11 @@ class AppContainer(
             report != null && report.name.isNotBlank() -> dev.nitrate.core.playback.ReceiverFixes.reportedOffer(own, dev.nitrate.core.playback.AvSync.displayKey(report.name), report.name, report)
             else -> null
         }
-        if (companionState.value?.features?.contains("devices") != true) return listOfNotNull(reported)
+        val speakers = dev.nitrate.core.playback.ReceiverFixes.speakerOffer(own, output, report)
+        if (companionState.value?.features?.contains("devices") != true) return listOfNotNull(reported, speakers)
         // The picture side: what people with this same TV box have the server convert (whatever the receiver).
         val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull(), own.tvModel)
-        if (receiver.isBlank()) return listOfNotNull(reported) + box
+        if (receiver.isBlank()) return listOfNotNull(reported, speakers) + box
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)
         // Then what people elsewhere chose for the same receiver (the shared database), unless the household already offers it.
@@ -1230,7 +1264,8 @@ class AppContainer(
                 ?: reported
                 ?: dev.nitrate.core.playback.ReceiverFixes.sharedReportOffer(own, key, label, shared)
         } ?: reported
-        return household + community.filter { c -> household.none { it.decode == c.decode } } + listOfNotNull(start) + box
+        // The speakers the receiver lists, for an output whose speakers were never set.
+        return household + community.filter { c -> household.none { it.decode == c.decode } } + listOfNotNull(start, speakers) + box
     }
 
     /**

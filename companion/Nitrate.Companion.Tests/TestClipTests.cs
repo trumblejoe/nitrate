@@ -9,7 +9,8 @@ public class TestClipTests
     public void EveryCheckClipShipsAndOpens()
     {
         var clips = TestClipCatalog.All();
-        Assert.Equal(33, clips.Count);
+        Assert.Equal(34, clips.Count);
+        Assert.Equal("blacklevel", Assert.Single(clips, c => c.Kind == TestClipKind.Look).Format);
         // The decoding clips the TV check plays as playback would.
         Assert.Equal(
             new[] { "av1", "h264-10bit", "h264-422", "interlaced", "mp2", "vp9" },

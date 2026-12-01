@@ -469,6 +469,21 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
         composable<TvCheckRoute> { dev.nitrate.tv.ui.settings.TvCheckScreen(container) }
+        composable<CheckupRoute> {
+            dev.nitrate.tv.ui.settings.CheckupScreen(
+                container,
+                onOpen = { part ->
+                    when (part) {
+                        dev.nitrate.core.setup.CheckupPart.SPEAKERS -> nav.navigate(SettingsRoute)
+                        dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
+                        dev.nitrate.core.setup.CheckupPart.TV_CHECK -> nav.navigate(TvCheckRoute)
+                        dev.nitrate.core.setup.CheckupPart.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
+                        dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC -> Unit
+                    }
+                },
+                onFromPlays = { nav.navigate(SettingsRoute) },
+            )
+        }
         composable<SyncClipRoute> { e ->
             val r = e.toRoute<SyncClipRoute>()
             dev.nitrate.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone, r.fps, r.itemId?.let { dev.nitrate.tv.ui.settings.LibrarySound(it, r.startMs, r.durationMs) }) { nav.popBackStack() }
@@ -702,6 +717,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         if (!inPlayer) dev.nitrate.tv.ui.partners.CountingPrompt(container)
     }
     LaunchedEffect(Unit) { container.updater.checkIfDue() }
+    // A new TV or receiver noted as it happens, so the Checkup can say which checks ran before it.
+    val hdmiContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) {
+        dev.nitrate.android.playback.EdidReader.changes(hdmiContext).collect {
+            container.noteHdmi(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nitrate.android.playback.EdidReader.read() })
+        }
+    }
     // What other apps ask of this TV: play something, show a message, change volume.
     var message by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -851,6 +873,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     nav.navigate(SyncClipRoute(ask.clipId.orEmpty(), ask.run, ask.deviceId, ask.fps ?: 23.976f, ask.itemId, ask.startMs ?: 0, ask.durationMs ?: 0))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
+                    // Picture & sound as they were, for the Checkup's Undo.
+                    container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
                     container.playbackSettings.update { s ->
                         // Corrections only when some were sent (a SAVE of fixes alone keeps those measured before).
                         val timed = if (ask.delays.isEmpty() && ask.pictures.isEmpty()) s

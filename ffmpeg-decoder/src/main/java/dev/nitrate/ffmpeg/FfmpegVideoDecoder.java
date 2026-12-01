@@ -66,6 +66,11 @@ public final class FfmpegVideoDecoder
         return "mpeg4";
       case MimeTypes.VIDEO_VC1:
         return "vc1";
+      case MimeTypes.VIDEO_VP9:
+        return "vp9";
+      // AV1 through dav1d (FFmpeg's own AV1 decoder only works with hardware).
+      case MimeTypes.VIDEO_AV1:
+        return "libdav1d";
       default:
         return null;
     }

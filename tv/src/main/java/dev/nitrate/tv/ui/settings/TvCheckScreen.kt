@@ -76,7 +76,7 @@ fun TvCheckScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val clips by produceState<List<CheckClip>?>(null) {
         // Clips for the playback test ("Playback") and the phone's audio sync check ("Sync") aren't for looking at the TV or receiver.
-        value = runCatching { container.server.checkClips().filter { it.isPicture || it.isDecode || it.kind.equals("Sound", ignoreCase = true) } }.getOrDefault(emptyList())
+        value = runCatching { container.server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) } }.getOrDefault(emptyList())
     }
     val settings by container.playbackSettings.settings.collectAsState(null)
     val seen = settings?.deviceCheck?.seen.orEmpty()
@@ -93,6 +93,8 @@ fun TvCheckScreen(container: AppContainer) {
     var dropped by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
 
     fun play(clip: CheckClip) {
         encoding = null
@@ -106,7 +108,7 @@ fun TvCheckScreen(container: AppContainer) {
     fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null) {
         val record = SeenClip(
             answer = a, format = clip.format, title = clip.title, atMs = System.currentTimeMillis(),
-            passthrough = encoding?.let { it !in PCM }?.takeIf { !clip.isPicture && !clip.isDecode },
+            passthrough = encoding?.let { it !in PCM }?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook },
             displayHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.takeIf { clip.isPicture },
             receiver = fromReceiver,
             decoder = decoder.takeIf { clip.isDecode },
@@ -124,6 +126,10 @@ fun TvCheckScreen(container: AppContainer) {
         queue.firstOrNull()?.let { next -> queue = queue.drop(1); play(next) }
     }
 
+    // The black-level advice says more when the TV's EDID says whether it follows the box's colour range.
+    val rgbSelectable by produceState<Boolean?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nitrate.android.playback.EdidReader.read()?.rgbRangeSelectable }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -131,8 +137,13 @@ fun TvCheckScreen(container: AppContainer) {
                 when {
                     clips == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else -> Button(onClick = { val all = clips!!; queue = all.drop(1); play(all.first()) }, modifier = Modifier.focusRequester(first)) {
-                        Text("Check them all (about ${(clips!!.size * 30 + 59) / 60} min)")
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = { val all = clips!!; queue = all.drop(1); play(all.first()) }, modifier = Modifier.focusRequester(first)) {
+                            Text("Check them all (about ${(clips!!.size * 30 + 59) / 60} min)")
+                        }
+                        // An update brought clips this device hasn't answered: just those.
+                        val new = if (seen.isEmpty()) emptyList() else dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, clips!!)
+                        if (new.isNotEmpty()) OutlinedButton(onClick = { queue = new.drop(1); play(new.first()) }) { Text("✚ New ones only (${new.size})") }
                     }
                 }
             }
@@ -140,7 +151,8 @@ fun TvCheckScreen(container: AppContainer) {
         val list = clips.orEmpty()
         listOf(
             "Picture: does the TV switch?" to list.filter { it.isPicture },
-            "Sound: what does the receiver show?" to list.filter { !it.isPicture && !it.isDecode },
+            "Picture: does it look right?" to list.filter { it.isLook },
+            "Sound: what does the receiver show?" to list.filter { !it.isPicture && !it.isDecode && !it.isLook },
             "Decoding: does it play here?" to list.filter { it.isDecode },
         ).forEach { (title, group) ->
             if (group.isNotEmpty()) item { Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
@@ -161,7 +173,8 @@ fun TvCheckScreen(container: AppContainer) {
                                 } + (it.decoder?.let { d -> " · ${TvCheck.decoderKind(d)}" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             ) else Text(
-                                when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" } +
+                                (if (clip.isLook) when (it.answer) { Answer.YES -> "Looks right"; Answer.NO -> "Looks wrong"; Answer.UNSURE -> "Not sure" }
+                                else when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" }) +
                                     (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: "") +
                                     (it.receiver?.let { r -> " · 📡 $r" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
@@ -171,7 +184,7 @@ fun TvCheckScreen(container: AppContainer) {
                 )
             }
         }
-        val advice = settings?.let { TvCheck.advice(seen, container.capabilities, it) }.orEmpty()
+        val advice = settings?.let { TvCheck.advice(seen, container.capabilities, it, rgbSelectable) }.orEmpty()
         if (advice.isNotEmpty()) {
             item { Text("What to do", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
             items(advice, key = { it.text }) { a ->
@@ -193,7 +206,7 @@ fun TvCheckScreen(container: AppContainer) {
     val link = settings?.receiver
     LaunchedEffect(playing?.id, link) {
         val clip = playing ?: return@LaunchedEffect
-        if (clip.isPicture || clip.isDecode || link == null) return@LaunchedEffect
+        if (clip.isPicture || clip.isDecode || clip.isLook || link == null) return@LaunchedEffect
         kotlinx.coroutines.delay(2_500)
         while (true) {
             container.receivers.signal(link)?.let { receiverSaid = it }
@@ -203,7 +216,7 @@ fun TvCheckScreen(container: AppContainer) {
     // When it can tell, the receiver answers for the user.
     LaunchedEffect(asking?.id) {
         val clip = asking ?: return@LaunchedEffect
-        val said = receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode } ?: return@LaunchedEffect
+        val said = receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook } ?: return@LaunchedEffect
         dev.nitrate.core.receiver.ReceiverSignals.matches(said, clip.format)?.let { shows ->
             answer(clip, if (shows) Answer.YES else Answer.NO, said.label)
         }
@@ -272,10 +285,11 @@ fun TvCheckScreen(container: AppContainer) {
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; queue = emptyList() }, width = 760) {
             Text(clip.title, style = MaterialTheme.typography.headlineSmall)
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
-            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode }?.let { Text("📡 Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
+            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text("📡 Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
+                    clip.format == TvCheck.BLACK_LEVEL -> "All five numbered bars, and no ×?"
                     clip.isDecode -> "Did it play smoothly?"
                     clip.isPicture -> "Did the TV show it?"
                     else -> "Did the receiver show it?"

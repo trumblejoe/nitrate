@@ -222,9 +222,82 @@ class EdidTest {
                 "TrueHD Atmos ${f.truehdAtmos}".takeIf { f.truehdAtmos != bool("truehdAtmos") },
                 "address ${f.address} ≠ ${str("address")}".takeIf { f.address != str("address") },
                 "latency ${f.videoLatencyMs}/${f.audioLatencyMs} ≠ ${int("videoLatencyMs")}/${int("audioLatencyMs")}".takeIf { f.videoLatencyMs != int("videoLatencyMs") || f.audioLatencyMs != int("audioLatencyMs") },
+                "interlaced ${f.interlacedVideoLatencyMs}/${f.interlacedAudioLatencyMs}".takeIf { f.interlacedVideoLatencyMs != int("interlacedVideoLatencyMs") || f.interlacedAudioLatencyMs != int("interlacedAudioLatencyMs") },
+                "speakers ${f.speakers} ≠ ${want["speakers"]!!.jsonArray.map { it.jsonPrimitive.content }}".takeIf { f.speakers.toSet() != want["speakers"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet() },
+                "HDR ${f.hdr} ≠ ${want["hdr"]!!.jsonArray.map { it.jsonPrimitive.content }}".takeIf { f.hdr != want["hdr"]!!.jsonArray.map { it.jsonPrimitive.content } },
+                "HDR nits ${f.hdrMaxNits} ≠ ${int("hdrMaxNits")}".takeIf { f.hdrMaxNits != int("hdrMaxNits") },
+                "RGB range ${f.rgbRangeSelectable}".takeIf { f.rgbRangeSelectable != bool("rgbRangeSelectable") },
             )
             diffs.takeIf { it.isNotEmpty() }?.let { "$file: ${it.joinToString("; ")}" }
         }
         assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
+    }
+
+    @Test
+    fun speakersFromTheReceiverAreOfferedWhenNeverSet() {
+        val onkyo = real("onkyo-av-receiver-onk1457-2021.hex")
+        assertEquals(SpeakerLayout.SEVEN_ONE, onkyo.speakerLayout)
+        assertEquals(2, onkyo.heightSpeakers)
+        val output = SoundOutput(OutputKind.HDMI, onkyo.name, 8)
+        val offer = ReceiverFixes.speakerOffer(PlaybackSettings(), output, onkyo)!!
+        assertTrue(offer.headline.endsWith("lists 7.1 speakers and 2 heights"), offer.headline)
+        val set = ReceiverFixes.take(PlaybackSettings(), offer)
+        assertEquals(SpeakerLayout.SEVEN_ONE, set.speakerLayouts[output.key])
+        // Set already, over ARC (the TV's EDID), or a stereo soundbar: nothing offered.
+        assertNull(ReceiverFixes.speakerOffer(set, output, onkyo))
+        assertNull(ReceiverFixes.speakerOffer(PlaybackSettings(), output.copy(kind = OutputKind.HDMI_ARC), onkyo))
+        assertNull(ReceiverFixes.speakerOffer(PlaybackSettings(), SoundOutput(OutputKind.HDMI, "YAS-207", 2), real("yamaha-yas-207.hex")))
+    }
+
+    @Test
+    fun theTvsHdrAgainstWhatAndroidReports() {
+        val lg = real("lg-tv-sscr2-atmos.hex")
+        assertEquals(listOf("HDR10", "HLG", "DOVI"), lg.hdr)
+        // A Fire TV that reports only HDR10 on a Dolby Vision TV.
+        val notes = lg.hdrNotes(setOf("HDR10"))
+        assertTrue(notes.single().startsWith("LG TV SSCR2 lists HLG, Dolby Vision, but Android doesn't report them"), notes.single())
+        assertTrue(lg.hdrNotes(setOf("HDR10", "HLG", "DOVI")).isEmpty())
+        // Android reporting what the device doesn't list points at what's in between.
+        assertTrue(real("denon-avrhd.hex").hdrNotes(setOf("HDR10", "HLG", "DOVI")).single().startsWith("Android reports Dolby Vision, but DENON-AVRHD doesn't list it"))
+        assertEquals(1015, real("marantz-avr-mji0059-2022.hex").hdrMaxNits)
+    }
+
+    @Test
+    fun interlacedLatenciesGiveTheirOwnDelay() {
+        // Progressive 80/20 ms; interlaced 120/20 ms: 1080i needs 40 ms more than progressive.
+        val f = Edid.parse(withInterlaced(video = 61, audio = 11))!!
+        assertEquals(120, f.interlacedVideoLatencyMs)
+        assertEquals(20, f.interlacedAudioLatencyMs)
+        assertEquals(40, f.interlacedExtraMs)
+        val output = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8)
+        val device = AvSync.deviceKey(output.key, tunneled = false)
+        val taken = ReceiverFixes.take(PlaybackSettings(), ReceiverFixes.reportedOffer(PlaybackSettings(), device, output.label, f)!!)
+        assertEquals(60, AvSync.delayFor(taken, device, "pcm2"))
+        assertEquals(100, AvSync.delayFor(taken, device, "pcm2", interlaced = true))
+        assertEquals("1080i", AvSync.pictureLabel(AvSync.INTERLACED))
+    }
+
+    /** [edid] with the HDMI block carrying interlaced latencies too. */
+    private fun withInterlaced(video: Int, audio: Int): ByteArray {
+        val b = edid()
+        val e = 128
+        // The audio block is 1 + 12 bytes from e + 4; the HDMI block follows it.
+        val h = e + 4 + 13
+        val payload = listOf(0x03, 0x0C, 0x00, 0x11, 0x00, 0x00, 0x3C, 0xC0, 41, 11, video, audio)
+        b[h] = ((3 shl 5) or payload.size).toByte()
+        payload.forEachIndexed { i, v -> b[h + 1 + i] = v.toByte() }
+        b[e + 2] = (h + 1 + payload.size - e).toByte()
+        return sealed(b)
+    }
+
+    @Test
+    fun aWrongBlackLevelSaysWhatToSet() {
+        val seen = mapOf("look_blacklevel" to SeenClip(Answer.NO, TvCheck.BLACK_LEVEL, "Black level", 1))
+        val advice = TvCheck.advice(seen, caps(), PlaybackSettings(), rgbRangeSelectable = false).single()
+        assertTrue(advice.text.startsWith("The black level looked wrong"), advice.text)
+        assertTrue(advice.text.endsWith("set both by hand."))
+        // Not a sound check: no receiver advice from it.
+        assertTrue(TvCheck.advice(seen, caps(), PlaybackSettings()).none { "receiver" in it.text })
+        assertTrue(TvCheck.advice(mapOf("look_blacklevel" to SeenClip(Answer.YES, TvCheck.BLACK_LEVEL, "Black level", 1)), caps(), PlaybackSettings()).isEmpty())
     }
 }

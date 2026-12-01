@@ -1,5 +1,6 @@
 package dev.nitrate.core.playback
 
+import kotlin.math.pow
 import kotlinx.serialization.Serializable
 
 /**
@@ -29,7 +30,63 @@ data class EdidFacts(
     val dtsX: Boolean = false,
     /** Its MAT entry says Dolby TrueHD with object audio (Atmos). */
     val truehdAtmos: Boolean = false,
+    /** Its speakers, as the speaker allocation block names them ("FL/FR", "FC", "LFE1", "BL/BR", "TpFL/TpFR"…). */
+    val speakers: List<String> = emptyList(),
+    /** How long its picture and sound take for interlaced video (1080i), ms (null: it doesn't say). */
+    val interlacedVideoLatencyMs: Int? = null,
+    val interlacedAudioLatencyMs: Int? = null,
+    /** The HDR it lists, as Jellyfin names ranges: "HDR10" (PQ), "HLG", "DOVI", "HDR10Plus". */
+    val hdr: List<String> = emptyList(),
+    /** The brightest it wants content mastered for, cd/m² (its HDR block's desired maximum). */
+    val hdrMaxNits: Int? = null,
+    /** It takes full or limited range RGB as the source says (Video Capability block's QS bit). */
+    val rgbRangeSelectable: Boolean = false,
 ) {
+    /** Its speakers as Nitrate's layouts know them (heights aside), or null when it lists none. */
+    val speakerLayout: SpeakerLayout?
+        get() {
+            if (speakers.isEmpty()) return null
+            val pairs = listOf("FL/FR", "BL/BR", "RLC/RRC", "LS/RS", "FLw/FRw", "FLc/FRc", "SiL/SiR")
+            val mains = speakers.sumOf { if (it in pairs) 2 else if (it == "FC" || it == "BC") 1 else 0 }
+            val sub = "LFE1" in speakers || "LFE2" in speakers
+            return when {
+                mains >= 7 -> SpeakerLayout.SEVEN_ONE
+                mains >= 5 -> SpeakerLayout.FIVE_ONE
+                mains >= 3 -> SpeakerLayout.THREE_ONE
+                sub -> SpeakerLayout.STEREO_SUB
+                else -> SpeakerLayout.STEREO
+            }
+        }
+
+    /** Its height speakers (the "Tp" ones: top front, top centre, top back…), counted one each. */
+    val heightSpeakers: Int get() = speakers.filter { it.startsWith("Tp") }.sumOf { if ('/' in it) 2 else 1 }
+
+    /** The audio sync for interlaced video beyond the progressive one, when it gives both (ms; the sound later when positive). */
+    val interlacedExtraMs: Int?
+        get() {
+            val iv = interlacedVideoLatencyMs ?: return null
+            val ia = interlacedAudioLatencyMs ?: return null
+            val v = videoLatencyMs ?: return null
+            val a = audioLatencyMs ?: return null
+            return ((iv - ia) - (v - a)).takeIf { kotlin.math.abs(it) >= AvSync.IN_SYNC_MS }?.let { AudioSync.clamp(kotlin.math.round(it / 5.0).toInt() * 5) }
+        }
+
+    /**
+     * Where the HDR it lists and what Android reports for this display ([androidHdr], Jellyfin's
+     * names) disagree, as notes: a kind it lists that Android doesn't report points at the box's
+     * display settings; one Android reports that it doesn't list, at the device in between.
+     */
+    fun hdrNotes(androidHdr: Set<String>): List<String> {
+        if (hdr.isEmpty()) return emptyList()
+        val who = name.ifBlank { "The HDMI device" }
+        fun named(k: String) = when (k) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> k }
+        return buildList {
+            val unreported = hdr.filter { it !in androidHdr }
+            if (unreported.isNotEmpty()) add("$who lists ${unreported.joinToString(", ") { named(it) }}, but Android doesn't report ${if (unreported.size == 1) "it" else "them"} on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)")
+            val unlisted = androidHdr.filter { it in setOf("HDR10", "HLG", "DOVI", "HDR10Plus") && it !in hdr }
+            if (unlisted.isNotEmpty()) add("Android reports ${unlisted.joinToString(", ") { named(it) }}, but $who doesn't list ${if (unlisted.size == 1) "it" else "them"}: another device in between, or its input's HDR setting off")
+        }
+    }
     /**
      * The audio sync its latencies call for (positive: the sound later), or null when it doesn't
      * give both or they agree within [AvSync.IN_SYNC_MS].
@@ -47,6 +104,9 @@ data class EdidFacts(
         name.ifBlank { maker }.takeIf { it.isNotBlank() },
         listOfNotNull(videoLatencyMs?.let { "picture $it ms" }, audioLatencyMs?.let { "sound $it ms" }).takeIf { it.isNotEmpty() }?.joinToString(", "),
         (formats.map { formatName(it) } + listOfNotNull(pcmChannels?.let { "PCM $it ch" })).takeIf { it.isNotEmpty() }?.joinToString(", "),
+        speakerLayout?.let { l -> "speakers ${l.label}" + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "") },
+        hdr.takeIf { it.isNotEmpty() }?.joinToString(", ") { when (it) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> it } }
+            ?.let { h -> h + (hdrMaxNits?.let { " (up to $it nits)" } ?: "") },
     ).joinToString(" · ")
 
     /**
@@ -117,6 +177,12 @@ object Edid {
         var pcm: Int? = null
         var dtsX = false
         var truehdAtmos = false
+        val speakers = linkedSetOf<String>()
+        var iVideo: Int? = null
+        var iAudio: Int? = null
+        val hdr = linkedSetOf<String>()
+        var maxNits: Int? = null
+        var rgbSelectable = false
         // HDMI 2.1 TVs may give older devices a count of 1 here and the real one in an override
         // block (HF-EEODB) at the start of the first CTA extension.
         val blocks = minOf(eeodbCount(bytes) ?: u(126), bytes.size / 128 - 1)
@@ -153,13 +219,42 @@ object Edid {
                         if (len >= 10 && u(i + 8) and 0x80 != 0) {
                             video = latency(u(i + 9))
                             audio = latency(u(i + 10))
+                            // Interlaced latencies follow, when it gives them too.
+                            if (len >= 12 && u(i + 8) and 0x40 != 0) {
+                                iVideo = latency(u(i + 11))
+                                iAudio = latency(u(i + 12))
+                            }
+                        }
+                    }
+                    // Speaker allocation: three bytes of speaker bits (CTA-861).
+                    4 -> for (byte in 0 until minOf(3, len)) {
+                        val bits = u(i + 1 + byte)
+                        SPEAKER_BITS[byte].forEachIndexed { bit, nameOf -> if (nameOf != null && bits and (1 shl bit) != 0) speakers += nameOf }
+                    }
+                    // Extended blocks: the next byte says which.
+                    7 -> if (len >= 2) when (u(i + 1)) {
+                        // Video capability: bit 6 says the RGB range follows the source's choice.
+                        0 -> rgbSelectable = u(i + 2) and 0x40 != 0
+                        // Vendor video blocks: Dolby Vision, HDR10+.
+                        1 -> if (len >= 4) when (u(i + 2) or (u(i + 3) shl 8) or (u(i + 4) shl 16)) {
+                            0x00D046 -> hdr += "DOVI"
+                            0x90848B -> hdr += "HDR10Plus"
+                        }
+                        // HDR static metadata: transfer functions, then (optionally) the desired maximum.
+                        6 -> {
+                            val eotf = u(i + 2)
+                            if (eotf and 4 != 0) hdr += "HDR10"
+                            if (eotf and 8 != 0) hdr += "HLG"
+                            if (len >= 4 && u(i + 4) != 0) maxNits = kotlin.math.round(50.0 * 2.0.pow(u(i + 4) / 32.0)).toInt()
                         }
                     }
                 }
                 i += len + 1
             }
         }
-        return EdidFacts(name, maker, video, audio, formats.toList(), pcm, address, dtsX, truehdAtmos)
+        // HDR10 first, as Jellyfin lists ranges.
+        val hdrOrder = listOf("HDR10", "HLG", "DOVI", "HDR10Plus")
+        return EdidFacts(name, maker, video, audio, formats.toList(), pcm, address, dtsX, truehdAtmos, speakers.toList(), iVideo, iAudio, hdr.sortedBy(hdrOrder::indexOf), maxNits, rgbSelectable)
     }
 
     /**
@@ -173,6 +268,13 @@ object Edid {
         val header = u(132)
         return if (header shr 5 == 7 && (header and 31) >= 2 && u(133) == 0x78) u(134).takeIf { it >= 1 } else null
     }
+
+    /** The speaker allocation block's bits, byte by byte, bit 0 first (CTA-861, as edid-decode names them). */
+    private val SPEAKER_BITS = listOf(
+        listOf("FL/FR", "LFE1", "FC", "BL/BR", "BC", "FLc/FRc", "RLC/RRC", "FLw/FRw"),
+        listOf("TpFL/TpFR", "TpC", "TpFC", "LS/RS", "LFE2", "TpBC", "SiL/SiR", "TpSiL/TpSiR"),
+        listOf("TpBL/TpBR", "BtFC", "BtFL/BtFR", "TpLS/TpRS", null, null, null, null),
+    )
 
     /** A latency byte: 0 not given, 255 no such output, else (value − 1) × 2 ms. */
     private fun latency(v: Int): Int? = if (v == 0 || v == 255) null else (v - 1) * 2

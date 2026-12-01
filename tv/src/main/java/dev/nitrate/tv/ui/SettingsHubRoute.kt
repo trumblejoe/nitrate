@@ -88,6 +88,10 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
             }
         }
         var reportMessage by remember { mutableStateOf<String?>(null) }
+        // The Checkup's count, from what's kept here (no server question for it).
+        val checkupDue by androidx.compose.runtime.produceState<Int?>(null) {
+            value = runCatching { dev.nitrate.core.setup.Checkup.dueCount(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrNull()
+        }
         // Only after Nitrate closed on an error: what went wrong (kept on this TV), to save in the server's logs.
         var crashKept by remember { mutableStateOf(container.lastCrash() != null) }
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
@@ -123,6 +127,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "✓ All up to date" else "$it to run" } ?: "What to run, and when again") { nav.navigate(CheckupRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
@@ -186,6 +191,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.SERVER_SETTINGS -> nav.navigate(ServerSettingsRoute)
                     dev.nitrate.core.settings.SettingsPlace.BACKUP -> nav.navigate(DeviceBackupRoute)
                     dev.nitrate.core.settings.SettingsPlace.SETUP -> container.setup.rerun()
+                    dev.nitrate.core.settings.SettingsPlace.CHECKUP -> nav.navigate(CheckupRoute)
                     dev.nitrate.core.settings.SettingsPlace.STATS -> nav.navigate(StatsRoute)
                     dev.nitrate.core.settings.SettingsPlace.TRIPS -> nav.navigate(TripsRoute)
                     dev.nitrate.core.settings.SettingsPlace.DIARY -> nav.navigate(DiaryRoute)

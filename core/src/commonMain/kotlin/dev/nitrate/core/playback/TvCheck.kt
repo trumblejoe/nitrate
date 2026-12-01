@@ -17,6 +17,8 @@ data class CheckClip(
 ) {
     val isPicture: Boolean get() = kind.equals("Picture", ignoreCase = true)
     val isDecode: Boolean get() = kind.equals("Decode", ignoreCase = true)
+    /** How the picture looks (the black level): asked, like a picture, but about what's seen rather than a switch. */
+    val isLook: Boolean get() = kind.equals("Look", ignoreCase = true)
 }
 
 /** What the user saw for one check clip, and what the device measured while it played. */
@@ -55,6 +57,12 @@ object TvCheck {
     const val INTERLACED = "interlaced"
     const val MP2 = "mp2"
 
+    /** The black-level clip's format ([CheckClip.isLook]). */
+    const val BLACK_LEVEL = "blacklevel"
+
+    /** Formats that are neither HDR nor sound: what's decoded here, and how the picture looks. */
+    private val NOT_SOUND = DECODE_FORMATS + BLACK_LEVEL
+
     /** A decode clip that played to its end: it played (Yes) unless more than 1 frame in 20 was dropped (it stuttered). */
     fun decoded(rendered: Int, dropped: Int): Answer = if (dropped > 0 && dropped * 20 > rendered + dropped) Answer.NO else Answer.YES
 
@@ -66,7 +74,7 @@ object TvCheck {
     }
 
     /** Settings to change after the check, and advice for what no setting fixes. */
-    fun advice(seen: Map<String, SeenClip>, caps: DeviceCapabilities, settings: PlaybackSettings): List<TestAdvice> = buildList {
+    fun advice(seen: Map<String, SeenClip>, caps: DeviceCapabilities, settings: PlaybackSettings, rgbRangeSelectable: Boolean? = null): List<TestAdvice> = buildList {
         val pictures = seen.values.filter { it.format in setOf("HDR10", "HLG", "DOVI") }
         for (s in pictures.distinctBy { it.format }.sortedBy { it.format }) {
             val id = PlaybackSettings.hdrId(s.format)
@@ -83,7 +91,7 @@ object TvCheck {
         if (pictures.isNotEmpty() && pictures.none { it.answer == Answer.YES } && pictures.any { it.answer == Answer.NO }) add(TestAdvice(
             "The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).",
         ))
-        val sounds = seen.values.filter { it.format !in setOf("HDR10", "HLG", "DOVI") && it.format !in DECODE_FORMATS }
+        val sounds = seen.values.filter { it.format !in setOf("HDR10", "HLG", "DOVI") && it.format !in NOT_SOUND }
         sounds.filter { it.answer == Answer.NO && it.passthrough == true }.forEach {
             add(TestAdvice("${it.title} went out untouched, but the receiver didn't show it: check the receiver's input decode mode (Auto) and that it's the receiver, not the TV, playing the sound."))
         }
@@ -91,6 +99,13 @@ object TvCheck {
             add(TestAdvice("${it.title} was decoded here rather than sent untouched: the output doesn't take it (on a Fire TV: Display & Sounds → Audio → Surround Sound: Best available)."))
         }
         decodeAdvice(seen.values.filter { it.format in DECODE_FORMATS }, settings)
+        // The black level: the box and the TV disagree about the colour range.
+        seen.values.firstOrNull { it.format == BLACK_LEVEL && it.answer == Answer.NO }?.let {
+            add(TestAdvice(
+                "The black level looked wrong: the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)." +
+                    if (rgbRangeSelectable == false) " The TV doesn't follow the box's choice by itself: set both by hand." else "",
+            ))
+        }
     }
 
     private fun MutableList<TestAdvice>.decodeAdvice(decodes: List<SeenClip>, settings: PlaybackSettings) {
@@ -126,7 +141,7 @@ object TvCheck {
                 Answer.UNSURE -> "${s.title.substringBefore(" ·")}: not sure in the TV check"
             })
         } }
-        audioCodec?.let { c -> seen.values.filter { it.format == c && c !in DECODE_FORMATS }.maxByOrNull { it.atMs }?.let { s ->
+        audioCodec?.let { c -> seen.values.filter { it.format == c && c !in NOT_SOUND }.maxByOrNull { it.atMs }?.let { s ->
             add(when (s.answer) {
                 Answer.YES -> "The receiver showed ${s.title} in the check"
                 Answer.NO -> "The receiver didn't show ${s.title} in the check"

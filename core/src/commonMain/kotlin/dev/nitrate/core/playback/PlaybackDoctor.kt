@@ -70,9 +70,19 @@ sealed interface SettingsChange {
     }
 
     /** The HDMI device's own lip-sync report as this output's starting audio sync ([MeasuredSync.base]). */
-    data class UseReportedDelay(val device: String, val label: String, val delayMs: Int) : SettingsChange {
+    data class UseReportedDelay(val device: String, val label: String, val delayMs: Int, val interlacedMs: Int? = null) : SettingsChange {
         override fun apply(s: PlaybackSettings) =
-            if (device in s.measuredSync) s else s.copy(measuredSync = s.measuredSync + (device to MeasuredSync(label, base = AudioSync.clamp(delayMs))))
+            if (device in s.measuredSync) s
+            else s.copy(measuredSync = s.measuredSync + (device to MeasuredSync(
+                label, base = AudioSync.clamp(delayMs),
+                // 1080i's own, beyond the progressive one, where the device gives interlaced latencies too.
+                picture = interlacedMs?.let { mapOf(AvSync.INTERLACED to AudioSync.clamp(it)) }.orEmpty(),
+            )))
+    }
+
+    /** The speakers the HDMI device lists, for [output] ([PlaybackSettings.speakerLayouts]). */
+    data class SetSpeakers(val output: String, val layout: SpeakerLayout) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(speakerLayouts = s.speakerLayouts + (output to layout))
     }
 
     data object AllowDirectPlay : SettingsChange {

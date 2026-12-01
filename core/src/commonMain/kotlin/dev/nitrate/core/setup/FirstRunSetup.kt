@@ -35,8 +35,13 @@ data class SetupFacts(
 )
 
 object FirstRunSetup {
-    /** The steps that apply, in order; "All set" always last. */
-    fun steps(facts: SetupFacts): List<SetupStep> = buildList {
+    /**
+     * The steps that apply, in order; "All set" always last. [only]: just these (the Checkup's "New
+     * since your setup", so what was set before isn't asked again).
+     */
+    fun steps(facts: SetupFacts, only: Set<SetupStep>? = null): List<SetupStep> = all(facts).filter { only == null || it in only || it == SetupStep.DONE }
+
+    private fun all(facts: SetupFacts): List<SetupStep> = buildList {
         if (facts.profilesToAsk) add(SetupStep.PROFILE)
         if (facts.backupsOffered) add(SetupStep.COPY_SETTINGS)
         if (facts.askSound) add(SetupStep.SOUND)

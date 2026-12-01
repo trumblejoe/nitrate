@@ -77,8 +77,11 @@ public record SharedDelays(IReadOnlyDictionary<string, int> Sound, IReadOnlyDict
 
 /// <summary>A record and the link that opens it as a GitHub issue to check and submit.</summary>
 /// <param name="Record">Exactly what would be shared.</param>
-/// <param name="ShareUrl">GitHub's "new issue" page with the "Receiver data" form filled in.</param>
-public record SharedReceiver(SharedReceiverRecord Record, string ShareUrl);
+/// <param name="ShareUrl">GitHub's "new issue" page with the "Receiver data" form filled in, or empty when the record is too long for a link.</param>
+/// <param name="InLink">Whether the link carries the record (else: copy <see cref="RecordText"/> and paste it into the form <see cref="FormUrl"/> opens).</param>
+/// <param name="RecordText">The record as the form's Record field takes it (compact JSON).</param>
+/// <param name="FormUrl">The form with its title filled in and the Record field empty.</param>
+public record SharedReceiver(SharedReceiverRecord Record, string ShareUrl, bool InLink, string RecordText, string FormUrl);
 
 /// <summary>
 /// Nitrate's shared receiver database lives in Nitrate's own GitHub repository, with no service
@@ -108,9 +111,51 @@ public static class ReceiverSharing
 
     private static readonly JsonSerializerOptions Compact = new() { WriteIndented = false };
 
-    /// <summary>Each record with its link, one per device summary that names an HDMI device.</summary>
+    /// <summary>
+    /// The longest link offered: GitHub refuses very long addresses (the limit isn't documented;
+    /// around 8,000 characters), so a record longer than this is copied and pasted instead.
+    /// </summary>
+    public const int MaxLinkLength = 7000;
+
+    /// <summary>
+    /// Each record with its link, one per device summary that names an HDMI device: the whole record
+    /// in the link when it fits, else with its long lists cut to their first lines, else a form to
+    /// paste it into.
+    /// </summary>
     public static IReadOnlyList<SharedReceiver> Shared(IEnumerable<DeviceReport> reports) =>
-        Records(reports).Select(r => new SharedReceiver(r, ShareUrl(r))).ToList();
+        Records(reports).Select(Offer).ToList();
+
+    /// <summary>The link for <paramref name="record"/> as <see cref="Shared"/> offers it.</summary>
+    public static SharedReceiver Offer(SharedReceiverRecord record)
+    {
+        var full = ShareUrl(record);
+        if (full.Length <= MaxLinkLength)
+        {
+            return new SharedReceiver(record, full, true, JsonSerializer.Serialize(record, Compact), FormUrl(record));
+        }
+
+        // Plays, measurements and check answers cut to their first lines: the rest of the record stands.
+        foreach (var keep in new[] { 15, 8, 4 })
+        {
+            var shorter = record with { Plays = record.Plays.Take(keep).ToList(), Measured = record.Measured.Take(keep).ToList(), Checked = record.Checked.Take(keep).ToList() };
+            var url = ShareUrl(shorter);
+            if (url.Length <= MaxLinkLength)
+            {
+                return new SharedReceiver(shorter, url, true, JsonSerializer.Serialize(shorter, Compact), FormUrl(shorter));
+            }
+        }
+
+        return new SharedReceiver(record, string.Empty, false, JsonSerializer.Serialize(record, Compact), FormUrl(record));
+    }
+
+    /// <summary>The "Receiver data" form with its title filled in and the Record field left to paste into.</summary>
+    public static string FormUrl(SharedReceiverRecord record) => $"{Repository}/issues/new?template={Form}&title={Uri.EscapeDataString(Title(record))}";
+
+    private static string Title(SharedReceiverRecord record)
+    {
+        var named = new[] { record.Model, record.Receiver, record.Tv }.FirstOrDefault(n => n.Length > 0) ?? "No receiver";
+        return "[Receiver] " + named + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
+    }
 
     /// <summary>
     /// GitHub's "new issue" page with the form filled in: the title names the receiver and the
@@ -118,10 +163,8 @@ public static class ReceiverSharing
     /// </summary>
     public static string ShareUrl(SharedReceiverRecord record)
     {
-        var named = new[] { record.Model, record.Receiver, record.Tv }.FirstOrDefault(n => n.Length > 0) ?? "No receiver";
-        var title = "[Receiver] " + named + (record.Device.Length > 0 ? " · " + record.Device : string.Empty);
         var json = JsonSerializer.Serialize(record, Compact);
-        return $"{Repository}/issues/new?template={Form}&title={Uri.EscapeDataString(title)}&record={Uri.EscapeDataString(json)}";
+        return $"{FormUrl(record)}&record={Uri.EscapeDataString(json)}";
     }
 
     /// <summary>One record per device summary that names an HDMI device, with nothing about people, names or titles.</summary>

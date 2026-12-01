@@ -84,7 +84,7 @@ fun FirstRunSetupHost(container: AppContainer) {
             askSound = settings.upmixStereo && Speakers.shouldAsk(o, settings.speakerLayouts, emptyMap(), dev.nitrate.android.nowMs()),
             menuSuggestions = false,
         )
-        value = PhoneSetupData(FirstRunSetup.steps(facts), accounts, backups, o)
+        value = PhoneSetupData(FirstRunSetup.steps(facts, container.setup.only.value), accounts, backups, o)
     }
     PhoneSetupFrame {
         val d = data
@@ -218,6 +218,7 @@ private fun PhoneDoneStep(onFinish: () -> Unit) {
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",
+        "Checks, and when to run them again" to "Settings → Tools → Checkup",
         "This setup" to "Settings → Set up this device again",
     ).forEach { (what, where) ->
         Column {

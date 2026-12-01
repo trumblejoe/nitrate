@@ -166,6 +166,8 @@ data class PlaybackSettings(
      * for devices that show interlaced pictures combed ([TvCheck]'s interlaced clip).
      */
     val deinterlaceOnServer: Boolean = false,
+    /** The HDMI device last read here and since when ([dev.nitrate.core.setup.Checkup.noteHdmi]): checks run before it changed say so. */
+    val hdmi: dev.nitrate.core.setup.HdmiStamp? = null,
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

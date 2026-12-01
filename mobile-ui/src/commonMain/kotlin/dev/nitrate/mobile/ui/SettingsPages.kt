@@ -205,7 +205,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     val platform = c.platform
                     val report by androidx.compose.runtime.produceState<Pair<dev.nitrate.core.playback.EdidFacts, List<String>>?>(null) {
                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                            runCatching { platform.hdmiReport()?.let { it to it.disagreements(platform.soundOutput()) } }.getOrNull()
+                            runCatching { platform.hdmiReport()?.let { it to it.disagreements(platform.soundOutput()) + it.hdrNotes(c.capabilities.hdr) } }.getOrNull()
                         }
                     }
                     report?.let { (r, notes) ->

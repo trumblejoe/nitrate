@@ -1776,6 +1776,21 @@ class TvScreenshotTest {
         ))) }
     }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
 
+    /** Settings → Checkup: what's due and why, what's up to date, and Undo for the last sitting of checks. */
+    @Test fun checkup() = shoot("tv-checkup", setup = { c ->
+        val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS.drop(1).associate { it.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED) }
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = clips, seen = mapOf(
+            "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1_700_000_000_000),
+        ))) }
+        c.playbackSettings.beforeCheck("tvcheck", 1_700_000_000_000)
+        c.playbackSettings.update { it.copy(audioDelayMs = 60) }
+    }, act = {
+        check(shows("Checkup")) { "the page's heading" }
+        check(shows("New parts")) { "an update's new formats show as new parts" }
+        check(shows("Undo")) { "Undo for the last sitting of checks" }
+        check(focusedNodes().isNotBlank()) { "focus lands on the first check" }
+    }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }
+
     @Test fun playbackTrail() = shoot("tv-playback-trail") { _ ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(40.dp)) { dev.nitrate.tv.ui.player.TrailView(dev.nitrate.testing.sampleTrail()) }
     }

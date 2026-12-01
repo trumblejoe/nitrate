@@ -186,7 +186,7 @@ data class DeviceSummary(
             },
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(
-                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else s.title,
+                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else if (s.format == TvCheck.BLACK_LEVEL) "Look · ${s.title}" else s.title,
                     s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: "") +
                         (s.decoder?.let { " · ${TvCheck.decoderKind(it)} ($it)" } ?: "") + (s.dropped?.takeIf { it > 0 }?.let { " · $it frames dropped" } ?: "") + (s.error?.let { " · $it" } ?: ""),
                 )
@@ -228,7 +228,11 @@ data class HouseholdDevice(
             s.tests.filter { !it.ok }.forEach { add("${it.name}: ${it.summary}") }
             s.seen.filter { it.value.startsWith(Answer.NO.label) }.forEach {
                 // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
-                add(if (it.label.startsWith(DeviceSummary.DECODE_LABEL)) "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here" else "${it.label}: not seen at the TV or receiver")
+                add(when {
+                    it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here"
+                    it.label.startsWith("Look · ") -> "${it.label.removePrefix("Look · ")}: looked wrong (colour range)"
+                    else -> "${it.label}: not seen at the TV or receiver"
+                })
             }
             s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
         }

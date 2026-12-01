@@ -16,8 +16,10 @@ DECODERS=(ac3 eac3 dca mlp truehd alac opus)
 # MPEG audio for devices without a decoder for it: MP2 above all (TV recordings), MP1 and MP3.
 DECODERS+=(mp1 mp2 mp3)
 # Video the device may have no decoder for, decoded in software up to 1080p: H.264 (10-bit
-# "Hi10P" included), MPEG-2, MPEG-4 Part 2, VC-1.
-DECODERS+=(h264 mpeg2video mpeg4 vc1)
+# "Hi10P" included), MPEG-2, MPEG-4 Part 2, VC-1; VP9 (FFmpeg's own) and AV1 (through dav1d,
+# VideoLAN's BSD-2-Clause decoder: FFmpeg's own AV1 decoder only works with hardware).
+DECODERS+=(h264 mpeg2video mpeg4 vc1 vp9 libdav1d)
+DAV1D_VERSION="1.5.1"
 API=24
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -34,18 +36,49 @@ if [[ ! -d "$JNI/ffmpeg/.git" ]]; then
     git clone --depth 1 --branch "$FFMPEG_BRANCH" https://git.ffmpeg.org/ffmpeg.git "$JNI/ffmpeg" \
         || git clone --depth 1 --branch "$FFMPEG_BRANCH" https://github.com/FFmpeg/FFmpeg.git "$JNI/ffmpeg"
 fi
+# dav1d, built static for each ABI with the NDK's compiler, installed beside FFmpeg's libraries.
+DAV1D_SRC="$JNI/dav1d-src"
+if [[ ! -d "$DAV1D_SRC/.git" ]]; then
+    rm -rf "${DAV1D_SRC:?}"
+    git clone --depth 1 --branch "$DAV1D_VERSION" https://code.videolan.org/videolan/dav1d.git "$DAV1D_SRC" \
+        || git clone --depth 1 --branch "$DAV1D_VERSION" https://github.com/videolan/dav1d.git "$DAV1D_SRC"
+fi
+build_dav1d() {
+    local abi="$1" family="$2" cpu="$3" prefix="$4" cflags="${5:-}"
+    local out="$JNI/ffmpeg/android-libs/dav1d/$abi" cross="$DAV1D_SRC/cross-$abi.txt"
+    cat > "$cross" <<CROSS
+[binaries]
+c = '$TOOLS/${prefix}clang'
+ar = '$TOOLS/llvm-ar'
+strip = '$TOOLS/llvm-strip'
+[built-in options]
+c_args = [${cflags}]
+[host_machine]
+system = 'android'
+cpu_family = '$family'
+cpu = '$cpu'
+endian = 'little'
+CROSS
+    rm -rf "${DAV1D_SRC:?}/build-$abi"
+    meson setup "$DAV1D_SRC/build-$abi" "$DAV1D_SRC" --cross-file "$cross" --default-library=static --buildtype=release \
+        -Denable_tools=false -Denable_tests=false -Denable_examples=false -Dbitdepths=8,16 --prefix="$out" --libdir=lib
+    ninja -C "$DAV1D_SRC/build-$abi" install
+}
+
 cd "$JNI/ffmpeg"
 
 OPTIONS=(
     --target-os=android --enable-static --disable-shared --disable-doc --disable-programs
     --disable-everything --disable-avdevice --disable-avformat --disable-postproc
     --disable-avfilter --disable-symver --enable-swresample --enable-swscale --disable-v4l2-m2m --disable-vulkan
-    --extra-ldexeflags=-pie
+    --extra-ldexeflags=-pie --enable-libdav1d --pkg-config="$(command -v pkg-config)" --pkg-config-flags=--static
 )
 for d in "${DECODERS[@]}"; do OPTIONS+=("--enable-decoder=$d"); done
 
 build() {
     local abi="$1" arch="$2" cpu="$3" prefix="$4"; shift 4
+    # FFmpeg finds this ABI's dav1d through its pkg-config file.
+    export PKG_CONFIG_LIBDIR="$JNI/ffmpeg/android-libs/dav1d/$abi/lib/pkgconfig"
     ./configure --libdir="android-libs/$abi" --arch="$arch" --cpu="$cpu" \
         --cross-prefix="$TOOLS/$prefix" --nm="$TOOLS/llvm-nm" --ar="$TOOLS/llvm-ar" \
         --ranlib="$TOOLS/llvm-ranlib" --strip="$TOOLS/llvm-strip" "${OPTIONS[@]}" "$@"
@@ -54,7 +87,11 @@ build() {
     make -j"$(nproc 2>/dev/null || echo 4)"
     make install-libs
     make clean
+    # Beside FFmpeg's, for CMakeLists.txt to link after libavcodec.
+    cp "$JNI/ffmpeg/android-libs/dav1d/$abi/lib/libdav1d.a" "android-libs/$abi/"
 }
+build_dav1d armeabi-v7a arm armv7 "armv7a-linux-androideabi$API-" "'-march=armv7-a', '-mfloat-abi=softfp', '-mfpu=neon'"
+build_dav1d arm64-v8a aarch64 armv8 "aarch64-linux-android$API-"
 build armeabi-v7a arm armv7-a "armv7a-linux-androideabi$API-" --extra-cflags="-march=armv7-a -mfloat-abi=softfp" --extra-ldflags="-Wl,--fix-cortex-a8"
 build arm64-v8a aarch64 armv8-a "aarch64-linux-android$API-"
-echo "FFmpeg ($FFMPEG_BRANCH, LGPL, ${DECODERS[*]}) built into $JNI/ffmpeg/android-libs"
+echo "FFmpeg ($FFMPEG_BRANCH, LGPL, ${DECODERS[*]}) with dav1d $DAV1D_VERSION built into $JNI/ffmpeg/android-libs"

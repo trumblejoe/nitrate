@@ -9,8 +9,20 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -26,8 +38,25 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -43,8 +72,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -53,8 +95,20 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -69,8 +123,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -86,8 +153,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -103,8 +183,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -120,8 +213,24 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "DENON-AVRHD",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -130,8 +239,17 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -140,8 +258,17 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -156,8 +283,17 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -166,8 +302,18 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -183,8 +329,18 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -198,8 +354,18 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -211,8 +377,16 @@
    "ac3",
    "eac3"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "HISENSE-TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -221,8 +395,17 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -238,8 +421,24 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "LG TV SSCR2",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -255,8 +454,25 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "marantz-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -272,8 +488,25 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "marantz-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -289,8 +522,24 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 1015,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "marantz-AVR",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -299,8 +548,20 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "marantz-AVR",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -316,8 +577,27 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC",
+   "FLw/FRw",
+   "TpFL/TpFR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -333,8 +613,25 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC",
+   "FLw/FRw",
+   "TpFL/TpFR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -350,8 +647,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -367,8 +679,25 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 3064,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC",
+   "FLw/FRw",
+   "TpFL/TpFR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -381,8 +710,19 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 351,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "Panasonic-TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -394,8 +734,16 @@
    "ac3",
    "eac3"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "TV MONITOR",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -411,8 +759,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "Philips UHDTV",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -428,8 +789,19 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "Philips UHDTV",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -445,8 +817,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -462,8 +849,24 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "AV Receiver",
   "pcmChannels": 8,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -477,8 +880,18 @@
    "dtshd",
    "eac3"
   ],
+  "hdr": [
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "PIONEER-TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -492,8 +905,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "55U6",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -506,8 +932,16 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "DOVI"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "Roku TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -521,8 +955,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "QCQ90",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -536,8 +985,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "QCQ90",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -551,8 +1015,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "QN90D",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -566,8 +1045,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "QN90D",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -579,8 +1073,19 @@
    "ac3",
    "eac3"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SHARP HDMI",
   "pcmChannels": 2,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -594,8 +1099,22 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 1671,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SONY TV  *30",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -608,8 +1127,19 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 818,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SONY TV  *30",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -622,8 +1152,19 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG"
+  ],
+  "hdrMaxNits": 818,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SONY TV  *30",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -638,8 +1179,23 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": 835,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SONY TV  *30",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -653,8 +1209,23 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": 835,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "SONY TV  *30",
   "pcmChannels": 6,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -666,8 +1237,20 @@
    "ac3",
    "eac3"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "Sony TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -676,8 +1259,18 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [
+   "HDR10"
+  ],
+  "hdrMaxNits": 604,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "25G64",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -690,8 +1283,14 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "43S451",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -707,8 +1306,20 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI"
+  ],
+  "hdrMaxNits": 383,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "50UHD_LCD_TV",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -723,8 +1334,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": 9249,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "V4K55C-0801",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": 180
  },
@@ -739,8 +1363,21 @@
    "eac3",
    "eac3joc"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": 213,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "V4K55M-0804",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": 0
  },
@@ -755,8 +1392,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": 383,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "V4K75M-0810",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": 30
  },
@@ -771,8 +1421,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [
+   "HDR10",
+   "HLG",
+   "DOVI",
+   "HDR10Plus"
+  ],
+  "hdrMaxNits": 9249,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "VQD43M-0801",
   "pcmChannels": 2,
+  "rgbRangeSelectable": true,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": 180
  },
@@ -787,8 +1450,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "HTR-3072",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -797,8 +1473,16 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "RX-V385",
   "pcmChannels": 2,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -813,8 +1497,21 @@
    "eac3",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "RX-V483",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  },
@@ -830,8 +1527,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "RX-V6A",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -847,8 +1557,21 @@
    "eac3joc",
    "truehd"
   ],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "TSR-7850",
   "pcmChannels": 8,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR",
+   "LFE1",
+   "FC",
+   "BL/BR",
+   "BC",
+   "RLC/RRC"
+  ],
   "truehdAtmos": true,
   "videoLatencyMs": null
  },
@@ -857,8 +1580,16 @@
   "audioLatencyMs": null,
   "dtsX": false,
   "formats": [],
+  "hdr": [],
+  "hdrMaxNits": null,
+  "interlacedAudioLatencyMs": null,
+  "interlacedVideoLatencyMs": null,
   "name": "YAS-207",
   "pcmChannels": 2,
+  "rgbRangeSelectable": false,
+  "speakers": [
+   "FL/FR"
+  ],
   "truehdAtmos": false,
   "videoLatencyMs": null
  }

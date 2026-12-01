@@ -15,7 +15,29 @@ import kotlinx.coroutines.flow.first
  */
 class FirstRunSetupStore(private val store: DataStore<Preferences>) {
     private val doneKey = booleanPreferencesKey("first_run_setup_done")
+    /** The setup's steps as they were when it last ran here (core `SetupStep` names): an update's new ones show in the Checkup. */
+    private val seenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("first_run_setup_seen")
     private val _active = MutableStateFlow(false)
+    private val _only = MutableStateFlow<Set<dev.nitrate.core.setup.SetupStep>?>(null)
+
+    /** While it shows: only these steps (the Checkup's "New since your setup"); null: every step that applies. */
+    val only: StateFlow<Set<dev.nitrate.core.setup.SetupStep>?> = _only
+
+    /**
+     * The steps this device's setup has seen; null when it hasn't finished a setup (nothing is "new
+     * since" one). One finished before they were counted saw this version's steps.
+     */
+    suspend fun seenSteps(): Set<String>? {
+        val prefs = store.data.first()
+        if (prefs[doneKey] != true) return null
+        return prefs[seenKey] ?: dev.nitrate.core.setup.SetupStep.entries.map { it.name }.toSet()
+    }
+
+    /** The Checkup's "New since your setup": the setup with only [steps]. */
+    fun runOnly(steps: Set<dev.nitrate.core.setup.SetupStep>) {
+        _only.value = steps
+        _active.value = true
+    }
 
     /** The setup is showing (or about to). */
     val active: StateFlow<Boolean> = _active
@@ -33,13 +55,22 @@ class FirstRunSetupStore(private val store: DataStore<Preferences>) {
     }
 
     /** Settings → "Set up this device again". */
-    fun rerun() { _active.value = true }
+    fun rerun() {
+        _only.value = null
+        _active.value = true
+    }
 
     /** Finished or left: the other prompts may show again. */
     suspend fun finish() {
         markDone()
+        _only.value = null
         _active.value = false
     }
 
-    private suspend fun markDone() { store.edit { it[doneKey] = true } }
+    private suspend fun markDone() {
+        store.edit {
+            it[doneKey] = true
+            it[seenKey] = dev.nitrate.core.setup.SetupStep.entries.map { s -> s.name }.toSet()
+        }
+    }
 }

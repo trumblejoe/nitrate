@@ -128,7 +128,7 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
         menuSuggestions = suggestions.isNotEmpty(),
         soundTiming = timing.isNotEmpty(),
     )
-    return SetupData(FirstRunSetup.steps(facts), accounts, backups, o, suggestions, timing)
+    return SetupData(FirstRunSetup.steps(facts, container.setup.only.value), accounts, backups, o, suggestions, timing)
 }
 
 /** Full screen, dark, the step in a readable column. */
@@ -300,7 +300,7 @@ private fun DoneStep(primary: FocusRequester, onFinish: () -> Unit) {
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",
-        "Sound timing" to "Settings → Tools → Sound timing check",
+        "Every check, and when to run it again" to "Settings → Tools → Checkup",
         "The menu" to "Settings → Display → Menu stops",
         "This setup" to "Settings → Set up this device again",
     ).forEach { (what, where) ->

@@ -23,6 +23,36 @@ class PlaybackSettingsStore(private val store: DataStore<Preferences>) : Playbac
 
     override suspend fun current(): PlaybackSettings = settings.first()
 
+    private val beforeKey = stringPreferencesKey("before_check")
+
+    /** Picture & sound as they were before the last sitting of checks (core `setup/SettingsUndo`); on this device only. */
+    val snapshot: Flow<dev.nitrate.core.setup.SettingsSnapshot?> = store.data.map { prefs ->
+        prefs[beforeKey]?.let { runCatching { json.decodeFromString<dev.nitrate.core.setup.SettingsSnapshot>(it) }.getOrNull() }
+    }
+
+    /** A check opened: keeps the settings as they are now, unless this sitting already has a snapshot. */
+    suspend fun beforeCheck(part: String, nowMs: Long) {
+        store.edit { prefs ->
+            val current = prefs[key]?.let { runCatching { json.decodeFromString<PlaybackSettings>(it) }.getOrNull() } ?: PlaybackSettings()
+            val old = prefs[beforeKey]?.let { runCatching { json.decodeFromString<dev.nitrate.core.setup.SettingsSnapshot>(it) }.getOrNull() }
+            if (dev.nitrate.core.setup.SettingsUndo.shouldTake(old, current, nowMs)) {
+                prefs[beforeKey] = json.encodeToString(dev.nitrate.core.setup.SettingsSnapshot(part, nowMs, current))
+            }
+        }
+    }
+
+    /** Puts the snapshot's settings back (keeping what the checks found) and forgets it. */
+    suspend fun undoChecks() {
+        store.edit { prefs ->
+            val old = prefs[beforeKey]?.let { runCatching { json.decodeFromString<dev.nitrate.core.setup.SettingsSnapshot>(it) }.getOrNull() } ?: return@edit
+            val current = prefs[key]?.let { runCatching { json.decodeFromString<PlaybackSettings>(it) }.getOrNull() } ?: PlaybackSettings()
+            prefs[key] = json.encodeToString(dev.nitrate.core.setup.SettingsUndo.restore(current, old))
+            prefs.remove(beforeKey)
+        }
+    }
+
+    suspend fun forgetSnapshot() { store.edit { it.remove(beforeKey) } }
+
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
         store.edit { prefs ->
             val current = prefs[key]?.let { runCatching { json.decodeFromString<PlaybackSettings>(it) }.getOrNull() } ?: PlaybackSettings()

@@ -53,6 +53,9 @@ import kotlinx.serialization.Serializable
 @Serializable object PlaybackOverviewRoute
 @Serializable object ImagesOverviewRoute
 
+/** Settings → Checkup: every check, whether it's due and why ([dev.nitrate.core.setup.Checkup]). */
+@Serializable object CheckupRoute
+
 /** Settings → Tools → TV & receiver check (the Companion plugin's clips). */
 @Serializable object TvCheckRoute
 

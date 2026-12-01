@@ -470,6 +470,7 @@ private fun IosPlayerMore(
                     pictureWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, "This device's hardware") } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     soundWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     quality = session.travel.quality.collectAsState().value,
+                    serverReport = session.serverReport.collectAsState().value,
                 )
             sections.forEach { section ->
                 Text(section.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
