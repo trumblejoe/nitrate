@@ -158,6 +158,45 @@ object JellyfinDeviceProfile {
                         ),
                     )
                 },
+                // The decoder's level and (H.264) the reference frames it holds: above 1080p only when
+                // Nitrate's software decoder takes what the device's can't at 1080p and below.
+                CodecProfileDto(
+                    type = "Video",
+                    codec = limit.codec,
+                    applyConditions = listOfNotNull(ProfileConditionDto("GreaterThan", "Height", limit.limitsAbove.toString()).takeIf { limit.limitsAbove > 0 }),
+                    conditions = listOfNotNull(limit.maxLevel?.let { ProfileConditionDto("LessThanEqual", "VideoLevel", it.toString()) }),
+                ).takeIf { it.conditions.isNotEmpty() },
+                // Above 720p (to 1080p, and beyond), the reference frames the level's picture buffer holds there.
+                limit.refs1080?.takeIf { limit.limitsAbove == 0 }?.let { refs ->
+                    CodecProfileDto(
+                        type = "Video", codec = limit.codec,
+                        applyConditions = listOf(ProfileConditionDto("GreaterThan", "Height", "720")),
+                        conditions = listOf(ProfileConditionDto("LessThanEqual", "RefFrames", refs.toString())),
+                    )
+                },
+                // At 720p and below an H.264 picture buffer holds more reference frames.
+                limit.refs720?.takeIf { limit.limitsAbove == 0 }?.let { refs ->
+                    CodecProfileDto(
+                        type = "Video", codec = limit.codec,
+                        applyConditions = listOf(ProfileConditionDto("LessThanEqual", "Height", "720")),
+                        conditions = listOf(ProfileConditionDto("LessThanEqual", "RefFrames", refs.toString())),
+                    )
+                },
+                // Frame rates the decoder sustains: above 1080p, and at 1080p and below.
+                limit.fps4k?.let { fps ->
+                    CodecProfileDto(
+                        type = "Video", codec = limit.codec,
+                        applyConditions = listOf(ProfileConditionDto("GreaterThan", "Height", "1080")),
+                        conditions = listOf(ProfileConditionDto("LessThanEqual", "VideoFramerate", rate(fps))),
+                    )
+                },
+                limit.fps1080?.let { fps ->
+                    CodecProfileDto(
+                        type = "Video", codec = limit.codec,
+                        applyConditions = listOf(ProfileConditionDto("LessThanEqual", "Height", "1080")),
+                        conditions = listOf(ProfileConditionDto("LessThanEqual", "VideoFramerate", rate(fps))),
+                    )
+                },
                 // 10-bit only from the software decoder, which keeps to 1080p.
                 limit.tenBitMaxHeight?.let { h ->
                     CodecProfileDto(
@@ -221,4 +260,7 @@ object JellyfinDeviceProfile {
         }
         for (format in listOf("ass", "ssa", "pgssub", "dvdsub", "dvbsub")) add(SubtitleProfileDto(format, "Encode"))
     }
+
+    /** A frame rate for a condition: whole when it is ("30"), else to three places ("29.97"). */
+    private fun rate(fps: Float): String = if (fps % 1f == 0f) fps.toInt().toString() else ((kotlin.math.round(fps * 1000.0)) / 1000.0).toString()
 }

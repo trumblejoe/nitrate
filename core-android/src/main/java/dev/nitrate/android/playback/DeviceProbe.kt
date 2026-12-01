@@ -12,6 +12,7 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import dev.nitrate.core.playback.AudioCodecCaps
+import dev.nitrate.core.playback.CodecLevels
 import dev.nitrate.core.playback.DeviceCapabilities
 import dev.nitrate.core.playback.VideoCodecCaps
 
@@ -91,6 +92,27 @@ object DeviceProbe {
     /** [probe], once per app run (the decoders and display don't change while it runs). */
     fun cached(context: Context): DeviceCapabilities = probed ?: probe(context.applicationContext).also { probed = it }
 
+    private val RATES = listOf(120, 60, 50, 30, 25, 24)
+
+    /**
+     * The frame rate a decoder sustains at [w]×[h], and where that comes from: the maker's declared
+     * performance points (Android 10+), else the codec's own size-and-rate limit, else the vendor's
+     * measured rate (shown, not sent: those run low). Null when the size isn't supported or none says.
+     */
+    private fun sustainedRate(v: MediaCodecInfo.VideoCapabilities, w: Int, h: Int): Pair<Float, String>? {
+        if (!runCatching { v.isSizeSupported(w, h) }.getOrDefault(false)) return null
+        if (Build.VERSION.SDK_INT >= 29) {
+            val points = runCatching { v.supportedPerformancePoints }.getOrNull()
+            if (!points.isNullOrEmpty()) {
+                RATES.firstOrNull { fps -> points.any { it.covers(MediaCodecInfo.VideoCapabilities.PerformancePoint(w, h, fps)) } }
+                    ?.let { return it.toFloat() to "declared" }
+            }
+        }
+        RATES.firstOrNull { fps -> runCatching { v.areSizeAndRateSupported(w, h, fps.toDouble()) }.getOrDefault(false) }
+            ?.let { return it.toFloat() to "allowed" }
+        return runCatching { v.getAchievableFrameRatesFor(w, h)?.upper?.toFloat() }.getOrNull()?.let { it to "measured" }
+    }
+
     @OptIn(UnstableApi::class)
     fun probe(context: Context): DeviceCapabilities {
         val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filterNot { it.isEncoder }
@@ -105,6 +127,8 @@ object DeviceProbe {
                     caps.isFeatureRequired(MediaCodecInfo.CodecCapabilities.FEATURE_SecurePlayback)
                 ) return@mapNotNull null
                 val v = caps.videoCapabilities ?: return@mapNotNull null
+                val r4k = sustainedRate(v, 3840, 2160)
+                val r1080 = sustainedRate(v, 1920, 1080)
                 VideoCodecCaps(
                     codec = codec,
                     mime = mime,
@@ -114,6 +138,11 @@ object DeviceProbe {
                     maxHeight = v.supportedHeights.upper,
                     tenBit = caps.profileLevels.any { it.profile in TEN_BIT_PROFILES[mime].orEmpty() },
                     missingProfiles = CHECKED_PROFILES[mime].orEmpty().filter { (_, profile) -> profile == null || caps.profileLevels.none { it.profile == profile } }.keys,
+                    maxLevel = CodecLevels.highest(codec, caps.profileLevels.map { it.level }),
+                    fps4k = r4k?.first,
+                    fps1080 = r1080?.first,
+                    rateSource = (r4k ?: r1080)?.second,
+                    softwareFallback = software,
                 )
             }.let(VideoCodecCaps::combine)
                 // Profiles the device lacks that Nitrate's software decoder takes (H.264's 4:2:2 and 4:4:4).

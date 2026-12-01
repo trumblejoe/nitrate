@@ -191,6 +191,9 @@ internal fun MediaStreamDto.toMediaStream() = MediaStream(
     bitDepth = bitDepth,
     rangeType = videoRangeType,
     frameRate = (realFrameRate ?: averageFrameRate)?.takeIf { it > 0 },
+    // Unknown levels come as 0 or less (VP9's -99).
+    level = level?.toInt()?.takeIf { it > 0 },
+    refFrames = refFrames?.takeIf { it > 0 },
     isInterlaced = isInterlaced,
     dvProfile = dvProfile,
 )

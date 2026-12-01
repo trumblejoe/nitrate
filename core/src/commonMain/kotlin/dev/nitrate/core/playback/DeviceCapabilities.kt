@@ -22,6 +22,15 @@ data class VideoCodecCaps(
     val missingProfiles: Set<String> = emptySet(),
     /** Nitrate's software decoder takes [missingProfiles] (it converts any picture layout it decodes). */
     val softwareProfiles: Boolean = false,
+    /** The highest level the decoder lists, as Jellyfin numbers it ([CodecLevels]); null when it doesn't say. */
+    val maxLevel: Int? = null,
+    /** Frames per second the decoder sustains at 4K and at 1080p, as Android says; null when it doesn't (or doesn't do 4K). */
+    val fps4k: Float? = null,
+    val fps1080: Float? = null,
+    /** Nitrate's software decoder (FFmpeg) decodes this codec too, up to 1080p: what the device's own decoders can't take there, it can. */
+    val softwareFallback: Boolean = false,
+    /** Where those rates come from: "declared" (the maker's performance points), "measured" (achievable rates) or "allowed" (size and rate supported). */
+    val rateSource: String? = null,
 ) {
     companion object {
         /**
@@ -35,7 +44,13 @@ data class VideoCodecCaps(
             val best = tier.maxByOrNull { it.maxWidth.toLong() * it.maxHeight } ?: return null
             // A profile is missing only when none of them takes it.
             val missing = tier.map { it.missingProfiles }.reduce { a, b -> a intersect b }
-            return best.copy(tenBit = tier.any { it.tenBit }, missingProfiles = missing)
+            // The best of them for level and speed (playback picks the decoder that takes the file).
+            val fast = tier.filter { it.fps4k != null || it.fps1080 != null }.maxByOrNull { (it.fps4k ?: 0f) * 1000 + (it.fps1080 ?: 0f) }
+            return best.copy(
+                tenBit = tier.any { it.tenBit }, missingProfiles = missing,
+                maxLevel = tier.mapNotNull { it.maxLevel }.maxOrNull(),
+                fps4k = fast?.fps4k, fps1080 = fast?.fps1080, rateSource = fast?.rateSource,
+            )
         }
     }
 }

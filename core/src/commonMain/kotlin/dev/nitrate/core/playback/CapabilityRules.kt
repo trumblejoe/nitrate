@@ -86,6 +86,16 @@ object CapabilityRules {
         val missingProfiles: Set<String> = emptySet(),
         /** Those profiles go to Nitrate's software decoder (to 1080p, progressive) rather than the server. */
         val softwareProfiles: Boolean = false,
+        /** The decoder's highest level ([CodecLevels]), sent as the most the server may send as it is; null: none. */
+        val maxLevel: Int? = null,
+        /** The frame rate the decoder sustains above 1080p, and at 1080p and below; null: no limit sent. */
+        val fps4k: Float? = null,
+        val fps1080: Float? = null,
+        /** H.264: the most reference frames its level holds at 1080p and at 720p; null: no limit sent. */
+        val refs1080: Int? = null,
+        val refs720: Int? = null,
+        /** Level and reference-frame limits only above this height: below it Nitrate's software decoder takes what the device's can't. */
+        val limitsAbove: Int = 0,
     )
 
     /** Limits for every allowed video codec, after per-codec and global caps. */
@@ -116,8 +126,31 @@ object CapabilityRules {
                 // "Always" for the codec: the user says it plays everything.
                 missingProfiles = if (settings.overrides[cap.id] == Override.ALWAYS) emptySet() else c?.missingProfiles.orEmpty(),
                 softwareProfiles = c?.softwareProfiles == true,
-            )
+            ).let { limit -> speedLimits(limit, c, settings.overrides[cap.id] == Override.ALWAYS) }
         }
+    }
+
+    /** Frame rates below this are sent as a limit; at or above it the decoder takes anything films use. */
+    const val FULL_RATE = 59.0f
+
+    /**
+     * The decoder's level, the frame rates it sustains and (H.264) the reference frames its level
+     * holds, as limits for the server, unless the codec is set to This device. Only a hardware
+     * decoder's: Nitrate's software decoder is limited by size and progressive pictures already.
+     */
+    private fun speedLimits(limit: VideoLimit, c: VideoCodecCaps?, always: Boolean): VideoLimit {
+        if (always || c == null || !c.hardware) return limit
+        val level = c.maxLevel?.takeIf { limit.codec in CodecLevels.LEVELLED }
+        val h264 = limit.codec == "h264" && level != null
+        return limit.copy(
+            maxLevel = level,
+            // Vendors' measured rates run low (a 4K decoder "measured" at 24.1): shown, never sent.
+            fps4k = c.fps4k?.takeIf { it < FULL_RATE && limit.maxHeight > 1080 && c.rateSource != "measured" },
+            fps1080 = c.fps1080?.takeIf { it < FULL_RATE && c.rateSource != "measured" },
+            refs1080 = if (h264) CodecLevels.h264MaxRefFrames(level!!, 1920, 1080).takeIf { it < 16 } else null,
+            refs720 = if (h264) CodecLevels.h264MaxRefFrames(level!!, 1280, 720).takeIf { it < 16 } else null,
+            limitsAbove = if (c.softwareFallback) SOFTWARE_MAX_HEIGHT else 0,
+        )
     }
 
     /**

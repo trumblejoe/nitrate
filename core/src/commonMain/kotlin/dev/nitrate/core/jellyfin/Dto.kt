@@ -141,6 +141,8 @@ internal data class MediaStreamDto(
     val isInterlaced: Boolean = false,
     val realFrameRate: Float? = null,
     val averageFrameRate: Float? = null,
+    val level: Double? = null,
+    val refFrames: Int? = null,
 )
 
 @Serializable

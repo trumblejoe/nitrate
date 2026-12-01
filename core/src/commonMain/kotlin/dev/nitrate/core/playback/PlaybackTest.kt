@@ -25,6 +25,10 @@ data class TestClip(
     val fromLibrary: String? = null,
     /** Where the stretch starts, for [fromLibrary]. */
     val startMs: Long = 0,
+    /** Its level as Jellyfin numbers it ([CodecLevels]), when that's what it tests. */
+    val level: Int? = null,
+    /** Its frame rate. */
+    val fps: Int = 24,
 ) {
     val uri get() = "asset:///testclips/$asset"
 
@@ -45,7 +49,11 @@ data class TestClip(
         } else {
             val v = caps.video[codec]
             val dv = dolbyVisionProfile == null || dolbyVisionProfile in caps.dolbyVisionProfiles
-            v != null && v.maxHeight >= height && (!tenBit || v.tenBit) && (hdr == null || hdr in caps.hdr) && dv
+            // The decoder's rating, where it gives one: level, and frame rate at this size.
+            val levelOk = level == null || v?.maxLevel == null || v.maxLevel >= level
+            val rate = if (height > 1080) v?.fps4k else v?.fps1080
+            val fpsOk = rate == null || rate >= fps
+            v != null && v.maxHeight >= height && (!tenBit || v.tenBit) && (hdr == null || hdr in caps.hdr) && dv && levelOk && fpsOk
         }
     }
 }
@@ -108,10 +116,13 @@ object PlaybackTest {
     val CLIPS = listOf(
         TestClip("h264_1080p.mp4", "H.264 1080p", ClipKind.VIDEO, "h264", 1080),
         TestClip("h264_1080p_10bit.mp4", "H.264 1080p 10-bit", ClipKind.VIDEO, "h264", 1080, tenBit = true),
+        // As many anime encodes are: level 5.1 with 16 reference frames at 1080p.
+        TestClip("h264_1080p_l51_16ref.mp4", "H.264 1080p level 5.1, 16 ref frames", ClipKind.VIDEO, "h264", 1080, level = 51),
         TestClip("h264_2160p.mp4", "H.264 4K", ClipKind.VIDEO, "h264", 2160),
         TestClip("hevc_1080p.mp4", "HEVC 1080p", ClipKind.VIDEO, "hevc", 1080),
         TestClip("hevc_1080p_hlg.mp4", "HEVC 1080p HLG", ClipKind.VIDEO, "hevc", 1080, tenBit = true, hdr = "HLG"),
         TestClip("hevc_2160p_10bit.mp4", "HEVC 4K 10-bit", ClipKind.VIDEO, "hevc", 2160, tenBit = true),
+        TestClip("hevc_2160p60.mp4", "HEVC 4K 60 fps", ClipKind.VIDEO, "hevc", 2160, level = 153, fps = 60),
         TestClip("hevc_2160p_hdr10.mp4", "HEVC 4K HDR10", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "HDR10"),
         TestClip("dv_p81_2160p.mp4", "Dolby Vision 8.1 4K", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "DOVI", dolbyVisionProfile = 8),
         TestClip("dv_p5_2160p.mp4", "Dolby Vision 5 4K", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "DOVI", dolbyVisionProfile = 5),
@@ -202,7 +213,8 @@ object PlaybackTest {
      */
     fun suggestions(all: List<ClipResult>, caps: DeviceCapabilities, current: PlaybackSettings): List<Suggestion> {
         // Profile 7 clips aren't for settings: their results choose how profile 7 plays by themselves (Profile7Choice).
-        val results = all.filter { it.clip.profile7 == null && it.clip.fromLibrary == null }
+        // Level and frame-rate clips aren't about size or bit depth: What this device plays weighs them against the decoder's rating.
+        val results = all.filter { it.clip.profile7 == null && it.clip.fromLibrary == null && it.clip.level == null && it.clip.fps == 24 }
         val out = mutableListOf<Suggestion>()
 
         // The library's hardest file of a software-only format, too much for this device: the server converts that format here.

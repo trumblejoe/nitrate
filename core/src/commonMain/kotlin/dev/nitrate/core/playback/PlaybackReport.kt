@@ -52,6 +52,7 @@ data class PlaybackReport(
                     s.codec, s.profile,
                     s.width?.let { w -> s.height?.let { h -> "${w}x$h" } },
                     s.bitDepth?.let { "$it-bit" }, s.rangeType, s.frameRate?.let { "$it fps" },
+                    CodecLevels.describeStream(s),
                     s.channelLayout ?: s.channels?.let { "$it ch" },
                     s.language, s.delivery?.name?.lowercase(),
                     "default".takeIf { s.isDefault }, "forced".takeIf { s.isForced }, "external".takeIf { s.isExternal },
@@ -71,6 +72,7 @@ data class PlaybackReport(
         section("What this device reports")
         caps.video.values.sortedBy { it.codec }.forEach { v ->
             line("Video ${v.codec}: ${v.decoderName} (${if (v.hardware) "hardware" else "software"}), up to ${v.maxWidth}x${v.maxHeight}, ${if (v.tenBit) "10-bit" else "8-bit"}" +
+                (CodecLevels.describeDecoder(v)?.let { ", $it" } ?: "") +
                 if (v.softwareTenBit) ", plus 10-bit in software (FFmpeg) up to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p" else "")
         }
         caps.audio.values.sortedBy { it.codec }.forEach { a ->
@@ -83,7 +85,11 @@ data class PlaybackReport(
 
         section("What Nitrate allows (sent to the server)")
         CapabilityRules.videoLimits(caps, settings).forEach { l ->
-            line("Video ${l.codec}: up to ${l.maxWidth}x${l.maxHeight}, ${if (l.tenBit) "10-bit" else "8-bit"}")
+            line("Video ${l.codec}: up to ${l.maxWidth}x${l.maxHeight}, ${if (l.tenBit) "10-bit" else "8-bit"}" + listOfNotNull(
+                l.maxLevel?.let { "level ${CodecLevels.label(l.codec, it)}" + (if (l.limitsAbove > 0) " above ${l.limitsAbove}p" else "") },
+                l.refs1080?.let { "$it ref frames above 720p" }, l.refs720?.let { "$it at 720p" },
+                l.fps4k?.let { "${formatFps(it)} fps above 1080p" }, l.fps1080?.let { "${formatFps(it)} fps at 1080p" },
+            ).joinToString("") { ", $it" })
         }
         CapabilityRules.videoCodecs(caps, settings).filterNot { it.allowed }.takeIf { it.isNotEmpty() }
             ?.let { off -> line("Video codecs not allowed (the server converts them): ${off.joinToString(", ") { it.id }}") }
@@ -134,6 +140,6 @@ data class PlaybackReport(
         /** Which streams a plan carries, for an event line. */
         fun streamSummary(plan: PlaybackPlan): String = plan.source.streams
             .filter { it.kind == StreamKind.VIDEO || it.kind == StreamKind.AUDIO }
-            .joinToString("; ") { listOfNotNull(it.kind.name.lowercase(), it.codec, it.bitDepth?.let { b -> "$b-bit" }, it.rangeType).joinToString(" ") }
+            .joinToString("; ") { listOfNotNull(it.kind.name.lowercase(), it.codec, it.bitDepth?.let { b -> "$b-bit" }, it.rangeType, it.frameRate?.let { f -> "${formatFps(f)} fps" }, CodecLevels.describeStream(it)).joinToString(" ") }
     }
 }

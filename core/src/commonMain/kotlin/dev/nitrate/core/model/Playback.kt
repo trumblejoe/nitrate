@@ -43,6 +43,10 @@ data class MediaStream(
     val isInterlaced: Boolean = false,
     /** Dolby Vision profile (5, 7, 8...), for Dolby Vision video. */
     val dvProfile: Int? = null,
+    /** The codec level as Jellyfin numbers it (H.264 51, HEVC 153, AV1 13: see `CodecLevels`). */
+    val level: Int? = null,
+    /** Reference frames (H.264): what the decoder must hold at once. */
+    val refFrames: Int? = null,
 )
 
 @Serializable

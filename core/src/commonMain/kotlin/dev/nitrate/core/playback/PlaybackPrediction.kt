@@ -282,6 +282,7 @@ object PlaybackPredictor {
         v.bitDepth?.takeIf { it > 8 }?.let { "$it-bit" },
         v.rangeType?.takeIf { it != "SDR" && it != "Unknown" }?.let { r -> when { r.startsWith("DOVI") -> "Dolby Vision"; r == "HDR10Plus" -> "HDR10+"; else -> r } },
         v.frameRate?.let { "${hz(it)} fps" },
+        CodecLevels.describeStream(v)?.let { "($it)" },
     ).joinToString(" ")
 
     internal fun channels(n: Int?) = when (n) { null, 0 -> null; 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$n ch" }

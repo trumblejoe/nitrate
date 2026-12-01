@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Regenerates the short clips used by the in-app playback test (app/src/main/assets/testclips).
+# Regenerates the short clips used by the in-app playback test (tv/src/main/assets/testclips).
 # Each clip is ~2 seconds and encoded at high compression: they test decoding, not picture quality.
 # Requires ffmpeg with libx264, libx265, libvpx, libsvtav1, libopus, libmp3lame, libvorbis.
 set -euo pipefail
-OUT="$(cd "$(dirname "$0")/.." && pwd)/app/src/main/assets/testclips"
+OUT="$(cd "$(dirname "$0")/.." && pwd)/tv/src/main/assets/testclips"
 mkdir -p "$OUT"
 cd "$OUT"
 FF=(ffmpeg -hide_banner -loglevel error -y)
@@ -16,8 +16,12 @@ tone() { echo "sine=frequency=440:duration=$D"; }
 "${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libx264 -profile:v high -pix_fmt yuv420p -crf 40 -an h264_1080p.mp4
 "${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libx264 -profile:v high -level 5.1 -pix_fmt yuv420p -crf 42 -an h264_2160p.mp4
 "${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libx264 -profile:v high10 -pix_fmt yuv420p10le -crf 40 -an h264_1080p_10bit.mp4
+# 1080p at level 5.1 with 16 reference frames, as many anime encodes are: decoders rated 4.1 often can't.
+"${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libx264 -profile:v high -level 5.1 -x264-params "ref=16:bframes=3:b-pyramid=normal" -pix_fmt yuv420p -crf 40 -an h264_1080p_l51_16ref.mp4
 "${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libx265 -pix_fmt yuv420p -crf 40 -tag:v hvc1 -x265-params log-level=error -an hevc_1080p.mp4
 "${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libx265 -pix_fmt yuv420p10le -crf 42 -tag:v hvc1 -x265-params log-level=error -an hevc_2160p_10bit.mp4
+# 4K at 60 frames a second: decoders that do 4K often sustain only 30.
+"${FF[@]}" -f lavfi -i "testsrc2=size=3840x2160:rate=60:duration=$D" -c:v libx265 -pix_fmt yuv420p -crf 42 -preset fast -tag:v hvc1 -x265-params log-level=error -an hevc_2160p60.mp4
 "${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libx265 -pix_fmt yuv420p10le -crf 42 -tag:v hvc1 \
   -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc \
   -x265-params "log-level=error:hdr10=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400" \

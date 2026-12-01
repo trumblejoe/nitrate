@@ -48,7 +48,7 @@ object DevicePlays {
             val test = playbackTest(settings.deviceCheck, id)
             val tvCheck = seen.filter { it.format == id && it.format in TvCheck.DECODE_FORMATS }.maxByOrNull { it.atMs }
             if (v == null && test == null && tvCheck == null && settings.overrides[id] == null && id !in COMMON_VIDEO) return@mapNotNull null
-            val android = v?.let { "${it.maxHeight}p, ${if (it.tenBit) "10-bit" else "8-bit"}, ${if (it.hardware) "hardware" else "software"}" } ?: "no"
+            val android = v?.let { "${it.maxHeight}p, ${if (it.tenBit) "10-bit" else "8-bit"}, ${if (it.hardware) "hardware" else "software"}" + (CodecLevels.describeDecoder(it)?.let { d -> ", $d" } ?: "") } ?: "no"
             val checks = listOfNotNull(
                 test?.let { "Playback test: ${it.label.lowercase()}" },
                 tvCheck?.let { "TV check: " + if (it.answer == Answer.YES) "plays" else if (it.answer == Answer.NO) "didn't play smoothly" else "not sure" },
@@ -59,7 +59,13 @@ object DevicePlays {
             val name = capabilityLabel(id)
             var row = Row(id, name, Group.PICTURE, android, null, checks, choice,
                 if (cap.allowed) Decoders.playsHere(id) else Decoders.serverConverts(id))
+            // The level and frame-rate clips against the decoder's rating.
+            val rated = speedClips(settings.deviceCheck, id, v)
+            row = row.copy(checks = listOfNotNull(row.checks, rated?.first).joinToString(" · ").ifEmpty { null })
             row = when {
+                rated?.second != null && choice == null -> row.copy(
+                    disagreement = rated.second,
+                    fix = rated.third, fixLabel = rated.third?.let { "Set $name to This device" })
                 plays == true && v == null && choice == null -> row.copy(
                     disagreement = "Plays in the checks, though this device doesn't report it",
                     fix = SettingsChange.ForceAllow(id), fixLabel = "Set $name to This device")
@@ -72,10 +78,30 @@ object DevicePlays {
         }
     }
 
+    /**
+     * The playback test's level and frame-rate clips for [codec], against the decoder's rating: what
+     * they found, and where they disagree with it (played beyond its rating: This device lifts the
+     * limits sent to the server; rated for it but didn't play well: nothing to change, said).
+     */
+    private fun speedClips(check: DeviceCheck?, codec: String, v: VideoCodecCaps?): Triple<String, String?, SettingsChange?>? {
+        val clips = check?.clips ?: return null
+        val tried = PlaybackTest.CLIPS.filter { it.codec == codec && (it.level != null && it.fps == 24 || it.fps != 24) }
+            .mapNotNull { c -> clips[c.key]?.let { c to (it.outcome == Outcome.PASSED || it.outcome == Outcome.FALLBACK) } }
+        if (tried.isEmpty()) return null
+        val found = tried.joinToString(" · ") { (c, ok) -> "${c.label.removePrefix(codecLabel(codec)).trim()}: ${if (ok) "plays" else "doesn't play well"}" }
+        val beyond = tried.firstOrNull { (c, ok) -> ok && v != null && !c.claimed(DeviceCapabilities(mapOf(codec to v), emptyMap(), emptySet(), 3840, 2160, "")) }
+        val short = tried.firstOrNull { (c, ok) -> !ok && v != null && c.claimed(DeviceCapabilities(mapOf(codec to v), emptyMap(), emptySet(), 3840, 2160, "")) }
+        return when {
+            beyond != null -> Triple(found, "The playback test played ${beyond.first.label.removePrefix(codecLabel(codec)).trim()}, beyond what its decoder is rated for", SettingsChange.ForceAllow(codec))
+            short != null -> Triple(found, "Its decoder is rated for ${short.first.label.removePrefix(codecLabel(codec)).trim()}, but it didn't play well in the playback test", null)
+            else -> Triple(found, null, null)
+        }
+    }
+
     /** The playback test's result for [codec]'s plainest clip (8-bit SDR, smallest), or its plainest HDR one where that's all. */
     private fun playbackTest(check: DeviceCheck?, codec: String): Outcome? {
         val clips = check?.clips ?: return null
-        return PlaybackTest.CLIPS.filter { it.kind == ClipKind.VIDEO && it.codec == codec && it.dolbyVisionProfile == null }
+        return PlaybackTest.CLIPS.filter { it.kind == ClipKind.VIDEO && it.codec == codec && it.dolbyVisionProfile == null && it.level == null && it.fps == 24 }
             .sortedWith(compareBy({ it.hdr != null }, { it.tenBit }, { it.height }))
             .firstNotNullOfOrNull { clips[it.key]?.outcome }
     }

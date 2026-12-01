@@ -90,6 +90,9 @@ object ProfileCheck {
                     "VideoRangeType" -> rangeReason(video.rangeType, caps, settings)
                     "IsInterlaced" -> "It's interlaced, which the software decoder can't show; the server deinterlaces it"
                     "VideoProfile" -> "$name ${video.profile} (4:2:2/4:4:4) isn't something any decoder here takes"
+                    "VideoLevel" -> "$name level ${video.level?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) }} is beyond this device's decoder (up to ${c.value.toIntOrNull()?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) } ?: c.value})"
+                    "VideoFramerate" -> "${video.height ?: "?"}p at ${video.frameRate?.let { dev.nitrate.core.playback.formatFps(it) }} fps is faster than this device's decoder sustains at that size (up to ${c.value} fps)"
+                    "RefFrames" -> "$name with ${video.refFrames} reference frames at ${video.height ?: "?"}p needs level ${video.refFrames?.let { r -> dev.nitrate.core.playback.CodecLevels.label("h264", dev.nitrate.core.playback.CodecLevels.h264LevelForRefs(r, video.width ?: 1920, video.height ?: 1080)) }}; this device's decoder holds ${c.value}"
                     else -> "$name ${c.property} isn't within this device's limits"
                 }
             }.distinct()
@@ -132,11 +135,16 @@ object ProfileCheck {
             "VideoRangeType" -> v.rangeType ?: "SDR"
             "IsInterlaced" -> v.isInterlaced.toString()
             "VideoProfile" -> v.profile
+            "VideoLevel" -> v.level?.toString()
+            "VideoFramerate" -> v.frameRate?.toString()
+            "RefFrames" -> v.refFrames?.toString()
             else -> null
         } ?: return true
         return when (c.condition) {
             "LessThanEqual" -> (value.toDoubleOrNull() ?: return true) <= (c.value.toDoubleOrNull() ?: return true)
             "GreaterThanEqual" -> (value.toDoubleOrNull() ?: return true) >= (c.value.toDoubleOrNull() ?: return true)
+            "GreaterThan" -> (value.toDoubleOrNull() ?: return true) > (c.value.toDoubleOrNull() ?: return true)
+            "LessThan" -> (value.toDoubleOrNull() ?: return true) < (c.value.toDoubleOrNull() ?: return true)
             "Equals" -> value.equals(c.value, ignoreCase = true)
             "NotEquals" -> !value.equals(c.value, ignoreCase = true)
             "EqualsAny" -> c.value.split('|').any { it.equals(value, ignoreCase = true) }

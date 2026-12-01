@@ -410,11 +410,20 @@ class PlaybackSession(
             convertingTo = p?.takeIf { it.method == PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) },
             serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
             toneMapped = toneMappedHere,
+            level = stream?.let { s -> levelLine(s) },
             // HDR on a screen Android says can't show it, left as HDR on purpose: why (ToneMapping).
             sentAsHdr = ToneMappingVideoRenderer.transferOf(f?.colorInfo)?.takeIf { toneMappedHere == null }?.let { t ->
                 dev.nitrate.core.playback.ToneMapping.notAskedBecause(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t)
             },
         )
+    }
+
+    /** The file's level and reference frames, and the decoder's rating (Nitrate's software decoder has none), for Info. */
+    private fun levelLine(s: dev.nitrate.core.model.MediaStream): String? {
+        val file = dev.nitrate.core.playback.CodecLevels.describeStream(s)?.removePrefix("level ") ?: return null
+        val software = _videoDecoder.value?.startsWith(dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER) == true
+        val rated = capabilities().video[s.codec?.lowercase()]?.takeIf { !software }?.maxLevel?.let { dev.nitrate.core.playback.CodecLevels.label(s.codec, it) }
+        return file + (rated?.let { " · decoder up to $it" } ?: if (software) " · Nitrate's software decoder" else "")
     }
 
     /** How the chosen subtitle is drawn, in plain words. */

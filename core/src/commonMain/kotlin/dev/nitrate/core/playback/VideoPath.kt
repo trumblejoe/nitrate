@@ -51,6 +51,8 @@ data class VideoPath(
     val toneMapped: Boolean? = null,
     /** HDR on a screen Android says can't show it, not asked for as SDR on purpose: why ("your TV showed it in the TV check"; [ToneMapping.notAskedBecause]). */
     val sentAsHdr: String? = null,
+    /** The file's level and reference frames, and the decoder's rating ("4.1 · 16 ref frames (need 5.1) · decoder up to 5.1"). */
+    val level: String? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
@@ -66,6 +68,7 @@ data class VideoPath(
         val shown = listOfNotNull(inCodec?.let(::codecLabel), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { "${fps(it)} fps" }, inRange)
         if (shown.isNotEmpty()) add("Receives" to shown.joinToString(" · "))
         hdrPath()?.let { add("HDR" to it) }
+        level?.let { add("Level" to it) }
         if (tunneled) add("Decoding" to "tunneled")
         subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
     }
