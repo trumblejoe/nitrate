@@ -1253,6 +1253,10 @@ class JellyfinLiveTest {
             assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
             // The shared database's lookups answer whether or not anything was shared yet.
             println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }}")
+            // The conversion reader answers for the caller's own plays only: nothing running is "no content".
+            if (a.companion()?.features?.contains("conversion") == true) {
+                assertEquals(204, a.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to "nitrate-live-none")).status.value)
+            }
             // Admins: the record as it would be shared.
             val shared = a.get("Nitrate", "Devices", "Shared")
             if (shared.status.value == 200) {

@@ -215,6 +215,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityReceiver.serializer(), response.bodyAsText())
     }
 
+    /** What the server's conversion of this play does with each part; null when there's none. */
+    suspend fun conversion(playSessionId: String): dev.nitrate.core.playback.ConversionParts? {
+        val response = client.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to playSessionId))
+        if (response.status.value != 200) return null
+        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.ConversionParts.serializer(), response.bodyAsText())
+    }
+
     suspend fun boxCommunity(model: String): dev.nitrate.core.playback.BoxCommunity? {
         val response = client.get("Nitrate", "Devices", "Box", query = mapOf("model" to model))
         if (response.status.value != 200) return null

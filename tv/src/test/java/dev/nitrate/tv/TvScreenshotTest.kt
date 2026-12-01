@@ -2948,9 +2948,12 @@ class TvScreenshotTest {
     /** With every note on the picture's side (judder, dropped frames, a slow network): still fits the screen. */
     @Test fun playbackInfoNotes() = playbackInfo("tv-playback-info-notes", notes = true)
 
-    private fun playbackInfo(name: String, notes: Boolean) = shoot(name) { c ->
+    /** The server converting: what it says it's doing with each part (the Companion's reading), in one row. */
+    @Test fun playbackInfoConverting() = playbackInfo("tv-playback-info-converting", notes = false, converting = true)
+
+    private fun playbackInfo(name: String, notes: Boolean, converting: Boolean = false) = shoot(name) { c ->
         val plan = dev.nitrate.core.model.PlaybackPlan(
-            itemId = "m1", url = "", method = dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, playSessionId = null,
+            itemId = "m1", url = "", method = if (converting) dev.nitrate.core.model.PlayMethod.TRANSCODE else dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, playSessionId = null,
             source = dev.nitrate.core.model.MediaSource(
                 "s1", "mkv", null,
                 listOf(
@@ -2958,8 +2961,13 @@ class TvScreenshotTest {
                     dev.nitrate.core.model.MediaStream(1, dev.nitrate.core.model.StreamKind.AUDIO, codec = "flac", language = "jpn", channels = 2, channelLayout = "stereo", sampleRate = 96_000, bitDepth = 24),
                 ),
             ),
-            isHls = false, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = emptyList(),
+            isHls = false, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(),
+            transcodeReasons = if (converting) listOf("VideoCodecNotSupported") else emptyList(),
         )
+        val report = dev.nitrate.core.playback.ServerConversion(
+            videoDirect = false, audioDirect = true, videoCodec = "h264", width = 1920, height = 1080, hardware = "qsv", fps = 31f,
+            parts = dev.nitrate.core.playback.ConversionParts(decode = "software", encode = "hardware", encoder = "h264_qsv", subtitlesBurnedIn = true, soundEncoder = "copy"),
+        ).takeIf { converting }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             dev.nitrate.tv.ui.player.PlaybackInfoPanel(
                 plan, "c2.android.hevc.decoder", "c2.android.flac.decoder",
@@ -2970,6 +2978,7 @@ class TvScreenshotTest {
                     displayWidth = 3840, displayHeight = 2160, displayHz = 60f, displayHdr = setOf("HDR10", "HLG"),
                     droppedFrames = if (notes) 240 else 0, bufferedMs = if (notes) 1_200 else 31_000, networkBps = if (notes) 4_000_000 else 220_000_000, fileBps = 9_400_000,
                     subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = "English",
+                    convertingTo = "H.264 · up to 1080p · 8.0 Mbps".takeIf { converting }, serverReport = report,
                 ),
             )
         }

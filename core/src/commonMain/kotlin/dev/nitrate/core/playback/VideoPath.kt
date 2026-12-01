@@ -39,6 +39,8 @@ data class VideoPath(
     val secondSubtitle: String? = null,
     /** What the server converts to, when it does ("H.264 · 1920 px wide · 8 Mbps"). */
     val convertingTo: String? = null,
+    /** What the server says it's doing while it converts or repackages (with the Companion, each part as it really is). */
+    val serverReport: ServerConversion? = null,
     /** The TV check's answers say the TV showed an HDR clip (`TvCheck.showedHdr`). */
     val tvShowedHdr: Boolean = false,
     /** An Amazon Fire TV, whose Dynamic Range setting decides what goes out. */
@@ -50,9 +52,10 @@ data class VideoPath(
         val shown = listOfNotNull(inCodec?.uppercase(), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { "${fps(it)} fps" }, inRange)
         if (shown.isNotEmpty()) add("Picture" to shown.joinToString(" · "))
         hdrPath()?.let { add("HDR" to it) }
-        val decoding = listOfNotNull(if (software) "software (Nitrate's decoder)" else null, "tunneled".takeIf { tunneled })
-        if (decoding.isNotEmpty()) add("Decoding" to decoding.joinToString(" · "))
+        // Who decodes is the Picture decoder row; this says only how frames reach the display.
+        if (tunneled) add("Decoding" to "tunneled")
         convertingTo?.let { add("Converted to" to it) }
+        serverReport?.let { add("Server doing" to it.describe(inFps)) }
         val display = listOfNotNull(size(displayWidth, displayHeight), displayHz?.takeIf { it > 0 }?.let { "${fps(it)} Hz" })
         if (display.isNotEmpty()) add("Display" to display.joinToString(" @ ") + (displayHdr?.let { if (it.isEmpty()) " · no HDR" else " · ${it.sorted().joinToString(", ")}" } ?: ""))
         add("Smoothness" to listOfNotNull(

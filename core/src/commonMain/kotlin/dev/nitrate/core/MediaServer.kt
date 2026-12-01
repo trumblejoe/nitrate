@@ -626,7 +626,8 @@ interface MediaServer {
     fun videoFileUrl(itemId: String): String? = null
 
     /** What the server reports doing with this device's stream right now (null: not converting, or not known). */
-    suspend fun serverConversion(): dev.nitrate.core.playback.ServerConversion? = null
+    /** What the server does with this device's stream now; with the Companion, each part as it really is (for [playSessionId]). */
+    suspend fun serverConversion(playSessionId: String? = null): dev.nitrate.core.playback.ServerConversion? = null
 
     /** Switches the audio or subtitles (-1: off) playing on another device. */
     suspend fun setSessionTrack(sessionId: String, kind: dev.nitrate.core.model.StreamKind, index: Int): Unit = unsupported()

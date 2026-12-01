@@ -57,6 +57,8 @@ public class CompanionController : ControllerBase
 
         features.Add("scripts");
         features.Add("devices");
+        // What the server's conversion of the caller's own playback does with each part (GET /Nitrate/Playback/Conversion).
+        features.Add("conversion");
         if (TestClipsCode.TestClipCatalog.All().Count > 0)
         {
             features.Add("testclips");

@@ -23,6 +23,12 @@ data class ServerConversion(
     val fps: Float? = null,
     val completion: Double? = null,
     val reasons: List<String> = emptyList(),
+    /**
+     * What the conversion really does with each part, read by the Companion from the server's
+     * FFmpeg command (`/Nitrate/Playback/Conversion`); null without the Companion, when [hardware]
+     * is only the server's setting.
+     */
+    val parts: ConversionParts? = null,
 ) {
     /** The hardware in words. */
     val hardwareLabel: String?
@@ -38,6 +44,13 @@ data class ServerConversion(
             "rkmpp" -> "Rockchip"
             else -> hardware
         }
+
+    /** "Intel Quick Sync" for a part done on the server's graphics hardware, "the processor" for one done in software. */
+    private fun where(kind: String?, with: String?): String? = when (kind) {
+        "hardware" -> hardwareLabel?.takeIf { hardware?.lowercase() != "none" } ?: with?.let { "graphics hardware ($it)" } ?: "graphics hardware"
+        "software" -> "the processor"
+        else -> null
+    }
 
     /**
      * Whether it keeps up with a film of [filmFps]: converting faster than the film plays. Null
@@ -57,8 +70,23 @@ data class ServerConversion(
             append("Picture converted")
             videoCodec?.let { append(" to ${codecLabel(it)}") }
             if (width != null && height != null && width > 0) append(" ${width}×$height")
-            hardwareLabel?.let { append(" on $it") }
-            fps?.takeIf { it > 0 }?.let { append(" at ${it.toInt()} fps") }
+            val p = parts
+            // Without the Companion only the server's setting is known: no hardware means the processor does it all.
+            if (p == null) hardwareLabel?.let { append(if (hardware?.lowercase() == "none") " on $it" else " on $it (the server's setting)") }
+            else {
+                val decode = where(p.decode, p.decodeWith)
+                val encode = where(p.encode, p.encoder)
+                when {
+                    decode != null && decode == encode -> append(", decoded and encoded on $decode")
+                    else -> {
+                        decode?.let { append(", decoded on $it") }
+                        encode?.let { append(", encoded on $it") }
+                    }
+                }
+                where(p.toneMap, p.toneMapWith)?.let { append(", HDR turned into SDR on $it") }
+                if (p.subtitlesBurnedIn) append(", subtitles burned in")
+            }
+            fps?.takeIf { it > 0 }?.let { append(if (parts != null) ", running at ${it.toInt()} fps" else " at ${it.toInt()} fps") }
             filmFps?.takeIf { it > 0 && fps != null }?.let { f ->
                 append(" (the film is ${PlaybackPredictor.hz(f)} fps: ")
                 append(if (keepsUp(f) == true) "keeps up)" else "can't keep up, expect pauses)")
@@ -68,3 +96,26 @@ data class ServerConversion(
         append(if (audioDirect == true) "copied untouched" else "converted" + (audioCodec?.let { " to ${codecLabel(it)}" } ?: "") + (PlaybackPredictor.channels(audioChannels)?.let { " $it" } ?: ""))
     }
 }
+
+/**
+ * What a server conversion does with each part, as the Companion reads it from the FFmpeg command
+ * the server started ([ServerConversion.parts]).
+ */
+@Serializable
+data class ConversionParts(
+    val pictureCopied: Boolean = false,
+    /** "hardware" or "software"; null when the picture is copied. */
+    val decode: String? = null,
+    /** The hardware's FFmpeg name ("qsv", "vaapi", "cuda") or the software decoder. */
+    val decodeWith: String? = null,
+    /** "hardware", "software" or "copy". */
+    val encode: String? = null,
+    /** FFmpeg's encoder ("h264_qsv", "libx264"). */
+    val encoder: String? = null,
+    /** "hardware" or "software" when HDR is turned into SDR; null when it isn't. */
+    val toneMap: String? = null,
+    val toneMapWith: String? = null,
+    val subtitlesBurnedIn: Boolean = false,
+    /** FFmpeg's sound encoder ("ac3"), or "copy". */
+    val soundEncoder: String? = null,
+)

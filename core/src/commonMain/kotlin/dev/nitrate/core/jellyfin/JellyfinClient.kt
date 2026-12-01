@@ -771,7 +771,7 @@ class JellyfinClient(
         settings.copy(groups = settings.groups + listOfNotNull(encoding?.let(JellyfinServerSettings::converting)) + dev.nitrate.core.account.CompanionStatus.group(companion.await(), indexed.await()))
     }
 
-    override suspend fun serverConversion(): dev.nitrate.core.playback.ServerConversion? {
+    override suspend fun serverConversion(playSessionId: String?): dev.nitrate.core.playback.ServerConversion? {
         val sessions = get("Sessions", query = mapOf("deviceId" to identity.deviceId, "activeWithinSeconds" to 120)).decode<kotlinx.serialization.json.JsonArray>()
         val info = sessions.firstNotNullOfOrNull { (it as? JsonObject)?.get("TranscodingInfo") as? JsonObject } ?: return null
         fun str(k: String) = (info[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
@@ -790,6 +790,8 @@ class JellyfinClient(
             fps = prim("Framerate")?.content?.toFloatOrNull(),
             completion = prim("CompletionPercentage")?.content?.toDoubleOrNull(),
             reasons = (info["TranscodeReasons"] as? kotlinx.serialization.json.JsonArray)?.mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }.orEmpty(),
+            // The Companion reads what the conversion really does with each part (Jellyfin's hardware is only its setting).
+            parts = playSessionId?.takeIf { companionHas("conversion") }?.let { runCatching { companionApi.conversion(it) }.getOrNull() },
         )
     }
 

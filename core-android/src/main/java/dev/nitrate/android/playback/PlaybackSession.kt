@@ -387,6 +387,7 @@ class PlaybackSession(
             subtitles = p?.let { subtitleMethod(it) },
             secondSubtitle = _secondSubtitle.value?.label,
             convertingTo = p?.takeIf { it.method == PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) },
+            serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
         )
     }
 
@@ -870,12 +871,12 @@ class PlaybackSession(
             override fun onVideoDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 // Nitrate's software decoder reads as such in the Info panel and reports.
                 _videoDecoder.value = if (name.startsWith("nitrate.ffmpeg.")) "${dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER} ${name.removePrefix("nitrate.ffmpeg.")}" else name
-                log("Video decoder $name (${initializationDurationMs}ms to start)")
+                log("Video decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).plain} ($name, ${initializationDurationMs}ms to start)")
             }
 
             override fun onAudioDecoderInitialized(e: AnalyticsListener.EventTime, name: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
                 _audioDecoder.value = name
-                log("Audio decoder $name (${initializationDurationMs}ms to start)")
+                log("Audio decoder: ${dev.nitrate.core.playback.Decoders.tierOf(name).plain} ($name, ${initializationDurationMs}ms to start)")
             }
 
             override fun onVideoInputFormatChanged(e: AnalyticsListener.EventTime, format: androidx.media3.common.Format, decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?) {
@@ -1341,6 +1342,8 @@ class PlaybackSession(
     @Volatile private var stalledMs = 0L
     @Volatile private var serverReport: dev.nitrate.core.playback.ServerConversion? = null
     private var serverReportJob: kotlinx.coroutines.Job? = null
+    @Volatile private var serverReportLogged: String? = null
+    @Volatile private var serverBehindLogged = false
 
     /** Whether the first picture has been shown for this title. */
     val hasShownPicture: Boolean get() = firstFrameAt != null
@@ -1362,14 +1365,28 @@ class PlaybackSession(
         )
     }
 
-    /** While the server converts or repackages: what it reports doing, every few seconds (for the trail). */
+    /** While the server converts or repackages: what it reports doing, every few seconds (Info, the log and the trail). */
     private fun followServerReport(p: PlaybackPlan) {
         serverReportJob?.cancel()
+        serverReportLogged = null
+        serverBehindLogged = false
         if (p.method == PlayMethod.DIRECT_PLAY || p.url.startsWith("/") && !p.url.contains("://")) return
         serverReportJob = scope.launch {
             delay(3_000)
             while (isActive) {
-                runCatching { server.serverConversion() }.getOrNull()?.let { serverReport = it }
+                runCatching { server.serverConversion(p.playSessionId) }.getOrNull()?.let { r ->
+                    serverReport = r
+                    // In the log when it first arrives and whenever what it does changes (not every speed reading).
+                    val doing = r.copy(fps = null).describe(null)
+                    if (doing != serverReportLogged) {
+                        serverReportLogged = doing
+                        log("Server doing: $doing" + (r.fps?.takeIf { it > 0 }?.let { " · ${it.toInt()} fps" } ?: ""))
+                    }
+                    if (r.keepsUp(p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate) == false && !serverBehindLogged) {
+                        serverBehindLogged = true
+                        log("Server falling behind: converting at ${r.fps?.toInt()} fps")
+                    }
+                }
                 delay(5_000)
             }
         }
@@ -1608,7 +1625,7 @@ class PlaybackSession(
                 // Another item (not a track change): past the credits it was watched.
                 server.reportStopped(old, if (old.itemId != p.itemId) stopAt(old.itemId, exo.currentPosition) else exo.currentPosition)
             }
-            log("Server: ${p.method}" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p)}")
+            log("Server: ${dev.nitrate.core.playback.Decoders.serverWords(p)} (${p.method})" + (if (p.transcodeReasons.isNotEmpty()) " because ${p.transcodeReasons.joinToString(", ")}" else "") + "; ${dev.nitrate.core.playback.PlaybackReport.streamSummary(p)}")
             // The TV's refresh-rate switch, before the player sets anything up: the HDMI link drops
             // while the TV changes mode, and sound prepared then is decoded (the output takes only
             // PCM for that moment). The gate keeps its own time limits.
