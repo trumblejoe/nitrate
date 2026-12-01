@@ -67,6 +67,16 @@ class CheckupTest {
         assertEquals(CheckupState.RUN_AGAIN, item(s, CheckupPart.PLAYBACK_TEST).state)
     }
 
+    @Test fun `a system update after the playback test asks for it again`() {
+        val s = PlaybackSettings(deviceCheck = DeviceCheck(10, "Box", clips = allPlayed, system = "Android 11 · PS7614"))
+        val same = Checkup.items(facts(s).copy(system = "Android 11 · PS7614")).first { it.part == CheckupPart.PLAYBACK_TEST }
+        assertEquals(CheckupState.UP_TO_DATE, same.state)
+        val updated = Checkup.items(facts(s).copy(system = "Android 11 · PS7633")).first { it.part == CheckupPart.PLAYBACK_TEST }
+        assertEquals(listOf("This device's software updated"), updated.reasons)
+        // Not known here (or not kept with an older test): nothing to say.
+        assertEquals(CheckupState.UP_TO_DATE, item(s.copy(deviceCheck = s.deviceCheck!!.copy(system = "")), CheckupPart.PLAYBACK_TEST).state)
+    }
+
     @Test fun `a new TV or receiver after a check asks for it again`() {
         val check = DeviceCheck(10, "Box", clips = allPlayed, seen = clips.associate { it.id to seen(100) },
             sound = mapOf("dts" to SoundTimingResult("dts", TimingVerdict.STEADY, atMs = 100)))

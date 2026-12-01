@@ -119,7 +119,6 @@ class EdidTest {
         val output = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8)
         val device = AvSync.deviceKey(output.key, tunneled = false)
         val offer = ReceiverFixes.reportedOffer(PlaybackSettings(), device, output.label, Edid.parse(edid()))!!
-        assertEquals("🔌", offer.mark)
         assertEquals("LG TV SSCR2 reports picture 80 ms, sound 20 ms: audio sync +60 ms", offer.headline)
         val taken = ReceiverFixes.take(PlaybackSettings(), offer)
         // Every way out and picture gets it.

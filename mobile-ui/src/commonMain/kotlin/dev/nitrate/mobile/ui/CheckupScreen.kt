@@ -53,7 +53,7 @@ fun CheckupScreen(actions: AppActions) {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Checkup", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (Checkup.dueCount(items) == 0) "✓ Nothing to run here" else "${Checkup.dueCount(items)} to run",
+                    if (Checkup.dueCount(items) == 0) "Nothing to run here" else "${Checkup.dueCount(items)} to run",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -62,7 +62,7 @@ fun CheckupScreen(actions: AppActions) {
         items(items, key = { it.part.id }) { item ->
             ListItem(
                 modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) actions.nav.navigate(SettingsPageRoute(SettingsPage.SOUND.name)) },
-                headlineContent = { Text("${item.state.mark}  ${item.part.title}") },
+                headlineContent = { Text(item.part.title) },
                 supportingContent = { Text((item.reasons.ifEmpty { listOf(item.part.covers) }).joinToString(" · ")) },
                 trailingContent = { Text(if (item.due) item.state.label else "›", color = MaterialTheme.colorScheme.primary) },
             )
@@ -90,7 +90,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { c.setup.runOnly(newSteps.toSet()) },
-                    headlineContent = { Text("✚ " + newSteps.joinToString(" · ") { it.title }) },
+                    headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
                     supportingContent = { Text("Only these · nothing else asked again") },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
@@ -104,14 +104,10 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { confirmUndo = true },
-                    headlineContent = { Text("↶ Settings from before ${CheckupPart.entries.firstOrNull { it.id == snap.part }?.title ?: "a check"}") },
+                    headlineContent = { Text("Settings from before ${CheckupPart.entries.firstOrNull { it.id == snap.part }?.title ?: "a check"}") },
                     supportingContent = { Text("${dev.nitrate.mobile.platform.formatDate(snap.atMs)} · ${undo.size} ${if (undo.size == 1) "change" else "changes"}") },
                 )
             }
-        }
-        group("Come back when")
-        items(Checkup.WHEN_AGAIN) { line ->
-            Text(line, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         }
         item { Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }

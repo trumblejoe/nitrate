@@ -164,7 +164,7 @@ private fun LazyListScope.mainPage(
     }
     offers.forEachIndexed { i, o ->
         item {
-            ChoiceRow("${o.mark} ${o.headline}", o.action, null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
+            ChoiceRow(o.headline, o.action, null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
         }
     }
     section("Audio")

@@ -65,8 +65,6 @@ data class ReceiverOffer(
     val change: SettingsChange? = null,
     /** The button's words. */
     val action: String = "Do the same",
-    /** Where it's from: 🔁 others with this receiver or TV box, 🔌 the HDMI device's own report. */
-    val mark: String = "🔁",
 )
 
 /**
@@ -193,7 +191,6 @@ object ReceiverFixes {
             headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, sound ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
             change = SettingsChange.UseReportedDelay(device, label, delay, r.interlacedExtraMs),
             action = "Use as a start",
-            mark = "🔌",
         )
     }
 
@@ -210,7 +207,6 @@ object ReceiverFixes {
             headline = "${report.name.ifBlank { o.name }} lists ${layout.label} speakers$heights",
             change = SettingsChange.SetSpeakers(o.key, layout),
             action = "Use",
-            mark = "🔌",
         )
     }
 
@@ -228,7 +224,6 @@ object ReceiverFixes {
             headline = "$setup report picture ${c.reportedVideoMs} ms, sound ${c.reportedAudioMs} ms (${c.reportedRecords} ${if (c.reportedRecords == 1) "setup" else "setups"}): audio sync ${AvSync.signed(delay)}",
             change = SettingsChange.UseReportedDelay(device, label, delay),
             action = "Use as a start",
-            mark = "🔁",
         )
     }
 

@@ -73,7 +73,7 @@ fun CheckupScreen(
             Text(
                 when {
                     facts == null -> "Looking…"
-                    Checkup.dueCount(items) == 0 -> "✓ All up to date"
+                    Checkup.dueCount(items) == 0 -> "All up to date"
                     else -> "${Checkup.dueCount(items)} to run · results stay, changes are only offered"
                 },
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -99,7 +99,7 @@ fun CheckupScreen(
                 Heading("From your plays")
                 ListItem(
                     selected = false, onClick = onFromPlays,
-                    headlineContent = { Text("⚠ $plays ${if (plays == 1) "suggestion" else "suggestions"}") },
+                    headlineContent = { Text("$plays ${if (plays == 1) "suggestion" else "suggestions"}") },
                     supportingContent = { Text("Picture & sound") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
@@ -111,7 +111,7 @@ fun CheckupScreen(
                 Heading("New since your setup")
                 ListItem(
                     selected = false, onClick = { container.setup.runOnly(newSteps.toSet()) },
-                    headlineContent = { Text("✚ " + newSteps.joinToString(" · ") { it.title }) },
+                    headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
                     supportingContent = { Text("Only these · nothing else asked again") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
@@ -123,16 +123,12 @@ fun CheckupScreen(
                 Heading("Undo")
                 ListItem(
                     selected = false, onClick = { confirmUndo = true },
-                    headlineContent = { Text("↶ Settings from before ${partTitle(snap.part)}") },
+                    headlineContent = { Text("Settings from before ${partTitle(snap.part)}") },
                     supportingContent = { Text("${dateOf(snap.atMs)} · ${undo.size} ${if (undo.size == 1) "change" else "changes"}") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
             }
-        }
-        item(key = "when") {
-            Heading("Come back when")
-            Checkup.WHEN_AGAIN.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp)) }
         }
     }
 
@@ -180,7 +176,7 @@ private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Un
     }.joinToString(" · ")
     ListItem(
         selected = false, onClick = onClick, enabled = item.state != CheckupState.NOT_HERE,
-        headlineContent = { Text("${item.state.mark}  ${item.part.title}") },
+        headlineContent = { Text(item.part.title) },
         supportingContent = { Text(detail) },
         trailingContent = { Text(if (item.due) item.state.label else "›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier.widthIn(max = 860.dp),

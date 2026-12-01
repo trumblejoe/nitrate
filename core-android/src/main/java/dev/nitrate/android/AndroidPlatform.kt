@@ -33,6 +33,7 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
 
     override fun soundOutput(): dev.nitrate.core.playback.SoundOutput? = dev.nitrate.android.playback.SoundOutputs.current(appContext).value
     override fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = dev.nitrate.android.playback.EdidReader.read()
+    override fun systemBuild(): String = dev.nitrate.android.playback.DeviceProbe.systemBuild()
 
     override fun displaySnapshot(): dev.nitrate.core.playback.DisplaySnapshot? {
         if (deviceKind != DeviceKind.TV) return null

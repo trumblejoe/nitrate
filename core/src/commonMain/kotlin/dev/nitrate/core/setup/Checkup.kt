@@ -27,12 +27,12 @@ enum class CheckupPart(val id: String, val title: String, val covers: String, va
     AUDIO_SYNC("avsync", "Audio sync check", "Sound against picture for each format, timed by your phone", "about 10 min"),
 }
 
-enum class CheckupState(val mark: String, val label: String) {
-    TO_DO("○", "Not run yet"),
-    RUN_AGAIN("↻", "Run again"),
-    NEW_PARTS("✚", "New parts"),
-    UP_TO_DATE("✓", "Up to date"),
-    NOT_HERE("–", "Not available"),
+enum class CheckupState(val label: String) {
+    TO_DO("Not run yet"),
+    RUN_AGAIN("Run again"),
+    NEW_PARTS("New parts"),
+    UP_TO_DATE("Up to date"),
+    NOT_HERE("Not available"),
 }
 
 /** One check's place in the Checkup: why it's due, if it is, and how much of it is new. */
@@ -72,15 +72,11 @@ data class CheckupFacts(
     /** Surround formats this device sends untouched ([dev.nitrate.core.playback.SoundTiming.toCheck]). */
     val timeable: List<String> = emptyList(),
     val companion: Boolean = false,
+    /** This device's system build now ([dev.nitrate.core.playback.DeviceCheck.system]); null where it isn't known. */
+    val system: String? = null,
 )
 
 object Checkup {
-    /** When to come back to the Checkup, for its foot (nothing drifts by itself; these change what checks find). */
-    val WHEN_AGAIN = listOf(
-        "🔌 A new TV, receiver or soundbar",
-        "⬆ Their software, or this device's, updated",
-        "👄 Lips out of step, or a picture that looks wrong",
-    )
 
     /** Each check that applies here, the ones worth running first. */
     fun items(f: CheckupFacts): List<CheckupItem> = buildList {
@@ -116,6 +112,9 @@ object Checkup {
         val dc = f.settings.deviceCheck
         if (dc == null || dc.clips.isEmpty()) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.TO_DO)
         if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Run on another model (${dc.model})"), dc.atMs)
+        if (dc.system.isNotBlank() && f.system != null && dc.system != f.system) {
+            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software updated"), dc.atMs)
+        }
         val new = newPlaybackClips(f.settings)
         return if (new.isNotEmpty()) {
             CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.NEW_PARTS, listOf(count(new.size, "new format")), dc.atMs, new)

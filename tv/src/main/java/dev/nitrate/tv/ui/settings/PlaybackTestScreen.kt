@@ -233,6 +233,7 @@ fun PlaybackTestScreen(
                     // What only the TV & receiver check and the sound timing check found stays.
                     seen = s.deviceCheck?.seen.orEmpty(),
                     sound = s.deviceCheck?.sound.orEmpty(),
+                    system = dev.nitrate.android.playback.DeviceProbe.systemBuild(),
                 ))
             }
         }
@@ -259,7 +260,7 @@ fun PlaybackTestScreen(
                         }
                         // An update added formats: just those, the rest kept.
                         val new = saved?.takeIf { it.deviceCheck?.clips?.isNotEmpty() == true }?.let(dev.nitrate.core.setup.Checkup::newPlaybackClips).orEmpty()
-                        if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text("✚ New ones only (${new.size})") }
+                        if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text("New ones only (${new.size})") }
                         if (running != null) OutlinedButton(onClick = { job?.cancel(); running = null; player.stop() }, modifier = Modifier.focusRequester(stopFocus)) { Text("Stop") }
                     }
                 }

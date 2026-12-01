@@ -136,7 +136,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         }
                         offers.forEach { o ->
                             ListItem(
-                                headlineContent = { Text("${o.mark} ${o.headline}") },
+                                headlineContent = { Text(o.headline) },
                                 trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }) { Text(o.action) } },
                             )
                         }

@@ -135,7 +135,7 @@ fun SoundTimingScreen(
                             }
                             // Formats not timed yet (a new receiver, an update): just those, the rest kept.
                             val new = if (results.isEmpty()) emptyList() else f.filter { it.codec !in results }
-                            if (new.isNotEmpty()) OutlinedButton(onClick = { begin(new) }) { Text("✚ New ones only (${new.size})") }
+                            if (new.isNotEmpty()) OutlinedButton(onClick = { begin(new) }) { Text("New ones only (${new.size})") }
                         }
                     }
                 }

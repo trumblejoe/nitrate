@@ -19,6 +19,8 @@ data class DeviceCheck(
     val seen: Map<String, SeenClip> = emptyMap(),
     /** The sound timing check, by codec ([SoundTiming]). */
     val sound: Map<String, SoundTimingResult> = emptyMap(),
+    /** The device's system build when the playback test ran (Android version and build number): an update can change its decoders. */
+    val system: String = "",
 )
 
 @Serializable

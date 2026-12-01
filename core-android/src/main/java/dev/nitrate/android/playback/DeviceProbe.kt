@@ -17,6 +17,9 @@ import dev.nitrate.core.playback.VideoCodecCaps
 
 /** Reads what this Android device *claims* it can play: decoders, display HDR, HDMI passthrough. */
 object DeviceProbe {
+    /** The system build ("Android 14 · PS7633"): changes with every system update, which can bring other decoders. */
+    fun systemBuild(): String = "Android ${android.os.Build.VERSION.RELEASE} · ${android.os.Build.DISPLAY}"
+
     /** Whether the named decoder handles Dolby Vision (as opposed to plain HEVC fallback). */
     fun isDolbyVisionDecoder(name: String?): Boolean = name != null &&
         MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { info ->

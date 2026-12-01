@@ -127,7 +127,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "✓ All up to date" else "$it to run" } ?: "What to run, and when again") { nav.navigate(CheckupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "All up to date" else "$it to run" } ?: "What to run, and when again") { nav.navigate(CheckupRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },

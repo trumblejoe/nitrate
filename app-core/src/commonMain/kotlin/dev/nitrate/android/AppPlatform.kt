@@ -73,6 +73,9 @@ interface AppPlatform {
     /** Where media sound goes now (HDMI to a receiver, the TV, headphones…), with what it claims to take; null where unknown. */
     fun soundOutput(): dev.nitrate.core.playback.SoundOutput? = null
 
+    /** This device's system build (Android: version and build number); null where it isn't known. Kept with the playback test's results. */
+    fun systemBuild(): String? = null
+
     /** What the HDMI device's EDID says, where this box lets an app read it; null elsewhere (most boxes, phones, iOS, Windows). */
     fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = null
 

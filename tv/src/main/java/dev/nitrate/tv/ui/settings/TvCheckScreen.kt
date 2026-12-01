@@ -143,7 +143,7 @@ fun TvCheckScreen(container: AppContainer) {
                         }
                         // An update brought clips this device hasn't answered: just those.
                         val new = if (seen.isEmpty()) emptyList() else dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, clips!!)
-                        if (new.isNotEmpty()) OutlinedButton(onClick = { queue = new.drop(1); play(new.first()) }) { Text("✚ New ones only (${new.size})") }
+                        if (new.isNotEmpty()) OutlinedButton(onClick = { queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
                     }
                 }
             }
@@ -176,7 +176,7 @@ fun TvCheckScreen(container: AppContainer) {
                                 (if (clip.isLook) when (it.answer) { Answer.YES -> "Looks right"; Answer.NO -> "Looks wrong"; Answer.UNSURE -> "Not sure" }
                                 else when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" }) +
                                     (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: "") +
-                                    (it.receiver?.let { r -> " · 📡 $r" } ?: ""),
+                                    (it.receiver?.let { r -> " · Receiver: $r" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
                         } ?: Text("Not checked", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -285,7 +285,7 @@ fun TvCheckScreen(container: AppContainer) {
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; queue = emptyList() }, width = 760) {
             Text(clip.title, style = MaterialTheme.typography.headlineSmall)
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
-            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text("📡 Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
+            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text("Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
