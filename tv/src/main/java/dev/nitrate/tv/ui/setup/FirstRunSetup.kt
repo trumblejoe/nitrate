@@ -254,14 +254,20 @@ internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: F
 private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
-    Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
+    // The top line: whether HDR reaches the TV, live, where the box can tell (the found wiring is marked
+    // on its choice below); else what was found, or the question.
+    val hdr = dev.nitrate.tv.ui.settings.rememberDisplayHdr()
+    when {
+        hdr == null -> Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
+        hdr.isEmpty() -> Text("⚠ No HDR reaches the TV right now · fix it in Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
+        else -> Text("✓ ${hdr.sorted().joinToString(", ")} reaches the TV · choose how this box is plugged in", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
+    }
     dev.nitrate.tv.ui.settings.WiringChoices(settings.wiringFound, settings.wiring, primary) { w ->
         scope.launch {
             container.playbackSettings.update { it.copy(wiring = w.takeIf { c -> c != it.wiringFound?.wiring }) }
             onNext()
         }
     }
-    Text("Setting each one up for 4K HDR and the best sound: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The sound timing check, now (the setup ends and it starts), or Skip for later (Settings → Tools). */

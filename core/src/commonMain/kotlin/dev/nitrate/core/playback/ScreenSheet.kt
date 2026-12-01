@@ -12,6 +12,8 @@ data class DisplaySeen(
     val maxHz: Float = hz,
     /** "HDR10", "HLG", "Dolby Vision", "HDR10+". */
     val hdr: Set<String> = emptySet(),
+    /** Every mode Android lists ("3840×2160 at 60 Hz"), for the log. */
+    val modes: List<String> = emptyList(),
 )
 
 /** One line of the sheet: what it's about and what the screen says. */
@@ -26,7 +28,39 @@ data class SheetLine(val group: String, val name: String, val value: String)
  * reading now, after a cable, input or setting change, line by line.
  */
 @Serializable
-data class ScreenSheet(val label: String, val atMs: Long, val lines: List<SheetLine>) {
+data class ScreenSheet(
+    val label: String,
+    val atMs: Long,
+    val lines: List<SheetLine>,
+    /** The raw facts behind the lines (every mode, the HDMI report's fields, the sound claims), for the log only. */
+    val raw: List<String> = emptyList(),
+) {
+    /**
+     * The comparison as a log for the server (Dashboard → Logs): each line now and kept, what
+     * changed, then both readings' raw facts. No names of people, accounts or titles: only the
+     * screen's and the devices' own.
+     */
+    fun log(kept: ScreenSheet?, app: String, device: String): String = buildString {
+        appendLine("Nitrate $app screen sheet, ${device.ifBlank { "this device" }}")
+        appendLine("Now: $label (at $atMs)" + (kept?.let { " · kept: ${it.label} (at ${it.atMs})" } ?: " · nothing kept"))
+        appendLine()
+        var group = ""
+        compare(kept).forEach { r ->
+            if (r.group != group) { group = r.group; appendLine("== $group ==") }
+            append("${r.name}: ${r.now.ifEmpty { "-" }}")
+            if (kept != null) append("  |  kept: ${r.kept?.ifEmpty { "-" } ?: "-"}" + if (r.changed) "  [CHANGED]" else "")
+            appendLine()
+        }
+        appendLine()
+        appendLine("== Raw now ==")
+        raw.forEach { appendLine(it) }
+        if (kept != null) {
+            appendLine()
+            appendLine("== Raw kept ==")
+            kept.raw.forEach { appendLine(it) }
+        }
+    }
+
     /** Each line now beside the kept one's ("" where a line is only in one), and whether they differ. */
     fun compare(kept: ScreenSheet?): List<Compared> {
         val old = kept?.lines.orEmpty().associateBy { it.group to it.name }
@@ -107,7 +141,15 @@ data class ScreenSheet(val label: String, val atMs: Long, val lines: List<SheetL
                     add(AT_THE_OTHER_END, "HDMI report", "This box doesn't let apps read it: Android's view only")
                 }
             }
-            return ScreenSheet(label, atMs, lines)
+            val raw = buildList {
+                display?.let { d ->
+                    add("Android display: ${d.width}x${d.height} @ ${d.hz} Hz · HDR ${d.hdr.sorted().ifEmpty { listOf("none") }.joinToString(",")}")
+                    d.modes.forEach { add("Android mode: $it") }
+                } ?: add("Android display: not read")
+                output?.let { o -> add("Sound output: ${o.kind} '${o.name}' max ${o.maxChannels ?: "?"} ch · untouched ${o.claims.ifEmpty { listOf("none") }.joinToString(",")}") } ?: add("Sound output: not read")
+                report?.let { r -> add("HDMI report: $r") } ?: add("HDMI report: not readable on this box")
+            }
+            return ScreenSheet(label, atMs, lines, raw)
         }
     }
 }

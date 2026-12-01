@@ -40,4 +40,13 @@ class ScreenSheetTest {
         val sheet = ScreenSheet.of("Now", 1, DisplaySeen(1920, 1080, 60f), null, null)
         assertTrue(sheet.lines.any { it.name == "HDMI report" && "Android's view only" in it.value })
     }
+
+    @Test fun theLogCarriesBothReadingsAndWhatChanged() {
+        val through = ScreenSheet.of("Box → receiver → TV", 1, DisplaySeen(3840, 2160, 60f, modes = listOf("3840×2160 at 60 Hz")), EdidFacts(name = "DENON-AVR", maker = "DON"), receiver)
+        val straight = ScreenSheet.of("Box → TV", 2, DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10")), null, null)
+        val log = straight.log(through, "0.0.0-dev.130", "AFTKRT")
+        assertTrue("Now: Box → TV" in log && "kept: Box → receiver → TV" in log, log)
+        assertTrue("HDR the box will send: HDR10  |  kept: None: HDR goes out as ordinary picture  [CHANGED]" in log, log)
+        assertTrue("== Raw kept ==" in log && "Android mode: 3840×2160 at 60 Hz" in log && "HDMI report: EdidFacts(name=DENON-AVR" in log, log)
+    }
 }

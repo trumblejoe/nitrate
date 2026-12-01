@@ -27,6 +27,7 @@ import dev.nitrate.core.receiver.ReceiverLink
 import dev.nitrate.core.receiver.ReceiverReader
 import dev.nitrate.core.receiver.ReceiverSignal
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Picture & sound → Receiver on the network: a Denon, Marantz, Yamaha, Onkyo, Pioneer or Integra
@@ -366,6 +367,7 @@ internal fun readDisplaySeen(context: android.content.Context): dev.nitrate.core
         info.width, info.height, info.hz,
         biggest?.physicalWidth ?: info.width, biggest?.physicalHeight ?: info.height, biggest?.refreshRate ?: info.hz,
         info.hdr,
+        display?.supportedModes.orEmpty().map { "${it.physicalWidth}×${it.physicalHeight} at ${"%.2f".format(it.refreshRate)} Hz" }.distinct(),
     )
 }.getOrNull()
 
@@ -375,7 +377,13 @@ internal fun readDisplaySeen(context: android.content.Context): dev.nitrate.core
  * reading to compare one setup with another (through the receiver, straight into the TV) line by line.
  */
 @Composable
-internal fun ScreenSheetRow(hdmiReport: () -> dev.nitrate.core.playback.EdidFacts?, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+internal fun ScreenSheetRow(
+    hdmiReport: () -> dev.nitrate.core.playback.EdidFacts?,
+    settings: PlaybackSettings,
+    update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
+    /** Sends a log to the server (Dashboard → Logs) and answers the file's name; null: not offered. */
+    sendLog: (suspend (String) -> String)? = null,
+) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         selected = false,
@@ -410,6 +418,18 @@ internal fun ScreenSheetRow(hdmiReport: () -> dev.nitrate.core.playback.EdidFact
                 modifier = Modifier.focusRequester(first),
             ) { Text(if (kept == null) "Keep this reading" else "Keep this one instead") }
             if (kept != null) OutlinedButton(onClick = { update { it.copy(sheetKept = null) } }) { Text("Forget the kept one") }
+            if (sendLog != null) {
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                var sent by remember { mutableStateOf<String?>(null) }
+                OutlinedButton(onClick = {
+                    val s = sheet ?: return@OutlinedButton
+                    sent = "Sending…"
+                    scope.launch {
+                        sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL)) }
+                            .fold({ "Sent: $it · Dashboard → Logs" }, { "Not sent: ${it.message ?: "the server didn't take it"}" })
+                    }
+                }) { Text(sent ?: "Send to the server") }
+            }
         }
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),

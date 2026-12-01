@@ -396,7 +396,8 @@ class TvScreenshotTest {
     }
     /** How it's wired: the one found from HDMI marked and focused, each with what it means. */
     @Test fun setupWiring() = setupShot("tv-setup-wiring", dev.nitrate.core.setup.SetupStep.WIRING) {
-        compose.onAllNodesWithText("Found from HDMI: Box → TV → receiver (ARC)", substring = true).onFirst().assertExists()
+        compose.onAllNodesWithText("Found from HDMI · LG TV SSCR2 in front", substring = true).onFirst().assertExists()
+        check(shows("No HDR reaches the TV right now")) { "whether HDR reaches the TV, live, on top" }
         check(focusedHasText("Box → TV → receiver")) { "the wiring found takes focus; focused: ${focusedNodes()}" }
     }
     @Test fun setupSound() = setupShot("tv-setup-sound", dev.nitrate.core.setup.SetupStep.SOUND)
@@ -2882,6 +2883,11 @@ class TvScreenshotTest {
         check(focusedHasText("Keep this one instead")) { "Keep takes focus; focused: ${focusedNodes()}" }
         check(shows("Box → TV: TOSHIBA-TV")) { "the kept reading beside now" }
         check(shows("Changed")) { "what differs is marked" }
+        press("right"); press("right")
+        check(focusedHasText("Send to the server")) { "the comparison goes to the server; focused: ${focusedNodes()}" }
+        press("ok")
+        repeat(40) { if (!shows("Sent: upload_nitrate_sheet.log")) { Thread.sleep(25); settle(100) } }
+        check(shows("Sent: upload_nitrate_sheet.log · Dashboard → Logs")) { "says where it went" }
     }) { c ->
         val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -2890,6 +2896,7 @@ class TvScreenshotTest {
             dev.nitrate.tv.ui.settings.ScreenSheetRow(
                 { dev.nitrate.core.playback.EdidFacts(name = "DENON-AVR", maker = "DON", address = "2.1.0.0") },
                 settings, { f -> scope.launch { c.playbackSettings.update(f) } },
+                sendLog = { "upload_nitrate_sheet.log" },
             )
         }
         androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
