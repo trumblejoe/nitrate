@@ -700,8 +700,16 @@ class JellyfinClient(
             .also { listChanged(it) }
 
     override suspend fun renamePlaylist(playlistId: String, name: String) {
-        post<UpdatePlaylistDto>("Playlists", playlistId, body = UpdatePlaylistDto(name))
-        listChanged(playlistId)
+        // Jellyfin rewrites the playlist's file after every change; a rename that lands while the
+        // last change's write is still running fails to save there and keeps the old name for good
+        // (12.4: "the file is being used by another process"). Checked, and sent once more if so.
+        repeat(RENAME_TRIES) { attempt ->
+            if (attempt > 0) kotlinx.coroutines.delay(RENAME_RETRY_MS)
+            post<UpdatePlaylistDto>("Playlists", playlistId, body = UpdatePlaylistDto(name))
+            listChanged(playlistId)
+            val now = runCatching { getItem(playlistId).name }.onFailure { if (it is CancellationException) throw it }.getOrNull()
+            if (now == null || now == name) return
+        }
     }
 
     override suspend fun addToPlaylist(playlistId: String, itemIds: List<String>) {
@@ -3020,6 +3028,10 @@ class JellyfinClient(
         a.played == b.played && a.positionMs == b.positionMs && a.isFavorite == b.isFavorite && a.unplayedCount == b.unplayedCount
 
     internal companion object {
+        /** A playlist rename is sent at most this many times (see [renamePlaylist]), this far apart. */
+        const val RENAME_TRIES = 2
+        const val RENAME_RETRY_MS = 1_500L
+
         const val PREFS_CLIENT = "nitrate"
         /** Request parts that make a list's titles follow watch state. */
         val WATCH_STATE_FILTERS = listOf("IsPlayed", "IsUnplayed", "IsResumable", "IsFavorite", "DatePlayed", "isPlayed=", "isFavorite=")

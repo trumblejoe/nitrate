@@ -306,7 +306,10 @@ class JellyfinContractTest {
         client.addToCollection(DASHED, listOf(DASHED))
         client.removeFromCollection(DASHED, listOf(DASHED))
         assertEquals(DASHED, client.createPlaylist("Road trip", listOf(DASHED)))
+        val beforeRename = sent.size
         client.renamePlaylist(DASHED, "Long road trip")
+        // The server still has the old name (its file was busy): the rename is sent once more, then left.
+        assertEquals(JellyfinClient.RENAME_TRIES, sent.drop(beforeRename).count { it.method == HttpMethod.Post && it.url.encodedPath.contains("/Playlists/") })
         client.addToPlaylist(DASHED, listOf(DASHED))
         client.removeFromPlaylist(DASHED, listOf("entry-1"))
         client.movePlaylistItem(DASHED, "entry-1", 0)
