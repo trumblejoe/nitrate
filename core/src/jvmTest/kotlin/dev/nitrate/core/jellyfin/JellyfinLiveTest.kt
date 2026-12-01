@@ -705,6 +705,24 @@ class JellyfinLiveTest {
         val track = client.mediaSource(film.id).streams.first { it.kind == dev.nitrate.core.model.StreamKind.AUDIO }
         val sound = track.codec!!.lowercase()
         val plan = client.resolvePlayback(film.id, false, 0, audioIndex = track.index, subtitleIndex = pgs.index, convert = setOf(sound))
+        // The server's own answer, word for word, for when this disagrees.
+        val profile = JellyfinDeviceProfile.create(caps(), settings.current(), setOf(sound))
+        val asked = JellyfinJson.encodeToString(
+            PlaybackInfoRequestDto.serializer(),
+            PlaybackInfoRequestDto(
+                deviceProfile = profile, maxStreamingBitrate = settings.current().maxBitrate, startTimeTicks = 0, audioStreamIndex = track.index,
+                subtitleStreamIndex = pgs.index, enableDirectPlay = true, enableDirectStream = true, enableTranscoding = true,
+                allowVideoStreamCopy = true, allowAudioStreamCopy = true, autoOpenLiveStream = true,
+            ),
+        )
+        val answer = (java.net.URL("$url/Items/${film.id}/PlaybackInfo").openConnection() as java.net.HttpURLConnection).run {
+            requestMethod = "POST"; doOutput = true
+            setRequestProperty("Authorization", client.authorizationHeader()); setRequestProperty("Content-Type", "application/json")
+            outputStream.use { it.write(asked.encodeToByteArray()) }
+            inputStream.use { it.readBytes().decodeToString() }
+        }
+        println("Sound $sound (track ${track.index}); profile audio ${profile.directPlayProfiles.map { it.audioCodec }}")
+        println("Server: " + Regex("\"(SupportsDirectPlay|SupportsDirectStream|SupportsTranscoding|TranscodingUrl|Codec|Index|Type)\":(\"[^\"]*\"|[a-z0-9]+)").findAll(answer).joinToString(" ") { it.value }.take(3000))
         println("PGS while converting: ${plan.method} ${plan.transcodeReasons} url=${plan.url.substringAfter("?").take(300)} files=${plan.pictureSubtitles.map { it.url }}")
         assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
         assertTrue("Not burned in: ${plan.url}", !plan.url.contains("SubtitleMethod=Encode", ignoreCase = true))
