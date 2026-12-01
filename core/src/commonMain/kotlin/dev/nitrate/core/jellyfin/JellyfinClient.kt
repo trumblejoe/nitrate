@@ -1720,7 +1720,7 @@ class JellyfinClient(
         repackage: Boolean,
     ): PlaybackPlan {
         val settings = playbackSettings.current().let { s -> maxBitrate?.let { s.copy(maxBitrate = it) } ?: s }
-        val directPlay = !forceTranscode && !repackage && settings.allowDirectPlay
+        var directPlay = !forceTranscode && !repackage && settings.allowDirectPlay
         val directStream = !forceTranscode && settings.allowDirectStream
         val caps = deviceCaps ?: capabilities()
         suspend fun ask(subtitle: Int?) = post<PlaybackInfoRequestDto>(
@@ -1742,6 +1742,22 @@ class JellyfinClient(
         ).decode<PlaybackInfoResponseDto>()
         var info = ask(subtitleIndex)
         info.errorCode?.let { error("Server can't play this item: $it") }
+        // A format to convert for this play (a decoder that failed, "Convert this time") is in the
+        // file, yet the server offers it as it is: Jellyfin 12.4 can leave the sound unchecked. Never
+        // played as it is then: asked again with direct play off, so the server repackages it and
+        // converts that part.
+        if (directPlay && convert.isNotEmpty()) {
+            val offered = (if (mediaSourceId != null) info.mediaSources.firstOrNull { it.id == mediaSourceId } else null)
+                ?: info.mediaSources.firstOrNull { it.supportsDirectPlay }
+            val source = offered?.takeIf { it.supportsDirectPlay }?.toMediaSource()
+            val sound = source?.streams?.let { s -> s.firstOrNull { it.kind == StreamKind.AUDIO && it.index == audioIndex } ?: s.firstOrNull { it.kind == StreamKind.AUDIO && it.isDefault } ?: s.firstOrNull { it.kind == StreamKind.AUDIO } }
+            val picture = source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }
+            if (listOfNotNull(sound?.codec, picture?.codec).any { it.lowercase() in convert }) {
+                directPlay = false
+                info = ask(subtitleIndex)
+                info.errorCode?.let { error("Server can't play this item: $it") }
+            }
+        }
         // DVD/DVB picture subtitles the server would burn into the picture (it can't hand them out
         // as a file): with the Companion, Media3 draws them itself from the Companion's copy of the
         // track, so the server is asked again without them (no re-encode for their sake).

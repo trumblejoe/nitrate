@@ -378,6 +378,12 @@ class JellyfinContractTest {
 
         val plan = client.resolvePlayback(DASHED, isAudio = false, startMs = 1000, forceTranscode = false, audioIndex = 1, subtitleIndex = 2, mediaSourceId = HEX)
         assertEquals(PlayMethod.DIRECT_PLAY, plan.method)
+        // The sound to be converted is in the file, yet the server offers it as it is (Jellyfin 12.4
+        // can leave the sound unchecked): asked again with direct play off, never played as it is.
+        val asked = sent.size
+        runCatching { client.resolvePlayback(DASHED, isAudio = false, startMs = 0, forceTranscode = false, audioIndex = 1, mediaSourceId = HEX, convert = setOf("eac3")) }
+        val infos = sent.drop(asked).filter { it.url.encodedPath.endsWith("/PlaybackInfo") }
+        assertEquals(listOf(true, false), infos.map { Json.parseToJsonElement(it.body!!).jsonObject["EnableDirectPlay"]!!.jsonPrimitive.content.toBoolean() })
         client.reportStart(plan, 0)
         client.reportProgress(plan, 5000, isPaused = true)
         client.reportStopped(plan, 9000)
