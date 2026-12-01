@@ -171,7 +171,10 @@ class DesktopPlayerSession(
         if (previous == null && _audioDelayMs.value == 0) {
             val settings = container.playbackSettings.current()
             val display = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { container.platform.hdmiReport() }.getOrNull() }
-            val start = dev.nitrate.core.playback.AvSync.delayFor(settings, display?.name?.takeIf { it.isNotBlank() }?.let(dev.nitrate.core.playback.AvSync::displayKey), null)
+            // Kept for the receiver it reads over HDMI, as offers keep it, else for the display.
+            val key = container.soundOutputOrHdmi(display)?.let { dev.nitrate.core.playback.AvSync.deviceKey(it.key, tunneled = false) }
+                ?: display?.name?.takeIf { it.isNotBlank() }?.let(dev.nitrate.core.playback.AvSync::displayKey)
+            val start = dev.nitrate.core.playback.AvSync.delayFor(settings, key, null)
             if (start != 0) setAudioDelay(start)
         }
         _plan.value = p

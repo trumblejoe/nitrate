@@ -1191,11 +1191,19 @@ class AppContainer(
      * What other household devices on the receiver named [receiver] chose for their sound, as fixes
      * to offer here ([dev.nitrate.core.playback.ReceiverFixes]); none without the Companion.
      */
+    /**
+     * The sound output, or on a computer (which knows none) the receiver, soundbar or TV it reads
+     * over HDMI ([dev.nitrate.core.playback.EdidFacts.asOutput]): what receiver records, offers and
+     * the model picker go by.
+     */
+    fun soundOutputOrHdmi(report: dev.nitrate.core.playback.EdidFacts? = runCatching { platform.hdmiReport() }.getOrNull()): dev.nitrate.core.playback.SoundOutput? =
+        platform.soundOutput() ?: report?.asOutput()
+
     suspend fun receiverOffers(receiver: String, model: String = ""): List<dev.nitrate.core.playback.ReceiverOffer> {
         val own = playbackSettings.current()
         // The HDMI device's own lip-sync report (where the box lets Nitrate read it), needing no server.
-        val output = platform.soundOutput()
         val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }
+        val output = soundOutputOrHdmi(report)
         // Kept for the sound output, or (a computer, where none is known) for the display it read.
         val reported = when {
             output != null -> dev.nitrate.core.playback.ReceiverFixes.reportedOffer(
@@ -1238,12 +1246,13 @@ class AppContainer(
             if (!settings.shareWithAdmin) return@launch
             if (companionState.value?.features?.contains("devices") != true) return@launch
             loadTestPlays()
+            val reported = runCatching { platform.hdmiReport() }.getOrNull()
             val summary = dev.nitrate.core.playback.DeviceSummary.build(
                 deviceName = platform.identity.deviceName, model = capabilities.model, app = "$clientName $version", atMs = nowMs(),
                 caps = capabilities, settings = settings, overview = lastOverview?.second, tests = testPlays.value.values,
-                output = platform.soundOutput(),
+                output = soundOutputOrHdmi(reported),
                 display = runCatching { platform.displaySnapshot() }.getOrNull(),
-                reported = runCatching { platform.hdmiReport() }.getOrNull(),
+                reported = reported,
             )
             runCatching { server.sendDeviceSummary(summary) }
         }

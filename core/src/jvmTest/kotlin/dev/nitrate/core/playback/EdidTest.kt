@@ -1,6 +1,11 @@
 package dev.nitrate.core.playback
 
 import kotlin.test.Test
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -178,5 +183,48 @@ class EdidTest {
         // In agreement, or over ARC (the EDID is the TV's then): nothing to say.
         assertTrue(avr.disagreements(box.copy(claims = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd"))).isEmpty())
         assertTrue(avr.disagreements(box.copy(kind = OutputKind.HDMI_ARC)).isEmpty())
+    }
+
+    /** On a computer the receiver read over HDMI stands for the sound output; a plain stereo screen doesn't. */
+    @Test
+    fun aReceiverReadOverHdmiIsTheComputersSoundOutput() {
+        val avr = real("denon-avr.hex").asOutput()!!
+        assertEquals("HDMI:DENON-AVR", avr.key)
+        assertEquals(8, avr.maxChannels)
+        assertNull(real("lg-tv-2024.hex").asOutput())
+        // Its summary then carries the receiver and its report, as a TV box's would.
+        val summary = DeviceSummary.build("PC", "PC (Windows, mpv)", "Nitrate", 0, caps(), PlaybackSettings(receiverModels = mapOf(avr.key to "AVR-S540BT")), null, emptyList(), output = avr, reported = real("denon-avr.hex"))
+        assertEquals("DENON-AVR", summary.output!!.name)
+        assertEquals("AVR-S540BT", summary.output!!.model)
+        assertEquals("DENON-AVR", summary.output!!.reported!!.name)
+    }
+
+    /**
+     * Every real EDID in the test set (58 receivers, soundbars and TVs from linuxhw/EDID) read as
+     * edid-decode read it: name, sound formats, PCM channels, DTS:X, TrueHD with Atmos, HDMI address,
+     * lip-sync latencies (`expected.json`, made by tools/edid-fixtures.py).
+     */
+    @Test
+    fun everyRealEdidReadsAsEdidDecodeReadsIt() {
+        val expected = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/edid/expected.json")!!.readText()).jsonObject
+        assertTrue(expected.size >= 50, "the test set is there")
+        val wrong = expected.mapNotNull { (file, e) ->
+            val want = e.jsonObject
+            fun str(k: String) = want[k]!!.jsonPrimitive.content
+            fun int(k: String) = want[k]!!.jsonPrimitive.intOrNull
+            fun bool(k: String) = want[k]!!.jsonPrimitive.boolean
+            val f = real(file)
+            val diffs = listOfNotNull(
+                "name ${f.name} ≠ ${str("name")}".takeIf { f.name != str("name") },
+                "formats ${f.formats.sorted()} ≠ ${want["formats"]!!.jsonArray.map { it.jsonPrimitive.content }}".takeIf { f.formats.sorted() != want["formats"]!!.jsonArray.map { it.jsonPrimitive.content } },
+                "PCM ${f.pcmChannels} ≠ ${int("pcmChannels")}".takeIf { f.pcmChannels != int("pcmChannels") },
+                "DTS:X ${f.dtsX}".takeIf { f.dtsX != bool("dtsX") },
+                "TrueHD Atmos ${f.truehdAtmos}".takeIf { f.truehdAtmos != bool("truehdAtmos") },
+                "address ${f.address} ≠ ${str("address")}".takeIf { f.address != str("address") },
+                "latency ${f.videoLatencyMs}/${f.audioLatencyMs} ≠ ${int("videoLatencyMs")}/${int("audioLatencyMs")}".takeIf { f.videoLatencyMs != int("videoLatencyMs") || f.audioLatencyMs != int("audioLatencyMs") },
+            )
+            diffs.takeIf { it.isNotEmpty() }?.let { "$file: ${it.joinToString("; ")}" }
+        }
+        assertTrue(wrong.isEmpty(), wrong.joinToString("\n"))
     }
 }

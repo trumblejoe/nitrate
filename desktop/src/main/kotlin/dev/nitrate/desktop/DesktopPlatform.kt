@@ -134,7 +134,9 @@ class DesktopPlatform(
         val screen = runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode }.getOrNull()
         val os = "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
         return DesktopPlayback.capabilities(
-            model = "${computerName()} ($os, mpv)",
+            // A model, not this computer's own name (that's the device name): the model goes into
+            // shared receiver records, which never hold devices' names.
+            model = "PC ($os, mpv)",
             displayWidth = screen?.width?.takeIf { it > 0 } ?: 1920,
             displayHeight = screen?.height?.takeIf { it > 0 } ?: 1080,
             bitstream = bitstream(),

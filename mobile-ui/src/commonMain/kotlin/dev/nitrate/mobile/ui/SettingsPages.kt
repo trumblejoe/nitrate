@@ -124,7 +124,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 }
                 // Then what others with the same receiver or TV box chose (ReceiverFixes), under the same heading.
                 item {
-                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+                    val output = rememberOutputOrHdmi(c)
                     val receiver = output?.name.orEmpty()
                     val model = output?.let { playback.receiverModels[it.key] }.orEmpty()
                     val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, playback.tvModel, playback.decodeHere, playback.dtsCoreOnly, playback.eightBitOnly, playback.codecMaxHeight, playback.overrides) {
@@ -162,7 +162,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 }
                 // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
                 item {
-                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+                    val output = rememberOutputOrHdmi(c)
                     output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback) { name -> c.receiverModels(name) } }
                 }
                 item {
@@ -873,3 +873,16 @@ fun ReceiverModelLine(
     }
 }
 
+
+/**
+ * This device's sound output, or on a computer (which knows none) the receiver, soundbar or TV it
+ * reads over HDMI ([dev.nitrate.android.AppContainer.soundOutputOrHdmi]).
+ */
+@Composable
+private fun rememberOutputOrHdmi(c: dev.nitrate.android.AppContainer): dev.nitrate.core.playback.SoundOutput? {
+    val own by dev.nitrate.mobile.platform.rememberSoundOutput()
+    val hdmi by androidx.compose.runtime.produceState<dev.nitrate.core.playback.SoundOutput?>(null, own) {
+        if (own == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { c.soundOutputOrHdmi() }.getOrNull() }
+    }
+    return own ?: hdmi
+}

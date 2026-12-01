@@ -1,0 +1,865 @@
+{
+ "denon-avr-don0074-2022.hex": {
+  "address": "2.6.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 2,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "denon-avr-don0075-2022.hex": {
+  "address": "3.2.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "denon-avr-don0076-2022.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "denon-avr-don0078-2023.hex": {
+  "address": "1.3.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "DENON-AVR",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "denon-avr-don0079-2023.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "denon-avr-don007a-2023.hex": {
+  "address": "1.4.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "denon-avr.hex": {
+  "address": "2.3.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "denon-avrhd.hex": {
+  "address": "4.2.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "DENON-AVRHD",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm0001-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm8184-2023.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm8284-2024.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm82c5-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm82cd-2024.hex": {
+  "address": "1.3.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "goldstar-lg-tv-sscr2-gsm83cd-2025.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "hisense-tv-his0000-2020.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3"
+  ],
+  "name": "HISENSE-TV",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "lg-tv-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "lg-tv-sscr2-atmos.hex": {
+  "address": "2.1.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "LG TV SSCR2",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "marantz-avr-mji004e-2020.hex": {
+  "address": "4.5.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "marantz-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "marantz-avr-mji0058-2022.hex": {
+  "address": "2.4.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "marantz-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "marantz-avr-mji0059-2022.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "marantz-AVR",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "marantz-avr-mji005a-2023.hex": {
+  "address": "3.5.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "marantz-AVR",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "onkyo-av-receiver-onk1457-2021.hex": {
+  "address": "4.1.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "onkyo-av-receiver-onk1460-2021.hex": {
+  "address": "3.6.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "onkyo-av-receiver-onk1461-2021.hex": {
+  "address": "3.5.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "onkyo-av-receiver-onk1486-2021.hex": {
+  "address": "3.1.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "panasonic-tv-meia296-2023.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "truehd"
+  ],
+  "name": "Panasonic-TV",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "panasonic-tv-monitor-mei0030-2023.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3"
+  ],
+  "name": "TV MONITOR",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "philips-uhdtv-phl138d-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "Philips UHDTV",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "philips-uhdtv-phl228d-2025.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "Philips UHDTV",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "pioneer-av-receiver-pio1257-2018.hex": {
+  "address": "2.2.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "pioneer-av-receiver-pio1487-2021.hex": {
+  "address": "2.3.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "AV Receiver",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "pioneer-tv-pio2019-2021.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3"
+  ],
+  "name": "PIONEER-TV",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "roku-55u6-rku0000-2026.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "55U6",
+  "pcmChannels": 2,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "roku-tv-rku0870-2025.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "truehd"
+  ],
+  "name": "Roku TV",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "samsung-qcq90-sam733e-2023.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "QCQ90",
+  "pcmChannels": 6,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "samsung-qcq90-sam733f-2023.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "QCQ90",
+  "pcmChannels": 6,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "samsung-qn90d-sam74fa-2024.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "QN90D",
+  "pcmChannels": 6,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "samsung-qn90d-sam756f-2024.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "QN90D",
+  "pcmChannels": 6,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "sharp-hdmi-shp1196-2019.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3"
+  ],
+  "name": "SHARP HDMI",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "sony-tv-30-sny0406-2021.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "eac3",
+   "truehd"
+  ],
+  "name": "SONY TV  *30",
+  "pcmChannels": 6,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "sony-tv-30-sny6007-2022.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "truehd"
+  ],
+  "name": "SONY TV  *30",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "sony-tv-30-sny6807-2022.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "truehd"
+  ],
+  "name": "SONY TV  *30",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "sony-tv-30-sny7105-2021.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "SONY TV  *30",
+  "pcmChannels": 6,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "sony-tv-30-sny8206-2021.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "eac3",
+   "truehd"
+  ],
+  "name": "SONY TV  *30",
+  "pcmChannels": 6,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "sony-tv-sny0745-2022.hex": {
+  "address": "4.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3"
+  ],
+  "name": "Sony TV",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "tcl-25g64-tcl1003-2025.hex": {
+  "address": "",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "25G64",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "tcl-43s451-tcl0000-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "eac3",
+   "truehd"
+  ],
+  "name": "43S451",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "toshiba-50uhd-lcd-tv-tsb3700-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "50UHD_LCD_TV",
+  "pcmChannels": 2,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "vizio-v4k55c-0801-viz0201-2024.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": 180,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "V4K55C-0801",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": 180
+ },
+ "vizio-v4k55m-0804-viz0504-2024.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": 0,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc"
+  ],
+  "name": "V4K55M-0804",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": 0
+ },
+ "vizio-v4k75m-0810-viz0610-2024.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": 50,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "V4K75M-0810",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": 30
+ },
+ "vizio-vqd43m-0801-viz0401-2024.hex": {
+  "address": "2.0.0.0",
+  "audioLatencyMs": 180,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "VQD43M-0801",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": 180
+ },
+ "yamaha-htr-3072-ymh31ed-2018.hex": {
+  "address": "1.2.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "HTR-3072",
+  "pcmChannels": 8,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "yamaha-rx-v385-ymh31ec-2018.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "RX-V385",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "yamaha-rx-v483-ymh31dd-2017.hex": {
+  "address": "4.2.4.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "truehd"
+  ],
+  "name": "RX-V483",
+  "pcmChannels": 8,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ },
+ "yamaha-rx-v6a-ymh3205-2020.hex": {
+  "address": "1.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "RX-V6A",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "yamaha-tsr-7850-ymh3201-2018.hex": {
+  "address": "3.0.0.0",
+  "audioLatencyMs": null,
+  "dtsX": true,
+  "formats": [
+   "ac3",
+   "dts",
+   "dtshd",
+   "eac3",
+   "eac3joc",
+   "truehd"
+  ],
+  "name": "TSR-7850",
+  "pcmChannels": 8,
+  "truehdAtmos": true,
+  "videoLatencyMs": null
+ },
+ "yamaha-yas-207.hex": {
+  "address": "2.1.0.0",
+  "audioLatencyMs": null,
+  "dtsX": false,
+  "formats": [],
+  "name": "YAS-207",
+  "pcmChannels": 2,
+  "truehdAtmos": false,
+  "videoLatencyMs": null
+ }
+}

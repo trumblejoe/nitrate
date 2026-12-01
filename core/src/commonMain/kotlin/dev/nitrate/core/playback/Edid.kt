@@ -50,6 +50,15 @@ data class EdidFacts(
     ).joinToString(" · ")
 
     /**
+     * This device as a sound output, for a computer that knows no output of its own: a receiver,
+     * soundbar or TV over HDMI, one that lists a surround format or more than two channels; null
+     * for a plain monitor (it would make every PC screen a "receiver" in the shared records).
+     */
+    fun asOutput(): SoundOutput? =
+        if (name.isBlank() || (formats.isEmpty() && (pcmChannels ?: 0) <= 2)) null
+        else SoundOutput(OutputKind.HDMI, name.trim(), pcmChannels)
+
+    /**
      * Where what the HDMI device lists and what Android says this box sends it untouched
      * ([SoundOutput.claims]) disagree, as notes. Only for a device the box is plugged straight
      * into ([OutputKind.HDMI]): over ARC/eARC the EDID read is the TV's, not the receiver's.
