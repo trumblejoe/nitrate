@@ -89,7 +89,7 @@ import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.playback.TrackChoice
 import dev.nitrate.core.playback.audioChoices
-import dev.nitrate.core.playback.infoRows
+import dev.nitrate.core.playback.infoSections
 import dev.nitrate.core.playback.subtitleChoices
 import dev.nitrate.mobile.platform.FullscreenPlayback
 import dev.nitrate.mobile.platform.BackgroundPlayback
@@ -615,7 +615,11 @@ actual fun PlayerScreen(
                         }
                     }
                     val quality by session.quality.collectAsState()
-                    rows(p.infoRows(videoDecoder, audioDecoder, soundPassedThrough = audioPath.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality) + videoPath?.rows().orEmpty())
+                    // In the order the picture travels: the file, the server, this device, the screen.
+                    p.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audioPath.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = videoPath).forEachIndexed { i, section ->
+                        Text(section.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 12.dp, bottom = 4.dp))
+                        rows(section.rows)
+                    }
                     val sound = audioPath.rows()
                     if (sound.isNotEmpty()) {
                         Text("Sound", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))

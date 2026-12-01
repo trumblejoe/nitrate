@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.model.PlaybackPlan
-import dev.nitrate.core.playback.infoRows
+import dev.nitrate.core.playback.infoSections
 import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.model.PlayMethod
 
@@ -82,8 +82,11 @@ fun PlaybackInfoPanel(
         Column(Modifier.fadingEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Picture", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
-                InfoRows(plan.infoRows(videoDecoder, audioDecoder, soundPassedThrough = audio?.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality) + video?.rows().orEmpty())
+                // In the order the picture travels: the file, the server, this device, the screen.
+                plan.infoSections(videoDecoder, audioDecoder, soundPassedThrough = audio?.delivery == dev.nitrate.core.playback.AudioDelivery.BITSTREAM, quality = quality, video = video).forEach { section ->
+                    Text(section.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp, bottom = 2.dp))
+                    InfoRows(section.rows)
+                }
             }
             val sound = audio?.rows().orEmpty()
             if (sound.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -34,9 +34,36 @@ class ServerConversionPartsTest {
     @Test
     fun infoShowsWhatTheServerIsDoing() {
         val rows = VideoPath(inFps = 23.976f, serverReport = converting.copy(parts = ConversionParts(decode = "software", encode = "software", encoder = "libx264"))).rows().toMap()
-        assertTrue(rows.getValue("Server doing").startsWith("Picture converted to H.264, decoded and encoded on the processor, running at 96 fps"), rows.toString())
+        assertTrue(rows.getValue("Working").startsWith("Picture converted to H.264, decoded and encoded on the processor, running at 96 fps"), rows.toString())
         // Who decodes on the device is the Picture decoder row; Decoding says only tunneled.
         assertEquals(null, VideoPath(software = true).rows().toMap()["Decoding"])
         assertEquals("tunneled", VideoPath(tunneled = true).rows().toMap()["Decoding"])
+    }
+
+    @Test
+    fun infoReadsInTheOrderThePictureTravels() {
+        // An HEVC file the server converts to H.264, which this device then decodes: two decoders, each in its place.
+        val plan = dev.nitrate.core.model.PlaybackPlan(
+            itemId = "m1", url = "", method = dev.nitrate.core.model.PlayMethod.TRANSCODE, playSessionId = null,
+            source = dev.nitrate.core.model.MediaSource("s1", "mkv", null, listOf(dev.nitrate.core.model.MediaStream(0, dev.nitrate.core.model.StreamKind.VIDEO, codec = "hevc", width = 1920, height = 1080, bitDepth = 10))),
+            isHls = true, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = listOf("VideoCodecNotSupported"),
+        )
+        val video = VideoPath(
+            inCodec = "h264", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR", convertingTo = "H.264 · up to 1080p",
+            serverReport = converting.copy(parts = ConversionParts(decode = "hardware", encode = "hardware")),
+        )
+        val sections = plan.infoSections("c2.android.avc.decoder", null, video = video)
+        assertEquals(listOf("File", "Server", "This device", "Screen"), sections.map { it.title })
+        val server = sections[1].rows.toMap()
+        assertEquals("Picture and sound converted", server["Sends"])
+        // The server's own report says which parts; before it's in, the reasons say only "converted".
+        assertEquals("The picture converted, the sound as it is", plan.infoSections(null, null, video = video.copy(serverReport = converting.copy(audioDirect = true)))[1].rows.toMap()["Sends"])
+        assertEquals("Converted", plan.infoSections(null, null, video = video.copy(serverReport = null))[1].rows.toMap()["Sends"])
+        assertEquals("H.264 · up to 1080p", server["Converts to"])
+        assertTrue(server.getValue("Working").contains("decoded and encoded on Intel Quick Sync"))
+        val device = sections[2].rows
+        assertEquals("Receives" to "H.264 · 1920×1080 · 23.976 fps · SDR", device[0])
+        assertEquals("Picture decoder" to "Android's software decoder (c2.android.avc.decoder)", device[1])
+        assertEquals("HEVC · 1920×1080 · 10-bit", sections[0].rows.toMap()["Video"])
     }
 }

@@ -2970,11 +2970,11 @@ class TvScreenshotTest {
         ).takeIf { converting }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
             dev.nitrate.tv.ui.player.PlaybackInfoPanel(
-                plan, "c2.android.hevc.decoder", "c2.android.flac.decoder",
+                plan, if (converting) "OMX.amlogic.avc.decoder.awesome" else "c2.android.hevc.decoder", "c2.android.flac.decoder",
                 Modifier.align(androidx.compose.ui.Alignment.Center).padding(horizontal = 32.dp, vertical = 24.dp),
                 audio = dev.nitrate.core.playback.AudioPath("flac", 2, 96_000, 24, dev.nitrate.core.playback.AudioDelivery.DECODED, "PCM float", 2, 96_000, 96_000),
                 video = dev.nitrate.core.playback.VideoPath(
-                    inCodec = "hevc", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR",
+                    inCodec = if (converting) "h264" else "hevc", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR",
                     displayWidth = 3840, displayHeight = 2160, displayHz = 60f, displayHdr = setOf("HDR10", "HLG"),
                     droppedFrames = if (notes) 240 else 0, bufferedMs = if (notes) 1_200 else 31_000, networkBps = if (notes) 4_000_000 else 220_000_000, fileBps = 9_400_000,
                     subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = "English",

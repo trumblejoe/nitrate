@@ -365,7 +365,8 @@ class PlaybackSession(
         }
         val display = DisplayInfo.read(appContext)
         return dev.nitrate.core.playback.VideoPath(
-            inCodec = stream?.codec ?: f?.sampleMimeType?.substringAfter('/'),
+            // What the decoder really gets (the server's H.264 when it converts), else the file's.
+            inCodec = dev.nitrate.core.playback.Decoders.videoCodecOf(f?.sampleMimeType) ?: stream?.codec ?: f?.sampleMimeType?.substringAfter('/'),
             inWidth = f?.width?.takeIf { it > 0 } ?: stream?.width,
             inHeight = f?.height?.takeIf { it > 0 } ?: stream?.height,
             inFps = f?.frameRate?.takeIf { it > 0 } ?: stream?.frameRate,

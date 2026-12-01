@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.verticalScroll
-import dev.nitrate.core.playback.infoRows
+import dev.nitrate.core.playback.infoSections
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -463,18 +463,21 @@ private fun IosPlayerMore(
             Text("How it plays", style = MaterialTheme.typography.titleSmall)
             // Who decodes: mpv says (its properties); Apple's player names no decoder.
             val decoding = remember(engine) { session.mpv?.takeIf { engine == IosEngine.MPV }?.let { m -> dev.nitrate.core.playback.MpvDecoding.read { m.property(it) } } }
-            val rows = listOf("Player" to (if (engine == IosEngine.MPV) "mpv" else "Apple's player")) +
-                ("Source" to (if (local) "Downloaded copy" else "Streaming")).let(::listOf) +
-                plan.infoRows(
+            // In the order the picture travels: the file, the server, this device.
+            val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to (if (engine == IosEngine.MPV) "mpv" else "Apple's player"), "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
+                plan.infoSections(
                     null, null,
                     pictureWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, "This device's hardware") } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     soundWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     quality = session.travel.quality.collectAsState().value,
                 )
-            rows.forEach { (label, value) ->
-                Row(Modifier.padding(vertical = 2.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
-                    Text(value, style = MaterialTheme.typography.bodyMedium)
+            sections.forEach { section ->
+                Text(section.title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
+                section.rows.forEach { (label, value) ->
+                    Row(Modifier.padding(vertical = 2.dp)) {
+                        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(110.dp))
+                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                    }
                 }
             }
             TextButton(onClick = { info = true }) { Text("Media info") }

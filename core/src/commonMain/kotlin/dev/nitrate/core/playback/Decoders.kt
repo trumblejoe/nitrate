@@ -85,6 +85,34 @@ object Decoders {
         PlayMethod.TRANSCODE -> if (soundOnly(plan)) "Converting the sound only (the picture passes through)" else "Converting picture and sound"
     }
 
+    /** The codec a player's video MIME type names ("video/avc" → "h264"), as the server names it; null when unknown. */
+    fun videoCodecOf(mime: String?): String? = when (mime?.lowercase()) {
+        null -> null
+        "video/avc" -> "h264"
+        "video/hevc", "video/dolby-vision" -> "hevc"
+        "video/av01" -> "av1"
+        "video/x-vnd.on2.vp9" -> "vp9"
+        "video/x-vnd.on2.vp8" -> "vp8"
+        "video/mpeg2" -> "mpeg2video"
+        "video/mp4v-es" -> "mpeg4"
+        "video/wvc1", "video/x-ms-wmv" -> "vc1"
+        else -> null
+    }
+
+    /**
+     * What the server sends this device, for Info's Server part: the file as it is, repackaged, or
+     * converted; while converting, which parts by the server's own [report] once it's in.
+     */
+    fun sends(plan: PlaybackPlan, report: ServerConversion? = null): String = when {
+        plan.method == PlayMethod.DIRECT_PLAY -> "The file as it is"
+        plan.method == PlayMethod.DIRECT_STREAM -> "The file repackaged (nothing converted)"
+        report?.videoDirect == false && report.audioDirect == true -> "The picture converted, the sound as it is"
+        report?.videoDirect == true && report.audioDirect == false -> "The picture as it is, the sound converted"
+        report?.videoDirect == false && report.audioDirect == false -> "Picture and sound converted"
+        soundOnly(plan) -> "The picture as it is, the sound converted"
+        else -> "Converted"
+    }
+
     /** A conversion for sound reasons alone: the server passes the picture through (Jellyfin copies it). */
     fun soundOnly(plan: PlaybackPlan): Boolean =
         plan.method == PlayMethod.TRANSCODE && plan.transcodeReasons.isNotEmpty() && plan.transcodeReasons.all { it.startsWith("Audio") }

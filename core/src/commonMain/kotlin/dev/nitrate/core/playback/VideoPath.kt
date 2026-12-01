@@ -48,14 +48,26 @@ data class VideoPath(
     /** Sound and picture knocked out of step while playing ([SyncWatch]), in a sentence. */
     val syncTrouble: String? = null,
 ) {
-    fun rows(): List<Pair<String, String>> = buildList {
-        val shown = listOfNotNull(inCodec?.uppercase(), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { "${fps(it)} fps" }, inRange)
-        if (shown.isNotEmpty()) add("Picture" to shown.joinToString(" · "))
+    /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
+    fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
+
+    /** What the server makes of the picture when it converts or repackages: what it sends, and how it's doing it. */
+    fun serverRows(): List<Pair<String, String>> = buildList {
+        convertingTo?.let { add("Converts to" to it) }
+        serverReport?.let { add("Working" to it.describe(inFps)) }
+    }
+
+    /** What this device receives and how it's handled here (who decodes it is [Decoders], beside these). */
+    fun deviceRows(): List<Pair<String, String>> = buildList {
+        val shown = listOfNotNull(inCodec?.let(::codecLabel), size(inWidth, inHeight), inFps?.takeIf { it > 0 }?.let { "${fps(it)} fps" }, inRange)
+        if (shown.isNotEmpty()) add("Receives" to shown.joinToString(" · "))
         hdrPath()?.let { add("HDR" to it) }
-        // Who decodes is the Picture decoder row; this says only how frames reach the display.
         if (tunneled) add("Decoding" to "tunneled")
-        convertingTo?.let { add("Converted to" to it) }
-        serverReport?.let { add("Server doing" to it.describe(inFps)) }
+        subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
+    }
+
+    /** The display, how smoothly it's going, and what's worth fixing. */
+    fun screenRows(): List<Pair<String, String>> = buildList {
         val display = listOfNotNull(size(displayWidth, displayHeight), displayHz?.takeIf { it > 0 }?.let { "${fps(it)} Hz" })
         if (display.isNotEmpty()) add("Display" to display.joinToString(" @ ") + (displayHdr?.let { if (it.isEmpty()) " · no HDR" else " · ${it.sorted().joinToString(", ")}" } ?: ""))
         add("Smoothness" to listOfNotNull(
@@ -63,7 +75,6 @@ data class VideoPath(
             bufferedMs?.let { "${formatOneDecimal(it / 1000.0)} s ready" },
             networkBps?.takeIf { it > 0 }?.let { "network ${mbps(it)}" + (fileBps?.let { f -> " (video needs ${mbps(f)})" } ?: "") },
         ).joinToString(" · "))
-        subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
         notes().forEach { add("Note" to it) }
     }
 

@@ -81,7 +81,7 @@ import dev.nitrate.core.playback.CreditSkipper
 import dev.nitrate.core.playback.NextInCollection
 import dev.nitrate.core.playback.PlaybackMoments
 import dev.nitrate.core.playback.audioChoices
-import dev.nitrate.core.playback.infoRows
+import dev.nitrate.core.playback.infoSections
 import dev.nitrate.core.playback.subtitleChoices
 import dev.nitrate.mobile.platform.DesktopVolume
 import dev.nitrate.mobile.platform.DesktopWindow
@@ -601,20 +601,24 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
         }
     }
     val decoding = remember(mpvRows) { session.player.decoding() }
-    val rows = listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")) +
-        plan.infoRows(
+    // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
+    val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
+        plan.infoSections(
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
-        ) + mpvRows
+        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + mpvRows) else it }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Info") },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                rows.forEach { (label, value) ->
-                    Row(Modifier.padding(vertical = 2.dp)) {
-                        Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
-                        Text(value, style = MaterialTheme.typography.bodyMedium)
+                sections.forEachIndexed { i, section ->
+                    Text(section.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = if (i == 0) 0.dp else 10.dp, bottom = 4.dp))
+                    section.rows.forEach { (label, value) ->
+                        Row(Modifier.padding(vertical = 2.dp)) {
+                            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
+                            Text(value, style = MaterialTheme.typography.bodyMedium)
+                        }
                     }
                 }
             }

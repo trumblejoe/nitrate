@@ -46,7 +46,7 @@ class VideoPathTest {
             droppedFrames = 2, bufferedMs = 24_500, networkBps = 80_000_000, fileBps = 45_000_000,
             subtitles = "Drawn by libass (as the file styles them)", secondSubtitle = "English",
         ).rows().toMap()
-        assertEquals("HEVC · 3840×2160 · 23.976 fps · HDR10", r["Picture"])
+        assertEquals("HEVC · 3840×2160 · 23.976 fps · HDR10", r["Receives"])
         assertEquals("3840×2160 @ 23.976 Hz · HDR10, HLG", r["Display"])
         assertEquals("2 dropped frames · 24.5 s ready · network 80.0 Mbps (video needs 45.0 Mbps)", r["Smoothness"])
         assertEquals("Drawn by libass (as the file styles them) · second: English", r["Subtitles"])

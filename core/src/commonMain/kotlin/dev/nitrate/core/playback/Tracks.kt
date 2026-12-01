@@ -57,31 +57,52 @@ private fun MediaStream.toChoice(): TrackChoice {
 fun String.toReadableReason(): String =
     replace(Regex("([a-z])([A-Z])"), "$1 $2").lowercase().replaceFirstChar { it.uppercase() }
 
+/** One part of the player's Info, in the order the picture travels: the file, the server, this device, the screen. */
+data class InfoSection(val title: String, val rows: List<Pair<String, String>>)
+
 /**
- * Label/value rows describing how a plan plays, for an info panel: what the server does, the file,
- * and who decodes the picture and the sound, in plain words with the decoder's name in brackets
- * ([Decoders]; [soundPassedThrough]: the sound goes on untouched to the TV or receiver).
+ * The player's Info in the order the picture travels, so each decoder is read in its place: what
+ * the file has; what the server does with it (sends it as it is, repackaged, or converted, and how
+ * it's converting, [VideoPath.serverRows]); what this device receives and who decodes it here, in
+ * plain words with the decoder's name in brackets ([Decoders]; [soundPassedThrough]: the sound goes
+ * on untouched to the TV or receiver); and the screen. When the server converts, both decode: it
+ * decodes the file and encodes something new, and this device decodes that.
  */
-fun PlaybackPlan.infoRows(
+fun PlaybackPlan.infoSections(
     videoDecoder: String?, audioDecoder: String?, soundPassedThrough: Boolean = false,
     /** Already in plain words (mpv's, Apple's player): shown as they are in place of [videoDecoder]/[audioDecoder]. */
     pictureWords: String? = null, soundWords: String? = null,
     /** The quality limit this plays with (away, mobile data, lowered); a row only when it's more than home with no limit. */
     quality: QualityDecision? = null,
-): List<Pair<String, String>> {
-    val video = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
-    val audio = source.streams.firstOrNull { it.index == audioIndex }
-    return buildList {
-        add("Server" to Decoders.serverWords(this@infoRows))
-        if (transcodeReasons.isNotEmpty()) add("Why" to transcodeReasons.joinToString(", ") { it.toReadableReason() })
-        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add("Quality" to it.describe()) }
+    video: VideoPath? = null,
+): List<InfoSection> {
+    val fileVideo = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
+    val fileAudio = source.streams.firstOrNull { it.index == audioIndex }
+    val file = buildList {
         add("Container" to (source.container ?: "?"))
         source.bitrate?.let { add("Bitrate" to "${formatOneDecimal(it / 1_000_000.0)} Mbps") }
-        video?.let {
+        fileVideo?.let {
             add("Video" to listOfNotNull(it.codec?.uppercase(), it.profile, "${it.width}×${it.height}", it.rangeType, it.bitDepth?.let { b -> "$b-bit" }).joinToString(" · "))
         }
-        audio?.let { add("Audio" to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinToString(" · ")) }
+        fileAudio?.let { add("Audio" to listOfNotNull(it.codec?.uppercase(), it.channelLayout, it.language).joinToString(" · ")) }
+    }
+    val server = buildList {
+        add("Sends" to Decoders.sends(this@infoSections, video?.serverReport))
+        if (transcodeReasons.isNotEmpty()) add("Why" to transcodeReasons.joinToString(", ") { it.toReadableReason() })
+        quality?.takeIf { it.place != NetworkPlace.HOME || it.lowered || it.limitBps < PlaybackSettings.NO_LIMIT }?.let { add("Quality" to it.describe()) }
+        addAll(video?.serverRows().orEmpty())
+    }
+    val device = buildList {
+        val rows = video?.deviceRows().orEmpty()
+        rows.firstOrNull { it.first == "Receives" }?.let(::add)
         (pictureWords ?: videoDecoder?.let(Decoders::describe))?.let { add("Picture decoder" to it) }
         (soundWords ?: Decoders.describeSound(audioDecoder, soundPassedThrough))?.let { add("Sound decoder" to it) }
+        addAll(rows.filter { it.first != "Receives" })
     }
+    return listOf(
+        InfoSection("File", file),
+        InfoSection("Server", server),
+        InfoSection("This device", device),
+        InfoSection("Screen", video?.screenRows().orEmpty()),
+    ).filter { it.rows.isNotEmpty() }
 }
