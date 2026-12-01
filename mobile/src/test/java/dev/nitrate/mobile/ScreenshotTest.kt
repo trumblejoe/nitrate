@@ -1717,12 +1717,12 @@ class ScreenshotTest {
         val c = a.container
         val playback by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
         val scope = androidx.compose.runtime.rememberCoroutineScope()
-        dev.nitrate.mobile.ui.ReceiverModelLine(playback, dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8), { f -> scope.launch { c.playbackSettings.update(f) } }) {
+        dev.nitrate.mobile.ui.ReceiverModelLine(playback, dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8), { f -> scope.launch { c.playbackSettings.update(f) } }, models = {
             listOf(
                 dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
                 dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
             )
-        }
+        })
     }
 
     @Test fun whileWatching() = shoot("phone-while-watching", setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(hideSpoilers = true)) }) { SettingsPageScreen(it, SettingsPage.WATCHING) }
