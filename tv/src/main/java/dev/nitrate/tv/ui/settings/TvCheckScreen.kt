@@ -324,8 +324,17 @@ fun TvCheckScreen(
             if (clip.isPicture) {
                 val displayHdr = remember { dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr }
                 Text("The TV's own badge or picture info (its remote's Info or Display button) · not the clip's words or the label in the corner", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (displayHdr != null && displayHdr.isEmpty() && clip.format != "SDR")
-                    Text("This box says the TV takes no HDR: it shows HDR as ordinary picture, so the TV shows SDR · a TV that does HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                // What the box itself knows, for a TV that shows no badge: what the screen said it takes.
+                val wanted = when (clip.format) { "HDR10" -> "HDR10"; "HLG" -> "HLG"; "HDR10Plus" -> "HDR10+"; "DOVI" -> "Dolby Vision"; else -> null }
+                when {
+                    displayHdr == null || wanted == null -> {}
+                    displayHdr.isEmpty() ->
+                        Text("This box says the TV takes no HDR: it shows HDR as ordinary picture, so the TV shows SDR · a TV that does HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                    wanted in displayHdr ->
+                        Text("This box says the TV takes $wanted: it's sent as $wanted · no badge on this TV? Not sure is fine", style = MaterialTheme.typography.bodyMedium, color = Green)
+                    else ->
+                        Text("This box says the TV takes ${displayHdr.sorted().joinToString(", ")}, not $wanted: it's sent as ${if ("HDR10" in displayHdr) "HDR10" else "ordinary picture"}", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                }
             }
             val firstAnswer = remember { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
