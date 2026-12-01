@@ -61,6 +61,8 @@ public class CompanionController : ControllerBase
         features.Add("conversion");
         // DVD and DVB picture subtitles as a pack the apps draw over a converted picture (GET /Nitrate/Subtitles/{itemId}/{index}/Pictures).
         features.Add("picturesubs");
+        // Each file's measured average and peak bitrate (GET /Nitrate/Timing/{itemId}/Peaks), for the apps' network check.
+        features.Add("peaks");
         if (TestClipsCode.TestClipCatalog.All().Count > 0)
         {
             features.Add("testclips");

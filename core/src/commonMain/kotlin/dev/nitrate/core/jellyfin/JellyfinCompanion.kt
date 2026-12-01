@@ -221,6 +221,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityDelays.serializer(), response.bodyAsText())
     }
 
+    /** How fast [itemId]'s file sends its data; null when it hasn't been measured. */
+    suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? {
+        val response = client.get("Nitrate", "Timing", itemId, "Peaks")
+        if (response.status.value != 200) return null
+        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.BitratePeaks.serializer(), response.bodyAsText())
+    }
+
     /** What the server's conversion of this play does with each part; null when there's none. */
     suspend fun conversion(playSessionId: String): dev.nitrate.core.playback.ConversionParts? {
         val response = client.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to playSessionId))

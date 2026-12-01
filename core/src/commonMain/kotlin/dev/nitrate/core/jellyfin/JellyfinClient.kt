@@ -1791,8 +1791,16 @@ class JellyfinClient(
         val transcodingUrl = dto.transcodingUrl
         val (url, method) = when {
             dto.supportsDirectPlay && directPlay -> streamUrl(itemId, isAudio, dto.id, info.playSessionId, dto.eTag) to PlayMethod.DIRECT_PLAY
-            transcodingUrl != null -> absoluteUrl(transcodingUrl) to
-                if (dto.supportsDirectStream && directStream) PlayMethod.DIRECT_STREAM else PlayMethod.TRANSCODE
+            transcodingUrl != null -> {
+                val how = if (dto.supportsDirectStream && directStream) PlayMethod.DIRECT_STREAM else PlayMethod.TRANSCODE
+                // A re-encoded picture made no bigger than the screen (or the size chosen) shows: the server's work and the stream shrink with it.
+                val video = streams.firstOrNull { it.kind == StreamKind.VIDEO }
+                val burnIn = streams.any { it.kind == StreamKind.SUBTITLE && it.index == chosenSubtitle && it.delivery == SubtitleDelivery.ENCODE }
+                val reencoded = !isAudio && how == PlayMethod.TRANSCODE &&
+                    dev.nitrate.core.playback.ConversionSize.reencoded(transcodeReasons(transcodingUrl), forceTranscode, burnIn)
+                val box = dev.nitrate.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize)
+                dev.nitrate.core.playback.ConversionSize.fit(absoluteUrl(transcodingUrl), video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
+            }
             else -> error("Server offered no way to play this item")
         }
 
@@ -2109,6 +2117,9 @@ class JellyfinClient(
     override suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean) = companionApi.skipTitles(libraryId, query, gaps)
     override suspend fun skipDetail(itemId: String) = companionApi.skipDetail(itemId)
     override suspend fun skipHints(seriesId: String, season: Int?) = companionApi.skipHints(seriesId, season)
+
+    override suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? =
+        if (companionHas("peaks")) runCatching { companionApi.bitratePeaks(itemId) }.getOrNull() else null
     override suspend fun checkSkipsNow(itemId: String) = companionApi.checkSkipsNow(itemId)
     override suspend fun fileTimingIssues() = companionApi.fileTiming()
     override suspend fun sendDeviceSummary(summary: dev.nitrate.core.playback.DeviceSummary) = companionApi.sendDeviceSummary(identity.deviceId, identity.deviceName, summary)

@@ -338,6 +338,11 @@ private fun LazyListScope.advancedPage(
         ) { v -> update { it.copy(deinterlaceOnServer = v) } }
     }
     item {
+        ChoiceRow("Server converts at", settings.convertSize.label, "When it has to re-encode the picture") {
+            update { it.copy(convertSize = dev.nitrate.core.playback.ConvertSize.entries[(it.convertSize.ordinal + 1) % dev.nitrate.core.playback.ConvertSize.entries.size]) }
+        }
+    }
+    item {
         val how = CapabilityRules.profile7(capabilities, settings)
         ToggleRow(
             "Dolby Vision profile 7 as 8.1", settings.convertProfile7,

@@ -27,6 +27,17 @@ enum class MaxResolution(val label: String, val width: Int?, val height: Int?) {
 }
 
 /**
+ * How big the server makes the picture when it re-encodes it ([ConversionSize]): the screen's own
+ * size (a 4K film for a 1080p TV is made 1080p, a quarter of the work), or smaller still to spare a
+ * modest server. Never touches what plays as it is or is only repackaged.
+ */
+enum class ConvertSize(val label: String, val height: Int?) {
+    SCREEN("Screen's size", null),
+    FHD("1080p", 1080),
+    HD("720p", 720),
+}
+
+/**
  * What older versions learned from direct-play failures. No longer used: a failure now converts
  * that play only, and whether a format is always converted here is the user's choice ([Override]).
  * Kept so saved settings still read; cleared on the next playback ([PlaybackSettingsRepository.clearFailures]).
@@ -170,6 +181,8 @@ data class PlaybackSettings(
      * for devices that show interlaced pictures combed ([TvCheck]'s interlaced clip).
      */
     val deinterlaceOnServer: Boolean = false,
+    /** How big the server makes the picture when it re-encodes it ([ConversionSize]). */
+    val convertSize: ConvertSize = ConvertSize.SCREEN,
     /** The HDMI device last read here and since when ([dev.nitrate.core.setup.Checkup.noteHdmi]): checks run before it changed say so. */
     val hdmi: dev.nitrate.core.setup.HdmiStamp? = null,
     /** Software versions the Checkup watches (this device's system, the networked receiver's firmware, ones the user said were updated) and since when. */

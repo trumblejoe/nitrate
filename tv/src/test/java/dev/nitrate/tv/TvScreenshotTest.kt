@@ -2954,6 +2954,15 @@ class TvScreenshotTest {
         }
     }
 
+    /** Before any stall: the file's peaks outrun this box's network, so "Lower the quality" is offered with why. */
+    @Test fun lowerQualityNetwork() = shoot("tv-player-lower-quality-network", act = { check(focusedHasText("Lower the quality (54 Mbps)")) }) { c ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            coil3.compose.AsyncImage(c.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            val why = dev.nitrate.core.playback.NetworkShortfall(130_000_000, 10, 94_000_000)
+            dev.nitrate.tv.ui.player.LowerQualityBanner(54_000_000, takeFocus = true, onLower = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp), headline = why.headline)
+        }
+    }
+
     /** A file players can't skip through: "Repackage on the server" in the action corner, focused so one OK takes it. */
     @Test fun repackage() = shoot("tv-player-repackage", act = { check(focusedHasText("Repackage on the server")) }) { c ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {

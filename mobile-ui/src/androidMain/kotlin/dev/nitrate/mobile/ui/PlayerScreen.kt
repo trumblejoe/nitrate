@@ -463,8 +463,9 @@ actual fun PlayerScreen(
         val showUpNext = next != null && onPlayNext != null && !upNextHidden && !sleepAtEnd && upNextAt != null && progress.positionMs >= upNextAt && scrub == null
         if (!inPip) SecondSubtitleLine(session, playbackSettings.subtitleStyle.scale, Modifier.align(Alignment.TopCenter).padding(top = if (controlsVisible) 76.dp else 20.dp, start = 24.dp, end = 24.dp))
         val lowerOffer by session.lowerQualityOffer.collectAsState()
+        val lowerWhy by session.lowerQualityWhy.collectAsState()
         val skipNow = PlaybackMoments.skippable(segments, progress.positionMs).takeIf { !showUpNext && scrub == null }
-        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality)
+        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short ?: "It keeps buffering")
         val skipOffer by session.skipOffer.collectAsState()
         if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         SkipButton(skipNow) {

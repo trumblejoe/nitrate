@@ -1,0 +1,50 @@
+package dev.nitrate.core.playback
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class ConversionSizeTest {
+    private val url = "http://s/videos/1/master.m3u8?VideoCodec=hevc,h264&MaxWidth=3840&MaxHeight=2160&VideoBitrate=60000000&TranscodeReasons=VideoRangeTypeNotSupported"
+    private fun param(u: String, name: String) = Regex("[?&]$name=([^&]*)").find(u)?.groupValues?.get(1)
+
+    @Test fun a4kConversionForA1080pScreenIsMade1080p() {
+        val out = ConversionSize.fit(url, 3840, 2160, 70_000_000, ConversionSize.box(1920, 1080, ConvertSize.SCREEN), reencoded = true)
+        assertEquals("1920", param(out, "MaxWidth"))
+        assertEquals("1080", param(out, "MaxHeight"))
+        // A quarter of the pixels, with room for quick encoders: 60 × 0.25 × 1.5.
+        assertEquals("22500000", param(out, "VideoBitrate"))
+    }
+
+    @Test fun onA4kScreenItStaysUnlessASmallerSizeIsChosen() {
+        assertEquals(url, ConversionSize.fit(url, 3840, 2160, null, ConversionSize.box(3840, 2160, ConvertSize.SCREEN), reencoded = true))
+        val out = ConversionSize.fit(url, 3840, 2160, null, ConversionSize.box(3840, 2160, ConvertSize.HD), reencoded = true)
+        assertEquals("1280", param(out, "MaxWidth"))
+        assertEquals("720", param(out, "MaxHeight"))
+    }
+
+    @Test fun aPicturePlayedAsItIsOrOnlyRepackagedIsNeverSized() {
+        // A size limit on a copied picture would make the server re-encode it.
+        assertEquals(url, ConversionSize.fit(url, 3840, 2160, null, 1920 to 1080, reencoded = false))
+        assertTrue(!ConversionSize.reencoded(listOf("AudioCodecNotSupported", "ContainerNotSupported"), forced = false, subtitlesBurnedIn = false))
+        assertTrue(ConversionSize.reencoded(listOf("AudioCodecNotSupported"), forced = false, subtitlesBurnedIn = true))
+        assertTrue(ConversionSize.reencoded(listOf("VideoRangeTypeNotSupported"), forced = false, subtitlesBurnedIn = false))
+    }
+
+    @Test fun phonesAreHeldLandscapeAndMissingParamsAreAdded() {
+        assertEquals(2400 to 1080, ConversionSize.box(1080, 2400, ConvertSize.SCREEN))
+        val bare = "http://s/videos/1/master.m3u8?VideoCodec=h264"
+        val out = ConversionSize.fit(bare, 3840, 1600, 40_000_000, 2400 to 1080, reencoded = true)
+        assertEquals("2400", param(out, "MaxWidth"))
+        assertEquals("1080", param(out, "MaxHeight"))
+        // A small picture's rate never drops below the floor.
+        val small = ConversionSize.fit(bare, 1920, 1080, 5_000_000, 1280 to 720, reencoded = true)
+        assertEquals("4000000", param(small, "VideoBitrate"))
+        assertEquals(null, param(ConversionSize.fit(bare, 1920, 1080, 3_000_000, 1280 to 720, reencoded = true), "VideoBitrate"))
+    }
+
+    @Test fun theServersOwnSmallerLimitIsKept() {
+        val capped = "http://s/v?VideoCodec=h264&MaxWidth=1280&MaxHeight=720"
+        assertEquals(capped, ConversionSize.fit(capped, 1280, 720, null, 1920 to 1080, reencoded = true))
+    }
+}

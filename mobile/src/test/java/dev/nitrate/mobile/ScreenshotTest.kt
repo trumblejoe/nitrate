@@ -907,6 +907,15 @@ class ScreenshotTest {
         }
     }
 
+    /** Before any stall: the file's peaks outrun this phone's network. */
+    @Test
+    fun playerLowerQualityNetwork() = shoot("phone-player-lower-quality-network") { actions ->
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AsyncImage(actions.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            LowerQualityPrompt(54_000_000, onLower = {}, onDismiss = {}, headline = dev.nitrate.core.playback.NetworkShortfall(130_000_000, 10, 94_000_000).short)
+        }
+    }
+
     /** A file players can't skip through: "Repackage on the server" in the corner, with ✕ to put it aside. */
     @Test
     fun playerRepackage() = shoot("phone-player-repackage") { actions ->

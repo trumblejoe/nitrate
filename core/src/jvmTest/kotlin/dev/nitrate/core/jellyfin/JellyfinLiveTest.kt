@@ -717,6 +717,33 @@ class JellyfinLiveTest {
     }
 
     @Test
+    fun `a re-encoded picture is made no bigger than the screen`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-size", "Size"), MemorySessionStorage(), { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val film = client.views().first { it.collection == dev.nitrate.core.model.CollectionKind.MOVIES }
+            .let { client.queryPage(dev.nitrate.core.pages.BrowseOptions().query(it.id, it.collection), 0, 10).first.first() }
+        // The fixture's films are 640x360: on a 320x180 "screen", a forced conversion is asked for that size.
+        val small = caps().copy(displayWidth = 320, displayHeight = 180)
+        val plan = client.resolvePlayback(film.id, false, 0, forceTranscode = true, deviceCaps = small)
+        println("Sized conversion: ${plan.method} url=${plan.url.substringAfter("?").take(400)}")
+        assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
+        assertTrue(plan.url, Regex("[?&]MaxWidth=320(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(plan.url))
+        assertTrue(plan.url, Regex("[?&]MaxHeight=180(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(plan.url))
+        // The server's own playlist says the size it makes.
+        val playlist = java.net.URL(plan.url).openConnection().run {
+            setRequestProperty("Authorization", client.authorizationHeader())
+            getInputStream().use { it.readBytes().decodeToString() }
+        }
+        println("Master playlist: ${playlist.lines().filter { "RESOLUTION" in it }}")
+        val resolution = Regex("RESOLUTION=(\\d+)x(\\d+)").find(playlist)
+        if (resolution != null) assertTrue(playlist, resolution.groupValues[1].toInt() <= 320 && resolution.groupValues[2].toInt() <= 180)
+        // A film that already fits the screen is left as the server sizes it.
+        val same = client.resolvePlayback(film.id, false, 0, forceTranscode = true, deviceCaps = caps().copy(displayWidth = 1920, displayHeight = 1080))
+        assertTrue(same.url, !Regex("[?&]MaxWidth=320(&|$)", RegexOption.IGNORE_CASE).containsMatchIn(same.url))
+    }
+
+    @Test
     fun `browses a library with filters and A to Z`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-browse", "Browse"), MemorySessionStorage(), { caps() }, settings)
@@ -1203,6 +1230,29 @@ class JellyfinLiveTest {
      * each show's seasons episode by episode with a state for its intro and credits, why a season
      * has none, and Check now answering (the reads themselves are the nightly tasks').
      */
+    @Test
+    fun `peak bitrate measured by the Companion's timing check`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        assumeTrue("Needs the Companion plugin with peaks", client.companion()?.features?.contains("peaks") == true)
+        // Runs the nightly "Check files' timing" now and waits for it.
+        val task = client.tasks().firstOrNull { it.name == "Check files' timing" }
+        assertNotNull("The Companion's timing task is listed", task)
+        client.startTask(task!!.id)
+        val deadline = System.currentTimeMillis() + 120_000
+        kotlinx.coroutines.delay(1_000)
+        while (System.currentTimeMillis() < deadline && client.tasks().first { it.id == task.id }.state != dev.nitrate.core.admin.TaskState.IDLE) kotlinx.coroutines.delay(1_000)
+        // The fixture's films are 30-second Matroska files: measured from their clusters.
+        val film = client.search("Third Film").movies.first()
+        val peaks = client.bitratePeaks(film.id)
+        println("Peaks of ${film.name}: $peaks")
+        assertNotNull("Measured", peaks)
+        assertTrue(peaks!!.averageBps > 0)
+        val ten = peaks.peaks.first { it.seconds == 10 }
+        assertTrue("A 10 s peak at or above the average: $peaks", ten.bps >= peaks.averageBps * 9 / 10)
+    }
+
     @Test
     fun `skip marks overview from the Companion plugin`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)

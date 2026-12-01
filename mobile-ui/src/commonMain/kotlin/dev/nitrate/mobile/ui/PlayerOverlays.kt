@@ -145,7 +145,7 @@ fun BoxScope.SkipButton(segment: MediaSegment?, onSkip: (MediaSegment) -> Unit) 
  * from here at that quality for this title; ✕ puts it aside (it comes back if the buffering does).
  */
 @Composable
-fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: () -> Unit) {
+fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: () -> Unit, headline: String = "It keeps buffering") {
     AnimatedVisibility(
         toBps != null,
         enter = slideInHorizontally { it / 2 } + fadeIn(),
@@ -157,7 +157,7 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
             Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("It keeps buffering", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(headline, color = Color.White, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(12.dp))
             Text(
                 "Lower to ${dev.nitrate.core.playback.formatBitrate(to)}",

@@ -1,0 +1,76 @@
+package dev.nitrate.core.playback
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+/**
+ * The size the server re-encodes a picture at. Jellyfin sizes a conversion by the decoder's limit
+ * the device profile states (up to 4K on most TV boxes), not by the screen: a 4K film for a 1080p TV
+ * was encoded at 4K, four times the server's work and network for nothing the TV can show. When the
+ * server re-encodes the picture anyway, its stream address is asked for the screen's size (or the
+ * smaller [ConvertSize] chosen) and a rate to match; a picture played as it is, or only repackaged,
+ * is never touched (a size limit there would make the server re-encode it).
+ */
+object ConversionSize {
+    /** Jellyfin's reasons that mean the picture itself is re-encoded (its `TranscodeReasons`). */
+    val PICTURE_REASONS = setOf(
+        "VideoCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported", "VideoCodecTagNotSupported",
+        "VideoResolutionNotSupported", "VideoBitDepthNotSupported", "VideoRangeTypeNotSupported", "VideoFramerateNotSupported",
+        "RefFramesNotSupported", "AnamorphicVideoNotSupported", "InterlacedVideoNotSupported", "VideoRotationNotSupported",
+        "VideoBitrateNotSupported", "ContainerBitrateExceedsLimit", "UnknownVideoStreamInfo", "DirectPlayError",
+    )
+
+    /** Below this the rate isn't lowered further (a 720p picture still needs room). */
+    const val MIN_BPS = 4_000_000L
+
+    /** A smaller picture's rate: its share of the pixels, with room for the server's quicker encoders. */
+    private const val HEADROOM = 1.5
+
+    /**
+     * The box (width, height) a conversion should fit on a [screenWidth]×[screenHeight] screen with
+     * [choice]: the screen's own size held landscape, or the chosen height at 16:9 when smaller.
+     */
+    fun box(screenWidth: Int, screenHeight: Int, choice: ConvertSize): Pair<Int, Int> {
+        val w = max(screenWidth, screenHeight).takeIf { it > 0 } ?: 1920
+        val h = min(screenWidth, screenHeight).takeIf { it > 0 } ?: 1080
+        val capH = choice.height ?: return w to h
+        return min(w, capH * 16 / 9) to min(h, capH)
+    }
+
+    /**
+     * The conversion's stream address [url] for a [sourceWidth]×[sourceHeight] picture of
+     * [sourceBps], fitted into [box]: MaxWidth/MaxHeight no larger than the box (or than the
+     * server's own, when smaller) and VideoBitrate scaled to the smaller picture. Unchanged when the
+     * picture already fits, its size isn't known, or [reencoded] is false.
+     */
+    fun fit(url: String, sourceWidth: Int?, sourceHeight: Int?, sourceBps: Long?, box: Pair<Int, Int>, reencoded: Boolean): String {
+        if (!reencoded || url.contains("static=true", ignoreCase = true)) return url
+        val w = sourceWidth?.takeIf { it > 0 } ?: return url
+        val h = sourceHeight?.takeIf { it > 0 } ?: return url
+        val boxW = min(box.first, param(url, "MaxWidth")?.toIntOrNull() ?: Int.MAX_VALUE)
+        val boxH = min(box.second, param(url, "MaxHeight")?.toIntOrNull() ?: Int.MAX_VALUE)
+        if (w <= boxW && h <= boxH) return url
+        val scale = min(boxW.toDouble() / w, boxH.toDouble() / h)
+        var out = withParam(withParam(url, "MaxWidth", boxW.toString()), "MaxHeight", boxH.toString())
+        val rate = param(url, "VideoBitrate")?.toLongOrNull() ?: sourceBps
+        if (rate != null && rate > 0) {
+            val scaled = max((rate * scale * scale * HEADROOM).roundToLong(), MIN_BPS)
+            if (scaled < rate) out = withParam(out, "VideoBitrate", scaled.toString())
+        }
+        return out
+    }
+
+    /** Whether the server re-encodes the picture: told to, a picture reason, or subtitles drawn into it. */
+    fun reencoded(transcodeReasons: List<String>, forced: Boolean, subtitlesBurnedIn: Boolean): Boolean =
+        forced || subtitlesBurnedIn || transcodeReasons.any { it in PICTURE_REASONS }
+
+    private fun param(url: String, name: String): String? =
+        Regex("[?&]$name=([^&]*)", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)
+
+    private fun withParam(url: String, name: String, value: String): String {
+        val re = Regex("([?&])$name=[^&]*", RegexOption.IGNORE_CASE)
+        return if (re.containsMatchIn(url)) re.replace(url) { "${it.groupValues[1]}$name=$value" }
+        else url + (if ('?' in url) "&" else "?") + "$name=$value"
+    }
+}

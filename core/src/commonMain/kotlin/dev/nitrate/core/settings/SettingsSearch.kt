@@ -101,6 +101,7 @@ object SettingsSearch {
         SettingEntry("Formats (Automatic / This device / Server converts)", SettingsPlace.SOUND_ADVANCED, "codecs hevc av1 h264 vc-1 vc1 mpeg-2 hdr hdr10 dolby vision override capabilities always convert software decoding tone mapping tonemap hdr to sdr"),
         SettingEntry("Tunneled playback", SettingsPlace.SOUND_ADVANCED, "tunneling tunnel", T),
         SettingEntry("Server deinterlaces", SettingsPlace.SOUND_ADVANCED, "interlaced deinterlace 1080i combing comb"),
+        SettingEntry("Server converts at", SettingsPlace.SOUND_ADVANCED, "conversion size transcode resolution 4k 1080p 720p downscale server load"),
         SettingEntry("Dolby Vision profile 7 as 8.1", SettingsPlace.SOUND_ADVANCED, "dv uhd blu-ray fel mel convert"),
         SettingEntry("3D films", SettingsPlace.SOUND_ADVANCED, "side by side top and bottom mvc"),
         SettingEntry("Maximum resolution", SettingsPlace.SOUND_ADVANCED, "4k 1080p limit height"),

@@ -365,12 +365,7 @@ object PlaybackDoctor {
         return PlaybackDiagnosis(quality, summary, findings.filter { plan.method != PlayMethod.DIRECT_PLAY || it.fixes.isNotEmpty() })
     }
 
-    private val VIDEO_REASONS = setOf(
-        "VideoCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported", "VideoCodecTagNotSupported",
-        "VideoResolutionNotSupported", "VideoBitDepthNotSupported", "VideoRangeTypeNotSupported", "VideoFramerateNotSupported",
-        "RefFramesNotSupported", "AnamorphicVideoNotSupported", "InterlacedVideoNotSupported", "VideoRotationNotSupported",
-        "VideoBitrateNotSupported", "ContainerBitrateExceedsLimit", "UnknownVideoStreamInfo", "DirectPlayError",
-    )
+    private val VIDEO_REASONS = ConversionSize.PICTURE_REASONS
 
     private fun videoTouched(reasons: Set<String>, burnIn: Boolean, forced: Boolean) = burnIn || forced || reasons.any { it in VIDEO_REASONS }
 

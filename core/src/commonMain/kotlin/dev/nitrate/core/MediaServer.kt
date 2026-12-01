@@ -435,6 +435,9 @@ interface MediaServer {
     /** Whether the server sees this device on its own network (Jellyfin's System/Endpoint); null when it can't say. */
     suspend fun inServerNetwork(): Boolean? = null
 
+    /** How fast [itemId]'s file sends its data, as the Companion measured it overnight; null when unknown or without the Companion. */
+    suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? = null
+
     /** The download speed from the server now (bps), timed over a short test download; null when it failed. */
     suspend fun measureBitrate(): Long? = null
     suspend fun reportStart(plan: PlaybackPlan, positionMs: Long)

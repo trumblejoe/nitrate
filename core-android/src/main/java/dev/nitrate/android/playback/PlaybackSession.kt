@@ -89,6 +89,12 @@ class PlaybackSession(
     private val qualityFor: suspend () -> dev.nitrate.core.playback.QualityDecision? = { null },
 ) : dev.nitrate.android.remote.RemotePlayer {
     private val appContext = context.applicationContext
+
+    /** What the player holds ahead (set as it's built, [dev.nitrate.core.playback.ReadAhead]), for the network check. */
+    @Volatile private var readAheadBytes: Long = dev.nitrate.core.playback.ReadAhead.FLOOR.toLong()
+
+    /** The title whose network check ran ([checkNetwork]): once per title. */
+    private var networkChecked: String? = null
     private val nightMode = NightModeAudioProcessor()
 
     // Upmixing stereo to the speakers of the output in use (films and episodes only).
@@ -168,6 +174,10 @@ class PlaybackSession(
      * limit (bps) one press on "Lower the quality" would play at ([lowerQuality]); null otherwise.
      */
     val lowerQualityOffer: StateFlow<Int?> = _lowerQualityOffer
+    private val _lowerQualityWhy = MutableStateFlow<dev.nitrate.core.playback.NetworkShortfall?>(null)
+
+    /** Why "Lower the quality" is offered before any stall: the file outruns this device's network ([checkNetwork]); null: it kept buffering. */
+    val lowerQualityWhy: StateFlow<dev.nitrate.core.playback.NetworkShortfall?> = _lowerQualityWhy
 
     private val _skipOffer = MutableStateFlow(false)
 
@@ -661,6 +671,7 @@ class PlaybackSession(
         val lowRam = runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice }.getOrDefault(false)
         val readAhead = dev.nitrate.core.playback.ReadAhead.targetBytes(heap, lowRam)
         log(dev.nitrate.core.playback.ReadAhead.describe(readAhead, heap))
+        readAheadBytes = readAhead.toLong()
         ExoPlayer.Builder(context)
             .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
@@ -1620,11 +1631,51 @@ class PlaybackSession(
                 showNotice("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(next)} — it kept buffering")
             } else {
                 log("Kept buffering: offering to lower the quality to ${dev.nitrate.core.playback.formatBitrate(next)}")
+                _lowerQualityWhy.value = null
                 _lowerQualityOffer.value = next
                 // Not answered in a while: put aside (it comes back if the buffering does).
                 delay(OFFER_SHOWN_MS)
                 if (_lowerQualityOffer.value == next) _lowerQualityOffer.value = null
             }
+        }
+    }
+
+    /**
+     * Before any stall: whether this device's network keeps up with the file played as it is (its
+     * peaks as the Companion measured them, else its average, against the link's speed and what the
+     * player holds ahead; `NetworkFit`). When it won't, "Lower the quality" is offered at once with
+     * why; never lowered by itself. Once per title; not for conversions or files on the device.
+     */
+    private suspend fun checkNetwork(p: PlaybackPlan) {
+        if (p.method == PlayMethod.TRANSCODE || localProgress != null || p.url.startsWith("/") || p.url.startsWith("file:")) return
+        val average = p.source.bitrate?.toLong()
+        val peaks = runCatching { server.bitratePeaks(p.mediaSourceId?.takeIf { it.isNotBlank() } ?: p.itemId) }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+        val top = dev.nitrate.core.playback.NetworkFit.top(peaks, average) ?: return
+        val link = NetworkLink.current(appContext)
+        var usable = link?.usableBps
+        _quality.value?.measuredBps?.let { m -> usable = minOf(usable ?: m, m) }
+        // A wired port whose speed can't be read: a short speed test to the server, for files fast enough to matter (kept per network).
+        if (usable == null && top >= MEASURE_FROM_BPS && _quality.value?.place != dev.nitrate.core.playback.NetworkPlace.MOBILE_DATA) {
+            val key = NetworkLink.key(appContext)
+            usable = key?.let { NetworkLink.measured[it] } ?: runCatching { server.measureBitrate() }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+                ?.also { bps -> key?.let { NetworkLink.measured[it] = bps } }
+        }
+        val fileWords = peaks?.let { pk -> "peaks " + pk.peaks.joinToString(", ") { "${it.seconds} s ${it.bps / 1_000_000} Mbps" } + ", average ${pk.averageBps / 1_000_000} Mbps" }
+            ?: average?.let { "average ${it / 1_000_000} Mbps (no peaks measured)" }
+        log("Network: ${link?.describe() ?: usable?.let { "measured ${it / 1_000_000} Mbps" } ?: "speed unknown"}; file $fileWords; read-ahead ${readAheadBytes / dev.nitrate.core.playback.ReadAhead.MB} MB")
+        val short = dev.nitrate.core.playback.NetworkFit.shortfall(peaks, average, usable, readAheadBytes) ?: return
+        log(short.describe())
+        if (_plan.value?.playSessionId != p.playSessionId || _lowerQualityOffer.value != null) return
+        val to = dev.nitrate.core.playback.NetworkFit.lowerTo(short.usableBps, peaks?.averageBps ?: average)
+        _lowerQualityWhy.value = short
+        _lowerQualityOffer.value = to
+        // Not answered in a while: put aside (stalls bring the usual offer).
+        delay(OFFER_SHOWN_MS)
+        if (_lowerQualityOffer.value == to) {
+            _lowerQualityOffer.value = null
+            _lowerQualityWhy.value = null
         }
     }
 
@@ -1646,13 +1697,15 @@ class PlaybackSession(
         stallCounter.reset()
         val before = _quality.value ?: dev.nitrate.core.playback.QualityDecision(dev.nitrate.core.playback.NetworkPlace.HOME, dev.nitrate.core.playback.PlaybackSettings.NO_LIMIT)
         _quality.value = before.copy(limitBps = to, lowered = true)
-        log("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(to)}: it kept buffering")
+        log("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(to)}: " + (_lowerQualityWhy.value?.headline ?: "it kept buffering"))
+        _lowerQualityWhy.value = null
         restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
     }
 
     /** "Lower the quality" put aside: offered again if it keeps buffering. */
     fun dismissLowerQuality() {
         _lowerQualityOffer.value = null
+        _lowerQualityWhy.value = null
     }
 
     /** A new item: subtitle timing and its cached files belong to the old one. */
@@ -1762,6 +1815,10 @@ class PlaybackSession(
             beforePlay?.let { gate -> runCatching { gate(p) }.onFailure { e -> if (e is kotlinx.coroutines.CancellationException) throw e; log("Before play: ${e.message}") } }
             play(p, startMs, current.name)
             followServerReport(p)
+            if (networkChecked != p.itemId) {
+                networkChecked = p.itemId
+                scope.launch { checkNetwork(p) }
+            }
             if (!quiet) {
                 server.reportStart(p, startMs)
                 startProgressReports(p)
@@ -2233,6 +2290,9 @@ class PlaybackSession(
 
         /** How long "Lower the quality" stays offered without an answer. */
         const val OFFER_SHOWN_MS = 30_000L
+
+        /** A file whose peaks reach this is worth a speed test when the link's own speed can't be read. */
+        const val MEASURE_FROM_BPS = 60_000_000L
         const val NOTICE_MS = 8_000L
 
         /** Events kept for a playback report. */

@@ -15,6 +15,14 @@ namespace Nitrate.Companion.Api;
 /// <param name="Checked">When it was checked.</param>
 public record TimingOut(Guid ItemId, IReadOnlyList<TimingIssue> Issues, DateTimeOffset Checked);
 
+/// <summary>How fast one file's data comes, for the apps' network check.</summary>
+/// <param name="AverageBps">The whole file's average (bits per second).</param>
+/// <param name="Peaks">The highest rate over each window.</param>
+public record PeaksOut(long AverageBps, IReadOnlyList<PeakOut> Peaks);
+
+/// <summary>The highest rate over any stretch of [Seconds].</summary>
+public record PeakOut(int Seconds, long Bps);
+
 /// <summary>Files whose timing can put sound and picture out of step ("Check files' timing"), for Library health (admins).</summary>
 [ApiController]
 [Authorize]
@@ -25,12 +33,46 @@ public class TimingController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly TimingStore _store;
     private readonly IUserManager _users;
+    private readonly ILibraryManager _library;
 
     /// <summary>Initializes a new instance of the <see cref="TimingController"/> class.</summary>
-    public TimingController(TimingStore store, IUserManager users)
+    public TimingController(TimingStore store, IUserManager users, ILibraryManager library)
     {
         _store = store;
         _users = users;
+        _library = library;
+    }
+
+    /// <summary>
+    /// How fast [itemId]'s file sends its data (its average and its peaks over 10 s to 2 minutes),
+    /// measured by the nightly "Check files' timing"; 204 when it hasn't been measured, 404 for a
+    /// title the caller can't see.
+    /// </summary>
+    [HttpGet("{itemId}/Peaks")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<PeaksOut> Peaks([FromRoute] Guid itemId)
+    {
+        var id = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        var user = Guid.TryParse(id, out var g) ? _users.GetUserById(g) : null;
+        if (user == null)
+        {
+            return Unauthorized();
+        }
+
+        var item = _library.GetItemById(itemId);
+        if (item == null || !item.IsVisibleStandalone(user))
+        {
+            return NotFound();
+        }
+
+        if (_store.Get(itemId)?.Peaks is not { } peaks)
+        {
+            return NoContent();
+        }
+
+        return Ok(new PeaksOut(peaks.AverageBps, peaks.PeakBps.OrderBy(kv => kv.Key).Select(kv => new PeakOut(kv.Key, kv.Value)).ToList()));
     }
 
     /// <summary>Every checked title with something wrong (admins only).</summary>

@@ -256,6 +256,7 @@ fun PlayerScreen(
     val error by session.error.collectAsState()
     val notice by session.notice.collectAsState()
     val lowerOffer by session.lowerQualityOffer.collectAsState()
+    val lowerWhy by session.lowerQualityWhy.collectAsState()
     val skipOffer by session.skipOffer.collectAsState()
     // The result of "Send log", shown like a notice for a while.
     var logMessage by remember { mutableStateOf<String?>(null) }
@@ -959,7 +960,7 @@ fun PlayerScreen(
 
         if (showLower) lowerOffer?.let { to ->
             ActionCorner(actionBottom, onSize = { actionSize = it }) {
-                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() })
+                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: "It keeps buffering")
             }
         }
 

@@ -23,17 +23,18 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 
 /**
- * It kept buffering: "Lower the quality" in the action corner, taking focus ([takeFocus]) so one OK
+ * It kept buffering, or the file outruns this device's network ([headline], e.g. "Peaks at 130 Mbps ·
+ * network about 94"): "Lower the quality" in the action corner, taking focus ([takeFocus]) so one OK
  * plays on from here at [toBps] (this title only); Back puts it aside.
  */
 @Composable
-fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier) {
+fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = "It keeps buffering") {
     val focus = rememberPromptFocus(toBps, takeFocus)
     Row(
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("It keeps buffering", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(headline, style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
         Button(onClick = onLower, modifier = focus.modifier) {
             Text("Lower the quality (${dev.nitrate.core.playback.formatBitrate(toBps)})")

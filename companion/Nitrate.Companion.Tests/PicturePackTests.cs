@@ -72,6 +72,6 @@ public class PicturePackTests
         Assert.Equal(2, BinaryPrimitives.ReadInt32BigEndian(s.Slice(18, 4)));
         Assert.Equal(1_500, BinaryPrimitives.ReadInt64BigEndian(s.Slice(22, 8)));
         Assert.Equal(-1, BinaryPrimitives.ReadInt64BigEndian(s.Slice(30, 8)));
-        Assert.Equal(bytes.Length, 22 + (8 + 8 + 4 + 1) + (8 + 8 + 4 + 2));
+        Assert.Equal(22 + (8 + 8 + 4 + 1) + (8 + 8 + 4 + 2), bytes.Length);
     }
 }

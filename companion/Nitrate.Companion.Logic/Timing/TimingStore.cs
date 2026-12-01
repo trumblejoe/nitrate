@@ -6,8 +6,9 @@ namespace Nitrate.Companion.Timing;
 /// <param name="Version">The file and its change date when checked (a new file is checked again).</param>
 /// <param name="Issues">What's wrong (empty: checked, fine).</param>
 /// <param name="Checked">When.</param>
-/// <param name="Format">How it was checked: 2 adds the frame rates measured from the frames and the seeking index (every file is checked again once).</param>
-public record TimingResult(string Version, IReadOnlyList<TimingIssue> Issues, DateTimeOffset Checked, int Format = 0)
+/// <param name="Format">How it was checked: 2 adds the frame rates measured from the frames, the seeking index and the peak bitrate (every file is checked again once).</param>
+/// <param name="Peaks">How fast its data comes (Matroska files, and others of 20 Mbps or more); null when not measured.</param>
+public record TimingResult(string Version, IReadOnlyList<TimingIssue> Issues, DateTimeOffset Checked, int Format = 0, BitratePeaks? Peaks = null)
 {
     /// <summary>What results are checked as now.</summary>
     public const int CurrentFormat = 2;
