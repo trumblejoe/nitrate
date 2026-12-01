@@ -147,8 +147,6 @@ object ProfileCheck {
         return when (c.condition) {
             "LessThanEqual" -> (value.toDoubleOrNull() ?: return true) <= (c.value.toDoubleOrNull() ?: return true)
             "GreaterThanEqual" -> (value.toDoubleOrNull() ?: return true) >= (c.value.toDoubleOrNull() ?: return true)
-            "GreaterThan" -> (value.toDoubleOrNull() ?: return true) > (c.value.toDoubleOrNull() ?: return true)
-            "LessThan" -> (value.toDoubleOrNull() ?: return true) < (c.value.toDoubleOrNull() ?: return true)
             "Equals" -> value.equals(c.value, ignoreCase = true)
             "NotEquals" -> !value.equals(c.value, ignoreCase = true)
             "EqualsAny" -> c.value.split('|').any { it.equals(value, ignoreCase = true) }

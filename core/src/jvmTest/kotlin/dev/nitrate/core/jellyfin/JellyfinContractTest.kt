@@ -9,6 +9,7 @@ import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.PlaybackSettingsRepository
 import dev.nitrate.core.playback.caps
+import dev.nitrate.core.playback.video
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
@@ -117,7 +118,14 @@ class JellyfinContractTest {
         }
     }
 
-    private val client = JellyfinClient(engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test TV"), storage, { caps() }, settings)
+    // A box with levels, reference frames and frame rates, so every kind of condition the profile sends is checked against the spec.
+    private val client = JellyfinClient(engine, ClientIdentity("Nitrate", "1.0", "dev1", "Test TV"), storage, {
+        caps(video = listOf(
+            video("h264").copy(maxLevel = 41),
+            video("hevc").copy(maxLevel = 153, fps4k = 30f, fps1080 = 60f),
+            video("av1").copy(maxLevel = 13, softwareFallback = true),
+        ))
+    }, settings)
 
     @Test
     fun `a playlist shared with the user opens though its single lookup says 404`() = runBlocking {

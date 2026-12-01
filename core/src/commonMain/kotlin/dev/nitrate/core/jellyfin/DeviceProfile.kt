@@ -163,7 +163,7 @@ object JellyfinDeviceProfile {
                 CodecProfileDto(
                     type = "Video",
                     codec = limit.codec,
-                    applyConditions = listOfNotNull(ProfileConditionDto("GreaterThan", "Height", limit.limitsAbove.toString()).takeIf { limit.limitsAbove > 0 }),
+                    applyConditions = listOfNotNull(ProfileConditionDto("GreaterThanEqual", "Height", (limit.limitsAbove + 1).toString()).takeIf { limit.limitsAbove > 0 }),
                     conditions = listOfNotNull(limit.maxLevel?.let { ProfileConditionDto("LessThanEqual", "VideoLevel", it.toString()) }),
                 ).takeIf { it.conditions.isNotEmpty() },
                 // The user's own limits from the fixer (files above them stuttered here), at every size.
@@ -179,7 +179,7 @@ object JellyfinDeviceProfile {
                 limit.refs1080?.takeIf { limit.limitsAbove == 0 }?.let { refs ->
                     CodecProfileDto(
                         type = "Video", codec = limit.codec,
-                        applyConditions = listOf(ProfileConditionDto("GreaterThan", "Height", "720")),
+                        applyConditions = listOf(ProfileConditionDto("GreaterThanEqual", "Height", "721")),
                         conditions = listOf(ProfileConditionDto("LessThanEqual", "RefFrames", refs.toString())),
                     )
                 },
@@ -195,7 +195,7 @@ object JellyfinDeviceProfile {
                 limit.fps4k?.let { fps ->
                     CodecProfileDto(
                         type = "Video", codec = limit.codec,
-                        applyConditions = listOf(ProfileConditionDto("GreaterThan", "Height", "1080")),
+                        applyConditions = listOf(ProfileConditionDto("GreaterThanEqual", "Height", "1081")),
                         conditions = listOf(ProfileConditionDto("LessThanEqual", "VideoFramerate", rate(fps))),
                     )
                 },

@@ -45,18 +45,38 @@ class CodecLevelsTest {
     @Test fun theServerIsToldLevelsReferenceFramesAndRates() {
         val h264 = conditions(box(), "h264")
         assertTrue(" => VideoLevel LessThanEqual 41" in h264, h264.toString())
-        assertTrue("Height GreaterThan 720 => RefFrames LessThanEqual 4" in h264, h264.toString())
+        assertTrue("Height GreaterThanEqual 721 => RefFrames LessThanEqual 4" in h264, h264.toString())
         assertTrue("Height LessThanEqual 720 => RefFrames LessThanEqual 9" in h264, h264.toString())
         val hevc = conditions(box(), "hevc")
         assertTrue(" => VideoLevel LessThanEqual 153" in hevc, hevc.toString())
-        assertTrue("Height GreaterThan 1080 => VideoFramerate LessThanEqual 30" in hevc, hevc.toString())
+        assertTrue("Height GreaterThanEqual 1081 => VideoFramerate LessThanEqual 30" in hevc, hevc.toString())
         // 120 fps at 1080p: nothing films use is beyond it.
         assertTrue(hevc.none { "Height LessThanEqual 1080 => VideoFramerate" in it }, hevc.toString())
     }
 
+    /** Jellyfin refuses the whole request over one comparison it doesn't have (it has no GreaterThan or LessThan). */
+    @Test fun everyComparisonIsOneJellyfinHas() {
+        val spec = kotlinx.serialization.json.Json.parseToJsonElement(javaClass.getResource("/jellyfin-openapi.json")!!.readText())
+        val known = spec.jsonObjectAt("components", "schemas", "ProfileConditionType")["enum"]!!.let { e ->
+            (e as kotlinx.serialization.json.JsonArray).map { (it as kotlinx.serialization.json.JsonPrimitive).content }.toSet()
+        }
+        val boxes = listOf(box(), box(level41 = false), box(fallback = true), caps(), caps(video = listOf(
+            video("h264").copy(maxLevel = 41, fps4k = 30f, fps1080 = 60f),
+            video("av1").copy(maxLevel = 13, softwareFallback = true, fps4k = 30f, fps1080 = 60f),
+        )))
+        for (b in boxes) {
+            val p = JellyfinDeviceProfile.create(b, PlaybackSettings())
+            val used = p.codecProfiles.flatMap { it.applyConditions + it.conditions }.map { it.condition }.toSet()
+            assertTrue(used.isNotEmpty() && (used - known).isEmpty(), "not Jellyfin's: ${used - known}")
+        }
+    }
+
+    private fun kotlinx.serialization.json.JsonElement.jsonObjectAt(vararg path: String): kotlinx.serialization.json.JsonObject =
+        path.fold(this) { e, k -> (e as kotlinx.serialization.json.JsonObject)[k]!! } as kotlinx.serialization.json.JsonObject
+
     @Test fun nitratesSoftwareDecoderTakesTheRestBelow1080p() {
         val h264 = conditions(box(fallback = true), "h264")
-        assertTrue("Height GreaterThan 1080 => VideoLevel LessThanEqual 41" in h264, h264.toString())
+        assertTrue("Height GreaterThanEqual 1081 => VideoLevel LessThanEqual 41" in h264, h264.toString())
         assertTrue(h264.none { "RefFrames" in it }, h264.toString())
     }
 
