@@ -1211,7 +1211,8 @@ class AppContainer(
             noteHdmi(report)
             noteVersions()
             noteCheckupAsk()
-            if (tv) detectWiring(report)
+            // How it's wired, kept for next time: never waited for (a receiver that's off takes seconds to not answer).
+            if (tv) networkScope.launch { runCatching { detectWiring(report) } }
         }
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }

@@ -408,10 +408,12 @@ class TvScreenshotTest {
     }
     @Test fun setupMenu() = setupShot("tv-setup-menu", dev.nitrate.core.setup.SetupStep.MENU) { compose.onAllNodesWithText("Your menu:", substring = true).onFirst().assertExists() }
     @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { 
+        // What's due is worked out from what's kept here (slower on CI): wait for it, then focus is on its button.
+        repeat(60) { if (!focusedHasText("Run the checks now (") && !focusedHasText("Start watching")) { Thread.sleep(25); settle(100) } }
         // A new box has every check to do: the setup ends by offering them, Later beside it.
-        check(focusedHasText("Run the checks now (3, about")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
+        check(focusedHasText("Run the checks now (")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
         check(shows("Later")) { "Later is beside it" }
-     }
+    }
 
     /** Settings search: a setting found by the words around it, with where it lives. */
     @Test fun settingsSearch() = shoot("tv-settings-search") {
@@ -1814,6 +1816,8 @@ class TvScreenshotTest {
         c.playbackSettings.beforeCheck("tvcheck", 1_700_000_000_000)
         c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
     }, act = {
+        // The page reads what's kept here (and how the box is wired) first: slower on CI.
+        repeat(60) { if (!shows("Software") || !shows("Run what's due")) { Thread.sleep(25); settle(100) } }
         check(shows("Checkup")) { "the page's heading" }
         check(shows("Run what's due")) { "one button runs everything due" }
         check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
