@@ -42,10 +42,11 @@ object WiringGuide {
     private fun receiverHdr(r: ReceiverMaker?) = GuideStep(
         "The receiver passes 4K HDR",
         when (r) {
-            ReceiverMaker.DENON -> "Setup → Video → Output Settings → 4K Signal Format → Enhanced"
+            // Denon's AVR-X models have the setting; entry models (the AVR-S540BT's menus have no such item) pass HDR as it comes.
+            ReceiverMaker.DENON -> "Setup → Video → 4K Signal Format → Enhanced, where it's there · entry models (AVR-S540BT and similar) have none and pass 4K HDR as it comes"
             ReceiverMaker.YAMAHA -> "Setup → HDMI → 4K Mode → Mode 1"
             ReceiverMaker.SONY -> "Settings → HDMI Settings → HDMI Signal Format → Enhanced format"
-            else -> "Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced"
+            else -> "Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced, where it's there · some receivers have none and pass 4K HDR as it comes"
         } + " · on the input the box is in",
     )
 

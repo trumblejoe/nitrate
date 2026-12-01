@@ -20,7 +20,8 @@ class WiringGuideTest {
     @Test fun throughTheReceiverNamesTheReceiversSetting() {
         val steps = WiringGuide.steps(Wiring.RECEIVER_THEN_TV, WiringGuide.ReceiverMaker.DENON, null)
         assertEquals("The receiver passes 4K HDR", steps.first().title)
-        assertTrue("4K Signal Format → Enhanced" in steps.first().detail, steps.first().detail)
+        assertTrue("Setup → Video → 4K Signal Format → Enhanced" in steps.first().detail, steps.first().detail)
+        assertTrue("AVR-S540BT" in steps.first().detail, "entry models have no such setting")
         assertTrue(steps.any { it.title == "A cable for 4K HDR" })
         assertTrue(steps.last().detail.startsWith("Plug the box straight into the TV"))
     }

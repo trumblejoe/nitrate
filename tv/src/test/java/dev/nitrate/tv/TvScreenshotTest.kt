@@ -2850,7 +2850,7 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(focusedHasText("The receiver passes 4K HDR")) { "the first step takes focus; focused: ${focusedNodes()}" }
-        check(shows("Setup → Video → Output Settings → 4K Signal Format → Enhanced")) { "Denon's own setting named" }
+        check(shows("Setup → Video → 4K Signal Format → Enhanced")) { "Denon's own setting named" }
         press("down")
         check(focusedHasText("The TV's input takes 4K HDR")) { "Down reads on; focused: ${focusedNodes()}" }
     }) { c ->
