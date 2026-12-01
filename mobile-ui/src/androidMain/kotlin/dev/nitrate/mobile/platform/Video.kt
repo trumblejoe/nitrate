@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.media3.ui.AspectRatioFrameLayout
 import dev.nitrate.android.playback.applySubtitleStyle
 import dev.nitrate.android.playback.assSubtitles
+import dev.nitrate.android.playback.pictureSubtitles
 import dev.nitrate.android.playback.showCover
 import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.TimeBar
@@ -81,6 +82,8 @@ fun VideoSurface(
     styledSubtitle: Boolean = false,
     /** A styled subtitle libass draws in its own layer over the picture, and its timing. */
     assTrack: dev.nitrate.android.playback.AssTrack? = null,
+    /** PGS the server hands out as a file while it converts the video, drawn in its own layer. */
+    pictureTrack: dev.nitrate.android.playback.PictureTrack? = null,
     subtitleOffsetMs: Long = 0,
     /** Hide the player's own controls (e.g. in picture-in-picture). */
     hideControls: Boolean = false,
@@ -107,6 +110,11 @@ fun VideoSurface(
                 this.player = view.player
                 offsetMs = subtitleOffsetMs
                 setTrack(assTrack)
+            }
+            view.pictureSubtitles().apply {
+                this.player = view.player
+                offsetMs = subtitleOffsetMs
+                setTrack(pictureTrack)
             }
             view.showCover(coverUrl)
             view.useController = !hideControls

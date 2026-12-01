@@ -109,6 +109,8 @@ data class PlaybackPlan(
     val assScripts: Map<Int, String> = emptyMap(),
     /** A download's saved fonts (local paths), for those scripts. */
     val fontFiles: List<String> = emptyList(),
+    /** PGS subtitles the server hands out as .sup files (while it converts the video), drawn by the player's own layer. */
+    val pictureSubtitles: List<ExternalSubtitle> = emptyList(),
 ) {
     val mediaSourceId get() = source.id
 

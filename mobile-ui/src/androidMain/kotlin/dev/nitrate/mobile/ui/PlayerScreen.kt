@@ -420,6 +420,7 @@ actual fun PlayerScreen(
             subtitleStyle = playbackSettings.subtitleStyle,
             styledSubtitle = plan?.styledSubtitle == true,
             assTrack = session.assTrack.collectAsState().value,
+            pictureTrack = session.pictureTrack.collectAsState().value,
             subtitleOffsetMs = session.subtitleOffsetMs.collectAsState().value,
             hideControls = inPip,
             simple = easy,

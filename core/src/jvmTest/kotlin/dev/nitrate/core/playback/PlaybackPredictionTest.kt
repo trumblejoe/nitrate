@@ -46,17 +46,29 @@ class PlaybackPredictionTest {
         assertTrue(p.reasons.single().startsWith("Dolby TrueHD sound isn't something this device plays"), p.reasons.toString())
     }
 
-    @Test fun pgsSubtitlesPlayAsTheyAreButMakeASoundConversionConvertThePicture() {
+    @Test fun pictureSubtitlesWithASoundConversion() {
+        val truehd = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8)
         val pgs = MediaStream(2, StreamKind.SUBTITLE, codec = "PGSSUB", language = "eng")
         // Played as it is, this device draws them.
         assertEquals(PredictedDelivery.DIRECT, ProfileCheck.predict(tv, PlaybackSettings(), film(subtitles = listOf(pgs)), subtitleIndex = 2).delivery)
-        // With sound to convert, the converted stream can't carry them: the server draws them in, picture and all.
-        val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8), subtitles = listOf(pgs)), subtitleIndex = 2)
+        // PGS goes beside the converted stream as its own file, drawn here: the sound alone is converted.
+        assertEquals(PredictedDelivery.SOUND_CONVERTED, ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(pgs)), subtitleIndex = 2).delivery)
+        // DVD subtitles have no such file: the server draws them in, picture and all.
+        val dvd = MediaStream(3, StreamKind.SUBTITLE, codec = "dvdsub", language = "eng")
+        val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3)
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
-        assertTrue(p.reasons.any { it.startsWith("PGS subtitles can't travel in the converted stream") }, p.reasons.toString())
-        // Text subtitles, or none, keep it to the sound.
-        val srt = MediaStream(3, StreamKind.SUBTITLE, codec = "subrip", language = "eng")
-        assertEquals(PredictedDelivery.SOUND_CONVERTED, ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8), subtitles = listOf(pgs, srt)), subtitleIndex = 3).delivery)
+        assertTrue(p.reasons.any { it.startsWith("DVD subtitles can't travel in the converted stream") }, p.reasons.toString())
+        // Apple's player takes no picture subtitles at all: drawn in by the server.
+        val apple = caps().copy(engine = PlayerEngine.APPLE)
+        val small = MediaSource("s", "mp4", 20_000_000, listOf(MediaStream(0, StreamKind.VIDEO, codec = "hevc", width = 1920, height = 1080), MediaStream(1, StreamKind.AUDIO, codec = "aac", channels = 2), pgs))
+        assertEquals(PredictedDelivery.CONVERTED, ProfileCheck.verdict(apple, PlaybackSettings(), small, null, 2).delivery)
+    }
+
+    @Test fun pgsGoesBesideAConversionAsItsOwnFileOnAndroidOnly() {
+        val methods = { c: DeviceCapabilities -> dev.nitrate.core.jellyfin.JellyfinDeviceProfile.create(c, PlaybackSettings()).subtitleProfiles.filter { it.format == "pgssub" }.map { it.method } }
+        assertEquals(listOf("Embed", "External", "Encode"), methods(tv))
+        assertEquals(listOf("Embed", "Encode"), methods(tv.copy(engine = PlayerEngine.MPV)))
+        assertEquals(listOf("Embed", "Encode"), dev.nitrate.core.jellyfin.JellyfinDeviceProfile.create(tv, PlaybackSettings()).subtitleProfiles.filter { it.format == "dvdsub" }.map { it.method })
     }
 
     @Test fun hdrOnAnSdrDisplayIsToneMappedByTheServer() {
@@ -93,8 +105,14 @@ class PlaybackPredictionTest {
         assertEquals(PredictedDelivery.DIRECT, p.delivery)
     }
 
-    @Test fun pictureSubtitlesInTheirOwnFileAreDrawnInByTheServer() {
-        val sub = MediaStream(3, StreamKind.SUBTITLE, codec = "pgssub", isExternal = true)
+    @Test fun pictureSubtitlesInTheirOwnFile() {
+        // A .sup next to the film: handed over as a file and drawn here, the film playing as it is.
+        val sup = MediaStream(3, StreamKind.SUBTITLE, codec = "pgssub", isExternal = true)
+        val here = ProfileCheck.predict(tv, PlaybackSettings(), film(subtitles = listOf(sup)), subtitleIndex = 3)
+        assertEquals(PredictedDelivery.DIRECT, here.delivery)
+        assertEquals("Shown as they are (picture subtitles)", here.subtitles)
+        // DVD subtitles in their own file (.idx/.sub) have no way over: the server draws them in.
+        val sub = MediaStream(3, StreamKind.SUBTITLE, codec = "dvdsub", isExternal = true)
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(subtitles = listOf(sub)), subtitleIndex = 3)
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
         assertEquals("Drawn into the picture by the server", p.subtitles)

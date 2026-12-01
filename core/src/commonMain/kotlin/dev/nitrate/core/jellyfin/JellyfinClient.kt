@@ -1754,6 +1754,11 @@ class JellyfinClient(
                 ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), mime, s.language, s.title ?: s.language ?: "Subtitle ${s.index}")
             }
 
+        // PGS handed out as a .sup file (while the video is converted): not for Media3's side-loading, drawn by the player's layer.
+        val pictures = streams
+            .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null && it.codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup") }
+            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language ?: "Subtitle ${s.index}") }
+
         val transcodingUrl = dto.transcodingUrl
         val (url, method) = when {
             dto.supportsDirectPlay && directPlay -> streamUrl(itemId, isAudio, dto.id, info.playSessionId, dto.eTag) to PlayMethod.DIRECT_PLAY
@@ -1772,6 +1777,7 @@ class JellyfinClient(
             audioIndex = chosenAudio,
             subtitleIndex = chosenSubtitle,
             externalSubtitles = external,
+            pictureSubtitles = pictures,
             transcodeReasons = transcodingUrl?.let(::transcodeReasons).orEmpty(),
             versions = info.mediaSources.mapNotNull { m ->
                 VersionOption(m.id ?: return@mapNotNull null, m.name, m.supportsDirectPlay && directPlay, m.supportsDirectStream && directStream, m.bitrate)

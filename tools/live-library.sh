@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the small library JellyfinLiveTest's strict checks expect (JELLYFIN_FIXTURE): three films
-# (two in the collection "Test Saga", released 2020 and 2022; "Test Film" sorts first), a show with
+# (two in the collection "Test Saga", released 2020 and 2022; "Test Film" sorts first; the third
+# carries a PGS picture subtitle), a show with
 # two seasons, a special placed before season 2 (airs before S2:E1), an episode dated 2030 (still to
 # air), an episode with two sound tracks and two subtitle files, chapters, NFO credits, an English
 # subtitle file on the film, and a music album of two songs, one with timed lyrics (.lrc).
@@ -46,6 +47,26 @@ EOF
 film "Test Film (2020)" "Test Film" 2020 "<set><name>Test Saga</name></set>"
 film "Test Film II (2022)" "Test Film II" 2022 "<set><name>Test Saga</name></set>"
 film "Third Film (2021)" "Third Film" 2021 ""
+# A Blu-ray-style picture subtitle (PGS) inside the third film: written as a .sup (ffmpeg makes no
+# PGS of its own, but copies one), two pictures and a clear, then muxed in beside picture and sound.
+sup=$(mktemp --suffix=.sup)
+python3 -I - "$sup" <<'PY'
+import struct, sys
+def seg(ms, kind, data):
+    return b"PG" + struct.pack(">II", ms * 90, 0) + bytes([kind]) + struct.pack(">H", len(data)) + data
+def picture(ms, x, y):
+    pcs = bytes([0x07, 0x80, 0x04, 0x38, 0x10, 0, 1, 0x80, 0, 0, 1, 0, 0, 0, 0]) + struct.pack(">HH", x, y)
+    pds = bytes([0, 0, 1, 235, 128, 128, 255])
+    rle = (bytes([1] * 64) + b"\0\0") * 16
+    ods = bytes([0, 0, 0, 0xC0]) + (len(rle) + 4).to_bytes(3, "big") + struct.pack(">HH", 64, 16) + rle
+    return seg(ms, 0x16, pcs) + seg(ms, 0x14, pds) + seg(ms, 0x15, ods) + seg(ms, 0x80, b"")
+clear = lambda ms: seg(ms, 0x16, bytes([0x07, 0x80, 0x04, 0x38, 0x10, 0, 2, 0, 0, 0, 0])) + seg(ms, 0x80, b"")
+open(sys.argv[1], "wb").write(picture(1000, 928, 900) + clear(4000) + picture(10000, 928, 900) + clear(14000))
+PY
+third="$dir/movies/Third Film (2021)/Third Film (2021).mkv"
+ffmpeg -loglevel error -y -i "$third" -i "$sup" -map 0 -map 1 -c copy -metadata:s:s:0 language=eng "$third.pgs.mkv"
+mv "$third.pgs.mkv" "$third"
+rm -f "$sup"
 cat > "$dir/movies/Test Film (2020)/Test Film (2020).en.srt" <<'EOF'
 1
 00:00:01,000 --> 00:00:04,000

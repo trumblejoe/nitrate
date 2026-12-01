@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui.player
 import kotlinx.coroutines.flow.map
 import dev.nitrate.android.playback.applySubtitleStyle
 import dev.nitrate.android.playback.assSubtitles
+import dev.nitrate.android.playback.pictureSubtitles
 import dev.nitrate.android.playback.showCover
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -231,6 +232,7 @@ fun PlayerScreen(
     }
     val settingsNow by playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
     val assTrack by session.assTrack.collectAsState()
+    val pictureTrack by session.pictureTrack.collectAsState()
     val subtitleOffset by session.subtitleOffsetMs.collectAsState()
     // Sound and picture knocked out of step (SyncWatch): the fix panel offers what helps.
     val outOfStep by session.syncWarning.collectAsState()
@@ -711,6 +713,12 @@ fun PlayerScreen(
                     this.player = it.player
                     offsetMs = subtitleOffset
                     setTrack(assTrack)
+                }
+                // PGS from the server as a file (while it converts the video), drawn by Media3's PGS decoder.
+                it.pictureSubtitles().apply {
+                    this.player = it.player
+                    offsetMs = subtitleOffset
+                    setTrack(pictureTrack)
                 }
                 it.showCover(item?.takeIf { i -> i.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { i -> repository.imageUrl(i, dev.nitrate.core.model.ImageKind.PRIMARY, 720) })
             },

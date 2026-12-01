@@ -100,6 +100,8 @@ object ProfileCheck {
         if (subtitle.isExternal) return false
         val format = subtitle.codec?.lowercase()?.let { SUBTITLE_NAMES[it] ?: it } ?: return false
         if (format !in IMAGE_SUBTITLES) return false
+        // Handed out as its own file instead (PGS on Media3), it travels beside the converted stream.
+        if (profile.subtitleProfiles.any { it.format == format && it.method == "External" }) return false
         val container = profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.container?.lowercase() ?: return false
         return container in setOf("ts", "mpegts", "mp4")
     }

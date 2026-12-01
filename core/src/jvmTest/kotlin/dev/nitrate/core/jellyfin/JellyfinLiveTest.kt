@@ -686,6 +686,37 @@ class JellyfinLiveTest {
     }
 
     @Test
+    fun `picture subtitles travel beside a conversion as their own file`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-pgs", "PGS"), MemorySessionStorage(), { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        // The fixture's third film carries a PGS track (tools/live-library.sh).
+        val film = client.search("Third Film").movies.firstOrNull()
+        val pgs = film?.let { f -> client.mediaSource(f.id).streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.codec?.lowercase() in setOf("pgssub", "hdmv_pgs_subtitle") } }
+        if (System.getenv("JELLYFIN_FIXTURE") == null) assumeTrue("No film with a PGS subtitle on this server", pgs != null)
+        assertNotNull("The fixture's third film has a PGS subtitle", pgs)
+        // Played as it is, the subtitle stays inside the file (this device draws it).
+        val direct = client.resolvePlayback(film!!.id, false, 0, subtitleIndex = pgs!!.index)
+        assertEquals(dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, direct.method)
+        assertTrue(direct.pictureSubtitles.isEmpty())
+        // Its sound converted (as for a format this device can't play): the subtitle comes as a .sup file beside the stream, never burned in.
+        val sound = client.mediaSource(film.id).streams.first { it.kind == dev.nitrate.core.model.StreamKind.AUDIO }.codec!!.lowercase()
+        val plan = client.resolvePlayback(film.id, false, 0, subtitleIndex = pgs.index, convert = setOf(sound))
+        println("PGS while converting: ${plan.method} ${plan.transcodeReasons} url=${plan.url.substringAfter("?").take(300)} files=${plan.pictureSubtitles.map { it.url }}")
+        assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
+        assertTrue("Not burned in: ${plan.url}", !plan.url.contains("SubtitleMethod=Encode", ignoreCase = true))
+        val file = plan.pictureSubtitles.singleOrNull()
+        assertNotNull("The PGS track comes as its own file", file)
+        val bytes = java.net.URL(file!!.url).openConnection().run {
+            setRequestProperty("Authorization", client.authorizationHeader())
+            getInputStream().use { it.readBytes() }
+        }
+        val parsed = dev.nitrate.core.playback.SupFile.parse(bytes)
+        println("PGS file: ${bytes.size} bytes, display sets at ${parsed.sets.map { it.startMs }}")
+        assertEquals(4, parsed.sets.size)
+    }
+
+    @Test
     fun `browses a library with filters and A to Z`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-browse", "Browse"), MemorySessionStorage(), { caps() }, settings)

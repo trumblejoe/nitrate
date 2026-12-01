@@ -191,6 +191,10 @@ object JellyfinDeviceProfile {
             }
             for (format in listOf("pgssub", "dvdsub", "dvbsub")) {
                 add(SubtitleProfileDto(format, "Embed"))
+                // While converting (the MPEG-TS stream can't carry picture subtitles), PGS as its own
+                // .sup file, drawn by the player's picture-subtitle layer, rather than burned into the
+                // picture; DVD and DVB subtitles have no such file, so the server still draws them in.
+                if (format == "pgssub" && caps.engine == dev.nitrate.core.playback.PlayerEngine.MEDIA3) add(SubtitleProfileDto(format, "External"))
                 add(SubtitleProfileDto(format, "Encode"))
             }
         }

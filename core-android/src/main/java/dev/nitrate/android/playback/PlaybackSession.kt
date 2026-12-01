@@ -424,6 +424,7 @@ class PlaybackSession(
         return when {
             s.delivery == SubtitleDelivery.ENCODE -> "Burned into the picture by the server"
             drawsWithLibass(p) -> "Styled (ASS), drawn by libass as the file styles them"
+            pictureFile(p) != null -> "Picture subtitles (PGS) from the server as a file, drawn here as the disc drew them"
             dev.nitrate.core.playback.isStyledSubtitle(codec) -> "Styled (ASS), shown " + if (styledMode == dev.nitrate.core.playback.StyledSubtitles.MINE) "in your subtitle style" else "more simply"
             codec in setOf("pgssub", "pgs", "dvdsub", "dvbsub", "vobsub", "sup") -> "Picture subtitles (${codec?.uppercase()}), as the disc drew them"
             else -> "Text (${codec?.uppercase() ?: "?"}), in your subtitle style"
@@ -1619,6 +1620,7 @@ class PlaybackSession(
         retimeJob?.cancel()
         assJob?.cancel()
         _assTrack.value = null
+        _pictureTrack.value = null
         subtitleOriginals.clear()
         subtitleOffsets.clear()
         _subtitleOffsetMs.value = 0
@@ -1849,8 +1851,8 @@ class PlaybackSession(
         val p = _plan.value ?: return
         val index = p.subtitleIndex.takeIf { it >= 0 } ?: run { showNotice("Turn on a subtitle first"); return }
         val stream = p.source.streams.firstOrNull { it.index == index } ?: return
-        // libass draws it: its layer just shows each moment that much later or earlier.
-        if (drawsWithLibass(p)) {
+        // libass (or the picture-subtitle layer) draws it: its layer just shows each moment that much later or earlier.
+        if (drawsWithLibass(p) || pictureFile(p) != null) {
             subtitleOffsets[index] = offsetMs
             _subtitleOffsetMs.value = offsetMs
             return
@@ -1896,6 +1898,26 @@ class PlaybackSession(
         connection.setRequestProperty("Authorization", server.authorizationHeader())
         return connection.inputStream.use { it.readBytes() }
     }
+
+    // ---- Picture subtitles (PGS) handed out as a file ----
+
+    private val _pictureTrack = MutableStateFlow<PictureTrack?>(null)
+
+    /** A PGS subtitle the server hands out as a .sup file while it converts the video, drawn in each app's player view; or null. */
+    val pictureTrack: StateFlow<PictureTrack?> = _pictureTrack
+
+    private fun pictureFile(p: PlaybackPlan): dev.nitrate.core.model.ExternalSubtitle? =
+        p.pictureSubtitles.firstOrNull { it.streamIndex == p.subtitleIndex }
+
+    private fun updatePictureSubtitle(p: PlaybackPlan) {
+        val file = pictureFile(p)
+        _pictureTrack.value = file?.let { PictureTrack("${p.itemId}/${it.streamIndex}", it.url, mapOf("Authorization" to server.authorizationHeader())) }
+        if (file != null && _pictureTrack.value?.key != pictureLogged) {
+            pictureLogged = _pictureTrack.value?.key
+            log("Subtitles: PGS from the server as a file, drawn here (the converted stream can't carry them)")
+        }
+    }
+    @Volatile private var pictureLogged: String? = null
 
     // ---- Styled subtitles with libass ----
 
@@ -1977,6 +1999,7 @@ class PlaybackSession(
 
     /** Loads (or drops) the libass track for [p]: the whole script and its fonts, from the download or the server. */
     private fun updateAss(p: PlaybackPlan) {
+        updatePictureSubtitle(p)
         if (!drawsWithLibass(p)) {
             assJob?.cancel()
             _assTrack.value = null
