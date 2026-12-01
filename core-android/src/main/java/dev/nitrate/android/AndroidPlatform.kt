@@ -35,6 +35,28 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
     override fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = dev.nitrate.android.playback.EdidReader.read()
     override fun systemBuild(): String = dev.nitrate.android.playback.DeviceProbe.systemBuild()
 
+    override fun hdmiStandIn(): dev.nitrate.core.setup.HdmiIdentity? {
+        if (deviceKind != DeviceKind.TV) return null
+        // Only with the screen on: a TV off (or the box asleep) shows fallback modes, not the TV.
+        val power = appContext.getSystemService(android.os.PowerManager::class.java)
+        if (power?.isInteractive == false) return null
+        val display = appContext.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return null
+        if (display.state != android.view.Display.STATE_ON) return null
+        val modes = display.supportedModes.map { m -> "${m.physicalWidth}x${m.physicalHeight}@${kotlin.math.round(m.refreshRate * 100) / 100}" }
+        @Suppress("DEPRECATION")
+        val hdr = (display.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)).map { t ->
+            when (t) {
+                android.view.Display.HdrCapabilities.HDR_TYPE_DOLBY_VISION -> "DOVI"
+                android.view.Display.HdrCapabilities.HDR_TYPE_HDR10 -> "HDR10"
+                android.view.Display.HdrCapabilities.HDR_TYPE_HLG -> "HLG"
+                android.view.Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS -> "HDR10Plus"
+                else -> "hdr$t"
+            }
+        }
+        val output = dev.nitrate.android.playback.SoundOutputs.hdmi(appContext)
+        return dev.nitrate.core.setup.Checkup.standIn(modes, hdr, output)
+    }
+
     override fun displaySnapshot(): dev.nitrate.core.playback.DisplaySnapshot? {
         if (deviceKind != DeviceKind.TV) return null
         val display = appContext.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return null

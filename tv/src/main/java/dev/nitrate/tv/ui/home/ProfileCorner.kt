@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -119,8 +120,13 @@ internal fun ProfileCorner(
             spoken = "Search",
             modifier = Modifier.focusRequester(searchFocus).onFocusChanged { onSearchButton = it.isFocused },
         ) { tint -> Icon(Icons.Filled.Search, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) }
-        CornerButton(onClick = onAvatar, spoken = account.spoken, modifier = Modifier.focusRequester(avatarFocus)) { _ ->
-            Avatar(account, 46.dp)
+        // Settings is in the avatar's panel: the Checkup's mark shows on the avatar too.
+        val nudge = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.checkupNudge?.collectAsState()?.value == true
+        CornerButton(onClick = onAvatar, spoken = if (nudge) "${account.spoken}, checks to run in Settings" else account.spoken, modifier = Modifier.focusRequester(avatarFocus)) { _ ->
+            androidx.compose.foundation.layout.Box {
+                Avatar(account, 46.dp)
+                if (nudge) CheckupDot(Modifier.align(Alignment.TopEnd).offset(x = (-5).dp, y = 5.dp)) // inside the round button
+            }
         }
     }
 }

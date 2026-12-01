@@ -39,6 +39,16 @@ object SoundOutputs {
         }, Handler(Looper.getMainLooper()))
     }
 
+    /**
+     * The HDMI sound output connected, whether or not sound goes there now (headphones in use
+     * leave it connected): who's on the other end of HDMI, for the Checkup.
+     */
+    fun hdmi(context: Context): SoundOutput? = runCatching {
+        context.getSystemService(AudioManager::class.java)?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            ?.filter { it.type == AudioDeviceInfo.TYPE_HDMI || it.type == AudioDeviceInfo.TYPE_HDMI_ARC || it.type == 29 }
+            ?.map(::describe)?.maxByOrNull { it.claims.size * 10 + (it.maxChannels ?: 0) }
+    }.getOrNull()
+
     /** The output media plays through: Android says on 13+, else the likeliest one connected. */
     private fun pick(manager: AudioManager): SoundOutput? {
         val device = if (Build.VERSION.SDK_INT >= 33) {

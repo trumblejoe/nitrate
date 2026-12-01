@@ -261,7 +261,7 @@ private fun PopupTile(entry: NavEntry, width: Dp, onClick: () -> Unit, onLongCli
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(entry.icon, contentDescription = null, modifier = Modifier.size(32.dp))
+                StopIcon(entry, Modifier.size(32.dp))
                 Text(
                     entry.label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
                     maxLines = if (entry.children.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),

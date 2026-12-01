@@ -118,7 +118,7 @@ class CheckupTest {
         val first = Checkup.noteHdmi(PlaybackSettings(), r, 1000)
         assertEquals(0, first.hdmi?.sinceMs)
         assertEquals(first, Checkup.noteHdmi(first, r, 2000))
-        assertEquals(first, Checkup.noteHdmi(first, null, 2000))
+        assertEquals(first, Checkup.noteHdmi(first, null as EdidFacts?, 2000))
         assertEquals(3000, Checkup.noteHdmi(first, r.copy(audioLatencyMs = 60), 3000).hdmi?.sinceMs)
     }
 
@@ -156,5 +156,62 @@ class CheckupTest {
         assertEquals(emptyList(), Checkup.newSetupSteps(null, SetupStep.entries))
         val facts = SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true)
         assertEquals(listOf(SetupStep.MENU, SetupStep.DONE), FirstRunSetup.steps(facts, only = setOf(SetupStep.MENU)))
+    }
+
+    @Test fun `without the HDMI report a different TV counts only when seen again a minute later`() {
+        val tv = Checkup.standIn(listOf("3840x2160@60.0", "1920x1080@60.0"), listOf("HDR10"), null)!!
+        val other = Checkup.standIn(listOf("1920x1080@60.0"), emptyList(), null)!!
+        val first = Checkup.noteHdmi(PlaybackSettings(), tv, 1_000)
+        assertEquals(0, first.hdmi?.sinceMs)
+        assertEquals("a TV · 4K · HDR10", first.hdmi?.label)
+        // A TV off for a moment: noted as pending, then gone again when the TV is back.
+        val blip = Checkup.noteHdmi(first, other, 2_000)
+        assertEquals(tv.signature, blip.hdmi?.signature)
+        assertEquals(other.signature, blip.hdmi?.pending)
+        val back = Checkup.noteHdmi(blip, tv, 3_000)
+        assertEquals(null, back.hdmi?.pending)
+        assertEquals(0, back.hdmi?.sinceMs)
+        // Seen again too soon: still waiting; a minute on: a new TV.
+        val soon = Checkup.noteHdmi(blip, other, 2_000 + Checkup.CONFIRM_MS - 1)
+        assertEquals(tv.signature, soon.hdmi?.signature)
+        val confirmed = Checkup.noteHdmi(blip, other, 2_000 + Checkup.CONFIRM_MS)
+        assertEquals(other.signature, confirmed.hdmi?.signature)
+        assertEquals(2_000 + Checkup.CONFIRM_MS, confirmed.hdmi?.sinceMs)
+    }
+
+    @Test fun `the HDMI report counts at once, and switching between report and stand-in is no change`() {
+        val r = EdidFacts(name = "DENON-AVR", maker = "DON")
+        val reported = Checkup.noteHdmi(PlaybackSettings(hdmi = HdmiStamp("x", "x", sinceMs = 7)), r, 100)
+        assertEquals(100, reported.hdmi?.sinceMs)
+        val standIn = Checkup.noteHdmi(reported, Checkup.standIn(listOf("1920x1080@60.0"), emptyList(), denon), 200)
+        assertEquals(100, standIn.hdmi?.sinceMs)
+        assertEquals("DENON-AVR", standIn.hdmi?.label)
+    }
+
+    @Test fun `every sound output known, the one in use first`() {
+        val headphones = SoundOutput(OutputKind.BLUETOOTH, "Buds", 2)
+        val key = AvSync.deviceKey(denon.key, tunneled = false)
+        val s = PlaybackSettings(
+            speakerLayouts = mapOf(denon.key to SpeakerLayout.FIVE_ONE),
+            measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 100)),
+            receiverModels = mapOf("HDMI:SONOS" to "Beam"),
+        )
+        val outputs = Checkup.outputs(s, headphones)
+        assertEquals(listOf("BLUETOOTH:Buds", denon.key, "HDMI:SONOS"), outputs.map { it.key })
+        assertTrue(outputs.first().inUse && outputs.first().stereoOnly)
+        assertEquals("Speakers 5.1 · Audio sync timed 100 · Not connected", Checkup.outputDetail(outputs[1]) { it.toString() })
+        assertEquals("Speakers not set · Audio sync not timed · Model Beam · Not connected", Checkup.outputDetail(outputs[2]) { it.toString() })
+        assertEquals("SONOS (HDMI)", outputs[2].label)
+    }
+
+    @Test fun `run what's due goes in the Checkup's order, and new reasons mark Settings again`() {
+        val items = Checkup.items(facts(PlaybackSettings()))
+        assertEquals(CheckupPart.entries.toList(), Checkup.runOrder(items).map { it.part })
+        val keys = Checkup.reasonKeys(items)
+        // A new sound output is a new reason.
+        val later = Checkup.items(facts(PlaybackSettings(), output = SoundOutput(OutputKind.HDMI, "SONOS", 6)))
+        assertTrue((Checkup.reasonKeys(later) - keys).isNotEmpty())
+        assertEquals(items.count { it.due }, Checkup.summaryLines(items).size)
+        assertEquals("Run what's due", Checkup.partTitle("run"))
     }
 }

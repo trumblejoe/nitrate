@@ -144,6 +144,8 @@ data class DeviceSummary(
     val delays: MeasuredDelays? = null,
     /** The picture side ([PictureFacts]). */
     val picture: PictureFacts? = null,
+    /** The Checkup's due checks here: check → why ([dev.nitrate.core.setup.Checkup.summaryLines]). */
+    val checkup: List<SummaryLine> = emptyList(),
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
@@ -164,7 +166,9 @@ data class DeviceSummary(
             output: SoundOutput? = null,
             display: DisplaySnapshot? = null,
             reported: EdidFacts? = null,
+            checkup: List<SummaryLine> = emptyList(),
         ): DeviceSummary = DeviceSummary(
+            checkup = checkup,
             deviceName = deviceName,
             model = model,
             app = app,
@@ -235,6 +239,7 @@ data class HouseholdDevice(
                 })
             }
             s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
+            s.checkup.forEach { add("Checkup · ${it.label}: ${it.value}") }
         }
 }
 

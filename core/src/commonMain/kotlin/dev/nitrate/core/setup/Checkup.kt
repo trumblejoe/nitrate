@@ -55,7 +55,40 @@ data class CheckupItem(
  * reading, when nothing is known to have changed.
  */
 @Serializable
-data class HdmiStamp(val signature: String, val label: String, val sinceMs: Long = 0)
+data class HdmiStamp(
+    val signature: String,
+    val label: String,
+    val sinceMs: Long = 0,
+    /** A different reading not yet confirmed ([HdmiIdentity.confirmed] false), and when it was first seen. */
+    val pending: String? = null,
+    val pendingSinceMs: Long = 0,
+)
+
+/**
+ * Who's on the other end of HDMI, as far as this device can tell: from the HDMI report (EDID,
+ * [confirmed]), or where that can't be read, from what Android itself sees (the TV's picture modes
+ * and HDR types, the HDMI sound output's name and formats), which a TV turning off can change for a
+ * moment: such a reading counts only once it's seen again a while later ([Checkup.CONFIRM_MS]).
+ */
+data class HdmiIdentity(val signature: String, val label: String, val confirmed: Boolean)
+
+/**
+ * One sound output this device has known (speakers chosen, audio sync timed, or a receiver model
+ * said for it), whether or not it's connected now: its checks can only run while it is.
+ */
+data class OutputStatus(
+    val key: String,
+    val label: String,
+    val inUse: Boolean,
+    val speakers: dev.nitrate.core.playback.SpeakerLayout? = null,
+    /** Audio sync: when it was timed (ms), and whether by the phone or only a starting point. */
+    val syncedAtMs: Long? = null,
+    val syncTimed: Boolean = false,
+    val model: String? = null,
+) {
+    /** Headphones, Bluetooth and the like: no speakers to ask about. */
+    val stereoOnly: Boolean get() = key.substringBefore(':').let { k -> dev.nitrate.core.playback.OutputKind.entries.firstOrNull { it.name == k }?.stereoOnly == true }
+}
 
 /** What the Checkup goes by on this device. */
 data class CheckupFacts(
@@ -88,6 +121,64 @@ object Checkup {
             add(audioSync(f))
         }
     }.sortedBy { if (it.due) 0 else if (it.state == CheckupState.UP_TO_DATE) 1 else 2 }
+
+    /**
+     * Every sound output this device has known, the one in use first: speakers, audio sync (timed
+     * here or only a starting point, and when), the receiver model said for it.
+     */
+    fun outputs(settings: PlaybackSettings, current: SoundOutput?): List<OutputStatus> {
+        val keys = (listOfNotNull(current?.key) + settings.speakerLayouts.keys + settings.receiverModels.keys +
+            settings.measuredSync.keys.map { it.substringBefore('#') }.filter { ':' in it && !it.startsWith("display:") }).distinct()
+        return keys.map { key ->
+            val sync = settings.measuredSync[AvSync.deviceKey(key, settings.tunneling)] ?: settings.measuredSync[key]
+            OutputStatus(
+                key = key,
+                label = if (key == current?.key) current.label else outputLabel(key),
+                inUse = key == current?.key,
+                speakers = settings.speakerLayouts[key],
+                syncedAtMs = sync?.atMs?.takeIf { it > 0 },
+                syncTimed = sync?.byPhone == true,
+                model = settings.receiverModels[key]?.takeIf { it.isNotBlank() },
+            )
+        }.sortedByDescending { it.inUse }
+    }
+
+    /** An output's line in words: speakers, audio sync, model, and whether it's connected ([date] words a time). */
+    fun outputDetail(o: OutputStatus, date: (Long) -> String): String = listOfNotNull(
+        o.speakers?.let { "Speakers ${it.label}" } ?: "Speakers not set".takeUnless { o.stereoOnly },
+        when {
+            o.syncTimed && o.syncedAtMs != null -> "Audio sync timed ${date(o.syncedAtMs)}"
+            o.syncedAtMs != null -> "Audio sync: starting point"
+            else -> "Audio sync not timed"
+        },
+        o.model?.let { "Model $it" },
+        "Not connected".takeUnless { o.inUse },
+    ).joinToString(" · ")
+
+    /** "DENON-AVR (HDMI)" from a stored output key ("HDMI:DENON-AVR"). */
+    fun outputLabel(key: String): String {
+        val kind = dev.nitrate.core.playback.OutputKind.entries.firstOrNull { it.name == key.substringBefore(':') }
+        val name = key.substringAfter(':', "").trim()
+        return when {
+            kind == null -> key
+            name.isBlank() -> kind.label
+            else -> "$name (${kind.label})"
+        }
+    }
+
+    /** The due checks for the admin's Household devices page: check → state and why. */
+    fun summaryLines(items: List<CheckupItem>): List<dev.nitrate.core.playback.SummaryLine> =
+        items.filter { it.due }.map { dev.nitrate.core.playback.SummaryLine(it.part.title, (listOf(it.state.label) + it.reasons).joinToString(" · ")) }
+
+    /** Each due check with its reasons, as the menu's mark remembers them: a new reason marks Settings again. */
+    fun reasonKeys(items: List<CheckupItem>): Set<String> =
+        items.filter { it.due }.map { "${it.part.id}:${it.state.name}:${it.reasons.joinToString("|")}" }.toSet()
+
+    /** Run what's due: the due checks that can run here, in the Checkup's order (speakers first, the phone's audio sync last). */
+    fun runOrder(items: List<CheckupItem>): List<CheckupItem> = items.filter { it.due }.sortedBy { it.part.ordinal }
+
+    /** A snapshot's check in words ("run": Run what's due). */
+    fun partTitle(id: String): String = if (id == "run") "Run what's due" else CheckupPart.entries.firstOrNull { it.id == id }?.title ?: "a check"
 
     /** How many are due, for the Settings line ("2 to run"). */
     fun dueCount(items: List<CheckupItem>): Int = items.count { it.due }
@@ -178,6 +269,29 @@ object Checkup {
 
     private fun count(n: Int, what: String) = "$n $what" + if (n == 1) "" else "s"
 
+    /** A reading that isn't the HDMI report counts once it's seen again at least this long after. */
+    const val CONFIRM_MS = 60_000L
+
+    /** The HDMI report as an identity: confirmed at once. */
+    fun identity(r: EdidFacts): HdmiIdentity =
+        HdmiIdentity(signature(r), listOf(r.maker, r.name).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "HDMI device" }, confirmed = true)
+
+    /**
+     * What Android sees of the TV and receiver when the HDMI report can't be read: the picture modes
+     * ("3840x2160@60"…), HDR types, and the HDMI sound output's name, channels and formats.
+     */
+    fun standIn(modes: List<String>, hdr: Collection<String>, output: SoundOutput?): HdmiIdentity? {
+        if (modes.isEmpty() && output == null) return null
+        val sig = listOf(
+            modes.distinct().sorted().joinToString("+"), hdr.sorted().joinToString("+"),
+            output?.key.orEmpty(), output?.maxChannels ?: "", output?.claims.orEmpty().sorted().joinToString("+"),
+        ).joinToString("|")
+        val biggest = modes.mapNotNull { m -> m.substringBefore('@').split('x').mapNotNull(String::toIntOrNull).takeIf { it.size == 2 } }.maxByOrNull { it[0] * it[1] }
+        val label = output?.name?.takeIf { it.isNotBlank() }
+            ?: listOfNotNull("a TV", biggest?.let { if (it[1] >= 2160) "4K" else "${it[1]}p" }, hdr.sorted().firstOrNull()).joinToString(" · ")
+        return HdmiIdentity("android|$sig", label, confirmed = false)
+    }
+
     /** What identifies the HDMI device and what it says about itself; never its serial (never read). */
     fun signature(r: EdidFacts): String = listOf(
         r.maker, r.name, r.videoLatencyMs, r.audioLatencyMs, r.interlacedVideoLatencyMs, r.interlacedAudioLatencyMs,
@@ -188,13 +302,27 @@ object Checkup {
      * [settings] with the HDMI device just read ([report]) noted: unchanged when it's the same one (or
      * nothing could be read: that says nothing about a change); the first reading counts from 0.
      */
-    fun noteHdmi(settings: PlaybackSettings, report: EdidFacts?, nowMs: Long): PlaybackSettings {
-        report ?: return settings
-        val sig = signature(report)
-        val old = settings.hdmi
-        if (old?.signature == sig) return settings
-        val label = listOf(report.maker, report.name).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "HDMI device" }
-        return settings.copy(hdmi = HdmiStamp(sig, label, sinceMs = if (old == null) 0 else nowMs))
+    fun noteHdmi(settings: PlaybackSettings, report: EdidFacts?, nowMs: Long): PlaybackSettings =
+        noteHdmi(settings, report?.let(::identity), nowMs)
+
+    /**
+     * [settings] with [id] noted: the first reading counts from 0; a confirmed change counts at once;
+     * an unconfirmed one waits as [HdmiStamp.pending] until the same reading comes again [CONFIRM_MS]
+     * later (a TV off for a moment, then back, leaves nothing behind). A reading of the other kind
+     * (report against stand-in) starts afresh without counting as a change.
+     */
+    fun noteHdmi(settings: PlaybackSettings, id: HdmiIdentity?, nowMs: Long): PlaybackSettings {
+        id ?: return settings
+        val old = settings.hdmi ?: return settings.copy(hdmi = HdmiStamp(id.signature, id.label))
+        if (old.signature == id.signature) return if (old.pending == null) settings else settings.copy(hdmi = old.copy(pending = null, pendingSinceMs = 0))
+        val sameKind = old.signature.startsWith("android|") == id.signature.startsWith("android|")
+        if (!sameKind) return settings.copy(hdmi = HdmiStamp(id.signature, id.label, sinceMs = old.sinceMs))
+        if (id.confirmed) return settings.copy(hdmi = HdmiStamp(id.signature, id.label, sinceMs = nowMs))
+        return when {
+            old.pending != id.signature -> settings.copy(hdmi = old.copy(pending = id.signature, pendingSinceMs = nowMs))
+            nowMs - old.pendingSinceMs >= CONFIRM_MS -> settings.copy(hdmi = HdmiStamp(id.signature, id.label, sinceMs = nowMs))
+            else -> settings
+        }
     }
 
     /**

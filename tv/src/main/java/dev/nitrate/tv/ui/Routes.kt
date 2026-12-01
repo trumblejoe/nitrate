@@ -56,6 +56,9 @@ import kotlinx.serialization.Serializable
 /** Settings → Checkup: every check, whether it's due and why ([dev.nitrate.core.setup.Checkup]). */
 @Serializable object CheckupRoute
 
+/** Checkup → Run what's due: the due checks one after another, then a summary. */
+@Serializable object CheckupRunRoute
+
 /** Settings → Tools → TV & receiver check (the Companion plugin's clips). */
 @Serializable object TvCheckRoute
 

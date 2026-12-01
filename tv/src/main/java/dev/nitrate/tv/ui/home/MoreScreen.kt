@@ -73,7 +73,7 @@ fun MoreScreen() {
                         modifier = Modifier.height(140.dp).then(if (i == 0) Modifier.focusRequester(first) else Modifier),
                     ) {
                         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(entry.icon, contentDescription = null, modifier = Modifier.size(40.dp))
+                            StopIcon(entry, Modifier.size(40.dp))
                             Text(entry.label, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(top = 10.dp))
                         }
                     }

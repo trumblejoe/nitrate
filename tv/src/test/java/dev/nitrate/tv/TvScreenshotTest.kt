@@ -1783,9 +1783,11 @@ class TvScreenshotTest {
             "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1_700_000_000_000),
         ))) }
         c.playbackSettings.beforeCheck("tvcheck", 1_700_000_000_000)
-        c.playbackSettings.update { it.copy(audioDelayMs = 60) }
+        c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
     }, act = {
         check(shows("Checkup")) { "the page's heading" }
+        check(shows("Run what's due")) { "one button runs everything due" }
+        check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
         check(shows("New parts")) { "an update's new formats show as new parts" }
         check(shows("Undo")) { "Undo for the last sitting of checks" }
         check(focusedNodes().isNotBlank()) { "focus lands on the first check" }
@@ -4074,6 +4076,26 @@ class TvScreenshotTest {
         press("back")
         check(!menuOpen()) { "Back closes it" }
         check(focusedName() == card) { "focus goes back where it was: ${focusedName()} vs $card" }
+    }
+
+    private var nudged = false
+
+    /** Checks to run: a dot on the rail's Settings stop (said as "Checks to run"), never a pop-up. */
+    @Test fun railSettingsCheckupDot() = shoot("tv-rail-checkup-dot", { c ->
+        c.displaySettings.savePrefs("user-1", rowsHome.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT))
+        // Stored settings outlive a test: nothing seen yet here.
+        c.playbackSettings.markCheckupSeen(emptySet())
+        c.refreshCheckupNudge()
+        nudged = c.checkupNudge.value
+    }, act = {
+        press("down")
+        repeat(8) { if (!focusedHasText("Home")) press("left") }
+        check(focusedHasText("Home")) { "the rail opens; focused: ${focusedNodes()}" }
+        val marked = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Checks to run"), useUnmergedTree = true).fetchSemanticsNodes().size +
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("checks to run", substring = true, ignoreCase = true), useUnmergedTree = true).fetchSemanticsNodes().size
+        check(marked > 0) { "Settings (or the avatar holding it) carries the Checkup's mark while checks are due; nudge: ${nudged}" }
+    }) { c ->
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
     /** The side rail: hidden until called, then at once a column of icons and words; Right and Back close it. */

@@ -53,6 +53,13 @@ class PlaybackSettingsStore(private val store: DataStore<Preferences>) : Playbac
 
     suspend fun forgetSnapshot() { store.edit { it.remove(beforeKey) } }
 
+    private val seenKey = androidx.datastore.preferences.core.stringSetPreferencesKey("checkup_seen")
+
+    /** The Checkup's reasons the user has seen (core `Checkup.reasonKeys`): the menu's mark is only for new ones. */
+    suspend fun checkupSeen(): Set<String> = store.data.first()[seenKey].orEmpty()
+
+    suspend fun markCheckupSeen(keys: Set<String>) { store.edit { it[seenKey] = keys } }
+
     override suspend fun update(transform: (PlaybackSettings) -> PlaybackSettings) {
         store.edit { prefs ->
             val current = prefs[key]?.let { runCatching { json.decodeFromString<PlaybackSettings>(it) }.getOrNull() } ?: PlaybackSettings()

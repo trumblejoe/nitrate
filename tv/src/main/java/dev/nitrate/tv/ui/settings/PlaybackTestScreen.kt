@@ -85,6 +85,9 @@ fun PlaybackTestScreen(
     capabilities: DeviceCapabilities,
     /** The server, for the Companion's heavy profile 7 clip (null: bundled clips only). */
     server: dev.nitrate.core.MediaServer? = null,
+    /** Start at once (the Checkup's Run what's due); [onlyNew]: just the clips an update added. */
+    start: Boolean = false,
+    onlyNew: Boolean = false,
 ) {
     val context = LocalContext.current
     // Profile 7 clips are opened the way real files are (DolbyVisionProfile7), converted or as their base layer.
@@ -184,6 +187,7 @@ fun PlaybackTestScreen(
                 }
                 return@launch
             }
+
             // The profile 7 clips after the rest; the heavy one only when the Companion has it.
             val heavy = runCatching { server?.checkClips().orEmpty().any { it.id == PlaybackTest.HEAVY_FEL_CLIP } }.getOrDefault(false)
             profile7List = PlaybackTest.profile7Clips(heavy, native)
@@ -236,6 +240,14 @@ fun PlaybackTestScreen(
                     system = dev.nitrate.android.playback.DeviceProbe.systemBuild(),
                 ))
             }
+        }
+    }
+
+    // From the Checkup's Run what's due: under way at once.
+    LaunchedEffect(Unit) {
+        if (start) {
+            val new = dev.nitrate.core.setup.Checkup.newPlaybackClips(store.current())
+            runAll(if (onlyNew && new.isNotEmpty()) new.toSet() else null)
         }
     }
 

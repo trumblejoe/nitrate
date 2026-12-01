@@ -1204,9 +1204,9 @@ class AppContainer(
      * output, the HDMI device's report (noted, so a check run before it changed says so), and the
      * Companion's TV & receiver clips (asked only on the TV, which runs that check).
      */
-    suspend fun checkupFacts(tv: Boolean, askClips: Boolean = tv): dev.nitrate.core.setup.CheckupFacts {
+    suspend fun checkupFacts(tv: Boolean, askClips: Boolean = tv, note: Boolean = true): dev.nitrate.core.setup.CheckupFacts {
         val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }
-        noteHdmi(report)
+        if (note) noteHdmi(report)
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
         }.getOrNull()
@@ -1225,9 +1225,36 @@ class AppContainer(
 
     /** Notes the HDMI device just read ([dev.nitrate.core.setup.Checkup.noteHdmi]); nothing when it's the same one. */
     suspend fun noteHdmi(report: dev.nitrate.core.playback.EdidFacts?) {
-        if (report == null) return
-        if (dev.nitrate.core.setup.Checkup.noteHdmi(playbackSettings.current(), report, nowMs()) == playbackSettings.current()) return
-        playbackSettings.update { dev.nitrate.core.setup.Checkup.noteHdmi(it, report, nowMs()) }
+        // The HDMI report where it can be read, else what Android sees of the TV and receiver.
+        val id = report?.let(dev.nitrate.core.setup.Checkup::identity)
+            ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiStandIn() }.getOrNull() }
+            ?: return
+        val before = playbackSettings.current()
+        if (dev.nitrate.core.setup.Checkup.noteHdmi(before, id, nowMs()) == before) return
+        playbackSettings.update { dev.nitrate.core.setup.Checkup.noteHdmi(it, id, nowMs()) }
+        // A new TV or receiver: the admin's Household devices page hears which checks it makes due.
+        if (playbackSettings.current().hdmi?.sinceMs != before.hdmi?.sinceMs) shareWithAdmin()
+    }
+
+    private val _checkupNudge = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /**
+     * The TV's Checkup has a reason to run something that the user hasn't seen yet: a quiet mark on
+     * the menu's Settings stop until the Checkup is opened ([checkupSeen]). Never a pop-up.
+     */
+    val checkupNudge: StateFlow<Boolean> = _checkupNudge
+
+    /** Works the mark out again from what's kept here (no server question); TV only. */
+    suspend fun refreshCheckupNudge() {
+        if (deviceKind != dev.nitrate.core.pages.DeviceKind.TV) return
+        val items = dev.nitrate.core.setup.Checkup.items(checkupFacts(tv = true, askClips = false, note = false))
+        _checkupNudge.value = (dev.nitrate.core.setup.Checkup.reasonKeys(items) - playbackSettings.checkupSeen()).isNotEmpty()
+    }
+
+    /** The Checkup was opened: what it says now has been seen. */
+    suspend fun checkupSeen(items: List<dev.nitrate.core.setup.CheckupItem>) {
+        playbackSettings.markCheckupSeen(dev.nitrate.core.setup.Checkup.reasonKeys(items))
+        _checkupNudge.value = false
     }
 
     /** A check opened ([dev.nitrate.core.setup.CheckupPart.id]): Picture & sound kept as they are, for the Checkup's Undo. */
@@ -1289,6 +1316,9 @@ class AppContainer(
                 output = soundOutputOrHdmi(reported),
                 display = runCatching { platform.displaySnapshot() }.getOrNull(),
                 reported = reported,
+                checkup = runCatching {
+                    dev.nitrate.core.setup.Checkup.summaryLines(dev.nitrate.core.setup.Checkup.items(checkupFacts(tv = deviceKind == dev.nitrate.core.pages.DeviceKind.TV, askClips = false, note = false)))
+                }.getOrDefault(emptyList()),
             )
             runCatching { server.sendDeviceSummary(summary) }
         }

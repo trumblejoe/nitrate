@@ -67,6 +67,16 @@ fun CheckupScreen(actions: AppActions) {
                 trailingContent = { Text(if (item.due) item.state.label else "›", color = MaterialTheme.colorScheme.primary) },
             )
         }
+        val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
+        if (outputs.size > 1 || outputs.any { !it.inUse }) {
+            group("Sound outputs")
+            items(outputs, key = { "out/${it.key}" }) { o ->
+                ListItem(
+                    headlineContent = { Text(o.label + if (o.inUse) " · in use" else "") },
+                    supportingContent = { Text(Checkup.outputDetail(o) { ms -> dev.nitrate.mobile.platform.formatDate(ms) }) },
+                )
+            }
+        }
         if (syncMeter != null) {
             group("Your TV")
             item {
@@ -104,7 +114,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { confirmUndo = true },
-                    headlineContent = { Text("Settings from before ${CheckupPart.entries.firstOrNull { it.id == snap.part }?.title ?: "a check"}") },
+                    headlineContent = { Text("Settings from before ${Checkup.partTitle(snap.part)}") },
                     supportingContent = { Text("${dev.nitrate.mobile.platform.formatDate(snap.atMs)} · ${undo.size} ${if (undo.size == 1) "change" else "changes"}") },
                 )
             }

@@ -246,7 +246,7 @@ private fun MenuPanelItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (large) 20.dp else 12.dp),
         ) {
-            Icon(entry.icon, contentDescription = null, modifier = Modifier.size(if (indent) (if (large) 26.dp else 18.dp) else if (large) 32.dp else 22.dp))
+            StopIcon(entry, Modifier.size(if (indent) (if (large) 26.dp else 18.dp) else if (large) 32.dp else 22.dp))
             Text(
                 label,
                 style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
@@ -365,7 +365,7 @@ internal fun BarItem(entry: NavEntry, emphasis: Boolean = false, modifier: Modif
     ) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(entry.icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                StopIcon(entry, Modifier.size(20.dp))
                 Text(entry.label, style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
             Box(Modifier.padding(top = 4.dp).width(24.dp).height(2.dp).background(if (entry.selected) accent else Color.Transparent, RoundedCornerShape(1.dp)))

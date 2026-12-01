@@ -223,7 +223,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
 }
 
 @Composable
-private fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
+internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
     val o = output ?: return run { Intro("No sound output to set up."); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Next") } }
     Intro("What's connected to ${o.label}?")

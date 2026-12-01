@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Settings → Tools → Audio sync check (Android phones; core [AvSync]): a Nitrate TV of the user's
+ * Settings → Tools → Audio sync check (Android phones and iPhones; core [AvSync]): a Nitrate TV of the user's
  * plays the Companion's sync clips (white flashes and beeps exactly together) in each sound format;
  * the phone, pointed at the screen, times every flash with its camera and every beep with its
  * microphone on one clock, so the gap is the TV's and receiver's own. Each way the TV's sound goes out

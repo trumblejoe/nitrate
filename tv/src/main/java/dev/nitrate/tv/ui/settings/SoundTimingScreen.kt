@@ -57,6 +57,8 @@ fun SoundTimingScreen(
     container: AppContainer,
     start: Boolean = false,
     caps: dev.nitrate.core.playback.DeviceCapabilities = container.capabilities,
+    /** With [start]: just the formats not timed yet (the Checkup's Run what's due). */
+    onlyNew: Boolean = false,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -106,7 +108,10 @@ fun SoundTimingScreen(
     var autoStarted by remember { mutableStateOf(false) }
     LaunchedEffect(files) {
         val f = files
-        if (start && !autoStarted && !f.isNullOrEmpty()) { autoStarted = true; begin(f) }
+        if (start && !autoStarted && !f.isNullOrEmpty()) {
+            autoStarted = true
+            begin(if (onlyNew && results.isNotEmpty()) f.filter { it.codec !in results }.ifEmpty { f } else f)
+        }
     }
     LaunchedEffect(files, running) {
         kotlinx.coroutines.delay(80)

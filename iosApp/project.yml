@@ -62,6 +62,9 @@ targets:
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
         NSLocalNetworkUsageDescription: Nitrate looks for your Jellyfin server and Chromecasts on this network.
+        # The audio sync check: the camera sees the TV's flashes and the microphone hears its beeps; nothing is kept.
+        NSCameraUsageDescription: The audio sync check watches your TV's flashes with the camera. Nothing is recorded or kept.
+        NSMicrophoneUsageDescription: The audio sync check listens for your TV's beeps. Nothing is recorded or kept.
         # Google Cast discovery (Jellyfin's receiver app, F007D354).
         NSBonjourServices: [_googlecast._tcp, _F007D354._googlecast._tcp]
         UISupportedInterfaceOrientations:

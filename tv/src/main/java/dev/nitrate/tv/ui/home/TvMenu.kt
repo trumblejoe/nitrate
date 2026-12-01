@@ -79,6 +79,7 @@ import dev.nitrate.core.pages.MenuStops
 import dev.nitrate.core.pages.CustomPage
 import dev.nitrate.core.pages.DisplayPrefs
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import dev.nitrate.core.pages.MenuGroups
 import dev.nitrate.core.pages.MenuLayout
@@ -108,6 +109,35 @@ data class NavEntry(
     val children: List<NavEntry> = emptyList(),
     val onClick: () -> Unit,
 )
+
+/**
+ * A menu stop's icon. Settings carries a small dot while the Checkup has something new to run
+ * ([dev.nitrate.android.AppContainer.checkupNudge]), until the Checkup is opened: never a pop-up.
+ */
+@Composable
+internal fun StopIcon(entry: NavEntry, modifier: Modifier, tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, contentDescription: String? = null) {
+    val nudge = if (entry.id == dev.nitrate.core.pages.MenuStops.SETTINGS) {
+        dev.nitrate.tv.ui.pages.LocalTvContainer.current?.checkupNudge?.collectAsState()?.value == true
+    } else false
+    androidx.compose.foundation.layout.Box(
+        if (nudge) Modifier.semantics { stateDescription = "Checks to run" } else Modifier,
+    ) {
+        if (tint == androidx.compose.ui.graphics.Color.Unspecified) Icon(entry.icon, contentDescription = contentDescription, modifier = modifier)
+        else Icon(entry.icon, contentDescription = contentDescription, tint = tint, modifier = modifier)
+        if (nudge) CheckupDot(Modifier.align(androidx.compose.ui.Alignment.TopEnd))
+    }
+}
+
+/** The Checkup's mark: a small white dot with a dark ring at an icon's corner, plain on any avatar colour. */
+@Composable
+internal fun CheckupDot(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Box(
+        modifier.size(13.dp)
+            .background(androidx.compose.ui.graphics.Color(0xFF101114), androidx.compose.foundation.shape.CircleShape)
+            .padding(2.5.dp)
+            .background(androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape),
+    )
+}
 
 /** Standard icons for the menu; kept here so screens don't each pick their own. */
 object NavIcons {

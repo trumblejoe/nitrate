@@ -64,6 +64,7 @@ import dev.nitrate.tv.ui.playlist.PlaylistScreen
 import dev.nitrate.tv.ui.login.LoginScreen
 import dev.nitrate.tv.ui.player.PlayerScreen
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 
 private val catalogJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -482,8 +483,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     }
                 },
                 onFromPlays = { nav.navigate(SettingsRoute) },
+                onRunDue = { nav.navigate(CheckupRunRoute) },
             )
         }
+        composable<CheckupRunRoute> { dev.nitrate.tv.ui.settings.CheckupRunScreen(container, onDone = { nav.popBackStack() }) }
         composable<SyncClipRoute> { e ->
             val r = e.toRoute<SyncClipRoute>()
             dev.nitrate.tv.ui.settings.SyncClipScreen(container, r.clipId, r.run, r.phone, r.fps, r.itemId?.let { dev.nitrate.tv.ui.settings.LibrarySound(it, r.startMs, r.durationMs) }) { nav.popBackStack() }
@@ -717,6 +720,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         if (!inPlayer) dev.nitrate.tv.ui.partners.CountingPrompt(container)
     }
     LaunchedEffect(Unit) { container.updater.checkIfDue() }
+    // The Checkup's mark on Settings, worked out again whenever this device's playback settings change
+    // (a check finished, a new TV or receiver noted).
+    LaunchedEffect(Unit) {
+        container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) }.collect { container.refreshCheckupNudge() }
+    }
     // A new TV or receiver noted as it happens, so the Checkup can say which checks ran before it.
     val hdmiContext = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {

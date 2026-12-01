@@ -71,7 +71,12 @@ private val PCM = setOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT, C.ENCODING_P
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TvCheckScreen(container: AppContainer) {
+fun TvCheckScreen(
+    container: AppContainer,
+    /** Start at once (the Checkup's Run what's due); [onlyNew]: just the clips not answered yet. */
+    start: Boolean = false,
+    onlyNew: Boolean = false,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val clips by produceState<List<CheckClip>?>(null) {
@@ -95,6 +100,8 @@ fun TvCheckScreen(container: AppContainer) {
     val first = remember { FocusRequester() }
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
+    // From the Checkup's Run what's due: the first clip plays as soon as the list is here.
+    var started by remember { mutableStateOf(false) }
 
     fun play(clip: CheckClip) {
         encoding = null
@@ -124,6 +131,15 @@ fun TvCheckScreen(container: AppContainer) {
         }
         asking = null
         queue.firstOrNull()?.let { next -> queue = queue.drop(1); play(next) }
+    }
+
+    LaunchedEffect(clips, settings != null) {
+        val all = clips ?: return@LaunchedEffect
+        if (!start || started || all.isEmpty() || settings == null) return@LaunchedEffect
+        started = true
+        val list = if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, all).ifEmpty { all } else all
+        queue = list.drop(1)
+        play(list.first())
     }
 
     // The black-level advice says more when the TV's EDID says whether it follows the box's colour range.

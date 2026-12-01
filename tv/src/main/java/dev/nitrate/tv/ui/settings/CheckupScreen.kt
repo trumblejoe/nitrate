@@ -46,6 +46,7 @@ fun CheckupScreen(
     container: AppContainer,
     onOpen: (CheckupPart) -> Unit,
     onFromPlays: () -> Unit,
+    onRunDue: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(null)
@@ -59,6 +60,8 @@ fun CheckupScreen(
     var confirmUndo by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     LaunchedEffect(items.isNotEmpty()) { if (items.isNotEmpty()) runCatching { first.requestFocus() } }
+    // Opened: what it says now has been seen, and the menu's mark goes.
+    LaunchedEffect(items) { if (facts != null) container.checkupSeen(items) }
 
     val s = settings
     val snap = snapshot
@@ -79,6 +82,11 @@ fun CheckupScreen(
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
+            if (Checkup.runOrder(items).isNotEmpty()) {
+                Button(onClick = onRunDue, modifier = Modifier.padding(bottom = 8.dp).focusRequester(first)) {
+                    Text("Run what's due (${Checkup.runOrder(items).size})")
+                }
+            }
         }
         val groups = listOf(
             "To run" to items.filter { it.due },
@@ -88,9 +96,21 @@ fun CheckupScreen(
         groups.forEachIndexed { g, (title, list) ->
             item(key = "h/$title") { Heading(title) }
             items(list, key = { it.part.id }) { item ->
-                CheckupLine(item, Modifier.then(if (g == 0 && item == list.first()) Modifier.focusRequester(first) else Modifier)) {
+                CheckupLine(item, Modifier.then(if (g == 0 && item == list.first() && Checkup.runOrder(items).isEmpty()) Modifier.focusRequester(first) else Modifier)) {
                     if (item.part == CheckupPart.AUDIO_SYNC) phoneHelp = true else onOpen(item.part)
                 }
+            }
+        }
+        val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
+        if (outputs.size > 1 || outputs.any { !it.inUse }) {
+            item(key = "outputs") { Heading("Sound outputs") }
+            items(outputs, key = { "out/${it.key}" }) { o ->
+                ListItem(
+                    selected = false, onClick = { if (o.inUse) onOpen(CheckupPart.SPEAKERS) },
+                    headlineContent = { Text(o.label + if (o.inUse) " · in use" else "") },
+                    supportingContent = { Text(Checkup.outputDetail(o, ::dateOf)) },
+                    modifier = Modifier.widthIn(max = 860.dp),
+                )
             }
         }
         val plays = settings?.let(Checkup::fromPlays) ?: 0
@@ -135,7 +155,7 @@ fun CheckupScreen(
     if (phoneHelp) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { phoneHelp = false }) {
         val focus = remember { FocusRequester() }
         Text("Audio sync check", style = MaterialTheme.typography.headlineSmall)
-        Text("On an Android phone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("On your phone (Android or iPhone)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Nitrate › Settings › Tools › Audio sync check", style = MaterialTheme.typography.titleLarge)
         Text("Keep Nitrate open here · sit where you watch", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { phoneHelp = false }, modifier = Modifier.padding(top = 12.dp).focusRequester(focus)) { Text("OK") }
@@ -183,6 +203,6 @@ private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Un
     )
 }
 
-private fun partTitle(id: String) = CheckupPart.entries.firstOrNull { it.id == id }?.title ?: "a check"
+private fun partTitle(id: String) = Checkup.partTitle(id)
 
 private fun dateOf(ms: Long): String = java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(ms))
