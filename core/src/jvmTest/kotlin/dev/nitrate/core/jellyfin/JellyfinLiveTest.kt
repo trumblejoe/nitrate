@@ -700,8 +700,11 @@ class JellyfinLiveTest {
         assertEquals(dev.nitrate.core.model.PlayMethod.DIRECT_PLAY, direct.method)
         assertTrue(direct.pictureSubtitles.isEmpty())
         // Its sound converted (as for a format this device can't play): the subtitle comes as a .sup file beside the stream, never burned in.
-        val sound = client.mediaSource(film.id).streams.first { it.kind == dev.nitrate.core.model.StreamKind.AUDIO }.codec!!.lowercase()
-        val plan = client.resolvePlayback(film.id, false, 0, subtitleIndex = pgs.index, convert = setOf(sound))
+        // The sound track named, as the player names it when it asks for a conversion (without it,
+        // Jellyfin can leave the sound unchecked and play the file as it is).
+        val track = client.mediaSource(film.id).streams.first { it.kind == dev.nitrate.core.model.StreamKind.AUDIO }
+        val sound = track.codec!!.lowercase()
+        val plan = client.resolvePlayback(film.id, false, 0, audioIndex = track.index, subtitleIndex = pgs.index, convert = setOf(sound))
         println("PGS while converting: ${plan.method} ${plan.transcodeReasons} url=${plan.url.substringAfter("?").take(300)} files=${plan.pictureSubtitles.map { it.url }}")
         assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, plan.method)
         assertTrue("Not burned in: ${plan.url}", !plan.url.contains("SubtitleMethod=Encode", ignoreCase = true))

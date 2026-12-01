@@ -53,6 +53,8 @@ jobs:
           fi
           python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
           git worktree add --orphan -b receivers-db built
+          # A new worktree takes the checkout's few-files (sparse) rule, which keeps the database out of git add.
+          git -C built sparse-checkout disable
           cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
           cp docs/receiver-database.md built/README.md
           git -C built add receivers.db summary.json models.json README.md
@@ -90,6 +92,8 @@ jobs:
           else
             git worktree add --orphan -b receivers data
           fi
+          # The records branch whole, not the checkout's few-files (sparse) rule.
+          git -C data sparse-checkout disable
           printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
           # At most a few a day from one account: a slip or spam can't flood the database.
           since=$(date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)
@@ -115,6 +119,8 @@ jobs:
           python3 -I tools/receivers.py build data/records "$RUNNER_TEMP/db"
           # receivers-db: the database and summary only, one commit replaced each time.
           git worktree add --orphan -b receivers-db built
+          # A new worktree takes the checkout's few-files (sparse) rule, which keeps the database out of git add.
+          git -C built sparse-checkout disable
           cp "$RUNNER_TEMP/db/receivers.db" "$RUNNER_TEMP/db/summary.json" "$RUNNER_TEMP/db/models.json" built/
           cp docs/receiver-database.md built/README.md
           git -C built add receivers.db summary.json models.json README.md

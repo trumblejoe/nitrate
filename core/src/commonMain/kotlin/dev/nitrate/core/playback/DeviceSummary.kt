@@ -249,7 +249,9 @@ data class HouseholdDevice(
         get() = buildList {
             val s = summary ?: return@buildList
             s.tests.filter { !it.ok }.forEach { add("${it.name}: ${it.summary}") }
-            s.seen.filter { it.value.startsWith(Answer.NO.label) }.forEach {
+            // A format whose check disagrees with Android is said once, as the disagreement (what's set, and why it matters).
+            val disagreed = s.formats.map { it.label }.toSet()
+            s.seen.filter { it.value.startsWith(Answer.NO.label) && it.label !in disagreed }.forEach {
                 // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
                 add(when {
                     it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here"

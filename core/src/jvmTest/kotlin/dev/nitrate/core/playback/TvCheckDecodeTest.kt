@@ -73,6 +73,7 @@ class TvCheckDecodeSummaryTest {
         val summary = DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), settings, null, emptyList())
         assertEquals("No · software (c2.android.av1.decoder) · 90 frames dropped", summary.seen.first { it.label == "Decode · AV1" }.value)
         val device = HouseholdDevice("u", "U", "d", "TV", 1, summary)
-        assertEquals(listOf("AV1: didn't play smoothly here", "HDR10: not seen at the TV or receiver"), device.problems)
+        // HDR10 once: as the disagreement with what Android reports, not also as "not seen".
+        assertEquals(listOf("AV1: didn't play smoothly here", "Formats · HDR10: Android reports it, but your TV didn't show it"), device.problems)
     }
 }
