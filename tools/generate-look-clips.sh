@@ -37,7 +37,7 @@ labels() {
 }
 
 if want look_blacklevel.mkv; then
-  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='$(bars)':cb=128:cr=128$(labels),drawtext=fontfile=$FONT:text='Nitrate black level check · five numbered bars, no ×':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=900" \
+  "${FF[@]}" -f lavfi -i "color=c=black:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='$(bars)':cb=128:cr=128$(labels),drawtext=fontfile=$FONT:text='Nitrate black level check · bars 1 to 5 show, nothing under ×':fontcolor=0x8c8c8c:fontsize=40:x=(w-tw)/2:y=900" \
     -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -t 20 \
     -c:v libx264 -preset slow -crf 6 -pix_fmt yuv420p -x264-params "keyint=48" \
     -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:a aac -b:a 64k -shortest "$OUT/look_blacklevel.mkv"

@@ -312,7 +312,7 @@ fun TvCheckScreen(
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
-                    clip.format == TvCheck.BLACK_LEVEL -> "All five numbered bars, and no ×?"
+                    clip.format == TvCheck.BLACK_LEVEL -> "Bars 1 to 5 all showed, and nothing under the ×?"
                     clip.format == TvCheck.FILM_GRAIN -> "Fine moving grain over the grey?"
                     clip.isDecode -> "Did it play smoothly?"
                     clip.isPicture -> "Did the TV show it?"
