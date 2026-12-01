@@ -23,7 +23,9 @@ mkdir -p "$OUT"
 
 # Grey, two white bars sweeping sideways (combing shows on their edges), and what the clip is.
 picture() { # label rate
-  echo "color=c=0x404040:size=1920x1080:rate=$2:duration=$D,drawbox=x='mod(t*700\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawbox=x='mod(t*700+960\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawtext=fontfile=$FONT:text='Nitrate decode check · $1':fontcolor=white:fontsize=h*0.05:x=(w-tw)/2:y=h*0.45"
+  # A colon ends drawtext's text (H.264 4:2:2 came out as "2"): each is escaped.
+  local label=${1//:/\\:}
+  echo "color=c=0x404040:size=1920x1080:rate=$2:duration=$D,drawbox=x='mod(t*700\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawbox=x='mod(t*700+960\\,1920)':y=0:w=80:h=ih:color=white:t=fill,drawtext=fontfile=$FONT:text='Nitrate decode check · $label':fontcolor=white:fontsize=h*0.05:x=(w-tw)/2:y=h*0.45"
 }
 tone() { echo "sine=frequency=440:sample_rate=48000:duration=$D"; }
 want() { [[ -z ${ONLY:-} || $ONLY == "$1" ]]; }

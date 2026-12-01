@@ -269,8 +269,9 @@ fun TvCheckScreen(
                                     val counters = videoDecoderCounters?.also { it.ensureUpdated() }
                                     val rendered = counters?.renderedOutputBufferCount ?: 0
                                     dropped = counters?.droppedBufferCount ?: 0
-                                    // Only the interlaced clip needs eyes: the others say themselves whether they played smoothly.
-                                    if (clip.format != TvCheck.INTERLACED) answer(clip, TvCheck.decoded(rendered, dropped ?: 0)) else asking = clip
+                                    // Only the interlaced clip needs eyes: the others say themselves whether they played smoothly,
+                                    // unless no frame was counted (tunneled playback, or nothing shown): then eyes decide.
+                                    if (clip.format != TvCheck.INTERLACED && rendered > 0) answer(clip, TvCheck.decoded(rendered, dropped ?: 0)) else asking = clip
                                 } else asking = clip
                             }
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -287,7 +288,13 @@ fun TvCheckScreen(
             }
             DisposableEffect(player) { onDispose { player.release() } }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
-                AndroidView(factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } }, modifier = Modifier.fillMaxSize())
+                // One window for the whole run: each clip's own player is put on it as that clip starts
+                // (left to the first, the next clips played with nowhere to show and the first's last picture stayed).
+                AndroidView(
+                    factory = { ctx -> PlayerView(ctx).apply { useController = false } },
+                    update = { view -> if (view.player !== player) view.player = player },
+                    modifier = Modifier.fillMaxSize(),
+                )
                 Text(
                     "${clip.title} · Back to stop",
                     style = MaterialTheme.typography.labelLarge,
