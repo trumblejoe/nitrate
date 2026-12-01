@@ -119,10 +119,13 @@ public final class FfmpegLibrary {
     switch (mimeType) {
       case MimeTypes.AUDIO_AAC:
         return "aac";
+      // Nitrate: each MPEG audio layer by its own decoder (the build has mp1, mp2 and mp3).
       case MimeTypes.AUDIO_MPEG:
-      case MimeTypes.AUDIO_MPEG_L1:
-      case MimeTypes.AUDIO_MPEG_L2:
         return "mp3";
+      case MimeTypes.AUDIO_MPEG_L1:
+        return "mp1";
+      case MimeTypes.AUDIO_MPEG_L2:
+        return "mp2";
       case MimeTypes.AUDIO_AC3:
         return "ac3";
       case MimeTypes.AUDIO_E_AC3:

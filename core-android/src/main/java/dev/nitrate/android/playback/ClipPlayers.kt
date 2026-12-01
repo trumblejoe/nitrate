@@ -29,6 +29,16 @@ object ClipPlayers {
                     coreOnly = { settings.dtsCoreOnly },
                 )
             }
+
+            // Nitrate's software video decoder after the device's own, as playback has it.
+            override fun buildVideoRenderers(
+                context: Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                enableDecoderFallback: Boolean, eventHandler: android.os.Handler, eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+                allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+            ) {
+                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)
+            }
         }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(mapOf("Authorization" to server.authorizationHeader()))

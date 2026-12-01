@@ -111,6 +111,8 @@ data class DeviceCapabilities(
         val AUDIO_CODECS = linkedMapOf(
             "aac" to "audio/mp4a-latm",
             "mp3" to "audio/mpeg",
+            // MPEG audio layer II, as TV recordings carry it (the device's decoder, else FFmpeg's).
+            "mp2" to "audio/mpeg-L2",
             "ac3" to "audio/ac3",
             "eac3" to "audio/eac3",
             "truehd" to "audio/true-hd",

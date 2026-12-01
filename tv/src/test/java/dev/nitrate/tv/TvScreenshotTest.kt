@@ -1771,6 +1771,8 @@ class TvScreenshotTest {
         c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(
             "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1),
             "dolby_truehd_51" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true),
+            "decode_av1" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "av1", "AV1", 1, decoder = "c2.android.av1.decoder", dropped = 90),
+            "decode_interlaced" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "interlaced", "Interlaced 1080i", 1, decoder = "OMX.amlogic.mpeg2.decoder"),
         ))) }
     }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
 

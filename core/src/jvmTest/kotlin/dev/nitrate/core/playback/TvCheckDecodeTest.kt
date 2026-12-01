@@ -1,0 +1,78 @@
+package dev.nitrate.core.playback
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class TvCheckDecodeTest {
+    private val caps = caps()
+
+    private fun seen(format: String, title: String, answer: Answer, error: String? = null) =
+        format to SeenClip(answer, format, title, 1, decoder = "c2.android.$format.decoder", dropped = 0, error = error)
+
+    @Test
+    fun stutteringIsMoreThanOneFrameInTwenty() {
+        assertEquals(Answer.YES, TvCheck.decoded(rendered = 480, dropped = 10))
+        assertEquals(Answer.NO, TvCheck.decoded(rendered = 400, dropped = 40))
+        assertEquals(Answer.YES, TvCheck.decoded(rendered = 0, dropped = 0))
+    }
+
+    @Test
+    fun whoDecodedIt() {
+        assertEquals("Nitrate's decoder", TvCheck.decoderKind("nitrate.ffmpeg.h264"))
+        assertEquals("software", TvCheck.decoderKind("c2.android.av1.decoder"))
+        assertEquals("hardware", TvCheck.decoderKind("OMX.amlogic.vp9.decoder.awesome"))
+    }
+
+    @Test
+    fun eachFailedClipGetsItsNarrowestFix() {
+        val all = mapOf(
+            seen(TvCheck.AV1, "AV1", Answer.NO, error = "ERROR_CODE_DECODING_FAILED"),
+            seen(TvCheck.H264_10BIT, "H.264 10-bit", Answer.NO),
+            seen(TvCheck.INTERLACED, "Interlaced 1080i", Answer.NO),
+            seen(TvCheck.MP2, "MP2 sound (TV recordings)", Answer.NO),
+            seen(TvCheck.H264_422, "H.264 4:2:2", Answer.NO),
+            seen(TvCheck.VP9, "VP9", Answer.YES),
+        )
+        val advice = TvCheck.advice(all, caps, PlaybackSettings())
+        val changes = advice.mapNotNull { it.change }
+        assertEquals(
+            listOf(SettingsChange.ConvertHere("av1"), SettingsChange.EightBitOnly("h264"), SettingsChange.DeinterlaceOnServer, SettingsChange.ConvertHere("mp2")),
+            changes,
+        )
+        assertEquals("AV1 didn't play here.", advice.first().text)
+        assertEquals("Server converts MP2 sound", advice.first { it.change == SettingsChange.ConvertHere("mp2") }.changeLabel)
+        assertTrue(advice.any { it.change == null && it.text.startsWith("H.264 4:2:2 stuttered") })
+        // Decode clips aren't receiver answers.
+        assertTrue(advice.none { "receiver" in it.text })
+        assertTrue(TvCheck.quoted(all, null, "mp2").isEmpty())
+
+        // Taken, the fixes aren't offered again.
+        val fixed = changes.fold(PlaybackSettings()) { s, c -> c.apply(s) }
+        assertTrue(TvCheck.advice(all, caps, fixed).all { it.change == null })
+        // And the server then sends progressive video only.
+        assertTrue(CapabilityRules.videoLimits(caps, fixed).all { it.progressiveOnly })
+    }
+
+    @Test
+    fun playingAfterAllUndoesServerConverts() {
+        val all = mapOf(seen(TvCheck.VP9, "VP9", Answer.YES))
+        val a = TvCheck.advice(all, caps, PlaybackSettings(overrides = mapOf("vp9" to Override.NEVER))).single()
+        assertEquals(SettingsChange.ClearOverride("vp9"), a.change)
+    }
+}
+
+class TvCheckDecodeSummaryTest {
+    @Test
+    fun decodeResultsGoToTheSummaryAsTheirOwnLines() {
+        val seen = mapOf(
+            "decode_av1" to SeenClip(Answer.NO, TvCheck.AV1, "AV1", 1, decoder = "c2.android.av1.decoder", dropped = 90),
+            "hdr10" to SeenClip(Answer.NO, "HDR10", "HDR10", 1),
+        )
+        val settings = PlaybackSettings(deviceCheck = DeviceCheck(1, "AFTKRT", seen = seen))
+        val summary = DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), settings, null, emptyList())
+        assertEquals("No · software (c2.android.av1.decoder) · 90 frames dropped", summary.seen.first { it.label == "Decode · AV1" }.value)
+        val device = HouseholdDevice("u", "U", "d", "TV", 1, summary)
+        assertEquals(listOf("AV1: didn't play smoothly here", "HDR10: not seen at the TV or receiver"), device.problems)
+    }
+}

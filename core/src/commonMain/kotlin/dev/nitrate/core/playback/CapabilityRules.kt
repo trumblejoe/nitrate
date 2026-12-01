@@ -109,7 +109,8 @@ object CapabilityRules {
                 maxHeight = maxHeight,
                 tenBit = tenBit || softTenBit,
                 tenBitMaxHeight = if (softTenBit) minOf(SOFTWARE_MAX_HEIGHT, maxHeight) else null,
-                progressiveOnly = c != null && !c.hardware && settings.overrides[cap.id] != Override.ALWAYS,
+                // Software decoding keeps to progressive; "Server deinterlaces" for every codec.
+                progressiveOnly = settings.deinterlaceOnServer || (c != null && !c.hardware && settings.overrides[cap.id] != Override.ALWAYS),
                 // "Always" for the codec: the user says it plays everything.
                 missingProfiles = if (settings.overrides[cap.id] == Override.ALWAYS) emptySet() else c?.missingProfiles.orEmpty(),
                 softwareProfiles = c?.softwareProfiles == true,

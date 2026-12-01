@@ -308,6 +308,12 @@ private fun LazyListScope.advancedPage(
         ) { v -> update { it.copy(tunneling = v) } }
     }
     item {
+        ToggleRow(
+            "Server deinterlaces", settings.deinterlaceOnServer,
+            "For TVs that show 1080i combed",
+        ) { v -> update { it.copy(deinterlaceOnServer = v) } }
+    }
+    item {
         val how = CapabilityRules.profile7(capabilities, settings)
         ToggleRow(
             "Dolby Vision profile 7 as 8.1", settings.convertProfile7,

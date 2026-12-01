@@ -9,7 +9,12 @@ public class TestClipTests
     public void EveryCheckClipShipsAndOpens()
     {
         var clips = TestClipCatalog.All();
-        Assert.Equal(26, clips.Count);
+        Assert.Equal(32, clips.Count);
+        // The decoding clips the TV check plays as playback would.
+        Assert.Equal(
+            new[] { "av1", "h264-10bit", "h264-422", "interlaced", "mp2", "vp9" },
+            clips.Where(c => c.Kind == TestClipKind.Decode).Select(c => c.Format).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal("video/mp2t", TestClipCatalog.Open("decode_mp2")!.Value.ContentType);
         Assert.Equal(4, clips.Count(c => c.Kind == TestClipKind.Picture));
         // The phone's audio sync check: one flash-and-beep clip per sound format.
         Assert.Equal(

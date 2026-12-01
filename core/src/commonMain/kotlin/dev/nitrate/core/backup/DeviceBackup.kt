@@ -124,6 +124,7 @@ object DeviceBackups {
         }
         playback("Ask \"Still watching?\"", onOff(a.askStillWatching), onOff(n.askStillWatching))
         playback("Tunneled playback", onOff(a.tunneling), onOff(n.tunneling))
+        playback("Server deinterlaces", onOff(a.deinterlaceOnServer), onOff(n.deinterlaceOnServer))
         playback("Match frame rate", a.frameRateMatch.label, n.frameRateMatch.label)
         playback("Stay at the film's rate", a.refreshHold.label, n.refreshHold.label)
         playback("3D films", a.threeD.label, n.threeD.label)

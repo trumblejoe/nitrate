@@ -161,6 +161,11 @@ data class PlaybackSettings(
     val receiverModels: Map<String, String> = emptyMap(),
     /** The TV this device shows on, as the user chose or typed it ("OLED C3"; [ReceiverModels]), empty when not said. */
     val tvModel: String = "",
+    /**
+     * The server deinterlaces every interlaced video for this device (it plays only progressive),
+     * for devices that show interlaced pictures combed ([TvCheck]'s interlaced clip).
+     */
+    val deinterlaceOnServer: Boolean = false,
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

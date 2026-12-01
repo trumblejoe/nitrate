@@ -19,6 +19,12 @@ public enum TestClipKind
     /// the same instant, timed by a phone's camera and microphone while a TV plays it.
     /// </summary>
     Sync,
+
+    /// <summary>
+    /// A video or sound format to decode (tools/generate-decode-clips.sh): the TV check plays it as
+    /// playback would and records whether it played, on what decoder and how smoothly.
+    /// </summary>
+    Decode,
 }
 
 /// <summary>One check clip shipped inside the plugin.</summary>
@@ -51,6 +57,12 @@ public static class TestClipCatalog
         ("dolby_truehd_51.mkv", "Dolby TrueHD 5.1", TestClipKind.Sound, "truehd", "The receiver shows Dolby TrueHD, and each speaker plays when it's named."),
         ("dts_51.mkv", "DTS 5.1", TestClipKind.Sound, "dts", "The receiver shows DTS, and each speaker plays when it's named."),
         ("pcm_71.mkv", "7.1 lossless (PCM)", TestClipKind.Sound, "pcm", "The receiver shows multichannel PCM, and all eight speakers play when named."),
+        ("decode_av1.mkv", "AV1", TestClipKind.Decode, "av1", "Plays smoothly."),
+        ("decode_vp9.mkv", "VP9", TestClipKind.Decode, "vp9", "Plays smoothly."),
+        ("decode_h264_10bit.mkv", "H.264 10-bit", TestClipKind.Decode, "h264-10bit", "Plays smoothly."),
+        ("decode_h264_422.mkv", "H.264 4:2:2", TestClipKind.Decode, "h264-422", "Plays smoothly."),
+        ("decode_interlaced.mkv", "Interlaced 1080i", TestClipKind.Decode, "interlaced", "The moving bars' edges are smooth, not combed."),
+        ("decode_mp2.ts", "MP2 sound (TV recordings)", TestClipKind.Decode, "mp2", "Plays with sound."),
         ("sync_pcm.mkv", "Audio sync · PCM", TestClipKind.Sync, "pcm", "Flashes and beeps for the phone to time."),
         ("sync_pcm51.mkv", "Audio sync · PCM 5.1", TestClipKind.Sync, "pcm6", "Flashes and beeps for the phone to time."),
         ("sync_pcm71.mkv", "Audio sync · PCM 7.1", TestClipKind.Sync, "pcm8", "Flashes and beeps for the phone to time."),
@@ -106,5 +118,6 @@ public static class TestClipCatalog
         return stream is null ? null : (stream, ContentTypeOf(file));
     }
 
-    private static string ContentTypeOf(string file) => file.EndsWith(".mkv", StringComparison.Ordinal) ? "video/x-matroska" : "video/mp4";
+    private static string ContentTypeOf(string file) =>
+        file.EndsWith(".mkv", StringComparison.Ordinal) ? "video/x-matroska" : file.EndsWith(".ts", StringComparison.Ordinal) ? "video/mp2t" : "video/mp4";
 }

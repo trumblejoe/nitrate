@@ -7,15 +7,16 @@ import kotlinx.serialization.Serializable
 data class CheckClip(
     val id: String,
     val title: String,
-    /** "Picture" (does the TV switch to HDR?) or "Sound" (does the receiver show the format?). */
+    /** "Picture" (does the TV switch to HDR?), "Sound" (does the receiver show the format?) or "Decode" (does it play here?). */
     val kind: String,
-    /** "HDR10", "HLG", "DOVI" for pictures; "ac3", "eac3", "truehd", "dts", "pcm" for sound. */
+    /** "HDR10", "HLG", "DOVI" for pictures; "ac3", "eac3", "truehd", "dts", "pcm" for sound; [TvCheck.DECODE_FORMATS] for decoding. */
     val format: String,
     val lookFor: String,
     val contentType: String = "video/mp4",
     val size: Long = 0,
 ) {
     val isPicture: Boolean get() = kind.equals("Picture", ignoreCase = true)
+    val isDecode: Boolean get() = kind.equals("Decode", ignoreCase = true)
 }
 
 /** What the user saw for one check clip, and what the device measured while it played. */
@@ -31,6 +32,12 @@ data class SeenClip(
     val displayHdr: Set<String>? = null,
     /** Sound: what a receiver on the network said it was playing, when it answered for the user ([dev.nitrate.core.receiver.ReceiverSignals]). */
     val receiver: String? = null,
+    /** Decode: the decoder that played it ("c2.android.av1.decoder", "nitrate.ffmpeg.h264"). */
+    val decoder: String? = null,
+    /** Decode: frames dropped while it played. */
+    val dropped: Int? = null,
+    /** Decode: the player's error when it couldn't play ("ERROR_CODE_DECODING_FAILED"). */
+    val error: String? = null,
 )
 
 /**
@@ -39,6 +46,25 @@ data class SeenClip(
  * turned into settings to change ([advice]).
  */
 object TvCheck {
+    /** The decode clips' formats: does this device play them, and smoothly? */
+    val DECODE_FORMATS = setOf(AV1, VP9, H264_10BIT, H264_422, INTERLACED, MP2)
+    const val AV1 = "av1"
+    const val VP9 = "vp9"
+    const val H264_10BIT = "h264-10bit"
+    const val H264_422 = "h264-422"
+    const val INTERLACED = "interlaced"
+    const val MP2 = "mp2"
+
+    /** A decode clip that played to its end: it played (Yes) unless more than 1 frame in 20 was dropped (it stuttered). */
+    fun decoded(rendered: Int, dropped: Int): Answer = if (dropped > 0 && dropped * 20 > rendered + dropped) Answer.NO else Answer.YES
+
+    /** Who decoded it, in words: the device's hardware, its software, or Nitrate's own decoder. */
+    fun decoderKind(name: String): String = when {
+        name.startsWith("nitrate.ffmpeg") || name.startsWith("ffmpeg") -> "Nitrate's decoder"
+        name.startsWith("c2.android") || name.startsWith("OMX.google") -> "software"
+        else -> "hardware"
+    }
+
     /** Settings to change after the check, and advice for what no setting fixes. */
     fun advice(seen: Map<String, SeenClip>, caps: DeviceCapabilities, settings: PlaybackSettings): List<TestAdvice> = buildList {
         val pictures = seen.values.filter { it.format in setOf("HDR10", "HLG", "DOVI") }
@@ -57,12 +83,33 @@ object TvCheck {
         if (pictures.isNotEmpty() && pictures.none { it.answer == Answer.YES } && pictures.any { it.answer == Answer.NO }) add(TestAdvice(
             "The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).",
         ))
-        val sounds = seen.values.filter { it.format !in setOf("HDR10", "HLG", "DOVI") }
+        val sounds = seen.values.filter { it.format !in setOf("HDR10", "HLG", "DOVI") && it.format !in DECODE_FORMATS }
         sounds.filter { it.answer == Answer.NO && it.passthrough == true }.forEach {
             add(TestAdvice("${it.title} went out untouched, but the receiver didn't show it: check the receiver's input decode mode (Auto) and that it's the receiver, not the TV, playing the sound."))
         }
         sounds.filter { it.passthrough == false && it.format in AudioPath.BITSTREAM_CODECS }.forEach {
             add(TestAdvice("${it.title} was decoded here rather than sent untouched: the output doesn't take it (on a Fire TV: Display & Sounds → Audio → Surround Sound: Best available)."))
+        }
+        decodeAdvice(seen.values.filter { it.format in DECODE_FORMATS }, settings)
+    }
+
+    private fun MutableList<TestAdvice>.decodeAdvice(decodes: List<SeenClip>, settings: PlaybackSettings) {
+        for (s in decodes.sortedBy { it.format }) {
+            val how = if (s.error != null) "didn't play" else "stuttered"
+            when (s.format) {
+                AV1, VP9, MP2 -> when {
+                    s.answer == Answer.NO && settings.overrides[s.format] != Override.NEVER ->
+                        add(TestAdvice("${s.title} $how here.", SettingsChange.ConvertHere(s.format), "Server converts ${s.title.substringBefore(" (")}"))
+                    s.answer == Answer.YES && settings.overrides[s.format] == Override.NEVER ->
+                        add(TestAdvice("${s.title} played here, but it's set to Server converts.", SettingsChange.ClearOverride(s.format), "Set ${s.title.substringBefore(" (")} back to Automatic"))
+                }
+                H264_10BIT -> if (s.answer == Answer.NO && "h264" !in settings.eightBitOnly)
+                    add(TestAdvice("${s.title} $how here.", SettingsChange.EightBitOnly("h264"), "Convert 10-bit H.264"))
+                H264_422 -> if (s.answer == Answer.NO)
+                    add(TestAdvice("${s.title} $how here: for files like it (some cameras'), the playback fixer's Convert this time."))
+                INTERLACED -> if (s.answer == Answer.NO && !settings.deinterlaceOnServer)
+                    add(TestAdvice("${s.title} looked combed here.", SettingsChange.DeinterlaceOnServer, "Server deinterlaces"))
+            }
         }
     }
 
@@ -79,7 +126,7 @@ object TvCheck {
                 Answer.UNSURE -> "${s.title.substringBefore(" ·")}: not sure in the TV check"
             })
         } }
-        audioCodec?.let { c -> seen.values.filter { it.format == c }.maxByOrNull { it.atMs }?.let { s ->
+        audioCodec?.let { c -> seen.values.filter { it.format == c && c !in DECODE_FORMATS }.maxByOrNull { it.atMs }?.let { s ->
             add(when (s.answer) {
                 Answer.YES -> "The receiver showed ${s.title} in the check"
                 Answer.NO -> "The receiver didn't show ${s.title} in the check"

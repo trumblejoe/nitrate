@@ -145,6 +145,9 @@ data class DeviceSummary(
         /** Most converted titles kept, so the summary stays small. */
         const val MAX_TITLES = 400
 
+        /** Before a decode clip's title in [seen] ("Decode · AV1"). */
+        const val DECODE_LABEL = "Decode · "
+
         fun build(
             deviceName: String,
             model: String,
@@ -177,7 +180,11 @@ data class DeviceSummary(
                 )
             },
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
-                SummaryLine(s.title, s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: ""))
+                SummaryLine(
+                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else s.title,
+                    s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: "") +
+                        (s.decoder?.let { " · ${TvCheck.decoderKind(it)} ($it)" } ?: "") + (s.dropped?.takeIf { it > 0 }?.let { " · $it frames dropped" } ?: "") + (s.error?.let { " · $it" } ?: ""),
+                )
             },
             plays = PlayTrouble.summaryLines(settings),
             output = output?.let { OutputFacts.of(it, settings.receiverModels[it.key].orEmpty()) },
@@ -208,7 +215,10 @@ data class HouseholdDevice(
         get() = buildList {
             val s = summary ?: return@buildList
             s.tests.filter { !it.ok }.forEach { add("${it.name}: ${it.summary}") }
-            s.seen.filter { it.value.startsWith(Answer.NO.label) }.forEach { add("${it.label}: not seen at the TV or receiver") }
+            s.seen.filter { it.value.startsWith(Answer.NO.label) }.forEach {
+                // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
+                add(if (it.label.startsWith(DeviceSummary.DECODE_LABEL)) "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here" else "${it.label}: not seen at the TV or receiver")
+            }
             s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
         }
 }

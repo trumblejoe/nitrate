@@ -57,6 +57,11 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(eightBitOnly = s.eightBitOnly + codec, tenBitAllowed = s.tenBitAllowed - codec)
     }
 
+    /** The server deinterlaces interlaced video for this device (the TV check's interlaced clip looked combed). */
+    data object DeinterlaceOnServer : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(deinterlaceOnServer = true)
+    }
+
     data object AllowDirectPlay : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(allowDirectPlay = true)
     }
