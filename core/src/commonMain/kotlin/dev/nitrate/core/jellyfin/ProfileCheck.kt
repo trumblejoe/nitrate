@@ -27,6 +27,7 @@ object ProfileCheck {
         audioIndex: Int? = null,
         subtitleIndex: Int? = null,
         itemId: String? = null,
+        picturesFromCompanion: Boolean = false,
     ): DeliveryVerdict {
         val profile = JellyfinDeviceProfile.create(caps, settings)
         val video = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
@@ -42,10 +43,13 @@ object ProfileCheck {
         val audioOk = audioCodec == null || direct.any { audioCodec in list(it.audioCodec) }
         val pictureLimits = video?.let { pictureFailures(profile, it, caps, settings) }.orEmpty()
         val bitrateOk = (source.bitrate ?: 0) <= profile.maxStreamingBitrate
-        val burns = subtitle != null && burnsIn(profile, subtitle)
+        // DVD/DVB pictures the Companion hands out (Media3 draws them itself): never burned in.
+        val drawnHere = picturesFromCompanion && caps.engine == dev.nitrate.core.playback.PlayerEngine.MEDIA3 &&
+            dev.nitrate.core.model.isDrawnPictureSubtitle(subtitle?.codec)
+        val burns = subtitle != null && !drawnHere && burnsIn(profile, subtitle)
         // Picture subtitles (PGS, DVD) the device draws embedded can't travel in the converted stream
         // (MPEG-TS, or MP4 on Apple): when anything is converted, the server draws them into the picture.
-        val burnsWhenConverted = subtitle != null && !burns && imageSubtitleCantTravel(profile, subtitle)
+        val burnsWhenConverted = subtitle != null && !burns && !drawnHere && imageSubtitleCantTravel(profile, subtitle)
         val videoOk = videoListed && pictureLimits.isEmpty()
         val transcodeVideo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.videoCodec)
         val convertsSoundTo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.audioCodec).firstOrNull()
@@ -202,7 +206,8 @@ object ProfileCheck {
         itemId: String? = null,
         display: dev.nitrate.core.playback.DisplaySnapshot? = null,
         dvLayers: dev.nitrate.core.playback.DolbyVisionLayers? = null,
+        picturesFromCompanion: Boolean = false,
     ): dev.nitrate.core.playback.PlaybackPrediction = dev.nitrate.core.playback.PlaybackPredictor.predict(
-        source, verdict(caps, settings, source, audioIndex, subtitleIndex, itemId), caps, settings, audioIndex, subtitleIndex, display, dvLayers,
+        source, verdict(caps, settings, source, audioIndex, subtitleIndex, itemId, picturesFromCompanion), caps, settings, audioIndex, subtitleIndex, display, dvLayers,
     )
 }

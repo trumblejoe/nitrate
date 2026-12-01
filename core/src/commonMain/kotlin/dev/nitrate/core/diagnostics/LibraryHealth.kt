@@ -24,6 +24,8 @@ data class HealthScan(val titles: List<HealthTitle>, val missingEpisodes: List<M
 enum class HealthCheck(val title: String, val explain: String) {
     ALWAYS_CONVERTS("Always converted on this device", "The server has to convert these to play them here, every time."),
     TIMING("Sound and picture timing", "Files whose sound can drift from the picture in some players or when converted. Remuxing usually fixes it."),
+    NO_SEEKING("Can't be skipped through", "Files with no index where players look for it: skipping restarts them or does nothing. Nitrate offers to have the server repackage one as it plays; remuxing the file fixes it for good."),
+    VARIABLE_RATE("Variable frame rate", "Files whose frame rate changes as they play (anime often mixes 23.976 and 29.97). The TV's refresh rate can follow only one, so the other parts judder a little."),
     DUPLICATES("Duplicate copies", "The same title twice or more: merge them into versions."),
     NO_ARTWORK("Missing artwork", "No poster or background picture."),
     UNMATCHED("Not identified", "Not matched online: no details or artwork to fetch."),
@@ -68,7 +70,10 @@ object LibraryHealth {
                 val files = if (t.files.isEmpty()) listOf(t.item) else t.files.map { it.first }
                 for (file in files.distinctBy { it.id }) {
                     val found = byId[file.id] ?: continue
-                    add(HealthFinding(HealthCheck.TIMING, file, found.issues.joinToString(" ") { it.text }, fixes = listOf(HealthFix.HOW_IT_PLAYS, HealthFix.OPEN)))
+                    // Each kind under its own heading: skipping and frame rate apart from sound and picture timing.
+                    for ((check, issues) in found.issues.groupBy { FileTimings.check(it) }) {
+                        add(HealthFinding(check, file, issues.joinToString(" ") { it.text }, fixes = listOf(HealthFix.HOW_IT_PLAYS, HealthFix.OPEN)))
+                    }
                 }
             }
         }

@@ -172,6 +172,37 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
 }
 
 /**
+ * A skip in a file that can't be skipped through (no index where the player looks): "Repackage" in
+ * the corner ([show] false hides it). The press has the server pass the same picture and sound on
+ * in a stream that can be skipped, for this title; ✕ puts it aside until the next skip.
+ */
+@Composable
+fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: () -> Unit) {
+    AnimatedVisibility(
+        show,
+        enter = slideInHorizontally { it / 2 } + fadeIn(),
+        exit = slideOutHorizontally { it / 2 } + fadeOut(),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 96.dp),
+    ) {
+        Row(
+            Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Can't skip in this file", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Repackage",
+                color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable(onRepackage).padding(horizontal = 16.dp, vertical = 10.dp),
+            )
+            androidx.compose.material3.IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, "Not now", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/**
  * The next episode's card with a countdown ring; plays it when the ring completes.
  * [seconds] counts down from when the card appears; null (the next film in a collection) waits
  * for "Play now", since a film can have scenes during its credits.

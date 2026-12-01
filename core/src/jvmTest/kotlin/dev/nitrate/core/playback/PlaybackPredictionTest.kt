@@ -58,6 +58,17 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3)
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
         assertTrue(p.reasons.any { it.startsWith("DVD subtitles can't travel in the converted stream") }, p.reasons.toString())
+        // With the Companion handing DVD and DVB tracks out, this device draws them: the sound alone is converted.
+        val dvb = MediaStream(4, StreamKind.SUBTITLE, codec = "dvbsub", language = "eng")
+        val withCompanion = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3, picturesFromCompanion = true)
+        assertEquals(PredictedDelivery.SOUND_CONVERTED, withCompanion.delivery)
+        assertEquals("Shown as they are (picture subtitles)", withCompanion.subtitles)
+        assertEquals(PredictedDelivery.SOUND_CONVERTED, ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvb)), subtitleIndex = 4, picturesFromCompanion = true).delivery)
+        // An external .idx/.sub is never burned in either.
+        val idx = MediaStream(5, StreamKind.SUBTITLE, codec = "dvdsub", language = "eng", isExternal = true)
+        assertEquals(PredictedDelivery.DIRECT, ProfileCheck.predict(tv, PlaybackSettings(), film(subtitles = listOf(idx)), subtitleIndex = 5, picturesFromCompanion = true).delivery)
+        // Only Media3 draws them: on the computer's player the Companion's copy isn't used.
+        assertEquals(PredictedDelivery.CONVERTED, ProfileCheck.predict(tv.copy(engine = PlayerEngine.MPV), PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3, picturesFromCompanion = true).delivery)
         // Apple's player takes no picture subtitles at all: drawn in by the server.
         val apple = caps().copy(engine = PlayerEngine.APPLE)
         val small = MediaSource("s", "mp4", 20_000_000, listOf(MediaStream(0, StreamKind.VIDEO, codec = "hevc", width = 1920, height = 1080), MediaStream(1, StreamKind.AUDIO, codec = "aac", channels = 2), pgs))

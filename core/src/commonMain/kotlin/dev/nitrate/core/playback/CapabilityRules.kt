@@ -96,6 +96,10 @@ object CapabilityRules {
         val refs720: Int? = null,
         /** Level and reference-frame limits only above this height: below it Nitrate's software decoder takes what the device's can't. */
         val limitsAbove: Int = 0,
+        /** The user's own level limit (the fixer's "Always convert above level …"), at every size. */
+        val userLevel: Int? = null,
+        /** The user's own reference-frame limit (the fixer's "Always convert with more than … reference frames"), at every size. */
+        val userRefs: Int? = null,
     )
 
     /** Limits for every allowed video codec, after per-codec and global caps. */
@@ -126,6 +130,8 @@ object CapabilityRules {
                 // "Always" for the codec: the user says it plays everything.
                 missingProfiles = if (settings.overrides[cap.id] == Override.ALWAYS) emptySet() else c?.missingProfiles.orEmpty(),
                 softwareProfiles = c?.softwareProfiles == true,
+                userLevel = settings.codecMaxLevel[cap.id],
+                userRefs = settings.codecMaxRefs[cap.id],
             ).let { limit -> speedLimits(limit, c, settings.overrides[cap.id] == Override.ALWAYS) }
         }
     }

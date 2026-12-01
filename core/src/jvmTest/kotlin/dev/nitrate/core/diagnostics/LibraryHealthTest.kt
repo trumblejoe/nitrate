@@ -99,4 +99,18 @@ class LibraryHealthTest {
         assertTrue("0.42 s after" in f.detail)
         assertEquals("Sound starts 0.4 s late", FileTimings.label(timing[0].issues[0]))
     }
+
+    @Test fun frameRatesAndSkippingHaveTheirOwnHeadings() {
+        val film = movie("m1", "Night Shift")
+        val timing = listOf(FileTiming("m1", listOf(
+            TimingIssue("start-offset", amountMs = 420, text = "The sound starts late."),
+            TimingIssue("variable-frame-rate", text = "The picture switches between 23.976 and 29.97 fps."),
+            TimingIssue("no-seek-index", text = "No index to skip with."),
+        )))
+        val found = LibraryHealth.findings(HealthScan(listOf(title(film)), emptyList()), device, PlaybackSettings(), timing)
+        assertEquals("The sound starts late.", found.getValue(HealthCheck.TIMING).single().detail)
+        assertTrue("23.976 and 29.97" in found.getValue(HealthCheck.VARIABLE_RATE).single().detail)
+        assertEquals("No index to skip with.", found.getValue(HealthCheck.NO_SEEKING).single().detail)
+        assertEquals("Can't be skipped through", FileTimings.label(timing[0].issues[2]))
+    }
 }

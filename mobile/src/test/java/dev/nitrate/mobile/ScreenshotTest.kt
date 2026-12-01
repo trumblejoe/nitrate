@@ -2,6 +2,7 @@ package dev.nitrate.mobile
 
 import androidx.compose.ui.test.performScrollToKey
 import dev.nitrate.mobile.ui.LowerQualityPrompt
+import dev.nitrate.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertCountEquals
@@ -903,6 +904,15 @@ class ScreenshotTest {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AsyncImage(actions.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             LowerQualityPrompt(6_000_000, onLower = {}, onDismiss = {})
+        }
+    }
+
+    /** A file players can't skip through: "Repackage on the server" in the corner, with ✕ to put it aside. */
+    @Test
+    fun playerRepackage() = shoot("phone-player-repackage") { actions ->
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AsyncImage(actions.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            RepackagePrompt(true, onRepackage = {}, onDismiss = {})
         }
     }
 

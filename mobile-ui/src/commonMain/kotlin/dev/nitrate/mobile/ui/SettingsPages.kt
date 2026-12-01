@@ -280,6 +280,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 heading("Troubleshooting")
                 item { Toggle("Allow direct play", null, playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
                 item { Toggle("Allow direct stream", null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
+                item { Toggle("Server deinterlaces", "For screens that show 1080i combed", playback.deinterlaceOnServer) { v -> updatePlayback { it.copy(deinterlaceOnServer = v) } } }
                 heading("Formats")
                 items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id), caps)

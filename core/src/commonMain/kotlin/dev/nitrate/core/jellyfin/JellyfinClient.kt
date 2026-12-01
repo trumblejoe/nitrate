@@ -5,6 +5,8 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.DiscoveredServer
 import dev.nitrate.core.model.ExternalSubtitle
+import dev.nitrate.core.model.isDrawnPictureSubtitle
+import dev.nitrate.core.model.pictureSubtitleMime
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.ItemImages
 import dev.nitrate.core.model.InvalidCredentialsException
@@ -58,6 +60,7 @@ import dev.nitrate.core.pages.WatchFilter
 import dev.nitrate.core.playback.ChannelClip
 import dev.nitrate.core.playback.ChannelTest
 import dev.nitrate.core.playback.DeviceCapabilities
+import dev.nitrate.core.playback.PlayerEngine
 import dev.nitrate.core.playback.PlaybackSettingsRepository
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
@@ -1714,18 +1717,20 @@ class JellyfinClient(
         deviceCaps: DeviceCapabilities?,
         convert: Set<String>,
         maxBitrate: Int?,
+        repackage: Boolean,
     ): PlaybackPlan {
         val settings = playbackSettings.current().let { s -> maxBitrate?.let { s.copy(maxBitrate = it) } ?: s }
-        val directPlay = !forceTranscode && settings.allowDirectPlay
+        val directPlay = !forceTranscode && !repackage && settings.allowDirectPlay
         val directStream = !forceTranscode && settings.allowDirectStream
-        val info = post<PlaybackInfoRequestDto>(
+        val caps = deviceCaps ?: capabilities()
+        suspend fun ask(subtitle: Int?) = post<PlaybackInfoRequestDto>(
             "Items", itemId, "PlaybackInfo",
             body = PlaybackInfoRequestDto(
-                deviceProfile = JellyfinDeviceProfile.create(deviceCaps ?: capabilities(), settings, convert),
+                deviceProfile = JellyfinDeviceProfile.create(caps, settings, convert),
                 maxStreamingBitrate = settings.maxBitrate,
                 startTimeTicks = startMs.msToTicks(),
                 audioStreamIndex = audioIndex,
-                subtitleStreamIndex = subtitleIndex,
+                subtitleStreamIndex = subtitle,
                 mediaSourceId = mediaSourceId,
                 enableDirectPlay = directPlay,
                 enableDirectStream = directStream,
@@ -1735,7 +1740,20 @@ class JellyfinClient(
                 autoOpenLiveStream = true,
             ),
         ).decode<PlaybackInfoResponseDto>()
+        var info = ask(subtitleIndex)
         info.errorCode?.let { error("Server can't play this item: $it") }
+        // DVD/DVB picture subtitles the server would burn into the picture (it can't hand them out
+        // as a file): with the Companion, Media3 draws them itself from the Companion's copy of the
+        // track, so the server is asked again without them (no re-encode for their sake).
+        val burnt = subtitleIndex?.takeIf { it >= 0 && caps.engine == PlayerEngine.MEDIA3 }?.let { index ->
+            val first = (if (mediaSourceId != null) info.mediaSources.firstOrNull { it.id == mediaSourceId } else null) ?: info.mediaSources.firstOrNull()
+            first?.toMediaSource()?.streams?.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == index }
+                ?.takeIf { it.delivery == SubtitleDelivery.ENCODE && isDrawnPictureSubtitle(it.codec) }
+        }?.takeIf { companionHas("picturesubs") }
+        if (burnt != null) {
+            info = ask(-1)
+            info.errorCode?.let { error("Server can't play this item: $it") }
+        }
         // With several versions and none chosen, the one this device plays best: one it can play
         // as it is, then one it only needs repackaged, then the first.
         val dto = (if (mediaSourceId != null) info.mediaSources.firstOrNull { it.id == mediaSourceId } else null)
@@ -1746,7 +1764,7 @@ class JellyfinClient(
 
         val streams = source.streams
         val chosenAudio = audioIndex ?: dto.defaultAudioStreamIndex ?: streams.firstOrNull { it.kind == StreamKind.AUDIO }?.index
-        val chosenSubtitle = subtitleIndex ?: dto.defaultSubtitleStreamIndex ?: -1
+        val chosenSubtitle = burnt?.index ?: subtitleIndex ?: dto.defaultSubtitleStreamIndex ?: -1
         val external = streams
             .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null }
             .mapNotNull { s ->
@@ -1757,7 +1775,18 @@ class JellyfinClient(
         // PGS handed out as a .sup file (while the video is converted): not for Media3's side-loading, drawn by the player's layer.
         val pictures = streams
             .filter { it.kind == StreamKind.SUBTITLE && it.delivery == SubtitleDelivery.EXTERNAL && it.deliveryUrl != null && it.codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup") }
-            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language ?: "Subtitle ${s.index}") }
+            .map { s -> ExternalSubtitle(s.index, absoluteUrl(s.deliveryUrl!!), "application/pgs", s.language, s.title ?: s.language ?: "Subtitle ${s.index}") } +
+            listOfNotNull(
+                burnt?.let { s ->
+                    ExternalSubtitle(
+                        s.index,
+                        url("Nitrate", "Subtitles", itemId, s.index.toString(), "Pictures"),
+                        pictureSubtitleMime(s.codec)!!,
+                        s.language,
+                        s.title ?: s.language ?: "Subtitle ${s.index}",
+                    )
+                },
+            )
 
         val transcodingUrl = dto.transcodingUrl
         val (url, method) = when {

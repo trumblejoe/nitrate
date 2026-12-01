@@ -425,6 +425,11 @@ interface MediaServer {
         convert: Set<String> = emptySet(),
         /** The quality limit for this playback (away, mobile data, lowered); null: the home limit from the settings. */
         maxBitrate: Int? = null,
+        /**
+         * Repackaged on the server rather than played as it is (direct play off): the same picture
+         * and sound in a stream players can skip through, for a file without an index to seek with.
+         */
+        repackage: Boolean = false,
     ): PlaybackPlan
 
     /** Whether the server sees this device on its own network (Jellyfin's System/Endpoint); null when it can't say. */

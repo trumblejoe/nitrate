@@ -68,7 +68,10 @@ public class TimingTests
         var store = new TimingStore(null);
         var id = Guid.NewGuid();
         Assert.True(store.Needs(id, "a|1"));
+        // Checked the older way: checked again once (frame rates from the frames, the seeking index).
         store.Put(id, new TimingResult("a|1", new[] { new TimingIssue("start-offset", null, 400, "x") }, DateTimeOffset.UtcNow));
+        Assert.True(store.Needs(id, "a|1"));
+        store.Put(id, new TimingResult("a|1", new[] { new TimingIssue("start-offset", null, 400, "x") }, DateTimeOffset.UtcNow, TimingResult.CurrentFormat));
         Assert.False(store.Needs(id, "a|1"));
         Assert.True(store.Needs(id, "a|2"));
         Assert.Single(store.WithIssues());

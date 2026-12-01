@@ -73,6 +73,10 @@ data class PlaybackSettings(
     val deviceCheck: DeviceCheck? = null,
     /** Per video codec: largest height to direct play, e.g. 1080 when 4K decodes too slowly. */
     val codecMaxHeight: Map<String, Int> = emptyMap(),
+    /** Per video codec: the highest level to play as it is ([CodecLevels] numbers), set from the fixer when files above it stuttered. */
+    val codecMaxLevel: Map<String, Int> = emptyMap(),
+    /** Per video codec: the most reference frames to play as it is, set from the fixer when files with more stuttered. */
+    val codecMaxRefs: Map<String, Int> = emptyMap(),
     /** Video codecs limited to 8-bit even if the device reports 10-bit support. */
     val eightBitOnly: Set<String> = emptySet(),
     /** Codecs proven to play 10-bit here (by the playback test) though the TV doesn't report it. */

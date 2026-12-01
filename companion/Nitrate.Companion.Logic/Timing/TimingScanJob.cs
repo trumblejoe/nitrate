@@ -41,7 +41,7 @@ public class TimingScanJob : IScheduledTask
     public string Key => "NitrateCheckTiming";
 
     /// <inheritdoc />
-    public string Description => "Looks at how each film and episode was made for things that put sound and picture out of step (an offset at the start, gaps, faulty timestamps), listed in Nitrate's Library health.";
+    public string Description => "Looks at how each film and episode was made for things that put sound and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or stop players skipping through it (no index), listed in Nitrate's Library health.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -87,7 +87,15 @@ public class TimingScanJob : IScheduledTask
             {
                 var probe = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ProbeAsync(item.Path, cancellationToken), cancellationToken).ConfigureAwait(false);
                 var (streams, packets) = TimingFinder.Parse(probe);
-                _store.Put(item.Id, new TimingResult(version, TimingFinder.Find(streams, packets), DateTimeOffset.UtcNow));
+                var issues = TimingFinder.Find(streams, packets).ToList();
+                if (MatroskaIndex.Seekable(item.Path) == false)
+                {
+                    issues.Add(new TimingIssue(
+                        "no-seek-index", null, null,
+                        "The file has no index to skip with where players look for it, so skipping back or forward restarts it or does nothing on Android. Nitrate offers to have the server repackage it as it plays; remuxing the file (with mkvmerge) fixes it for good."));
+                }
+
+                _store.Put(item.Id, new TimingResult(version, issues, DateTimeOffset.UtcNow, TimingResult.CurrentFormat));
             }
             catch (OperationCanceledException)
             {

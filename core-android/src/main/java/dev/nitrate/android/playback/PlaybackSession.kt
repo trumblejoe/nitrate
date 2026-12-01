@@ -168,6 +168,18 @@ class PlaybackSession(
      * limit (bps) one press on "Lower the quality" would play at ([lowerQuality]); null otherwise.
      */
     val lowerQualityOffer: StateFlow<Int?> = _lowerQualityOffer
+
+    private val _skipOffer = MutableStateFlow(false)
+
+    /**
+     * Someone tried to skip in a file the player can't skip through (an MKV without an index where
+     * players look): one press on "Repackage" ([repackageForSkipping]) has the server pass the same
+     * picture and sound on in a stream that can be skipped; false otherwise.
+     */
+    val skipOffer: StateFlow<Boolean> = _skipOffer
+
+    /** This title plays repackaged on the server so it can be skipped through ([repackageForSkipping]). */
+    @Volatile private var repackaged = false
     private val stallCounter = dev.nitrate.core.playback.StallCounter()
 
     /** The item [quality] was decided for: a track change or a fix keeps it (and any lowering); the next title decides afresh. */
@@ -687,10 +699,44 @@ class PlaybackSession(
             val g = group ?: return super.setPlayWhenReady(playWhenReady)
             if (playWhenReady) g.requestPlay() else g.requestPause()
         }
-        override fun seekTo(positionMs: Long) = group?.requestSeek(positionMs) ?: super.seekTo(positionMs)
-        override fun seekTo(mediaItemIndex: Int, positionMs: Long) = group?.requestSeek(positionMs) ?: super.seekTo(mediaItemIndex, positionMs)
-        override fun seekBack() = group?.requestSeek(exo.currentPosition - exo.seekBackIncrement) ?: super.seekBack()
-        override fun seekForward() = group?.requestSeek(exo.currentPosition + exo.seekForwardIncrement) ?: super.seekForward()
+        override fun seekTo(positionMs: Long) = group?.requestSeek(positionMs) ?: if (cantSkip()) offerRepackage() else super.seekTo(positionMs)
+        override fun seekTo(mediaItemIndex: Int, positionMs: Long) = group?.requestSeek(positionMs)
+            ?: if (mediaItemIndex == exo.currentMediaItemIndex && cantSkip()) offerRepackage() else super.seekTo(mediaItemIndex, positionMs)
+        override fun seekBack() = group?.requestSeek(exo.currentPosition - exo.seekBackIncrement) ?: if (cantSkip()) offerRepackage() else super.seekBack()
+        override fun seekForward() = group?.requestSeek(exo.currentPosition + exo.seekForwardIncrement) ?: if (cantSkip()) offerRepackage() else super.seekForward()
+    }
+
+    /**
+     * Skipping can't work in what's playing: a file streamed as it is that Media3 found no index in
+     * (an MKV whose Cues players can't find), so a seek would restart it or do nothing. Not for a
+     * download (nothing to repackage) or a live channel.
+     */
+    private fun cantSkip(): Boolean {
+        val p = _plan.value ?: return false
+        return p.method == PlayMethod.DIRECT_PLAY && localProgress == null && exo.playbackState != Player.STATE_IDLE &&
+            !exo.isCurrentMediaItemSeekable && !exo.isCurrentMediaItemLive && exo.duration != androidx.media3.common.C.TIME_UNSET
+    }
+
+    private fun offerRepackage() {
+        if (!_skipOffer.value) log("Can't skip: the file has no index the player can find; offering to repackage it on the server")
+        _skipOffer.value = true
+    }
+
+    /**
+     * Plays on from here repackaged on the server, for this title: the same picture and sound
+     * (copied, not converted) in a stream that can be skipped through.
+     */
+    fun repackageForSkipping() {
+        val p = _plan.value ?: return
+        _skipOffer.value = false
+        repackaged = true
+        log("Repackaged on the server so it can be skipped through")
+        restart(exo.currentPosition, forceTranscode = forcedTranscode, audioIndex = p.audioIndex, subtitleIndex = p.subtitleIndex)
+    }
+
+    /** "Repackage" put aside: offered again at the next skip. */
+    fun dismissSkipOffer() {
+        _skipOffer.value = false
     }
 
     val controls = object : PlaybackControls {
@@ -1405,7 +1451,7 @@ class PlaybackSession(
             )
         }
         if (localProgress != null) return sync?.let { dev.nitrate.core.playback.PlaybackDiagnosis(dev.nitrate.core.playback.PlaybackQuality.ORIGINAL, "Plays from this device", listOf(it), p) }
-        val d = dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, caps, settings.current(), forcedTranscode, quality = _quality.value, converted = converted)
+        val d = dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, caps, settings.current(), forcedTranscode, quality = _quality.value, converted = converted, stutter = droppedFrames to smoothMs)
         return if (sync == null) d else d.copy(findings = listOf(sync) + d.findings)
     }
 
@@ -1492,7 +1538,7 @@ class PlaybackSession(
         val key = Triple(p, s, caps)
         val prediction = trailPrediction?.takeIf { it.first == key }?.second ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
-                dev.nitrate.core.jellyfin.ProfileCheck.predict(caps, s, p.source, p.audioIndex, p.subtitleIndex.takeIf { it >= 0 }, p.itemId)
+                dev.nitrate.core.jellyfin.ProfileCheck.predict(caps, s, p.source, p.audioIndex, p.subtitleIndex.takeIf { it >= 0 }, p.itemId, picturesFromCompanion = p.pictureSubtitles.any { it.streamIndex == p.subtitleIndex })
             }.getOrNull()
         }.also { trailPrediction = key to it }
         val name = _item.value?.let { i ->
@@ -1653,6 +1699,9 @@ class PlaybackSession(
         if (qualityItem != current.id) {
             qualityItem = current.id
             _lowerQualityOffer.value = null
+            // Repackaging was for that title.
+            repackaged = false
+            _skipOffer.value = false
             stallCounter.reset()
             _quality.value = runCatching { qualityFor() }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
             _quality.value?.let { log("Quality: ${it.describe()}") }
@@ -1693,6 +1742,7 @@ class PlaybackSession(
                 subtitleIndex = subtitleIndex,
                 convert = sound,
                 maxBitrate = maxBitrate,
+                repackage = repackaged,
                 // The same version on a track change; otherwise the one chosen on the details page, if any.
                 mediaSourceId = sourceId ?: _plan.value?.takeIf { it.itemId == current.id }?.mediaSourceId ?: VersionChoices[current.id],
             )
@@ -1908,11 +1958,14 @@ class PlaybackSession(
         return connection.inputStream.use { it.readBytes() }
     }
 
-    // ---- Picture subtitles (PGS) handed out as a file ----
+    // ---- Picture subtitles (PGS, DVD, DVB) handed out as a file ----
 
     private val _pictureTrack = MutableStateFlow<PictureTrack?>(null)
 
-    /** A PGS subtitle the server hands out as a .sup file while it converts the video, drawn in each app's player view; or null. */
+    /**
+     * A picture subtitle drawn in each app's player view, or null: PGS the server hands out as a .sup
+     * file while it converts the video, or a DVD/DVB track the Companion hands out as a pack.
+     */
     val pictureTrack: StateFlow<PictureTrack?> = _pictureTrack
 
     private fun pictureFile(p: PlaybackPlan): dev.nitrate.core.model.ExternalSubtitle? =
@@ -1920,10 +1973,13 @@ class PlaybackSession(
 
     private fun updatePictureSubtitle(p: PlaybackPlan) {
         val file = pictureFile(p)
-        _pictureTrack.value = file?.let { PictureTrack("${p.itemId}/${it.streamIndex}", it.url, mapOf("Authorization" to server.authorizationHeader())) }
+        _pictureTrack.value = file?.let { PictureTrack("${p.itemId}/${it.streamIndex}", it.url, mapOf("Authorization" to server.authorizationHeader()), it.mimeType) }
         if (file != null && _pictureTrack.value?.key != pictureLogged) {
             pictureLogged = _pictureTrack.value?.key
-            log("Subtitles: PGS from the server as a file, drawn here (the converted stream can't carry them)")
+            log(
+                if (file.mimeType == "application/pgs") "Subtitles: PGS from the server as a file, drawn here (the converted stream can't carry them)"
+                else "Subtitles: ${if (file.mimeType == "application/dvbsubs") "DVB" else "DVD"} pictures from the Companion, drawn here (the server would burn them in)",
+            )
         }
     }
     @Volatile private var pictureLogged: String? = null

@@ -88,6 +88,19 @@ fun subtitleMimeType(codec: String?): String? = when (codec?.lowercase()) {
     else -> null
 }
 
+/**
+ * The mime the player's picture-subtitle layer reads a DVD (VobSub) or DVB track as, when the
+ * Companion hands it out as a pack (the server itself can only burn them in); null for other codecs.
+ */
+fun pictureSubtitleMime(codec: String?): String? = when (codec?.lowercase()) {
+    "dvdsub", "dvd_subtitle", "vobsub" -> "application/vobsub"
+    "dvbsub", "dvb_subtitle" -> "application/dvbsubs"
+    else -> null
+}
+
+/** A DVD or DVB picture subtitle the player can draw itself from the Companion's pack. */
+fun isDrawnPictureSubtitle(codec: String?): Boolean = pictureSubtitleMime(codec) != null
+
 /** A subtitle file served separately from the video, side-loaded into the player. */
 data class ExternalSubtitle(val streamIndex: Int, val url: String, val mimeType: String, val language: String?, val label: String)
 
@@ -113,7 +126,10 @@ data class PlaybackPlan(
     val assScripts: Map<Int, String> = emptyMap(),
     /** A download's saved fonts (local paths), for those scripts. */
     val fontFiles: List<String> = emptyList(),
-    /** PGS subtitles the server hands out as .sup files (while it converts the video), drawn by the player's own layer. */
+    /**
+     * Picture subtitles drawn by the player's own layer: PGS the server hands out as .sup files
+     * (while it converts the video), and DVD/DVB tracks the Companion hands out as packs.
+     */
     val pictureSubtitles: List<ExternalSubtitle> = emptyList(),
 ) {
     val mediaSourceId get() = source.id

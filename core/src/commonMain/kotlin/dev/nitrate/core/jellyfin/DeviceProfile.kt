@@ -166,6 +166,15 @@ object JellyfinDeviceProfile {
                     applyConditions = listOfNotNull(ProfileConditionDto("GreaterThan", "Height", limit.limitsAbove.toString()).takeIf { limit.limitsAbove > 0 }),
                     conditions = listOfNotNull(limit.maxLevel?.let { ProfileConditionDto("LessThanEqual", "VideoLevel", it.toString()) }),
                 ).takeIf { it.conditions.isNotEmpty() },
+                // The user's own limits from the fixer (files above them stuttered here), at every size.
+                CodecProfileDto(
+                    type = "Video",
+                    codec = limit.codec,
+                    conditions = listOfNotNull(
+                        limit.userLevel?.let { ProfileConditionDto("LessThanEqual", "VideoLevel", it.toString()) },
+                        limit.userRefs?.let { ProfileConditionDto("LessThanEqual", "RefFrames", it.toString()) },
+                    ),
+                ).takeIf { it.conditions.isNotEmpty() },
                 // Above 720p (to 1080p, and beyond), the reference frames the level's picture buffer holds there.
                 limit.refs1080?.takeIf { limit.limitsAbove == 0 }?.let { refs ->
                     CodecProfileDto(

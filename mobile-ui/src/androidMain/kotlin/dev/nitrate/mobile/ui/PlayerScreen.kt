@@ -465,6 +465,8 @@ actual fun PlayerScreen(
         val lowerOffer by session.lowerQualityOffer.collectAsState()
         val skipNow = PlaybackMoments.skippable(segments, progress.positionMs).takeIf { !showUpNext && scrub == null }
         if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality)
+        val skipOffer by session.skipOffer.collectAsState()
+        if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         SkipButton(skipNow) {
             item?.let { i -> actions.container.skipWatch.skipped(i.id, it, dev.nitrate.android.nowMs()) }
             session.seekTo(it.endMs)

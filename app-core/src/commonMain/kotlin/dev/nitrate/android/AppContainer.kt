@@ -1117,7 +1117,7 @@ class AppContainer(
         val settings = playbackSettings.current()
         // The device's part (decoder, HDR, sound, refresh rate), for the file and tracks the server answered for.
         val prediction = runCatching {
-            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, plan.source, plan.audioIndex, plan.subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId))
+            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, plan.source, plan.audioIndex, plan.subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion())
         }.getOrNull()
         return dev.nitrate.core.playback.PlaybackDoctor.diagnose(plan, capabilities, settings).copy(plan = plan, prediction = prediction)
     }
@@ -1129,9 +1129,10 @@ class AppContainer(
     suspend fun playbackOverview(libraryId: String?, libraryName: String, onProgress: (Int, Int) -> Unit = { _, _ -> }): dev.nitrate.core.playback.PlaybackOverview {
         val settings = playbackSettings.current()
         val display = platform.displaySnapshot()
+        val pictures = picturesFromCompanion()
         val sources = server.playbackSources(libraryId, onProgress)
         val entries = dev.nitrate.core.playback.PlaybackOverview.build(sources) { item, source ->
-            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, source, itemId = item.id, display = display, dvLayers = dvLayersOf(item.id))
+            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, source, itemId = item.id, display = display, dvLayers = dvLayersOf(item.id), picturesFromCompanion = pictures)
         }
         val overview = dev.nitrate.core.playback.PlaybackOverview(
             entries = entries,
@@ -1375,9 +1376,12 @@ class AppContainer(
         server.currentAccountKey?.let { runCatching { dataCache.write(it, "testplays", _testPlays.value, testPlaySerializer) } }
     }
 
+    /** The Companion hands out DVD/DVB picture subtitles, which this device then draws itself (never burned in). */
+    fun picturesFromCompanion(): Boolean = companion.value?.features?.contains("picturesubs") == true
+
     /** How [itemId] would play here, worked out on the device alone (no call to the server's playback decision). */
     suspend fun predictPlayback(itemId: String, source: dev.nitrate.core.model.MediaSource, audioIndex: Int? = null, subtitleIndex: Int? = null): dev.nitrate.core.playback.PlaybackPrediction =
-        dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, playbackSettings.current(), source, audioIndex, subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId))
+        dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, playbackSettings.current(), source, audioIndex, subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion())
 
     /** Applies a fix found by [checkPlayback] (settings and versions; tracks are chosen in the player). */
     suspend fun applyPlaybackFix(itemId: String, fix: dev.nitrate.core.playback.PlaybackFix) {

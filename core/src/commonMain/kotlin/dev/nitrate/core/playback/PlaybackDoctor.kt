@@ -23,6 +23,21 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(codecMaxHeight = s.codecMaxHeight - codec)
     }
 
+    /** The server converts [codec] above [level] on this device (files above it stuttered here). */
+    data class LimitLevel(val codec: String, val level: Int) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(codecMaxLevel = s.codecMaxLevel + (codec to level))
+    }
+
+    /** The server converts [codec] with more than [refs] reference frames on this device (files with more stuttered here). */
+    data class LimitRefs(val codec: String, val refs: Int) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(codecMaxRefs = s.codecMaxRefs + (codec to refs))
+    }
+
+    /** Lifts [codec]'s level and reference-frame limits. */
+    data class LiftLevelLimits(val codec: String) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(codecMaxLevel = s.codecMaxLevel - codec, codecMaxRefs = s.codecMaxRefs - codec)
+    }
+
     data class AllowTenBit(val codec: String) : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(eightBitOnly = s.eightBitOnly - codec, tenBitAllowed = s.tenBitAllowed + codec)
     }
@@ -174,6 +189,8 @@ object PlaybackDoctor {
         quality: QualityDecision? = null,
         /** Formats this play has the server convert alone (one that failed here, or "Convert this time"). */
         converted: Set<String> = emptySet(),
+        /** This play's frames dropped and its smooth playing time (ms) so far: a picture that keeps stuttering. */
+        stutter: Pair<Int, Long>? = null,
     ): PlaybackDiagnosis {
         val reasons = plan.transcodeReasons.toSet()
         val streams = plan.source.streams
@@ -243,6 +260,10 @@ object PlaybackDoctor {
             }
         }
 
+        if (video != null && stutter != null && plan.method != PlayMethod.TRANSCODE && video.codec?.lowercase() !in converted) {
+            stutterFinding(video, caps, settings, stutter.first, stutter.second)?.let { findings += it }
+        }
+
         if (video != null) {
             val codec = video.codec?.lowercase()
             if (codec !in converted && handles("VideoCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported", "VideoCodecTagNotSupported")) {
@@ -259,7 +280,7 @@ object PlaybackDoctor {
                     "VideoRotationNotSupported" in reasons -> "The video is stored rotated, which this device can't undo itself"
                     else -> "The video uses more reference frames than this device's decoder takes"
                 }
-                findings += PlaybackFinding("The picture needs converting", "$what, so the server converts the picture.", versionFixes(plan),
+                findings += PlaybackFinding("The picture needs converting", "$what, so the server converts the picture.", liftLevelLimits(video, settings) + versionFixes(plan),
                     adminTip = "A version encoded for playback devices (for example H.264 or HEVC, progressive) would play directly.")
             }
         }
@@ -406,10 +427,88 @@ object PlaybackDoctor {
         PlaybackFix.Change(SettingsChange.ConvertHere(id), "Always convert $name here", "Saved for this device (Picture & sound → Advanced → Formats: Server converts).")
             .takeIf { settings.overrides[id] != Override.NEVER }
 
+    /** Frames dropped a minute past which this play's picture counts as stuttering (as [PlayTrouble.JERKY_PER_MINUTE]). */
+    private const val STUTTER_MIN_MS = 60_000L
+
+    /**
+     * The picture keeps dropping frames in this play, played here: tied to the file's level and
+     * (H.264) reference frames when they're more than the decoder is rated for, with "Convert this
+     * time" and "Always convert above that here"; else said plainly with "Convert this time" alone.
+     * Nothing when it isn't stuttering, or a software decoder's own finding says it already.
+     */
+    fun stutterFinding(video: MediaStream, caps: DeviceCapabilities, settings: PlaybackSettings, dropped: Int, playedMs: Long): PlaybackFinding? {
+        if (playedMs < STUTTER_MIN_MS || !PlayTrouble.jerky(dropped, playedMs)) return null
+        val codec = video.codec?.lowercase() ?: return null
+        val decoder = caps.video[codec] ?: return null
+        if (!decoder.hardware) return null
+        val name = codecName(codec)
+        val perMinute = dropped * 60_000L / playedMs
+        val rated = decoder.maxLevel?.takeIf { codec in CodecLevels.LEVELLED }
+        val fileLevel = video.level?.takeIf { codec in CodecLevels.LEVELLED }
+        val w = video.width
+        val h = video.height
+        val refs = video.refFrames?.takeIf { codec == "h264" && it > 1 }
+        val refsNeed = if (refs != null && w != null && h != null) CodecLevels.h264LevelForRefs(refs, w, h) else null
+        val convertNow = PlaybackFix.ConvertPart(codec, "Convert this time", "From this moment, for this play: the server converts the picture; the sound goes as it is.")
+        val dropping = "It has dropped about $perMinute frames a minute here."
+        return when {
+            rated != null && fileLevel != null && fileLevel > rated -> PlaybackFinding(
+                "The picture stutters: the file asks more than the decoder is rated for",
+                "$dropping This file is $name level ${CodecLevels.label(codec, fileLevel)}; this device's $name decoder is rated ${CodecLevels.label(codec, rated)}. Have the server convert it.",
+                listOfNotNull(
+                    convertNow,
+                    PlaybackFix.Change(
+                        SettingsChange.LimitLevel(codec, rated),
+                        "Always convert $name above level ${CodecLevels.label(codec, rated)} here",
+                        "Saved for this device; Formats lists it, and holding OK there (a long press) clears it.",
+                    ).takeIf { (settings.codecMaxLevel[codec] ?: Int.MAX_VALUE) > rated },
+                ),
+            )
+            rated != null && refs != null && w != null && h != null && refsNeed != null && refsNeed > rated -> {
+                val holds = CodecLevels.h264MaxRefFrames(rated, w, h)
+                PlaybackFinding(
+                    "The picture stutters: too many reference frames for the decoder",
+                    "$dropping This file uses $refs reference frames at ${h}p, which takes level ${CodecLevels.label(codec, refsNeed)}" +
+                        (fileLevel?.let { " (it's labelled ${CodecLevels.label(codec, it)})" } ?: "") +
+                        "; this device's $name decoder is rated ${CodecLevels.label(codec, rated)}, which holds $holds at that size. Have the server convert it.",
+                    listOfNotNull(
+                        convertNow,
+                        PlaybackFix.Change(
+                            SettingsChange.LimitRefs(codec, holds),
+                            "Always convert $name with more than $holds reference frames here",
+                            "Saved for this device; Formats lists it, and holding OK there (a long press) clears it.",
+                        ).takeIf { (settings.codecMaxRefs[codec] ?: Int.MAX_VALUE) > holds },
+                    ),
+                )
+            }
+            else -> PlaybackFinding(
+                "The picture stutters",
+                "$dropping " + (
+                    if (fileLevel != null && rated != null) "The file ($name level ${CodecLevels.label(codec, fileLevel)}${refs?.let { ", $it reference frames" } ?: ""}) is within what the decoder is rated for (${CodecLevels.label(codec, rated)}), so it may be the network or the TV. "
+                    else ""
+                    ) + "Having the server convert it may help.",
+                listOf(convertNow),
+            )
+        }
+    }
+
+    /** "Lift the level limit for H.264" when the user's own level or reference-frame limit is what converts [video]. */
+    private fun liftLevelLimits(video: MediaStream, settings: PlaybackSettings): List<PlaybackFix> {
+        val codec = video.codec?.lowercase() ?: return emptyList()
+        val level = settings.codecMaxLevel[codec]?.takeIf { l -> video.level?.let { it > l } == true }
+        val refs = settings.codecMaxRefs[codec]?.takeIf { r -> video.refFrames?.let { it > r } == true }
+        if (level == null && refs == null) return emptyList()
+        val what = listOfNotNull(level?.let { "level ${CodecLevels.label(codec, it)}" }, refs?.let { "$it reference frames" }).joinToString(" and ")
+        return listOf(PlaybackFix.Change(SettingsChange.LiftLevelLimits(codec), "Lift the $what limit for ${codecName(codec)}", "It was set because files above it stuttered here."))
+    }
+
     private fun videoCodecFinding(video: MediaStream, codec: String?, caps: DeviceCapabilities, settings: PlaybackSettings, plan: PlaybackPlan): PlaybackFinding {
         val name = codecName(codec)
         codec?.let { settingsBlocks(it, name, settings) }?.let { (text, fixes) ->
             return PlaybackFinding("$name is converted here", text, fixes + versionFixes(plan))
+        }
+        liftLevelLimits(video, settings).takeIf { it.isNotEmpty() }?.let { lift ->
+            return PlaybackFinding("$name above your limit is converted here", "You chose to have the server convert $name files like this one here, after files like it stuttered.", lift + versionFixes(plan))
         }
         val decoder = codec?.let { caps.video[it] }
         val detail = listOfNotNull(video.profile, video.bitDepth?.let { "$it-bit" }).joinToString(", ")

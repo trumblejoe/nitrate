@@ -369,6 +369,8 @@ private fun LazyListScope.advancedPage(
             }
             val limits = listOfNotNull(
                 settings.codecMaxHeight[cap.id]?.let { "limited to ${it}p" },
+                settings.codecMaxLevel[cap.id]?.let { "up to level ${dev.nitrate.core.playback.CodecLevels.label(cap.id, it)}" },
+                settings.codecMaxRefs[cap.id]?.let { "up to $it reference frames" },
                 "8-bit only".takeIf { cap.id in settings.eightBitOnly },
                 "10-bit allowed (passed the test)".takeIf { cap.id in settings.tenBitAllowed },
                 "software decoder: up to 1080p unless set to This device".takeIf { c != null && !c.hardware && settings.overrides[cap.id] != dev.nitrate.core.playback.Override.ALWAYS },
@@ -576,6 +578,8 @@ private fun CapabilityRow(
             update { s ->
                 s.copy(
                     codecMaxHeight = s.codecMaxHeight - cap.id,
+                    codecMaxLevel = s.codecMaxLevel - cap.id,
+                    codecMaxRefs = s.codecMaxRefs - cap.id,
                     eightBitOnly = s.eightBitOnly - cap.id,
                     tenBitAllowed = s.tenBitAllowed - cap.id,
                 )

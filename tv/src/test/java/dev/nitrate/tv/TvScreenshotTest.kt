@@ -2954,6 +2954,14 @@ class TvScreenshotTest {
         }
     }
 
+    /** A file players can't skip through: "Repackage on the server" in the action corner, focused so one OK takes it. */
+    @Test fun repackage() = shoot("tv-player-repackage", act = { check(focusedHasText("Repackage on the server")) }) { c ->
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            coil3.compose.AsyncImage(c.server.backdropUrl(MediaItem("series-1", "", ItemKind.SERIES)), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            dev.nitrate.tv.ui.player.RepackageBanner(takeFocus = true, onRepackage = {}, modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp))
+        }
+    }
+
     /** Skip intro / Skip recap over the video, focused so one OK skips. */
     /** Skip intro in the action corner, as the player shows it: one prompt at a time (`PlaybackMoments.skippable`). */
     @Test fun skipIntro() = shoot("tv-skip-intro") { c ->

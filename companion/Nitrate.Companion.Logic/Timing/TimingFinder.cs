@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Nitrate.Companion.Timing;
 
 /// <summary>One thing wrong with a file's timing, for Library health.</summary>
-/// <param name="Kind">"start-offset", "audio-gap", "video-gap", "audio-backwards", "video-backwards" or "variable-frame-rate".</param>
+/// <param name="Kind">"start-offset", "audio-gap", "video-gap", "audio-backwards", "video-backwards", "variable-frame-rate" or "no-seek-index".</param>
 /// <param name="AtMs">Where in the file (null: the whole file).</param>
 /// <param name="AmountMs">How big (the offset, the gap; null when it doesn't apply).</param>
 /// <param name="Text">In plain words.</param>
@@ -72,16 +72,64 @@ public static class TimingFinder
             Gaps(packets.Where(p => p.Stream == video.Index).ToList(), useDts: true, VideoGapMs, "video-gap", "the picture", issues);
             // Video packets come in decoding order: their decode times must only go forward.
             Backwards(packets.Where(p => p.Stream == video.Index).Select(p => p.DtsMs).ToList(), "video-backwards", "the picture", issues);
-            if (video.AverageFps is > 0 and var avg && video.BaseFps is > 0 and var b && Math.Abs(avg - b) / b > 0.05)
+            var rates = Rates(packets.Where(p => p.Stream == video.Index).Select(p => p.PtsMs).OfType<long>().ToList());
+            if (rates.Count >= 2)
+            {
+                // Mixed standard rates (anime moving between 23.976 and 29.97): the TV's refresh rate can only match one.
+                var named = string.Join(" and ", rates.Select(r => Fps(r)));
+                issues.Add(new TimingIssue(
+                    "variable-frame-rate", null, null,
+                    $"The picture switches between {named} fps. The TV's refresh rate can follow only one of them, so the other parts judder a little; converting it to one steady rate evens that out."));
+            }
+            else if (video.AverageFps is > 0 and var avg && video.BaseFps is > 0 and var b && Math.Abs(avg - b) / b > 0.05)
             {
                 issues.Add(new TimingIssue(
                     "variable-frame-rate", null, null,
-                    $"The picture's frame rate varies (on average {avg.ToString("0.###", CultureInfo.InvariantCulture)} fps against {b.ToString("0.###", CultureInfo.InvariantCulture)}), as phone recordings and some web videos do. Players can drift on it; converting it to a steady rate fixes that."));
+                    $"The picture's frame rate varies (on average {Fps(avg)} fps against {Fps(b)}), as phone recordings and some web videos do. Players can drift on it; converting it to a steady rate fixes that."));
             }
         }
 
         return issues;
     }
+
+    /// <summary>The frame rates a file's video is made of.</summary>
+    public static readonly double[] StandardRates = { 23.976, 24, 25, 29.97, 30, 47.952, 48, 50, 59.94, 60, 119.88, 120 };
+
+    /// <summary>Frames per window when measuring the rate (whole-millisecond timestamps even out over it).</summary>
+    public const int Window = 24;
+
+    /// <summary>
+    /// The standard frame rates the picture runs at, from its frames' times ([pts], any order): the
+    /// rate over each run of <see cref="Window"/> frames, matched to the nearest standard rate within
+    /// 1%; a rate counts when it holds at least 5% of the runs (and two of them). Runs straddling a
+    /// change match nothing and are left out.
+    /// </summary>
+    public static IReadOnlyList<double> Rates(IReadOnlyList<long> pts)
+    {
+        var times = pts.Distinct().OrderBy(t => t).ToList();
+        var counts = new Dictionary<double, int>();
+        var windows = 0;
+        for (var i = 0; i + Window < times.Count; i += Window)
+        {
+            var span = times[i + Window] - times[i];
+            if (span <= 0)
+            {
+                continue;
+            }
+
+            windows++;
+            var fps = Window * 1000.0 / span;
+            var match = StandardRates.Where(r => Math.Abs(fps - r) / r < 0.01).OrderBy(r => Math.Abs(fps - r)).Select(r => (double?)r).FirstOrDefault();
+            if (match is { } m)
+            {
+                counts[m] = counts.GetValueOrDefault(m) + 1;
+            }
+        }
+
+        return counts.Where(kv => kv.Value >= 2 && kv.Value >= windows * 0.05).Select(kv => kv.Key).OrderBy(r => r).ToList();
+    }
+
+    private static string Fps(double fps) => fps.ToString("0.###", CultureInfo.InvariantCulture);
 
     private static void Gaps(IReadOnlyList<ProbedPacket> list, bool useDts, long minimum, string kind, string what, List<TimingIssue> issues)
     {

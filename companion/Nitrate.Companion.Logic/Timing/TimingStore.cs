@@ -6,7 +6,12 @@ namespace Nitrate.Companion.Timing;
 /// <param name="Version">The file and its change date when checked (a new file is checked again).</param>
 /// <param name="Issues">What's wrong (empty: checked, fine).</param>
 /// <param name="Checked">When.</param>
-public record TimingResult(string Version, IReadOnlyList<TimingIssue> Issues, DateTimeOffset Checked);
+/// <param name="Format">How it was checked: 2 adds the frame rates measured from the frames and the seeking index (every file is checked again once).</param>
+public record TimingResult(string Version, IReadOnlyList<TimingIssue> Issues, DateTimeOffset Checked, int Format = 0)
+{
+    /// <summary>What results are checked as now.</summary>
+    public const int CurrentFormat = 2;
+}
 
 /// <summary>Results kept in the server's data folder (timing.json), one per title.</summary>
 public class TimingStore
@@ -34,7 +39,7 @@ public class TimingStore
     }
 
     /// <summary>Whether [item] needs checking (never checked, or checked as another version).</summary>
-    public bool Needs(Guid item, string version) => Get(item) is not { } r || r.Version != version;
+    public bool Needs(Guid item, string version) => Get(item) is not { } r || r.Version != version || r.Format < TimingResult.CurrentFormat;
 
     /// <summary>Keeps [item]'s result.</summary>
     public void Put(Guid item, TimingResult result)

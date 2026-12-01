@@ -256,6 +256,7 @@ fun PlayerScreen(
     val error by session.error.collectAsState()
     val notice by session.notice.collectAsState()
     val lowerOffer by session.lowerQualityOffer.collectAsState()
+    val skipOffer by session.skipOffer.collectAsState()
     // The result of "Send log", shown like a notice for a while.
     var logMessage by remember { mutableStateOf<String?>(null) }
     val logScope = rememberCoroutineScope()
@@ -408,7 +409,7 @@ fun PlayerScreen(
         // Focus goes to play/pause only from the player itself (or from nowhere): a pop-up that has
         // it (Up Next, Skip intro/recap/credits, a credits-scene banner) keeps it, so the key that
         // brought the controls back, and OK after it, act on the pop-up.
-        if (controlsVisible && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null) controlFocus.playPause()
+        if (controlsVisible && (rootFocused || !playerHasFocus) && creditAction == null && lowerOffer == null && !skipOffer) controlFocus.playPause()
     }
     // A pop-up closed: the controls stay up a while longer (presses in it weren't counted) and focus
     // goes back to the button that opened it, so one Back closes it and the next hides the controls.
@@ -568,7 +569,9 @@ fun PlayerScreen(
     // room (else just above them), gliding between. Subtitles lift above it, and above the controls.
     // It kept buffering: "Lower the quality", when nothing else is in the corner or open.
     val showLower = lowerOffer != null && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
-    val actionShowing = showUpNext || showSkip || creditAction != null || showLower
+    // A skip in a file that can't be skipped through: "Repackage", likewise.
+    val showRepackage = skipOffer && !showLower && !showUpNext && !showSkip && creditAction == null && panel == Panel.NONE && person == null && stillAsk == null
+    val actionShowing = showUpNext || showSkip || creditAction != null || showLower || showRepackage
     var actionSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     // What the subtitle view was last styled with (a plain holder: not state, nothing redraws for it).
     val subtitleLook = remember { arrayOfNulls<Any>(1) }
@@ -604,6 +607,7 @@ fun PlayerScreen(
             showUpNext -> { upNextHidden = true; refocus() }
             creditAction != null -> { creditAction = null; refocus() }
             showLower -> { session.dismissLowerQuality(); refocus() }
+            showRepackage -> { session.dismissSkipOffer(); refocus() }
             skipSegment != null && skipFocused -> { skipFaded = skipSegment; skipFocused = false; refocus() }
             // The same whether playing or paused: Back hides the controls, then leaves.
             controlsVisible -> { controlsVisible = false; runCatching { rootFocus.requestFocus() } }
@@ -946,6 +950,12 @@ fun PlayerScreen(
         }
         // Gone while it had focus (faded or its part ended): focus goes back where it belongs.
         LaunchedEffect(showSkip) { if (!showSkip && skipFocused) { skipFocused = false; refocus() } }
+
+        if (showRepackage) {
+            ActionCorner(actionBottom, onSize = { actionSize = it }) {
+                RepackageBanner(takeFocus = true, onRepackage = { session.repackageForSkipping(); refocus() })
+            }
+        }
 
         if (showLower) lowerOffer?.let { to ->
             ActionCorner(actionBottom, onSize = { actionSize = it }) {

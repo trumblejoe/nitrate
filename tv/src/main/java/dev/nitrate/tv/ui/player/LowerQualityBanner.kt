@@ -40,3 +40,23 @@ fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modi
         }
     }
 }
+
+/**
+ * A skip in a file that can't be skipped through (no index where the player looks): "Repackage" in
+ * the action corner, taking focus ([takeFocus]) so one OK has the server pass the same picture and
+ * sound on in a stream that can be skipped (this title only); Back puts it aside.
+ */
+@Composable
+fun RepackageBanner(takeFocus: Boolean, onRepackage: () -> Unit, modifier: Modifier = Modifier) {
+    val focus = rememberPromptFocus("repackage", takeFocus)
+    Row(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("Can't skip in this file", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Spacer(Modifier.width(18.dp))
+        Button(onClick = onRepackage, modifier = focus.modifier) {
+            Text("Repackage on the server")
+        }
+    }
+}

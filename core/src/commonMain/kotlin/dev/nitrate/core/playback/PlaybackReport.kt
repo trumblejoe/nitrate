@@ -100,6 +100,8 @@ data class PlaybackReport(
         line("Dolby Vision profile 7 plays ${CapabilityRules.profile7(caps, settings).label}")
         if (settings.overrides.isNotEmpty()) line("Format choices: ${settings.overrides.entries.joinToString(", ") { "${it.key}=${it.value.label}" }}")
         if (settings.codecMaxHeight.isNotEmpty()) line("Height limits: ${settings.codecMaxHeight}")
+        if (settings.codecMaxLevel.isNotEmpty()) line("Level limits: " + settings.codecMaxLevel.entries.joinToString { "${it.key} ${CodecLevels.label(it.key, it.value)}" })
+        if (settings.codecMaxRefs.isNotEmpty()) line("Reference-frame limits: ${settings.codecMaxRefs}")
         if (settings.eightBitOnly.isNotEmpty()) line("8-bit only: ${settings.eightBitOnly.joinToString(", ")}")
         if (settings.tenBitAllowed.isNotEmpty()) line("10-bit allowed by test: ${settings.tenBitAllowed.joinToString(", ")}")
         line()

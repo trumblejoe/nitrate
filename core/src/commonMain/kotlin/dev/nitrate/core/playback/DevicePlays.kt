@@ -34,7 +34,37 @@ object DevicePlays {
     }
 
     /** Every row, picture then HDR then sound; formats nothing reports or checked left out, except the common ones. */
-    fun rows(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> = picture(caps, settings) + hdr(caps, settings) + sound(caps, settings)
+    fun rows(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> = picture(caps, settings) + listOfNotNull(interlaced(caps, settings)) + hdr(caps, settings) + sound(caps, settings)
+
+    /** The row's id for interlaced video (1080i TV recordings, DVDs). */
+    const val INTERLACED = "interlaced"
+
+    /**
+     * Interlaced video: the device's hardware decoders deinterlace it (how well varies by box), its
+     * software decoder doesn't (the server does then); the TV check's interlaced clip says whether it
+     * looked combed, and "Server deinterlaces" (Picture & sound) has the server do it for everything.
+     */
+    private fun interlaced(caps: DeviceCapabilities, settings: PlaybackSettings): Row? {
+        if (caps.video.isEmpty()) return null
+        val seen = settings.deviceCheck?.seen.orEmpty().values.filter { it.format == TvCheck.INTERLACED }.maxByOrNull { it.atMs }
+        val hardware = caps.video.values.any { it.hardware }
+        val onServer = settings.deinterlaceOnServer
+        var row = Row(
+            INTERLACED, "Interlaced video (1080i, DVDs)", Group.PICTURE,
+            if (hardware) "hardware decoders deinterlace (how well depends on the box)" else "software only: doesn't deinterlace",
+            null,
+            seen?.let { "TV check: " + when (it.answer) { Answer.YES -> "smooth, no comb lines"; Answer.NO -> "looked combed"; else -> "not sure" } },
+            if (onServer) Override.NEVER else null,
+            if (onServer || !hardware) "server deinterlaces it" else "deinterlaced here",
+        )
+        row = when {
+            seen?.answer == Answer.NO && !onServer -> row.copy(
+                disagreement = "Looked combed in the TV check, but it's deinterlaced here",
+                fix = SettingsChange.DeinterlaceOnServer, fixLabel = "Server deinterlaces")
+            else -> row
+        }
+        return row
+    }
 
     /** How many rows disagree. */
     fun disagreements(rows: List<Row>): Int = rows.count { it.disagreement != null }

@@ -11,8 +11,11 @@ package dev.nitrate.core.playback
  * (Media3's `PgsParser`), so each set can be decoded only when it's due.
  */
 object SupFile {
-    /** One display set: when it shows (ms) and where its sections are in [Parsed.sections]. */
-    data class DisplaySet(val startMs: Long, val offset: Int, val length: Int)
+    /**
+     * One display set: when it shows (ms), for how long when that's known (else until the next),
+     * and where its sections are in [Parsed.sections].
+     */
+    data class DisplaySet(val startMs: Long, val offset: Int, val length: Int, val durationMs: Long? = null)
 
     class Parsed(val sections: ByteArray, val sets: List<DisplaySet>)
 
@@ -57,5 +60,12 @@ object SupFile {
             if (sets[mid].startMs <= ms) { found = mid; lo = mid + 1 } else hi = mid - 1
         }
         return found
+    }
+
+    /** The set showing at [ms]: the last to start at or before it, unless its own duration has run out (-1: none). */
+    fun showingAt(sets: List<DisplaySet>, ms: Long): Int {
+        val i = indexAt(sets, ms)
+        val d = sets.getOrNull(i)?.durationMs ?: return i
+        return if (ms < sets[i].startMs + d) i else -1
     }
 }

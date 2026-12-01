@@ -59,6 +59,8 @@ public class CompanionController : ControllerBase
         features.Add("devices");
         // What the server's conversion of the caller's own playback does with each part (GET /Nitrate/Playback/Conversion).
         features.Add("conversion");
+        // DVD and DVB picture subtitles as a pack the apps draw over a converted picture (GET /Nitrate/Subtitles/{itemId}/{index}/Pictures).
+        features.Add("picturesubs");
         if (TestClipsCode.TestClipCatalog.All().Count > 0)
         {
             features.Add("testclips");
