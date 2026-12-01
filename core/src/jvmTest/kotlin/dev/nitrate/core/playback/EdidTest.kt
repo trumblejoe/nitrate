@@ -34,6 +34,15 @@ class EdidTest {
         b[i++] = ((3 shl 5) or vsdb.size).toByte()
         vsdb.forEach { b[i++] = it.toByte() }
         b[e + 2] = (i - e).toByte()
+        return sealed(b)
+    }
+
+    /** Each block's last byte set so the block adds up to 0, as a real EDID's does. */
+    private fun sealed(b: ByteArray): ByteArray {
+        for (base in b.indices step 128) {
+            val sum = (base until base + 127).sumOf { b[it].toInt() and 0xFF }
+            b[base + 127] = ((256 - sum % 256) % 256).toByte()
+        }
         return b
     }
 
@@ -64,6 +73,36 @@ class EdidTest {
     }
 
     @Test
+    fun aBlockThatDoesntAddUpIsSkipped() {
+        // A damaged extension: the name still reads, but no latency or format is made up from it.
+        val damaged = edid().also { it[128 + 10] = (it[128 + 10] + 1).toByte() }
+        val f = Edid.parse(damaged)!!
+        assertEquals("LG TV SSCR2", f.name)
+        assertNull(f.videoLatencyMs)
+        assertTrue(f.formats.isEmpty())
+        // A damaged base block: nothing at all.
+        assertNull(Edid.parse(edid().also { it[20] = (it[20] + 1).toByte() }))
+    }
+
+    /** HDMI 2.1: the base block says one extension for older devices; the override block says how many there really are. */
+    @Test
+    fun theOverrideBlockCountsTheRealExtensions() {
+        val b = ByteArray(384)
+        edid().copyInto(b, 0, 0, 128)
+        // Block 1: the override block (extended tag 0x78, count 2) and nothing else.
+        b[128] = 0x02; b[129] = 3
+        b[132] = ((7 shl 5) or 2).toByte(); b[133] = 0x78; b[134] = 2
+        b[130] = 7
+        // Block 2: the audio block (Dolby TrueHD only).
+        b[256] = 0x02; b[257] = 3
+        b[260] = ((1 shl 5) or 3).toByte(); b[261] = ((12 shl 3) or 7).toByte(); b[262] = 0x04; b[263] = 0
+        b[258] = 8
+        sealed(b)
+        assertEquals(2, Edid.eeodbCount(b))
+        assertEquals(listOf("truehd"), Edid.parse(b)!!.formats)
+    }
+
+    @Test
     fun hexTextAsSomeBoxesWriteIt() {
         val hex = edid().joinToString("") { ((it.toInt() and 0xFF) + 0x100).toString(16).substring(1) }.chunked(32).joinToString("\n")
         assertEquals("LG TV SSCR2", Edid.parse(Edid.fromHex(hex)!!)!!.name)
@@ -85,5 +124,59 @@ class EdidTest {
         assertNull(DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), taken, null, emptyList(), output = output).delays)
         val measured = AvSync.saved(taken, device, output.label, mapOf("pcm2" to -30), emptyMap())
         assertEquals(-30, AvSync.delayFor(measured, device, "pcm2"))
+    }
+
+    private fun real(name: String) = Edid.parse(Edid.fromHex(javaClass.getResource("/edid/$name")!!.readText())!!)!!
+
+    /** Real EDIDs (linuxhw/EDID, CC BY 4.0), checked against what edid-decode reads from them. */
+    @Test
+    fun realReceiversTvsAndASoundbar() {
+        val avr = real("denon-avrhd.hex")
+        assertEquals("DENON-AVRHD", avr.name)
+        assertEquals("DON", avr.maker)
+        assertEquals(setOf("dts", "ac3", "dtshd", "eac3", "eac3joc", "truehd"), avr.formats.toSet())
+        assertEquals(8, avr.pcmChannels)
+        assertTrue(avr.dtsX)
+        assertTrue(avr.truehdAtmos)
+        assertEquals("4.2.0.0", avr.address)
+        // Like most real receivers, it gives no lip-sync latencies: nothing is suggested.
+        assertNull(avr.videoLatencyMs)
+        assertNull(avr.suggestedDelayMs)
+
+        assertEquals(setOf("dts", "ac3", "dtshd", "eac3", "eac3joc", "truehd"), real("denon-avr.hex").formats.toSet())
+        assertEquals("2.3.0.0", real("denon-avr.hex").address)
+
+        val lg = real("lg-tv-sscr2-atmos.hex")
+        assertEquals("LG TV SSCR2", lg.name)
+        assertEquals(setOf("ac3", "dts", "dtshd", "eac3", "eac3joc", "truehd"), lg.formats.toSet())
+        assertTrue(lg.dtsX && lg.truehdAtmos)
+
+        // A newer LG TV straight into the box: stereo PCM only, on its first input.
+        val lg2024 = real("lg-tv-2024.hex")
+        assertTrue(lg2024.formats.isEmpty())
+        assertEquals(2, lg2024.pcmChannels)
+        assertEquals("1.0.0.0", lg2024.address)
+
+        // A soundbar: its name padded with spaces, stereo PCM, behind the TV's second input.
+        val bar = real("yamaha-yas-207.hex")
+        assertEquals("YAS-207", bar.name)
+        assertEquals(2, bar.pcmChannels)
+        assertEquals("2.1.0.0", bar.address)
+    }
+
+    @Test
+    fun whatTheReceiverListsAgainstWhatTheBoxSends() {
+        val avr = real("denon-avr.hex")
+        // The box sends only Dolby Digital and DTS untouched (a Fire TV on "Dolby Digital Plus" off, say).
+        val box = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8, claims = listOf("ac3", "dts"))
+        val notes = avr.disagreements(box)
+        assertEquals(1, notes.size)
+        assertTrue(notes[0].startsWith("DENON-AVR lists Dolby Digital Plus, Dolby Digital Plus with Atmos, DTS-HD and DTS:X, Dolby TrueHD with Atmos, but this box doesn't send them untouched"), notes[0])
+        // The box claims more than a stereo soundbar lists.
+        val bar = real("yamaha-yas-207.hex").disagreements(SoundOutput(OutputKind.HDMI, "YAS-207", 2, claims = listOf("ac3")))
+        assertTrue(bar.single().startsWith("This box says it can send Dolby Digital untouched, but YAS-207 doesn't list it"), bar.single())
+        // In agreement, or over ARC (the EDID is the TV's then): nothing to say.
+        assertTrue(avr.disagreements(box.copy(claims = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd"))).isEmpty())
+        assertTrue(avr.disagreements(box.copy(kind = OutputKind.HDMI_ARC)).isEmpty())
     }
 }

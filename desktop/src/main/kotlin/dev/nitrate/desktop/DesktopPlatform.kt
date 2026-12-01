@@ -141,6 +141,9 @@ class DesktopPlatform(
         )
     }
 
+    // The displays' EDIDs: every desktop system lets a program read them (Windows' registry, Linux's DRM files, macOS' ioreg).
+    override fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = DisplayEdid.cached()
+
     // Theme songs and new-episode notifications aren't on the desktop yet.
     override fun themeMusic(server: MediaServer): ThemeMusic = ThemeMusic.None
     override fun newEpisodes(server: MediaServer): NewEpisodeNotifier = NewEpisodeNotifier.None

@@ -37,4 +37,24 @@ class SharedDelaysTest {
         assertNull(again.delays)
         assertNotNull(again.measured.singleOrNull { it.label.endsWith("· shared start") })
     }
+
+    @Test
+    fun whatSuchSetupsReportOverHdmiWhenNobodyMeasured() {
+        val reportedOnly = shared.copy(records = 0, sound = emptyMap(), picture = emptyMap(), reportedRecords = 2, reportedVideoMs = 90, reportedAudioMs = 20)
+        // Nothing measured: no measured offer, but the shared report.
+        assertNull(ReceiverFixes.delayOffer(PlaybackSettings(), device, output.label, reportedOnly))
+        val offer = ReceiverFixes.sharedReportOffer(PlaybackSettings(), device, output.label, reportedOnly)!!
+        assertEquals("AVR-S540BT + OLED C3 report picture 90 ms, sound 20 ms (2 setups): audio sync +70 ms", offer.headline)
+        assertEquals(70, AvSync.delayFor(ReceiverFixes.take(PlaybackSettings(), offer), device, "pcm2"))
+        // Latencies that agree say nothing; without any, nothing either.
+        assertNull(ReceiverFixes.sharedReportOffer(PlaybackSettings(), device, output.label, reportedOnly.copy(reportedVideoMs = 25)))
+        assertNull(ReceiverFixes.sharedReportOffer(PlaybackSettings(), device, output.label, shared))
+    }
+
+    @Test
+    fun theHdmiReportGoesIntoTheSummaryWithTheOutput() {
+        val report = EdidFacts("DENON-AVR", "DON", 80, 20, listOf("dts"), 8, "2.3.0.0")
+        val summary = DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), PlaybackSettings(), null, emptyList(), output = output, reported = report)
+        assertEquals(report, summary.output!!.reported)
+    }
 }

@@ -84,6 +84,10 @@ data class CommunityDelays(
     val records: Int = 0,
     val sound: Map<String, Int> = emptyMap(),
     val picture: Map<String, Int> = emptyMap(),
+    /** How many shared what the HDMI device reports of its lip-sync, and the medians. */
+    val reportedRecords: Int = 0,
+    val reportedVideoMs: Int? = null,
+    val reportedAudioMs: Int? = null,
 )
 
 /**
@@ -190,6 +194,24 @@ object ReceiverFixes {
             change = SettingsChange.UseReportedDelay(device, label, delay),
             action = "Use as a start",
             mark = "🔌",
+        )
+    }
+
+    /**
+     * What setups like this one report of their lip-sync over HDMI ([CommunityDelays.reportedRecords]),
+     * as a starting point when nobody measured one and this box can't read its own report.
+     */
+    fun sharedReportOffer(own: PlaybackSettings, device: String, label: String, community: CommunityDelays?): ReceiverOffer? {
+        val c = community?.takeIf { it.reportedRecords > 0 } ?: return null
+        val delay = EdidFacts(videoLatencyMs = c.reportedVideoMs, audioLatencyMs = c.reportedAudioMs).suggestedDelayMs ?: return null
+        if (device in own.measuredSync) return null
+        val setup = listOfNotNull(c.model.ifBlank { c.receiver }.takeIf { it.isNotBlank() }, c.tv.takeIf { it.isNotBlank() }).joinToString(" + ")
+        return ReceiverOffer(
+            decode = null, devices = c.reportedRecords,
+            headline = "$setup report picture ${c.reportedVideoMs} ms, sound ${c.reportedAudioMs} ms (${c.reportedRecords} ${if (c.reportedRecords == 1) "setup" else "setups"}): audio sync ${AvSync.signed(delay)}",
+            change = SettingsChange.UseReportedDelay(device, label, delay),
+            action = "Use as a start",
+            mark = "🔁",
         )
     }
 

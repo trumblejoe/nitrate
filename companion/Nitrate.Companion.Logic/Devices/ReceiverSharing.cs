@@ -35,6 +35,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="EightBitOnly">Codecs converted when 10-bit.</param>
 /// <param name="HeightLimits">Codecs converted above a height.</param>
 /// <param name="Delays">The phone's measured audio sync on this output, as numbers (never a shared starting point).</param>
+/// <param name="Reported">What the HDMI device says of itself in its EDID, where the box could read it (never its serial number or place on the chain).</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -56,7 +57,18 @@ public record SharedReceiverRecord(
     IReadOnlyList<string> ServerConverts,
     IReadOnlyList<string> EightBitOnly,
     IReadOnlyDictionary<string, int> HeightLimits,
-    SharedDelays Delays);
+    SharedDelays Delays,
+    SharedReported? Reported);
+
+/// <summary>What an HDMI device's EDID says: its name, lip-sync latencies and sound formats.</summary>
+/// <param name="Name">The name it gives.</param>
+/// <param name="VideoLatencyMs">How long its picture takes, ms.</param>
+/// <param name="AudioLatencyMs">How long its sound takes, ms.</param>
+/// <param name="Formats">The sound formats it lists.</param>
+/// <param name="PcmChannels">The most PCM channels it takes.</param>
+/// <param name="DtsX">Its DTS-HD entry says DTS:X.</param>
+/// <param name="TruehdAtmos">Its MAT entry says TrueHD with Atmos.</param>
+public record SharedReported(string Name, int? VideoLatencyMs, int? AudioLatencyMs, IReadOnlyList<string> Formats, int? PcmChannels, bool DtsX, bool TruehdAtmos);
 
 /// <summary>Audio sync the phone measured: per way the sound goes out and per picture, in ms.</summary>
 /// <param name="Sound">"pcm2", "dts"… to ms.</param>
@@ -158,7 +170,31 @@ public static class ReceiverSharing
             choices.ValueKind == JsonValueKind.Object && choices.TryGetProperty("HeightLimits", out var hl) && hl.ValueKind == JsonValueKind.Object
                 ? hl.EnumerateObject().Where(p => TokenName.IsMatch(p.Name) && p.Value.ValueKind == JsonValueKind.Number && p.Value.TryGetInt32(out var h) && h is >= 1 and <= 4320).Take(MaxTokens).ToDictionary(p => p.Name, p => p.Value.GetInt32(), StringComparer.Ordinal)
                 : new Dictionary<string, int>(),
-            DelaysOf(s));
+            DelaysOf(s),
+            ReportedOf(output));
+    }
+
+    /// <summary>The longest lip-sync latency an EDID can give (HDMI: 251 means 500 ms).</summary>
+    public const int MaxLatencyMs = 500;
+
+    private static SharedReported? ReportedOf(JsonElement output)
+    {
+        if (output.ValueKind != JsonValueKind.Object || !output.TryGetProperty("Reported", out var r) || r.ValueKind != JsonValueKind.Object)
+        {
+            return null;
+        }
+
+        int? Ms(string name) => r.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var ms) && ms is >= 0 and <= MaxLatencyMs ? ms : null;
+        var name = Fit(Text(r, "Name"));
+        var channels = r.TryGetProperty("PcmChannels", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var n) && n is >= 1 and <= 32 ? n : (int?)null;
+        return new SharedReported(
+            name.Length <= MaxModel ? name : name[..MaxModel],
+            Ms("VideoLatencyMs"),
+            Ms("AudioLatencyMs"),
+            FormatsOf(r, "Formats"),
+            channels,
+            r.TryGetProperty("DtsX", out var x) && x.ValueKind == JsonValueKind.True,
+            r.TryGetProperty("TruehdAtmos", out var t) && t.ValueKind == JsonValueKind.True);
     }
 
     /// <summary>The longest audio sync a record may hold (tools/receivers.py's limit, the apps' too).</summary>

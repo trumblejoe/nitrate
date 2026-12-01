@@ -200,6 +200,21 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     )
                 }
                 item { Toggle("Keep sound in sync", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                // What the HDMI device or display says of itself, where this device can read its EDID (computers; some boxes).
+                item {
+                    val platform = c.platform
+                    val report by androidx.compose.runtime.produceState<Pair<dev.nitrate.core.playback.EdidFacts, List<String>>?>(null) {
+                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                            runCatching { platform.hdmiReport()?.let { it to it.disagreements(platform.soundOutput()) } }.getOrNull()
+                        }
+                    }
+                    report?.let { (r, notes) ->
+                        ListItem(
+                            headlineContent = { Text("HDMI device report") },
+                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text("⚠ $it", color = accentColor()) } } },
+                        )
+                    }
+                }
                 // DTS to a receiver (only where this device passes DTS through): the whole DTS-HD
                 // stream, its DTS core only, or decoded here.
                 if (caps.audio["dts"]?.passthrough == true || playback.dtsOutput != dev.nitrate.core.playback.DtsOutput.PASS_THROUGH) item {

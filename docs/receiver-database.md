@@ -35,6 +35,10 @@ than 5 records a day from one account is refused with a comment saying why.
   rates, frame-rate matching, and what the server converts (formats, 10-bit, above a height).
 - **Plays**, **Measured**, **Checked**: how real plays went per format, the phone's audio sync
   measurements, and the answers to Nitrate's TV & receiver check (by its own clips' titles).
+- **Reported**: what the HDMI device says of itself in its EDID, where the box could read it: its
+  name, lip-sync latencies, sound formats, PCM channels, DTS:X and TrueHD with Atmos. Never its
+  serial number or its place on the HDMI chain. `summary.json`'s `Delays` gives each setup's
+  reported medians too, offered when nobody measured that setup.
 - **Delays**: the phone's audio sync measurements as numbers (milliseconds per way the sound goes
   out and per picture: refresh rate, 4K, HDR), only ones the phone measured, never a starting point
   taken from this database or from the HDMI device's own report. `summary.json`'s `Delays` gives

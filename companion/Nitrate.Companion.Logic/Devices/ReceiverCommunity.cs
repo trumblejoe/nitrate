@@ -52,7 +52,12 @@ public record BoxTv(string Tv, int Records, IReadOnlyDictionary<string, int> Ser
 /// <param name="Records">How many records it's from.</param>
 /// <param name="Sound">Per way the sound goes out, in ms.</param>
 /// <param name="Picture">Per picture (rate, 4K, HDR), in ms.</param>
-public record CommunityDelays(string Receiver, string Model, string Tv, string Device, int Records, IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture);
+/// <param name="ReportedRecords">How many shared what the HDMI device reports of its lip-sync.</param>
+/// <param name="ReportedVideoMs">Their reported picture latency's median.</param>
+/// <param name="ReportedAudioMs">Their reported sound latency's median.</param>
+public record CommunityDelays(
+    string Receiver, string Model, string Tv, string Device, int Records, IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture,
+    int ReportedRecords = 0, int? ReportedVideoMs = null, int? ReportedAudioMs = null);
 
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
@@ -170,6 +175,8 @@ public class ReceiverCommunity
                 return new Dictionary<string, CommunityDelays>();
             }
 
+            static int? Latency(JsonElement e, string name) =>
+                e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var ms) && ms is >= 0 and <= ReceiverSharing.MaxLatencyMs ? ms : null;
             static IReadOnlyDictionary<string, int> Ms(JsonElement e, string name) =>
                 e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object
                     ? v.EnumerateObject()
@@ -178,7 +185,9 @@ public class ReceiverCommunity
                     : new Dictionary<string, int>();
             return list.EnumerateArray()
                 .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Key") is { Length: > 0 } && Text(t, "Receiver") is { Length: > 0 })
-                .Select(t => new CommunityDelays(Text(t, "Receiver")!, Text(t, "Model") ?? string.Empty, Text(t, "Tv") ?? string.Empty, Text(t, "Device") ?? string.Empty, Count(t, "Records"), Ms(t, "Sound"), Ms(t, "Picture")))
+                .Select(t => new CommunityDelays(
+                    Text(t, "Receiver")!, Text(t, "Model") ?? string.Empty, Text(t, "Tv") ?? string.Empty, Text(t, "Device") ?? string.Empty, Count(t, "Records"), Ms(t, "Sound"), Ms(t, "Picture"),
+                    Count(t, "ReportedRecords"), Latency(t, "ReportedVideoMs"), Latency(t, "ReportedAudioMs")))
                 .GroupBy(t => DelayKey(t.Receiver, t.Model, t.Tv, t.Device))
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }

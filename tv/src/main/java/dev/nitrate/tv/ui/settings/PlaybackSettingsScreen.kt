@@ -75,7 +75,9 @@ fun PlaybackSettingsScreen(
     val soundOutput = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value
     val receiver = soundOutput?.name.orEmpty()
     val model = soundOutput?.let { settings.receiverModels[it.key] }.orEmpty()
-    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.tvModel, settings.decodeHere, settings.dtsCoreOnly, settings.eightBitOnly, settings.codecMaxHeight, settings.overrides) {
+    // The HDMI setup changing (a receiver switching inputs, the TV turning on) asks again.
+    val hdmiChanges by dev.nitrate.android.playback.EdidReader.changes(androidx.compose.ui.platform.LocalContext.current).collectAsState(0)
+    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.tvModel, hdmiChanges, settings.decodeHere, settings.dtsCoreOnly, settings.eightBitOnly, settings.codecMaxHeight, settings.overrides) {
         value = if (page == PlaybackPage.MAIN) receiverOffers(receiver, model) else emptyList()
     }
     val scope = rememberCoroutineScope()
@@ -192,10 +194,17 @@ private fun LazyListScope.mainPage(
     // What the HDMI device says of itself (name, lip-sync latencies, sound formats), only on boxes that let Nitrate read it.
     item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
-        val report by androidx.compose.runtime.produceState<dev.nitrate.core.playback.EdidFacts?>(null, output) {
+        val changes by dev.nitrate.android.playback.EdidReader.changes(androidx.compose.ui.platform.LocalContext.current).collectAsState(0)
+        val report by androidx.compose.runtime.produceState<dev.nitrate.core.playback.EdidFacts?>(null, output, changes) {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nitrate.android.playback.EdidReader.read() }
         }
-        report?.let { ChoiceRow("HDMI device report", "", it.describe()) {} }
+        report?.let { r ->
+            Column {
+                ChoiceRow("HDMI device report", "", r.describe()) {}
+                // Where it and this box disagree about what goes untouched.
+                r.disagreements(output).forEach { note -> ChoiceRow("⚠ $note", "", null) {} }
+            }
+        }
     }
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.

@@ -365,6 +365,12 @@ object AvSync {
     /** A sound output's key for [PlaybackSettings.measuredSync]: its [SoundOutput.key], "#tunneled" for tunneled playback. */
     fun deviceKey(output: String?, tunneled: Boolean): String = (output ?: "unknown") + if (tunneled) "#tunneled" else ""
 
+    /**
+     * The key for a display's own starting point where no sound output is known (a computer: the
+     * display whose EDID was read), [PlaybackSettings.measuredSync]'s key like [deviceKey].
+     */
+    fun displayKey(name: String): String = "DISPLAY:" + name.trim()
+
     /** The output in words for [MeasuredSync.label]. */
     fun deviceLabel(output: String, tunneled: Boolean): String = output + if (tunneled) " · tunneled" else ""
 

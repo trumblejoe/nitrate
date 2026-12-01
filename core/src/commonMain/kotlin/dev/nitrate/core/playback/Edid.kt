@@ -25,6 +25,10 @@ data class EdidFacts(
     val pcmChannels: Int? = null,
     /** Where it sits on the HDMI chain ("1.0.0.0": straight into the TV's first input; "1.1.0.0": behind another device). */
     val address: String = "",
+    /** Its DTS-HD entry says DTS:X. */
+    val dtsX: Boolean = false,
+    /** Its MAT entry says Dolby TrueHD with object audio (Atmos). */
+    val truehdAtmos: Boolean = false,
 ) {
     /**
      * The audio sync its latencies call for (positive: the sound later), or null when it doesn't
@@ -45,10 +49,30 @@ data class EdidFacts(
         (formats.map { formatName(it) } + listOfNotNull(pcmChannels?.let { "PCM $it ch" })).takeIf { it.isNotEmpty() }?.joinToString(", "),
     ).joinToString(" · ")
 
+    /**
+     * Where what the HDMI device lists and what Android says this box sends it untouched
+     * ([SoundOutput.claims]) disagree, as notes. Only for a device the box is plugged straight
+     * into ([OutputKind.HDMI]): over ARC/eARC the EDID read is the TV's, not the receiver's.
+     * A format it lists that the box doesn't send points at the box or its sound settings; one the
+     * box says it sends that the device doesn't list points at the device's input settings.
+     */
+    fun disagreements(output: SoundOutput?): List<String> {
+        if (output?.kind != OutputKind.HDMI) return emptyList()
+        val who = name.ifBlank { output.name.ifBlank { "The HDMI device" } }
+        val claims = output.claims.toSet()
+        val compared = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd")
+        return buildList {
+            val unsent = compared.filter { it in formats && it !in claims }
+            if (unsent.isNotEmpty()) add("$who lists ${unsent.joinToString(", ") { formatName(it) }}, but this box doesn't send ${if (unsent.size == 1) "it" else "them"} untouched: the box's sound settings (Surround: Auto or Best available, not Stereo or PCM), or the box can't")
+            val unlisted = compared.filter { it in claims && it !in formats }
+            if (unlisted.isNotEmpty()) add("This box says it can send ${unlisted.joinToString(", ") { formatName(it) }} untouched, but $who doesn't list ${if (unlisted.size == 1) "it" else "them"}: the device's input settings, or another device in between")
+        }
+    }
+
     private fun formatName(key: String): String = when (key) {
         "eac3joc" -> "Dolby Digital Plus with Atmos"
-        "dtshd" -> "DTS-HD"
-        "truehd" -> "Dolby TrueHD"
+        "dtshd" -> if (dtsX) "DTS-HD and DTS:X" else "DTS-HD"
+        "truehd" -> if (truehdAtmos) "Dolby TrueHD with Atmos" else "Dolby TrueHD"
         else -> codecLabel(key)
     }
 }
@@ -60,9 +84,13 @@ object Edid {
     /** The HDMI Licensing IEEE id that marks the HDMI vendor block (little-endian in the EDID). */
     private const val HDMI_OUI = 0x000C03
 
-    /** Null when [bytes] isn't an EDID. */
+    /** Whether the 128-byte block at [base] adds up (every byte, its checksum included, to 0 mod 256). */
+    fun blockValid(bytes: ByteArray, base: Int): Boolean =
+        base + 128 <= bytes.size && (base until base + 128).sumOf { bytes[it].toInt() and 0xFF } % 256 == 0
+
+    /** Null when [bytes] isn't an EDID, or its base block doesn't add up (a half-read or damaged file). */
     fun parse(bytes: ByteArray): EdidFacts? {
-        if (bytes.size < 128 || !bytes.copyOfRange(0, 8).contentEquals(HEADER)) return null
+        if (bytes.size < 128 || !bytes.copyOfRange(0, 8).contentEquals(HEADER) || !blockValid(bytes, 0)) return null
         fun u(i: Int) = bytes[i].toInt() and 0xFF
         val makerBits = (u(8) shl 8) or u(9)
         val maker = listOf((makerBits shr 10) and 31, (makerBits shr 5) and 31, makerBits and 31)
@@ -78,10 +106,15 @@ object Edid {
         var address = ""
         val formats = linkedSetOf<String>()
         var pcm: Int? = null
-        val blocks = minOf(u(126), bytes.size / 128 - 1)
+        var dtsX = false
+        var truehdAtmos = false
+        // HDMI 2.1 TVs may give older devices a count of 1 here and the real one in an override
+        // block (HF-EEODB) at the start of the first CTA extension.
+        val blocks = minOf(eeodbCount(bytes) ?: u(126), bytes.size / 128 - 1)
         for (b in 1..blocks) {
             val base = b * 128
-            if (u(base) != 0x02) continue
+            // A block that doesn't add up is skipped: better nothing than a made-up latency.
+            if (u(base) != 0x02 || !blockValid(bytes, base)) continue
             val dtd = u(base + 2).takeIf { it in 4..127 } ?: continue
             var i = base + 4
             while (i < base + dtd) {
@@ -100,8 +133,9 @@ object Edid {
                             2 -> formats += "ac3"
                             7 -> formats += "dts"
                             10 -> { formats += "eac3"; if (u(o + 2) and 1 == 1) formats += "eac3joc" }
-                            11 -> formats += "dtshd"
-                            12 -> formats += "truehd"
+                            // Byte 3: DTS-HD's bit 1 is DTS:X, MAT's bit 0 is TrueHD with object audio (Atmos).
+                            11 -> { formats += "dtshd"; if (u(o + 2) and 2 != 0) dtsX = true }
+                            12 -> { formats += "truehd"; if (u(o + 2) and 1 != 0) truehdAtmos = true }
                         }
                     }
                     // Vendor block: HDMI's carries the address and the lip-sync latencies.
@@ -116,7 +150,19 @@ object Edid {
                 i += len + 1
             }
         }
-        return EdidFacts(name, maker, video, audio, formats.toList(), pcm, address)
+        return EdidFacts(name, maker, video, audio, formats.toList(), pcm, address, dtsX, truehdAtmos)
+    }
+
+    /**
+     * The extension count an HDMI Forum EDID Extension Override Data Block gives (extended tag 0x78,
+     * the first data block of the first CTA extension), or null without one.
+     */
+    fun eeodbCount(bytes: ByteArray): Int? {
+        if (bytes.size < 256) return null
+        fun u(i: Int) = bytes[i].toInt() and 0xFF
+        if (u(128) != 0x02 || u(130) < 7) return null
+        val header = u(132)
+        return if (header shr 5 == 7 && (header and 31) >= 2 && u(133) == 0x78) u(134).takeIf { it >= 1 } else null
     }
 
     /** A latency byte: 0 not given, 255 no such output, else (value − 1) × 2 ms. */

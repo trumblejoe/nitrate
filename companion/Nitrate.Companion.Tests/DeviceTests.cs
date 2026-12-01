@@ -73,7 +73,8 @@ public class DeviceTests
         {"DeviceName":"Joe's living room","Model":"AFTKRT","App":"Nitrate 0.1.124",
          "Converted":[{"ItemId":"abc","Name":"A Secret Film","Delivery":"Converted"}],
          "Tests":[{"ItemId":"abc","Name":"A Secret Film","Summary":"ok","Ok":true}],
-         "Output":{"Name":"DENON-AVR","Kind":"HDMI","MaxChannels":8,"Claims":["ac3","dts","dtshd"]},
+         "Output":{"Name":"DENON-AVR","Kind":"HDMI","MaxChannels":8,"Claims":["ac3","dts","dtshd"],
+           "Reported":{"Name":"DENON-AVR","Maker":"DON","VideoLatencyMs":80,"AudioLatencyMs":20,"Formats":["dts","eac3joc","aac"],"PcmChannels":8,"Address":"2.3.0.0","DtsX":true,"TruehdAtmos":false,"Serial":"123456"}},
          "Sound":{"DecodeHere":["dts"],"DtsCoreOnly":false},
          "Plays":[{"Label":"DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched","Value":"4 plays: 3 drifted"}],
          "Measured":[{"Label":"DENON-AVR (HDMI)","Value":"Decoded here · 5.1 +165 ms"}],
@@ -96,6 +97,13 @@ public class DeviceTests
         // The phone's measured delays as numbers, kept within what the repository's check accepts.
         Assert.Equal(new Dictionary<string, int> { ["pcm6"] = 165, ["dts"] = -60 }, record.Delays.Sound);
         Assert.Equal(new Dictionary<string, int> { ["2160"] = -30 }, record.Delays.Picture);
+        // The HDMI device's own report: its name, latencies and formats, never its place on the chain or anything else it sent.
+        var reported = record.Reported!;
+        Assert.Equal(80, reported.VideoLatencyMs);
+        Assert.Equal(new[] { "dts", "eac3joc" }, reported.Formats);
+        Assert.True(reported.DtsX);
+        Assert.DoesNotContain("2.3.0.0", JsonSerializer.Serialize(record));
+        Assert.DoesNotContain("123456", JsonSerializer.Serialize(record));
         var text = JsonSerializer.Serialize(record);
         foreach (var never in new[] { "joe", "Joe's", "living room", "tv-1", "Secret", "abc", "sam" })
         {
@@ -163,7 +171,7 @@ public class DeviceTests
            "Tvs":[{"Tv":"OLED C3","Records":2,"ServerConverts":{},"EightBitOnly":{"hevc":2},"HeightLimited":{}}]}],
          "Delays":[
            {"Key":"DENON-AVR|AVRS540BT|OLEDC3|AFTKRT","Receiver":"DENON-AVR","Model":"AVR-S540BT","Tv":"OLED C3","Device":"AFTKRT","Records":2,"Sound":{"pcm2":-40},"Picture":{"2160":-30}},
-           {"Key":"DENON-AVR||OLEDC3|","Receiver":"DENON-AVR","Model":"","Tv":"OLED C3","Device":"","Records":5,"Sound":{"pcm2":-50},"Picture":{}}]}
+           {"Key":"DENON-AVR||OLEDC3|","Receiver":"DENON-AVR","Model":"","Tv":"OLED C3","Device":"","Records":5,"Sound":{"pcm2":-50},"Picture":{},"ReportedRecords":3,"ReportedVideoMs":90,"ReportedAudioMs":20}]}
         """;
 
     private const string CommunityModels = """
@@ -203,6 +211,8 @@ public class DeviceTests
         var wider = await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "SHIELD");
         Assert.Equal(5, wider!.Records);
         Assert.Equal(string.Empty, wider.Model);
+        Assert.Equal(3, wider.ReportedRecords);
+        Assert.Equal(90, wider.ReportedVideoMs);
         // Without the TV's model there's no starting point: the TV decides most of the delay.
         Assert.Null(await community.Delays("DENON-AVR", "AVR-S540BT", string.Empty, "AFTKRT"));
         Assert.Null(await community.Delays("DENON-AVR", "AVR-S540BT", "A80L", "AFTKRT"));

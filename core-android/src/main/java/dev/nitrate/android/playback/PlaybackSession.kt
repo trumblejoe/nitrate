@@ -795,13 +795,26 @@ class PlaybackSession(
         }
     }
 
+    @Volatile private var hdmiLogged: String? = null
+
+    /** What the HDMI device says of itself (where this box lets Nitrate read its EDID), logged when it's new or changed. */
+    private suspend fun logHdmiReport(o: dev.nitrate.core.playback.SoundOutput?) {
+        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EdidReader.read() } ?: return
+        val said = r.describe() + r.disagreements(o).joinToString("") { "|$it" }
+        if (said == hdmiLogged) return
+        hdmiLogged = said
+        log("HDMI device reports: ${r.describe()}")
+        r.disagreements(o).forEach { log("HDMI device and this box disagree: $it") }
+    }
+
     init {
+        // The HDMI setup changing under a play (a receiver switching inputs, the TV turning on): read it again.
+        scope.launch { EdidReader.changes(appContext).collect { logHdmiReport(soundOutput.value) } }
         // A soundbar turning on or off, headphones plugged in: upmix for the new output, or stop.
         scope.launch {
             soundOutput.collect { o ->
                 log("Sound output: ${o?.label ?: "unknown"}${o?.maxChannels?.let { " (up to $it channels)" } ?: ""}")
-                // What the HDMI device says of itself, where this box lets Nitrate read its EDID.
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { EdidReader.read() }?.let { log("HDMI device reports: ${it.describe()}") }
+                logHdmiReport(o)
                 recheckUpmix("output changed")
             }
         }

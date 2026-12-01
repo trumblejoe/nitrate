@@ -166,6 +166,14 @@ class DesktopPlayerSession(
             maxBitrate = travel.maxBitrateFor(itemId),
         )
         player.load(media(p, startMs, authHeaders()))
+        // The saved Audio sync, plus the display's own lip-sync report when it was taken as a start,
+        // once per session: a change made in the player stands for the rest of it.
+        if (previous == null && _audioDelayMs.value == 0) {
+            val settings = container.playbackSettings.current()
+            val display = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { container.platform.hdmiReport() }.getOrNull() }
+            val start = dev.nitrate.core.playback.AvSync.delayFor(settings, display?.name?.takeIf { it.isNotBlank() }?.let(dev.nitrate.core.playback.AvSync::displayKey), null)
+            if (start != 0) setAudioDelay(start)
+        }
         _plan.value = p
         _ended.value = false
         _error.value = null

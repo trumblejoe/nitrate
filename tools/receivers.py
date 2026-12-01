@@ -34,9 +34,10 @@ FIELDS = {
     "Receiver": str, "Model": str, "Tv": str, "Connection": str, "MaxChannels": (int, type(None)), "Claims": list, "Device": str,
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
-    "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict,
+    "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict, "Reported": (dict, type(None)),
 }
 MAX_DELAY_MS = 2000
+MAX_LATENCY_MS = 500
 TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
 RATE = re.compile(r"^\d{1,3}(\.\d{1,3})?$")
 MAX_TOKENS = 20
@@ -67,6 +68,33 @@ def heights(value, field):
 
 class Refused(Exception):
     pass
+
+
+def reported(value, field):
+    """What the HDMI device's EDID says: its name, lip-sync latencies, sound formats. Never a serial or address."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - {"Name", "VideoLatencyMs", "AudioLatencyMs", "Formats", "PcmChannels", "DtsX", "TruehdAtmos"}:
+        raise Refused(f"{field} holds only Name, VideoLatencyMs, AudioLatencyMs, Formats, PcmChannels, DtsX and TruehdAtmos")
+    name = text(value.get("Name", ""), field)
+    if len(name) > MAX_MODEL:
+        raise Refused(f"{field} Name is too long")
+    out = {"Name": name}
+    for k in ("VideoLatencyMs", "AudioLatencyMs"):
+        v = value.get(k)
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= MAX_LATENCY_MS):
+            raise Refused(f"{field} {k} must be 0 to {MAX_LATENCY_MS} ms")
+        out[k] = v
+    channels = value.get("PcmChannels")
+    if channels is not None and (isinstance(channels, bool) or not isinstance(channels, int) or not 1 <= channels <= 32):
+        raise Refused(f"{field} PcmChannels must be 1 to 32")
+    out["PcmChannels"] = channels
+    out["Formats"] = formats(value.get("Formats", []), field)
+    for k in ("DtsX", "TruehdAtmos"):
+        if not isinstance(value.get(k, False), bool):
+            raise Refused(f"{field} {k} must be true or false")
+        out[k] = value.get(k, False)
+    return out
 
 
 def delays(value, field):
@@ -154,6 +182,7 @@ def check(record):
         "EightBitOnly": tokens(record.get("EightBitOnly", []), "EightBitOnly"),
         "HeightLimits": heights(record.get("HeightLimits", {}), "HeightLimits"),
         "Delays": delays(record.get("Delays", {}), "Delays"),
+        "Reported": reported(record.get("Reported"), "Reported"),
     }
 
 
@@ -266,7 +295,8 @@ def build(records_dir, out_dir, models_path=None):
         # picture; the same per TV it's plugged into.
         # Audio sync measured with this receiver and TV (the TV decides most of the picture's delay):
         # gathered per receiver + model + TV + box, and less narrowly, for a starting point elsewhere.
-        if r["Receiver"] and r["Tv"] and (r["Delays"].get("Sound") or r["Delays"].get("Picture")):
+        rep = r["Reported"] or {}
+        if r["Receiver"] and r["Tv"] and (r["Delays"].get("Sound") or r["Delays"].get("Picture") or (rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None)):
             timing_tally(timings, r)
         if r["Device"]:
             b = boxes.setdefault(r["Device"].upper(), dict(picture_group(Device=r["Device"]), Tvs={}))
@@ -290,11 +320,18 @@ def timing_tally(timings, r):
     for mk, model in models.items():
         for dk, device in devices.items():
             key = delay_key(r["Receiver"], model, r["Tv"], device)
-            t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Records": 0, "Sound": {}, "Picture": {}})
-            t["Records"] += 1
-            for part in ("Sound", "Picture"):
-                for k, v in r["Delays"].get(part, {}).items():
-                    t[part].setdefault(k, []).append(v)
+            t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Records": 0, "Sound": {}, "Picture": {},
+                                         "ReportedRecords": 0, "ReportedVideoMs": [], "ReportedAudioMs": []})
+            if r["Delays"].get("Sound") or r["Delays"].get("Picture"):
+                t["Records"] += 1
+                for part in ("Sound", "Picture"):
+                    for k, v in r["Delays"].get(part, {}).items():
+                        t[part].setdefault(k, []).append(v)
+            rep = r["Reported"] or {}
+            if rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None:
+                t["ReportedRecords"] += 1
+                t["ReportedVideoMs"].append(rep["VideoLatencyMs"])
+                t["ReportedAudioMs"].append(rep["AudioLatencyMs"])
 
 
 def median(values):
@@ -347,7 +384,9 @@ def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tv
             "Receivers": sorted(summary.values(), key=lambda s: s["Receiver"].upper()),
             "Boxes": sorted(boxes.values(), key=lambda b: b["Device"].upper()),
             # Each way out's and picture's median, per setup.
-            "Delays": sorted(({**t, "Sound": {k: median(v) for k, v in t["Sound"].items()}, "Picture": {k: median(v) for k, v in t["Picture"].items()}}
+            "Delays": sorted(({**t, "Sound": {k: median(v) for k, v in t["Sound"].items()}, "Picture": {k: median(v) for k, v in t["Picture"].items()},
+                               "ReportedVideoMs": median(t["ReportedVideoMs"]) if t["ReportedVideoMs"] else None,
+                               "ReportedAudioMs": median(t["ReportedAudioMs"]) if t["ReportedAudioMs"] else None}
                               for t in (timings or {}).values()), key=lambda t: t["Key"]),
         }, f, indent=1, ensure_ascii=False, sort_keys=True)
         f.write("\n")
