@@ -149,6 +149,8 @@ data class DeviceSummary(
     val picture: PictureFacts? = null,
     /** The Checkup's due checks here: check → why ([dev.nitrate.core.setup.Checkup.summaryLines]). */
     val checkup: List<SummaryLine> = emptyList(),
+    /** Formats where Android, the HDMI report and the checks disagree: format → what disagrees ([DevicePlays]). */
+    val formats: List<SummaryLine> = emptyList(),
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
@@ -172,6 +174,7 @@ data class DeviceSummary(
             checkup: List<SummaryLine> = emptyList(),
         ): DeviceSummary = DeviceSummary(
             checkup = checkup,
+            formats = DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { SummaryLine(r.name, it) } },
             deviceName = deviceName,
             model = model,
             app = app,
@@ -242,12 +245,13 @@ data class HouseholdDevice(
                 // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
                 add(when {
                     it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here"
-                    it.label.startsWith("Look · ") -> "${it.label.removePrefix("Look · ")}: looked wrong (colour range)"
+                    it.label.startsWith("Look · ") -> it.label.removePrefix("Look · ").let { l -> if ("grain" in l.lowercase()) "$l: grain not drawn" else "$l: looked wrong (colour range)" }
                     else -> "${it.label}: not seen at the TV or receiver"
                 })
             }
             s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
             s.checkup.forEach { add("Checkup · ${it.label}: ${it.value}") }
+            s.formats.forEach { add("Formats · ${it.label}: ${it.value}") }
         }
 }
 

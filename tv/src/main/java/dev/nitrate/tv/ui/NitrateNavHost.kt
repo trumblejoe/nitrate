@@ -486,6 +486,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onRunDue = { nav.navigate(CheckupRunRoute) },
             )
         }
+        composable<DevicePlaysRoute> { dev.nitrate.tv.ui.settings.DevicePlaysScreen(container, onFormats = { nav.navigate(AdvancedPlaybackRoute) }) }
         composable<CheckupRunRoute> { dev.nitrate.tv.ui.settings.CheckupRunScreen(container, onDone = { nav.popBackStack() }) }
         composable<SyncClipRoute> { e ->
             val r = e.toRoute<SyncClipRoute>()

@@ -64,6 +64,8 @@ data class HdmiStamp(
     val pendingSinceMs: Long = 0,
     /** The HDR formats the HDMI report lists ("HDR10", "HLG"…), when it could be read; null with only Android's stand-in ([dev.nitrate.core.playback.ToneMapping]). */
     val hdr: Set<String>? = null,
+    /** The sound formats the HDMI report lists ([dev.nitrate.core.playback.AvSync.outputLabel] keys: "ac3", "eac3", "truehd", "dts"…), when it could be read. */
+    val formats: Set<String>? = null,
 )
 
 /**
@@ -392,7 +394,8 @@ object Checkup {
         // What the report lists for HDR, kept with the device it's from (not with one still unconfirmed).
         val h = noted.hdmi ?: return noted
         val hdr = report.hdr.toSet()
-        return if (h.signature == id.signature && h.hdr != hdr) noted.copy(hdmi = h.copy(hdr = hdr)) else noted
+        val formats = report.formats.toSet()
+        return if (h.signature == id.signature && (h.hdr != hdr || h.formats != formats)) noted.copy(hdmi = h.copy(hdr = hdr, formats = formats)) else noted
     }
 
     /**

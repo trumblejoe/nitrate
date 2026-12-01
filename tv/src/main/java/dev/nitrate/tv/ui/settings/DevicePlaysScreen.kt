@@ -1,0 +1,100 @@
+package dev.nitrate.tv.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.Text
+import dev.nitrate.android.AppContainer
+import dev.nitrate.core.playback.DevicePlays
+import kotlinx.coroutines.launch
+
+/**
+ * Settings → Tools → What this device plays ([DevicePlays]): every format with what Android reports,
+ * what the TV's HDMI report lists, what the checks found, the choice in Formats and what happens.
+ * A ⚠ marks a format whose sources disagree; OK on it makes the change that settles it, where
+ * there is one, else opens Formats.
+ */
+@Composable
+fun DevicePlaysScreen(
+    container: AppContainer,
+    onFormats: () -> Unit,
+    /** What this device reports (tests give their own). */
+    caps: dev.nitrate.core.playback.DeviceCapabilities = container.capabilities,
+) {
+    val scope = rememberCoroutineScope()
+    val settings by container.playbackSettings.settings.collectAsState(null)
+    val s = settings ?: return
+    val rows = remember(s, caps) { DevicePlays.rows(caps, s) }
+    val disagree = DevicePlays.disagreements(rows)
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { repeat(5) { runCatching { first.requestFocus() }; kotlinx.coroutines.delay(60) } }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 58.dp, vertical = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                Text("What this device plays", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    if (disagree == 0) "Android, the HDMI report and the checks agree" else "⚠ $disagree disagree",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (disagree == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+        DevicePlays.Group.entries.forEach { group ->
+            val inGroup = rows.filter { it.group == group }
+            if (inGroup.isEmpty()) return@forEach
+            item(key = "h-${group.name}") {
+                Text(group.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+            }
+            items(inGroup, key = { it.id }) { r ->
+                val isFirst = r == rows.first()
+                ListItem(
+                    selected = false,
+                    onClick = {
+                        val fix = r.fix
+                        if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) } else onFormats()
+                    },
+                    headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
+                    supportingContent = {
+                        Column {
+                            Text(
+                                listOfNotNull("Android: ${r.android}", r.hdmi?.let { "HDMI report: $it" }, r.checks).joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            r.disagreement?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                            r.fixLabel?.let { Text("OK: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                        }
+                    },
+                    trailingContent = {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(r.choiceLabel, color = MaterialTheme.colorScheme.primary)
+                            Text(r.result, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    },
+                    modifier = Modifier.widthIn(max = 1200.dp).then(if (isFirst) Modifier.focusRequester(first) else Modifier),
+                )
+            }
+        }
+    }
+}

@@ -354,6 +354,22 @@ class ScreenshotTest {
         compose.onNodeWithText("Undo").assertExists()
     }) { dev.nitrate.mobile.ui.CheckupScreen(it) }
 
+    /** Settings → Tools → What this device plays: reported, checked and chosen, per format, with a disagreement and its fix. */
+    @Test fun devicePlays() = shoot("phone-device-plays", setup = { c ->
+        val clip = dev.nitrate.core.playback.PlaybackTest.CLIPS.first { it.label == "HEVC 1080p" }.key
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
+            clip to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED),
+        ))) }
+    }, act = {
+        compose.onNodeWithText("What this device plays").assertExists()
+        compose.onNodeWithText("This device reports it, but it didn't play well in the checks").assertExists()
+        compose.onNodeWithText("Server converts HEVC (H.265)").assertExists()
+    }) {
+        // A phone with a hardware HEVC decoder, which the playback test found wanting.
+        val hevc = dev.nitrate.core.playback.VideoCodecCaps("hevc", "video/hevc", "c2.qti.hevc.decoder", hardware = true, maxWidth = 3840, maxHeight = 2160, tenBit = true)
+        dev.nitrate.mobile.ui.DevicePlaysScreen(it, caps = it.container.capabilities.let { c -> c.copy(video = c.video + ("hevc" to hevc)) })
+    }
+
     @Test fun householdDevices() = shoot("phone-household-devices") { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
     /** Library images overview: total space, per kind of picture and of title. */

@@ -2823,7 +2823,8 @@ class TvScreenshotTest {
     /** A screen without HDR on Android 12+: Formats has HDR to SDR, from what the playback test found (HDR10 tone-mapped here), and why HLG is left as HDR (the TV showed it). */
     @Test fun formatsToneMapping() = shoot("tv-formats-tone-mapping", setup = { c ->
         val clip = { label: String -> dev.nitrate.core.playback.PlaybackTest.CLIPS.first { it.label == label }.key }
-        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
+        // No HDMI report (stored settings carry over between tests): only the TV check speaks for the TV.
+        c.playbackSettings.update { it.copy(hdmi = null, deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
             clip("HEVC 4K HDR10") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = true),
             clip("HEVC 1080p HLG") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = false),
         ), seen = mapOf(
@@ -2839,6 +2840,24 @@ class TvScreenshotTest {
     }) { c ->
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities.copy(hdr = emptySet(), sdrRequest = true), dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED)
     }
+
+    /** Settings → Tools → What this device plays: the TV showed HDR10 though Android doesn't report it, so it's marked and This device offered; OK makes the change. */
+    @Test fun devicePlays() = shoot("tv-device-plays", setup = { c ->
+        c.playbackSettings.update { it.copy(
+            hdmi = dev.nitrate.core.setup.HdmiStamp("edid|x", "LG OLED", hdr = setOf("HDR10", "HLG"), formats = setOf("ac3", "eac3", "truehd")),
+            deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, seen = mapOf(
+                "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1_700_000_000_000),
+            )),
+        ) }
+    }, act = {
+        check(shows("What this device plays")) { "the page's heading" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ HDR10"))
+        settle(300)
+        check(shows("Your TV showed it, though Android doesn't report it")) { "the disagreement, in words" }
+        check(shows("OK: Set HDR10 to This device")) { "the change that settles it" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToIndex(0)
+        settle(300)
+    }) { c -> dev.nitrate.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities.copy(hdr = emptySet())) }
 
     /** Up Next on TV, one small strip: the next episode with its countdown (the show's picture: not seen yet), the next film in a collection without. */
     @Test fun upNext() = shoot("tv-up-next") { c ->

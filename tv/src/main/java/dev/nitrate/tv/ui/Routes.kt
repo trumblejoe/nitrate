@@ -56,6 +56,9 @@ import kotlinx.serialization.Serializable
 /** Settings → Checkup: every check, whether it's due and why ([dev.nitrate.core.setup.Checkup]). */
 @Serializable object CheckupRoute
 
+/** Settings → Tools → What this device plays: reported, checked and chosen, per format ([dev.nitrate.core.playback.DevicePlays]). */
+@Serializable object DevicePlaysRoute
+
 /** Checkup → Run what's due: the due checks one after another, then a summary. */
 @Serializable object CheckupRunRoute
 

@@ -84,6 +84,9 @@ import kotlinx.serialization.Serializable
 
 /** Settings → Tools → Checkup ([dev.nitrate.core.setup.Checkup]). */
 @Serializable object CheckupRoute
+
+/** Settings → Tools → What this device plays ([dev.nitrate.core.playback.DevicePlays]). */
+@Serializable object DevicePlaysRoute
 @Serializable object ImagesOverviewRoute
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
@@ -474,6 +477,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<LibraryHealthRoute> { LibraryHealthScreen(actions) }
             screen<HouseholdDevicesRoute> { HouseholdDevicesScreen(actions) }
             screen<CheckupRoute> { CheckupScreen(actions) }
+            screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }
             screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
             screen<AvSyncRoute> { dev.nitrate.mobile.platform.rememberSyncMeter()?.let { m -> AvSyncScreen(actions, m) } }

@@ -31,6 +31,7 @@ enum class SettingsPlace(val path: String) {
     CATALOGS("Your watching › Comic catalogs"),
     REMOTE("Your watching › Control a device"),
     CHECKUP("Tools › Checkup"),
+    DEVICE_PLAYS("Tools › What this device plays"),
     GUIDE("Tools › Checking how things play"),
     PLAYBACK_TEST("Tools › Playback test"),
     AUDIO_TEST("Tools › Audio channel test"),
@@ -199,6 +200,7 @@ object SettingsSearch {
         SettingEntry("Comic catalogs", SettingsPlace.CATALOGS, "opds komga kavita calibre clu books"),
         SettingEntry("Control a device", SettingsPlace.REMOTE, "remote tv play on cast", P),
         // Tools
+        SettingEntry("What this device plays", SettingsPlace.DEVICE_PLAYS, "reported capabilities android hdmi report edid formats disagree overview what plays codecs hdr sound passthrough"),
         SettingEntry("Checkup", SettingsPlace.CHECKUP, "checks tests run again what to run new since setup undo put back sound picture timing"),
         SettingEntry("Checking how things play", SettingsPlace.GUIDE, "guide help hdr surround stutter troubleshooting"),
         SettingEntry("Playback test", SettingsPlace.PLAYBACK_TEST, "device check samples decoder", T),

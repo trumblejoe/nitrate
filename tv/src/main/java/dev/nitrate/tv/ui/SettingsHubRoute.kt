@@ -128,6 +128,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "All up to date" else "$it to run" } ?: "What to run, and when again") { nav.navigate(CheckupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("What this device plays", "Reported, checked and chosen, per format") { nav.navigate(DevicePlaysRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
@@ -192,6 +193,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.BACKUP -> nav.navigate(DeviceBackupRoute)
                     dev.nitrate.core.settings.SettingsPlace.SETUP -> container.setup.rerun()
                     dev.nitrate.core.settings.SettingsPlace.CHECKUP -> nav.navigate(CheckupRoute)
+                    dev.nitrate.core.settings.SettingsPlace.DEVICE_PLAYS -> nav.navigate(DevicePlaysRoute)
                     dev.nitrate.core.settings.SettingsPlace.STATS -> nav.navigate(StatsRoute)
                     dev.nitrate.core.settings.SettingsPlace.TRIPS -> nav.navigate(TripsRoute)
                     dev.nitrate.core.settings.SettingsPlace.DIARY -> nav.navigate(DiaryRoute)

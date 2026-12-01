@@ -176,6 +176,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
 
         group("Tools")
         item { Link("Checkup", "What to run, and when again") { actions.nav.navigate(CheckupRoute) } }
+        item { Link("What this device plays", "Reported, checked and chosen, per format") { actions.nav.navigate(DevicePlaysRoute) } }
         item { Link("Checking how things play", null) { actions.nav.navigate(GuideRoute) } }
         item { Link("Advanced playback settings", "Formats, direct play, resolution") { open(SettingsPage.ADVANCED) } }
         item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
@@ -215,6 +216,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.BACKUP -> page(SettingsPage.BACKUP)
         dev.nitrate.core.settings.SettingsPlace.SETUP -> actions.container.setup.rerun()
         dev.nitrate.core.settings.SettingsPlace.CHECKUP -> actions.nav.navigate(CheckupRoute)
+        dev.nitrate.core.settings.SettingsPlace.DEVICE_PLAYS -> actions.nav.navigate(DevicePlaysRoute)
         dev.nitrate.core.settings.SettingsPlace.REMOTE -> page(SettingsPage.REMOTE)
         dev.nitrate.core.settings.SettingsPlace.UPDATES -> page(SettingsPage.UPDATES)
         dev.nitrate.core.settings.SettingsPlace.PLUGINS -> page(SettingsPage.PLUGINS)
