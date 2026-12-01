@@ -64,6 +64,8 @@ fun PlaybackSettingsScreen(
     onAdvanced: () -> Unit = {},
     /** Fixes other devices on the same receiver use ([dev.nitrate.android.AppContainer.receiverOffers]). */
     receiverOffers: suspend (String, String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { _, _ -> emptyList() },
+    /** The HDMI report, where the box lets apps read it ([dev.nitrate.android.AppPlatform.hdmiReport]). */
+    hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     /** Receivers on the home network (null: not offered). */
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     /** The receiver models to choose from ([dev.nitrate.android.AppContainer.receiverModels]). */
@@ -123,7 +125,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -140,6 +142,7 @@ private fun LazyListScope.mainPage(
     receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
     tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
     displayHdr: Set<String> = emptySet(),
+    hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
 ) {
     // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
     // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
@@ -176,6 +179,7 @@ private fun LazyListScope.mainPage(
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         WiringGuideRow(settings, output?.name)
     }
+    item { ScreenSheetRow(hdmiReport, settings, update) }
     section("Audio")
     item {
         val mode = settings.soundMode

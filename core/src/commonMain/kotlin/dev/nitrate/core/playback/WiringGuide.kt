@@ -90,7 +90,7 @@ object WiringGuide {
             RESTART,
             GuideStep(
                 "Still no HDR?",
-                "Plug the box straight into the TV once: HDR there but not through the receiver means the receiver or its cable stops it. Then Box → TV → receiver keeps HDR, with sound back over ARC or eARC",
+                "What the TV tells the box: Keep this reading, plug the box straight into the TV, and compare. HDR there but not through the receiver means the receiver or its cable stops it. Then Box → TV → receiver keeps HDR, with sound back over ARC or eARC",
             ),
         )
         Wiring.TV_THEN_RECEIVER -> listOf(

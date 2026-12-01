@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -353,4 +355,89 @@ internal fun rememberDisplayHdr(): Set<String>? {
         }
     }
     return hdr
+}
+
+/** What Android says of the screen: the mode now, the largest mode it lists, and its HDR kinds. */
+internal fun readDisplaySeen(context: android.content.Context): dev.nitrate.core.playback.DisplaySeen? = runCatching {
+    val info = dev.nitrate.android.playback.DisplayInfo.read(context) ?: return null
+    val display = context.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+    val biggest = display?.supportedModes?.maxWithOrNull(compareBy<android.view.Display.Mode>({ it.physicalWidth * it.physicalHeight }, { it.refreshRate }))
+    dev.nitrate.core.playback.DisplaySeen(
+        info.width, info.height, info.hz,
+        biggest?.physicalWidth ?: info.width, biggest?.physicalHeight ?: info.height, biggest?.refreshRate ?: info.hz,
+        info.hdr,
+    )
+}.getOrNull()
+
+/**
+ * "What the TV tells the box": the screen's sheet in plain lines (who's at the other end, picture,
+ * HDR, sound; [dev.nitrate.core.playback.ScreenSheet]), read again every few seconds, with Keep this
+ * reading to compare one setup with another (through the receiver, straight into the TV) line by line.
+ */
+@Composable
+internal fun ScreenSheetRow(hdmiReport: () -> dev.nitrate.core.playback.EdidFacts?, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        headlineContent = { Text("What the TV tells the box") },
+        supportingContent = { Text(settings.sheetKept?.let { "Kept: ${it.label} · compare it with now" } ?: "Picture, HDR and sound, read live") },
+        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+    if (!open) return
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
+    val label = settings.wiringNow?.wiring?.label ?: "This setup"
+    // Read again every few seconds: a cable, an input or a setting changed shows here without leaving.
+    val sheet by produceState<dev.nitrate.core.playback.ScreenSheet?>(null, output) {
+        while (true) {
+            val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { hdmiReport() }.getOrNull() }
+            value = dev.nitrate.core.playback.ScreenSheet.of(label, System.currentTimeMillis(), readDisplaySeen(context), report, output)
+            delay(3_000)
+        }
+    }
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 1000) {
+        val first = remember { FocusRequester() }
+        val kept = settings.sheetKept
+        Text("What the TV tells the box", style = MaterialTheme.typography.headlineSmall)
+        Text(
+            kept?.let { "Now beside kept: ${it.label} · changed lines marked" } ?: "Read live · Keep this reading, change the setup, and compare",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            androidx.tv.material3.Button(
+                onClick = { sheet?.let { s -> update { it.copy(sheetKept = s.copy(label = label)) } } },
+                modifier = Modifier.focusRequester(first),
+            ) { Text(if (kept == null) "Keep this reading" else "Keep this one instead") }
+            if (kept != null) OutlinedButton(onClick = { update { it.copy(sheetKept = null) } }) { Text("Forget the kept one") }
+        }
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        ) {
+            val rows = sheet?.compare(kept).orEmpty()
+            if (sheet == null) Text("Reading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var group = ""
+            rows.forEach { r ->
+                if (r.group != group) {
+                    group = r.group
+                    Text(group, style = MaterialTheme.typography.titleMedium, modifier = androidx.compose.ui.Modifier.padding(top = 10.dp))
+                }
+                // Each line takes focus, so ▲▼ reads down the sheet.
+                ListItem(
+                    selected = false,
+                    onClick = {},
+                    headlineContent = { Text(r.name) },
+                    supportingContent = {
+                        Text(
+                            if (kept == null) r.now.ifEmpty { "Not said" }
+                            else "Now: ${r.now.ifEmpty { "not said" }} · ${kept.label}: ${r.kept?.ifEmpty { "not said" } ?: "not said"}",
+                        )
+                    },
+                    trailingContent = if (r.changed) { { Text("Changed", color = androidx.compose.ui.graphics.Color(0xFFFFB74D)) } } else null,
+                )
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
 }

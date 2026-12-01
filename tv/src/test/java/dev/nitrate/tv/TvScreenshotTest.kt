@@ -2862,6 +2862,39 @@ class TvScreenshotTest {
         androidx.compose.runtime.LaunchedEffect(settings.wiringNow != null) { runCatching { first.requestFocus() } }
     }
 
+    /** What the TV tells the box: the sheet read live beside a kept reading, changed lines marked. */
+    @Test fun screenSheet() = shoot("tv-screen-sheet", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(
+                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, "DENON-AVR in front"),
+                sheetKept = dev.nitrate.core.playback.ScreenSheet.of(
+                    "Box → TV", 1,
+                    dev.nitrate.core.playback.DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10", "HLG")),
+                    dev.nitrate.core.playback.EdidFacts(name = "TOSHIBA-TV", maker = "TSB", address = "2.0.0.0", hdr = listOf("HDR10", "HLG")),
+                    null,
+                ),
+            )
+        }
+    }, act = {
+        repeat(40) { if (!focusedHasText("What the TV tells the box")) { Thread.sleep(25); settle(100) } }
+        press("ok")
+        repeat(40) { if (!shows("Changed")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Keep this one instead")) { "Keep takes focus; focused: ${focusedNodes()}" }
+        check(shows("Box → TV: TOSHIBA-TV")) { "the kept reading beside now" }
+        check(shows("Changed")) { "what differs is marked" }
+    }) { c ->
+        val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
+            dev.nitrate.tv.ui.settings.ScreenSheetRow(
+                { dev.nitrate.core.playback.EdidFacts(name = "DENON-AVR", maker = "DON", address = "2.1.0.0") },
+                settings, { f -> scope.launch { c.playbackSettings.update(f) } },
+            )
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+
     /** TV model: the TV announced on the home network first, its full model number matched to its series. */
     @Test fun tvModelFromNetwork() = shoot("tv-tv-model-network", act = {
         check(focusedHasText("TV model")) { "the line takes focus first; focused: ${focusedNodes()}" }
