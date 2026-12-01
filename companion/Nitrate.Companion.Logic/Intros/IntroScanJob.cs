@@ -62,6 +62,78 @@ public class IntroScanJob : IScheduledTask
     /// <summary>The version of an episode's file the results belong to.</summary>
     public static string VersionOf(BaseItem item) => item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>An episode as log lines and reports name it: <c>Westworld S01E02 "Chestnut"</c>.</summary>
+    public static string Label(Episode e) =>
+        $"{e.SeriesName} S{(e.ParentIndexNumber ?? 0).ToString("00", CultureInfo.InvariantCulture)}E{(e.IndexNumber ?? 0).ToString("00", CultureInfo.InvariantCulture)} \"{e.Name}\"";
+
+    /// <summary>Shows being checked now at an admin's asking (<see cref="CheckShowSoon"/>).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> Checking = new();
+
+    /// <summary>Whether [seriesId] is being checked now at an admin's asking.</summary>
+    public static bool IsChecking(Guid seriesId) => Checking.ContainsKey(seriesId);
+
+    /// <summary>Why [item]'s file couldn't be read last time (the file isn't on disk, ffmpeg's reason…), if it couldn't.</summary>
+    public Nitrate.Companion.Scanning.ReadFailure? FailureOf(Guid item) => _failures.Get(item);
+
+    /// <summary>
+    /// Checks one show again now, in the background (an admin's Check now): earlier failures are
+    /// forgotten, files not read yet are read (each going before the nightly tasks' next file), and
+    /// every season with two or more episodes is compared again. False when it's already being checked.
+    /// </summary>
+    public bool CheckShowSoon(Guid seriesId)
+    {
+        if (!Checking.TryAdd(seriesId, true))
+        {
+            return false;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var episodes = Episodes(seriesId);
+                episodes.ForEach(e => _failures.Forget(e.Id));
+                var show = Nitrate.Companion.Partners.EpisodeOrder.ForScanning(episodes, Nitrate.Companion.Partners.EpisodeOrder.Of);
+                var whole = new Dictionary<Guid, uint[]>();
+                foreach (var season in show.Seasons.Where(s => s.Count >= 2))
+                {
+                    await ScanSeasonAsync(show.Order, season, whole, CancellationToken.None, priority: true).ConfigureAwait(false);
+                }
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Intros: couldn't check {Series} now: {Message}", _library.GetItemById(seriesId)?.Name, e.Message);
+            }
+            finally
+            {
+                Checking.TryRemove(seriesId, out _);
+            }
+        });
+        return true;
+    }
+
+    private List<Episode> Episodes(Guid? seriesId) => _library.GetItemList(new InternalItemsQuery
+    {
+        IncludeItemTypes = new[] { BaseItemKind.Episode },
+        Recursive = true,
+        IsVirtualItem = false,
+        AncestorIds = seriesId is { } id ? new[] { id } : Array.Empty<Guid>(),
+    }).OfType<Episode>().Where(e => !string.IsNullOrEmpty(e.Path)).ToList();
+
+    /// <summary>Whether [e] has no sound track by what Jellyfin found in it (nothing to fingerprint); false when it doesn't know.</summary>
+    public static bool NoSound(BaseItem e)
+    {
+        try
+        {
+            var streams = e.GetMediaStreams();
+            return streams.Count > 0 && !streams.Any(s => s.Type == MediaBrowser.Model.Entities.MediaStreamType.Audio);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <inheritdoc />
     public Task ExecuteAsync(IProgress<double> progress, CancellationToken cancellationToken) =>
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
@@ -69,13 +141,31 @@ public class IntroScanJob : IScheduledTask
 
     private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
-        var episodes = _library.GetItemList(new InternalItemsQuery
-        {
-            IncludeItemTypes = new[] { BaseItemKind.Episode },
-            Recursive = true,
-            IsVirtualItem = false,
-        }).OfType<Episode>().Where(e => !string.IsNullOrEmpty(e.Path)).ToList();
+        var episodes = Episodes(null);
         _store.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        // Files the library lists but that aren't on disk (moved or renamed, not rescanned yet; a
+        // drive away) are left out and named once below, not one warning each.
+        var missing = new List<Episode>();
+        var wanted = new HashSet<Guid>();
+        foreach (var e in episodes)
+        {
+            var version = VersionOf(e);
+            if (!_store.Needs(e.Id, version) || !_failures.MayRead(e.Id, version))
+            {
+                continue;
+            }
+
+            if (File.Exists(e.Path))
+            {
+                wanted.Add(e.Id);
+            }
+            else
+            {
+                _failures.Missing(e.Id, version);
+                missing.Add(e);
+            }
+        }
+
         // Each show's episodes in viewing order (specials where they aired: what recaps look back
         // through), and the files compared with each other: each season with the specials that aired
         // in it, then the unplaced specials together (Partners/EpisodeOrder.ForScanning).
@@ -86,7 +176,7 @@ public class IntroScanJob : IScheduledTask
         var work = shows
             .SelectMany(show => show.Seasons
                 .Select(season => (Show: show.Order, Season: season))
-                .Where(x => x.Season.Count >= 2 && x.Season.Any(e => _store.Needs(e.Id, VersionOf(e)) && _failures.MayRead(e.Id, VersionOf(e)))))
+                .Where(x => x.Season.Count >= 2 && x.Season.Any(e => wanted.Contains(e.Id))))
             .ToList();
         var done = 0;
         foreach (var group in work.GroupBy(w => w.Show))
@@ -116,13 +206,29 @@ public class IntroScanJob : IScheduledTask
         // next new episode's recap is compared with.
         _store.KeepWholeOnly(new HashSet<Guid>(shows.SelectMany(show => show.Order.TakeLast(RecapFrom)).Select(e => e.Id)));
         _failures.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
+        if (missing.Count > 0)
+        {
+            _log.LogWarning(
+                "Intros: {Count} episodes' files aren't on disk, so they were skipped: {Shows}. A library scan drops them (or finds them again if a drive was away).",
+                missing.Count,
+                MissingSummary(missing));
+        }
+
         progress.Report(100);
+    }
+
+    /// <summary>Missing files by show, most first: <c>Xena: Warrior Princess 134, Noir 26</c> (and how many shows more).</summary>
+    public static string MissingSummary(IReadOnlyList<Episode> missing)
+    {
+        var shows = missing.GroupBy(e => e.SeriesName ?? "?").OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).ToList();
+        var named = string.Join(", ", shows.Take(8).Select(g => g.Key + " " + g.Count().ToString(CultureInfo.InvariantCulture)));
+        return shows.Count > 8 ? named + " and " + (shows.Count - 8).ToString(CultureInfo.InvariantCulture) + " shows more" : named;
     }
 
     /// <summary>How many episodes before one its recap is looked for in (the previous season's too).</summary>
     public const int RecapFrom = 3;
 
-    private async Task ScanSeasonAsync(List<Episode> show, List<Episode> season, Dictionary<Guid, uint[]> whole, CancellationToken cancellationToken)
+    private async Task ScanSeasonAsync(List<Episode> show, List<Episode> season, Dictionary<Guid, uint[]> whole, CancellationToken cancellationToken, bool priority = false)
     {
         var prints = new List<uint[]>();
         var kept = new List<Episode>();
@@ -138,17 +244,35 @@ public class IntroScanJob : IScheduledTask
                     continue;
                 }
 
+                if (!File.Exists(e.Path))
+                {
+                    _failures.Missing(e.Id, version);
+                    continue;
+                }
+
+                if (NoSound(e))
+                {
+                    // Nothing to compare: said once, and not tried again until the file changes.
+                    if (_failures.Get(e.Id) is not { Missing: false } f || f.Version != version)
+                    {
+                        _log.LogWarning("Intros: skipped {Episode} ({Path}): it has no sound track", Label(e), e.Path);
+                    }
+
+                    _failures.Failed(e.Id, version, why: "no sound track");
+                    continue;
+                }
+
                 try
                 {
-                    print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: true, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: true, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
                     _store.SavePrint(e.Id, version, print);
                     _failures.Succeeded(e.Id);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // One unreadable file never stops the rest of the season.
-                    _failures.Failed(e.Id, version);
-                    _log.LogWarning("Intros: couldn't read {Name}: {Message}", e.Name, ex.Message);
+                    _failures.Failed(e.Id, version, why: ex.Message);
+                    _log.LogWarning("Intros: couldn't read {Episode} ({Path}): {Why}", Label(e), e.Path, ex.Message);
                     continue;
                 }
             }
@@ -196,7 +320,7 @@ public class IntroScanJob : IScheduledTask
                 {
                     // Kept for the last few episodes of a show (KeepWholeOnly), read once each.
                     print = _store.Print(e.Id, VersionOf(e), whole: true);
-                    if (print == null && _failures.MayRead(e.Id, VersionOf(e), "whole"))
+                    if (print == null && _failures.MayRead(e.Id, VersionOf(e), "whole") && File.Exists(e.Path))
                     {
                         print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: false, cancellationToken), cancellationToken).ConfigureAwait(false);
                         // Kept only for the show's last few episodes, the ones a new episode is compared with.
@@ -217,8 +341,8 @@ public class IntroScanJob : IScheduledTask
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    _failures.Failed(e.Id, VersionOf(e), "whole");
-                    _log.LogWarning("Intros: couldn't read {Name} for recaps: {Message}", e.Name, ex.Message);
+                    _failures.Failed(e.Id, VersionOf(e), "whole", ex.Message);
+                    _log.LogWarning("Intros: couldn't read {Episode} ({Path}) for recaps: {Why}", Label(e), e.Path, ex.Message);
                     continue;
                 }
             }
@@ -243,7 +367,8 @@ public class IntroScanJob : IScheduledTask
         };
         foreach (var arg in new[]
         {
-            "-hide_banner", "-nostdin",
+            // Errors only on stderr: the reason, not the banner and stream lists.
+            "-hide_banner", "-nostdin", "-loglevel", "error",
             "-t", (searchMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture),
             "-i", episode.Path,
             "-vn", "-sn", "-dn",
@@ -272,10 +397,15 @@ public class IntroScanJob : IScheduledTask
         var log = await errors.ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException("ffmpeg: " + log.Trim().Split('\n').LastOrDefault());
+            throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(new[] { log }, process.ExitCode, "sound"));
         }
 
         var bytes = output.ToArray();
+        if (bytes.Length == 0)
+        {
+            throw new InvalidOperationException("no sound came out of the file" + (log.Trim().Length > 0 ? " (ffmpeg: " + log.Trim().Split('\n')[0].Trim() + ")" : string.Empty));
+        }
+
         return AudioPrint.Of(MemoryMarshal.Cast<byte, short>(bytes.AsSpan(0, bytes.Length & ~1)));
     }
 }

@@ -1,0 +1,491 @@
+using System.Globalization;
+using System.Net.Mime;
+using Jellyfin.Data;
+using Jellyfin.Data.Enums;
+using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaSegments;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Nitrate.Companion.Credits;
+using Nitrate.Companion.Intros;
+using Nitrate.Companion.Skips;
+
+namespace Nitrate.Companion.Api;
+
+/// <summary>One library's skip marks.</summary>
+/// <param name="Id">The library.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Films">Films in it.</param>
+/// <param name="Shows">Shows in it.</param>
+/// <param name="Episodes">Episodes in it (with a file).</param>
+/// <param name="Intros">Its episodes' intros (null without episodes).</param>
+/// <param name="Recaps">Recaps found.</param>
+/// <param name="Credits">Its films' and episodes' final credits.</param>
+/// <param name="Off">The Companion is switched off among the library's media segment providers: what it finds is never handed to the apps.</param>
+public record SkipLibrary(Guid Id, string Name, int Films, int Shows, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits, bool Off);
+
+/// <summary>Every library's skip marks.</summary>
+/// <param name="Libraries">Each library with films or episodes.</param>
+/// <param name="CreditEpisodesWaiting">Episodes whose credits aren't read yet (a night reads them for <paramref name="CreditHoursPerNight"/>, newest first).</param>
+/// <param name="CreditHoursPerNight">How long a night spends on episodes' credits.</param>
+public record SkipOverview(IReadOnlyList<SkipLibrary> Libraries, int CreditEpisodesWaiting, double CreditHoursPerNight);
+
+/// <summary>A show or film in the list of titles.</summary>
+/// <param name="Id">The show or film.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Year">Its year.</param>
+/// <param name="Show">A show (else a film).</param>
+/// <param name="Episodes">Its episodes with a file (1 for a film).</param>
+/// <param name="Intros">Its episodes' intros (null for a film).</param>
+/// <param name="Recaps">Recaps found.</param>
+/// <param name="Credits">Final credits.</param>
+public record SkipTitle(Guid Id, string Name, int? Year, bool Show, int Episodes, SkipCounts? Intros, int Recaps, SkipCounts Credits);
+
+/// <summary>A segment Jellyfin holds for a title now, from any provider (what the apps are given).</summary>
+/// <param name="Kind">Intro, Outro, Recap, Preview or Commercial.</param>
+/// <param name="StartMs">Where it starts.</param>
+/// <param name="EndMs">Where it ends.</param>
+public record SkipSegment(string Kind, long StartMs, long EndMs);
+
+/// <summary>One episode's (or a film's) skip marks.</summary>
+/// <param name="Id">The episode or film.</param>
+/// <param name="Season">Its season number.</param>
+/// <param name="Number">Its episode number.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="RuntimeMs">How long it runs.</param>
+/// <param name="Intro">Its intro (null for a film).</param>
+/// <param name="Recap">Its recap (null for a film).</param>
+/// <param name="Credits">Its final credits.</param>
+/// <param name="CreditScenes">Scenes found during or after the credits.</param>
+/// <param name="Held">The segments Jellyfin holds for it now (any provider), as the apps get them.</param>
+/// <param name="Path">Its file.</param>
+public record SkipEpisode(Guid Id, int? Season, int? Number, string Name, long RuntimeMs, SkipMark? Intro, SkipMark? Recap, SkipMark Credits, int CreditScenes, IReadOnlyList<SkipSegment> Held, string? Path);
+
+/// <summary>One season of a show (as compared: with the specials that aired in it).</summary>
+/// <param name="Number">Its number (null: specials not placed in a season).</param>
+/// <param name="Name">"Season 1", "Specials".</param>
+/// <param name="Intros">Its intros.</param>
+/// <param name="Recaps">Recaps found.</param>
+/// <param name="Credits">Its final credits.</param>
+/// <param name="Episodes">Its episodes.</param>
+public record SkipSeason(int? Number, string Name, SkipCounts Intros, int Recaps, SkipCounts Credits, IReadOnlyList<SkipEpisode> Episodes);
+
+/// <summary>A show's or film's skip marks, episode by episode.</summary>
+/// <param name="Id">The show or film.</param>
+/// <param name="Name">Its name.</param>
+/// <param name="Year">Its year.</param>
+/// <param name="Show">A show (else a film).</param>
+/// <param name="Checking">Being checked now at an admin's asking.</param>
+/// <param name="Off">The Companion is switched off among its library's media segment providers.</param>
+/// <param name="Seasons">A show's seasons.</param>
+/// <param name="Film">A film's marks.</param>
+public record SkipDetail(Guid Id, string Name, int? Year, bool Show, bool Checking, bool Off, IReadOnlyList<SkipSeason> Seasons, SkipEpisode? Film);
+
+/// <summary>Why an episode has no intro: the closest its opening came to an episode beside it.</summary>
+/// <param name="EpisodeId">The episode.</param>
+/// <param name="AtMs">Where the longest stretch of shared sound starts in it.</param>
+/// <param name="SharedMs">How long it is (an intro needs <see cref="IntroFinder.MinMs"/>).</param>
+/// <param name="Why">In a few words.</param>
+public record SkipHint(Guid EpisodeId, long? AtMs, long? SharedMs, string Why);
+
+/// <summary>
+/// Skip marks overview (admins): how many episodes have an intro, recap and final credits found,
+/// by library, show, season and episode, why the others have none, what Jellyfin holds for each
+/// (what the apps are given), and Check now for one show or film.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("Nitrate/Skips")]
+[Produces(MediaTypeNames.Application.Json)]
+public class SkipsController : ControllerBase
+{
+    private const string UserIdClaim = "Jellyfin-UserId";
+    private const string ProviderName = "Nitrate Companion";
+    private readonly ILibraryManager _library;
+    private readonly IUserManager _users;
+    private readonly IntroStore _intros;
+    private readonly IntroScanJob _introJob;
+    private readonly CreditStore _credits;
+    private readonly CreditScanJob _creditJob;
+    private readonly IMediaSegmentManager _segments;
+
+    /// <summary>Initializes a new instance of the <see cref="SkipsController"/> class.</summary>
+    public SkipsController(ILibraryManager library, IUserManager users, IntroStore intros, IntroScanJob introJob, CreditStore credits, CreditScanJob creditJob, IMediaSegmentManager segments)
+    {
+        _library = library;
+        _users = users;
+        _intros = intros;
+        _introJob = introJob;
+        _credits = credits;
+        _creditJob = creditJob;
+        _segments = segments;
+    }
+
+    /// <summary>Every library's counts.</summary>
+    [HttpGet("Overview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<SkipOverview> Overview()
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var libraries = new List<SkipLibrary>();
+        var waiting = 0;
+        foreach (var folder in _library.GetVirtualFolders())
+        {
+            if (!Guid.TryParse(folder.ItemId, out var id) || _library.GetItemById(id) is not { } library)
+            {
+                continue;
+            }
+
+            var films = Titles(id, BaseItemKind.Movie);
+            var episodes = Titles(id, BaseItemKind.Episode).OfType<Episode>().ToList();
+            if (films.Count == 0 && episodes.Count == 0)
+            {
+                continue;
+            }
+
+            var rows = EpisodeRows(episodes).ToList();
+            var filmRows = films.Select(FilmRow).ToList();
+            waiting += rows.Count(r => r.Credits.State == SkipMark.NotYet);
+            libraries.Add(new SkipLibrary(
+                id,
+                folder.Name ?? library.Name,
+                films.Count,
+                episodes.Select(e => e.SeriesId).Distinct().Count(),
+                episodes.Count,
+                rows.Count > 0 ? SkipCounts.Of(rows.Select(r => r.Intro!)) : null,
+                rows.Count(r => r.Recap?.State == SkipMark.Found),
+                SkipCounts.Of(rows.Concat(filmRows).Select(r => r.Credits)),
+                Off(library)));
+        }
+
+        return Ok(new SkipOverview(libraries, waiting, CreditScanJob.EpisodeBudget.TotalHours));
+    }
+
+    /// <summary>
+    /// Shows and films, in one library or all: [q] filters by name; [gaps] puts the ones with the
+    /// most episodes without an intro (or films without credits) first, else by name. At most [limit].
+    /// </summary>
+    [HttpGet("Titles")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<SkipTitle>> Titles([FromQuery] Guid? libraryId, [FromQuery] string? q, [FromQuery] bool gaps = false, [FromQuery] int limit = 500)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var ancestor = libraryId is { } l && l != Guid.Empty ? l : (Guid?)null;
+        var titles = new List<SkipTitle>();
+        foreach (var show in Titles(ancestor, BaseItemKind.Episode).OfType<Episode>().GroupBy(e => e.SeriesId))
+        {
+            var first = show.First();
+            var name = first.SeriesName ?? first.Name;
+            if (!Matches(name, q))
+            {
+                continue;
+            }
+
+            var rows = EpisodeRows(show.ToList()).ToList();
+            titles.Add(new SkipTitle(
+                show.Key,
+                name,
+                _library.GetItemById(show.Key)?.ProductionYear,
+                true,
+                rows.Count,
+                SkipCounts.Of(rows.Select(r => r.Intro!)),
+                rows.Count(r => r.Recap?.State == SkipMark.Found),
+                SkipCounts.Of(rows.Select(r => r.Credits))));
+        }
+
+        foreach (var film in Titles(ancestor, BaseItemKind.Movie).Where(f => Matches(f.Name, q)))
+        {
+            titles.Add(new SkipTitle(film.Id, film.Name, film.ProductionYear, false, 1, null, 0, SkipCounts.Of(new[] { FilmRow(film).Credits })));
+        }
+
+        IEnumerable<SkipTitle> ordered = gaps
+            ? titles.OrderByDescending(t => (t.Intros is { } i ? t.Episodes - i.Found : 0) + (t.Credits.Found == 0 ? 1 : 0)).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            : titles.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase).ThenBy(t => t.Year);
+        return Ok(ordered.Take(Math.Clamp(limit, 1, 5000)).ToList());
+    }
+
+    /// <summary>A show (also for one of its seasons or episodes) or a film, episode by episode, with what Jellyfin holds for each.</summary>
+    [HttpGet("{itemId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SkipDetail>> Detail([FromRoute] Guid itemId)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var item = _library.GetItemById(itemId);
+        if (item is Movie film)
+        {
+            var row = FilmRow(film) with { Held = await HeldAsync(film).ConfigureAwait(false) };
+            return Ok(new SkipDetail(film.Id, film.Name, film.ProductionYear, false, CreditScanJob.IsReading(film.Id), Off(film), Array.Empty<SkipSeason>(), row));
+        }
+
+        if (SeriesOf(item) is not { } series)
+        {
+            return NotFound();
+        }
+
+        var episodes = Titles(series.Id, BaseItemKind.Episode).OfType<Episode>().ToList();
+        var (_, groups) = Nitrate.Companion.Partners.EpisodeOrder.ForScanning(episodes, Nitrate.Companion.Partners.EpisodeOrder.Of);
+        var seasons = new List<SkipSeason>();
+        foreach (var group in groups)
+        {
+            var rows = new List<SkipEpisode>();
+            foreach (var e in group)
+            {
+                rows.Add(EpisodeRow(e, group.Count) with { Held = await HeldAsync(e).ConfigureAwait(false) });
+            }
+
+            var number = SeasonNumber(group);
+            seasons.Add(new SkipSeason(
+                number,
+                number is null ? "Specials" : number == 0 ? "Specials" : "Season " + number.Value.ToString(CultureInfo.InvariantCulture),
+                SkipCounts.Of(rows.Select(r => r.Intro!)),
+                rows.Count(r => r.Recap?.State == SkipMark.Found),
+                SkipCounts.Of(rows.Select(r => r.Credits)),
+                rows));
+        }
+
+        var checking = IntroScanJob.IsChecking(series.Id) || CreditScanJob.IsCheckingShow(series.Id);
+        return Ok(new SkipDetail(series.Id, series.Name, series.ProductionYear, true, checking, Off(series), seasons, null));
+    }
+
+    /// <summary>
+    /// For one season of a show (by number; none: the specials not placed in a season), why each
+    /// episode without an intro has none: the longest stretch of sound its opening shares with an
+    /// episode beside it, from the fingerprints kept (a few seconds of work for a season).
+    /// </summary>
+    [HttpGet("{seriesId}/Closest")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<IReadOnlyList<SkipHint>> Closest([FromRoute] Guid seriesId, [FromQuery] int? season)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        if (SeriesOf(_library.GetItemById(seriesId)) is not { } series)
+        {
+            return NotFound();
+        }
+
+        var episodes = Titles(series.Id, BaseItemKind.Episode).OfType<Episode>().ToList();
+        var (_, groups) = Nitrate.Companion.Partners.EpisodeOrder.ForScanning(episodes, Nitrate.Companion.Partners.EpisodeOrder.Of);
+        var group = groups.FirstOrDefault(g => SeasonNumber(g) == season);
+        if (group == null)
+        {
+            return NotFound();
+        }
+
+        var prints = group.Select(e => _intros.Print(e.Id, IntroScanJob.VersionOf(e))).ToList();
+        var hints = new List<SkipHint>();
+        for (var i = 0; i < group.Count; i++)
+        {
+            var e = group[i];
+            if (_intros.Get(e.Id) is { Intro: not null } r && r.Version == IntroScanJob.VersionOf(e))
+            {
+                continue;
+            }
+
+            var runtimeMs = (e.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+            var searched = SkipMarks.Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000));
+            if (prints[i] is not { } print)
+            {
+                hints.Add(new SkipHint(e.Id, null, null, "Not read yet"));
+                continue;
+            }
+
+            var neighbours = new[] { i - 1, i + 1 }.Where(j => j >= 0 && j < group.Count && prints[j] != null).Select(j => prints[j]!).ToList();
+            if (neighbours.Count == 0)
+            {
+                hints.Add(new SkipHint(e.Id, null, null, "No episode beside it read yet"));
+                continue;
+            }
+
+            var best = IntroFinder.Closest(print, neighbours);
+            hints.Add(best is { } b
+                ? new SkipHint(e.Id, b.StartMs, b.LengthMs, b.LengthMs > IntroFinder.MaxMs
+                    ? "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ": longer than an intro (2.5 min at most): a two-parter or a recap?"
+                    : "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs 15 s)")
+                : new SkipHint(e.Id, null, null, "Shares no sound with the episodes beside it in the first " + searched + ": the intro may start later, or change each episode"));
+        }
+
+        return Ok(hints);
+    }
+
+    /// <summary>Checks one show (also for one of its seasons or episodes) or film again now, in the background: 202.</summary>
+    [HttpPost("{itemId}/Check")]
+    [ProducesResponseType(StatusCodes.Status202Accepted)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult Check([FromRoute] Guid itemId)
+    {
+        if (Refused() is { } refused)
+        {
+            return refused;
+        }
+
+        var item = _library.GetItemById(itemId);
+        if (item is Movie film)
+        {
+            _creditJob.ReadSoon(film);
+            return Accepted();
+        }
+
+        if (SeriesOf(item) is not { } series)
+        {
+            return NotFound();
+        }
+
+        _introJob.CheckShowSoon(series.Id);
+        _creditJob.CheckShowSoon(series.Id);
+        return Accepted();
+    }
+
+    private ActionResult? Refused()
+    {
+        var claim = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        if (!Guid.TryParse(claim, out var id) || _users.GetUserById(id) is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        return user.HasPermission(PermissionKind.IsAdministrator) ? null : StatusCode(StatusCodes.Status403Forbidden);
+    }
+
+    private List<BaseItem> Titles(Guid? ancestor, BaseItemKind kind) => _library.GetItemList(new InternalItemsQuery
+    {
+        IncludeItemTypes = new[] { kind },
+        Recursive = true,
+        IsVirtualItem = false,
+        AncestorIds = ancestor is { } a ? new[] { a } : Array.Empty<Guid>(),
+    }).Where(i => !string.IsNullOrEmpty(i.Path)).ToList();
+
+    private static bool Matches(string? name, string? q) =>
+        string.IsNullOrWhiteSpace(q) || (name?.Contains(q.Trim(), StringComparison.OrdinalIgnoreCase) ?? false);
+
+    private Series? SeriesOf(BaseItem? item) => item switch
+    {
+        Series s => s,
+        Season s => s.Series ?? _library.GetItemById(s.SeriesId) as Series,
+        Episode e => e.Series ?? _library.GetItemById(e.SeriesId) as Series,
+        _ => null,
+    };
+
+    private static int? SeasonNumber(IReadOnlyList<Episode> group) =>
+        group.Select(e => e.ParentIndexNumber).Where(n => n is > 0).GroupBy(n => n).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault()
+        ?? group.Select(e => e.ParentIndexNumber).FirstOrDefault(n => n != null);
+
+    private IEnumerable<SkipEpisode> EpisodeRows(List<Episode> episodes)
+    {
+        foreach (var show in episodes.GroupBy(e => e.SeriesId))
+        {
+            var (_, groups) = Nitrate.Companion.Partners.EpisodeOrder.ForScanning(show.ToList(), Nitrate.Companion.Partners.EpisodeOrder.Of);
+            foreach (var group in groups)
+            {
+                foreach (var e in group)
+                {
+                    yield return EpisodeRow(e, group.Count);
+                }
+            }
+        }
+    }
+
+    private SkipEpisode EpisodeRow(Episode e, int compared)
+    {
+        var runtimeMs = (e.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var introVersion = IntroScanJob.VersionOf(e);
+        var intro = _intros.Get(e.Id);
+        var introFailure = _introJob.FailureOf(e.Id);
+        var credits = _credits.Get(e.Id);
+        var creditVersion = CreditScanJob.VersionOf(e);
+        return new SkipEpisode(
+            e.Id,
+            e.ParentIndexNumber,
+            e.IndexNumber,
+            e.Name,
+            runtimeMs,
+            SkipMarks.Intro(intro, introVersion, introFailure, compared, runtimeMs),
+            SkipMarks.Recap(intro, introVersion, introFailure),
+            SkipMarks.Credits(credits, creditVersion, _creditJob.FailureOf(e.Id), runtimeMs, episode: true),
+            credits?.Version == creditVersion ? credits.Skips.Count : 0,
+            Array.Empty<SkipSegment>(),
+            e.Path);
+    }
+
+    private SkipEpisode FilmRow(BaseItem film)
+    {
+        var runtimeMs = (film.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var credits = _credits.Get(film.Id);
+        var version = CreditScanJob.VersionOf(film);
+        return new SkipEpisode(
+            film.Id,
+            null,
+            null,
+            film.Name,
+            runtimeMs,
+            null,
+            null,
+            SkipMarks.Credits(credits, version, _creditJob.FailureOf(film.Id), runtimeMs, episode: false),
+            credits?.Version == version ? credits.Skips.Count : 0,
+            Array.Empty<SkipSegment>(),
+            film.Path);
+    }
+
+    private async Task<IReadOnlyList<SkipSegment>> HeldAsync(BaseItem item)
+    {
+        try
+        {
+            var held = await _segments.GetSegmentsAsync(item, null, _library.GetLibraryOptions(item), true).ConfigureAwait(false);
+            return held.Select(s => new SkipSegment(s.Type.ToString(), s.StartTicks / TimeSpan.TicksPerMillisecond, s.EndTicks / TimeSpan.TicksPerMillisecond)).OrderBy(s => s.StartMs).ToList();
+        }
+        catch (Exception)
+        {
+            return Array.Empty<SkipSegment>();
+        }
+    }
+
+    /// <summary>Whether the Companion is switched off among [item]'s library's media segment providers.</summary>
+    private bool Off(BaseItem item)
+    {
+        try
+        {
+            var disabled = _library.GetLibraryOptions(item)?.DisabledMediaSegmentProviders ?? Array.Empty<string>();
+            if (disabled.Length == 0)
+            {
+                return false;
+            }
+
+            var ids = _segments.GetSupportedProviders(item).Where(p => p.Name == ProviderName).Select(p => p.Id).Append(ProviderName);
+            return ids.Any(id => disabled.Contains(id, StringComparer.OrdinalIgnoreCase));
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static string Seconds(long ms) => (ms / 1000.0).ToString("0", CultureInfo.InvariantCulture) + " s";
+
+    private static string Clock(long ms) => TimeSpan.FromMilliseconds(ms).ToString(ms >= 3_600_000 ? @"h\:mm\:ss" : @"m\:ss", CultureInfo.InvariantCulture);
+}

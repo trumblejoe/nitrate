@@ -698,6 +698,77 @@ class FakeServer : MediaServer {
     )
     override suspend fun creditsReport(itemId: String) = creditsReportAnswer
 
+    /** The skip marks overview (feature `skips`): a TV library missing some intros, a film library. */
+    var skipOverviewAnswer = dev.nitrate.core.companion.SkipOverview(
+        libraries = listOf(
+            dev.nitrate.core.companion.SkipLibrary(
+                "lib-tv", "TV", shows = 42, episodes = 1_210,
+                intros = dev.nitrate.core.companion.SkipCounts(found = 980, none = 150, notYet = 40, missing = 30, alone = 10),
+                recaps = 212,
+                credits = dev.nitrate.core.companion.SkipCounts(found = 310, none = 120, notYet = 780),
+            ),
+            dev.nitrate.core.companion.SkipLibrary(
+                "lib-films", "Films", films = 380,
+                credits = dev.nitrate.core.companion.SkipCounts(found = 341, none = 36, unreadable = 1, short = 2),
+            ),
+        ),
+        creditEpisodesWaiting = 780,
+        creditHoursPerNight = 2.0,
+    )
+    override suspend fun skipOverview() = skipOverviewAnswer
+
+    var skipTitlesAnswer = listOf(
+        dev.nitrate.core.companion.SkipTitle(
+            "show-west", "Frontier Park", 2016, show = true, episodes = 36,
+            intros = dev.nitrate.core.companion.SkipCounts(found = 4, none = 30, alone = 2), recaps = 0,
+            credits = dev.nitrate.core.companion.SkipCounts(notYet = 36),
+        ),
+        dev.nitrate.core.companion.SkipTitle(
+            "show-bright", "Bright Harbour", 2019, show = true, episodes = 20,
+            intros = dev.nitrate.core.companion.SkipCounts(found = 20), recaps = 12,
+            credits = dev.nitrate.core.companion.SkipCounts(found = 18, none = 2),
+        ),
+        dev.nitrate.core.companion.SkipTitle(
+            "film-night", "The Night Reel", 2021, credits = dev.nitrate.core.companion.SkipCounts(found = 1),
+        ),
+    )
+    var skipTitlesAsked = mutableListOf<Triple<String?, String?, Boolean>>()
+    override suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean): List<dev.nitrate.core.companion.SkipTitle> {
+        skipTitlesAsked += Triple(libraryId, query, gaps)
+        return skipTitlesAnswer.filter { query.isNullOrBlank() || it.name.contains(query, ignoreCase = true) }
+    }
+
+    var skipDetailAnswer = dev.nitrate.core.companion.SkipDetail(
+        "show-west", "Frontier Park", 2016, show = true,
+        seasons = listOf(
+            dev.nitrate.core.companion.SkipSeason(
+                1, "Season 1",
+                intros = dev.nitrate.core.companion.SkipCounts(found = 1, none = 1),
+                credits = dev.nitrate.core.companion.SkipCounts(found = 1, notYet = 1),
+                episodes = listOf(
+                    dev.nitrate.core.companion.SkipEpisode(
+                        "ep-1", 1, 1, "The Original", 4_080_000,
+                        intro = dev.nitrate.core.companion.SkipMark("found", 612_000, 722_000),
+                        recap = dev.nitrate.core.companion.SkipMark("none"),
+                        credits = dev.nitrate.core.companion.SkipMark("found", 3_960_000, 4_080_000),
+                        held = listOf(dev.nitrate.core.companion.SkipSegment("Intro", 612_000, 722_000), dev.nitrate.core.companion.SkipSegment("Outro", 3_960_000, 4_080_000)),
+                    ),
+                    dev.nitrate.core.companion.SkipEpisode(
+                        "ep-2", 1, 2, "Chestnut", 3_600_000,
+                        intro = dev.nitrate.core.companion.SkipMark("none", why = "no sound 15 s to 2.5 min long shared with the episodes beside it in the first 10 min"),
+                        recap = dev.nitrate.core.companion.SkipMark("none"),
+                        credits = dev.nitrate.core.companion.SkipMark("notYet", why = "waiting for Find scenes in the credits (episodes: newest first, 2 h a night)"),
+                    ),
+                ),
+            ),
+        ),
+    )
+    override suspend fun skipDetail(itemId: String) = skipDetailAnswer
+    var skipHintsAnswer = listOf(dev.nitrate.core.companion.SkipHint("ep-2", null, null, "Shares no sound with the episodes beside it in the first 10 min: the intro may start later, or change each episode"))
+    override suspend fun skipHints(seriesId: String, season: Int?) = skipHintsAnswer
+    val skipChecks = mutableListOf<String>()
+    override suspend fun checkSkipsNow(itemId: String) { skipChecks += itemId }
+
     /** Group chat pinned along each title (feature `notes`): the group's, at points through the episode. */
     val notes = mutableListOf(
         dev.nitrate.core.companion.TimelineNote("n1", "user-2", "Will", "s1e2", 4_000, dev.nitrate.core.companion.ChatKind.TEXT, "The opening shot!", listOf("g1"), 1, chatId = "t-now"),

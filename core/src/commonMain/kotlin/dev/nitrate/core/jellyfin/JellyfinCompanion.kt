@@ -295,6 +295,32 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         if (e.response.status == HttpStatusCode.NotFound) null else throw e
     }
 
+    /** The skip marks overview (feature `skips`, admins). */
+    suspend fun skipOverview(): dev.nitrate.core.companion.SkipOverview =
+        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", "Overview").bodyAsText())
+
+    /** Shows and films with their marks (feature `skips`, admins). */
+    suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean): List<dev.nitrate.core.companion.SkipTitle> =
+        JellyfinJson.decodeFromString(
+            client.get(
+                "Nitrate", "Skips", "Titles",
+                query = mapOf("libraryId" to libraryId, "q" to query?.takeIf { it.isNotBlank() }, "gaps" to gaps.takeIf { it }),
+            ).bodyAsText(),
+        )
+
+    /** A show or film, episode by episode (feature `skips`, admins). */
+    suspend fun skipDetail(itemId: String): dev.nitrate.core.companion.SkipDetail =
+        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", itemId).bodyAsText())
+
+    /** Why a season's episodes have no intro (feature `skips`, admins). */
+    suspend fun skipHints(seriesId: String, season: Int?): List<dev.nitrate.core.companion.SkipHint> =
+        JellyfinJson.decodeFromString(client.get("Nitrate", "Skips", seriesId, "Closest", query = mapOf("season" to season)).bodyAsText())
+
+    /** Checks a show or film again now on the server (feature `skips`, admins): 202. */
+    suspend fun checkSkipsNow(itemId: String) {
+        client.http.post(client.url("Nitrate", "Skips", itemId, "Check")) { with(client) { auth() } }
+    }
+
     /** The admins' Credits check (feature `creditsreport`); `reading` while the server reads the title (202). */
     suspend fun creditsReport(itemId: String): dev.nitrate.core.playback.CreditsReport {
         val text = client.get("Nitrate", "Credits", itemId, "Report").bodyAsText()

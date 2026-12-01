@@ -1,0 +1,185 @@
+package dev.nitrate.core.companion
+
+import dev.nitrate.core.model.formatClock
+import kotlinx.serialization.Serializable
+
+/**
+ * The admins' skip marks overview (Companion feature `skips`, `/Nitrate/Skips`): how many
+ * episodes have an intro, recap and final credits found, by library, show, season and episode,
+ * why the others have none, and what Jellyfin holds for each (what every app is given).
+ */
+object SkipMarks {
+    const val FEATURE = "skips"
+
+    /** An episode as the page names it: "S1 E2 · Chestnut"; a film by its name. */
+    fun label(e: SkipEpisode): String =
+        if (e.number == null && e.season == null) e.name else "S${e.season ?: 0} E${e.number ?: 0} · ${e.name}"
+}
+
+/** One mark's state for one title (an intro, a recap, the final credits). */
+@Serializable
+data class SkipMark(
+    /** [FOUND], [NONE], [REJECTED], [NOT_YET], [MISSING], [UNREADABLE], [ALONE] or [SHORT]. */
+    val state: String,
+    val startMs: Long? = null,
+    val endMs: Long? = null,
+    /** Why there's none, in the server's few words. */
+    val why: String? = null,
+) {
+    val found get() = state == FOUND
+
+    /** What the page shows: "1:32–3:20", "None", "Not read yet", "File not on disk"… */
+    val words: String
+        get() = when (state) {
+            FOUND -> if (startMs != null) formatClock(startMs) + (endMs?.let { "–" + formatClock(it) } ?: "") else "Found"
+            NONE -> "None"
+            REJECTED -> "Rejected"
+            NOT_YET -> "Not read yet"
+            MISSING -> "File not on disk"
+            UNREADABLE -> "Couldn't read"
+            ALONE -> "Only episode"
+            SHORT -> "Too short"
+            else -> state
+        }
+
+    /** A ✓ for found, ⚠ for a problem with the file, else nothing. */
+    val mark: String
+        get() = when (state) {
+            FOUND -> "✓ "
+            MISSING, UNREADABLE -> "⚠ "
+            else -> ""
+        }
+
+    companion object {
+        const val FOUND = "found"
+        const val NONE = "none"
+        const val REJECTED = "rejected"
+        const val NOT_YET = "notYet"
+        const val MISSING = "missing"
+        const val UNREADABLE = "unreadable"
+        const val ALONE = "alone"
+        const val SHORT = "short"
+    }
+}
+
+/** How many titles are in each state. */
+@Serializable
+data class SkipCounts(
+    val found: Int = 0,
+    val none: Int = 0,
+    val notYet: Int = 0,
+    val missing: Int = 0,
+    val unreadable: Int = 0,
+    val rejected: Int = 0,
+    val alone: Int = 0,
+    val short: Int = 0,
+) {
+    val total get() = found + none + notYet + missing + unreadable + rejected + alone + short
+
+    /** Titles that could have one (too short and only-episode left out). */
+    val possible get() = total - short - alone
+
+    /** "41 of 50" and the others that apply: "41 of 50 · 6 none · 3 not read yet · 1 not on disk". */
+    fun summary(): String = listOfNotNull(
+        "$found of $possible",
+        none.takeIf { it > 0 }?.let { "$it none" },
+        notYet.takeIf { it > 0 }?.let { "$it not read yet" },
+        missing.takeIf { it > 0 }?.let { "⚠ $it not on disk" },
+        unreadable.takeIf { it > 0 }?.let { "⚠ $it couldn't be read" },
+        rejected.takeIf { it > 0 }?.let { "$it rejected" },
+        alone.takeIf { it > 0 }?.let { "$it alone in a season" },
+    ).joinToString(" · ")
+
+    /** Found as a share of those that could have one (0 when none could). */
+    val share: Float get() = if (possible <= 0) 0f else found.toFloat() / possible
+}
+
+/** One library's marks. */
+@Serializable
+data class SkipLibrary(
+    val id: String,
+    val name: String,
+    val films: Int = 0,
+    val shows: Int = 0,
+    val episodes: Int = 0,
+    /** Its episodes' intros (null without episodes). */
+    val intros: SkipCounts? = null,
+    val recaps: Int = 0,
+    val credits: SkipCounts = SkipCounts(),
+    /** The Companion is switched off among the library's media segment providers: nothing it finds reaches the apps. */
+    val off: Boolean = false,
+)
+
+/** Every library's marks. */
+@Serializable
+data class SkipOverview(
+    val libraries: List<SkipLibrary> = emptyList(),
+    /** Episodes whose credits aren't read yet (read newest first, [creditHoursPerNight] a night). */
+    val creditEpisodesWaiting: Int = 0,
+    val creditHoursPerNight: Double = 0.0,
+)
+
+/** A show or film in the list. */
+@Serializable
+data class SkipTitle(
+    val id: String,
+    val name: String,
+    val year: Int? = null,
+    val show: Boolean = false,
+    val episodes: Int = 1,
+    val intros: SkipCounts? = null,
+    val recaps: Int = 0,
+    val credits: SkipCounts = SkipCounts(),
+)
+
+/** A segment Jellyfin holds now (any provider): what the apps are given. */
+@Serializable
+data class SkipSegment(val kind: String, val startMs: Long, val endMs: Long) {
+    val words get() = "$kind ${formatClock(startMs)}–${formatClock(endMs)}"
+}
+
+/** One episode's (or a film's) marks. */
+@Serializable
+data class SkipEpisode(
+    val id: String,
+    val season: Int? = null,
+    val number: Int? = null,
+    val name: String = "",
+    val runtimeMs: Long = 0,
+    val intro: SkipMark? = null,
+    val recap: SkipMark? = null,
+    val credits: SkipMark = SkipMark(SkipMark.NOT_YET),
+    val creditScenes: Int = 0,
+    /** What Jellyfin holds for it now. */
+    val held: List<SkipSegment> = emptyList(),
+    val path: String? = null,
+)
+
+/** One season as compared (with the specials that aired in it). */
+@Serializable
+data class SkipSeason(
+    val number: Int? = null,
+    val name: String = "",
+    val intros: SkipCounts = SkipCounts(),
+    val recaps: Int = 0,
+    val credits: SkipCounts = SkipCounts(),
+    val episodes: List<SkipEpisode> = emptyList(),
+)
+
+/** A show's or film's marks, episode by episode. */
+@Serializable
+data class SkipDetail(
+    val id: String,
+    val name: String,
+    val year: Int? = null,
+    val show: Boolean = false,
+    /** Being checked now at an admin's asking. */
+    val checking: Boolean = false,
+    val off: Boolean = false,
+    val seasons: List<SkipSeason> = emptyList(),
+    val film: SkipEpisode? = null,
+)
+
+/** Why an episode has no intro: the closest its opening came to an episode beside it. */
+@Serializable
+data class SkipHint(val episodeId: String, val atMs: Long? = null, val sharedMs: Long? = null, val why: String = "")

@@ -1713,6 +1713,15 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
+    /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
+    @Test fun skipMarks() = shoot("tv-skip-marks", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.companion.SkipMarks.FEATURE
+        c.refreshCompanionForTests()
+    }) { c -> dev.nitrate.tv.ui.settings.SkipMarksScreen(c, onOpen = {}) }
+
+    /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
+    @Test fun skipDetail() = shoot("tv-skip-detail") { c -> dev.nitrate.tv.ui.settings.SkipDetailScreen(c, "show-west") }
+
     /** The overview's "Fix these": Manage on the first title with its bar, the found pictures of the kind it needs already open. */
     @Test fun manageFixRun() = shoot("tv-manage-fix-run") { c ->
         val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, "Nitrate"), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, "Silver Screen"))

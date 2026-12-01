@@ -4,7 +4,9 @@ namespace Nitrate.Companion.Scanning;
 /// <param name="Version">The file's version then (a changed file is tried at once).</param>
 /// <param name="Count">Failures in a row.</param>
 /// <param name="LastAt">When it last failed.</param>
-public record ReadFailure(string Version, int Count, DateTimeOffset LastAt);
+/// <param name="Why">Why, in a few words (ffmpeg's reason: <see cref="FfmpegErrors"/>).</param>
+/// <param name="Missing">The file wasn't on disk: looked for again every run (that costs nothing), never counted as a failed read.</param>
+public record ReadFailure(string Version, int Count, DateTimeOffset LastAt, string? Why = null, bool Missing = false);
 
 /// <summary>
 /// Files a nightly task couldn't read (damaged, unplayable, gone missing for a moment), so they
@@ -41,19 +43,56 @@ public class ReadFailures
     {
         lock (_lock)
         {
-            return !_failures.TryGetValue(Key(item, part), out var f) || f.Version != version || _time.GetUtcNow() - f.LastAt >= WaitAfter(f.Count);
+            return !_failures.TryGetValue(Key(item, part), out var f) || f.Missing || f.Version != version || _time.GetUtcNow() - f.LastAt >= WaitAfter(f.Count);
         }
     }
 
-    /// <summary>Notes that reading failed.</summary>
-    public void Failed(Guid item, string version, string part = "")
+    /// <summary>Notes that reading failed, and [why].</summary>
+    public void Failed(Guid item, string version, string part = "", string? why = null)
     {
         lock (_lock)
         {
             var key = Key(item, part);
-            var count = _failures.TryGetValue(key, out var f) && f.Version == version ? f.Count + 1 : 1;
-            _failures[key] = new ReadFailure(version, count, _time.GetUtcNow());
+            var count = _failures.TryGetValue(key, out var f) && f.Version == version && !f.Missing ? f.Count + 1 : 1;
+            _failures[key] = new ReadFailure(version, count, _time.GetUtcNow(), why);
             _db?.PutFailure(_task, key, _failures[key]);
+        }
+    }
+
+    /// <summary>Notes that [item]'s file wasn't on disk (not a failed read: it's looked for again next time).</summary>
+    public void Missing(Guid item, string version, string part = "")
+    {
+        lock (_lock)
+        {
+            var key = Key(item, part);
+            if (_failures.TryGetValue(key, out var f) && f.Missing && f.Version == version)
+            {
+                return;
+            }
+
+            _failures[key] = new ReadFailure(version, 0, _time.GetUtcNow(), "the file isn't on disk", Missing: true);
+            _db?.PutFailure(_task, key, _failures[key]);
+        }
+    }
+
+    /// <summary>Why [item] ([part] of it) couldn't be read last time, if it couldn't.</summary>
+    public ReadFailure? Get(Guid item, string part = "")
+    {
+        lock (_lock)
+        {
+            return _failures.TryGetValue(Key(item, part), out var f) ? f : null;
+        }
+    }
+
+    /// <summary>Forgets [item]'s failures so it's tried at once (an admin's Check now).</summary>
+    public void Forget(Guid item)
+    {
+        lock (_lock)
+        {
+            var prefix = item.ToString("N");
+            var gone = _failures.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal)).ToList();
+            gone.ForEach(k => _failures.Remove(k));
+            _db?.DeleteFailures(_task, gone);
         }
     }
 

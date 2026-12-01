@@ -1198,6 +1198,36 @@ class JellyfinLiveTest {
         assertEquals("Installed and answering", group.settings.first { it.label == "Plugin" }.value)
     }
 
+    /**
+     * The admins' skip marks overview from a real Companion: every library with films or episodes,
+     * each show's seasons episode by episode with a state for its intro and credits, why a season
+     * has none, and Check now answering (the reads themselves are the nightly tasks').
+     */
+    @Test
+    fun `skip marks overview from the Companion plugin`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        assumeTrue("Needs the Companion plugin with skip marks", client.companion()?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true)
+        val overview = client.skipOverview()
+        println("Skip marks: " + overview.libraries.map { "${it.name}: intros ${it.intros?.summary()}, credits ${it.credits.summary()}" })
+        assertTrue(overview.libraries.isNotEmpty())
+        val titles = client.skipTitles(null, null, gaps = true)
+        assertTrue(titles.isNotEmpty())
+        val show = titles.firstOrNull { it.show }
+        assumeTrue("Needs a show", show != null)
+        val detail = client.skipDetail(show!!.id)
+        assertTrue(detail.show && detail.seasons.isNotEmpty())
+        val episode = detail.seasons.first().episodes.first()
+        assertNotNull(episode.intro)
+        assertTrue(episode.credits.state in setOf("found", "none", "rejected", "notYet", "missing", "unreadable", "alone", "short"))
+        println("${detail.name}: " + detail.seasons.map { "${it.name}: intros ${it.intros.summary()}" })
+        client.skipHints(detail.id, detail.seasons.first().number)
+        client.checkSkipsNow(detail.id)
+        // Found by name.
+        assertTrue(client.skipTitles(null, show.name.take(4), gaps = false).any { it.id == show.id })
+    }
+
     @Test
     fun `server-side settings say whether the Companion plugin works`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)

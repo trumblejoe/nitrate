@@ -1,0 +1,37 @@
+package dev.nitrate.core.companion
+
+import dev.nitrate.core.jellyfin.JellyfinJson
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class SkipMarksTest {
+    @Test fun theCompanionsAnswerIsRead() {
+        // The Companion answers in the server's own JSON (PascalCase).
+        val json = """
+            {"Id":"0f5b3a0e-1c1d-4a5e-9a1b-2b3c4d5e6f70","Name":"Frontier Park","Year":2016,"Show":true,"Checking":false,"Off":false,
+             "Seasons":[{"Number":1,"Name":"Season 1","Intros":{"Found":1,"None":1,"NotYet":0,"Missing":0,"Unreadable":0,"Rejected":0,"Alone":0,"Short":0},"Recaps":0,
+               "Credits":{"Found":0,"NotYet":2},
+               "Episodes":[{"Id":"e1","Season":1,"Number":2,"Name":"Chestnut","RuntimeMs":3600000,
+                 "Intro":{"State":"none","StartMs":null,"EndMs":null,"Why":"no sound shared"},"Recap":{"State":"none"},
+                 "Credits":{"State":"notYet","Why":"waiting"},"CreditScenes":0,"Held":[{"Kind":"Intro","StartMs":612000,"EndMs":722000}],"Path":"/tv/F/x.mkv"}]}],
+             "Film":null}
+        """.trimIndent()
+        val d = JellyfinJson.decodeFromString<SkipDetail>(json)
+        val e = d.seasons.single().episodes.single()
+        assertEquals("S1 E2 · Chestnut", SkipMarks.label(e))
+        assertEquals("None", e.intro!!.words)
+        assertEquals("Intro 10:12–12:02", e.held.single().words)
+        assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary())
+        assertNull(d.film)
+    }
+
+    @Test fun countsLeaveOutWhatCouldNeverHaveOne() {
+        val c = SkipCounts(found = 41, none = 6, notYet = 3, missing = 1, short = 2, alone = 1)
+        assertEquals(51, c.possible)
+        assertEquals("41 of 51 · 6 none · 3 not read yet · ⚠ 1 not on disk · 1 alone in a season", c.summary())
+        assertEquals("✓ ", SkipMark(SkipMark.FOUND, 1_000, 61_000).mark)
+        assertEquals("0:01–1:01", SkipMark(SkipMark.FOUND, 1_000, 61_000).words)
+        assertEquals("⚠ ", SkipMark(SkipMark.MISSING).mark)
+    }
+}

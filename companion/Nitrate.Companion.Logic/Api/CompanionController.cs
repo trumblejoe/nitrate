@@ -138,6 +138,10 @@ public class CompanionController : ControllerBase
         features.Add("formats");
         // Library images overview for admins (POST /Nitrate/Images/Overview): sizes, files, missing and small images.
         features.Add("imagesurvey");
+        // Skip marks overview for admins (GET /Nitrate/Skips/Overview, /Titles, /{itemId}, /{seriesId}/Closest;
+        // POST /Nitrate/Skips/{itemId}/Check): intros, recaps and final credits by library, show, season and episode.
+        // Final credits are read for episodes too (an Outro for every episode with credits on a plain background).
+        features.Add("skips");
         // Only once the timing middleware is known to be in the server's pipeline.
         if (_queryTimes.Active)
         {

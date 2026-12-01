@@ -80,4 +80,29 @@ public static class IntroFinder
 
         return found;
     }
+
+    /// <summary>
+    /// The longest stretch of sound [print] shares with any of [neighbours], however short (from 2 s):
+    /// why an episode has no intro (too short a match, or none in what was read); null when none.
+    /// </summary>
+    public static (long StartMs, long LengthMs)? Closest(uint[] print, IEnumerable<uint[]> neighbours)
+    {
+        var minFrames = (int)(2_000 / AudioPrint.FrameMs);
+        (long, long)? best = null;
+        foreach (var other in neighbours)
+        {
+            if (AudioPrint.LongestShared(print, other, minFrames) is not { } m)
+            {
+                continue;
+            }
+
+            var length = (long)((m.AEnd - m.AStart) * AudioPrint.FrameMs);
+            if (best is not { } b || length > b.Item2)
+            {
+                best = ((long)(m.AStart * AudioPrint.FrameMs), length);
+            }
+        }
+
+        return best;
+    }
 }

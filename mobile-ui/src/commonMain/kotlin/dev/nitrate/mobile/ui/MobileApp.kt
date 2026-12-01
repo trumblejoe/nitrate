@@ -88,6 +88,10 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → What this device plays ([dev.nitrate.core.playback.DevicePlays]). */
 @Serializable object DevicePlaysRoute
 @Serializable object ImagesOverviewRoute
+
+/** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
+@Serializable object SkipMarksRoute
+@Serializable data class SkipDetailRoute(val itemId: String)
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
 @Serializable object WatchPartnersRoute
@@ -482,6 +486,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
             screen<AvSyncRoute> { dev.nitrate.mobile.platform.rememberSyncMeter()?.let { m -> AvSyncScreen(actions, m) } }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
+            screen<SkipMarksRoute> { SkipMarksScreen(actions) }
+            screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }
             screen<CatalogsRoute> { CatalogsScreen(actions) }

@@ -11,7 +11,8 @@ namespace Nitrate.Companion.Credits;
 
 /// <summary>
 /// "Find scenes in the credits" (Dashboard → Scheduled tasks, nightly): reads the end of every
-/// film, and of episodes tagged as having a scene in the credits, through the server's own ffmpeg
+/// film and episode (films and episodes tagged as having a scene in the credits first, then the
+/// other episodes newest first, up to <see cref="EpisodeBudget"/> of them a night) through the server's own ffmpeg
 /// as 320×180 frames with colour, one per keyframe, backwards from the end until it's clearly back
 /// in the film, then each boundary closer (<see cref="CreditReader"/>), in hardware when Jellyfin
 /// decodes that codec in hardware (<see cref="HardwareDecoding"/>), measuring each frame as it
@@ -69,7 +70,7 @@ public class CreditScanJob : IScheduledTask
     public string Key => "NitrateFindCreditScenes";
 
     /// <inheritdoc />
-    public string Description => "Reads the end of films (and episodes tagged as having one) so Nitrate can skip to scenes during and after the credits.";
+    public string Description => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -80,10 +81,115 @@ public class CreditScanJob : IScheduledTask
         new TaskTriggerInfo { Type = TaskTriggerInfoType.DailyTrigger, TimeOfDayTicks = TimeSpan.FromHours(4).Ticks },
     };
 
-    /// <summary>Whether [item] is worth reading: every film, and episodes tagged as having a scene.</summary>
+    /// <summary>Whether [item] is read first: every film, and episodes tagged as having a scene.</summary>
     public static bool Wanted(BaseItem item) =>
         item is MediaBrowser.Controller.Entities.Movies.Movie ||
         item.Tags.Any(t => Stingers.Contains(t.Replace(" ", string.Empty, StringComparison.Ordinal).ToLowerInvariant()));
+
+    /// <summary>
+    /// How long a night's run spends on the other episodes (newest first): a library's episodes are
+    /// read over several nights the first time, then only new ones. An admin's Check now on a show
+    /// doesn't wait for it.
+    /// </summary>
+    public static readonly TimeSpan EpisodeBudget = TimeSpan.FromHours(2);
+
+    /// <summary>The order a night's run reads [items] in: films and tagged episodes, then the other episodes newest first.</summary>
+    public static IReadOnlyList<BaseItem> InReadingOrder(IEnumerable<BaseItem> items)
+    {
+        var list = items.ToList();
+        return list.Where(Wanted)
+            .Concat(list.Where(i => !Wanted(i) && i is MediaBrowser.Controller.Entities.TV.Episode).OrderByDescending(i => i.DateCreated))
+            .ToList();
+    }
+
+    /// <summary>A title as log lines name it: an episode as <c>Westworld S01E02 "Chestnut"</c>, a film by its name.</summary>
+    public static string Label(BaseItem item) => item is MediaBrowser.Controller.Entities.TV.Episode e
+        ? Nitrate.Companion.Intros.IntroScanJob.Label(e)
+        : item.Name + (item.ProductionYear is { } y ? " (" + y.ToString(CultureInfo.InvariantCulture) + ")" : string.Empty);
+
+    /// <summary>Why [item]'s file couldn't be read last time, if it couldn't.</summary>
+    public Nitrate.Companion.Scanning.ReadFailure? FailureOf(Guid item) => _failures.Get(item);
+
+    /// <summary>Shows whose credits are being read now at an admin's asking.</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> CheckingShows = new();
+
+    /// <summary>Whether [seriesId]'s credits are being read now at an admin's asking.</summary>
+    public static bool IsCheckingShow(Guid seriesId) => CheckingShows.ContainsKey(seriesId);
+
+    /// <summary>
+    /// Reads the credits of one show's episodes not read yet, now, in the background (an admin's
+    /// Check now), each going before the nightly tasks' next file; earlier failures are forgotten.
+    /// False when it's already being read.
+    /// </summary>
+    public bool CheckShowSoon(Guid seriesId)
+    {
+        if (!CheckingShows.TryAdd(seriesId, true))
+        {
+            return false;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var episodes = _library.GetItemList(new InternalItemsQuery
+                {
+                    AncestorIds = new[] { seriesId },
+                    IncludeItemTypes = new[] { BaseItemKind.Episode },
+                    Recursive = true,
+                    IsVirtualItem = false,
+                }).Where(e => !string.IsNullOrEmpty(e.Path)).OrderBy(e => e.ParentIndexNumber).ThenBy(e => e.IndexNumber).ToList();
+                foreach (var e in episodes)
+                {
+                    _failures.Forget(e.Id);
+                    var version = VersionOf(e);
+                    if (!_store.Needs(e.Id, version) || (e.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond < MinRuntimeMs)
+                    {
+                        continue;
+                    }
+
+                    await ReadNightlyAsync(e, version, CancellationToken.None, priority: true).ConfigureAwait(false);
+                }
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Credit scenes: couldn't check {Series} now: {Message}", _library.GetItemById(seriesId)?.Name, e.Message);
+            }
+            finally
+            {
+                CheckingShows.TryRemove(seriesId, out _);
+            }
+        });
+        return true;
+    }
+
+    /// <summary>Reads one title the way a night's run does: a missing file noted (not a failure), a failed read remembered with why.</summary>
+    private async Task<bool> ReadNightlyAsync(BaseItem item, string version, CancellationToken cancellationToken, bool priority = false)
+    {
+        if (!File.Exists(item.Path))
+        {
+            _failures.Missing(item.Id, version);
+            return false;
+        }
+
+        try
+        {
+            await ReadOneAsync(item, version, cancellationToken, priority).ConfigureAwait(false);
+            _failures.Succeeded(item.Id);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception e)
+        {
+            // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
+            _failures.Failed(item.Id, version, why: e.Message);
+            _log.LogWarning("Credit scenes: couldn't read {Title} ({Path}): {Why}", Label(item), item.Path, e.Message);
+        }
+
+        return true;
+    }
 
     /// <summary>The file version a result is kept against.</summary>
     public static string VersionOf(BaseItem item) => item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
@@ -155,7 +261,10 @@ public class CreditScanJob : IScheduledTask
         });
         _store.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
         _failures.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
-        var items = all.Where(Wanted).ToList();
+        var items = InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs)).ToList();
+        var missing = new List<BaseItem>();
+        var onEpisodes = TimeSpan.Zero;
+        var left = 0;
         var done = 0;
         foreach (var item in items)
         {
@@ -167,21 +276,34 @@ public class CreditScanJob : IScheduledTask
                 continue;
             }
 
-            try
+            var episode = !Wanted(item);
+            if (episode && onEpisodes >= EpisodeBudget)
             {
-                await ReadOneAsync(item, version, cancellationToken).ConfigureAwait(false);
-                _failures.Succeeded(item.Id);
+                // The rest wait for the next nights (newest first each night).
+                left++;
+                continue;
             }
-            catch (OperationCanceledException)
+
+            var clock = Stopwatch.StartNew();
+            if (!await ReadNightlyAsync(item, version, cancellationToken).ConfigureAwait(false))
             {
-                throw;
+                missing.Add(item);
             }
-            catch (Exception e)
-            {
-                // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
-                _failures.Failed(item.Id, version);
-                _log.LogWarning("Credit scenes: couldn't read {Name}: {Message}", item.Name, e.Message);
-            }
+
+            onEpisodes += episode ? clock.Elapsed : TimeSpan.Zero;
+        }
+
+        if (missing.Count > 0)
+        {
+            _log.LogWarning(
+                "Credit scenes: {Count} titles' files aren't on disk, so they were skipped: {Titles}. A library scan drops them (or finds them again if a drive was away).",
+                missing.Count,
+                string.Join(", ", missing.GroupBy(i => i is MediaBrowser.Controller.Entities.TV.Episode e ? e.SeriesName ?? "?" : i.Name).OrderByDescending(g => g.Count()).Take(8).Select(g => g.Key + (g.Count() > 1 ? " " + g.Count().ToString(CultureInfo.InvariantCulture) : string.Empty))));
+        }
+
+        if (left > 0)
+        {
+            _log.LogInformation("Credit scenes: {Left} episodes wait for the next nights ({Hours} h a night on episodes)", left, EpisodeBudget.TotalHours);
         }
 
         progress.Report(100);
@@ -344,7 +466,7 @@ public class CreditScanJob : IScheduledTask
         {
             lock (errors)
             {
-                throw new InvalidOperationException("ffmpeg: " + (errors.LastOrDefault() ?? "exit code " + process.ExitCode.ToString(CultureInfo.InvariantCulture)).Trim());
+                throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(errors, process.ExitCode, "picture"));
             }
         }
 

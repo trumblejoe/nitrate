@@ -44,6 +44,7 @@ enum class SettingsPlace(val path: String) {
     HOUSEHOLD("Tools › Household devices"),
     HEALTH("Tools › Library health"),
     IMAGES("Tools › Library images overview"),
+    SKIP_MARKS("Tools › Skip marks"),
     MANAGE_SERVER("Tools › Manage server"),
     UPDATES("About › Updates"),
     PLUGINS("About › Plugins"),
@@ -214,6 +215,7 @@ object SettingsSearch {
         SettingEntry("Household devices", SettingsPlace.HOUSEHOLD, "admin devices reports", adminOnly = true),
         SettingEntry("Library health", SettingsPlace.HEALTH, "missing artwork duplicates metadata", adminOnly = true),
         SettingEntry("Library images overview", SettingsPlace.IMAGES, "images pictures artwork posters backdrops logos missing small size space storage disk", adminOnly = true),
+        SettingEntry("Skip marks", SettingsPlace.SKIP_MARKS, "skip intro credits outro recap segments detection found missing episodes companion", adminOnly = true),
         SettingEntry("Manage server", SettingsPlace.MANAGE_SERVER, "libraries tasks users activity admin dashboard", adminOnly = true),
         // About
         SettingEntry("Updates", SettingsPlace.UPDATES, "version new release update"),

@@ -947,6 +947,24 @@ interface MediaServer {
      */
     suspend fun creditsReport(itemId: String): dev.nitrate.core.playback.CreditsReport = unsupported()
 
+    /** The skip marks overview by library (Companion feature `skips`, admins). */
+    suspend fun skipOverview(): dev.nitrate.core.companion.SkipOverview = unsupported()
+
+    /**
+     * Shows and films with their skip marks (feature `skips`, admins), in [libraryId] or all,
+     * filtered by [query]; [gaps] puts those missing the most first.
+     */
+    suspend fun skipTitles(libraryId: String?, query: String?, gaps: Boolean): List<dev.nitrate.core.companion.SkipTitle> = unsupported()
+
+    /** A show (also for one of its seasons or episodes) or film, episode by episode (feature `skips`, admins). */
+    suspend fun skipDetail(itemId: String): dev.nitrate.core.companion.SkipDetail = unsupported()
+
+    /** Why [seriesId]'s season [season] episodes have no intro: the closest shared sound (feature `skips`, admins). */
+    suspend fun skipHints(seriesId: String, season: Int?): List<dev.nitrate.core.companion.SkipHint> = unsupported()
+
+    /** Checks a show or film's skip marks again now, on the server, in the background (feature `skips`, admins). */
+    suspend fun checkSkipsNow(itemId: String): Unit = unsupported()
+
     /** Files whose timing can put sound and picture out of step (Companion feature `timing`, admins; empty without it). */
     suspend fun fileTimingIssues(): List<dev.nitrate.core.diagnostics.FileTiming> = emptyList()
 

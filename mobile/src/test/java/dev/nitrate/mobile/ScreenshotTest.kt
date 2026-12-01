@@ -378,6 +378,15 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.ImagesOverviewScreen(it) }
 
+    /** Skip marks: each library's intros, recaps and credits, then the shows missing most first. */
+    @Test fun skipMarks() = shoot("phone-skip-marks", setup = { c ->
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.companion.SkipMarks.FEATURE
+        c.refreshCompanionForTests()
+    }) { dev.nitrate.mobile.ui.SkipMarksScreen(it) }
+
+    /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
+    @Test fun skipDetail() = shoot("phone-skip-detail") { dev.nitrate.mobile.ui.SkipDetailScreen(it, "show-west") }
+
     /** The overview's "Fix these" on the phone: Manage's bar over the first title, its found pictures open. */
     @Test fun manageFixRun() = shoot("phone-manage-fix-run") { actions ->
         val run = listOf(dev.nitrate.core.admin.FixStep("m1", dev.nitrate.core.admin.ImageType.LOGO, "Nitrate"), dev.nitrate.core.admin.FixStep("m2", dev.nitrate.core.admin.ImageType.PRIMARY, "Silver Screen"))
