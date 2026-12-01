@@ -172,6 +172,10 @@ private fun LazyListScope.mainPage(
     }
     section("Connection")
     item { WiringRow(settings, update) }
+    if (settings.wiringNow != null) item {
+        val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+        WiringGuideRow(settings, output?.name)
+    }
     section("Audio")
     item {
         val mode = settings.soundMode

@@ -2836,6 +2836,32 @@ class TvScreenshotTest {
         androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 
+    /** How to set it up: through a Denon receiver, its own 4K setting named, each step reached with the D-pad. */
+    @Test fun wiringGuide() = shoot("tv-wiring-guide", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(
+                wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.HDMI, "DENON-AVR in front"),
+                receiverModels = mapOf("HDMI:DENON-AVR" to "AVR-S540BT"),
+            )
+        }
+    }, act = {
+        repeat(40) { if (!focusedHasText("How to set it up")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("How to set it up")) { "the line takes focus; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("The receiver passes 4K HDR")) { "the first step takes focus; focused: ${focusedNodes()}" }
+        check(shows("Setup → Video → Output Settings → 4K Signal Format → Enhanced")) { "Denon's own setting named" }
+        press("down")
+        check(focusedHasText("The TV's input takes 4K HDR")) { "Down reads on; focused: ${focusedNodes()}" }
+    }) { c ->
+        val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
+            dev.nitrate.tv.ui.settings.WiringGuideRow(settings, "DENON-AVR")
+        }
+        androidx.compose.runtime.LaunchedEffect(settings.wiringNow != null) { runCatching { first.requestFocus() } }
+    }
+
     /** TV model: the TV announced on the home network first, its full model number matched to its series. */
     @Test fun tvModelFromNetwork() = shoot("tv-tv-model-network", act = {
         check(focusedHasText("TV model")) { "the line takes focus first; focused: ${focusedNodes()}" }

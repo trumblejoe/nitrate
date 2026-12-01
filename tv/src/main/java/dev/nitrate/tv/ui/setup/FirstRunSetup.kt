@@ -261,6 +261,7 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
             onNext()
         }
     }
+    Text("Setting each one up for 4K HDR and the best sound: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** The sound timing check, now (the setup ends and it starts), or Skip for later (Settings → Tools). */

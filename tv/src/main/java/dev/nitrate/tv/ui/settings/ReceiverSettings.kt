@@ -3,6 +3,8 @@ package dev.nitrate.tv.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -250,6 +252,49 @@ internal fun wiringDetail(w: dev.nitrate.core.playback.Wiring): String = when (w
  * found from the receiver, the HDMI report or the HDMI device's name, or chosen. Choosing the one
  * found goes back to following what's found.
  */
+/** "How to set it up": the steps for the wiring in use ([dev.nitrate.core.playback.WiringGuide]), named for the receiver's and TV's makers where they're known. */
+@Composable
+internal fun WiringGuideRow(settings: PlaybackSettings, outputName: String?) {
+    val wiring = settings.wiringNow ?: return
+    var open by remember { mutableStateOf(false) }
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        headlineContent = { Text("How to set it up") },
+        supportingContent = { Text("4K HDR to the TV, the best sound to the receiver") },
+        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+    if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 820) {
+        val guide = dev.nitrate.core.playback.WiringGuide
+        val steps = guide.steps(
+            wiring.wiring,
+            receiver = guide.receiverMaker(*settings.receiverModels.values.toTypedArray(), outputName, settings.receiver?.model, settings.receiver?.name, settings.receiver?.brand?.label),
+            tv = guide.tvMaker(settings.tvModel, settings.hdmi?.label, settings.wiringFound?.why),
+            earc = wiring.earc,
+        )
+        val first = remember { FocusRequester() }
+        Text(wiring.label, style = MaterialTheme.typography.headlineSmall)
+        // A handful of steps: a plain column, scrolled as focus moves down it.
+        Column(
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        ) {
+            steps.forEachIndexed { n, step ->
+                // Each step takes focus, so ▲▼ reads down the list.
+                ListItem(
+                    selected = false,
+                    onClick = {},
+                    leadingContent = { Text("${n + 1}", style = MaterialTheme.typography.titleMedium) },
+                    headlineContent = { Text(step.title) },
+                    supportingContent = { Text(step.detail) },
+                    modifier = if (n == 0) Modifier.focusRequester(first) else Modifier,
+                )
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+}
+
 @Composable
 internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
     var open by remember { mutableStateOf(false) }

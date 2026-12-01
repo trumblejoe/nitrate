@@ -325,7 +325,7 @@ fun TvCheckScreen(
                 val displayHdr = remember { dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr }
                 Text("The TV's own badge or picture info (its remote's Info or Display button) · not the clip's words or the label in the corner", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (displayHdr != null && displayHdr.isEmpty() && clip.format != "SDR")
-                    Text("This box says the TV takes no HDR: it shows HDR as ordinary picture, so the TV shows SDR", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                    Text("This box says the TV takes no HDR: it shows HDR as ordinary picture, so the TV shows SDR · a TV that does HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
             }
             val firstAnswer = remember { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
