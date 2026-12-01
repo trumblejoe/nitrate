@@ -93,6 +93,9 @@ fun PlaybackTestScreen(
     // Profile 7 clips are opened the way real files are (DolbyVisionProfile7), converted or as their base layer.
     val profile7Way = remember { java.util.concurrent.atomic.AtomicReference(dev.nitrate.core.playback.Profile7Playback.AS_PROFILE_8) }
     var decoder by remember { mutableStateOf<String?>(null) }
+    // HDR clips on a screen without that HDR are asked for as SDR, as playback asks: whether the decoder did (ToneMapping).
+    val toneMapped = remember { java.util.concurrent.atomic.AtomicReference<Boolean?>(null) }
+    val settingsNow = remember { java.util.concurrent.atomic.AtomicReference(dev.nitrate.core.playback.PlaybackSettings()) }
     // How the last clip's sound went out: untouched (bitstream) or decoded.
     var audioEncoding by remember { mutableStateOf<Int?>(null) }
     val player = remember {
@@ -101,7 +104,20 @@ fun PlaybackTestScreen(
             .setDefaultRequestProperties(server?.let { mapOf("Authorization" to it.authorizationHeader()) }.orEmpty())
         ExoPlayer.Builder(context)
             // Same fallback as real playback, so results match what playback would do.
-            .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            .setRenderersFactory(object : DefaultRenderersFactory(context) {
+                override fun buildVideoRenderers(
+                    context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                    enableDecoderFallback: Boolean, eventHandler: android.os.Handler, eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
+                    allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+                ) {
+                    super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                    dev.nitrate.android.playback.ToneMappingVideoRenderer.replaceIn(
+                        out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs,
+                        wantSdr = { t -> !dev.nitrate.core.playback.ToneMapping.screenShows(capabilities, settingsNow.get(), t) },
+                        onToneMapped = { toneMapped.set(it) },
+                    )
+                }
+            }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
                     androidx.media3.datasource.DefaultDataSource.Factory(context, http),
@@ -142,6 +158,7 @@ fun PlaybackTestScreen(
     var refresh by remember { mutableStateOf<dev.nitrate.core.playback.RefreshCheck?>(null) }
     var testingRefresh by remember { mutableStateOf(false) }
     val saved by store.settings.collectAsState(initial = null)
+    LaunchedEffect(saved) { saved?.let(settingsNow::set) }
     val activity = remember(context) { context.findActivity() }
     var running by remember { mutableStateOf<TestClip?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
@@ -173,7 +190,8 @@ fun PlaybackTestScreen(
                     running = clip
                     decoder = null
                     audioEncoding = null
-                    val result = player.runClip(clip, clip.uri) { decoder }
+                    toneMapped.set(null)
+                    val result = player.runClip(clip, clip.uri) { decoder }.copy(toneMapped = toneMapped.get())
                     results += result
                     if (clip.kind == ClipKind.AUDIO && result.ok) audioEncoding?.let { passthrough[clip.asset] = it !in PCM_ENCODINGS }
                 }
@@ -182,7 +200,7 @@ fun PlaybackTestScreen(
                 store.update { s ->
                     val old = s.deviceCheck ?: return@update s
                     s.copy(deviceCheck = old.copy(clips = old.clips + results.associate { r ->
-                        r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped)
+                        r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped, r.toneMapped)
                     }))
                 }
                 return@launch
@@ -197,10 +215,11 @@ fun PlaybackTestScreen(
                 running = clip
                 decoder = null
                 audioEncoding = null
+                toneMapped.set(null)
                 clip.profile7?.let(profile7Way::set)
                 val uri = clip.fromServer?.let { id -> server?.checkClipUrl(id) }
                     ?: clip.fromLibrary?.let { id -> server?.videoFileUrl(id) } ?: clip.uri
-                var result = player.runClip(clip, uri) { decoder }
+                var result = player.runClip(clip, uri) { decoder }.copy(toneMapped = toneMapped.get())
                 if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
                     val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
                     answer = waiting
@@ -232,7 +251,7 @@ fun PlaybackTestScreen(
                 s.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(
                     atMs = System.currentTimeMillis(),
                     model = capabilities.model,
-                    clips = results.associate { r -> r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped) },
+                    clips = results.associate { r -> r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped, r.toneMapped) },
                     refresh = refresh,
                     // What only the TV & receiver check and the sound timing check found stays.
                     seen = s.deviceCheck?.seen.orEmpty(),
@@ -246,7 +265,7 @@ fun PlaybackTestScreen(
     // From the Checkup's Run what's due: under way at once.
     LaunchedEffect(Unit) {
         if (start) {
-            val new = dev.nitrate.core.setup.Checkup.newPlaybackClips(store.current())
+            val new = dev.nitrate.core.setup.Checkup.newPlaybackClips(store.current(), capabilities)
             runAll(if (onlyNew && new.isNotEmpty()) new.toSet() else null)
         }
     }
@@ -271,7 +290,7 @@ fun PlaybackTestScreen(
                             Text(if (results.isEmpty()) "Start test" else "Run again")
                         }
                         // An update added formats: just those, the rest kept.
-                        val new = saved?.takeIf { it.deviceCheck?.clips?.isNotEmpty() == true }?.let(dev.nitrate.core.setup.Checkup::newPlaybackClips).orEmpty()
+                        val new = saved?.takeIf { it.deviceCheck?.clips?.isNotEmpty() == true }?.let { dev.nitrate.core.setup.Checkup.newPlaybackClips(it, capabilities) }.orEmpty()
                         if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text("New ones only (${new.size})") }
                         if (running != null) OutlinedButton(onClick = { job?.cancel(); running = null; player.stop() }, modifier = Modifier.focusRequester(stopFocus)) { Text("Stop") }
                     }
@@ -443,7 +462,8 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
             Column {
                 Text("TV reports: " + if (claimed) "supported" else "not supported", style = MaterialTheme.typography.bodySmall)
                 result?.let {
-                    val decoderNote = it.decoder?.let { d -> " · $d" + if (it.softwareDecoder) " (software)" else "" }.orEmpty()
+                    val decoderNote = it.decoder?.let { d -> " · $d" + if (it.softwareDecoder) " (software)" else "" }.orEmpty() +
+                        when (it.toneMapped) { true -> " · tone-mapped to SDR here"; false -> " · not tone-mapped here"; null -> "" }
                     Text(it.detail + decoderNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (mismatch) {

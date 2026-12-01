@@ -116,6 +116,8 @@ data class CheckupFacts(
     val companion: Boolean = false,
     /** This device's system build now ([dev.nitrate.core.playback.DeviceCheck.system]); null where it isn't known. */
     val system: String? = null,
+    /** What this device reports it plays (for parts that apply only to some devices, such as HDR to SDR here). */
+    val caps: dev.nitrate.core.playback.DeviceCapabilities? = null,
 )
 
 object Checkup {
@@ -233,16 +235,31 @@ object Checkup {
         if (dc.system.isNotBlank() && f.system != null && dc.system != f.system) {
             return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software updated"), dc.atMs)
         }
-        val new = newPlaybackClips(f.settings)
+        val new = newPlaybackClips(f.settings, f.caps)
         return if (new.isNotEmpty()) {
-            CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.NEW_PARTS, listOf(count(new.size, "new format")), dc.atMs, new)
+            // Clips played before, asked again only for HDR to SDR here, are named so.
+            val again = new.count { it in dc.clips }
+            val reasons = listOfNotNull(
+                (new.size - again).takeIf { it > 0 }?.let { count(it, "new format") },
+                "HDR to SDR here".takeIf { again > 0 },
+            )
+            CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.NEW_PARTS, reasons, dc.atMs, new)
         } else CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.UP_TO_DATE, lastMs = dc.atMs)
     }
 
-    /** The playback test's clips this device hasn't played yet (an update added them). */
-    fun newPlaybackClips(settings: PlaybackSettings): List<String> {
-        val done = settings.deviceCheck?.clips?.keys.orEmpty()
-        return PlaybackTest.CLIPS.filter { it.key !in done }.map { it.key }
+    /**
+     * The playback test's clips this device hasn't played yet (an update added them), and HDR clips
+     * played before the test asked the decoder for SDR on a screen without that HDR ([ToneMapping]).
+     */
+    fun newPlaybackClips(settings: PlaybackSettings, caps: dev.nitrate.core.playback.DeviceCapabilities? = null): List<String> {
+        val done = settings.deviceCheck?.clips.orEmpty()
+        val toneMap = caps != null && dev.nitrate.core.playback.ToneMapping.applies(caps, settings)
+        return PlaybackTest.CLIPS.filter { clip ->
+            val c = done[clip.key] ?: return@filter true
+            val t = dev.nitrate.core.playback.ToneMapping.transferOf(clip.hdr)
+            toneMap && t != null && clip.dolbyVisionProfile == null && c.toneMapped == null &&
+                !dev.nitrate.core.playback.ToneMapping.screenShows(caps!!, settings, t)
+        }.map { it.key }
     }
 
     private fun tvCheck(f: CheckupFacts): CheckupItem {

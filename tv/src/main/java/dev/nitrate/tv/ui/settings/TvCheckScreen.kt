@@ -118,7 +118,7 @@ fun TvCheckScreen(
             passthrough = encoding?.let { it !in PCM }?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook },
             displayHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.takeIf { clip.isPicture },
             receiver = fromReceiver,
-            decoder = decoder.takeIf { clip.isDecode },
+            decoder = decoder.takeIf { clip.isDecode || clip.isLook },
             dropped = dropped.takeIf { clip.isDecode },
             error = failed.takeIf { clip.isDecode },
         )
@@ -242,8 +242,8 @@ fun TvCheckScreen(
         Dialog(onDismissRequest = { playing = null; asking = clip }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val player = remember(clip.id) {
                 val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(mapOf("Authorization" to container.server.authorizationHeader()))
-                // Decode clips play as real playback does here (Nitrate's own decoders included), so what plays here is what they prove.
-                val built = if (clip.isDecode) dev.nitrate.android.playback.ClipPlayers.create(context, container.server, settings ?: dev.nitrate.core.playback.PlaybackSettings(), container.capabilities)
+                // Decode and look clips play as real playback does here (Nitrate's own decoders included), so what plays here is what they prove.
+                val built = if (clip.isDecode || clip.isLook) dev.nitrate.android.playback.ClipPlayers.create(context, container.server, settings ?: dev.nitrate.core.playback.PlaybackSettings(), container.capabilities)
                 else ExoPlayer.Builder(context)
                     .setRenderersFactory(DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
                     .setMediaSourceFactory(DefaultMediaSourceFactory(http))
@@ -306,6 +306,7 @@ fun TvCheckScreen(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
                     clip.format == TvCheck.BLACK_LEVEL -> "All five numbered bars, and no ×?"
+                    clip.format == TvCheck.FILM_GRAIN -> "Fine moving grain over the grey?"
                     clip.isDecode -> "Did it play smoothly?"
                     clip.isPicture -> "Did the TV show it?"
                     else -> "Did the receiver show it?"

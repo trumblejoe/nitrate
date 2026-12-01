@@ -8,10 +8,11 @@
 # Requires ffmpeg (libx264, libx265; its experimental DTS and TrueHD encoders), dovi_tool
 # (https://github.com/quietvoid/dovi_tool) and Dolby's mp4muxer
 # (https://github.com/DolbyLaboratories/dlb_mp4base), on PATH or as DOVI_TOOL=... MP4MUXER=... .
+# ONLY=hdr10plus.mkv makes just the HDR10+ clip (ffmpeg, python3 and mkvmerge only).
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
-DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool)}"
-MP4MUXER="${MP4MUXER:-$(command -v mp4muxer)}"
+DOVI_TOOL="${DOVI_TOOL:-$(command -v dovi_tool || true)}"
+MP4MUXER="${MP4MUXER:-$(command -v mp4muxer || true)}"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -29,6 +30,23 @@ label() { # size title hint
 bars() { echo "smptehdbars=size=$1:rate=$FPS:duration=$D"; }
 
 HDR10_PARAMS="log-level=error:hdr10=1:repeat-headers=1:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1):max-cll=1000,400"
+
+want() { [[ -z ${ONLY:-} || $ONLY == "$1" ]]; }
+
+# HDR10+: HDR10 with HDR10+ dynamic metadata on every picture (tools/hdr10plus-sei.py writes it), so
+# an HDR10+ TV shows HDR10+ and others HDR10. Into Matroska by mkvmerge, as the HDR10+ sync clip
+# is (the metadata stays inside the video, and the pictures keep their timestamps).
+if want hdr10plus.mkv; then
+  "${FF[@]}" -f lavfi -i "$(bars 3840x2160),$(label 4k 'HDR10+ · 4K · 10-bit' 'An HDR10+ TV should show HDR10+; others show HDR10')" \
+    -c:v libx265 -pix_fmt yuv420p10le -crf 34 -x265-params "$HDR10_PARAMS" -f hevc "$WORK/h10.hevc"
+  python3 -I "$(dirname "$0")/hdr10plus-sei.py" "$WORK/h10.hevc" "$WORK/h10p.hevc" >/dev/null
+  mkvmerge -q -o "$OUT/hdr10plus.mkv" --default-duration "0:${FPS}fps" "$WORK/h10p.hevc"
+  tagged=$(ffprobe -v error -select_streams v:0 -read_intervals "%+#5" -show_frames -show_entries frame_side_data=side_data_type -of csv=p=0 "$OUT/hdr10plus.mkv" | grep -c "2094-40" || true)
+  [[ $tagged -ge 5 ]] || { echo "hdr10plus.mkv: no HDR10+ metadata on its first frames" >&2; exit 1; }
+  echo "hdr10plus.mkv: $(ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,color_transfer -of csv=p=0 "$OUT/hdr10plus.mkv") · HDR10+ on $tagged of the first 5 frames"
+fi
+if [[ -n ${ONLY:-} ]]; then exit 0; fi
+[[ -n $DOVI_TOOL && -n $MP4MUXER ]] || { echo "dovi_tool and mp4muxer are needed for the rest" >&2; exit 1; }
 
 # HDR10: the TV should show its HDR badge or switch to its HDR picture mode.
 "${FF[@]}" -f lavfi -i "$(bars 3840x2160),$(label 4k 'HDR10 · 4K · 10-bit' 'Your TV should show HDR or switch to its HDR picture mode')" \

@@ -18,7 +18,11 @@ import dev.nitrate.core.playback.PlaybackSettings
  */
 object ClipPlayers {
     @OptIn(UnstableApi::class)
-    fun create(context: Context, server: MediaServer, settings: PlaybackSettings, caps: dev.nitrate.core.playback.DeviceCapabilities? = null): ExoPlayer {
+    fun create(
+        context: Context, server: MediaServer, settings: PlaybackSettings, caps: dev.nitrate.core.playback.DeviceCapabilities? = null,
+        /** HDR on a screen without it: told whether the decoder turned it into SDR ([ToneMappingVideoRenderer]). */
+        onToneMapped: (Boolean) -> Unit = {},
+    ): ExoPlayer {
         val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): AudioSink {
                 val sink = DefaultAudioSink.Builder(context).setEnableFloatOutput(enableFloatOutput)
@@ -37,6 +41,12 @@ object ClipPlayers {
                 allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
             ) {
                 super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                // HDR on a screen without it is asked for as SDR, as playback asks.
+                ToneMappingVideoRenderer.replaceIn(
+                    out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs,
+                    wantSdr = { t -> caps != null && !dev.nitrate.core.playback.ToneMapping.screenShows(caps, settings, t) },
+                    onToneMapped = onToneMapped,
+                )
                 out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)
             }
         }.setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)

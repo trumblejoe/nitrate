@@ -96,7 +96,7 @@ object SettingsSearch {
         SettingEntry("Packing for a trip", SettingsPlace.TRIPS, "travel travelling holiday vacation offline downloads plan pack flight hotel"),
         // Picture & sound › Advanced
         SettingEntry("Advanced playback settings", SettingsPlace.SOUND_ADVANCED, "troubleshooting formats fixes"),
-        SettingEntry("Formats (Automatic / This device / Server converts)", SettingsPlace.SOUND_ADVANCED, "codecs hevc av1 h264 vc-1 vc1 mpeg-2 hdr hdr10 dolby vision override capabilities always convert software decoding"),
+        SettingEntry("Formats (Automatic / This device / Server converts)", SettingsPlace.SOUND_ADVANCED, "codecs hevc av1 h264 vc-1 vc1 mpeg-2 hdr hdr10 dolby vision override capabilities always convert software decoding tone mapping tonemap hdr to sdr"),
         SettingEntry("Tunneled playback", SettingsPlace.SOUND_ADVANCED, "tunneling tunnel", T),
         SettingEntry("Server deinterlaces", SettingsPlace.SOUND_ADVANCED, "interlaced deinterlace 1080i combing comb", T),
         SettingEntry("Dolby Vision profile 7 as 8.1", SettingsPlace.SOUND_ADVANCED, "dv uhd blu-ray fel mel convert"),

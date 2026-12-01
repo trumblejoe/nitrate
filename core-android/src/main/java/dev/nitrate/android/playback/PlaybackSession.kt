@@ -202,6 +202,10 @@ class PlaybackSession(
     @Volatile private var audioInFormat: androidx.media3.common.Format? = null
     @Volatile private var droppedFrames = 0
 
+    /** HDR on a screen without it, this play: true when the decoder turned it into SDR, false when it ignored the request, null when not asked ([ToneMappingVideoRenderer]). */
+    @Volatile var toneMappedHere: Boolean? = null
+        private set
+
     /** Watches for sound and picture falling out of step ([dev.nitrate.core.playback.SyncWatch]); fed on the player's thread. */
     private val syncWatch = dev.nitrate.core.playback.SyncWatch()
     @Volatile private var autoResync = true
@@ -394,6 +398,7 @@ class PlaybackSession(
             secondSubtitle = _secondSubtitle.value?.label,
             convertingTo = p?.takeIf { it.method == PlayMethod.TRANSCODE }?.let { dev.nitrate.core.playback.VideoPath.convertingTo(it.url) },
             serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
+            toneMapped = toneMappedHere,
         )
     }
 
@@ -557,6 +562,15 @@ class PlaybackSession(
                 allowedVideoJoiningTimeMs: Long, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
             ) {
                 super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs, out)
+                // HDR on a screen without it: the decoder is asked for SDR (ToneMapping).
+                ToneMappingVideoRenderer.replaceIn(
+                    out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, allowedVideoJoiningTimeMs,
+                    wantSdr = { t -> !dev.nitrate.core.playback.ToneMapping.screenShows(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t) },
+                    onToneMapped = { done ->
+                        toneMappedHere = done
+                        log(if (done) "HDR on a screen without it: the decoder tone-maps it to SDR" else "HDR on a screen without it: the decoder ignored the request for SDR")
+                    },
+                )
                 out += dev.nitrate.ffmpeg.FfmpegVideoRenderer(allowedVideoJoiningTimeMs, eventHandler, eventListener, 50)
             }
 
@@ -1560,6 +1574,7 @@ class PlaybackSession(
         closePlay()
         videoFormat = null
         droppedFrames = 0
+        toneMappedHere = null
         syncWatch.reset(System.currentTimeMillis())
         _syncWarning.value = null
         firstFrameAt = null

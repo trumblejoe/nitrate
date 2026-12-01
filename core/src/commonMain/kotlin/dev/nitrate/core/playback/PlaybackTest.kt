@@ -94,6 +94,8 @@ data class ClipResult(
     val detail: String,
     val framesRendered: Int = 0,
     val framesDropped: Int = 0,
+    /** HDR on a screen without it: whether the decoder turned it into SDR when asked ([ToneMapping]); null when not asked. */
+    val toneMapped: Boolean? = null,
 ) {
     val ok get() = outcome == Outcome.PASSED
     val softwareDecoder get() = decoder?.let { it.startsWith("c2.android.") || it.startsWith("OMX.google.") || it.startsWith("nitrate.ffmpeg.") || it.startsWith(DeviceCapabilities.SOFTWARE_VIDEO_DECODER) } == true

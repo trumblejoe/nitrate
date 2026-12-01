@@ -376,9 +376,15 @@ private fun LazyListScope.advancedPage(
             CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id))
         }
 
-        section("HDR formats", "Off: tone-mapped by the server")
+        section("HDR formats", "Off: tone-mapped by the server, or here with HDR to SDR")
         items(CapabilityRules.hdrFormats(capabilities, settings), key = { it.id }) { cap ->
             CapabilityRow(cap, if (cap.claimed) "display supports it" else null, emptyList(), settings, update)
+        }
+        // HDR on this screen without HDR: tone-mapped by the decoder here rather than the server, once proven.
+        dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.let { cap ->
+            item(key = cap.id) {
+                CapabilityRow(cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: "not run yet", emptyList(), settings, update, prefix = "Playback test: ")
+            }
         }
 
         section("Formats: sound")
@@ -549,6 +555,7 @@ private fun CapabilityRow(
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     /** What the device check measured for this format (software decoding), in words. */
     measured: String? = null,
+    prefix: String = "TV reports: ",
 ) {
     val override = settings.overrides[cap.id]
     ListItem(
@@ -574,7 +581,7 @@ private fun CapabilityRow(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Column {
-                Text("TV reports: " + (reported ?: "not supported"), style = MaterialTheme.typography.bodySmall)
+                Text(prefix + (reported ?: "not supported"), style = MaterialTheme.typography.bodySmall)
                 if (limits.isNotEmpty()) Text(limits.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 measured?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
             }
@@ -583,7 +590,7 @@ private fun CapabilityRow(
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
                 Text(override?.label ?: "Automatic", color = MaterialTheme.colorScheme.primary)
                 Text(
-                    if (cap.allowed) "direct play" else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
+                    if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id) else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (cap.allowed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )

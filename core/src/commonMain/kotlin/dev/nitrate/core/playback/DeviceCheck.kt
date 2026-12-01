@@ -31,6 +31,8 @@ data class CheckedClip(
     val passthrough: Boolean? = null,
     val shown: Int = 0,
     val dropped: Int = 0,
+    /** An HDR clip on a screen without that HDR: whether the decoder gave SDR pictures when asked ([ToneMapping]); null when not asked. */
+    val toneMapped: Boolean? = null,
 )
 
 /**

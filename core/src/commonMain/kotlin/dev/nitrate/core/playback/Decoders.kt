@@ -75,8 +75,14 @@ object Decoders {
     }
 
     /** What the server does with format [id] when it isn't played as it is: converts the sound, or the picture. */
-    fun serverConverts(id: String): String =
-        if (id in DeviceCapabilities.AUDIO_CODECS) "server converts the sound" else "server converts the picture"
+    fun serverConverts(id: String): String = when {
+        id == ToneMapping.ID -> "server tone-maps"
+        id in DeviceCapabilities.AUDIO_CODECS -> "server converts the sound"
+        else -> "server converts the picture"
+    }
+
+    /** What a format allowed here does: plays as it is, or (HDR to SDR) is tone-mapped by this device. */
+    fun playsHere(id: String): String = if (id == ToneMapping.ID) "tone-mapped here" else "direct play"
 
     /** What the server does with the file: plays as it is, repackages it, or converts the sound only or picture and sound. */
     fun serverWords(plan: PlaybackPlan): String = when (plan.method) {

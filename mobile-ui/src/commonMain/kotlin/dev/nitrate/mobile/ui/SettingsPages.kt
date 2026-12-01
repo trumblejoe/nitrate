@@ -281,7 +281,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { Toggle("Allow direct play", null, playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
                 item { Toggle("Allow direct stream", null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
                 heading("Formats")
-                items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
+                items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id))
                 }
             }
@@ -566,14 +566,14 @@ internal fun Capability(cap: EffectiveCapability, settings: PlaybackSettings, up
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.claimed) "Device supports it" else "Device doesn't report it") +
+                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" else if (cap.claimed) "Device supports it" else "Device doesn't report it") +
                     (decodedBy?.let { " · decoded by $it" } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · $it" } ?: ""),
             )
         },
         trailingContent = {
             Text(
-                (override?.label ?: "Automatic") + " · " + if (cap.allowed) "direct" else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
+                (override?.label ?: "Automatic") + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
                 color = if (cap.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         },

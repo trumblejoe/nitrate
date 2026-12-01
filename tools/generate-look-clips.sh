@@ -7,9 +7,14 @@
 #                        just above black (20, 22, 25, 30, 40) and one marked × below it (8). A box
 #                        and TV that agree on the colour range show all five and not the ×; crushed
 #                        blacks lose the first bars, washed-out blacks show the ×.
+#   look_grain.mkv       AV1 film grain: clean grey (and a band from dark to light) whose grain isn't
+#                        in the pictures but carried as AV1 film grain parameters for the decoder to
+#                        draw, as AV1 films (streaming services' included) carry it. A decoder that
+#                        draws it shows fine moving grain; one that leaves it out, a flat grey.
 #
-# 20 s, 1920x1080, 23.976 fps, H.264 limited range (BT.709), silent stereo AAC. Each bar's level is
-# checked in the decoded clip. Requires ffmpeg with libx264. ONLY=<file> makes one.
+# 20 s, 1920x1080, 23.976 fps, limited range (BT.709), silent stereo (AAC; the grain clip Opus).
+# Each bar's level is checked in the decoded clip; the grain clip is checked decoded with and
+# without its grain. Requires ffmpeg with libx264 and libaom, and mkvmerge. ONLY=<file> makes one.
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")/.." && pwd)/companion/Nitrate.Companion/TestClips"
 FONT="${FONT:-/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf}"
@@ -49,5 +54,42 @@ for i, want in enumerate(levels):
 assert abs(at(40, 580) - 16) <= 1, at(40, 580)
 print("look_blacklevel.mkv levels", [at(90 + i * 300 + 120, 580) for i in range(6)], "black", at(40, 580))
 '
+fi
+if want look_grain.mkv; then
+  WORK="$(mktemp -d)"
+  trap 'rm -rf "$WORK"' EXIT
+  # The grain, in libaom's film grain table format: plain (no pattern), luma only, about 10 code
+  # values strong at every brightness: clearly film-like on a TV. The pictures themselves are clean.
+  cat > "$WORK/grain.tbl" <<'TBL'
+filmgrn1
+E 0 9223372036854775807 1 7391 1
+	p 0 6 0 8 0 1 128 192 256 128 192 256
+	sY 2  0 80 255 80
+	sCb 0
+	sCr 0
+	cY
+	cCb 0
+	cCr 0
+TBL
+  # Clean grey with a band from dark to light, so the grain shows at every level.
+  "${FF[@]}" -f lavfi -i "color=c=0x808080:size=1920x1080:rate=24000/1001:duration=20,format=yuv420p,geq=lum='if(between(Y\\,120\\,359)\\,32+X*192/1920\\,128)':cb=128:cr=128,drawtext=fontfile=$FONT:text='Nitrate film grain check · fine moving grain, not flat grey':fontcolor=0xd0d0d0:fontsize=40:x=(w-tw)/2:y=900" \
+    -c:v libaom-av1 -cpu-used 6 -row-mt 1 -crf 24 -g 48 -aom-params "film-grain-table=$WORK/grain.tbl" -pix_fmt yuv420p \
+    -color_range tv -colorspace bt709 -color_primaries bt709 -color_trc bt709 -f ivf "$WORK/grain.ivf"
+  "${FF[@]}" -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=48000" -t 20 -c:a libopus -b:a 32k "$WORK/silence.mka"
+  mkvmerge -q -o "$OUT/look_grain.mkv" "$WORK/grain.ivf" "$WORK/silence.mka"
+  # The grain travels as parameters only: drawn by the decoder (FFmpeg's does by default), the
+  # grey varies; left out (exported instead of drawn), it's flat.
+  python3 -I - "$OUT/look_grain.mkv" <<'PY'
+import subprocess, sys
+f = sys.argv[1]
+def spread(extra):
+    raw = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", *extra, "-i", f, "-ss", "5", "-frames:v", "1",
+                          "-vf", "crop=800:300:560:500,extractplanes=y", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+    mean = sum(raw) / len(raw)
+    return (sum((v - mean) ** 2 for v in raw) / len(raw)) ** 0.5
+drawn, left_out = spread([]), spread(["-export_side_data", "film_grain"])
+assert drawn > 6 and left_out < 1, (drawn, left_out)
+print(f"look_grain.mkv grain spread {drawn:.1f} drawn, {left_out:.1f} left out")
+PY
 fi
 ls -la "$OUT"/look_*

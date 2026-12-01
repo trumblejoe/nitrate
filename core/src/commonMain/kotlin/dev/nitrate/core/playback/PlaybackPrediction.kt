@@ -200,6 +200,10 @@ object PlaybackPredictor {
         if (tonemapped(verdict)) return "Tone-mapped to SDR by the server (see why above)"
         val allowed = CapabilityRules.allowedRangeTypes(caps, settings).toSet()
         val dv = CapabilityRules.hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
+        // A screen without this HDR, whose decoder turns it into SDR here (ToneMapping).
+        ToneMapping.transferOf(range)?.takeIf { range in ToneMapping.ranges(caps, settings) && !(range.startsWith("DOVI") && dv) }?.let {
+            return "Tone-mapped to SDR by this device's decoder (the server sends it as it is)"
+        }
         return when {
             range.startsWith("DOVIWithEL") || v.dvProfile == 7 ->
                 "Dolby Vision profile 7 (" + (dvLayers?.short ?: "MEL or FEL: known once played") + ") " + CapabilityRules.profile7(caps, settings, dvLayers).label +

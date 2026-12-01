@@ -43,6 +43,8 @@ object CapabilityRules {
             if ("HDR10Plus" in allowed) add("HDR10Plus")
             if ("HLG" in allowed) addAll(listOf("HLG", "DOVIWithHLG"))
             if ("DOVI" in allowed) addAll(listOf("DOVI", "DOVIWithHDR10", "DOVIWithHLG", "DOVIWithHDR10Plus"))
+            // A screen without HDR whose decoder turns HDR into SDR here: no tone-mapping on the server.
+            addAll(ToneMapping.ranges(caps, settings))
         }.distinct()
     }
 

@@ -85,6 +85,8 @@ data class DeviceCapabilities(
     val passthroughExtras: Set<String> = emptySet(),
     /** Which player plays the stream: Media3 (Android) or Apple's AVPlayer (iOS), which reads fewer containers. */
     val engine: PlayerEngine = PlayerEngine.MEDIA3,
+    /** The decoders can be asked for SDR pictures from HDR video (Android 12 and later; [ToneMapping]); whether one does is the playback test's to find. */
+    val sdrRequest: Boolean = false,
 ) {
     companion object {
         const val DOLBY_VISION_MIME = "video/dolby-vision"

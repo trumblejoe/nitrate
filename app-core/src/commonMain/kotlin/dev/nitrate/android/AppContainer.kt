@@ -1224,6 +1224,7 @@ class AppContainer(
             timeable = dev.nitrate.core.playback.SoundTiming.toCheck(capabilities),
             companion = companion.value != null,
             system = platform.systemBuild(),
+            caps = capabilities,
         )
     }
 

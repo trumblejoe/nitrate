@@ -179,6 +179,7 @@ object DeviceProbe {
                 if (passthrough?.supportsEncoding(C.ENCODING_DTS_UHD_P2) == true) add(DeviceCapabilities.DTS_X_P2)
                 if (passthrough?.supportsEncoding(C.ENCODING_E_AC3_JOC) == true) add(DeviceCapabilities.ATMOS_EAC3)
             },
+            sdrRequest = Build.VERSION.SDK_INT >= 31,
         )
     }
 }

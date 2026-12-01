@@ -47,6 +47,8 @@ data class VideoPath(
     val fireTv: Boolean = false,
     /** Sound and picture knocked out of step while playing ([SyncWatch]), in a sentence. */
     val syncTrouble: String? = null,
+    /** HDR on a screen without it: true when this device's decoder turned it into SDR, false when it was asked and didn't ([ToneMapping]); null when not asked. */
+    val toneMapped: Boolean? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
@@ -92,6 +94,8 @@ data class VideoPath(
         }
         val shown = when {
             range == "SDR" -> ""
+            toneMapped == true -> ", tone-mapped to SDR here"
+            toneMapped == false -> ", sent as HDR (this device's decoder doesn't tone-map; Server converts in Formats has the server do it)"
             displayHdr == null -> ""
             range in displayHdr -> ", shown as $range"
             range == "Dolby Vision" && "HDR10" in displayHdr -> ", shown as HDR10 (the display doesn't take Dolby Vision)"

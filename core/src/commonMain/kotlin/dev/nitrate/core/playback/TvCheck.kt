@@ -9,7 +9,7 @@ data class CheckClip(
     val title: String,
     /** "Picture" (does the TV switch to HDR?), "Sound" (does the receiver show the format?) or "Decode" (does it play here?). */
     val kind: String,
-    /** "HDR10", "HLG", "DOVI" for pictures; "ac3", "eac3", "truehd", "dts", "pcm" for sound; [TvCheck.DECODE_FORMATS] for decoding. */
+    /** [TvCheck.PICTURES] for pictures; "ac3", "eac3", "truehd", "dts", "pcm" for sound; [TvCheck.DECODE_FORMATS] for decoding; black level and film grain for looks. */
     val format: String,
     val lookFor: String,
     val contentType: String = "video/mp4",
@@ -60,8 +60,21 @@ object TvCheck {
     /** The black-level clip's format ([CheckClip.isLook]). */
     const val BLACK_LEVEL = "blacklevel"
 
+    /** The film-grain clip's format ([CheckClip.isLook]): AV1 that carries its grain as instructions for the decoder to draw. */
+    const val FILM_GRAIN = "grain"
+
+    /** The picture clips' formats: does the TV switch to them? */
+    val PICTURES = setOf("HDR10", "HDR10Plus", "HLG", "DOVI")
+
+    /** A picture format's name in sentences. */
+    fun pictureName(format: String): String = when (format) {
+        "DOVI" -> "Dolby Vision"
+        "HDR10Plus" -> "HDR10+"
+        else -> format
+    }
+
     /** Formats that are neither HDR nor sound: what's decoded here, and how the picture looks. */
-    private val NOT_SOUND = DECODE_FORMATS + BLACK_LEVEL
+    private val NOT_SOUND = DECODE_FORMATS + BLACK_LEVEL + FILM_GRAIN
 
     /** A decode clip that played to its end: it played (Yes) unless more than 1 frame in 20 was dropped (it stuttered). */
     fun decoded(rendered: Int, dropped: Int): Answer = if (dropped > 0 && dropped * 20 > rendered + dropped) Answer.NO else Answer.YES
@@ -75,10 +88,10 @@ object TvCheck {
 
     /** Settings to change after the check, and advice for what no setting fixes. */
     fun advice(seen: Map<String, SeenClip>, caps: DeviceCapabilities, settings: PlaybackSettings, rgbRangeSelectable: Boolean? = null): List<TestAdvice> = buildList {
-        val pictures = seen.values.filter { it.format in setOf("HDR10", "HLG", "DOVI") }
+        val pictures = seen.values.filter { it.format in PICTURES }
         for (s in pictures.distinctBy { it.format }.sortedBy { it.format }) {
             val id = PlaybackSettings.hdrId(s.format)
-            val name = if (s.format == "DOVI") "Dolby Vision" else s.format
+            val name = pictureName(s.format)
             when {
                 s.answer == Answer.YES && s.format !in caps.hdr && settings.overrides[id] != Override.ALWAYS ->
                     add(TestAdvice("The TV showed $name, but Android doesn't report it on this display: let the server send $name as it is.", SettingsChange.ForceAllow(id), "Set $name to Always"))
@@ -88,10 +101,15 @@ object TvCheck {
                     add(TestAdvice("The TV didn't show $name, but it's set to Always here: the device has to convert it to SDR itself.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
             }
         }
+        // HDR10 shown but not HDR10+: those films play as HDR10 (nothing to change here; the TV or its HDR10+ mode).
+        val shown = pictures.filter { it.answer == Answer.YES }.map { it.format }.toSet()
+        if ("HDR10" in shown && pictures.any { it.format == "HDR10Plus" && it.answer == Answer.NO }) add(TestAdvice(
+            "The TV showed HDR10 but not HDR10+: HDR10+ films play as HDR10 here. If the TV has HDR10+, check that its HDR10+ (or dynamic tone mapping) setting is on for this input.",
+        ))
         if (pictures.isNotEmpty() && pictures.none { it.answer == Answer.YES } && pictures.any { it.answer == Answer.NO }) add(TestAdvice(
             "The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).",
         ))
-        val sounds = seen.values.filter { it.format !in setOf("HDR10", "HLG", "DOVI") && it.format !in NOT_SOUND }
+        val sounds = seen.values.filter { it.format !in PICTURES && it.format !in NOT_SOUND }
         sounds.filter { it.answer == Answer.NO && it.passthrough == true }.forEach {
             add(TestAdvice("${it.title} went out untouched, but the receiver didn't show it: check the receiver's input decode mode (Auto) and that it's the receiver, not the TV, playing the sound."))
         }
@@ -99,6 +117,7 @@ object TvCheck {
             add(TestAdvice("${it.title} was decoded here rather than sent untouched: the output doesn't take it (on a Fire TV: Display & Sounds → Audio → Surround Sound: Best available)."))
         }
         decodeAdvice(seen.values.filter { it.format in DECODE_FORMATS }, settings)
+        grainAdvice(seen.values.filter { it.format == FILM_GRAIN }.maxByOrNull { it.atMs }, settings)
         // The black level: the box and the TV disagree about the colour range.
         seen.values.firstOrNull { it.format == BLACK_LEVEL && it.answer == Answer.NO }?.let {
             add(TestAdvice(
@@ -106,6 +125,15 @@ object TvCheck {
                     if (rgbRangeSelectable == false) " The TV doesn't follow the box's choice by itself: set both by hand." else "",
             ))
         }
+    }
+
+    private fun MutableList<TestAdvice>.grainAdvice(s: SeenClip?, settings: PlaybackSettings) {
+        if (s == null || s.answer != Answer.NO || settings.overrides[AV1] == Override.NEVER) return
+        val who = s.decoder?.let { " (${decoderKind(it)} decoder)" }.orEmpty()
+        add(TestAdvice(
+            "AV1's film grain isn't drawn here$who: AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.",
+            SettingsChange.ConvertHere(AV1), "Server converts AV1",
+        ))
     }
 
     private fun MutableList<TestAdvice>.decodeAdvice(decodes: List<SeenClip>, settings: PlaybackSettings) {
@@ -131,7 +159,7 @@ object TvCheck {
     /** What the check says about a file of [hdr] ("HDR10", "DOVI", "HLG") and [audioCodec], for How it plays. */
     /** The user said the TV showed one of the HDR or Dolby Vision clips. */
     fun showedHdr(seen: Map<String, SeenClip>): Boolean =
-        seen.values.any { it.format in setOf("HDR10", "HLG", "DOVI") && it.answer == Answer.YES }
+        seen.values.any { it.format in PICTURES && it.answer == Answer.YES }
 
     fun quoted(seen: Map<String, SeenClip>, hdr: String?, audioCodec: String?): List<String> = buildList {
         hdr?.let { f -> seen.values.filter { it.format == f }.maxByOrNull { it.atMs }?.let { s ->
