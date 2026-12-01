@@ -215,8 +215,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityReceiver.serializer(), response.bodyAsText())
     }
 
-    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = ""): dev.nitrate.core.playback.CommunityDelays? {
-        val response = client.get("Nitrate", "Devices", "Delays", query = mapOf("receiver" to receiver, "model" to model, "tv" to tv, "device" to device) + (if (firmware.isNotBlank()) mapOf("firmware" to firmware) else emptyMap()))
+    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = "", wiring: String = ""): dev.nitrate.core.playback.CommunityDelays? {
+        val response = client.get(
+            "Nitrate", "Devices", "Delays",
+            query = mapOf("receiver" to receiver, "model" to model, "tv" to tv, "device" to device) +
+                (if (firmware.isNotBlank()) mapOf("firmware" to firmware) else emptyMap()) + (if (wiring.isNotBlank()) mapOf("wiring" to wiring) else emptyMap()),
+        )
         if (response.status.value != 200) return null
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityDelays.serializer(), response.bodyAsText())
     }

@@ -24,10 +24,12 @@ data class OutputFacts(
     val reported: EdidFacts? = null,
     /** The networked receiver's firmware, where it says ([dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]). */
     val firmware: String = "",
+    /** How the box is wired ([Wiring.key]: "tv", "tv-receiver", "receiver-tv"), empty when not known. */
+    val wiring: String = "",
 ) {
     companion object {
-        fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null, firmware: String = "") =
-            OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported, firmware.trim().take(40))
+        fun of(o: SoundOutput, model: String = "", reported: EdidFacts? = null, firmware: String = "", wiring: Wiring? = null) =
+            OutputFacts(o.name.trim(), o.kind.label, o.maxChannels, o.claims, model.trim(), reported, firmware.trim().take(40), wiring?.key.orEmpty())
     }
 }
 
@@ -212,7 +214,8 @@ data class DeviceSummary(
             plays = PlayTrouble.summaryLines(settings),
             output = output?.let {
                 OutputFacts.of(it, settings.receiverModels[it.key].orEmpty(), reported,
-                    settings.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { _ -> settings.receiver != null }.orEmpty())
+                    settings.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { _ -> settings.receiver != null }.orEmpty(),
+                    settings.wiringNow?.wiring)
             },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(

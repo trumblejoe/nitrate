@@ -43,7 +43,7 @@ fun CheckupScreen(actions: AppActions) {
     val items = facts?.let(Checkup::items).orEmpty()
     val snapshot by c.playbackSettings.snapshot.collectAsState(null)
     val newSteps by produceState(emptyList<dev.nitrate.core.setup.SetupStep>()) {
-        value = Checkup.newSetupSteps(c.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries.filter { it != dev.nitrate.core.setup.SetupStep.MENU })
+        value = Checkup.newSetupSteps(c.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries.filter { it != dev.nitrate.core.setup.SetupStep.MENU && it != dev.nitrate.core.setup.SetupStep.WIRING })
     }
     val syncMeter = dev.nitrate.mobile.platform.rememberSyncMeter()
     var confirmUndo by remember { mutableStateOf(false) }

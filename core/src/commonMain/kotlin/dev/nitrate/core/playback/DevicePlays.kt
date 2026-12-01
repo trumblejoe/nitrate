@@ -165,7 +165,8 @@ object DevicePlays {
                     disagreement = if (shown == Answer.YES) "Your TV showed it, though Android doesn't report it" else "The HDMI report lists it, though Android doesn't",
                     fix = SettingsChange.ForceAllow(id), fixLabel = "Set $name to This device")
                 shown == Answer.NO && (reported || choice == Override.ALWAYS) && choice != Override.NEVER -> row.copy(
-                    disagreement = "${if (choice == Override.ALWAYS) "Set to This device" else "Android reports it"}, but your TV didn't show it",
+                    disagreement = "${if (choice == Override.ALWAYS) "Set to This device" else "Android reports it"}, but your TV didn't show it" +
+                        (WiringDetect.hint(id, settings.wiringNow)?.let { " · $it" } ?: ""),
                     fix = SettingsChange.ConvertHere(id), fixLabel = "Server converts $name")
                 shown == null && inReport == false && reported -> row.copy(
                     disagreement = "Android reports it, but the HDMI report doesn't list it: the TV & receiver check settles it")
@@ -219,7 +220,8 @@ object DevicePlays {
                 inReport == true && a?.passthrough != true -> row.copy(
                     disagreement = "The HDMI report lists it, but Android doesn't pass it through: check the device's sound output setting (Surround: Auto or Best available)")
                 receiver?.answer == Answer.NO && receiver.passthrough == true -> row.copy(
-                    disagreement = "Sent untouched, but the receiver didn't show it: check its input decode mode (Auto)")
+                    disagreement = WiringDetect.hint(id, settings.wiringNow)?.let { "Sent untouched, but the receiver didn't show it: $it" }
+                        ?: "Sent untouched, but the receiver didn't show it: check its input decode mode (Auto)")
                 a?.supported != true && receiver?.answer == Answer.YES && choice == null -> row.copy(
                     disagreement = "The receiver showed it, though Android doesn't report it",
                     fix = SettingsChange.ForceAllow(id), fixLabel = "Set ${capabilityLabel(id)} to This device")

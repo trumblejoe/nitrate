@@ -99,6 +99,7 @@ internal fun ReceiverModelRow(
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
     var open by remember { mutableStateOf(false) }
     val chosen = settings.receiverModels[output.key]
@@ -109,7 +110,10 @@ internal fun ReceiverModelRow(
         supportingContent = { Text(output.label) },
         trailingContent = { Text("${chosen ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
-    if (open) ModelPicker("Receiver model", output.label, chosen, { models(output.name) }, onDismiss = { open = false }) { model ->
+    if (open) ModelPicker(
+        "Receiver model", output.label, chosen, { models(output.name) },
+        found = { found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
+    ) { model ->
         update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
     }
 }
@@ -125,6 +129,7 @@ internal fun TvModelRow(
     hdmiName: String,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
     var open by remember { mutableStateOf(false) }
     val chosen = settings.tvModel.ifBlank { null }
@@ -134,14 +139,18 @@ internal fun TvModelRow(
         headlineContent = { Text("TV model") },
         trailingContent = { Text("${chosen ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
-    if (open) ModelPicker("TV model", null, chosen, { models(hdmiName) }, onDismiss = { open = false }) { model ->
+    if (open) ModelPicker(
+        "TV model", null, chosen, { models(hdmiName) },
+        found = { found().filter { it.kind == dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
+    ) { model ->
         update { it.copy(tvModel = dev.nitrate.core.playback.ReceiverModels.tidy(model)) }
     }
 }
 
 /**
- * Choosing a model: a search (the remote's keyboard, or the phone's Type), the brands the HDMI
- * name names first, "Use …" for a model typed in, None to clear it.
+ * Choosing a model: what's found on the home network first (its full model number, matched to its
+ * series in the shared list), a search (the remote's keyboard, or the phone's Type), the brands the
+ * HDMI name names first, "Use …" for a model typed in, None to clear it.
  */
 @Composable
 private fun ModelPicker(
@@ -149,11 +158,13 @@ private fun ModelPicker(
     subtitle: String?,
     chosen: String?,
     models: suspend () -> List<dev.nitrate.core.playback.ModelBrand>,
+    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
     onDismiss: () -> Unit,
     onChoose: (String) -> Unit,
 ) {
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 640) {
         val brands by produceState<List<dev.nitrate.core.playback.ModelBrand>?>(null) { value = models() }
+        val nearby by produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) { value = found() }
         var query by remember { mutableStateOf("") }
         val first = remember { FocusRequester() }
         fun choose(model: String) {
@@ -170,6 +181,20 @@ private fun ModelPicker(
             if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
                 ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text("Use \u201c$typed\u201d") })
             }
+            if (typed.isEmpty()) {
+                val here = nearby
+                if (here == null) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                here.orEmpty().forEach { d ->
+                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list.orEmpty(), d.brand)
+                    val value = series?.model ?: d.model
+                    ListItem(
+                        selected = dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
+                        onClick = { choose(value) },
+                        headlineContent = { Text(d.label + (series?.takeIf { dev.nitrate.core.playback.ReceiverModels.key(it.model) != dev.nitrate.core.playback.ReceiverModels.key(d.model) }?.let { " · ${it.model}" } ?: "")) },
+                        supportingContent = { Text("On your network · ${d.name}") },
+                    )
+                }
+            }
             when {
                 list == null -> Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 list.isEmpty() && typed.isEmpty() -> Text("Type the model", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -183,6 +208,68 @@ private fun ModelPicker(
                 )
             }
             if (chosen != null) ListItem(selected = false, onClick = { choose("") }, headlineContent = { Text("None") })
+        }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+}
+
+/**
+ * The three ways a box can be wired, to choose from: the one found here marked, each with what it
+ * means in a few words. [onChoose] gets the wiring picked; [first] goes on the found one (else the first).
+ */
+@Composable
+internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen: dev.nitrate.core.playback.Wiring?, first: FocusRequester, onChoose: (dev.nitrate.core.playback.Wiring) -> Unit) {
+    val focused = chosen ?: found?.wiring ?: dev.nitrate.core.playback.Wiring.entries.first()
+    dev.nitrate.core.playback.Wiring.entries.forEach { w ->
+        ListItem(
+            selected = w == (chosen ?: found?.wiring),
+            onClick = { onChoose(w) },
+            headlineContent = { Text(w.label, style = MaterialTheme.typography.titleLarge) },
+            supportingContent = {
+                Text(
+                    listOfNotNull(
+                        wiringDetail(w),
+                        found?.takeIf { it.wiring == w }?.let { "Found ${it.source.label}" + (it.why.takeIf { y -> y.isNotBlank() }?.let { y -> " · $y" } ?: "") },
+                    ).joinToString(" · "),
+                )
+            },
+            modifier = if (w == focused) Modifier.focusRequester(first) else Modifier,
+        )
+    }
+}
+
+/** What a wiring means for sound and picture, in a few words. */
+internal fun wiringDetail(w: dev.nitrate.core.playback.Wiring): String = when (w) {
+    dev.nitrate.core.playback.Wiring.TV -> "TV speakers, or sound from the TV"
+    dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER -> "Sound back over the TV's ARC or eARC"
+    dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV -> "Picture passes through the receiver"
+}
+
+/**
+ * Picture & sound → Connected: how the box is wired ([dev.nitrate.core.playback.WiringDetect]),
+ * found from the receiver, the HDMI report or the HDMI device's name, or chosen. Choosing the one
+ * found goes back to following what's found.
+ */
+@Composable
+internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val now = settings.wiringNow
+    ListItem(
+        selected = false,
+        onClick = { open = true },
+        headlineContent = { Text("Connected") },
+        supportingContent = now?.let { n -> { Text(n.source.label + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
+        trailingContent = { Text("${now?.label ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+    )
+    if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 720) {
+        val first = remember { FocusRequester() }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Text("How is it connected?", style = MaterialTheme.typography.headlineSmall)
+            WiringChoices(settings.wiringFound, settings.wiring, first) { w ->
+                // The one found: follow what's found from now on; another: kept as chosen.
+                update { it.copy(wiring = w.takeIf { c -> c != it.wiringFound?.wiring }) }
+                open = false
+            }
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }

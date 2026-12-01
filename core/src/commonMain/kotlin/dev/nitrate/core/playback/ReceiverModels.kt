@@ -39,6 +39,25 @@ object ReceiverModels {
             .take(MAX_SHOWN)
     }
 
+    /**
+     * The listed model a maker's full model number belongs to: "OLED65C3PUA" is the OLED C3,
+     * "QN65Q80BAFXZA" the Q80B, "XR-65A80J" the A80J, "AVR-X3800H" itself. The screen size (the
+     * first two digits after letters) is set aside, then the longest listed model found in what's
+     * left wins, the [brand]'s first. Null when none is.
+     */
+    fun seriesOf(model: String, brands: List<ModelBrand>, brand: String? = null): ModelChoice? {
+        val full = key(model)
+        if (full.isEmpty()) return null
+        val sized = Regex("^([A-Z]*)(\\d{2})(?=[A-Z])").find(full)?.let { m ->
+            m.groupValues[2].toInt().takeIf { it in 24..100 }?.let { full.removeRange(m.groups[2]!!.range) }
+        } ?: full
+        val all = brands.sortedByDescending { brand != null && it.brand.equals(brand, ignoreCase = true) }
+            .flatMap { b -> b.models.map { ModelChoice(b.brand, it, b.matches) } }
+        all.firstOrNull { key(it.model) == full }?.let { return it }
+        return all.filter { key(it.model).length >= 3 && (key(it.model) in sized || key(it.model) in full) }
+            .maxWithOrNull(compareBy<ModelChoice>({ brand != null && it.brand.equals(brand, ignoreCase = true) }, { key(it.model).length }))
+    }
+
     /** Whether [query] is exactly one of [choices] (no need to offer it as typed). */
     fun listed(choices: List<ModelChoice>, query: String): Boolean = choices.any { key(it.model) == key(query) }
 

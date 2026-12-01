@@ -122,7 +122,10 @@ internal suspend fun gather(container: AppContainer, catalog: MenuCatalog?, pref
     val timing = dev.nitrate.core.playback.SoundTiming.toCheck(container.capabilities)
         .takeIf { it.isNotEmpty() && runCatching { container.server.companion() }.getOrNull()?.features?.contains("formats") == true }
         .orEmpty()
+    // How it's wired, worked out before the step shows (the networked receiver answers within a few seconds).
+    runCatching { container.detectWiring() }
     val facts = SetupFacts(
+        wiring = o == null || o.kind == dev.nitrate.core.playback.OutputKind.HDMI || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_ARC || o.kind == dev.nitrate.core.playback.OutputKind.HDMI_EARC,
         tv = true,
         profilesToAsk = accounts.size > 1 || locked.isNotEmpty(),
         backupsOffered = backups.isNotEmpty(),
@@ -169,6 +172,7 @@ internal fun SetupSteps(
     when (step) {
         SetupStep.PROFILE -> ProfileStep(container, data, primary, onSignInAgain) { next() }
         SetupStep.COPY_SETTINGS -> CopyStep(container, data, primary) { next() }
+        SetupStep.WIRING -> WiringStep(container, primary) { next() }
         SetupStep.SOUND -> SoundStep(container, data.output, primary) { next() }
         SetupStep.SOUND_TIMING -> SoundTimingStep(data, primary, onCheck = { scope.launch { container.setup.finish(); onSoundTiming() } })
         SetupStep.MENU -> MenuStep(container, data, catalog, primary) { next() }
@@ -241,6 +245,20 @@ internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: F
                     modifier = Modifier.weight(1f).then(if (l == SpeakerLayout.FIVE_ONE) Modifier.focusRequester(primary) else Modifier),
                 )
             }
+        }
+    }
+}
+
+/** How the box is wired: what was found marked and focused; choosing the one found keeps following what's found. */
+@Composable
+private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val settings by container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+    Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
+    dev.nitrate.tv.ui.settings.WiringChoices(settings.wiringFound, settings.wiring, primary) { w ->
+        scope.launch {
+            container.playbackSettings.update { it.copy(wiring = w.takeIf { c -> c != it.wiringFound?.wiring }) }
+            onNext()
         }
     }
 }

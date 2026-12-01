@@ -37,6 +37,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="Delays">The phone's measured audio sync on this output, as numbers (never a shared starting point).</param>
 /// <param name="Reported">What the HDMI device says of itself in its EDID, where the box could read it (never its serial number or place on the chain).</param>
 /// <param name="Firmware">The receiver's firmware version as it reports it over the home network ("1234-5678-9012"), empty when it doesn't say.</param>
+/// <param name="Wiring">How the TV box was wired: "tv" (straight into the TV), "tv-receiver" (into the TV, sound back to the receiver over ARC or eARC), "receiver-tv" (through the receiver), empty when not known.</param>
 /// <param name="ToneMaps">The playback test's finding on the playing device: "HDR10"/"HLG" → whether its decoder turned HDR into SDR when asked.</param>
 public record SharedReceiverRecord(
     string Receiver,
@@ -62,7 +63,8 @@ public record SharedReceiverRecord(
     SharedDelays Delays,
     SharedReported? Reported,
     string Firmware = "",
-    IReadOnlyDictionary<string, bool>? ToneMaps = null);
+    IReadOnlyDictionary<string, bool>? ToneMaps = null,
+    string Wiring = "");
 
 /// <summary>What an HDMI device's EDID says: its name, lip-sync latencies and sound formats.</summary>
 /// <param name="Name">The name it gives.</param>
@@ -220,8 +222,15 @@ public static class ReceiverSharing
             DelaysOf(s),
             ReportedOf(output),
             FirmwareOf(Text(output, "Firmware")),
-            ToneMapsOf(picture));
+            ToneMapsOf(picture),
+            WiringOf(Text(output, "Wiring")));
     }
+
+    /// <summary>The wirings a record may name (tools/receivers.py's WIRINGS).</summary>
+    public static readonly IReadOnlySet<string> Wirings = new HashSet<string>(StringComparer.Ordinal) { "tv", "tv-receiver", "receiver-tv" };
+
+    /// <summary>[wiring] when it's one a record may name, else empty.</summary>
+    public static string WiringOf(string wiring) => Wirings.Contains(wiring.Trim()) ? wiring.Trim() : string.Empty;
 
     /// <summary>The playback test's HDR to SDR finding, HDR10 and HLG only, from the summary's picture facts.</summary>
     public static IReadOnlyDictionary<string, bool> ToneMapsOf(JsonElement picture)

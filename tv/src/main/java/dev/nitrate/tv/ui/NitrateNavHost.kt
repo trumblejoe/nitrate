@@ -377,7 +377,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<SettingsHubRoute> { TvSettingsHub(container, nav, scope) }
         composable<SettingsRoute> {
-            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, receiverOffers = container::receiverOffers, receivers = container.receivers, receiverModels = { container.receiverModels(it) }, tvModels = { container.receiverModels(it, tvs = true) })
+            PlaybackSettingsScreen(container.playbackSettings, container.capabilities, onAdvanced = { nav.navigate(AdvancedPlaybackRoute) }, receiverOffers = container::receiverOffers, receivers = container.receivers, receiverModels = { container.receiverModels(it) }, tvModels = { container.receiverModels(it, tvs = true) }, detectWiring = { container.detectWiring() })
         }
         composable<AdvancedPlaybackRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.ADVANCED) }
         composable<SubtitleSettingsRoute> { PlaybackSettingsScreen(container.playbackSettings, container.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }

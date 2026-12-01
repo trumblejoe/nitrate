@@ -150,12 +150,18 @@ class CheckupTest {
 
     @Test fun `setup steps an update added are offered alone`() {
         val seen = setOf("PROFILE", "COPY_SETTINGS", "SOUND", "DONE")
-        assertEquals(listOf(SetupStep.MENU), Checkup.newSetupSteps(seen, SetupStep.entries))
+        assertEquals(listOf(SetupStep.WIRING, SetupStep.MENU), Checkup.newSetupSteps(seen, SetupStep.entries))
         assertEquals(emptyList(), Checkup.newSetupSteps(SetupStep.entries.map { it.name }.toSet(), SetupStep.entries))
         // No setup finished here: nothing is new since one.
         assertEquals(emptyList(), Checkup.newSetupSteps(null, SetupStep.entries))
         val facts = SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true)
         assertEquals(listOf(SetupStep.MENU, SetupStep.DONE), FirstRunSetup.steps(facts, only = setOf(SetupStep.MENU)))
+        // How it's wired: asked on a TV playing over HDMI, after the backup offer and before the speakers.
+        assertEquals(
+            listOf(SetupStep.PROFILE, SetupStep.COPY_SETTINGS, SetupStep.WIRING, SetupStep.SOUND, SetupStep.MENU, SetupStep.DONE),
+            FirstRunSetup.steps(facts.copy(wiring = true)),
+        )
+        assertTrue(SetupStep.WIRING !in FirstRunSetup.steps(facts.copy(tv = false, wiring = true)))
     }
 
     @Test fun `without the HDMI report a different TV counts only when seen again a minute later`() {

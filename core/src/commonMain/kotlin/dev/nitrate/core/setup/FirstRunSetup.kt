@@ -9,6 +9,8 @@ enum class SetupStep(val title: String) {
     PROFILE("Who's watching?"),
     /** Copy another device's settings (the backup offer), or start fresh. */
     COPY_SETTINGS("Copy settings from another device?"),
+    /** TV: how the box is wired to the TV and receiver ([dev.nitrate.core.playback.Wiring]), found or chosen. */
+    WIRING("How is it connected?"),
     /** The speakers on the sound output in use (not for stereo-only outputs). */
     SOUND("Your sound"),
     /** TV: the sound timing check ([dev.nitrate.core.playback.SoundTiming]), now or later. */
@@ -32,6 +34,8 @@ data class SetupFacts(
     val menuSuggestions: Boolean,
     /** TV: surround formats passed through here that the sound timing check can time (needs the Companion). */
     val soundTiming: Boolean = false,
+    /** TV: plays over HDMI, so how it's wired matters. */
+    val wiring: Boolean = false,
 )
 
 object FirstRunSetup {
@@ -44,6 +48,7 @@ object FirstRunSetup {
     private fun all(facts: SetupFacts): List<SetupStep> = buildList {
         if (facts.profilesToAsk) add(SetupStep.PROFILE)
         if (facts.backupsOffered) add(SetupStep.COPY_SETTINGS)
+        if (facts.tv && facts.wiring) add(SetupStep.WIRING)
         if (facts.askSound) add(SetupStep.SOUND)
         if (facts.tv && facts.soundTiming) add(SetupStep.SOUND_TIMING)
         if (facts.tv && facts.menuSuggestions) add(SetupStep.MENU)

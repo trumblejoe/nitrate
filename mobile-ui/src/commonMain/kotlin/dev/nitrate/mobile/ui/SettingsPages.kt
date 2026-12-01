@@ -163,7 +163,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
                 item {
                     val output = rememberOutputOrHdmi(c)
-                    output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback) { name -> c.receiverModels(name) } }
+                    output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelLine(playback, it, updatePlayback, { name -> c.receiverModels(name) }, found = { c.receivers.devices() }) }
                 }
                 item {
                     // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
@@ -846,12 +846,17 @@ fun ReceiverModelLine(
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+    found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val chosen = playback.receiverModels[output.key]
     Choice("Receiver model", chosen ?: "Choose", output.label) { open = true }
     if (open) NitrateSheet(onDismissRequest = { open = false }) {
         val brands by androidx.compose.runtime.produceState<List<dev.nitrate.core.playback.ModelBrand>?>(null, output.name) { value = models(output.name) }
+        // Receivers and soundbars announced on the home network, with their full model numbers.
+        val nearby by androidx.compose.runtime.produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) {
+            value = found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV }
+        }
         var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
         fun choose(model: String) {
             update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
@@ -868,6 +873,19 @@ fun ReceiverModelLine(
             val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
             if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
                 ListItem(headlineContent = { Text("Use \u201c$typed\u201d") }, modifier = Modifier.clickable { choose(typed) })
+            }
+            if (typed.isEmpty()) {
+                if (nearby == null) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                nearby.orEmpty().forEach { d ->
+                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, brands.orEmpty(), d.brand)
+                    val value = series?.model ?: d.model
+                    ListItem(
+                        headlineContent = { Text(d.label) },
+                        supportingContent = { Text("On your network · ${d.name}") },
+                        trailingContent = if (dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key)) { { Text("✓") } } else null,
+                        modifier = Modifier.clickable { choose(value) },
+                    )
+                }
             }
             if (brands == null) Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             choices.forEach { ch ->

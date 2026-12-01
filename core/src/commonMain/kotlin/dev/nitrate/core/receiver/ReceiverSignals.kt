@@ -115,7 +115,26 @@ object ReceiverSignals {
     fun denonFirmware(lines: List<String>): String? =
         lines.map { it.trim() }.firstOrNull { it.startsWith("SSINFFRM") }?.removePrefix("SSINFFRM")?.trim()?.takeIf { it.isNotEmpty() && it != "?" }
 
+    /** "SI?": the input playing ("SITV": its TV input, sound back from the TV; "SIMPLAY", "SIBD"…). */
+    const val DENON_INPUT = "SI?\r"
+
+    /** The input from a Denon/Marantz answer's lines. */
+    fun denonInput(lines: List<String>): dev.nitrate.core.playback.ReceiverInput? =
+        lines.map { it.trim() }.firstOrNull { it.startsWith("SI") && it.length > 2 }?.removePrefix("SI")?.trim()?.let {
+            dev.nitrate.core.playback.ReceiverInput(it, tv = it.equals("TV", ignoreCase = true))
+        }
+
     // Yamaha MusicCast: `/YamahaExtendedControl/v1/main/getSignalInfo`, JSON.
+
+    /** Yamaha's main zone status, with its `input` ("tv": sound back from the TV; "hdmi1"…). */
+    const val YAMAHA_STATUS_PATH = "/YamahaExtendedControl/v1/main/getStatus"
+
+    /** The input from Yamaha's `getStatus` answer. */
+    fun yamahaInput(json: String): dev.nitrate.core.playback.ReceiverInput? = runCatching {
+        val root = kotlinx.serialization.json.Json.parseToJsonElement(json) as kotlinx.serialization.json.JsonObject
+        val input = (root["input"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.trim().orEmpty()
+        input.takeIf { it.isNotEmpty() }?.let { dev.nitrate.core.playback.ReceiverInput(it, tv = it.equals("tv", ignoreCase = true) || it.equals("audio_return", ignoreCase = true)) }
+    }.getOrNull()
 
     /** Yamaha's device facts, with its firmware (`system_version`). */
     const val YAMAHA_DEVICE_PATH = "/YamahaExtendedControl/v1/system/getDeviceInfo"
@@ -140,6 +159,17 @@ object ReceiverSignals {
 
     const val ONKYO_PORT = 60128
     const val ONKYO_ASK = "IFAQSTN"
+
+    /** "SLIQSTN": the input playing ("SLI12": TV, sound back from the TV). */
+    const val ONKYO_INPUT = "SLIQSTN"
+
+    private val ONKYO_INPUTS = mapOf("01" to "CBL/SAT", "02" to "GAME", "05" to "PC", "10" to "BD/DVD", "11" to "STRM BOX", "12" to "TV")
+
+    /** The input from Onkyo's "SLI" answer. */
+    fun onkyoInput(messages: List<String>): dev.nitrate.core.playback.ReceiverInput? =
+        messages.firstOrNull { it.startsWith("SLI") && it.length >= 5 && it != "SLIN/A" }?.substring(3, 5)?.uppercase()?.let { code ->
+            dev.nitrate.core.playback.ReceiverInput(ONKYO_INPUTS[code] ?: "input $code", tv = code == "12")
+        }
 
     /** "FWVQSTN": the firmware version ("FWV1234-5678-…"). */
     const val ONKYO_FIRMWARE = "FWVQSTN"

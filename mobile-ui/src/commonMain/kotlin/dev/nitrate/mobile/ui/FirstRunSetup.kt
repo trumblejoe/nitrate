@@ -122,7 +122,7 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
         SetupStep.PROFILE -> PhoneProfileStep(container, data) { next() }
         SetupStep.COPY_SETTINGS -> PhoneCopyStep(container, data) { next() }
         SetupStep.SOUND -> PhoneSoundStep(container, data.output) { next() }
-        SetupStep.MENU, SetupStep.SOUND_TIMING -> next()
+        SetupStep.MENU, SetupStep.SOUND_TIMING, SetupStep.WIRING -> next()
         SetupStep.DONE -> PhoneDoneStep { finish() }
     }
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {

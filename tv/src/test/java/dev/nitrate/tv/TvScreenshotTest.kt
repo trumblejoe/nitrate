@@ -361,7 +361,7 @@ class TvScreenshotTest {
             emptyList(), dev.nitrate.tv.ui.home.MenuActions(),
         )
         val data = dev.nitrate.tv.ui.setup.SetupData(
-            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true)),
+            steps = dev.nitrate.core.setup.FirstRunSetup.steps(dev.nitrate.core.setup.SetupFacts(tv = true, profilesToAsk = true, backupsOffered = true, askSound = true, menuSuggestions = true, soundTiming = true, wiring = true)),
             accounts = listOf(
                 dev.nitrate.core.model.SavedAccount(c.server.currentAccountKey ?: "me", "http://demo", "Home server", "user-1", "Alex", null),
                 dev.nitrate.core.model.SavedAccount("other", "http://demo", "Home server", "user-2", "Sam", null),
@@ -377,12 +377,27 @@ class TvScreenshotTest {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF0B0D12)).padding(horizontal = 72.dp, vertical = 48.dp),
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
-        ) { dev.nitrate.tv.ui.setup.SetupSteps(c, data, catalog, onSignInAgain = {}, startAt = step) }
+        ) {
+            // How it's wired, as found from the HDMI device's name (the wiring step shows it).
+            if (step == dev.nitrate.core.setup.SetupStep.WIRING) androidx.compose.runtime.remember {
+                kotlinx.coroutines.runBlocking {
+                    c.playbackSettings.update {
+                        it.copy(wiringFound = dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER, dev.nitrate.core.playback.WiringSource.HDMI, "LG TV SSCR2 in front", earc = false))
+                    }
+                }
+            }
+            dev.nitrate.tv.ui.setup.SetupSteps(c, data, catalog, onSignInAgain = {}, startAt = step)
+        }
     }
 
     @Test fun setupProfile() = setupShot("tv-setup-profile", dev.nitrate.core.setup.SetupStep.PROFILE) { check(focusedHasText("Continue as")) { "Continue should take focus" } }
     @Test fun setupCopy() = setupShot("tv-setup-copy", dev.nitrate.core.setup.SetupStep.COPY_SETTINGS) {
-        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 5").onFirst().assertExists()
+        compose.onAllNodesWithText("Start fresh").onFirst().assertExists(); compose.onAllNodesWithText("Step 2 of 6").onFirst().assertExists()
+    }
+    /** How it's wired: the one found from HDMI marked and focused, each with what it means. */
+    @Test fun setupWiring() = setupShot("tv-setup-wiring", dev.nitrate.core.setup.SetupStep.WIRING) {
+        compose.onAllNodesWithText("Found from HDMI: Box → TV → receiver (ARC)", substring = true).onFirst().assertExists()
+        check(focusedHasText("Box → TV → receiver")) { "the wiring found takes focus; focused: ${focusedNodes()}" }
     }
     @Test fun setupSound() = setupShot("tv-setup-sound", dev.nitrate.core.setup.SetupStep.SOUND)
 
@@ -392,7 +407,11 @@ class TvScreenshotTest {
         check(shows("DTS · Dolby TrueHD · Dolby Digital Plus · about 12 min · plays sound from your library")) { "formats and time shown" }
     }
     @Test fun setupMenu() = setupShot("tv-setup-menu", dev.nitrate.core.setup.SetupStep.MENU) { compose.onAllNodesWithText("Your menu:", substring = true).onFirst().assertExists() }
-    @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { check(focusedHasText("Start watching")) { "Start watching should take focus" } }
+    @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { 
+        // A new box has every check to do: the setup ends by offering them, Later beside it.
+        check(focusedHasText("Run the checks now (3, about")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
+        check(shows("Later")) { "Later is beside it" }
+     }
 
     /** Settings search: a setting found by the words around it, with where it lives. */
     @Test fun settingsSearch() = shoot("tv-settings-search") {
@@ -2803,12 +2822,44 @@ class TvScreenshotTest {
         val output = dev.nitrate.core.playback.SoundOutput(dev.nitrate.core.playback.OutputKind.HDMI, "DENON-AVR", 8)
         val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
         androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
-            dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } }) {
+            dev.nitrate.tv.ui.settings.ReceiverModelRow(settings, output, { f -> scope.launch { c.playbackSettings.update(f) } }, models = {
                 listOf(
                     dev.nitrate.core.playback.ModelBrand("Denon", listOf("AVR-S540BT", "AVR-X3800H"), matches = true),
                     dev.nitrate.core.playback.ModelBrand("Sony", listOf("STR-DH590")),
                 )
-            }
+            })
+        }
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+
+    /** TV model: the TV announced on the home network first, its full model number matched to its series. */
+    @Test fun tvModelFromNetwork() = shoot("tv-tv-model-network", act = {
+        check(focusedHasText("TV model")) { "the line takes focus first; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("Search or type the model")) { "the picker opens on its search; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("LG OLED65C3PUA · OLED C3")) { "the TV on the network first, with its series; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(focusedHasText("OLED C3")) { "chosen, the line shows its series; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+    }) { c ->
+        val settings by c.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.foundation.layout.Column(Modifier.padding(48.dp).focusRequester(first).focusGroup()) {
+            dev.nitrate.tv.ui.settings.TvModelRow(
+                settings, "LG TV SSCR2", { f -> scope.launch { c.playbackSettings.update(f) } },
+                { listOf(dev.nitrate.core.playback.ModelBrand("LG", listOf("OLED C2", "OLED C3", "OLED G3"), matches = true)) },
+                found = {
+                    listOf(
+                        dev.nitrate.core.receiver.NetworkDevice(dev.nitrate.core.receiver.DeviceKind.TV, "LG", "OLED65C3PUA", "[LG] webOS TV OLED65C3PUA", "192.168.1.20"),
+                        dev.nitrate.core.receiver.NetworkDevice(dev.nitrate.core.receiver.DeviceKind.RECEIVER, "Denon", "AVR-X3800H", "Living Room", "192.168.1.40"),
+                    )
+                },
+            )
         }
         androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }

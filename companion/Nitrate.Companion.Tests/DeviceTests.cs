@@ -73,7 +73,7 @@ public class DeviceTests
         {"DeviceName":"Joe's living room","Model":"AFTKRT","App":"Nitrate 0.1.124",
          "Converted":[{"ItemId":"abc","Name":"A Secret Film","Delivery":"Converted"}],
          "Tests":[{"ItemId":"abc","Name":"A Secret Film","Summary":"ok","Ok":true}],
-         "Output":{"Name":"DENON-AVR","Kind":"HDMI","MaxChannels":8,"Claims":["ac3","dts","dtshd"],
+         "Output":{"Name":"DENON-AVR","Kind":"HDMI","MaxChannels":8,"Claims":["ac3","dts","dtshd"],"Wiring":"receiver-tv",
            "Reported":{"Name":"DENON-AVR","Maker":"DON","VideoLatencyMs":80,"AudioLatencyMs":20,"Formats":["dts","eac3joc","aac"],"PcmChannels":8,"Address":"2.3.0.0","DtsX":true,"TruehdAtmos":false,"Serial":"123456"}},
          "Sound":{"DecodeHere":["dts"],"DtsCoreOnly":false},
          "Plays":[{"Label":"DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched","Value":"4 plays: 3 drifted"}],
@@ -93,6 +93,8 @@ public class DeviceTests
         Assert.Equal("AFTKRT", record.Device);
         Assert.Equal(new[] { "ac3", "dts", "dtshd" }, record.Claims);
         Assert.Equal(new[] { "dts" }, record.DecodedHere);
+        Assert.Equal("receiver-tv", record.Wiring);
+        Assert.Equal(string.Empty, ReceiverSharing.WiringOf("under the sofa"));
         Assert.Equal("4 plays: 3 drifted", Assert.Single(record.Plays).Value);
         // The phone's measured delays as numbers, kept within what the repository's check accepts.
         Assert.Equal(new Dictionary<string, int> { ["pcm6"] = 165, ["dts"] = -60 }, record.Delays.Sound);
@@ -267,6 +269,28 @@ public class DeviceTests
         // A firmware with anything but a plain version in it is left out.
         Assert.Equal(string.Empty, ReceiverSharing.FirmwareOf("<script>"));
         Assert.Equal("0013-7642", ReceiverSharing.FirmwareOf(" 0013-7642 "));
+    }
+
+    [Fact]
+    public async Task SharedDelaysPreferTheSameWiring()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
+        var github = new FakeGitHub();
+        github.Files[ReceiverCommunity.SummaryUrl] = """
+            {"Receivers":[],"Delays":[
+              {"Key":"DENON-AVR|AVRX3800H|OLEDC3|AFTKRT","Receiver":"DENON-AVR","Model":"AVR-X3800H","Tv":"OLED C3","Device":"AFTKRT","Records":3,"Sound":{"ac3":60},"Picture":{}},
+              {"Key":"DENON-AVR|AVRX3800H|OLEDC3|AFTKRT|W:tv-receiver","Receiver":"DENON-AVR","Model":"AVR-X3800H","Tv":"OLED C3","Device":"AFTKRT","Wiring":"tv-receiver","Records":1,"Sound":{"ac3":110},"Picture":{}}
+            ]}
+            """;
+        github.Files[ReceiverCommunity.ModelsUrl] = CommunityModels;
+        using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
+        var community = new ReceiverCommunity(new HttpClient(github), time, db);
+
+        // Sound back through the TV's ARC: those setups first.
+        Assert.Equal(110, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT", string.Empty, "tv-receiver"))!.Sound["ac3"]);
+        // Wired another way, or not said: every wiring together.
+        Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT", string.Empty, "receiver-tv"))!.Sound["ac3"]);
+        Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT"))!.Sound["ac3"]);
     }
 
     [Fact]

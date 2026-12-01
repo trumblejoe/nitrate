@@ -27,6 +27,12 @@ interface ReceiverReader {
 
     /** [link]'s firmware version, as it reports it; null when it doesn't say (or didn't answer). */
     suspend fun firmware(link: ReceiverLink): String? = null
+
+    /** The input [link] plays from now (its TV input: sound back from the TV); null when it didn't say. */
+    suspend fun input(link: ReceiverLink): dev.nitrate.core.playback.ReceiverInput? = null
+
+    /** TVs, receivers and soundbars on the home network with their models (UPnP search, a few seconds). */
+    suspend fun devices(): List<NetworkDevice> = emptyList()
 }
 
 /**
@@ -51,6 +57,16 @@ class NetworkReceivers(private val http: HttpClient) : ReceiverReader {
                 ReceiverBrand.DENON -> ReceiverSignals.denonFirmware(ask(link.host, ReceiverSignals.DENON_PORT, ReceiverSignals.DENON_FIRMWARE.encodeToByteArray()).decodeToString().split('\r', '\n'))
                 ReceiverBrand.YAMAHA -> ReceiverSignals.yamahaFirmware(http.get("http://${link.host}${ReceiverSignals.YAMAHA_DEVICE_PATH}").bodyAsText())
                 ReceiverBrand.ONKYO -> ReceiverSignals.onkyoFirmware(ReceiverSignals.eiscpMessages(ask(link.host, ReceiverSignals.ONKYO_PORT, ReceiverSignals.eiscp(ReceiverSignals.ONKYO_FIRMWARE))))
+            }
+        }
+    }.getOrNull()
+
+    override suspend fun input(link: ReceiverLink): dev.nitrate.core.playback.ReceiverInput? = runCatching {
+        withTimeoutOrNull(ANSWER_MS) {
+            when (link.brand) {
+                ReceiverBrand.DENON -> ReceiverSignals.denonInput(ask(link.host, ReceiverSignals.DENON_PORT, ReceiverSignals.DENON_INPUT.encodeToByteArray()).decodeToString().split('\r', '\n'))
+                ReceiverBrand.YAMAHA -> ReceiverSignals.yamahaInput(http.get("http://${link.host}${ReceiverSignals.YAMAHA_STATUS_PATH}").bodyAsText())
+                ReceiverBrand.ONKYO -> ReceiverSignals.onkyoInput(ReceiverSignals.eiscpMessages(ask(link.host, ReceiverSignals.ONKYO_PORT, ReceiverSignals.eiscp(ReceiverSignals.ONKYO_INPUT))))
             }
         }
     }.getOrNull()
@@ -80,11 +96,24 @@ class NetworkReceivers(private val http: HttpClient) : ReceiverReader {
     }
 
     override suspend fun find(): List<ReceiverLink> = runCatching {
+        locations(listOf(ReceiverSignals.SSDP_SEARCH)).mapNotNull { url ->
+            runCatching { withTimeoutOrNull(ANSWER_MS) { ReceiverSignals.described(http.get(url).bodyAsText(), ReceiverSignals.hostOf(url)) } }.getOrNull()
+        }.distinctBy { it.host }
+    }.getOrDefault(emptyList())
+
+    override suspend fun devices(): List<NetworkDevice> = runCatching {
+        locations(NetworkDevices.SEARCHES.map(NetworkDevices::search)).mapNotNull { url ->
+            runCatching { withTimeoutOrNull(ANSWER_MS) { NetworkDevices.described(http.get(url).bodyAsText(), ReceiverSignals.hostOf(url)) } }.getOrNull()
+        }.distinctBy { it.host + it.kind }
+    }.getOrDefault(emptyList())
+
+    /** The description addresses SSDP answers give for [searches], gathered for [FIND_MS]. */
+    private suspend fun locations(searches: List<String>): Set<String> {
         val selector = SelectorManager(Dispatchers.Default)
         val socket = aSocket(selector).udp().bind(InetSocketAddress("0.0.0.0", 0))
         val locations = mutableSetOf<String>()
         try {
-            socket.send(Datagram(buildPacket { writeText(ReceiverSignals.SSDP_SEARCH) }, InetSocketAddress("239.255.255.250", 1900)))
+            searches.forEach { socket.send(Datagram(buildPacket { writeText(it) }, InetSocketAddress("239.255.255.250", 1900))) }
             withTimeoutOrNull(FIND_MS) {
                 while (true) {
                     ReceiverSignals.ssdpLocation(socket.receive().packet.readString())?.let { locations += it }
@@ -94,10 +123,8 @@ class NetworkReceivers(private val http: HttpClient) : ReceiverReader {
             socket.close()
             selector.close()
         }
-        locations.mapNotNull { url ->
-            runCatching { withTimeoutOrNull(ANSWER_MS) { ReceiverSignals.described(http.get(url).bodyAsText(), ReceiverSignals.hostOf(url)) } }.getOrNull()
-        }.distinctBy { it.host }
-    }.getOrDefault(emptyList())
+        return locations
+    }
 
     companion object {
         /** How long a receiver has to answer. */

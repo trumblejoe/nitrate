@@ -67,14 +67,14 @@ public class DevicesController : ControllerBase
     [HttpGet("Delays")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, [FromQuery] string? firmware, CancellationToken cancel)
+    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, [FromQuery] string? firmware, [FromQuery] string? wiring, CancellationToken cancel)
     {
         if (Caller() is null)
         {
             return Unauthorized();
         }
 
-        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, firmware ?? string.Empty, cancel).ConfigureAwait(false);
+        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, firmware ?? string.Empty, wiring ?? string.Empty, cancel).ConfigureAwait(false);
         return found is null ? NoContent() : Ok(found);
     }
 

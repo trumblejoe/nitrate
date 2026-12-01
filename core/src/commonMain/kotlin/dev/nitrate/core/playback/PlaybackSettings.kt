@@ -185,6 +185,10 @@ data class PlaybackSettings(
     val convertSize: ConvertSize = ConvertSize.SCREEN,
     /** The HDMI device last read here and since when ([dev.nitrate.core.setup.Checkup.noteHdmi]): checks run before it changed say so. */
     val hdmi: dev.nitrate.core.setup.HdmiStamp? = null,
+    /** How the box is wired, as the user chose it; null: as found ([wiringFound]). */
+    val wiring: Wiring? = null,
+    /** How the box is wired, as last worked out here ([WiringDetect]); null: not known. */
+    val wiringFound: WiringFound? = null,
     /** Software versions the Checkup watches (this device's system, the networked receiver's firmware, ones the user said were updated) and since when. */
     val versions: Map<String, dev.nitrate.core.setup.VersionStamp> = emptyMap(),
     /** TV: each iPhone model's offset against an Android phone's timing here ([MeterCalibration]), taken off its later results. */
@@ -194,6 +198,10 @@ data class PlaybackSettings(
     /** How real plays went here over the last 30 days ([PlayQuality]): for the admin's Household devices. */
     val playQuality: PlayQuality? = null,
 ) {
+    /** How the box is wired now: as the user chose it, else as found here (null: not known). */
+    val wiringNow: WiringFound?
+        get() = wiring?.let { w -> WiringFound(w, WiringSource.CHOSEN, earc = wiringFound?.takeIf { it.wiring == w }?.earc) } ?: wiringFound
+
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {
         "dts" in decodeHere -> DtsOutput.DECODE

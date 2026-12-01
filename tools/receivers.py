@@ -20,6 +20,7 @@ and the box and the TV. An identical record already kept is refused.
 A record holds only these fields, every one checked: nothing about people, accounts, devices'
 names, titles or servers gets in, whatever the issue says.
 """
+import itertools
 import json
 import os
 import re
@@ -35,9 +36,12 @@ FIELDS = {
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
     "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict, "Reported": (dict, type(None)),
-    "Firmware": str, "ToneMaps": dict,
+    "Firmware": str, "ToneMaps": dict, "Wiring": str,
 }
 FIRMWARE = re.compile(r"^[A-Za-z0-9 ._:/-]{0,40}$")
+# How the TV box was wired: straight into the TV, into the TV with sound back to the receiver over
+# ARC or eARC, or through the receiver (the Companion's ReceiverSharing.Wirings).
+WIRINGS = {"", "tv", "tv-receiver", "receiver-tv"}
 MAX_DELAY_MS = 2000
 MAX_LATENCY_MS = 500
 TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
@@ -172,6 +176,9 @@ def check(record):
     firmware = record.get("Firmware", "")
     if not isinstance(firmware, str) or not FIRMWARE.match(firmware.strip()):
         raise Refused("Firmware holds only a short version")
+    wiring = record.get("Wiring", "")
+    if not isinstance(wiring, str) or wiring.strip() not in WIRINGS:
+        raise Refused("Wiring is tv, tv-receiver or receiver-tv")
     return {
         "Receiver": receiver,
         "Model": model,
@@ -197,6 +204,7 @@ def check(record):
         "Reported": reported(record.get("Reported"), "Reported"),
         "Firmware": firmware.strip(),
         "ToneMaps": tone_maps(record.get("ToneMaps", {}), "ToneMaps"),
+        "Wiring": wiring.strip(),
     }
 
 
@@ -323,10 +331,14 @@ def build(records_dir, out_dir, models_path=None):
     return count
 
 
-def delay_key(receiver, model, tv, device, firmware=""):
-    """One setup's key in summary.json's Delays: the Companion builds the same to look it up (with the receiver's firmware, a narrower key)."""
+def delay_key(receiver, model, tv, device, firmware="", wiring=""):
+    """One setup's key in summary.json's Delays: the Companion builds the same to look it up (with the receiver's firmware or the wiring, a narrower key)."""
     key = "|".join((receiver.strip().upper(), model_key(model), model_key(tv), device.strip().upper()))
-    return key + "|" + firmware.strip().upper() if firmware.strip() else key
+    if firmware.strip():
+        key += "|" + firmware.strip().upper()
+    if wiring.strip():
+        key += "|W:" + wiring.strip()
+    return key
 
 
 def timing_tally(timings, r):
@@ -334,22 +346,22 @@ def timing_tally(timings, r):
     devices = {r["Device"].strip().upper(): r["Device"], "": ""}
     # Each setup also on its own receiver firmware, where the record says it: a firmware update can change lip-sync.
     firmwares = {"", r.get("Firmware", "").strip()}
-    for mk, model in models.items():
-        for dk, device in devices.items():
-            for firmware in firmwares:
-                key = delay_key(r["Receiver"], model, r["Tv"], device, firmware)
-                t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Firmware": firmware, "Records": 0, "Sound": {}, "Picture": {},
-                                             "ReportedRecords": 0, "ReportedVideoMs": [], "ReportedAudioMs": []})
-                if r["Delays"].get("Sound") or r["Delays"].get("Picture"):
-                    t["Records"] += 1
-                    for part in ("Sound", "Picture"):
-                        for k, v in r["Delays"].get(part, {}).items():
-                            t[part].setdefault(k, []).append(v)
-                rep = r["Reported"] or {}
-                if rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None:
-                    t["ReportedRecords"] += 1
-                    t["ReportedVideoMs"].append(rep["VideoLatencyMs"])
-                    t["ReportedAudioMs"].append(rep["AudioLatencyMs"])
+    # And on its own wiring: the delays add up differently through the TV and through the receiver.
+    wirings = {"", r.get("Wiring", "").strip()}
+    for model, device, firmware, wiring in itertools.product(models.values(), devices.values(), firmwares, wirings):
+        key = delay_key(r["Receiver"], model, r["Tv"], device, firmware, wiring)
+        t = timings.setdefault(key, {"Key": key, "Receiver": r["Receiver"], "Model": model, "Tv": r["Tv"], "Device": device, "Firmware": firmware, "Wiring": wiring, "Records": 0, "Sound": {}, "Picture": {},
+                                     "ReportedRecords": 0, "ReportedVideoMs": [], "ReportedAudioMs": []})
+        if r["Delays"].get("Sound") or r["Delays"].get("Picture"):
+            t["Records"] += 1
+            for part in ("Sound", "Picture"):
+                for k, v in r["Delays"].get(part, {}).items():
+                    t[part].setdefault(k, []).append(v)
+        rep = r["Reported"] or {}
+        if rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None:
+            t["ReportedRecords"] += 1
+            t["ReportedVideoMs"].append(rep["VideoLatencyMs"])
+            t["ReportedAudioMs"].append(rep["AudioLatencyMs"])
 
 
 def median(values):

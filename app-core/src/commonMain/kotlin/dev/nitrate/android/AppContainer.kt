@@ -1211,6 +1211,7 @@ class AppContainer(
             noteHdmi(report)
             noteVersions()
             noteCheckupAsk()
+            if (tv) detectWiring(report)
         }
         val clips = if (!askClips) null else runCatching {
             server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) }
@@ -1227,6 +1228,22 @@ class AppContainer(
             system = platform.systemBuild(),
             caps = capabilities,
         )
+    }
+
+    /**
+     * Works out how this box is wired to the TV and receiver ([dev.nitrate.core.playback.WiringDetect]):
+     * the networked receiver's input (asked over the home network only), the HDMI report, Android's
+     * name for the HDMI device. Notes it when it changed; the last found when nothing says now.
+     */
+    suspend fun detectWiring(report: dev.nitrate.core.playback.EdidFacts? = null): dev.nitrate.core.playback.WiringFound? {
+        val s = playbackSettings.current()
+        val r = report ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }
+        val output = runCatching { platform.soundOutput() }.getOrNull()
+        val input = s.receiver?.let { link -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { receivers.input(link) }.getOrNull() } }
+        val known = s.receiver != null || output?.let { it.key in s.receiverModels } == true
+        val found = dev.nitrate.core.playback.WiringDetect.detect(r, output, input, known) ?: return s.wiringFound
+        if (found != s.wiringFound) playbackSettings.update { it.copy(wiringFound = found) }
+        return found
     }
 
     /** Notes the HDMI device just read ([dev.nitrate.core.setup.Checkup.noteHdmi]); nothing when it's the same one. */
@@ -1329,7 +1346,11 @@ class AppContainer(
         // here; failing that this device's own HDMI report, then what such setups report over HDMI.
         val shared = output?.takeIf { own.tvModel.isNotBlank() }?.let { runCatching {
             // Measured on the same receiver firmware first, where the receiver says which it runs.
-            server.communityDelays(receiver, model, own.tvModel, capabilities.model, own.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { own.receiver != null }.orEmpty())
+            server.communityDelays(
+                receiver, model, own.tvModel, capabilities.model, own.versions[dev.nitrate.core.setup.Checkup.VERSION_RECEIVER]?.version?.takeIf { own.receiver != null }.orEmpty(),
+                // Wired the same way first: the delays add up differently through the TV and through the receiver.
+                own.wiringNow?.wiring?.key.orEmpty(),
+            )
         }.getOrNull() }
         val start = output?.let { o ->
             val key = dev.nitrate.core.playback.AvSync.deviceKey(o.key, tunneled = false)

@@ -26,6 +26,12 @@ home network (Denon/Marantz, Yamaha, Onkyo/Pioneer/Integra), a plain version onl
 sync is also kept per firmware (`Delays` entries with `Firmware`, keyed with it), and the starting
 point offered to others prefers records on the same firmware, then any.
 
+A record also says how the TV box was wired (`Wiring`): `tv` (straight into the TV), `tv-receiver`
+(into the TV, sound back to the receiver over ARC or eARC) or `receiver-tv` (through the receiver),
+empty when not known. Measured audio sync is also kept per wiring (`Delays` entries with `Wiring`,
+keyed with `|W:` and it), and the starting point offered prefers setups wired the same way, then
+any: the delays add up differently through the TV and through the receiver.
+
 A record also carries what the playback test found about the TV box's own decoder turning HDR into
 SDR (`ToneMaps`: `HDR10` and `HLG` only, each yes or no). The summary counts, per box (`Boxes`), how
 many tried each (`ToneMapTried`) and how many saw it work (`ToneMapped`); when most of at least two
@@ -40,6 +46,9 @@ than 5 records a day from one account is refused with a comment saying why.
 - **Receiver**: the name the receiver, soundbar or TV gives itself over HDMI ("DENON-AVR").
 - **Model** and **Tv**: the receiver's and the TV's model, as the person chose or typed them.
 - **Device**: the playing device's model ("AFTKRT", a Fire TV Stick 4K Max).
+- **Wiring**: how it was wired: straight into the TV, into the TV with sound back to the receiver, or
+  through the receiver (worked out on the box from its place on the HDMI chain, which itself is never
+  shared).
 - **App**: Nitrate's version.
 - **Sound**: the connection, its channels, the formats it says it takes untouched, the formats
   decoded on the device instead, DTS-HD sent as its core.
