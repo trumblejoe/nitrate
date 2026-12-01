@@ -37,6 +37,7 @@ public final class FfmpegVideoDecoder
   private static final int BUFFERS = 8;
 
   private final String codec;
+  private final int threads;
   private long handle;
   private volatile @C.VideoOutputMode int outputMode = C.VIDEO_OUTPUT_MODE_NONE;
   private final int[] info = new int[3];
@@ -47,6 +48,7 @@ public final class FfmpegVideoDecoder
     String name = codecName(format.sampleMimeType);
     if (name == null || !FfmpegLibrary.isAvailable()) throw new Error("No software decoder for " + format.sampleMimeType);
     codec = name;
+    this.threads = threads;
     handle = nativeInit(name, extraData(format.initializationData), threads);
     if (handle == 0) throw new Error("Couldn't open the " + name + " decoder");
     int size = format.maxInputSize != Format.NO_VALUE ? format.maxInputSize : 1024 * 1024;
@@ -105,7 +107,8 @@ public final class FfmpegVideoDecoder
 
   @Override
   public String getName() {
-    return "nitrate.ffmpeg." + codec;
+    // The thread count rides along for the playback log ("nitrate.ffmpeg.av1 · 8 threads").
+    return "nitrate.ffmpeg." + codec + " · " + threads + " threads";
   }
 
   public void setOutputMode(@C.VideoOutputMode int mode) {

@@ -202,6 +202,9 @@ class PlaybackSession(
     @Volatile private var audioInFormat: androidx.media3.common.Format? = null
     @Volatile private var droppedFrames = 0
 
+    /** Whether AAC's decoder was last started with night mode's loudness settings ([AacNightRenderer]). */
+    @Volatile private var aacNightAsked = false
+
     /** HDR on a screen without it, this play: true when the decoder turned it into SDR, false when it ignored the request, null when not asked ([ToneMappingVideoRenderer]). */
     @Volatile var toneMappedHere: Boolean? = null
         private set
@@ -276,6 +279,14 @@ class PlaybackSession(
         val seen = troublesSeen.toSet()
         val dropped = droppedFrames
         val picture = pictureWay()
+        // How it went, for the admin's quality summary (PlayQuality): its start, stops to buffer, conversion.
+        val startedIn = firstFrameAt?.let { it - askedAt }
+        val stops = stalls
+        val stoppedMs = stalledMs
+        val delivery = _plan.value?.let { p -> dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), converted = converted).quality }
+        if (!quiet && delivery != null && played >= dev.nitrate.core.playback.PlayQuality.MIN_PLAY_MS) appScope.launch {
+            runCatching { settings.update { it.copy(playQuality = dev.nitrate.core.playback.PlayQuality.record(it.playQuality ?: dev.nitrate.core.playback.PlayQuality(), System.currentTimeMillis(), startedIn, played, stops, stoppedMs, delivery)) } }
+        }
         smoothMs = 0
         troublesSeen.clear()
         if ((out == null && picture == null) || quiet || played < dev.nitrate.core.playback.PlayTrouble.MIN_PLAY_MS) return
@@ -586,6 +597,15 @@ class PlaybackSession(
                 eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
             ) {
                 super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                // Night mode on AAC: the decoder evens it out from the stream's own loudness data (AacNightRenderer).
+                AacNightRenderer.replaceIn(
+                    out, context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
+                    nightOn = { nightMode.enabled },
+                    onLoudness = { evened ->
+                        if (evened != nightMode.decoderEvensOut) log(if (evened) "Night mode: the AAC decoder evens out this sound from its own loudness data" else "Night mode: evened out here")
+                        nightMode.decoderEvensOut = evened
+                    },
+                )
                 out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
             }
 
@@ -614,7 +634,13 @@ class PlaybackSession(
         }.setEnableDecoderFallback(true)
             // FFmpeg (ffmpeg-decoder) only for audio the device has no decoder for.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        // Read-ahead sized to the memory this app may use (ReadAhead): a 1 GB box can't hold Media3's default.
+        val heap = Runtime.getRuntime().maxMemory()
+        val lowRam = runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice }.getOrDefault(false)
+        val readAhead = dev.nitrate.core.playback.ReadAhead.targetBytes(heap, lowRam)
+        log(dev.nitrate.core.playback.ReadAhead.describe(readAhead, heap))
         ExoPlayer.Builder(context)
+            .setLoadControl(androidx.media3.exoplayer.DefaultLoadControl.Builder().setTargetBufferBytes(readAhead).setPrioritizeTimeOverSizeThresholds(false).build())
             .setRenderersFactory(renderers)
             // DefaultDataSource sends http(s) through the authorised source and reads downloaded
             // files (file://) and their subtitles itself; the http source alone can't open files.
@@ -1794,6 +1820,16 @@ class PlaybackSession(
 
     private fun redecideAudio(wasActive: Boolean, what: String, on: Boolean) {
         val changed = wasActive != nightMode.active
+        // AAC decoded here takes night mode's loudness settings as its decoder starts: started afresh, it takes the new ones.
+        if (nightMode.enabled != aacNightAsked && exo.playbackState != Player.STATE_IDLE && exo.audioFormat?.sampleMimeType == MimeTypes.AUDIO_AAC && android.os.Build.VERSION.SDK_INT >= 28) {
+            aacNightAsked = nightMode.enabled
+            nightMode.decoderEvensOut = false
+            val params = exo.trackSelectionParameters
+            exo.trackSelectionParameters = params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true).build()
+            exo.trackSelectionParameters = params
+            return
+        }
+        aacNightAsked = nightMode.enabled
         // Sound passed through to a receiver can't be evened out: switching the audio off and on
         // makes the player choose again, decoding it here while night mode is on (and passing it
         // through again once it's off).

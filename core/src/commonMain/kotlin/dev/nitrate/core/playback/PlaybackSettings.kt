@@ -174,6 +174,8 @@ data class PlaybackSettings(
     val meterCorrections: Map<String, Int> = emptyMap(),
     /** Phone: this iPhone's own offset, learned from a TV ([MeterCalibration]); null until calibrated. */
     val ownMeterCorrection: Int? = null,
+    /** How real plays went here over the last 30 days ([PlayQuality]): for the admin's Household devices. */
+    val playQuality: PlayQuality? = null,
 ) {
     /** How DTS leaves this device: one choice over [dtsCoreOnly] and "dts" in [decodeHere]. */
     val dtsOutput: DtsOutput get() = when {

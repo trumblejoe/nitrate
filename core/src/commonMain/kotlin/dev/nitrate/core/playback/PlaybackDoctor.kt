@@ -283,7 +283,7 @@ object PlaybackDoctor {
 
         if (burnIn) {
             handled += "SubtitleCodecNotSupported"
-            findings += subtitleFinding(subtitle!!, streams)
+            findings += subtitleFinding(subtitle!!, streams, drawsImages = caps.engine != PlayerEngine.APPLE, convertedAnyway = reasons.any { it != "SubtitleCodecNotSupported" })
         }
 
         if (handles("ContainerNotSupported")) findings += PlaybackFinding(
@@ -305,6 +305,24 @@ object PlaybackDoctor {
             "The server noted that playing this file directly failed, so it converts it.",
             listOf(PlaybackFix.Retry("Try direct play again", null)),
         )
+
+        // A format this play depends on whose sources disagree (What this device plays): its fix, first.
+        if (plan.method == PlayMethod.TRANSCODE) {
+            val ids = listOfNotNull(
+                video?.codec?.lowercase()?.takeIf { videoTouched(reasons, false, false) },
+                video?.rangeType?.let { rt -> DeviceCapabilities.HDR_FORMATS.firstOrNull { rt == it || (rt.startsWith("DOVI") && it == "DOVI") } }
+                    ?.takeIf { "VideoRangeTypeNotSupported" in reasons }?.let(PlaybackSettings::hdrId),
+                audio?.codec?.lowercase()?.takeIf { reasons.any { r -> r.startsWith("Audio") } },
+            )
+            val rows = DevicePlays.rows(caps, settings).filter { it.id in ids && it.disagreement != null }
+            rows.forEach { r ->
+                findings.add(0, PlaybackFinding(
+                    "${r.name}: the checks disagree",
+                    "${r.disagreement}.",
+                    listOfNotNull(r.fix?.let { PlaybackFix.Change(it, r.fixLabel ?: "Change", "Saved for this device (Picture & sound → Advanced → Formats).") }),
+                ))
+            }
+        }
 
         // Anything the server named that isn't covered above, said as plainly as we can.
         (reasons - handled).forEach { r ->
@@ -528,7 +546,7 @@ object PlaybackDoctor {
                 PlaybackFix.UseAudio(s.index, "Switch to ${s.title ?: listOfNotNull(s.language, codecName(s.codec)).joinToString(" ")}", "This track plays as it is here.")
             }
 
-    private fun subtitleFinding(subtitle: MediaStream, streams: List<MediaStream>): PlaybackFinding {
+    private fun subtitleFinding(subtitle: MediaStream, streams: List<MediaStream>, drawsImages: Boolean, convertedAnyway: Boolean): PlaybackFinding {
         val name = codecName(subtitle.codec)
         val text = streams.filter { it.kind == StreamKind.SUBTITLE && it.index != subtitle.index && subtitleMimeType(it.codec) != null }
             .sortedByDescending { it.language != null && it.language == subtitle.language }
@@ -538,7 +556,12 @@ object PlaybackDoctor {
             add(PlaybackFix.UseSubtitle(-1, "Turn subtitles off", null))
         }
         val image = subtitleMimeType(subtitle.codec) == null
-        val why = if (image) "$name subtitles are pictures, and this device can't draw them" else "This device can't show these $name subtitles itself"
+        val why = when {
+            // Media3 draws PGS and DVD subtitles itself; the converted stream (MPEG-TS) just can't carry them.
+            image && drawsImages && convertedAnyway -> "The server converts this video for another reason, and $name subtitles can't travel in the converted stream"
+            image -> "$name subtitles are pictures, and this device can't draw them"
+            else -> "This device can't show these $name subtitles itself"
+        }
         return PlaybackFinding(
             "Subtitles are being burned in",
             "$why, so the server paints them into the video. That means converting the whole picture.",

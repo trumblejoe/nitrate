@@ -34,7 +34,9 @@ public record CommunityReceiver(
 /// <param name="EightBitOnly">How many convert each codec when 10-bit.</param>
 /// <param name="HeightLimited">How many convert each codec above 1080p.</param>
 /// <param name="Tvs">The same per TV it's plugged into.</param>
-public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited, IReadOnlyList<BoxTv> Tvs);
+/// <param name="ToneMapTried">How many ran the playback test's HDR to SDR on this box, per kind ("HDR10", "HLG").</param>
+/// <param name="ToneMapped">How many of those saw its decoder turn HDR into SDR.</param>
+public record BoxCommunity(string Device, int Records, IReadOnlyDictionary<string, int> ServerConverts, IReadOnlyDictionary<string, int> EightBitOnly, IReadOnlyDictionary<string, int> HeightLimited, IReadOnlyList<BoxTv> Tvs, IReadOnlyDictionary<string, int>? ToneMapTried = null, IReadOnlyDictionary<string, int>? ToneMapped = null);
 
 /// <summary>What everyone with one TV box and one TV has the server convert.</summary>
 /// <param name="Tv">The TV's model.</param>
@@ -229,7 +231,8 @@ public class ReceiverCommunity
                             .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Tv") is { Length: > 0 })
                             .Select(t => new BoxTv(Text(t, "Tv")!, Count(t, "Records"), Counts(t, "ServerConverts"), Counts(t, "EightBitOnly"), Counts(t, "HeightLimited")))
                             .ToList()
-                        : []))
+                        : [],
+                    Counts(b, "ToneMapTried"), Counts(b, "ToneMapped")))
                 .GroupBy(b => b.Device.ToUpperInvariant())
                 .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         }

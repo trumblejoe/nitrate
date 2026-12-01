@@ -128,6 +128,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                         }, enabled = !asked) { Text(if (asked) "Asked for a checkup" else "Ask for a checkup") }
                         group("Settings that decide it", it.settings.map { l -> "${l.label}: ${l.value}" })
                         group("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> "${l.label}: ${l.value}" })
+                        group("Plays, last 30 days", it.quality.map { l -> "${l.label}: ${l.value}" })
                         group("TV & receiver check", it.seen.map { l -> "${l.label}: ${l.value}" })
                         if (d.problems.isNotEmpty()) {
                             Text("To look at", style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))

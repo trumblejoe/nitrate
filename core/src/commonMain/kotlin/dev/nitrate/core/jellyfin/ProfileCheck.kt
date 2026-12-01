@@ -43,6 +43,9 @@ object ProfileCheck {
         val pictureLimits = video?.let { pictureFailures(profile, it, caps, settings) }.orEmpty()
         val bitrateOk = (source.bitrate ?: 0) <= profile.maxStreamingBitrate
         val burns = subtitle != null && burnsIn(profile, subtitle)
+        // Picture subtitles (PGS, DVD) the device draws embedded can't travel in the converted stream
+        // (MPEG-TS, or MP4 on Apple): when anything is converted, the server draws them into the picture.
+        val burnsWhenConverted = subtitle != null && !burns && imageSubtitleCantTravel(profile, subtitle)
         val videoOk = videoListed && pictureLimits.isEmpty()
         val transcodeVideo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.videoCodec)
         val convertsSoundTo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.audioCodec).firstOrNull()
@@ -54,7 +57,8 @@ object ProfileCheck {
             if (burns) add("The subtitles chosen are drawn into the picture by the server")
             if (!settings.allowDirectPlay) add("Direct play is turned off on this device")
         }
-        val copyable = videoOk && bitrateOk && !burns && (videoCodec == null || videoCodec in transcodeVideo)
+        val copyable = videoOk && bitrateOk && !burns && !burnsWhenConverted && (videoCodec == null || videoCodec in transcodeVideo)
+        val converting = !(videoOk && audioOk && containerOk && bitrateOk && settings.allowDirectPlay)
         return when {
             videoOk && audioOk && containerOk && bitrateOk && !burns && settings.allowDirectPlay ->
                 DeliveryVerdict(PredictedDelivery.DIRECT, emptyList())
@@ -64,7 +68,9 @@ object ProfileCheck {
                 DeliveryVerdict(PredictedDelivery.REMUX, reasons + "The ${containers.firstOrNull()?.uppercase() ?: "file"} container is repackaged by the server; picture and sound stay as they are")
             else -> DeliveryVerdict(
                 PredictedDelivery.CONVERTED,
-                reasons.ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) "The server can't repackage ${codecLabel(videoCodec)} from this container, so it converts the picture" else "The server converts it") },
+                (reasons + listOfNotNull(
+                    "${subtitleName(subtitle)} subtitles can't travel in the converted stream, so the server draws them into the picture: the picture is converted too".takeIf { burnsWhenConverted && converting },
+                )).ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) "The server can't repackage ${codecLabel(videoCodec)} from this container, so it converts the picture" else "The server converts it") },
                 convertsSoundTo.takeIf { !audioOk },
             )
         }
@@ -87,6 +93,24 @@ object ProfileCheck {
                     else -> "$name ${c.property} isn't within this device's limits"
                 }
             }.distinct()
+    }
+
+    /** Picture subtitles embedded in the file, which the converted stream (MPEG-TS, MP4) can't carry. */
+    private fun imageSubtitleCantTravel(profile: DeviceProfileDto, subtitle: MediaStream): Boolean {
+        if (subtitle.isExternal) return false
+        val format = subtitle.codec?.lowercase()?.let { SUBTITLE_NAMES[it] ?: it } ?: return false
+        if (format !in IMAGE_SUBTITLES) return false
+        val container = profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.container?.lowercase() ?: return false
+        return container in setOf("ts", "mpegts", "mp4")
+    }
+
+    private val IMAGE_SUBTITLES = setOf("pgssub", "dvdsub", "dvbsub")
+
+    private fun subtitleName(s: MediaStream?): String = when (s?.codec?.lowercase()) {
+        "pgssub", "hdmv_pgs_subtitle" -> "PGS"
+        "dvdsub", "dvd_subtitle" -> "DVD"
+        "dvbsub", "dvb_subtitle" -> "DVB"
+        else -> "These"
     }
 
     /** Whether the subtitle has to be drawn into the picture by the server. */

@@ -26,6 +26,13 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
     @Volatile
     var dialogueBoost: Boolean = false
 
+    /**
+     * The AAC decoder is evening out loud and quiet itself, from the stream's own loudness data
+     * ([AacNightRenderer]): night mode then only lifts the centre and limits peaks.
+     */
+    @Volatile
+    var decoderEvensOut: Boolean = false
+
     /** Either is on: the sound has to be decoded here. */
     val active: Boolean get() = enabled || dialogueBoost
 
@@ -75,12 +82,16 @@ class NightModeAudioProcessor : BaseAudioProcessor() {
             }
             // 5.1 and 7.1 put the centre (dialogue) channel third.
             if (channels >= 6) frame[CENTER] *= CENTER_BOOST
-            val peak = frame.maxOf { abs(it) }
-            val coefficient = if (peak > envelope) attack else release
-            envelope = coefficient * envelope + (1 - coefficient) * peak
-            val gain = if (envelope > THRESHOLD) (THRESHOLD / envelope).pow(1 - 1 / RATIO) else 1f
+            val evened = decoderEvensOut
+            val gain = if (evened) 1f else {
+                val peak = frame.maxOf { abs(it) }
+                val coefficient = if (peak > envelope) attack else release
+                envelope = coefficient * envelope + (1 - coefficient) * peak
+                if (envelope > THRESHOLD) (THRESHOLD / envelope).pow(1 - 1 / RATIO) else 1f
+            }
+            val makeup = if (evened) 1f else MAKEUP
             for (c in 0 until channels) {
-                val v = (frame[c] * gain * MAKEUP).coerceIn(-LIMIT, LIMIT)
+                val v = (frame[c] * gain * makeup).coerceIn(-LIMIT, LIMIT)
                 if (float) out.putFloat(v) else out.putShort((v * 32767f).toInt().toShort())
             }
         }

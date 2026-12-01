@@ -188,6 +188,15 @@ public class DeviceTests
     }
 
     [Fact]
+    public void RecordsCarryThePlaybackTestsToneMappingOnlyForHdr10AndHlg()
+    {
+        var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
+        hub.Report(Guid.NewGuid(), "joe", "tv-1", "TV", Json("""{"Model":"AFTKRT","Output":{"Name":"DENON-AVR"},"Picture":{"ToneMaps":{"HDR10":true,"HLG":false,"DOVI":true,"Name":"x"}}}"""));
+        var r = Assert.Single(ReceiverSharing.Records(hub.All()));
+        Assert.Equal(new Dictionary<string, bool> { ["HDR10"] = true, ["HLG"] = false }, r.ToneMaps);
+    }
+
+    [Fact]
     public void RecordsCarryTheReceiversFirmwareOnlyAsAPlainVersion()
     {
         var hub = new DeviceHub(new MemoryStorage(), new FakeTimeProvider());
@@ -221,7 +230,7 @@ public class DeviceTests
         {"Receivers":[{"Receiver":"DENON-AVR","Records":5,"Claims":{"dts":5,"dtshd":4},"DecodedHere":{"dts":3},"DtsCoreOnly":1,
           "Models":[{"Model":"AVR-S540BT","Records":3,"DecodedHere":{"dts":3},"DtsCoreOnly":0,"Devices":[{"Device":"AFTKRT","Records":2,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
           "Devices":[{"Device":"AFTKRT","Records":3,"DecodedHere":{"dts":2},"DtsCoreOnly":0}]}],
-         "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{},
+         "Boxes":[{"Device":"AFTKRT","Records":4,"ServerConverts":{"vc1":1},"EightBitOnly":{"hevc":3},"HeightLimited":{},"ToneMapTried":{"HDR10":3},"ToneMapped":{"HDR10":3},
            "Tvs":[{"Tv":"OLED C3","Records":2,"ServerConverts":{},"EightBitOnly":{"hevc":2},"HeightLimited":{}}]}],
          "Delays":[
            {"Key":"DENON-AVR|AVRS540BT|OLEDC3|AFTKRT","Receiver":"DENON-AVR","Model":"AVR-S540BT","Tv":"OLED C3","Device":"AFTKRT","Records":2,"Sound":{"pcm2":-40},"Picture":{"2160":-30}},
@@ -282,6 +291,9 @@ public class DeviceTests
         var box = await community.Box("aftkrt");
         Assert.Equal(3, box!.EightBitOnly["hevc"]);
         Assert.Equal("OLED C3", Assert.Single(box.Tvs).Tv);
+        // HDR to SDR on the box's own decoder: tried and done, per kind.
+        Assert.Equal(3, box.ToneMapTried!["HDR10"]);
+        Assert.Equal(3, box.ToneMapped!["HDR10"]);
         // The TVs to choose from: the brand the TV's HDMI name names first.
         Assert.Equal(new[] { "LG", "Sony" }, (await community.Models("LG TV SSCR2", tvs: true)).Select(b => b.Brand));
         Assert.Null(await community.Box("SHIELD"));

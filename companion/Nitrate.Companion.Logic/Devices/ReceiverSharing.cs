@@ -37,6 +37,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="Delays">The phone's measured audio sync on this output, as numbers (never a shared starting point).</param>
 /// <param name="Reported">What the HDMI device says of itself in its EDID, where the box could read it (never its serial number or place on the chain).</param>
 /// <param name="Firmware">The receiver's firmware version as it reports it over the home network ("1234-5678-9012"), empty when it doesn't say.</param>
+/// <param name="ToneMaps">The playback test's finding on the playing device: "HDR10"/"HLG" → whether its decoder turned HDR into SDR when asked.</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -60,7 +61,8 @@ public record SharedReceiverRecord(
     IReadOnlyDictionary<string, int> HeightLimits,
     SharedDelays Delays,
     SharedReported? Reported,
-    string Firmware = "");
+    string Firmware = "",
+    IReadOnlyDictionary<string, bool>? ToneMaps = null);
 
 /// <summary>What an HDMI device's EDID says: its name, lip-sync latencies and sound formats.</summary>
 /// <param name="Name">The name it gives.</param>
@@ -217,7 +219,28 @@ public static class ReceiverSharing
                 : new Dictionary<string, int>(),
             DelaysOf(s),
             ReportedOf(output),
-            FirmwareOf(Text(output, "Firmware")));
+            FirmwareOf(Text(output, "Firmware")),
+            ToneMapsOf(picture));
+    }
+
+    /// <summary>The playback test's HDR to SDR finding, HDR10 and HLG only, from the summary's picture facts.</summary>
+    public static IReadOnlyDictionary<string, bool> ToneMapsOf(JsonElement picture)
+    {
+        var found = new Dictionary<string, bool>(StringComparer.Ordinal);
+        if (picture.ValueKind != JsonValueKind.Object || !picture.TryGetProperty("ToneMaps", out var t) || t.ValueKind != JsonValueKind.Object)
+        {
+            return found;
+        }
+
+        foreach (var p in t.EnumerateObject())
+        {
+            if ((p.Name == "HDR10" || p.Name == "HLG") && (p.Value.ValueKind == JsonValueKind.True || p.Value.ValueKind == JsonValueKind.False))
+            {
+                found[p.Name] = p.Value.ValueKind == JsonValueKind.True;
+            }
+        }
+
+        return found;
     }
 
     /// <summary>The longest firmware version kept.</summary>

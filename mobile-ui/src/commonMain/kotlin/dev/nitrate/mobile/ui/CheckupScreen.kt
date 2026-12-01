@@ -67,6 +67,19 @@ fun CheckupScreen(actions: AppActions) {
                 trailingContent = { Text(if (item.due) item.state.label else "›", color = MaterialTheme.colorScheme.primary) },
             )
         }
+        // Formats whose sources disagree (What this device plays).
+        val disagree = settings?.let { dev.nitrate.core.playback.DevicePlays.disagreements(dev.nitrate.core.playback.DevicePlays.rows(c.capabilities, it)) } ?: 0
+        if (disagree > 0) {
+            group("Formats")
+            item {
+                ListItem(
+                    modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
+                    headlineContent = { Text("⚠ $disagree disagree") },
+                    supportingContent = { Text("What this device plays") },
+                    trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
+                )
+            }
+        }
         val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
         if (outputs.size > 1 || outputs.any { !it.inUse }) {
             group("Sound outputs")

@@ -46,6 +46,19 @@ class PlaybackPredictionTest {
         assertTrue(p.reasons.single().startsWith("Dolby TrueHD sound isn't something this device plays"), p.reasons.toString())
     }
 
+    @Test fun pgsSubtitlesPlayAsTheyAreButMakeASoundConversionConvertThePicture() {
+        val pgs = MediaStream(2, StreamKind.SUBTITLE, codec = "PGSSUB", language = "eng")
+        // Played as it is, this device draws them.
+        assertEquals(PredictedDelivery.DIRECT, ProfileCheck.predict(tv, PlaybackSettings(), film(subtitles = listOf(pgs)), subtitleIndex = 2).delivery)
+        // With sound to convert, the converted stream can't carry them: the server draws them in, picture and all.
+        val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8), subtitles = listOf(pgs)), subtitleIndex = 2)
+        assertEquals(PredictedDelivery.CONVERTED, p.delivery)
+        assertTrue(p.reasons.any { it.startsWith("PGS subtitles can't travel in the converted stream") }, p.reasons.toString())
+        // Text subtitles, or none, keep it to the sound.
+        val srt = MediaStream(3, StreamKind.SUBTITLE, codec = "subrip", language = "eng")
+        assertEquals(PredictedDelivery.SOUND_CONVERTED, ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8), subtitles = listOf(pgs, srt)), subtitleIndex = 3).delivery)
+    }
+
     @Test fun hdrOnAnSdrDisplayIsToneMappedByTheServer() {
         val p = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film())
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)

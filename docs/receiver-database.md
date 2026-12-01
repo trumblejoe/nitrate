@@ -26,6 +26,11 @@ home network (Denon/Marantz, Yamaha, Onkyo/Pioneer/Integra), a plain version onl
 sync is also kept per firmware (`Delays` entries with `Firmware`, keyed with it), and the starting
 point offered to others prefers records on the same firmware, then any.
 
+A record also carries what the playback test found about the TV box's own decoder turning HDR into
+SDR (`ToneMaps`: `HDR10` and `HLG` only, each yes or no). The summary counts, per box (`Boxes`), how
+many tried each (`ToneMapTried`) and how many saw it work (`ToneMapped`); when most of at least two
+did, a box of that model that hasn't tried is offered HDR to SDR on This device.
+
 The `receivers` workflow then checks the record again (`tools/receivers.py`): only the fields
 below, each of the right kind and size. Anything else, a repeat of a record already kept, or more
 than 5 records a day from one account is refused with a comment saying why.

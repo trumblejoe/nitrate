@@ -48,6 +48,8 @@ data class PictureFacts(
     val choices: PictureChoices = PictureChoices(),
     /** The TV's model as the user chose or typed it ([PlaybackSettings.tvModel]). */
     val tv: String = "",
+    /** The playback test's HDR to SDR finding: "HDR10"/"HLG" → whether this device's decoder turned it into SDR ([ToneMapping.proven]); only kinds it tried. */
+    val toneMaps: Map<String, Boolean> = emptyMap(),
 ) {
     companion object {
         fun of(caps: DeviceCapabilities, settings: PlaybackSettings, display: DisplaySnapshot?) = PictureFacts(
@@ -60,6 +62,9 @@ data class PictureFacts(
             frameRateMatch = settings.frameRateMatch.label,
             choices = PictureChoices.of(settings),
             tv = settings.tvModel,
+            toneMaps = ToneMapping.Transfer.entries.mapNotNull { t ->
+                ToneMapping.proven(settings.deviceCheck, t)?.let { (if (t == ToneMapping.Transfer.PQ) "HDR10" else "HLG") to it }
+            }.toMap(),
         )
 
         /** "23.976", "24", "59.94": to three places, no trailing zeros. */
@@ -151,6 +156,8 @@ data class DeviceSummary(
     val checkup: List<SummaryLine> = emptyList(),
     /** Formats where Android, the HDMI report and the checks disagree: format → what disagrees ([DevicePlays]). */
     val formats: List<SummaryLine> = emptyList(),
+    /** How real plays went here over the last 30 days ([PlayQuality.lines]): starts, buffering, conversions. */
+    val quality: List<SummaryLine> = emptyList(),
 ) {
     companion object {
         /** Most converted titles kept, so the summary stays small. */
@@ -175,6 +182,7 @@ data class DeviceSummary(
         ): DeviceSummary = DeviceSummary(
             checkup = checkup,
             formats = DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { SummaryLine(r.name, it) } },
+            quality = PlayQuality.lines(settings.playQuality, atMs),
             deviceName = deviceName,
             model = model,
             app = app,
@@ -252,6 +260,7 @@ data class HouseholdDevice(
             s.plays.filter { ':' in it.value && !it.value.endsWith(": fine") }.forEach { add("${it.label}: ${it.value}") }
             s.checkup.forEach { add("Checkup · ${it.label}: ${it.value}") }
             s.formats.forEach { add("Formats · ${it.label}: ${it.value}") }
+            addAll(PlayQuality.problems(s.quality))
         }
 }
 

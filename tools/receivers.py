@@ -35,7 +35,7 @@ FIELDS = {
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
     "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict, "Reported": (dict, type(None)),
-    "Firmware": str,
+    "Firmware": str, "ToneMaps": dict,
 }
 FIRMWARE = re.compile(r"^[A-Za-z0-9 ._:/-]{0,40}$")
 MAX_DELAY_MS = 2000
@@ -66,6 +66,13 @@ def heights(value, field):
             raise Refused(f"{field} must be codecs and heights")
         out[k] = v
     return dict(sorted(out.items()))
+
+
+def tone_maps(value, field):
+    """The playback test's HDR to SDR finding: "HDR10"/"HLG" → whether the decoder turned it into SDR."""
+    if not isinstance(value, dict) or any(k not in ("HDR10", "HLG") or not isinstance(v, bool) for k, v in value.items()):
+        raise Refused(f"{field} must say, for HDR10 and HLG, whether the decoder tone-mapped it")
+    return dict(sorted(value.items()))
 
 
 class Refused(Exception):
@@ -189,6 +196,7 @@ def check(record):
         "Delays": delays(record.get("Delays", {}), "Delays"),
         "Reported": reported(record.get("Reported"), "Reported"),
         "Firmware": firmware.strip(),
+        "ToneMaps": tone_maps(record.get("ToneMaps", {}), "ToneMaps"),
     }
 
 
@@ -351,7 +359,7 @@ def median(values):
 
 
 def picture_group(**names):
-    return dict(names, Records=0, ServerConverts={}, EightBitOnly={}, HeightLimited={})
+    return dict(names, Records=0, ServerConverts={}, EightBitOnly={}, HeightLimited={}, ToneMapTried={}, ToneMapped={})
 
 
 def picture_tally(b, r):
@@ -363,6 +371,11 @@ def picture_tally(b, r):
     for c, h in r["HeightLimits"].items():
         if h <= 1080:
             b["HeightLimited"][c] = b["HeightLimited"].get(c, 0) + 1
+    # HDR to SDR on the box's own decoder: how many tried each kind, and how many saw it work.
+    for kind, done in r.get("ToneMaps", {}).items():
+        b["ToneMapTried"][kind] = b["ToneMapTried"].get(kind, 0) + 1
+        if done:
+            b["ToneMapped"][kind] = b["ToneMapped"].get(kind, 0) + 1
 
 
 def receiver_tally(summary, r):

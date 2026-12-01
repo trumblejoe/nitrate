@@ -41,6 +41,9 @@ data class BoxCommunity(
     val heightLimited: Map<String, Int> = emptyMap(),
     /** The same per TV it's plugged into. */
     val tvs: List<BoxTv> = emptyList(),
+    /** How many ran the playback test's HDR to SDR on this box, per kind ("HDR10", "HLG"), and how many saw its decoder do it ([ToneMapping]). */
+    val toneMapTried: Map<String, Int> = emptyMap(),
+    val toneMapped: Map<String, Int> = emptyMap(),
 )
 
 /** What everyone with one TV box and one TV has the server convert ([BoxCommunity]). */
@@ -144,7 +147,7 @@ object ReceiverFixes {
      * least half) have the server convert for its picture, where this device doesn't:
      * "3 of 4 people with AFTKRT convert 10-bit HEVC".
      */
-    fun boxOffers(own: PlaybackSettings, box: BoxCommunity?, tv: String = ""): List<ReceiverOffer> {
+    fun boxOffers(own: PlaybackSettings, box: BoxCommunity?, tv: String = "", caps: DeviceCapabilities? = null): List<ReceiverOffer> {
         val whole = box ?: return emptyList()
         // The same TV box on the same TV first, when enough people shared it.
         val onTv = tv.takeIf { it.isNotBlank() }?.let { t -> whole.tvs.firstOrNull { ReceiverModels.key(it.tv) == ReceiverModels.key(t) } }
@@ -159,7 +162,27 @@ object ReceiverFixes {
             .map { (codec, n) -> offer(n, "convert 10-bit ${codecLabel(codec)}", SettingsChange.EightBitOnly(codec)) }
         val above = b.heightLimited.filter { (codec, n) -> popular(n) && (own.codecMaxHeight[codec] ?: Int.MAX_VALUE) > 1080 && own.overrides[codec] != Override.NEVER }
             .map { (codec, n) -> offer(n, "convert ${codecLabel(codec)} above 1080p", SettingsChange.LimitHeight(codec, 1080)) }
-        return (always + tenBit + above).sortedByDescending { it.devices }
+        return (always + tenBit + above + listOfNotNull(caps?.let { toneMapOffer(own, whole, it) })).sortedByDescending { it.devices }
+    }
+
+    /**
+     * HDR to SDR on this box's decoder, where most who tried it with the playback test saw it work and
+     * this device hasn't tried it or chosen ([ToneMapping]): "3 of 3 people with AFTKRT: its decoder
+     * turns HDR10 into SDR", offered as HDR to SDR on This device. Per box, whatever the TV.
+     */
+    fun toneMapOffer(own: PlaybackSettings, box: BoxCommunity, caps: DeviceCapabilities): ReceiverOffer? {
+        if (!ToneMapping.applies(caps, own) || own.overrides[ToneMapping.ID] != null) return null
+        val kinds = ToneMapping.Transfer.entries.filter { t ->
+            val name = if (t == ToneMapping.Transfer.PQ) "HDR10" else "HLG"
+            val tried = box.toneMapTried[name] ?: 0
+            val done = box.toneMapped[name] ?: 0
+            !ToneMapping.screenShows(caps, own, t) && ToneMapping.proven(own.deviceCheck, t) == null && tried >= MIN_SHARED && done * 2 > tried
+        }
+        if (kinds.isEmpty()) return null
+        val names = kinds.map { if (it == ToneMapping.Transfer.PQ) "HDR10" else "HLG" }
+        val done = names.minOf { box.toneMapped[it] ?: 0 }
+        val tried = names.maxOf { box.toneMapTried[it] ?: 0 }
+        return ReceiverOffer(null, done, "$done of $tried people with ${box.device}: its decoder turns ${names.joinToString(" and ")} into SDR", SettingsChange.ForceAllow(ToneMapping.ID))
     }
 
     /** [settings] with [offer] taken. */

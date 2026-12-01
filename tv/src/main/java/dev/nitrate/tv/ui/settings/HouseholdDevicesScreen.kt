@@ -134,6 +134,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     d.checkupAskedMs?.let { at -> "Checkup asked" to agoLabel(at, now) }))
                 Rows("Settings that decide it", it.settings.map { l -> l.label to l.value })
                 if (it.counts.isNotEmpty()) Rows("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> l.label to l.value })
+                if (it.quality.isNotEmpty()) Rows("Plays, last 30 days", it.quality.map { l -> l.label to l.value })
                 if (it.seen.isNotEmpty()) Rows("TV & receiver check", it.seen.map { l -> l.label to l.value })
                 if (d.problems.isNotEmpty()) {
                     Text("To look at", style = MaterialTheme.typography.titleMedium, color = Amber, modifier = Modifier.padding(top = 8.dp))

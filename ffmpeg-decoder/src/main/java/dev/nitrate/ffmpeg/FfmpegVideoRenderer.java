@@ -54,10 +54,44 @@ public final class FfmpegVideoRenderer extends DecoderVideoRenderer {
   @Override
   protected FfmpegVideoDecoder createDecoder(Format format, @Nullable CryptoConfig cryptoConfig)
       throws FfmpegVideoDecoder.Error {
-    int cores = Runtime.getRuntime().availableProcessors();
-    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, Math.max(1, Math.min(cores, 8)));
+    FfmpegVideoDecoder created = new FfmpegVideoDecoder(format, threads());
     decoder = created;
     return created;
+  }
+
+  /**
+   * Decoding threads: one per core, up to 8. Android counts only the cores awake at that moment
+   * (a box at rest parks some), so the cores the chip has are read too, and the larger used: the
+   * decoder's threads start as the film does, when every core is wanted.
+   */
+  static int threads() {
+    int online = Runtime.getRuntime().availableProcessors();
+    return Math.max(1, Math.min(Math.max(online, possibleCores()), 8));
+  }
+
+  /** The cores the chip has ("0-7" in /sys/devices/system/cpu/possible → 8), or 0 when it can't be read. */
+  static int possibleCores() {
+    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.FileReader("/sys/devices/system/cpu/possible"))) {
+      return countCores(r.readLine());
+    } catch (Exception e) {
+      return 0;
+    }
+  }
+
+  /** Counts a kernel CPU list: "0-3,6" → 5. */
+  static int countCores(@Nullable String list) {
+    if (list == null) return 0;
+    int count = 0;
+    for (String part : list.trim().split(",")) {
+      if (part.isEmpty()) continue;
+      int dash = part.indexOf('-');
+      try {
+        count += dash < 0 ? 1 : Integer.parseInt(part.substring(dash + 1).trim()) - Integer.parseInt(part.substring(0, dash).trim()) + 1;
+      } catch (NumberFormatException e) {
+        return 0;
+      }
+    }
+    return count;
   }
 
   @Override

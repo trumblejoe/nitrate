@@ -1289,12 +1289,13 @@ class AppContainer(
     suspend fun refreshCheckupNudge() {
         if (deviceKind != dev.nitrate.core.pages.DeviceKind.TV) return
         val items = dev.nitrate.core.setup.Checkup.items(checkupFacts(tv = true, askClips = false, note = false))
-        _checkupNudge.value = (dev.nitrate.core.setup.Checkup.reasonKeys(items) - playbackSettings.checkupSeen()).isNotEmpty()
+        val keys = dev.nitrate.core.setup.Checkup.reasonKeys(items) + dev.nitrate.core.setup.Checkup.formatKeys(capabilities, playbackSettings.current())
+        _checkupNudge.value = (keys - playbackSettings.checkupSeen()).isNotEmpty()
     }
 
     /** The Checkup was opened: what it says now has been seen. */
     suspend fun checkupSeen(items: List<dev.nitrate.core.setup.CheckupItem>) {
-        playbackSettings.markCheckupSeen(dev.nitrate.core.setup.Checkup.reasonKeys(items))
+        playbackSettings.markCheckupSeen(dev.nitrate.core.setup.Checkup.reasonKeys(items) + dev.nitrate.core.setup.Checkup.formatKeys(capabilities, playbackSettings.current()))
         _checkupNudge.value = false
     }
 
@@ -1317,7 +1318,7 @@ class AppContainer(
         val speakers = dev.nitrate.core.playback.ReceiverFixes.speakerOffer(own, output, report)
         if (companionState.value?.features?.contains("devices") != true) return listOfNotNull(reported, speakers)
         // The picture side: what people with this same TV box have the server convert (whatever the receiver).
-        val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull(), own.tvModel)
+        val box = dev.nitrate.core.playback.ReceiverFixes.boxOffers(own, runCatching { server.boxCommunity(capabilities.model) }.getOrNull(), own.tvModel, capabilities)
         if (receiver.isBlank()) return listOfNotNull(reported, speakers) + box
         val others = runCatching { server.receiverChoices(receiver) }.getOrDefault(emptyList())
         val household = dev.nitrate.core.playback.ReceiverFixes.offers(own, receiver, others)

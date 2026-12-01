@@ -47,6 +47,8 @@ fun CheckupScreen(
     onOpen: (CheckupPart) -> Unit,
     onFromPlays: () -> Unit,
     onRunDue: () -> Unit = {},
+    /** What this device plays, where its formats disagree. */
+    onFormats: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(null)
@@ -134,6 +136,19 @@ fun CheckupScreen(
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.widthIn(max = 860.dp),
             )
+        }
+        val disagree = settings?.let { dev.nitrate.core.playback.DevicePlays.disagreements(dev.nitrate.core.playback.DevicePlays.rows(container.capabilities, it)) } ?: 0
+        if (disagree > 0) {
+            item(key = "formats") {
+                Heading("Formats")
+                ListItem(
+                    selected = false, onClick = onFormats,
+                    headlineContent = { Text("⚠ $disagree disagree") },
+                    supportingContent = { Text("What this device plays") },
+                    trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
+            }
         }
         val plays = settings?.let(Checkup::fromPlays) ?: 0
         if (plays > 0) {

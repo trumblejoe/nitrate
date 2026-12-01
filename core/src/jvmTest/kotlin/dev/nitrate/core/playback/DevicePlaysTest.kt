@@ -75,3 +75,28 @@ class DevicePlaysTest {
         assertTrue("Formats · HDR10: Your TV showed it, though Android doesn't report it" in device.problems)
     }
 }
+
+class DevicePlaysCheckupTest {
+    @Test fun disagreementsMarkSettingsUntilSeen() {
+        val s = PlaybackSettings(deviceCheck = DeviceCheck(1, "Test TV", seen = mapOf("hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1))))
+        val keys = dev.nitrate.core.setup.Checkup.formatKeys(caps(hdr = emptySet()), s)
+        assertEquals(setOf("formats:range:HDR10:Your TV showed it, though Android doesn't report it"), keys)
+        assertTrue(dev.nitrate.core.setup.Checkup.formatKeys(caps(), PlaybackSettings()).isEmpty())
+    }
+}
+
+class DevicePlaysDoctorTest {
+    @Test fun aConversionCausedByADisagreeingFormatLeadsWithItsFix() {
+        val source = dev.nitrate.core.model.MediaSource("s", "mkv", 40_000_000, listOf(
+            dev.nitrate.core.model.MediaStream(0, dev.nitrate.core.model.StreamKind.VIDEO, codec = "hevc", width = 3840, height = 2160, bitDepth = 10, rangeType = "HDR10"),
+            dev.nitrate.core.model.MediaStream(1, dev.nitrate.core.model.StreamKind.AUDIO, codec = "eac3", channels = 6),
+        ))
+        val plan = dev.nitrate.core.model.PlaybackPlan("a", "/Videos/a/main.m3u8", dev.nitrate.core.model.PlayMethod.TRANSCODE, "p", source,
+            isHls = true, audioIndex = 1, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = listOf("VideoRangeTypeNotSupported"))
+        val s = PlaybackSettings(deviceCheck = DeviceCheck(1, "Test TV", seen = mapOf("hdr10" to SeenClip(Answer.YES, "HDR10", "HDR10 · 4K", 1))))
+        val d = PlaybackDoctor.diagnose(plan, caps(hdr = emptySet()), s)
+        val first = d.findings.first()
+        assertEquals("HDR10: the checks disagree", first.title)
+        assertEquals(SettingsChange.ForceAllow(PlaybackSettings.hdrId("HDR10")), (first.fixes.single() as PlaybackFix.Change).change)
+    }
+}

@@ -484,6 +484,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 },
                 onFromPlays = { nav.navigate(SettingsRoute) },
                 onRunDue = { nav.navigate(CheckupRunRoute) },
+                onFormats = { nav.navigate(DevicePlaysRoute) },
             )
         }
         composable<DevicePlaysRoute> { dev.nitrate.tv.ui.settings.DevicePlaysScreen(container, onFormats = { nav.navigate(AdvancedPlaybackRoute) }) }
@@ -725,7 +726,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // The Checkup's mark on Settings, worked out again whenever this device's playback settings change
     // (a check finished, a new TV or receiver noted).
     LaunchedEffect(Unit) {
-        container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) to it.versions }.collect { container.refreshCheckupNudge() }
+        container.playbackSettings.settings.distinctUntilChangedBy { it.deviceCheck to it.hdmi to (it.measuredSync to it.speakerLayouts) to (it.versions to it.overrides) }.collect { container.refreshCheckupNudge() }
     }
     // This device's system build and the networked receiver's firmware, noted once a start.
     LaunchedEffect(Unit) {

@@ -213,6 +213,14 @@ object Checkup {
     /** How many are due, for the Settings line ("2 to run"). */
     fun dueCount(items: List<CheckupItem>): Int = items.count { it.due }
 
+    /**
+     * Formats where what the device reports, the HDMI report and the checks disagree
+     * ([dev.nitrate.core.playback.DevicePlays]), as the menu's mark remembers them: a new one marks
+     * Settings again, as a due check does.
+     */
+    fun formatKeys(caps: dev.nitrate.core.playback.DeviceCapabilities, settings: PlaybackSettings): Set<String> =
+        dev.nitrate.core.playback.DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { "formats:${r.id}:$it" } }.toSet()
+
     /** Fixes real plays suggest ([PlayTrouble]), shown beside the checks: they're offered in Picture & sound. */
     fun fromPlays(settings: PlaybackSettings): Int = PlayTrouble.suggestions(settings).size
 
@@ -456,6 +464,7 @@ object SettingsUndo {
         speakerAskLater = current.speakerAskLater,
         learnedFailures = current.learnedFailures,
         failedTitles = current.failedTitles,
+        playQuality = current.playQuality,
     )
 
     /** What Undo would change, as backups word it, plus the settings checks change that backups don't list. */
