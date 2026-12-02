@@ -215,10 +215,14 @@ object PlaybackPredictor {
         val c = codec?.let { caps.video[it] } ?: return DecoderTier.NONE to null
         val tenBit = (video?.bitDepth ?: 8) > 8
         val profile = video?.profile?.lowercase()
+        // Above the hardware's level at 1080p or below, where Nitrate's decoder takes what it can't (the profile's limitsAbove).
+        val aboveLevel = c.hardware && c.softwareFallback && c.maxLevel != null && codec in CodecLevels.LEVELLED &&
+            (video?.level ?: 0) > c.maxLevel && (video?.height ?: 0) in 1..CapabilityRules.SOFTWARE_MAX_HEIGHT && settings.overrides[codec] != Override.ALWAYS
         return when {
             c.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER -> DecoderTier.NITRATE_SOFTWARE to null
             profile != null && profile in c.missingProfiles && c.softwareProfiles -> DecoderTier.NITRATE_SOFTWARE to null
             tenBit && !c.tenBit && c.softwareTenBit -> DecoderTier.NITRATE_SOFTWARE to null
+            aboveLevel -> DecoderTier.NITRATE_SOFTWARE to null
             !c.hardware -> DecoderTier.DEVICE_SOFTWARE to c.decoderName
             else -> DecoderTier.HARDWARE to c.decoderName
         }

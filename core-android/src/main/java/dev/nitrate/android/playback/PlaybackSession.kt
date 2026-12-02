@@ -437,6 +437,13 @@ class PlaybackSession(
             serverReport = serverReport.takeIf { p != null && p.method != PlayMethod.DIRECT_PLAY },
             toneMapped = toneMappedHere,
             level = stream?.let { s -> levelLine(s) },
+            decoderWhy = p?.takeIf { it.method != PlayMethod.TRANSCODE }?.let { plan ->
+                val codec = stream?.codec?.lowercase()
+                dev.nitrate.core.playback.Decoders.pictureWhy(
+                    _videoDecoder.value, codec, capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(),
+                    stream?.bitDepth, stream?.profile, stream?.level, stream?.height, triedAfterFailure = codec != null && codec in nitrateTried,
+                )
+            },
             // HDR on a screen Android says can't show it, left as HDR on purpose: why (ToneMapping).
             sentAsHdr = ToneMappingVideoRenderer.transferOf(f?.colorInfo)?.takeIf { toneMappedHere == null }?.let { t ->
                 dev.nitrate.core.playback.ToneMapping.notAskedBecause(capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), t)

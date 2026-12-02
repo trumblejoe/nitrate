@@ -20,7 +20,8 @@ enum class OverviewFilter(val label: String) {
     REMUX("Repackaged"),
     SOUND("Sound converted"),
     PICTURE("Picture converted"),
-    SOFTWARE("Software decoded"),
+    SOFTWARE("Android's software decoder"),
+    NITRATE("Nitrate's decoder"),
     SOUND_DECODED("Surround decoded here");
 
     fun matches(e: OverviewEntry): Boolean = when (this) {
@@ -29,7 +30,8 @@ enum class OverviewFilter(val label: String) {
         REMUX -> e.prediction.delivery == PredictedDelivery.REMUX
         SOUND -> e.prediction.delivery == PredictedDelivery.SOUND_CONVERTED
         PICTURE -> e.prediction.delivery == PredictedDelivery.CONVERTED
-        SOFTWARE -> e.prediction.decoder == DecoderTier.DEVICE_SOFTWARE || e.prediction.decoder == DecoderTier.NITRATE_SOFTWARE
+        SOFTWARE -> e.prediction.decoder == DecoderTier.DEVICE_SOFTWARE
+        NITRATE -> e.prediction.decoder == DecoderTier.NITRATE_SOFTWARE
         SOUND_DECODED -> e.prediction.sound == SoundRoute.DECODED && e.prediction.soundDetail?.contains(':') == true
     }
 }
@@ -61,7 +63,7 @@ data class PlaybackOverview(
         appendLine()
         appendLine("${entries.size} titles")
         OverviewFilter.entries.drop(1).forEach { f -> appendLine("  ${f.label}: ${count(f)}") }
-        for (f in listOf(OverviewFilter.PICTURE, OverviewFilter.SOUND, OverviewFilter.REMUX, OverviewFilter.SOFTWARE, OverviewFilter.SOUND_DECODED)) {
+        for (f in listOf(OverviewFilter.PICTURE, OverviewFilter.SOUND, OverviewFilter.REMUX, OverviewFilter.SOFTWARE, OverviewFilter.NITRATE, OverviewFilter.SOUND_DECODED)) {
             val list = entries.filter(f::matches)
             if (list.isEmpty()) continue
             appendLine()

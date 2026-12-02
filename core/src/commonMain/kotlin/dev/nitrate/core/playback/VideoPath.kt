@@ -53,6 +53,8 @@ data class VideoPath(
     val sentAsHdr: String? = null,
     /** The file's level and reference frames, and the decoder's rating ("4.1 · 16 ref frames (need 5.1) · decoder up to 5.1"). */
     val level: String? = null,
+    /** Why the decoder is the one it is when it isn't this device's hardware ([Decoders.pictureWhy]). */
+    val decoderWhy: String? = null,
 ) {
     /** Every row, in the order the picture travels: [serverRows], [deviceRows], [screenRows]. */
     fun rows(): List<Pair<String, String>> = serverRows() + deviceRows() + screenRows()
@@ -69,6 +71,7 @@ data class VideoPath(
         if (shown.isNotEmpty()) add("Receives" to shown.joinToString(" · "))
         hdrPath()?.let { add("HDR" to it) }
         level?.let { add("Level" to it) }
+        decoderWhy?.let { add("Why this decoder" to it) }
         if (tunneled) add("Decoding" to "tunneled")
         subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
     }

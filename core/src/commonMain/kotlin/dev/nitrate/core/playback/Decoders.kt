@@ -10,6 +10,38 @@ import dev.nitrate.core.model.PlaybackPlan
  * server does with the file.
  */
 object Decoders {
+    /**
+     * Why the picture's decoder is the one it is, when it isn't this device's hardware: set to
+     * Nitrate's decoder in Formats, tried with it after the device's failed, no decoder here, 8-bit
+     * hardware with a 10-bit file, a profile or level the hardware doesn't take. Null for hardware,
+     * or when it can't be told.
+     */
+    fun pictureWhy(
+        decoderName: String?, codec: String?, caps: DeviceCapabilities, settings: PlaybackSettings,
+        bitDepth: Int? = null, profile: String? = null, level: Int? = null, height: Int? = null, triedAfterFailure: Boolean = false,
+    ): String? {
+        val name = decoderName ?: return null
+        val c = codec?.lowercase() ?: return null
+        val label = codecLabel(c)
+        return when (tierOf(name)) {
+            DecoderTier.HARDWARE, DecoderTier.NONE -> null
+            DecoderTier.DEVICE_SOFTWARE -> "This device has no hardware decoder for $label; Android's own software decoder takes it"
+            DecoderTier.NITRATE_SOFTWARE -> {
+                val v = caps.video[c]
+                when {
+                    triedAfterFailure -> "This device's decoder failed on it; Nitrate's decoder takes it this play, before anything is converted"
+                    c in settings.nitrateDecoder -> "$label is set to Nitrate's decoder (Formats)"
+                    v == null || v.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER -> "This device has no decoder for $label"
+                    (bitDepth ?: 8) > 8 && !v.tenBit -> "The hardware decodes $label in 8-bit only; 10-bit goes to Nitrate's decoder (to 1080p)"
+                    profile != null && profile.lowercase() in v.missingProfiles -> "The hardware doesn't take $label's ${profile} profile"
+                    level != null && v.maxLevel != null && level > v.maxLevel && (height ?: 0) <= CapabilityRules.SOFTWARE_MAX_HEIGHT ->
+                        "Level ${CodecLevels.label(c, level)} is above the hardware's ${CodecLevels.label(c, v.maxLevel)}; Nitrate's decoder takes it at this size"
+                    else -> "The device's decoder didn't take it"
+                }
+            }
+        }
+    }
+
     /** Which of them a decoder [name] is (as the player names it: "OMX.MTK…", "c2.android.opus.decoder", "ffmpeg6.0-opus", "FFmpeg (software) vc1"). */
     fun tierOf(name: String): DecoderTier = when {
         name.startsWith(DeviceCapabilities.SOFTWARE_VIDEO_DECODER) || name.startsWith("ffmpeg") || name.startsWith("nitrate.ffmpeg.") -> DecoderTier.NITRATE_SOFTWARE
