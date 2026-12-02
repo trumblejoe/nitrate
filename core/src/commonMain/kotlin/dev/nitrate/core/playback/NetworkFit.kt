@@ -15,14 +15,14 @@ data class BitratePeaks(val averageBps: Long, val peaks: List<Peak> = emptyList(
 }
 
 /** A file this device's network can't keep up with: the rate ([rateBps]) over [windowSeconds] (null: on average) against the [usableBps] it carries. */
-data class NetworkShortfall(val rateBps: Long, val windowSeconds: Int?, val usableBps: Long) {
+data class NetworkShortfall(val rateBps: Long, val windowSeconds: Int?, val usableBps: Long) : LowerReason {
     /** "Peaks at 120 Mbps · network about 94", for the player's offer. */
-    val headline: String get() =
+    override val headline: String get() =
         (if (windowSeconds == null) "Averages " else "Peaks at ") + formatBitrate(rateBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()) +
             " · network about " + formatBitrate(usableBps.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()).removeSuffix(" Mbps")
 
     /** "Peaks above this network", where there's little room (the phone's prompt). */
-    val short: String get() = (if (windowSeconds == null) "Averages" else "Peaks") + " above this network"
+    override val short: String get() = (if (windowSeconds == null) "Averages" else "Peaks") + " above this network"
 
     /** For the playback log. */
     fun describe(): String = "Network check: " + headline + (windowSeconds?.let { " (over $it s, more than the read-ahead covers)" } ?: "")

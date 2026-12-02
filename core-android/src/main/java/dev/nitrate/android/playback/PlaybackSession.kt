@@ -174,10 +174,14 @@ class PlaybackSession(
      * limit (bps) one press on "Lower the quality" would play at ([lowerQuality]); null otherwise.
      */
     val lowerQualityOffer: StateFlow<Int?> = _lowerQualityOffer
-    private val _lowerQualityWhy = MutableStateFlow<dev.nitrate.core.playback.NetworkShortfall?>(null)
+    private val _lowerQualityWhy = MutableStateFlow<dev.nitrate.core.playback.LowerReason?>(null)
 
-    /** Why "Lower the quality" is offered before any stall: the file outruns this device's network ([checkNetwork]); null: it kept buffering. */
-    val lowerQualityWhy: StateFlow<dev.nitrate.core.playback.NetworkShortfall?> = _lowerQualityWhy
+    /**
+     * Why "Lower the quality" is offered before any stall: the file outruns this device's network
+     * ([checkNetwork]), or the server converts slower than the film plays ([followServerReport]);
+     * null: it kept buffering.
+     */
+    val lowerQualityWhy: StateFlow<dev.nitrate.core.playback.LowerReason?> = _lowerQualityWhy
 
     private val _skipOffer = MutableStateFlow(false)
 
@@ -1506,9 +1510,31 @@ class PlaybackSession(
         if (p.method == PlayMethod.DIRECT_PLAY || p.url.startsWith("/") && !p.url.contains("://")) return
         serverReportJob = scope.launch {
             delay(3_000)
+            val readings = ArrayDeque<dev.nitrate.core.playback.ServerConversion>()
+            var offeredBehind = false
             while (isActive) {
                 runCatching { server.serverConversion(p.playSessionId) }.getOrNull()?.let { r ->
                     serverReport = r
+                    readings.addLast(r)
+                    if (readings.size > dev.nitrate.core.playback.ServerBehind.NEEDED) readings.removeFirst()
+                    // Converting slower than the film plays (and not far ahead): offer a smaller conversion, once per play; never by itself.
+                    val film = p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }?.frameRate
+                    val behind = dev.nitrate.core.playback.ServerBehind.behind(readings.toList(), film, exo.duration.takeIf { it > 0 }, exo.currentPosition)
+                    if (behind != null && !offeredBehind && _lowerQualityOffer.value == null && _plan.value?.playSessionId == p.playSessionId) {
+                        nextLowerQuality(p)?.let { to ->
+                            offeredBehind = true
+                            log("Server can't keep up: ${behind.headline}; offering ${dev.nitrate.core.playback.formatBitrate(to)}")
+                            _lowerQualityWhy.value = behind
+                            _lowerQualityOffer.value = to
+                            scope.launch {
+                                delay(OFFER_SHOWN_MS)
+                                if (_lowerQualityOffer.value == to && _lowerQualityWhy.value === behind) {
+                                    _lowerQualityOffer.value = null
+                                    _lowerQualityWhy.value = null
+                                }
+                            }
+                        }
+                    }
                     // In the log when it first arrives and whenever what it does changes (not every speed reading).
                     val doing = r.copy(fps = null).describe(null)
                     if (doing != serverReportLogged) {

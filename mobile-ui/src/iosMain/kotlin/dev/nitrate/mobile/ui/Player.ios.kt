@@ -220,7 +220,8 @@ actual fun PlayerScreen(
         val showUpNext = next != null && onPlayNext != null && !upNextHidden && !sleepAtEnd && upNextAt != null && positionMs >= upNextAt
         val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
         val lowerOffer by session.travel.offer.collectAsState()
-        LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss)
+        val lowerWhy by session.travel.why.collectAsState()
+        LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: "It keeps buffering")
         session.notice.collectAsState().value?.let {
             Text(
                 it, style = MaterialTheme.typography.bodyMedium,

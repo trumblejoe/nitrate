@@ -27,6 +27,10 @@ class QualityKeeper(
 
     /** "Lower the quality" to this (bps), while offered. */
     val offer: StateFlow<Int?> = _offer
+    private val _why = MutableStateFlow<dev.nitrate.core.playback.LowerReason?>(null)
+
+    /** Why it's offered when it isn't buffering (the server can't keep up); null: it kept buffering. */
+    val why: StateFlow<dev.nitrate.core.playback.LowerReason?> = _why
     private var offeredAt = 0L
     private val watch = BufferingWatch()
     private var item: String? = null
@@ -57,7 +61,10 @@ class QualityKeeper(
     /** One look at the player (every few hundred ms); the limit to lower to at once when that's the user's choice, else null. */
     suspend fun look(buffering: Boolean, playing: Boolean, streamBps: Int?): Int? {
         val at = now()
-        if (_offer.value != null && at - offeredAt > OFFER_SHOWN_MS) _offer.value = null
+        if (_offer.value != null && at - offeredAt > OFFER_SHOWN_MS) {
+            _offer.value = null
+            _why.value = null
+        }
         return if (watch.update(buffering, playing, at)) kept(streamBps, at) else null
     }
 
@@ -70,20 +77,32 @@ class QualityKeeper(
     private suspend fun kept(streamBps: Int?, at: Long): Int? {
         val next = TravelQuality.stepDown(_quality.value?.limitBps ?: PlaybackSettings.NO_LIMIT, streamBps) ?: return null
         if (runCatching { autoLower() }.getOrDefault(false)) return next.also(::lowered)
+        _why.value = null
         _offer.value = next
         offeredAt = at
         return null
     }
 
+    /** The server can't keep up with the conversion: offer a lower quality with [reason] (only offered, never lowered by itself). */
+    fun serverBehind(reason: dev.nitrate.core.playback.LowerReason, streamBps: Int?) {
+        if (_offer.value != null) return
+        val next = TravelQuality.stepDown(_quality.value?.limitBps ?: PlaybackSettings.NO_LIMIT, streamBps) ?: return
+        _why.value = reason
+        _offer.value = next
+        offeredAt = now()
+    }
+
     /** Lowered to [bps] for this title (the caller restarts the stream from where it is). */
     fun lowered(bps: Int) {
         _offer.value = null
+        _why.value = null
         val before = _quality.value ?: QualityDecision(NetworkPlace.HOME, PlaybackSettings.NO_LIMIT)
         _quality.value = before.copy(limitBps = bps, lowered = true)
     }
 
     fun dismiss() {
         _offer.value = null
+        _why.value = null
     }
 
     companion object {

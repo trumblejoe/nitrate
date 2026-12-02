@@ -50,7 +50,7 @@ class DesktopPlayerSession(
     /** What the server says it's doing with this play while it converts it, for Info. */
     val serverReport: StateFlow<dev.nitrate.core.playback.ServerConversion?> = conversion.report
     init {
-        scope.launch { _plan.collect { conversion.follow(it, local = download != null) } }
+        scope.launch { _plan.collect { conversion.follow(it, local = download != null, positionMs = ::currentMs, durationMs = { _durationMs.value.takeIf { d -> d > 0 } }) } }
     }
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
@@ -94,6 +94,11 @@ class DesktopPlayerSession(
         decide = { if (reported) container.qualityDecision() else null },
         autoLower = { container.playbackSettings.current().autoLowerQuality },
     )
+
+    init {
+        // The server converting slower than the film plays: "Lower the quality" offered with why (never done by itself).
+        scope.launch { conversion.behind.collect { r -> r?.let { travel.serverBehind(it, _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps)) } } }
+    }
     private val _notice = MutableStateFlow<String?>(null)
 
     /** A one-off message ("Lowered the quality…"), cleared after a few seconds. */
