@@ -1415,7 +1415,7 @@ class JellyfinLiveTest {
      * household's devices.
      */
     @Test
-    fun `receivers on the Companion`() = runBlocking {
+    fun `receivers on the Companion`(): Unit = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
         fun device(id: String) = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", id, id), object : SessionStorage {
             override suspend fun load(): StoredSession? = null

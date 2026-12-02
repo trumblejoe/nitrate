@@ -609,6 +609,13 @@ class PlaybackSession(
     /** Set for a downloaded file: where progress goes instead of the server. */
     private var localProgress: (suspend (positionMs: Long, durationMs: Long, ended: Boolean) -> Unit)? = null
 
+    /** Formats tried with Nitrate's decoder this item after the device's failed ([NitrateDecoder]); once each. */
+    @Volatile private var nitrateTried: Set<String> = emptySet()
+    @Volatile private var nitrateItem: String? = null
+
+    /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
+    @Volatile private var nitrateMimes: Set<String> = emptySet()
+
     private val exo: ExoPlayer = run {
         // The auth header covers direct play, HLS playlists and segments, and subtitle files.
         val http = DefaultHttpDataSource.Factory()
@@ -1452,12 +1459,6 @@ class PlaybackSession(
      */
     @Volatile private var converted: Set<String> = emptySet()
 
-    /** Formats tried with Nitrate's decoder this item after the device's failed ([NitrateDecoder]); once each. */
-    @Volatile private var nitrateTried: Set<String> = emptySet()
-    @Volatile private var nitrateItem: String? = null
-
-    /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
-    @Volatile private var nitrateMimes: Set<String> = emptySet()
 
     private fun updateNitrateMimes(s: dev.nitrate.core.playback.PlaybackSettings? = measuredIn) {
         val ids = s?.nitrateDecoder.orEmpty() + nitrateTried
