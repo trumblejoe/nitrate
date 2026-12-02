@@ -96,7 +96,8 @@ fun CheckupScreen(
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {
             val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
-            val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report)
+            val community by androidx.compose.runtime.produceState<dev.nitrate.core.playback.CommunityTv?>(null, s.tvModel) { value = container.communityTv(s.tvModel) }
+            val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report, community = community)
             Heading("Your setup")
             androidx.tv.material3.ListItem(
                 selected = false,

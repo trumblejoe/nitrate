@@ -81,7 +81,9 @@ fun YourSetupScreen(
     val report by produceState<dev.nitrate.core.playback.EdidFacts?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { container.platform.hdmiReport() }.getOrNull() }
     }
-    val verdicts = YourSetup.verdicts(display, output, s, report, ::dateOf)
+    // What setups elsewhere with this TV found, for when this one hasn't been tested.
+    val community by produceState<dev.nitrate.core.playback.CommunityTv?>(null, s.tvModel) { value = container.communityTv(s.tvModel) }
+    val verdicts = YourSetup.verdicts(display, output, s, report, ::dateOf, community = community)
     var guide by remember { mutableStateOf(false) }
     var straightIn by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }

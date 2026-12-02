@@ -52,6 +52,12 @@ data class PictureFacts(
     val tv: String = "",
     /** The playback test's HDR to SDR finding: "HDR10"/"HLG" → whether this device's decoder turned it into SDR ([ToneMapping.proven]); only kinds it tried. */
     val toneMaps: Map<String, Boolean> = emptyMap(),
+    /**
+     * What HDR the TV takes from devices, measured with nothing between ([tvHdrOf]): "none", kinds
+     * joined by commas ("HDR10,HLG"), or empty when not known. Shared so others with the same TV
+     * know without testing.
+     */
+    val tvHdr: String = "",
 ) {
     companion object {
         fun of(caps: DeviceCapabilities, settings: PlaybackSettings, display: DisplaySnapshot?) = PictureFacts(
@@ -67,7 +73,26 @@ data class PictureFacts(
             toneMaps = ToneMapping.Transfer.entries.mapNotNull { t ->
                 ToneMapping.proven(settings.deviceCheck, t)?.let { (if (t == ToneMapping.Transfer.PQ) "HDR10" else "HLG") to it }
             }.toMap(),
+            tvHdr = tvHdrOf(settings, caps),
         )
+
+        /**
+         * The TV's own HDR from devices: the straight-in test's reading, else what the screen offers
+         * when the box is plugged straight into the TV; empty otherwise (through a receiver the
+         * answer may be the receiver's).
+         */
+        fun tvHdrOf(settings: PlaybackSettings, caps: DeviceCapabilities?): String {
+            val kinds = settings.straightIn?.hdr?.map(::hdrId)
+                ?: caps?.hdr?.takeIf { settings.wiringNow?.wiring == Wiring.TV }?.toList()
+                ?: return ""
+            val known = kinds.filter { it in HDR_IDS }.distinct().sorted()
+            return if (kinds.isEmpty()) "none" else known.joinToString(",")
+        }
+
+        private val HDR_IDS = setOf("HDR10", "HLG", "DOVI", "HDR10Plus")
+
+        /** Display names ("Dolby Vision", "HDR10+") to the ids shared records use. */
+        fun hdrId(name: String): String = when (name) { "Dolby Vision" -> "DOVI"; "HDR10+" -> "HDR10Plus"; else -> name }
 
         /** "23.976", "24", "59.94": to three places, no trailing zeros. */
         fun rateLabel(hz: Float): String {

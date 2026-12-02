@@ -36,12 +36,15 @@ FIELDS = {
     "App": str, "DecodedHere": list, "DtsCoreOnly": bool, "Plays": list, "Measured": list, "Checked": list,
     "DisplayHdr": list, "DolbyVision": list, "Rates": list, "FrameRateMatch": str,
     "ServerConverts": list, "EightBitOnly": list, "HeightLimits": dict, "Delays": dict, "Reported": (dict, type(None)),
-    "Firmware": str, "ToneMaps": dict, "Wiring": str,
+    "Firmware": str, "ToneMaps": dict, "Wiring": str, "TvHdr": str,
 }
 FIRMWARE = re.compile(r"^[A-Za-z0-9 ._:/-]{0,40}$")
 # How the TV box was wired: straight into the TV, into the TV with sound back to the receiver over
 # ARC or eARC, or through the receiver (the Companion's ReceiverSharing.Wirings).
 WIRINGS = {"", "tv", "tv-receiver", "receiver-tv"}
+# What HDR the TV takes from devices, from the box plugged straight into it (the Companion's
+# ReceiverSharing.TvHdrOf): "none", HDR kinds joined by commas, or empty when not known.
+TV_HDR = {"HDR10", "HLG", "DOVI", "HDR10Plus"}
 MAX_DELAY_MS = 2000
 MAX_LATENCY_MS = 500
 TOKEN = re.compile(r"^[A-Za-z0-9:+_.-]{1,30}$")
@@ -179,6 +182,9 @@ def check(record):
     wiring = record.get("Wiring", "")
     if not isinstance(wiring, str) or wiring.strip() not in WIRINGS:
         raise Refused("Wiring is tv, tv-receiver or receiver-tv")
+    tv_hdr = record.get("TvHdr", "")
+    if not isinstance(tv_hdr, str) or not (tv_hdr.strip() in ("", "none") or set(tv_hdr.strip().split(",")) <= TV_HDR):
+        raise Refused("TvHdr is none or HDR kinds (HDR10, HLG, DOVI, HDR10Plus)")
     return {
         "Receiver": receiver,
         "Model": model,
@@ -205,6 +211,7 @@ def check(record):
         "Firmware": firmware.strip(),
         "ToneMaps": tone_maps(record.get("ToneMaps", {}), "ToneMaps"),
         "Wiring": wiring.strip(),
+        "TvHdr": ",".join(sorted(tv_hdr.strip().split(","))) if tv_hdr.strip() not in ("", "none") else tv_hdr.strip(),
     }
 
 
@@ -298,6 +305,7 @@ def build(records_dir, out_dir, models_path=None):
     timings = {}
     shared_models = []
     shared_tvs = []
+    tvs = {}
     count = 0
     for issue, r in records(records_dir):
         count += 1
@@ -320,6 +328,11 @@ def build(records_dir, out_dir, models_path=None):
         rep = r["Reported"] or {}
         if r["Receiver"] and r["Tv"] and (r["Delays"].get("Sound") or r["Delays"].get("Picture") or (rep.get("VideoLatencyMs") is not None and rep.get("AudioLatencyMs") is not None)):
             timing_tally(timings, r)
+        # What each TV takes from devices (tested straight in): per TV model, each answer counted.
+        if r["Tv"] and r.get("TvHdr"):
+            t = tvs.setdefault(model_key(r["Tv"]), {"Key": model_key(r["Tv"]), "Tv": r["Tv"], "Records": 0, "Results": {}})
+            t["Records"] += 1
+            t["Results"][r["TvHdr"]] = t["Results"].get(r["TvHdr"], 0) + 1
         if r["Device"]:
             b = boxes.setdefault(r["Device"].upper(), dict(picture_group(Device=r["Device"]), Tvs={}))
             picture_tally(b, r)
@@ -327,7 +340,7 @@ def build(records_dir, out_dir, models_path=None):
                 picture_tally(b["Tvs"].setdefault(model_key(r["Tv"]), picture_group(Tv=r["Tv"])), r)
     db.commit()
     db.close()
-    write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings)
+    write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings, tvs)
     return count
 
 
@@ -404,7 +417,7 @@ def receiver_tally(summary, r):
             tally(m["Devices"].setdefault(r["Device"].upper(), group(Device=r["Device"])), r)
 
 
-def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings=None):
+def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tvs, timings=None, tvs=None):
     def listed(d):
         return sorted(d.values(), key=lambda g: (-g["Records"], next(v for k, v in g.items() if k in ("Model", "Device", "Tv"))))
     for b in boxes.values():
@@ -423,6 +436,8 @@ def write_outputs(out_dir, models_path, summary, boxes, shared_models, shared_tv
                                "ReportedVideoMs": median(t["ReportedVideoMs"]) if t["ReportedVideoMs"] else None,
                                "ReportedAudioMs": median(t["ReportedAudioMs"]) if t["ReportedAudioMs"] else None}
                               for t in (timings or {}).values()), key=lambda t: t["Key"]),
+            # What each TV takes from devices: the answer most setups gave ("none" or HDR kinds), and every count.
+            "Tvs": sorted(({**t, "Hdr": max(t["Results"].items(), key=lambda kv: (kv[1], kv[0]))[0]} for t in (tvs or {}).values()), key=lambda t: t["Key"]),
         }, f, indent=1, ensure_ascii=False, sort_keys=True)
         f.write("\n")
     # The models the apps offer: the starting list, and every model shared (under its brand by the HDMI name).

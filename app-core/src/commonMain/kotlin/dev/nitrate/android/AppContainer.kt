@@ -1236,6 +1236,15 @@ class AppContainer(
      * the networked receiver's input (asked over the home network only), the HDMI report, Android's
      * name for the HDMI device. Notes it when it changed; the last found when nothing says now.
      */
+    /**
+     * What setups elsewhere with this TV (the model chosen in Settings) found it takes from devices,
+     * through the Companion's copy of the shared database; null without either.
+     */
+    suspend fun communityTv(tvModel: String): dev.nitrate.core.playback.CommunityTv? {
+        if (tvModel.isBlank() || companionState.value?.features?.contains("devices") != true) return null
+        return runCatching { server.communityTv(tvModel) }.getOrNull()
+    }
+
     suspend fun detectWiring(report: dev.nitrate.core.playback.EdidFacts? = null): dev.nitrate.core.playback.WiringFound? {
         val s = playbackSettings.current()
         val r = report ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { platform.hdmiReport() }.getOrNull() }

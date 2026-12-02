@@ -148,6 +148,35 @@ class JellyfinLiveTest {
         assertEquals(null, storage.session)
     }
 
+    /**
+     * A 4K box's profile, with every kind of rule it can carry (decoder levels above 1080p, reference
+     * frames by size, frame rates by size, software decoding below 1080p, a format chosen to convert),
+     * is taken by the real server: one comparison Jellyfin doesn't know refuses the whole request
+     * (dev.126 sent "GreaterThan" and every play on a Fire TV failed).
+     */
+    @Test
+    fun `a 4K box's full profile is taken by the server`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val box = dev.nitrate.core.playback.caps(video = listOf(
+            dev.nitrate.core.playback.video("h264").copy(maxLevel = 41),
+            dev.nitrate.core.playback.video("hevc").copy(maxLevel = 153, fps4k = 30f, fps1080 = 60f),
+            dev.nitrate.core.playback.video("av1").copy(maxLevel = 13, softwareFallback = true, fps4k = 30f),
+            dev.nitrate.core.playback.video("vp9").copy(fps4k = 60f, fps1080 = 120f),
+        ))
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test-4k", "Live test 4K box"), storage, { box }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        val views = client.views()
+        val all = views.flatMap { client.libraryPage(it, dev.nitrate.core.LibrarySort.NAME, 0, 50, false).first }
+        val playable = all.firstOrNull { it.kind == ItemKind.MOVIE }
+            ?: all.firstOrNull { it.kind == ItemKind.SERIES }?.let { client.allEpisodes(it.id).first() }
+        assertNotNull("Nothing to play", playable)
+        // Any answer is fine (direct, remux or convert): a 400 here means the profile itself was refused.
+        val plan = client.resolvePlayback(playable!!.id, isAudio = false, startMs = 0, forceTranscode = false, audioIndex = null, subtitleIndex = null, mediaSourceId = null)
+        println("4K box: ${plan.method}")
+        val converted = client.resolvePlayback(playable.id, isAudio = false, startMs = 0, forceTranscode = false, audioIndex = null, subtitleIndex = null, mediaSourceId = null, convert = setOf("aac", "eac3"))
+        println("4K box, converting sound: ${converted.method}")
+    }
+
     @Test
     fun `new browsing calls work against a live server`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
@@ -1384,7 +1413,7 @@ class JellyfinLiveTest {
             assertEquals(listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
             assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
             // The shared database's lookups answer whether or not anything was shared yet.
-            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }} · delays: ${a.communityDelays("DENON-AVR", "AVR-S540BT", "OLED C3", "AFTKRT")}")
+            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }} · delays: ${a.communityDelays("DENON-AVR", "AVR-S540BT", "OLED C3", "AFTKRT")} · tv: ${a.communityTv("OLED C3")}")
             // The conversion reader answers for the caller's own plays only: nothing running is "no content".
             if (a.companion()?.features?.contains("conversion") == true) {
                 assertEquals(204, a.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to "nitrate-live-none")).status.value)

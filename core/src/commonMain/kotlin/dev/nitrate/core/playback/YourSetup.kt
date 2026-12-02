@@ -42,8 +42,25 @@ object YourSetup {
      * Every verdict, in the page's order: picture, film motion, HDR, sound, then speakers and lip
      * sync where there's something to say (the HDMI report's speakers; an output to time).
      */
-    fun verdicts(display: DisplaySeen?, output: SoundOutput?, settings: PlaybackSettings, report: EdidFacts? = null, dateOf: (Long) -> String = { "" }): List<Verdict> =
-        listOfNotNull(picture(display, settings), film(display, settings), hdr(display, settings, dateOf), sound(output, settings), speakers(report, output, settings), lipSync(output, settings, report, dateOf))
+    fun verdicts(display: DisplaySeen?, output: SoundOutput?, settings: PlaybackSettings, report: EdidFacts? = null, dateOf: (Long) -> String = { "" }, computer: Boolean = false, community: CommunityTv? = null): List<Verdict> =
+        if (computer) computerVerdicts(display, output, settings, report, dateOf)
+        else listOfNotNull(picture(display, settings), film(display, settings), hdr(display, settings, dateOf, community), sound(output, settings), speakers(report, output, settings), lipSync(output, settings, report, dateOf))
+
+    /**
+     * On a computer: the display's HDMI report answers what a TV box asks of Android. No film-rate
+     * line (it doesn't switch refresh rates) and no straight-in test (it's plugged straight in); HDR
+     * also needs the system's own HDR switch, which the report can't see.
+     */
+    private fun computerVerdicts(display: DisplaySeen?, output: SoundOutput?, settings: PlaybackSettings, report: EdidFacts?, dateOf: (Long) -> String): List<Verdict> {
+        val hdr = hdr(display, settings, dateOf).let { v ->
+            when (v.state) {
+                State.GOOD -> v.copy(headline = "The display takes HDR", evidence = v.evidence + " · on Windows, Settings → Display → Use HDR must be on for it")
+                else -> if (display?.hdr?.isEmpty() == true) Verdict(Area.HDR, State.GOOD, "The display takes no HDR · nothing to fix", "Its HDMI report lists none") else v.copy(actions = v.actions - Action.TEST_STRAIGHT_IN - Action.GUIDE)
+            }
+        }
+        val picture = picture(display, settings.copy(wiring = null)).let { it.copy(actions = it.actions - Action.TEST_STRAIGHT_IN - Action.GUIDE) }
+        return listOfNotNull(picture, hdr, sound(output, settings).let { it.copy(actions = it.actions - Action.GUIDE) }, speakers(report, output, settings), lipSync(output, settings, report, dateOf))
+    }
 
     /** The TV check's answers, by format (the latest of each). */
     private fun checked(settings: PlaybackSettings): Map<String, SeenClip> =
@@ -103,7 +120,11 @@ object YourSetup {
         }
     }
 
-    fun hdr(display: DisplaySeen?, settings: PlaybackSettings, dateOf: (Long) -> String = { "" }): Verdict {
+    /**
+     * [community]: what setups elsewhere with this TV found plugged straight in (the shared
+     * database); it answers when this device has neither the straight-in test nor the person's word.
+     */
+    fun hdr(display: DisplaySeen?, settings: PlaybackSettings, dateOf: (Long) -> String = { "" }, community: CommunityTv? = null): Verdict {
         val now = display?.hdr.orEmpty()
         if (display == null) return Verdict(Area.HDR, State.NOT_SURE, "Not known on this box", "The box didn't say what the screen takes")
         if (now.isNotEmpty()) {
@@ -137,6 +158,18 @@ object YourSetup {
                 "Straight into the TV it offered none$when_, and you said it does HDR · its HDMI mode for that input (see its manual)",
                 listOf(Action.GUIDE, Action.TV_NO_HDR),
             )
+            settings.tvHdr == null && community != null && community.records > 0 -> {
+                val agreeing = "${community.agreeing} of ${community.records} setup${if (community.records == 1) "" else "s"} with this TV found the same"
+                if (community.kinds.isEmpty()) Verdict(
+                    Area.HDR, State.GOOD, "Your TV doesn't take HDR from devices · nothing to fix",
+                    "Straight into this TV, no HDR offered · $agreeing",
+                    listOf(Action.TEST_STRAIGHT_IN),
+                ) else Verdict(
+                    Area.HDR, State.FIX, "Your TV takes ${community.kinds.joinToString(", ")} from devices · something between drops it",
+                    "Straight into this TV, ${community.kinds.joinToString(", ")} offered · $agreeing; here, none",
+                    listOf(Action.GUIDE, Action.TEST_STRAIGHT_IN),
+                )
+            }
             settings.tvHdr == false -> Verdict(Area.HDR, State.GOOD, "Your TV doesn't do HDR · nothing to fix", "You said so, and the screen offers none", listOf(Action.TV_DOES_HDR))
             settings.tvHdr == true -> Verdict(
                 Area.HDR, State.FIX, "Your TV does HDR but isn't getting it",

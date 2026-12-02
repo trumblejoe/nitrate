@@ -79,6 +79,24 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
+    /// What setups with this TV model found it takes from devices plugged straight in (the shared
+    /// database; any signed-in person): "none" or the HDR kinds. 204 when none tested one.
+    /// </summary>
+    [HttpGet("Tv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<ActionResult<CommunityTv>> Tv([FromQuery] string tv, CancellationToken cancel)
+    {
+        if (Caller() is null)
+        {
+            return Unauthorized();
+        }
+
+        var found = _community is null ? null : await _community.Tv(tv ?? string.Empty, cancel).ConfigureAwait(false);
+        return found is null ? NoContent() : Ok(found);
+    }
+
+    /// <summary>
     /// The receiver models to choose from (the shared database's list), the brands this HDMI name
     /// names first (any signed-in person); empty when the list can't be read.
     /// </summary>

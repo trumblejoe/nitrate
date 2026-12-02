@@ -79,6 +79,7 @@ public class DeviceTests
          "Plays":[{"Label":"DENON-AVR (HDMI) · DTS-HD MA / DTS:X untouched","Value":"4 plays: 3 drifted"}],
          "Measured":[{"Label":"DENON-AVR (HDMI)","Value":"Decoded here · 5.1 +165 ms"}],
          "Delays":{"Sound":{"pcm6":165,"dts":-60,"bad key!":5},"Picture":{"2160":-30,"60":9999}},
+         "Picture":{"Tv":"Toshiba 55LF621U19","TvHdr":"HLG,HDR10"},
          "Seen":[{"Label":"DTS 5.1","Value":"Yes (sent untouched) · receiver said DTS SURROUND"}]}
         """;
 
@@ -94,6 +95,8 @@ public class DeviceTests
         Assert.Equal(new[] { "ac3", "dts", "dtshd" }, record.Claims);
         Assert.Equal(new[] { "dts" }, record.DecodedHere);
         Assert.Equal("receiver-tv", record.Wiring);
+        Assert.Equal("HDR10,HLG", record.TvHdr);
+        Assert.Equal("none", ReceiverSharing.TvHdrOf("none"));
         Assert.Equal(string.Empty, ReceiverSharing.WiringOf("under the sofa"));
         Assert.Equal("4 plays: 3 drifted", Assert.Single(record.Plays).Value);
         // The phone's measured delays as numbers, kept within what the repository's check accepts.
@@ -291,6 +294,34 @@ public class DeviceTests
         // Wired another way, or not said: every wiring together.
         Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT", string.Empty, "receiver-tv"))!.Sound["ac3"]);
         Assert.Equal(60, (await community.Delays("DENON-AVR", "AVR-X3800H", "OLED C3", "AFTKRT"))!.Sound["ac3"]);
+    }
+
+    [Fact]
+    public async Task ATvsHdrFromDevicesIsWhatMostSetupsFound()
+    {
+        var time = new FakeTimeProvider(DateTimeOffset.FromUnixTimeMilliseconds(1_000_000));
+        var github = new FakeGitHub();
+        github.Files[ReceiverCommunity.SummaryUrl] = """
+            {"Receivers":[],"Tvs":[
+              {"Key":"55LF621U19","Tv":"55LF621U19","Hdr":"none","Records":3,"Results":{"none":2,"HDR10,HLG":1}},
+              {"Key":"BAD","Tv":"Bad","Hdr":"HDR11","Records":1,"Results":{"HDR11":1}}
+            ]}
+            """;
+        github.Files[ReceiverCommunity.ModelsUrl] = CommunityModels;
+        using var db = new Nitrate.Companion.Storage.CompanionDb(":memory:");
+        var community = new ReceiverCommunity(new HttpClient(github), time, db);
+
+        // However it's typed.
+        var tv = await community.Tv("55lf621u19");
+        Assert.NotNull(tv);
+        Assert.Equal("none", tv!.Hdr);
+        Assert.Equal(3, tv.Records);
+        Assert.Equal(2, tv.Agreeing);
+        // A value a record may not hold isn't passed on; a TV nobody tested is null.
+        Assert.Null(await community.Tv("Bad"));
+        Assert.Null(await community.Tv("OLED C3"));
+        Assert.Equal("HDR10,HLG", ReceiverSharing.TvHdrOf("HLG, HDR10"));
+        Assert.Equal(string.Empty, ReceiverSharing.TvHdrOf("SDR"));
     }
 
     [Fact]

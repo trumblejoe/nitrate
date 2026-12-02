@@ -39,6 +39,7 @@ public record SharedLine(string Label, string Value);
 /// <param name="Firmware">The receiver's firmware version as it reports it over the home network ("1234-5678-9012"), empty when it doesn't say.</param>
 /// <param name="Wiring">How the TV box was wired: "tv" (straight into the TV), "tv-receiver" (into the TV, sound back to the receiver over ARC or eARC), "receiver-tv" (through the receiver), empty when not known.</param>
 /// <param name="ToneMaps">The playback test's finding on the playing device: "HDR10"/"HLG" → whether its decoder turned HDR into SDR when asked.</param>
+/// <param name="TvHdr">What HDR the TV takes from devices, from the box plugged straight into it: "none", HDR kinds joined by commas ("HDR10,HLG"), empty when not known.</param>
 public record SharedReceiverRecord(
     string Receiver,
     string Model,
@@ -64,7 +65,8 @@ public record SharedReceiverRecord(
     SharedReported? Reported,
     string Firmware = "",
     IReadOnlyDictionary<string, bool>? ToneMaps = null,
-    string Wiring = "");
+    string Wiring = "",
+    string TvHdr = "");
 
 /// <summary>What an HDMI device's EDID says: its name, lip-sync latencies and sound formats.</summary>
 /// <param name="Name">The name it gives.</param>
@@ -223,7 +225,24 @@ public static class ReceiverSharing
             ReportedOf(output),
             FirmwareOf(Text(output, "Firmware")),
             ToneMapsOf(picture),
-            WiringOf(Text(output, "Wiring")));
+            WiringOf(Text(output, "Wiring")),
+            TvHdrOf(Text(picture, "TvHdr")));
+    }
+
+    /// <summary>The HDR kinds a record may say a TV takes from devices (tools/receivers.py's TV_HDR).</summary>
+    public static readonly IReadOnlySet<string> TvHdrKinds = new HashSet<string>(StringComparer.Ordinal) { "HDR10", "HLG", "DOVI", "HDR10Plus" };
+
+    /// <summary>"none", or known HDR kinds sorted and joined by commas; empty for anything else.</summary>
+    public static string TvHdrOf(string value)
+    {
+        var v = value.Trim();
+        if (v == "none")
+        {
+            return v;
+        }
+
+        var kinds = v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return kinds.Length > 0 && kinds.All(TvHdrKinds.Contains) ? string.Join(',', kinds.Distinct().OrderBy(k => k, StringComparer.Ordinal)) : string.Empty;
     }
 
     /// <summary>The wirings a record may name (tools/receivers.py's WIRINGS).</summary>

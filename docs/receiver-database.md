@@ -37,6 +37,13 @@ SDR (`ToneMaps`: `HDR10` and `HLG` only, each yes or no). The summary counts, pe
 many tried each (`ToneMapTried`) and how many saw it work (`ToneMapped`); when most of at least two
 did, a box of that model that hasn't tried is offered HDR to SDR on This device.
 
+A record also says what HDR the TV takes from devices plugged straight into it (`TvHdr`): `none`,
+HDR kinds joined by commas (`HDR10`, `HLG`, `DOVI`, `HDR10Plus`, e.g. `HDR10,HLG`), or empty when not
+known. It comes from the box's straight-in test, or from what the screen offered when the box was
+wired straight into the TV. `summary.json`'s `Tvs` gives, per TV model, how many records said
+(`Records`), each answer's count (`Results`) and the most common one (`Hdr`), which Nitrate shows to
+people with the same TV who haven't tested theirs ("2 of 3 setups with this TV found the same").
+
 The `receivers` workflow then checks the record again (`tools/receivers.py`): only the fields
 below, each of the right kind and size. Anything else, a repeat of a record already kept, or more
 than 5 records a day from one account is refused with a comment saying why.
@@ -49,6 +56,7 @@ than 5 records a day from one account is refused with a comment saying why.
 - **Wiring**: how it was wired: straight into the TV, into the TV with sound back to the receiver, or
   through the receiver (worked out on the box from its place on the HDMI chain, which itself is never
   shared).
+- **TvHdr**: what HDR the TV takes from devices plugged straight in (`none` or the kinds).
 - **App**: Nitrate's version.
 - **Sound**: the connection, its channels, the formats it says it takes untouched, the formats
   decoded on the device instead, DTS-HD sent as its core.

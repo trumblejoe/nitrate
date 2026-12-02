@@ -643,6 +643,9 @@ interface MediaServer {
     /** Audio sync measured elsewhere with this receiver and TV (the shared database, via the Companion); null when none. */
     suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = "", wiring: String = ""): dev.nitrate.core.playback.CommunityDelays? = null
 
+    /** What HDR setups elsewhere with this TV found it takes from devices (the shared database, via the Companion); null when none. */
+    suspend fun communityTv(tv: String): dev.nitrate.core.playback.CommunityTv? = null
+
     /** What the server does with this device's stream now; with the Companion, each part as it really is (for [playSessionId]). */
     suspend fun serverConversion(playSessionId: String? = null): dev.nitrate.core.playback.ServerConversion? = null
 

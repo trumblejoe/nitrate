@@ -61,6 +61,13 @@ public record CommunityDelays(
     string Receiver, string Model, string Tv, string Device, int Records, IReadOnlyDictionary<string, int> Sound, IReadOnlyDictionary<string, int> Picture,
     int ReportedRecords = 0, int? ReportedVideoMs = null, int? ReportedAudioMs = null, string Firmware = "", string Wiring = "");
 
+/// <summary>What one TV model takes from devices, as setups tested it straight in: the answer most gave.</summary>
+/// <param name="Tv">The TV's model.</param>
+/// <param name="Hdr">"none", or HDR kinds joined by commas ("HDR10,HLG").</param>
+/// <param name="Records">How many setups tested it.</param>
+/// <param name="Agreeing">How many of them gave [Hdr].</param>
+public record CommunityTv(string Tv, string Hdr, int Records, int Agreeing);
+
 /// <summary>A brand's models to choose from, and whether the HDMI device's name says it's this brand.</summary>
 /// <param name="Brand">"Denon".</param>
 /// <param name="Models">Its models, from the starting list and every one people shared.</param>
@@ -186,9 +193,51 @@ public class ReceiverCommunity
         + (firmware.Trim().Length > 0 ? "|" + firmware.Trim().ToUpperInvariant() : string.Empty)
         + (wiring.Trim().Length > 0 ? "|W:" + wiring.Trim() : string.Empty);
 
-    private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes, IReadOnlyDictionary<string, CommunityDelays> Delays);
+    private sealed record Summary(IReadOnlyDictionary<string, CommunityReceiver> Receivers, IReadOnlyDictionary<string, BoxCommunity> Boxes, IReadOnlyDictionary<string, CommunityDelays> Delays, IReadOnlyDictionary<string, CommunityTv> Tvs);
 
-    private static Summary? ParseSummary(string json) => Parse(json) is { } receivers ? new Summary(receivers, ParseBoxes(json), ParseDelays(json)) : null;
+    private static Summary? ParseSummary(string json) => Parse(json) is { } receivers ? new Summary(receivers, ParseBoxes(json), ParseDelays(json), ParseTvs(json)) : null;
+
+    /// <summary>What setups with this TV model found it takes from devices, or null when none tested one.</summary>
+    public async Task<CommunityTv?> Tv(string tv, CancellationToken cancel = default)
+    {
+        var key = ModelKey(tv);
+        if (key.Length == 0)
+        {
+            return null;
+        }
+
+        var summary = await _summary.Get(cancel).ConfigureAwait(false);
+        return summary is not null && summary.Tvs.TryGetValue(key, out var found) ? found : null;
+    }
+
+    /// <summary>The summary's TVs by their model key ([ModelKey]); empty when it has none.</summary>
+    public static IReadOnlyDictionary<string, CommunityTv> ParseTvs(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("Tvs", out var list) || list.ValueKind != JsonValueKind.Array)
+            {
+                return new Dictionary<string, CommunityTv>();
+            }
+
+            return list.EnumerateArray()
+                .Where(t => t.ValueKind == JsonValueKind.Object && Text(t, "Tv") is { Length: > 0 })
+                .Select(t =>
+                {
+                    var hdr = ReceiverSharing.TvHdrOf(Text(t, "Hdr") ?? string.Empty);
+                    var agreeing = t.TryGetProperty("Results", out var r) && r.ValueKind == JsonValueKind.Object && r.TryGetProperty(hdr, out var n) && n.ValueKind == JsonValueKind.Number && n.TryGetInt32(out var c) ? c : 0;
+                    return new CommunityTv(Text(t, "Tv")!, hdr, Count(t, "Records"), agreeing);
+                })
+                .Where(t => t.Hdr.Length > 0)
+                .GroupBy(t => ModelKey(t.Tv))
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return new Dictionary<string, CommunityTv>();
+        }
+    }
 
     /// <summary>The summary's measured setups by their key ([DelayKey]); empty when it has none.</summary>
     public static IReadOnlyDictionary<string, CommunityDelays> ParseDelays(string json)

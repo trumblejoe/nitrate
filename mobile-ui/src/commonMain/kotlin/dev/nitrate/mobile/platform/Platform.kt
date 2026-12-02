@@ -170,3 +170,9 @@ expect fun EpubScreen(book: dev.nitrate.android.comics.OpenedBook.Epub, onExit: 
 
 /** Whether this device can be on mobile data (phones, tablets): Settings shows "Quality on mobile data". */
 expect val hasMobileData: Boolean
+
+/**
+ * The screen's modes, as the platform lists them, with the HDR kinds its HDMI report gives
+ * ([hdr], Android's names): on a computer, for Your setup. Null where it isn't read (phones).
+ */
+expect fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplaySeen?

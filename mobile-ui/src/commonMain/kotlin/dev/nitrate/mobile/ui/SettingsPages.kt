@@ -100,6 +100,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
         when (page) {
             SettingsPage.SOUND -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
+                // On a computer that reads the display's HDMI report: Your setup's verdicts first.
+                item { YourSetupSection(c, playback, updatePlayback) }
                 // Suggestions first, only when there are some: what real plays showed (PlayTrouble), a fix
                 // offered, never applied by itself.
                 val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback)

@@ -207,3 +207,15 @@ actual fun rememberCast(): CastControl? = null
 actual fun rememberRemoteFollower(): (sessionId: String) -> Unit = remember { { _ -> } }
 
 actual val hasMobileData: Boolean = false
+
+actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplaySeen? = runCatching {
+    val device = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
+    val now = device.displayMode
+    val modes = device.displayModes.toList()
+    val biggest = modes.maxWithOrNull(compareBy<java.awt.DisplayMode>({ it.width * it.height }, { it.refreshRate })) ?: now
+    dev.nitrate.core.playback.DisplaySeen(
+        now.width, now.height, now.refreshRate.toFloat(), biggest.width, biggest.height, biggest.refreshRate.toFloat(), hdr,
+        modes.map { "${it.width}×${it.height} at ${it.refreshRate} Hz" }.distinct(),
+        filmRate = modes.takeIf { it.isNotEmpty() }?.any { it.refreshRate in 23..24 },
+    )
+}.getOrNull()

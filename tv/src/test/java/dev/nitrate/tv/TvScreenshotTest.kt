@@ -414,6 +414,7 @@ class TvScreenshotTest {
         // A new box has every check to do: the setup ends by offering them, Later beside it.
         check(focusedHasText("Run the checks now (")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
         check(shows("Later")) { "Later is beside it" }
+        check(shows("Your setup") && shows("Picture")) { "the setup ends with what you get, as Your setup sees it" }
     }
 
     /** Settings search: a setting found by the words around it, with where it lives. */

@@ -337,3 +337,5 @@ object RemoteFollowing {
 }
 
 actual val hasMobileData: Boolean = true
+
+actual fun readDisplaySeen(hdr: Set<String>): dev.nitrate.core.playback.DisplaySeen? = null

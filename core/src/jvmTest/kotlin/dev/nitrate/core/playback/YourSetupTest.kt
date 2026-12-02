@@ -20,7 +20,7 @@ class YourSetupTest {
     /** After the straight-in test offered none too: the TV's inputs, nothing to fix, with the evidence. */
     @Test fun straightInWithoutHdrMeansTheTvTakesNone() {
         val s = throughReceiver.copy(straightIn = StraightInReading(emptyList(), 5, listOf("ac3", "eac3")))
-        val v = YourSetup.hdr(fourK, s) { "Dec 2" }
+        val v = YourSetup.hdr(fourK, s, { "Dec 2" })
         assertEquals(YourSetup.State.GOOD, v.state)
         assertEquals("Your TV doesn't take HDR from devices · nothing to fix", v.headline)
         assertTrue("Straight into the TV it offered no HDR (Dec 2)" in v.evidence, v.evidence)
@@ -45,6 +45,29 @@ class YourSetupTest {
         assertEquals(YourSetup.State.FIX, v.state)
         assertEquals("Your TV does HDR but isn't getting it", v.headline)
         assertEquals("Your TV doesn't do HDR · nothing to fix", YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = false)).headline)
+    }
+
+    /** Setups elsewhere with the same TV answer when this one hasn't been tested or told. */
+    @Test fun theSharedDatabaseAnswersForTheSameTv() {
+        val none = YourSetup.hdr(fourK, throughReceiver, community = CommunityTv("Toshiba 55LF621U19", "none", 3, 2))
+        assertEquals(YourSetup.State.GOOD, none.state)
+        assertEquals("Your TV doesn't take HDR from devices · nothing to fix", none.headline)
+        assertTrue("2 of 3 setups with this TV found the same" in none.evidence, none.evidence)
+        val takes = YourSetup.hdr(fourK, throughReceiver, community = CommunityTv("LG C3", "DOVI,HDR10", 1, 1))
+        assertEquals(YourSetup.State.FIX, takes.state)
+        assertEquals("Your TV takes Dolby Vision, HDR10 from devices · something between drops it", takes.headline)
+        assertTrue("1 of 1 setup with" in takes.evidence)
+        // This device's own test or the person's word comes first.
+        assertEquals(YourSetup.State.FIX, YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = true), community = CommunityTv("x", "none", 3, 3)).state)
+        val tested = throughReceiver.copy(straightIn = StraightInReading(listOf("HDR10"), 5))
+        assertEquals("HDR doesn't get through to the TV", YourSetup.hdr(fourK, tested, community = CommunityTv("x", "none", 3, 3)).headline)
+    }
+
+    /** What's shared: the straight-in reading, else the screen when the box is plugged straight into the TV. */
+    @Test fun theTvsHdrForSharing() {
+        assertEquals("none", PictureFacts.tvHdrOf(throughReceiver.copy(straightIn = StraightInReading(emptyList(), 5)), null))
+        assertEquals("DOVI,HDR10,HDR10Plus", PictureFacts.tvHdrOf(throughReceiver.copy(straightIn = StraightInReading(listOf("HDR10+", "HDR10", "Dolby Vision"), 5)), null))
+        assertEquals("", PictureFacts.tvHdrOf(throughReceiver, null))
     }
 
     @Test fun pictureAndSound() {
@@ -88,5 +111,16 @@ class YourSetupTest {
         assertTrue("confirmed in the TV check" in shown.evidence)
         val noTrueHd = YourSetup.sound(denon, throughReceiver.copy(deviceCheck = check("t" to SeenClip(Answer.NO, "truehd", "TrueHD", 2))))
         assertEquals(YourSetup.State.FIX, noTrueHd.state)
+    }
+
+    /** A computer: the display's report answers; no film-rate line, no straight-in test, Windows' HDR switch named. */
+    @Test fun onAComputer() {
+        val display = DisplaySeen(3840, 2160, 60f, hdr = setOf("HDR10"), filmRate = true)
+        val v = YourSetup.verdicts(display, denon, PlaybackSettings(), EdidFacts(speakers = listOf("FL/FR", "LFE1", "FC", "BL/BR")), computer = true)
+        assertTrue(v.none { it.area == YourSetup.Area.FILM })
+        assertTrue("Use HDR must be on" in v.single { it.area == YourSetup.Area.HDR }.evidence)
+        assertTrue(v.any { it.area == YourSetup.Area.SPEAKERS })
+        assertTrue(v.flatMap { it.actions }.none { it == YourSetup.Action.TEST_STRAIGHT_IN || it == YourSetup.Action.GUIDE })
+        assertEquals("The display takes no HDR · nothing to fix", YourSetup.verdicts(display.copy(hdr = emptySet()), denon, PlaybackSettings(), computer = true).single { it.area == YourSetup.Area.HDR }.headline)
     }
 }

@@ -328,19 +328,34 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
     val due by produceState<List<dev.nitrate.core.setup.CheckupItem>?>(null) {
         value = runCatching { dev.nitrate.core.setup.Checkup.runOrder(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrDefault(emptyList())
     }
-    Intro("Change it later")
-    listOf(
-        "Copying another device's settings" to "Settings → Device backup",
-        "Your speakers" to "Settings → Picture & sound",
-        "Every check, and when to run it again" to "Settings → Tools → Checkup",
-        "The menu" to "Settings → Display → Menu stops",
-        "This setup" to "Settings → Set up this device again",
-    ).forEach { (what, where) ->
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(what, style = MaterialTheme.typography.titleLarge, modifier = Modifier.width(420.dp))
-            Text(where, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+    // What you get, as Your setup sees it now; the checks below confirm it.
+    Intro("Your setup")
+    val settings by container.playbackSettings.settings.collectAsState(null)
+    val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+    val display = dev.nitrate.tv.ui.settings.rememberDisplaySeen()
+    val tvModel = settings?.tvModel.orEmpty()
+    val community by produceState<dev.nitrate.core.playback.CommunityTv?>(null, tvModel) { value = container.communityTv(tvModel) }
+    settings?.let { s ->
+        dev.nitrate.core.playback.YourSetup.verdicts(display, output, s, community = community).forEach { v ->
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    v.mark, style = MaterialTheme.typography.titleMedium,
+                    color = when (v.state) {
+                        dev.nitrate.core.playback.YourSetup.State.GOOD -> androidx.compose.ui.graphics.Color(0xFF81C784)
+                        dev.nitrate.core.playback.YourSetup.State.FIX -> androidx.compose.ui.graphics.Color(0xFFFFB74D)
+                        dev.nitrate.core.playback.YourSetup.State.NOT_SURE -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.width(28.dp),
+                )
+                Text(v.area.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(160.dp))
+                Text(v.headline, style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
+    Text(
+        "Change any of it later: Settings → Picture & sound → Your setup · this setup: Settings → Set up this device again",
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
+    )
     val checks = due.orEmpty()
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
         if (checks.isNotEmpty()) {

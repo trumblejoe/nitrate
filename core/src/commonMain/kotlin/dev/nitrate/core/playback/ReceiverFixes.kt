@@ -94,6 +94,22 @@ data class CommunityDelays(
 )
 
 /**
+ * What setups elsewhere with the same TV found it takes from devices plugged straight in (the
+ * shared database, read by the Companion: `/Nitrate/Devices/Tv`): [hdr] is "none" or HDR kinds
+ * joined by commas ("HDR10,HLG"), the answer most of the [records] gave ([agreeing] of them).
+ */
+@kotlinx.serialization.Serializable
+data class CommunityTv(
+    val tv: String = "",
+    val hdr: String = "",
+    val records: Int = 0,
+    val agreeing: Int = 0,
+) {
+    /** The HDR kinds, as the screen names them ("Dolby Vision", "HDR10+"); empty for none. */
+    val kinds: List<String> get() = if (hdr == "none") emptyList() else hdr.split(',').filter { it.isNotBlank() }.map(Baseline::pictureName)
+}
+
+/**
  * Fixes follow the receiver: what other devices in the household playing through the same HDMI
  * device ([OutputFacts.name], as each device's summary on the Companion says) chose for their
  * sound, offered here when this device hasn't made the same choice. Offered, never applied by
