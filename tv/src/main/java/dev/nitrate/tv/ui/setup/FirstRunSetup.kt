@@ -358,7 +358,7 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
     val checks = due.orEmpty()
     // The parts a phone can do: said beside the offer (the Checkup's Check with your phone asks it).
     if (checks.any { it.part in dev.nitrate.core.setup.PhoneCheck.PARTS }) Text(
-        "With your phone: fewer questions, and audio sync timed · Settings → Checkup → ${dev.nitrate.core.setup.PhoneCheck.TITLE}",
+        "With your phone: fewer questions, and audio sync timed · Settings → Tools → Checkup → ${dev.nitrate.core.setup.PhoneCheck.TITLE}",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {

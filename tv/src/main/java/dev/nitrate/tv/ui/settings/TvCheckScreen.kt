@@ -127,6 +127,9 @@ fun TvCheckScreen(
     // Kept while the check is under the phone's sync clips (its next part), so coming back here
     // neither starts the run again nor takes the phone that already left as watching.
     var phoneDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // Why this TV ended the phone's watching (null: done), said again if that phone is still heard
+    // asking (its UNWATCH lost), so it never waits on a check that has ended.
+    var endedWhy by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var watcher by remember { mutableStateOf(phone.takeUnless { phoneDone }) }
     var phoneName by remember { mutableStateOf(phone?.name) }
     var quietMs by remember { mutableLongStateOf(0L) }
@@ -211,6 +214,7 @@ fun TvCheckScreen(
     /** This TV ends the watching, telling the phone why ([why] null: the check is done). */
     fun endWatching(why: String?) {
         val w = watcher ?: return
+        endedWhy = why
         container.remote.answerSyncSoon(w.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, w.run, error = why))
         phoneLeft()
     }
@@ -244,6 +248,11 @@ fun TvCheckScreen(
     // The phone's messages: still there (WATCH again), what it saw, or gone.
     LaunchedEffect(Unit) {
         container.remote.syncAsks.collect { m ->
+            // A phone this check has finished with, still saying it watches: told again that it's over.
+            if (watcher == null && phoneDone && m.kind == RemoteSync.Kind.WATCH && m.run == phone?.run) {
+                container.remote.answerSyncSoon(phone?.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, m.run, error = endedWhy))
+                return@collect
+            }
             val w = watcher ?: return@collect
             if (m.run != w.run) return@collect
             when (m.kind) {
@@ -264,7 +273,8 @@ fun TvCheckScreen(
         while (true) {
             kotlinx.coroutines.delay(1_000)
             quietMs += 1_000
-            if (quietMs > PhoneWatch.FORGET_MS) { phoneLeft(); break }
+            // Told too, in case it's still there and only its messages went missing: it stops waiting.
+            if (quietMs > PhoneWatch.FORGET_MS) { endWatching(PhoneWatch.WENT_QUIET); break }
         }
     }
     // After a watched clip: a networked receiver first (sound), then the phone's sighting, else ask.
@@ -282,7 +292,11 @@ fun TvCheckScreen(
         waiting = null
         val question = PhoneWatch.questionOf(clip, catalog)
         val said = sighting?.let { PhoneWatch.answer(clip, it) }
+        val unsure = PhoneWatch.unsureKept(clip, sighting, answeredBefore = question.id in seen)
         if (said != null) answer(question, said.answer, phoneWords = said.words, played = clip)
+        // Film motion the phone couldn't tell (a camera too slow for it): kept as Not sure, in its words,
+        // so it isn't offered as new again and again; never over an earlier answer.
+        else if (unsure != null) answer(question, Answer.UNSURE, phoneWords = unsure, played = clip)
         else {
             sighting?.note?.let { phoneNotes = phoneNotes + (question.id to it) }
             fallBack(clip)

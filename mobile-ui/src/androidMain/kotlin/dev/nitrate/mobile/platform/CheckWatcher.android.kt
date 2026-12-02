@@ -221,7 +221,11 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
             WatchCapture(error = e.message ?: e::class.simpleName)
         } finally {
             w?.listening = false
-            runCatching { audio?.stop(); audio?.release() }
+            // Stopped first (a blocked read returns), its thread let go of it, then released: a watch
+            // cancelled mid-clip (Stop, the next clip) never releases the microphone under a read.
+            runCatching { audio?.stop() }
+            runCatching { audioThread?.join(1_000) }
+            runCatching { audio?.release() }
             runCatching { session?.close() }
             runCatching { device?.close() }
             runCatching { reader?.close() }

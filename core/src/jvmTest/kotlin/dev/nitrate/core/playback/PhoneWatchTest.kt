@@ -265,6 +265,24 @@ class PhoneWatchTest {
         assertEquals(60, PhoneWatch.cadence(motionFilm(23.976, { 1 }, 60.0)).cameraFps?.roundToInt())
     }
 
+    @Test fun filmMotionThePhoneCouldntTellIsKeptAsNotSureOnce() {
+        // A phone camera too slow for it: kept as Not sure in its words, so it isn't offered as new again and again.
+        val slow = PhoneWatch.see(motion.id, WatchKind.CADENCE, motionFilm(59.94, { if (it % 2 == 0) 3 else 2 }, 60.0), cameraFps = 60f)
+        assertEquals(slow.note, PhoneWatch.unsureKept(motion, slow, answeredBefore = false))
+        // Never over an earlier answer, never without a sighting (the phone left, or didn't answer in time).
+        assertNull(PhoneWatch.unsureKept(motion, slow, answeredBefore = true))
+        assertNull(PhoneWatch.unsureKept(motion, null, answeredBefore = false))
+        // A stand-in the phone couldn't tell asks the person its question instead; a measured answer is an answer.
+        val dark = PhoneSeen(steps.id, WatchKind.BLACK_STEPS, note = "Too dark for the phone's camera to see the darkest steps")
+        assertNull(PhoneWatch.unsureKept(steps, dark, answeredBefore = false))
+        val even = PhoneWatch.see(motion.id, WatchKind.CADENCE, motionFilm(23.976, { 1 }, 120.0), cameraFps = 120f)
+        assertNull(PhoneWatch.unsureKept(motion, even, answeredBefore = false))
+        // Kept, it's answered: no longer new for a phone, and it says nothing about film motion.
+        val kept = mapOf(motion.id to SeenClip(Answer.UNSURE, TvCheck.CADENCE, motion.title, 10, phone = slow.note))
+        assertTrue(Checkup.newTvClips(kept.keys, listOf(motion), phone = true).isEmpty())
+        assertNull(TvCheck.filmMotion(kept, FrameRateMatch.OFF))
+    }
+
     @Test fun otherJudderIsNotSure() {
         // 24 pictures a second on 50 Hz: two refreshes each, a third every twelfth. Not even, not 3:2.
         val m = PhoneWatch.cadence(motionFilm(50.0, { if (it % 12 == 11) 3 else 2 }, 120.0), 120f)

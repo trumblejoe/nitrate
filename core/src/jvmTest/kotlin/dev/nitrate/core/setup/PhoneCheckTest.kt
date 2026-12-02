@@ -50,6 +50,9 @@ class PhoneCheckTest {
         assertEquals(PhoneCheckPlan(tvCheck = true, onlyNew = true, audioSync = false), plan(s))
         // Film motion measured: nothing left for a phone.
         assertNull(plan(s.copy(deviceCheck = DeviceCheck(10, "Box", seen = seen("hdr10", "dts", "look_cadence")))))
+        // A phone that couldn't tell (its camera too slow) leaves it Not sure: not offered again and again.
+        val unsure = seen("hdr10", "dts") + ("look_cadence" to SeenClip(Answer.UNSURE, "cadence", "Film motion", 10, phone = "too slow"))
+        assertNull(plan(s.copy(deviceCheck = DeviceCheck(10, "Box", seen = unsure))))
     }
 
     @Test fun `audio sync alone when the TV check is done`() {
@@ -87,6 +90,8 @@ class PhoneCheckTest {
         assertFalse(PhoneCheck.goesOn("Stopped on the TV"))
         assertFalse(PhoneCheck.goesOn("The TV check closed"))
         assertFalse(PhoneCheck.goesOn("Needs the Nitrate Companion on your server"))
+        // The TV forgot a phone it stopped hearing from (and told it so): the check went on without it.
+        assertFalse(PhoneCheck.goesOn(dev.nitrate.core.playback.PhoneWatch.WENT_QUIET))
     }
 
     @Test fun `the TV's question to its phones travels with what to run, and its answer comes back`() {

@@ -181,9 +181,8 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link("Checking how things play", null) { actions.nav.navigate(GuideRoute) } }
         item { Link("Advanced playback settings", "Formats, direct play, resolution") { open(SettingsPage.ADVANCED) } }
         item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
-        // Timing a TV's sound with the phone's camera and microphone (where the phone has both: Android).
+        // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).
         if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, "Your phone answers the TV & receiver check and times its sound") { actions.nav.navigate(PhoneCheckRoute()) } }
-        // The TV & receiver check answered by the phone's camera and microphone (Android phones and iPhones).
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link("Query analyzer", "Requests to your server") { actions.nav.navigate(QueryAnalyzerRoute) } }

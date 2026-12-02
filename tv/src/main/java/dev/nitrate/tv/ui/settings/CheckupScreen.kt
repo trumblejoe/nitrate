@@ -105,7 +105,7 @@ fun CheckupScreen(
                     modifier = Modifier.focusRequester(phoneButton).then(if (due.isEmpty()) Modifier.focusRequester(first) else Modifier),
                 ) { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) }
             }
-            phonePlan?.let { Text(dev.nitrate.core.setup.PhoneCheck.words(it) + " · with your phone: fewer questions", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
+            phonePlan?.let { Text(dev.nitrate.core.setup.PhoneCheck.words(it) + if (it.tvCheck) " · with your phone: fewer questions" else " · timed by your phone", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
         }
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {

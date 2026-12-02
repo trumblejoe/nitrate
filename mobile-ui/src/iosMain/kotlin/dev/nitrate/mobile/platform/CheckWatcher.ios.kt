@@ -228,7 +228,8 @@ private class IosCheckWatcher : CheckWatcher {
                 )
                 delay(250)
             }
-            runCatching { engine.inputNode.removeTapOnBus(0u) }
+            // The microphone only for sound clips: the engine's input is never touched for the pictures.
+            if (kind.listens) runCatching { engine.inputNode.removeTapOnBus(0u) }
             runCatching { session.stopRunning() }
             return shared.locked {
                 WatchCapture(
@@ -241,8 +242,11 @@ private class IosCheckWatcher : CheckWatcher {
             if (e is kotlinx.coroutines.CancellationException) throw e
             return WatchCapture(error = e.message ?: "The camera or microphone couldn't be used")
         } finally {
-            runCatching { engine.inputNode.removeTapOnBus(0u) }
-            runCatching { engine.stop() }
+            // Only a sound clip's watch opened the microphone (asking a picture clip's engine for its input would make one).
+            if (kind.listens) {
+                runCatching { engine.inputNode.removeTapOnBus(0u) }
+                runCatching { engine.stop() }
+            }
             runCatching { session.stopRunning() }
             // The camera's own exposure again, and (sound clips) back to playing, as the rest of the app expects.
             if (device != null && device.lockForConfiguration(null)) {

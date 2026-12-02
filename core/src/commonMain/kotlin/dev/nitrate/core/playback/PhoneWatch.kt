@@ -100,6 +100,9 @@ object PhoneWatch {
     /** The TV forgets a phone not heard from for this long, and asks the person again. */
     const val FORGET_MS = 30_000L
 
+    /** Why the TV ends a phone's watching when it hasn't heard from it for [FORGET_MS] (told in UNWATCH, in case it's still there). */
+    const val WENT_QUIET = "The TV stopped hearing from your phone"
+
     /** How long the TV waits for the phone's SEEN after a clip ends before asking the person. */
     const val SEEN_WAIT_MS = 8_000L
 
@@ -566,6 +569,18 @@ object PhoneWatch {
                 }
             }
         }
+    }
+
+    /**
+     * What the TV keeps when the phone watched [clip] but gave no answer ([seen], its sighting): for
+     * a question only a phone answers (film motion, never asked of a person), Not sure in the phone's
+     * words, so the Checkup and New ones only don't offer it again and again (a camera too slow for
+     * it stays too slow; Check them all measures it again); never over an earlier answer
+     * ([answeredBefore]). Null: nothing kept (the person is asked, or the clip had an answer).
+     */
+    fun unsureKept(clip: CheckClip, seen: PhoneSeen?, answeredBefore: Boolean): String? {
+        if (seen == null || answeredBefore || !isPhoneOnly(clip) || !isOwnQuestion(clip) || answer(clip, seen) != null) return null
+        return say(clip, seen)
     }
 
     /** What the phone found, in words, for its own page: its answer's words, else why it couldn't tell. */
