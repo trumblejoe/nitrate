@@ -715,19 +715,20 @@ class JellyfinLiveTest {
     }
 
     /**
-     * A conversion forced by something other than HDR (here a bitrate cap) keeps HDR10 in 10-bit HEVC
+     * A conversion forced by something other than HDR (here the picture's size) keeps HDR10 in 10-bit HEVC
      * for a screen that takes it, and asks for SDR only from a screen without HDR: the range types
      * Jellyfin puts in the conversion's address decide whether it tone-maps.
      */
     @Test
     fun `a conversion keeps HDR for a screen that takes it`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
-        fun box(hdr: Set<String>) = dev.nitrate.core.playback.caps(hdr = hdr)
+        // A decoder that takes HEVC only up to 240 lines: the 360-line fixture is converted for its size, not its HDR.
+        fun box(hdr: Set<String>) = dev.nitrate.core.playback.caps(video = listOf(dev.nitrate.core.playback.video("h264"), dev.nitrate.core.playback.video("hevc", maxHeight = 240)), hdr = hdr)
         suspend fun converted(hdr: Set<String>): dev.nitrate.core.model.PlaybackPlan? {
             val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-hdr-${hdr.size}", "HDR ${hdr.size}"), MemorySessionStorage(), { box(hdr) }, settings)
             client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
             val film = client.search("Zenith HDR").movies.firstOrNull() ?: return null
-            return client.resolvePlayback(film.id, false, 0, maxBitrate = 150_000)
+            return client.resolvePlayback(film.id, false, 0)
         }
         val hdr = converted(setOf("HDR10", "HLG"))
         if (System.getenv("JELLYFIN_FIXTURE") == null) assumeTrue("No HDR10 film on this server", hdr != null)
