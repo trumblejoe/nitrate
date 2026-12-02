@@ -99,6 +99,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val account by c.account.collectAsState()
     val companion by c.companion.collectAsState()
     val syncMeter = dev.nitrate.mobile.platform.rememberSyncMeter()
+    val checkWatcher = dev.nitrate.mobile.platform.rememberCheckWatcher()
     // Admins: a Companion update waiting for a server restart shows at the very top.
     val companionUpdates by c.companionUpdates.collectAsState()
     LaunchedEffect(account?.isAdmin, companion) { c.refreshCompanionUpdates() }
@@ -182,6 +183,8 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         // Timing a TV's sound with the phone's camera and microphone (where the phone has both: Android).
         if (syncMeter != null) item { Link("Audio sync check", "Your phone times your TV's sound") { actions.nav.navigate(AvSyncRoute) } }
+        // The TV & receiver check answered by the phone's camera and microphone (Android phones and iPhones).
+        if (checkWatcher != null) item { Link("Phone watches the TV check", "Your phone answers the TV & receiver check") { actions.nav.navigate(PhoneWatchRoute) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link("Query analyzer", "Requests to your server") { actions.nav.navigate(QueryAnalyzerRoute) } }
@@ -233,6 +236,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.GUIDE -> actions.nav.navigate(GuideRoute)
         dev.nitrate.core.settings.SettingsPlace.OVERVIEW -> actions.nav.navigate(PlaybackOverviewRoute)
         dev.nitrate.core.settings.SettingsPlace.AV_SYNC -> actions.nav.navigate(AvSyncRoute)
+        dev.nitrate.core.settings.SettingsPlace.PHONE_WATCH -> actions.nav.navigate(PhoneWatchRoute)
         dev.nitrate.core.settings.SettingsPlace.QUERY_ANALYZER -> actions.nav.navigate(QueryAnalyzerRoute)
         dev.nitrate.core.settings.SettingsPlace.HOUSEHOLD -> actions.nav.navigate(HouseholdDevicesRoute)
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)

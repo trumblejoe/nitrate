@@ -110,7 +110,7 @@ actual fun KeepScreenOn(on: Boolean) {
     }
 }
 
-private fun backCamera(): AVCaptureDevice? =
+internal fun backCamera(): AVCaptureDevice? =
     AVCaptureDevice.defaultDeviceWithDeviceType(AVCaptureDeviceTypeBuiltInWideAngleCamera, AVMediaTypeVideo, AVCaptureDevicePositionBack)
         ?: AVCaptureDevice.defaultDeviceWithMediaType(AVMediaTypeVideo)
 

@@ -82,6 +82,9 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → Audio sync check (phones with a camera and microphone: Android). */
 @Serializable object AvSyncRoute
 
+/** Settings → Tools → Phone watches the TV check ([dev.nitrate.core.playback.PhoneWatch]; Android phones and iPhones). */
+@Serializable object PhoneWatchRoute
+
 /** Settings → Tools → Checkup ([dev.nitrate.core.setup.Checkup]). */
 @Serializable object CheckupRoute
 
@@ -485,6 +488,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
             screen<AvSyncRoute> { dev.nitrate.mobile.platform.rememberSyncMeter()?.let { m -> AvSyncScreen(actions, m) } }
+            screen<PhoneWatchRoute> { PhoneWatchScreen(actions, dev.nitrate.mobile.platform.rememberCheckWatcher()) }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<SkipMarksRoute> { SkipMarksScreen(actions) }
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }

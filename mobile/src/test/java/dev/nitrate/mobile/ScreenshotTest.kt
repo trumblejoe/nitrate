@@ -1680,6 +1680,64 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(r("pcm", "pcm2", 35), r("pcm6", "pcm6", -165), r("again:pcm", "pcm2", -150)), shownDevice = "AFTKRT (HDMI)")
     }
 
+    /**
+     * Phone watches the TV check: the account's Nitrate TVs to choose from (the first chosen), Look
+     * again, what it is, Start on the chosen TV.
+     */
+    @Test fun phoneWatch() = shoot("phone-tv-check-watch", act = {
+        repeat(80) { if (compose.onAllNodesWithText("Start on Living room TV").fetchSemanticsNodes().isEmpty()) { Thread.sleep(25); settle(100) } }
+        compose.onNodeWithText("Phone watches the TV check").assertExists()
+        compose.onNodeWithText("The TV & receiver check on Living room TV, answered by this phone's camera and microphone").assertExists()
+        compose.onNodeWithText("Bedroom TV").assertExists()
+        compose.onNodeWithText("Look again").assertExists()
+        compose.onNodeWithText("Start on Living room TV").assertExists()
+    }) { a -> dev.nitrate.mobile.ui.PhoneWatchScreen(a, NoWatcher) }
+
+    /**
+     * Watching: the clip on the TV now, where to point the phone, the watcher's own words, Stop; and
+     * what it saw of the clips before, marked ✓ yes, ⚠ no and ? not sure (then the TV asks).
+     */
+    @Test fun phoneWatchWatching() = shoot("phone-tv-check-watching", act = {
+        repeat(80) { if (compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isEmpty()) { Thread.sleep(25); settle(100) } }
+        compose.onNodeWithText("Black steps").assertExists()
+        compose.onNodeWithText("Point the phone at the TV").assertExists()
+        compose.onNodeWithText("Camera held · 30 pictures a second").assertExists()
+        compose.onNodeWithText("Stop").assertExists()
+        compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
+        compose.onNodeWithText("✓ Yes: The receiver showed DTS HD MSTR (read by the phone)").performScrollTo().assertExists()
+        compose.onNodeWithText("⚠ No: The phone heard nothing").performScrollTo().assertExists()
+        compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
+        compose.onNodeWithText("? The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)").performScrollTo().assertExists()
+    }) { a ->
+        fun clip(id: String, title: String, kind: String, format: String) = dev.nitrate.core.playback.CheckClip(id, title, kind, format, "")
+        val seen = listOf(
+            clip("dts_51", "DTS 5.1", "Sound", "dts") to dev.nitrate.core.playback.PhoneSeen("dts_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = true, receiverText = "DTS HD MSTR"),
+            clip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd") to dev.nitrate.core.playback.PhoneSeen("dolby_truehd_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = false),
+            clip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10") to dev.nitrate.core.playback.PhoneSeen("look_peaks_hdr10", dev.nitrate.core.playback.WatchKind.HDR_PEAKS, peakRatio = 3.1f),
+            clip("look_cadence", "Film motion · 23.976", "Look", "cadence") to dev.nitrate.core.playback.PhoneWatch.see(
+                "look_cadence", dev.nitrate.core.playback.WatchKind.CADENCE,
+                frames = List(40) { i -> dev.nitrate.core.playback.LightFrame(i * 16_666_667L, 16, 9, List(144) { 100 }) }, cameraFps = 60f,
+            ),
+        ).map { (c, s) -> dev.nitrate.mobile.ui.WatchedClip(c, s) }
+        dev.nitrate.mobile.ui.PhoneWatchScreen(
+            a, NoWatcher, shown = seen,
+            shownNow = dev.nitrate.mobile.ui.LookingAt(clip("look_black_steps", "Black steps", "Look", "blacksteps"), dev.nitrate.core.playback.WatchKind.BLACK_STEPS),
+            shownLive = "Camera held · 30 pictures a second",
+        )
+    }
+
+    /** Where there's no camera and microphone to watch with (Windows): said, and nothing to start. */
+    @Test fun phoneWatchNotHere() = shoot("phone-tv-check-watch-not-here", act = {
+        compose.onNodeWithText("Not on this device: it needs a phone's camera and microphone").assertExists()
+        compose.onNodeWithText("Open it in Nitrate on your phone · Settings › Tools").assertExists()
+        compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
+    }) { a -> dev.nitrate.mobile.ui.PhoneWatchScreen(a, null) }
+
+    /** A watcher that sees nothing (the page's layout only). */
+    private object NoWatcher : dev.nitrate.mobile.platform.CheckWatcher {
+        override suspend fun watch(kind: dev.nitrate.core.playback.WatchKind, durationMs: Long, live: (String) -> Unit) = dev.nitrate.mobile.platform.WatchCapture()
+    }
+
     /** A meter that records nothing (the screen's layout only). */
     private object NoMeter : dev.nitrate.mobile.platform.SyncMeter {
         override suspend fun record(durationMs: Long, live: (Float, Float) -> Unit) = dev.nitrate.mobile.platform.SyncRecording(emptyList(), emptyList())
