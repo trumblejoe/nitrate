@@ -60,7 +60,7 @@ object WiringGuide {
             TvMaker.SAMSUNG -> "Settings → Connection → External Device Manager → Input Signal Plus → on"
             TvMaker.SONY -> "Settings → Channels & Inputs → External inputs → HDMI signal format → Enhanced format"
             // Toshiba/Insignia Fire TV sets: Mode 1 (1.4) offers no 4K HDR at all, so the box sends none.
-            TvMaker.FIRE_TV_EDITION -> "While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0)"
+            TvMaker.FIRE_TV_EDITION -> "While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0), on models that have it · older ones (2018 and before) may take no HDR on any input at all, only in their own apps"
             TvMaker.HISENSE, TvMaker.TCL -> "Settings → Picture or Inputs → HDMI 2.0 format (or HDMI mode) → Enhanced"
             null -> "Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep colour → on"
         } + " · for the input the $from is in",
