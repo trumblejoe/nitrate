@@ -127,8 +127,12 @@ object PlaybackPredictor {
             // A server that may not encode HEVC sends H.264 whatever the device takes.
             encoders?.encodesTo(deviceTakes == "hevc") ?: deviceTakes
         } else video?.codec?.lowercase()
+        // A converted HDR picture keeps its HDR only in 10-bit HEVC (or AV1) the device takes: H.264 carries none.
+        val hdrSource = video?.rangeType?.let { it != "SDR" && it != "Unknown" } == true
+        val keepsHdr = converted && hdrSource && !tonemapped(verdict) && outCodec != null && carriesHdr(outCodec, caps, settings)
+        val sdrOut = converted && hdrSource && (tonemapped(verdict) || !keepsHdr)
         val picture = video?.let { v ->
-            if (converted) "${describe(v)}, converted to ${codecLabel(outCodec)}" + (if (tonemapped(verdict)) " SDR" else "")
+            if (converted) "${describe(v)}, converted to ${codecLabel(outCodec)}" + (if (keepsHdr) " 10-bit, ${hdrName(v.rangeType)} kept" else if (sdrOut) " SDR" else "")
             else describe(v)
         }
         val (tier, decoderName) = when {
@@ -136,7 +140,14 @@ object PlaybackPredictor {
             else -> tier(outCodec, if (converted) null else video, caps)
         }
 
-        val hdr = video?.let { hdrPath(it, verdict, caps, settings, dvLayers, encoders) }
+        val hdr = video?.let { v ->
+            when {
+                converted && keepsHdr -> "${hdrName(v.rangeType)} kept: the server converts it to 10-bit ${codecLabel(outCodec)}, no tone-mapping"
+                converted && sdrOut && !tonemapped(verdict) -> "Tone-mapped to SDR by the server" + (encoders?.toneMapPlace?.let { " $it" } ?: "") +
+                    ": it converts to ${codecLabel(outCodec)}" + (if (outCodec == "h264") ", which carries no HDR" else " 8-bit here, which carries no HDR")
+                else -> hdrPath(v, verdict, caps, settings, dvLayers, encoders)
+            }
+        }
 
         // Sound.
         val processing = listOfNotNull("dialogue boost".takeIf { settings.dialogueBoost }, "night mode".takeIf { settings.nightMode })
@@ -184,6 +195,18 @@ object PlaybackPredictor {
     }
 
     private fun tonemapped(verdict: DeliveryVerdict) = verdict.reasons.any { "tone-map" in it }
+
+    /** Whether a conversion to [codec] can keep HDR here: HEVC or AV1, decoded in 10-bit on this device. */
+    private fun carriesHdr(codec: String, caps: DeviceCapabilities, settings: PlaybackSettings): Boolean =
+        codec in setOf("hevc", "av1") && CapabilityRules.videoLimits(caps, settings).firstOrNull { it.codec == codec }?.tenBit == true
+
+    /** "HDR10", "HLG"; Dolby Vision converted keeps its HDR10 or HLG base. */
+    private fun hdrName(range: String?): String = when {
+        range == null -> "HDR"
+        range.contains("HLG") -> "HLG"
+        range.startsWith("DOVI") || range.startsWith("HDR10") -> "HDR10"
+        else -> range
+    }
 
     /** Which decoder takes the picture: hardware first, then Android's software one, then Nitrate's. */
     private fun tier(codec: String?, video: MediaStream?, caps: DeviceCapabilities): Pair<DecoderTier, String?> {

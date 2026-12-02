@@ -105,6 +105,20 @@ class PlaybackPredictionTest {
         kotlin.test.assertNull(ProfileCheck.predict(tv, PlaybackSettings(), film(), encoders = intel).conversion)
     }
 
+    /** Converted for another reason on a screen that takes HDR: 10-bit HEVC keeps it; 8-bit or H.264 can't. */
+    @Test fun aConversionKeepsHdrWhereTheDeviceTakesTenBitHevc() {
+        val small = tv.copy(video = mapOf("h264" to video("h264"), "hevc" to video("hevc", maxHeight = 1080)))
+        val kept = ProfileCheck.predict(small, PlaybackSettings(), film())
+        assertEquals(PredictedDelivery.CONVERTED, kept.delivery)
+        assertEquals("HDR10 kept: the server converts it to 10-bit HEVC, no tone-mapping", kept.hdr)
+        assertTrue(kept.picture!!.endsWith("converted to HEVC 10-bit, HDR10 kept"), kept.picture)
+        // Only H.264 here: H.264 carries no HDR, so the server tone-maps.
+        val h264 = tv.copy(video = mapOf("h264" to video("h264", maxHeight = 1080)))
+        val sdr = ProfileCheck.predict(h264, PlaybackSettings(), film())
+        assertTrue(sdr.hdr!!.startsWith("Tone-mapped to SDR by the server") && "which carries no HDR" in sdr.hdr!!, sdr.hdr)
+        assertTrue(sdr.picture!!.endsWith(" SDR"), sdr.picture)
+    }
+
     @Test fun encodersFromTheServersOwnSettings() {
         val json = kotlinx.serialization.json.Json.parseToJsonElement(
             """{"HardwareAccelerationType":"none","EnableHardwareEncoding":true,"HardwareDecodingCodecs":["h264"],"EnableTonemapping":true,"TonemappingAlgorithm":"bt2390","AllowHevcEncoding":false,"EncoderPreset":"veryfast"}""",

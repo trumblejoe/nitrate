@@ -47,6 +47,19 @@ EOF
 film "Test Film (2020)" "Test Film" 2020 "<set><name>Test Saga</name></set>"
 film "Test Film II (2022)" "Test Film II" 2022 "<set><name>Test Saga</name></set>"
 film "Third Film (2021)" "Third Film" 2021 ""
+# A 10-bit HEVC HDR10 film (sorted last, so tests that take the first film are unchanged), for the
+# check that a conversion keeps HDR for a screen that takes it. Only where ffmpeg has libx265.
+if ffmpeg -hide_banner -encoders 2>/dev/null | grep -q libx265; then
+  mkdir -p "$dir/movies/Zenith HDR (2023)"
+  ffmpeg -loglevel error -y -f lavfi -i testsrc=duration=10:size=640x360:rate=24 -f lavfi -i sine=frequency=440:duration=10 \
+    -c:v libx265 -preset ultrafast -pix_fmt yuv420p10le \
+    -x265-params "log-level=error:colorprim=bt2020:transfer=smpte2084:colormatrix=bt2020nc:hdr10=1:max-cll=1000,400:master-display=G(13250,34500)B(7500,3000)R(34000,16000)WP(15635,16450)L(10000000,1)" \
+    -c:a aac "$dir/movies/Zenith HDR (2023)/Zenith HDR (2023).mkv"
+  cat > "$dir/movies/Zenith HDR (2023)/Zenith HDR (2023).nfo" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<movie><title>Zenith HDR</title><year>2023</year><premiered>2023-06-01</premiered></movie>
+EOF
+fi
 # A Blu-ray-style picture subtitle (PGS) inside the third film: written as a .sup (ffmpeg makes no
 # PGS of its own, but copies one), two pictures and a clear, then muxed in beside picture and sound.
 sup=$(mktemp --suffix=.sup)

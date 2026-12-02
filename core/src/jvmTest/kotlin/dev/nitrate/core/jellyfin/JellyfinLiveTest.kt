@@ -714,6 +714,34 @@ class JellyfinLiveTest {
         assertEquals(audio to subtitle, after.audioIndex to after.subtitleIndex)
     }
 
+    /**
+     * A conversion forced by something other than HDR (here a bitrate cap) keeps HDR10 in 10-bit HEVC
+     * for a screen that takes it, and asks for SDR only from a screen without HDR: the range types
+     * Jellyfin puts in the conversion's address decide whether it tone-maps.
+     */
+    @Test
+    fun `a conversion keeps HDR for a screen that takes it`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        fun box(hdr: Set<String>) = dev.nitrate.core.playback.caps(hdr = hdr)
+        suspend fun converted(hdr: Set<String>): dev.nitrate.core.model.PlaybackPlan? {
+            val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-hdr-${hdr.size}", "HDR ${hdr.size}"), MemorySessionStorage(), { box(hdr) }, settings)
+            client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+            val film = client.search("Zenith HDR").movies.firstOrNull() ?: return null
+            return client.resolvePlayback(film.id, false, 0, maxBitrate = 150_000)
+        }
+        val hdr = converted(setOf("HDR10", "HLG"))
+        if (System.getenv("JELLYFIN_FIXTURE") == null) assumeTrue("No HDR10 film on this server", hdr != null)
+        assertNotNull("The fixture's HDR10 film (tools/live-library.sh; needs ffmpeg with libx265)", hdr)
+        val sdr = converted(emptySet())!!
+        fun ranges(p: dev.nitrate.core.model.PlaybackPlan) = Regex("(?i)hevc-(?:video)?rangetype=([^&]*)").find(p.url)?.groupValues?.get(1)?.let { java.net.URLDecoder.decode(it, "UTF-8") }
+        println("HDR screen: ${hdr!!.method} ${hdr.transcodeReasons} ranges=${ranges(hdr)} url=${hdr.url.substringAfter("?").take(400)}")
+        println("SDR screen: ${sdr.method} ${sdr.transcodeReasons} ranges=${ranges(sdr)}")
+        assertEquals(dev.nitrate.core.model.PlayMethod.TRANSCODE, hdr.method)
+        assertTrue("Converted to HEVC: ${hdr.url}", Regex("(?i)VideoCodec=hevc").containsMatchIn(hdr.url))
+        assertTrue("HDR10 asked for from an HDR screen: ${ranges(hdr)}", ranges(hdr)?.contains("HDR10") == true)
+        assertTrue("No HDR10 asked for from a screen without HDR: ${ranges(sdr)}", ranges(sdr)?.contains("HDR10") != true)
+    }
+
     @Test
     fun `picture subtitles travel beside a conversion as their own file`() = runBlocking {
         assumeTrue("Set JELLYFIN_URL to run", url != null)
