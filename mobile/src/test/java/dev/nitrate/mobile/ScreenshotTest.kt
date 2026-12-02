@@ -1694,7 +1694,7 @@ class ScreenshotTest {
     }) { a -> dev.nitrate.mobile.ui.PhoneWatchScreen(a, NoWatcher) }
 
     /**
-     * Watching: the clip on the TV now, where to point the phone, the watcher's own words, Stop; and
+     * Watching: the clip on the TV now, where to hold the phone, the watcher's own words, Stop; and
      * what it saw of the clips before, marked ✓ yes, ⚠ no and ? not sure (then the TV asks).
      */
     @Test fun phoneWatchWatching() = shoot("phone-tv-check-watching", act = {
@@ -1704,14 +1704,14 @@ class ScreenshotTest {
         compose.onNodeWithText("Camera held · 30 pictures a second").assertExists()
         compose.onNodeWithText("Stop").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
-        compose.onNodeWithText("✓ Yes: The receiver showed DTS HD MSTR (read by the phone)").performScrollTo().assertExists()
+        compose.onNodeWithText("? Heard it: the TV asks what the receiver shows").performScrollTo().assertExists()
         compose.onNodeWithText("⚠ No: The phone heard nothing").performScrollTo().assertExists()
         compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
         compose.onNodeWithText("? The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)").performScrollTo().assertExists()
     }) { a ->
         fun clip(id: String, title: String, kind: String, format: String) = dev.nitrate.core.playback.CheckClip(id, title, kind, format, "")
         val seen = listOf(
-            clip("dts_51", "DTS 5.1", "Sound", "dts") to dev.nitrate.core.playback.PhoneSeen("dts_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = true, receiverText = "DTS HD MSTR"),
+            clip("dts_51", "DTS 5.1", "Sound", "dts") to dev.nitrate.core.playback.PhoneSeen("dts_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = true),
             clip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd") to dev.nitrate.core.playback.PhoneSeen("dolby_truehd_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = false),
             clip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10") to dev.nitrate.core.playback.PhoneSeen("look_peaks_hdr10", dev.nitrate.core.playback.WatchKind.HDR_PEAKS, peakRatio = 3.1f),
             clip("look_cadence", "Film motion · 23.976", "Look", "cadence") to dev.nitrate.core.playback.PhoneWatch.see(

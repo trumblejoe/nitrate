@@ -1,6 +1,5 @@
 package dev.nitrate.core.playback
 
-import dev.nitrate.core.receiver.ReceiverSignals
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
@@ -8,30 +7,29 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * What the phone watches or listens to for one TV check clip ([PhoneWatch]), and where to point it
- * ("Point the phone at [pointAt]").
+ * What the phone watches or listens to for one TV check clip ([PhoneWatch]), and where to hold it
+ * ([pointAt], the words the phone shows: at the TV, or in the room near the speakers).
  */
 @Serializable
 enum class WatchKind(
+    /** Where to hold the phone, in the phone page's words. */
     val pointAt: String,
     /** The microphone listens for the clip's tones ([PhoneWatch.SOUND_TONES_HZ]). */
     val listens: Boolean = false,
-    /** The camera reads the receiver's front display (on the phone, never sent: only its words are). */
-    val readsText: Boolean = false,
     /** The camera at its highest frame rate ([PhoneWatch.MIN_CADENCE_FPS] or more to tell). */
     val fastCamera: Boolean = false,
 ) {
-    /** A sound clip: whether there was sound at all, and what the receiver's display says. */
-    SOUND("the receiver's display (the TV if it has none)", listens = true, readsText = true),
+    /** A sound clip: whether there was sound at all (the microphone only; the camera stays off). */
+    SOUND("Keep the phone in the room, near the speakers", listens = true),
 
     /** The HDR highlights clips: two greys in turn, the camera's exposure held. */
-    HDR_PEAKS("the TV"),
+    HDR_PEAKS("Point the phone at the TV"),
 
     /** The black steps clip: near-black levels in turn, after a white second that shows where the TV is. */
-    BLACK_STEPS("the TV"),
+    BLACK_STEPS("Point the phone at the TV"),
 
     /** The film motion clip: how long each picture stays on screen. */
-    CADENCE("the TV", fastCamera = true),
+    CADENCE("Point the phone at the TV", fastCamera = true),
 }
 
 /**
@@ -53,8 +51,6 @@ data class PhoneSeen(
     val kind: WatchKind,
     /** SOUND: the clip's tones heard (true), silence (false), or not sure (null: noise, too short). */
     val heard: Boolean? = null,
-    /** SOUND: the receiver's display as the phone read it (the line naming a format, [PhoneWatch.receiverLine]). */
-    val receiverText: String? = null,
     /** HDR_PEAKS: the brighter grey's camera brightness over the other's. */
     val peakRatio: Float? = null,
     /** HDR_PEAKS: the camera ran out of brightness on the brighter grey (then the ratio says nothing). */
@@ -84,14 +80,13 @@ data class PhoneAnswer(val answer: Answer, val words: String)
 /**
  * The phone watches the TV & receiver check: its camera and microphone answer the questions the
  * check otherwise asks the person, and when it isn't sure it says nothing and the TV asks as usual.
- * Everything here is pure: the phone measures ([LightFrame]s, [ToneSample]s, the receiver display's
- * text), analyses with [see] and sends the [PhoneSeen]; the TV judges it with [answer].
+ * Everything here is pure: the phone measures ([LightFrame]s, [ToneSample]s), analyses with [see] and sends the [PhoneSeen]; the TV judges it with [answer].
  *
  * Stage by stage, for the phone (the TV side is `TvCheckScreen`):
  * 1. Send [dev.nitrate.core.remote.RemoteSync.Kind.WATCH] to the TV (again every [REPEAT_MS] while watching).
- * 2. On each LOOK ([dev.nitrate.core.remote.RemoteSync.checkClip], its [WatchKind]): say where to point
- *    ([WatchKind.pointAt]); measure for its duration: tones at [SOUND_TONES_HZ] over [TONE_BLOCK_MS] blocks
- *    ([AvSync.toneSample], [listen]) and the display's text for SOUND, brightness grids with the exposure
+ * 2. On each LOOK ([dev.nitrate.core.remote.RemoteSync.checkClip], its [WatchKind]): say where to hold
+ *    the phone ([WatchKind.pointAt]); measure for its duration: tones at [SOUND_TONES_HZ] over [TONE_BLOCK_MS]
+ *    blocks ([AvSync.toneSample], [listen]) for SOUND (no camera), brightness grids with the exposure
  *    held after a settle for the pictures (the fastest camera for CADENCE).
  * 3. [see] → [PhoneSeen] → SEEN ([dev.nitrate.core.remote.RemoteSync.seen]); show [say] meanwhile.
  * 4. UNWATCH when the person stops; the TV sends UNWATCH when it's done.
@@ -222,10 +217,6 @@ object PhoneWatch {
             AvSync.toneSample(startNs + i * 1_000_000_000L / rate, block, rate.toDouble(), hz.toDouble()) { k -> pcm[i + k].toDouble() }
         }
     }
-
-    /** Of the receiver display's lines (as text recognition reads them), the one naming a sound format, if any. */
-    fun receiverLine(lines: List<String>): String? =
-        lines.map { it.trim().replace(Regex("\\s+"), " ") }.firstOrNull { it.isNotEmpty() && ReceiverSignals.formatOf(it) != null }?.take(40)
 
     // ---- HDR highlights: two greys in turn ----
 
@@ -504,18 +495,16 @@ object PhoneWatch {
 
     /**
      * What the phone saw of one clip, from what it measured while it played: the [frames] (pictures),
-     * the [tones] (sound clips: tone levels by [SOUND_TONES_HZ] frequency) and the receiver display's
-     * [receiverText] ([receiverLine]). Ready to send in SEEN.
+     * the [tones] (sound clips: tone levels by [SOUND_TONES_HZ] frequency). Ready to send in SEEN.
      */
     fun see(
         clipId: String,
         kind: WatchKind,
         frames: List<LightFrame> = emptyList(),
         tones: Map<Int, List<ToneSample>> = emptyMap(),
-        receiverText: String? = null,
         cameraFps: Float? = null,
     ): PhoneSeen = when (kind) {
-        WatchKind.SOUND -> heard(tones).let { h -> PhoneSeen(clipId, kind, heard = h.heard, receiverText = receiverText?.trim()?.takeIf { it.isNotEmpty() }, note = h.note) }
+        WatchKind.SOUND -> heard(tones).let { h -> PhoneSeen(clipId, kind, heard = h.heard, note = h.note) }
         WatchKind.HDR_PEAKS -> peakRatio(frames).let { PhoneSeen(clipId, kind, peakRatio = it.ratio, saturated = it.saturated, note = it.note) }
         WatchKind.BLACK_STEPS -> blackSteps(frames).let { PhoneSeen(clipId, kind, blackSteps = it.levels, belowBlack = it.belowBlack, noise = it.noise, note = it.note) }
         WatchKind.CADENCE -> cadence(frames, cameraFps).let { PhoneSeen(clipId, kind, cadenceMs = it.intervalsMs.takeIf { l -> l.isNotEmpty() }, cameraFps = it.cameraFps, note = it.note) }
@@ -524,8 +513,8 @@ object PhoneWatch {
     /**
      * The phone's answer to [clip] (the clip it watched) from what it [seen], or null when it isn't
      * sure (the TV then asks the person, as without a phone):
-     * - Sound: heard nothing → No; else the receiver's display naming a format → Yes or No by
-     *   [ReceiverSignals.matches]; heard but nothing readable → not sure.
+     * - Sound: heard nothing → No; heard → not sure (which format the receiver shows is the person's
+     *   to say, or a networked receiver's: the phone only listens).
      * - HDR highlights: [HDR_RATIO] or more (not out of range) → Yes; [SDR_RATIO] or less → No.
      * - Black steps: every step up showing and nothing below black → Yes; the lowest steps lost
      *   (crushed) or below black showing (washed out) → No.
@@ -535,10 +524,7 @@ object PhoneWatch {
         if (seen.clipId != clip.id || watchKind(clip) != seen.kind) return null
         return when (seen.kind) {
             WatchKind.SOUND -> {
-                if (seen.heard == false) return PhoneAnswer(Answer.NO, "The phone heard nothing")
-                val signal = seen.receiverText?.let(ReceiverSignals::signal) ?: return null
-                val shows = ReceiverSignals.matches(signal, clip.format) ?: return null
-                PhoneAnswer(if (shows) Answer.YES else Answer.NO, "The receiver showed ${signal.label} (read by the phone)")
+                if (seen.heard == false) PhoneAnswer(Answer.NO, "The phone heard nothing") else null
             }
             WatchKind.HDR_PEAKS -> {
                 val r = seen.peakRatio?.takeIf { !seen.saturated } ?: return null
@@ -582,7 +568,8 @@ object PhoneWatch {
 
     /** What the phone found, in words, for its own page: its answer's words, else why it couldn't tell. */
     fun say(clip: CheckClip, seen: PhoneSeen): String =
-        answer(clip, seen)?.let { "${it.answer.label}: ${it.words}" } ?: seen.note ?: "Not sure: the TV asks you"
+        answer(clip, seen)?.let { "${it.answer.label}: ${it.words}" } ?: seen.note
+            ?: if (seen.kind == WatchKind.SOUND && seen.heard == true) "Heard it: the TV asks what the receiver shows" else "Not sure: the TV asks you"
 
     // ---- Shared helpers ----
 

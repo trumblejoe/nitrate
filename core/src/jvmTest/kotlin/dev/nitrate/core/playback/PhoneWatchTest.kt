@@ -306,9 +306,9 @@ class PhoneWatchTest {
     }
 
     @Test fun silenceIsNo() {
-        val seen = PhoneWatch.see(dtsClip.id, WatchKind.SOUND, tones = listen(soundClip(0.0)), receiverText = "DTS")
+        val seen = PhoneWatch.see(dtsClip.id, WatchKind.SOUND, tones = listen(soundClip(0.0)))
         assertEquals(false, seen.heard)
-        // Heard nothing, though the receiver showed DTS: the owner's receiver playing DTS silently.
+        // Heard nothing: the receiver got the clip and played it silently, or got nothing.
         assertEquals(PhoneAnswer(Answer.NO, "The phone heard nothing"), PhoneWatch.answer(dtsClip, seen))
     }
 
@@ -325,20 +325,13 @@ class PhoneWatchTest {
         assertNull(PhoneWatch.heard(emptyMap()).heard)
     }
 
-    @Test fun theReceiversDisplaySaysWhichFormat() {
-        val dts = PhoneSeen(dtsClip.id, WatchKind.SOUND, heard = true, receiverText = "DTS HD MSTR")
-        assertEquals(PhoneAnswer(Answer.YES, "The receiver showed DTS HD MSTR (read by the phone)"), PhoneWatch.answer(dtsClip, dts))
-        // The same display for the Dolby Digital clip: the receiver didn't get Dolby Digital.
-        assertEquals(PhoneAnswer(Answer.NO, "The receiver showed DTS HD MSTR (read by the phone)"), PhoneWatch.answer(ac3Clip, dts.copy(clipId = ac3Clip.id)))
-        assertEquals(Answer.YES, PhoneWatch.answer(ac3Clip, PhoneSeen(ac3Clip.id, WatchKind.SOUND, heard = true, receiverText = "DOLBY DIGITAL 5.1"))?.answer)
-        // Heard, nothing readable, or a listening mode that names no format: ask.
-        assertNull(PhoneWatch.answer(dtsClip, PhoneSeen(dtsClip.id, WatchKind.SOUND, heard = true)))
-        assertNull(PhoneWatch.answer(dtsClip, PhoneSeen(dtsClip.id, WatchKind.SOUND, heard = true, receiverText = "NEURAL:X")))
+    @Test fun soundHeardIsLeftToThePerson() {
+        // The phone only listens: which format the receiver shows is the person's to say.
+        val heard = PhoneSeen(dtsClip.id, WatchKind.SOUND, heard = true)
+        assertNull(PhoneWatch.answer(dtsClip, heard))
+        assertNull(PhoneWatch.answer(dtsClip, PhoneSeen(dtsClip.id, WatchKind.SOUND)))
         // Another clip's sighting answers nothing.
-        assertNull(PhoneWatch.answer(ac3Clip, dts))
-        // Of the display's lines, the one naming a format.
-        assertEquals("DTS HD MSTR", PhoneWatch.receiverLine(listOf("  ", "-45.5 dB", "DTS  HD MSTR", "AUTO")))
-        assertNull(PhoneWatch.receiverLine(listOf("VOLUME -30", "HDMI 1")))
+        assertNull(PhoneWatch.answer(ac3Clip, heard.copy(heard = false)))
     }
 
     /** The tone measure the sync meters use, now at any pitch: a sine of amplitude A gives about A/2 at its own pitch. */

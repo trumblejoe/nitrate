@@ -213,7 +213,7 @@ object SettingsSearch {
         SettingEntry("Audio channel test", SettingsPlace.AUDIO_TEST, "speakers voice each channel surround", T),
         SettingEntry("TV & receiver check", SettingsPlace.TV_CHECK, "hdr dolby vision atmos clips receiver shows", T),
         SettingEntry("Audio sync check", SettingsPlace.AV_SYNC, "lip sync out of sync delay camera microphone measure tv receiver", P),
-        SettingEntry("Phone watches the TV check", SettingsPlace.PHONE_WATCH, "camera microphone receiver display hdr highlights black level crushed judder film motion 3:2 refresh tv check measure", P),
+        SettingEntry("Phone watches the TV check", SettingsPlace.PHONE_WATCH, "camera microphone receiver sound hdr highlights black level crushed judder film motion 3:2 refresh tv check measure", P),
         SettingEntry("Sound timing check", SettingsPlace.SOUND_TIMING, "drift out of sync lip sync passthrough receiver dts truehd dolby wobble", T),
         SettingEntry("Library playback overview", SettingsPlace.OVERVIEW, "converted transcoded titles test play"),
         SettingEntry("Server speed check", SettingsPlace.SPEED_CHECK, "slow network latency watched unwatched plugins", T),

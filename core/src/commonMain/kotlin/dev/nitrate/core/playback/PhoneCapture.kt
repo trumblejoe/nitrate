@@ -1,13 +1,11 @@
 package dev.nitrate.core.playback
 
-import dev.nitrate.core.receiver.ReceiverSignals
-
 /**
  * The phone's own capture while it watches the TV check ([PhoneWatch]), the parts every platform
- * shares (mobile-ui `platform/CheckWatcher`: Android's Camera2, AudioRecord and ML Kit, the
- * iPhone's AVFoundation and Vision): how the camera is set for each [WatchKind], a camera picture's
- * brightness grid, the camera's real rate, and the microphone's tone blocks. Pictures and sound stay
- * on the phone; only these numbers and the receiver display's words go on.
+ * shares (mobile-ui `platform/CheckWatcher`: Android's Camera2 and AudioRecord, the iPhone's
+ * AVFoundation): how the camera is set for each picture [WatchKind] (sound clips only listen: no
+ * camera), a camera picture's brightness grid, the camera's real rate, and the microphone's tone
+ * blocks. Pictures and sound stay on the phone; only these numbers go on.
  */
 object PhoneCapture {
     /** The fast camera's many pictures in a 16 × 9 grid; 32 × 18 otherwise. */
@@ -15,13 +13,12 @@ object PhoneCapture {
 
     /**
      * The exposure bias (EV) the camera settles with: under for the HDR highlights so the brighter
-     * grey isn't out of range, a little under for reading the receiver's lit display, as metered
-     * for the black steps (their dark settle grey already brings it up) and film motion.
+     * grey isn't out of range, as metered for the black steps (their dark settle grey already
+     * brings it up) and film motion. Sound clips never open the camera.
      */
     fun exposureBias(kind: WatchKind): Float = when (kind) {
         WatchKind.HDR_PEAKS -> -1.5f
-        WatchKind.SOUND -> -1.0f
-        WatchKind.BLACK_STEPS, WatchKind.CADENCE -> 0f
+        WatchKind.SOUND, WatchKind.BLACK_STEPS, WatchKind.CADENCE -> 0f
     }
 
     /** The camera settles this long on its first pictures before its exposure and white balance are held. */
@@ -35,13 +32,6 @@ object PhoneCapture {
 
     /** Pictures taken this soon after the hold are left out: the hold takes a few pictures to apply. */
     const val HOLD_APPLIES_MS = 200L
-
-    /** The receiver's display is read at most this often (each read takes a moment on the phone). */
-    const val READ_EVERY_MS = 300L
-
-    /** A camera picture's typical width for reading the display (enough pixels a letter from across a room). */
-    const val READ_WIDTH = 1920
-    const val READ_HEIGHT = 1080
 
     /**
      * When to hold the camera's exposure, ms after LOOK: [SETTLE_MS] after its first picture
@@ -120,61 +110,4 @@ class ToneBlocks(private val rate: Int, private val hz: List<Int> = PhoneWatch.S
 
     /** The tone levels so far, by frequency. */
     val tones: Map<Int, List<ToneSample>> get() = out.mapValues { it.value.toList() }
-}
-
-/**
- * The receiver display's reading over one sound clip, a few reads a second: which way up to read
- * next ([nextTurn], clockwise degrees: the turn that last found a format, else each quarter turn in
- * turn from [first], the phone being held any way round), and the line most reads agreed on ([line]).
- * One thread at a time.
- */
-class DisplayReading(first: Int = 0) {
-    private val turns = listOf(0, 90, 180, 270).map { ((first + it) % 360 + 360) % 360 }
-    private var next = 0
-    private var found: Int? = null
-    private var misses = 0
-    private val lines = mutableListOf<String>()
-
-    /** How many times the display was read. */
-    var reads: Int = 0
-        private set
-
-    /** The latest line naming a format, for the page while it watches. */
-    var latest: String? = null
-        private set
-
-    fun nextTurn(): Int = found ?: turns[next++ % turns.size]
-
-    /** What one read at [turn] recognised, line by line. */
-    fun add(turn: Int, recognised: List<String>) {
-        reads++
-        val line = PhoneWatch.receiverLine(recognised)
-        if (line != null) {
-            lines += line
-            latest = line
-            found = turn
-            misses = 0
-        } else if (found == turn && ++misses >= MISSES) {
-            // Turned round, or looking elsewhere: every way up again, from the next one round.
-            found = null
-            misses = 0
-            next = turns.indexOf(turn) + 1
-        }
-    }
-
-    /**
-     * The line most reads agreed on: by the format each names (one misread letter is the same
-     * format), the most read format, ties to the later; its latest line. Null when none named one.
-     */
-    val line: String?
-        get() {
-            if (lines.isEmpty()) return null
-            val byFormat = lines.withIndex().groupBy { ReceiverSignals.formatOf(it.value) }
-            val best = byFormat.entries.maxWith(compareBy({ it.value.size }, { it.value.last().index }))
-            return best.value.last().value
-        }
-
-    private companion object {
-        const val MISSES = 4
-    }
 }

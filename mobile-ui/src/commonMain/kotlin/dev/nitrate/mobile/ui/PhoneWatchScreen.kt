@@ -60,7 +60,7 @@ private const val QUIET_MS = 45_000L
  * Settings → Tools → Phone watches the TV check (Android phones and iPhones; core [PhoneWatch]):
  * the phone tells a Nitrate TV of the user's that it's watching (WATCH, again every
  * [PhoneWatch.REPEAT_MS]), and the TV runs its TV & receiver check; for each clip the phone can
- * answer the TV says LOOK, the page says what to point the phone at, the phone's [watcher] measures
+ * answer the TV says LOOK, the page says where to hold the phone (at the TV, or near the speakers), the phone's [watcher] measures
  * for the clip's length, [PhoneWatch.see] makes it numbers, SEEN sends them, and the page lists what
  * the phone found ([PhoneWatch.say], marked ✓ yes, ⚠ no, ? not sure). Stop or leaving sends UNWATCH;
  * the TV's UNWATCH ends it with its reason. Nothing seen or heard leaves the phone. Without a camera
@@ -104,7 +104,7 @@ fun PhoneWatchScreen(
         live = null
         val got = w.watch(kind, durationMs + EXTRA_MS) { live = it }
         val seen = got.error?.let { PhoneSeen(clip.id, kind, note = it) }
-            ?: withContext(Dispatchers.Default) { PhoneWatch.see(clip.id, kind, got.frames, got.tones, got.receiverText, got.cameraFps) }
+            ?: withContext(Dispatchers.Default) { PhoneWatch.see(clip.id, kind, got.frames, got.tones, got.cameraFps) }
         runCatching { container.remote.sendSync(target.id, RemoteSync.seen(run, seen)) }
         results = results + WatchedClip(clip, seen)
         if (now?.clip?.id == clip.id) {
@@ -213,7 +213,7 @@ fun PhoneWatchScreen(
                         )
                     } else {
                         Text(n.clip.title, style = MaterialTheme.typography.titleLarge)
-                        Text("Point the phone at ${n.kind.pointAt}", style = MaterialTheme.typography.titleMedium)
+                        Text(n.kind.pointAt, style = MaterialTheme.typography.titleMedium)
                         live?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     OutlinedButton(onClick = { job?.cancel() }) { Text("Stop") }

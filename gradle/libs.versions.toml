@@ -12,7 +12,6 @@ media3 = "1.11.1"
 work = "2.11.2"
 glance = "1.2.0"
 castFramework = "22.1.0"
-mlkitTextRecognition = "16.0.1"
 mediarouter = "1.8.1"
 tvprovider = "1.1.0"
 coil = "3.6.3"
@@ -85,8 +84,6 @@ ktor-network = { module = "io.ktor:ktor-network", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "castFramework" }
-# Google ML Kit text recognition, the bundled Latin model (on the device, no download): the phone reading the receiver's display.
-mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }

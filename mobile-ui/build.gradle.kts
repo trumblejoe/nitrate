@@ -71,8 +71,6 @@ kotlin {
             // Casting to Chromecast through Jellyfin's receiver app.
             implementation(libs.play.services.cast.framework)
             implementation(libs.androidx.mediarouter)
-            // The receiver's display read on the phone while it watches the TV check (bundled model, on the device).
-            implementation(libs.mlkit.text.recognition)
             implementation(libs.media3.session)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.okhttp)

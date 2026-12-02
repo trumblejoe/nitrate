@@ -4,7 +4,6 @@ package dev.nitrate.mobile.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import dev.nitrate.core.playback.DisplayReading
 import dev.nitrate.core.playback.LightFrame
 import dev.nitrate.core.playback.PhoneCapture
 import dev.nitrate.core.playback.ToneBlocks
@@ -31,11 +30,8 @@ import platform.AVFoundation.AVCaptureDeviceFormat
 import platform.AVFoundation.AVCaptureDeviceInput
 import platform.AVFoundation.AVCaptureExposureModeContinuousAutoExposure
 import platform.AVFoundation.AVCaptureExposureModeLocked
-import platform.AVFoundation.AVCaptureFocusModeContinuousAutoFocus
 import platform.AVFoundation.AVCaptureOutput
 import platform.AVFoundation.AVCaptureSession
-import platform.AVFoundation.AVCaptureSessionPreset1280x720
-import platform.AVFoundation.AVCaptureSessionPreset1920x1080
 import platform.AVFoundation.AVCaptureSessionPreset640x480
 import platform.AVFoundation.AVCaptureVideoDataOutput
 import platform.AVFoundation.AVCaptureVideoDataOutputSampleBufferDelegateProtocol
@@ -43,15 +39,12 @@ import platform.AVFoundation.AVCaptureWhiteBalanceModeContinuousAutoWhiteBalance
 import platform.AVFoundation.AVCaptureWhiteBalanceModeLocked
 import platform.AVFoundation.AVFrameRateRange
 import platform.AVFoundation.exposureMode
-import platform.AVFoundation.focusMode
 import platform.AVFoundation.isExposureModeSupported
-import platform.AVFoundation.isFocusModeSupported
 import platform.AVFoundation.isWhiteBalanceModeSupported
 import platform.AVFoundation.maxExposureTargetBias
 import platform.AVFoundation.minExposureTargetBias
 import platform.AVFoundation.setExposureMode
 import platform.AVFoundation.setExposureTargetBias
-import platform.AVFoundation.setFocusMode
 import platform.AVFoundation.setWhiteBalanceMode
 import platform.AVFoundation.whiteBalanceMode
 import platform.CoreMedia.CMFormatDescriptionGetMediaSubType
@@ -67,26 +60,16 @@ import platform.CoreVideo.CVPixelBufferGetHeightOfPlane
 import platform.CoreVideo.CVPixelBufferGetPixelFormatType
 import platform.CoreVideo.CVPixelBufferGetWidthOfPlane
 import platform.CoreVideo.CVPixelBufferLockBaseAddress
-import platform.CoreVideo.CVPixelBufferRef
 import platform.CoreVideo.CVPixelBufferUnlockBaseAddress
 import platform.CoreVideo.kCVPixelBufferLock_ReadOnly
 import platform.CoreVideo.kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
 import platform.CoreVideo.kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
 import platform.Foundation.NSLock
-import platform.ImageIO.kCGImagePropertyOrientationDown
-import platform.ImageIO.kCGImagePropertyOrientationLeft
-import platform.ImageIO.kCGImagePropertyOrientationRight
-import platform.ImageIO.kCGImagePropertyOrientationUp
-import platform.Vision.VNImageRequestHandler
-import platform.Vision.VNRecognizeTextRequest
-import platform.Vision.VNRecognizedText
-import platform.Vision.VNRecognizedTextObservation
-import platform.Vision.VNRequestTextRecognitionLevelAccurate
 import platform.darwin.NSObject
 import platform.darwin.dispatch_queue_create
 import kotlin.time.TimeSource
 
-/** The iPhone's back camera, microphone and Vision's text recognition, where there's a camera (not the simulator). */
+/** The iPhone's back camera and microphone, where there's a camera (not the simulator). */
 @Composable
 actual fun rememberCheckWatcher(): CheckWatcher? = remember {
     if (backCamera() != null) IosCheckWatcher() else null
@@ -101,12 +84,10 @@ private class WatchShared(val kind: WatchKind, val cols: Int, val rows: Int) {
     val started = TimeSource.Monotonic.markNow()
     val frames = mutableListOf<LightFrame>()
     val stamps = mutableListOf<Long>()
-    val display = DisplayReading(0)
     var tones: ToneBlocks? = null
     var firstFrameMs = -1L
     var holdAsked = false
     var heldFromNs = Long.MAX_VALUE
-    var lastReadNs = Long.MIN_VALUE / 2
 
     inline fun <T> locked(block: WatchShared.() -> T): T {
         lock.lock()
@@ -114,24 +95,13 @@ private class WatchShared(val kind: WatchKind, val cols: Int, val rows: Int) {
     }
 }
 
-/** Each camera picture: a brightness grid kept once the hold has applied, or (sound clips) read for text now and then. */
+/** Each camera picture: a brightness grid kept once the hold has applied. */
 private class WatchReader(private val s: WatchShared) : NSObject(), AVCaptureVideoDataOutputSampleBufferDelegateProtocol {
-    /** One request, used again for every read (on the camera's own queue, one at a time). */
-    private val request: VNRecognizeTextRequest? = if (s.kind.readsText) VNRecognizeTextRequest().apply {
-        recognitionLevel = VNRequestTextRecognitionLevelAccurate
-        // Displays abbreviate ("DTS HD MSTR"): read as written, not corrected to words.
-        usesLanguageCorrection = false
-    } else null
-
     override fun captureOutput(output: AVCaptureOutput, didOutputSampleBuffer: CMSampleBufferRef?, fromConnection: AVCaptureConnection) {
         val buffer = didOutputSampleBuffer ?: return
         val atNs = (CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(buffer)) * 1e9).toLong()
         val image = CMSampleBufferGetImageBuffer(buffer) ?: return
         s.locked { if (firstFrameMs < 0) firstFrameMs = started.elapsedNow().inWholeMilliseconds }
-        if (s.kind.readsText) {
-            read(image, atNs)
-            return
-        }
         if (CVPixelBufferGetPixelFormatType(image) !in EIGHT_BIT) return
         CVPixelBufferLockBaseAddress(image, kCVPixelBufferLock_ReadOnly)
         try {
@@ -153,51 +123,28 @@ private class WatchReader(private val s: WatchShared) : NSObject(), AVCaptureVid
             CVPixelBufferUnlockBaseAddress(image, kCVPixelBufferLock_ReadOnly)
         }
     }
-
-    /** Reads the picture's text (on this queue, so pictures meanwhile are dropped), at most every [PhoneCapture.READ_EVERY_MS]. */
-    private fun read(image: CVPixelBufferRef, atNs: Long) {
-        val req = request ?: return
-        val turn = s.locked {
-            stamps += atNs
-            if (atNs - lastReadNs < PhoneCapture.READ_EVERY_MS * 1_000_000) return
-            lastReadNs = atNs
-            display.nextTurn()
-        }
-        val orientation = when (turn) {
-            90 -> kCGImagePropertyOrientationRight
-            180 -> kCGImagePropertyOrientationDown
-            270 -> kCGImagePropertyOrientationLeft
-            else -> kCGImagePropertyOrientationUp
-        }
-        val handler = VNImageRequestHandler(cVPixelBuffer = image, orientation = orientation, options = emptyMap<Any?, Any?>())
-        if (!handler.performRequests(listOf(req), null)) return
-        val lines = req.results.orEmpty().mapNotNull { o ->
-            ((o as? VNRecognizedTextObservation)?.topCandidates(1u)?.firstOrNull() as? VNRecognizedText)?.string
-        }
-        s.locked { display.add(turn, lines) }
-    }
 }
 
 /**
- * AVFoundation and Vision: the back camera on a small picture (a 1080p one for reading the
- * receiver's display with `VNRecognizeTextRequest`, on the phone), each picture's luma as a
+ * AVFoundation: for the picture clips the back camera on a small picture, each picture's luma as a
  * brightness grid; the exposure biased for the kind (`setExposureTargetBias`), then exposure and
  * white balance locked once settled; for film motion the fastest 8-bit format the camera has (120 or
- * 240 a second: `activeFormat` and `activeVideoMinFrameDuration`/`Max`); for sound clips the
- * microphone in measurement mode (Apple's processing off) in tone blocks, the session put back to
- * playback after. Nothing is kept or sent but the results.
+ * 240 a second: `activeFormat` and `activeVideoMinFrameDuration`/`Max`); for sound clips only the
+ * microphone (the camera stays off), in measurement mode (Apple's processing off) in tone blocks,
+ * the session put back to playback after. Nothing is kept or sent but the results.
  */
 private class IosCheckWatcher : CheckWatcher {
     override suspend fun watch(kind: WatchKind, durationMs: Long, live: (String) -> Unit): WatchCapture {
         val (cols, rows) = PhoneCapture.gridFor(kind)
         val shared = WatchShared(kind, cols, rows)
         fun elapsed() = shared.started.elapsedNow().inWholeMilliseconds
-        val device = backCamera()
+        // Sound clips only listen: the camera stays off.
+        val device = if (kind.listens) null else backCamera()
         val session = AVCaptureSession()
         val engine = AVAudioEngine()
         val audio = AVAudioSession.sharedInstance()
         val reader = WatchReader(shared)
-        var cameraError: String? = if (device == null) "No camera" else null
+        var cameraError: String? = if (device == null && !kind.listens) "No camera" else null
         try {
             // ---- Camera ----
             if (device != null) {
@@ -206,8 +153,7 @@ private class IosCheckWatcher : CheckWatcher {
                 else {
                     session.beginConfiguration()
                     if (!kind.fastCamera) {
-                        val presets = if (kind.readsText) listOf(AVCaptureSessionPreset1920x1080, AVCaptureSessionPreset1280x720) else listOf(AVCaptureSessionPreset640x480)
-                        presets.firstOrNull { session.canSetSessionPreset(it) }?.let { session.sessionPreset = it }
+                        if (session.canSetSessionPreset(AVCaptureSessionPreset640x480)) session.sessionPreset = AVCaptureSessionPreset640x480
                     }
                     if (session.canAddInput(input)) session.addInput(input)
                     val output = AVCaptureVideoDataOutput()
@@ -224,7 +170,6 @@ private class IosCheckWatcher : CheckWatcher {
                         // Metering again (the audio sync check leaves its exposure held), with the kind's bias.
                         unhold(device)
                         device.setExposureTargetBias(PhoneCapture.exposureBias(kind).coerceIn(device.minExposureTargetBias, device.maxExposureTargetBias), null)
-                        if (kind.readsText && device.isFocusModeSupported(AVCaptureFocusModeContinuousAutoFocus)) device.focusMode = AVCaptureFocusModeContinuousAutoFocus
                         device.unlockForConfiguration()
                     }
                     session.commitConfiguration()
@@ -257,8 +202,8 @@ private class IosCheckWatcher : CheckWatcher {
                 if (!engine.startAndReturnError(null)) return WatchCapture(error = "The microphone couldn't be used")
             }
 
-            // ---- The pictures: settled on the clip's first grey, then held (the sound clips' display reading isn't held) ----
-            if (!kind.readsText && device != null) {
+            // ---- The pictures: settled on the clip's first grey, then held ----
+            if (device != null) {
                 while (shared.locked { firstFrameMs } < 0 && elapsed() < PhoneCapture.HOLD_BY_MS + 1_000) delay(20)
                 val holdAt = PhoneCapture.holdAtMs(shared.locked { firstFrameMs }.takeIf { it >= 0 } ?: elapsed())
                 while (elapsed() < holdAt) {
@@ -277,7 +222,7 @@ private class IosCheckWatcher : CheckWatcher {
             while (elapsed() < durationMs) {
                 live(
                     shared.locked {
-                        if (kind.listens) WatchWords.sound(tones?.loudness ?: 0f, display.latest, display.reads)
+                        if (kind.listens) WatchWords.sound(tones?.loudness ?: 0f)
                         else WatchWords.camera(held = heldFromNs != Long.MAX_VALUE, fps = PhoneCapture.measuredFps(stamps.takeLast(60)))
                     },
                 )
@@ -289,8 +234,6 @@ private class IosCheckWatcher : CheckWatcher {
                 WatchCapture(
                     frames = frames.toList(),
                     tones = tones?.tones.orEmpty(),
-                    receiverText = display.line,
-                    reads = display.reads,
                     cameraFps = PhoneCapture.measuredFps(stamps),
                 )
             }

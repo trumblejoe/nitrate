@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The phone's own capture for the TV check ([PhoneCapture], [ToneBlocks], [DisplayReading]): pictures to grids, sound to tone blocks, the display's reads to one line. */
+/** The phone's own capture for the TV check ([PhoneCapture], [ToneBlocks]): pictures to grids, sound to tone blocks. */
 class PhoneCaptureTest {
     @Test fun `a picture becomes a brightness grid`() {
         // 640 × 360: the left half lit (200), the right half dark (50), one bright block top left.
@@ -48,7 +48,7 @@ class PhoneCaptureTest {
         assertTrue(PhoneCapture.exposureBias(WatchKind.HDR_PEAKS) <= -1f)
         assertTrue(PhoneCapture.exposureBias(WatchKind.BLACK_STEPS) >= 0f)
         assertEquals(16 to 9, PhoneCapture.gridFor(WatchKind.CADENCE))
-        assertEquals(32 to 18, PhoneCapture.gridFor(WatchKind.SOUND))
+        assertEquals(32 to 18, PhoneCapture.gridFor(WatchKind.BLACK_STEPS))
     }
 
     @Test fun `tone blocks from buffers of any length`() {
@@ -77,37 +77,5 @@ class PhoneCaptureTest {
         // The same as listening to the whole second at once.
         val whole = PhoneWatch.listen(second, rate, 1_000_000_000L, 440)
         assertEquals(whole.map { it.level }, a.map { it.level })
-    }
-
-    @Test fun `the display is read every way up until a format shows`() {
-        val r = DisplayReading(first = 90)
-        assertEquals(listOf(90, 180, 270, 0, 90), List(5) { r.nextTurn() })
-        r.add(90, listOf("VOLUME -30"))
-        assertNull(r.line)
-        r.add(180, listOf("-45.5dB", "DTS HD MSTR"))
-        // Found that way up: kept to it.
-        assertEquals(listOf(180, 180), List(2) { r.nextTurn() })
-        assertEquals("DTS HD MSTR", r.latest)
-        // The phone turned round: after a few misses, every way up again.
-        repeat(4) { r.add(180, listOf("HDMI 1")) }
-        assertEquals(listOf(270, 0), List(2) { r.nextTurn() })
-        assertEquals(6, r.reads)
-    }
-
-    @Test fun `the line most reads agreed on`() {
-        val r = DisplayReading()
-        r.add(0, listOf("DOLBY DIGITAL"))
-        r.add(0, listOf("DTS HD MSTR"))
-        r.add(0, listOf("DTS-HD MSTR"))
-        r.add(0, listOf("DOLBY DIGITAL"))
-        // A misread letter is the same format: DTS-HD read three times beats Dolby Digital twice.
-        r.add(0, listOf("DTS H0 MSTR"))
-        assertEquals("DTS H0 MSTR", r.line)
-        // Tied: the later wins.
-        val t = DisplayReading()
-        t.add(0, listOf("DTS"))
-        t.add(0, listOf("DOLBY ATMOS"))
-        assertEquals("DOLBY ATMOS", t.line)
-        assertNull(DisplayReading().line)
     }
 }
