@@ -2902,6 +2902,22 @@ class TvScreenshotTest {
         androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 
+    /** Your setup after the straight-in test: three verdicts, each with its evidence, the details below. */
+    @Test fun yourSetup() = shoot("tv-your-setup", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(
+                wiring = dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV,
+                straightIn = dev.nitrate.core.playback.StraightInReading(emptyList(), 1_796_170_350_738, listOf("ac3", "eac3")),
+            )
+        }
+    }, act = {
+        repeat(40) { if (!shows("Your TV doesn't take HDR from devices")) { Thread.sleep(25); settle(100) } }
+        check(shows("Your TV doesn't take HDR from devices · nothing to fix")) { "the HDR verdict from the straight-in test" }
+        check(shows("Straight into the TV it offered no HDR")) { "its evidence beside it" }
+        check(shows("Look closer")) { "the details stay one press away" }
+        check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }
+    }) { c -> dev.nitrate.tv.ui.settings.YourSetupScreen(c) }
+
     /** TV model: the TV announced on the home network first, its full model number matched to its series. */
     @Test fun tvModelFromNetwork() = shoot("tv-tv-model-network", act = {
         check(focusedHasText("TV model")) { "the line takes focus first; focused: ${focusedNodes()}" }

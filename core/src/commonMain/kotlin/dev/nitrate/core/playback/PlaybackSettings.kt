@@ -191,6 +191,10 @@ data class PlaybackSettings(
     val wiringFound: WiringFound? = null,
     /** A reading of what the screen tells the box, kept to compare with ([ScreenSheet]): device-only, never shared. */
     val sheetKept: ScreenSheet? = null,
+    /** The person's answer to "Does your TV do HDR?" ([YourSetup]); null: not asked. Device-only. */
+    val tvHdr: Boolean? = null,
+    /** What the screen offered with the box plugged straight into the TV ([YourSetup], the guided test). Device-only. */
+    val straightIn: StraightInReading? = null,
     /** Software versions the Checkup watches (this device's system, the networked receiver's firmware, ones the user said were updated) and since when. */
     val versions: Map<String, dev.nitrate.core.setup.VersionStamp> = emptyMap(),
     /** TV: each iPhone model's offset against an Android phone's timing here ([MeterCalibration]), taken off its later results. */

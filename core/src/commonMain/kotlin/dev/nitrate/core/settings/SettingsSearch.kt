@@ -86,6 +86,7 @@ object SettingsSearch {
         SettingEntry("Keep sound in sync", SettingsPlace.SOUND, "line up drift drifting out of sync resync re-sync passthrough receiver dts lip"),
         SettingEntry("DTS", SettingsPlace.SOUND, "dts-hd dts:x core passthrough receiver decode drift out of sync master audio"),
         SettingEntry("Receiver model", SettingsPlace.SOUND, "receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg"),
+        SettingEntry("Your setup", SettingsPlace.SOUND, "setup summary picture hdr sound verdict working nothing to fix 4k lossless receiver tv straight in test", T),
         SettingEntry("What the TV tells the box", SettingsPlace.SOUND, "edid hdmi report sheet hdr10 display capabilities compare receiver tv straight", T),
         SettingEntry("Connected", SettingsPlace.SOUND, "wiring hdmi arc earc how it's connected plugged into receiver tv soundbar passthrough chain", T),
         SettingEntry("TV model", SettingsPlace.SOUND, "television tv model lg samsung sony tcl hisense oled qled panel display", T),

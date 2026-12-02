@@ -63,6 +63,9 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → What this device plays: reported, checked and chosen, per format ([dev.nitrate.core.playback.DevicePlays]). */
 @Serializable object DevicePlaysRoute
 
+/** Settings → Picture & sound → Your setup: picture, HDR and sound in plain verdicts ([dev.nitrate.core.playback.YourSetup]). */
+@Serializable object YourSetupRoute
+
 /** Checkup → Run what's due: the due checks one after another, then a summary. */
 @Serializable object CheckupRunRoute
 

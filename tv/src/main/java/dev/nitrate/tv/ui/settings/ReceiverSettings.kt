@@ -267,7 +267,14 @@ internal fun WiringGuideRow(settings: PlaybackSettings, outputName: String?) {
         supportingContent = { Text("4K HDR to the TV, the best sound to the receiver") },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
-    if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 820) {
+    if (open) WiringGuideDialog(settings, outputName) { open = false }
+}
+
+/** The steps for the wiring in use, with the live line on top: opened from "How to set it up" and from Your setup. */
+@Composable
+internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, onDismiss: () -> Unit) {
+    val wiring = settings.wiringNow ?: dev.nitrate.core.playback.WiringFound(dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV, dev.nitrate.core.playback.WiringSource.CHOSEN)
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 820) {
         val guide = dev.nitrate.core.playback.WiringGuide
         val steps = guide.steps(
             wiring.wiring,

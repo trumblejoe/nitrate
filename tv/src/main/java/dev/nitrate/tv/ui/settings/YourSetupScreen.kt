@@ -1,0 +1,183 @@
+package dev.nitrate.tv.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.tv.material3.Button
+import androidx.tv.material3.ListItem
+import androidx.tv.material3.MaterialTheme
+import androidx.tv.material3.OutlinedButton
+import androidx.tv.material3.Text
+import dev.nitrate.core.playback.PlaybackSettings
+import dev.nitrate.core.playback.YourSetup
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private val Good = Color(0xFF81C784)
+private val Fix = Color(0xFFFFB74D)
+
+/** What the screen says it takes, read again every few seconds and whenever Android says the display changed. */
+@Composable
+internal fun rememberDisplaySeen(): dev.nitrate.core.playback.DisplaySeen? {
+    val context = LocalContext.current
+    val seen by produceState(readDisplaySeen(context)) {
+        val manager = context.getSystemService(android.hardware.display.DisplayManager::class.java)
+        val listener = object : android.hardware.display.DisplayManager.DisplayListener {
+            override fun onDisplayAdded(displayId: Int) {}
+            override fun onDisplayRemoved(displayId: Int) {}
+            override fun onDisplayChanged(displayId: Int) { value = readDisplaySeen(context) }
+        }
+        manager?.registerDisplayListener(listener, android.os.Handler(android.os.Looper.getMainLooper()))
+        try {
+            while (true) { delay(3_000); value = readDisplaySeen(context) }
+        } finally {
+            manager?.unregisterDisplayListener(listener)
+        }
+    }
+    return seen
+}
+
+private fun dateOf(ms: Long): String = java.text.SimpleDateFormat("MMM d", java.util.Locale.getDefault()).format(java.util.Date(ms))
+
+/**
+ * Your setup: three verdicts (picture, HDR, sound), each with its evidence and what to do, read
+ * live ([YourSetup]); then the wiring, and "Look closer": the screen's sheet, the guide, the TV
+ * check and What this device plays. Answers and the straight-in test are kept on this device.
+ */
+@Composable
+fun YourSetupScreen(
+    container: dev.nitrate.android.AppContainer,
+    onTvCheck: () -> Unit = {},
+    onDevicePlays: () -> Unit = {},
+) {
+    val settings by container.playbackSettings.settings.collectAsState(null)
+    val s = settings ?: return
+    val scope = rememberCoroutineScope()
+    val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { container.playbackSettings.update(f) } }
+    val context = LocalContext.current
+    val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
+    val display = rememberDisplaySeen()
+    val verdicts = YourSetup.verdicts(display, output, s, ::dateOf)
+    var guide by remember { mutableStateOf(false) }
+    var straightIn by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+
+    Column(
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp).verticalScroll(rememberScrollState()),
+    ) {
+        Text("Your setup", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { "sound up to $it channels" }).joinToString(" · ").ifEmpty { "Read live from this box" },
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        verdicts.forEachIndexed { i, v ->
+            val tint = when (v.state) { YourSetup.State.GOOD -> Good; YourSetup.State.FIX -> Fix; YourSetup.State.NOT_SURE -> MaterialTheme.colorScheme.onSurfaceVariant }
+            // The verdict, its evidence one line under it.
+            ListItem(
+                selected = false,
+                onClick = {},
+                leadingContent = { Text(v.mark, style = MaterialTheme.typography.headlineSmall, color = tint) },
+                overlineContent = { Text(v.area.title) },
+                headlineContent = { Text(v.headline) },
+                supportingContent = { Text(v.evidence) },
+                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+            )
+            if (v.actions.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 56.dp, bottom = 6.dp)) {
+                v.actions.forEach { a ->
+                    OutlinedButton(onClick = {
+                        when (a) {
+                            YourSetup.Action.TV_DOES_HDR -> update { it.copy(tvHdr = true) }
+                            YourSetup.Action.TV_NO_HDR -> update { it.copy(tvHdr = false) }
+                            YourSetup.Action.TEST_STRAIGHT_IN -> straightIn = true
+                            YourSetup.Action.GUIDE -> guide = true
+                        }
+                    }) { Text(a.label) }
+                }
+            }
+        }
+        Text("How it's connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        WiringRow(s, update)
+        Text("Look closer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        ScreenSheetRow({ container.platform.hdmiReport() }, s, update, sendLog = { container.server.sendClientLog(it) })
+        WiringGuideRow(s, output?.name)
+        ListItem(selected = false, onClick = { straightIn = true }, headlineContent = { Text("Test straight into the TV") },
+            supportingContent = { Text(s.straightIn?.let { r -> "Done ${dateOf(r.atMs)}: " + (r.hdr.sorted().joinToString(", ").ifEmpty { "no HDR offered" }) } ?: "Tells a TV without HDR from something that drops it") })
+        ListItem(selected = false, onClick = onTvCheck, headlineContent = { Text("TV & receiver check") }, supportingContent = { Text("Plays clips and asks what the TV and receiver show") })
+        ListItem(selected = false, onClick = onDevicePlays, headlineContent = { Text("What this device plays") }, supportingContent = { Text("Reported, checked and chosen, per format") })
+        if (s.tvHdr != null) ListItem(selected = false, onClick = { update { it.copy(tvHdr = null) } }, headlineContent = { Text("Forget my answer about HDR") },
+            supportingContent = { Text(if (s.tvHdr == true) "You said your TV does HDR" else "You said your TV doesn't do HDR") })
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    if (guide) WiringGuideDialog(s, output?.name) { guide = false }
+    if (straightIn) StraightInTest(s, output, display, update) { straightIn = false }
+}
+
+/**
+ * The straight-in test, step by step: move the box to the TV, wait until the box has read the TV
+ * afresh (its sound formats change from the receiver's), then save what the screen offered. A
+ * reading that hasn't changed is never saved by accident: "Save anyway" says what it is.
+ */
+@Composable
+private fun StraightInTest(
+    settings: PlaybackSettings,
+    output: dev.nitrate.core.playback.SoundOutput?,
+    display: dev.nitrate.core.playback.DisplaySeen?,
+    update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val before = remember { output?.claims?.sorted() to display?.hdr?.sorted() }
+    val claims = output?.claims?.sorted()
+    val hdr = display?.hdr?.sorted().orEmpty()
+    val fresh = claims != before.first || display?.hdr?.sorted() != before.second
+    var saved by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 900) {
+        Text("Test straight into the TV", style = MaterialTheme.typography.headlineSmall)
+        listOf(
+            "Move the box's HDMI cable from the receiver to the TV, and switch the TV to that input",
+            "Wait here: the line below turns green once the box has read the TV (restart the box if it hasn't in a minute)",
+            "Save, then put the cable back",
+        ).forEachIndexed { n, step -> Text("${n + 1} · $step", style = MaterialTheme.typography.bodyLarge) }
+        Text(
+            if (saved) "✓ Saved · put the box back the way it was"
+            else if (fresh) "✓ The box has read the TV: " + (hdr.joinToString(", ").ifEmpty { "no HDR offered" }) + " · sound " + (claims.orEmpty().joinToString(", ").ifEmpty { "decoded here" })
+            else "Waiting for the box to read the TV…",
+            style = MaterialTheme.typography.titleMedium,
+            color = if (saved || fresh) Good else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val save = {
+                update { it.copy(straightIn = dev.nitrate.core.playback.StraightInReading(hdr, System.currentTimeMillis(), claims.orEmpty())) }
+                saved = true
+            }
+            if (saved) Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Done") }
+            else {
+                Button(onClick = save, enabled = fresh, modifier = Modifier.focusRequester(first)) { Text("Save this reading") }
+                OutlinedButton(onClick = save) { Text("Save anyway (it may still be the old reading)") }
+            }
+        }
+        LaunchedEffect(saved) { runCatching { first.requestFocus() } }
+    }
+}

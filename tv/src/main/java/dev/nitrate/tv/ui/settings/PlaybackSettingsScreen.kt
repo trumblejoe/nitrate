@@ -68,6 +68,8 @@ fun PlaybackSettingsScreen(
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     /** Sends a log to the server and answers the file's name (null: not offered). */
     sendLog: (suspend (String) -> String)? = null,
+    /** Opens Your setup (null: not offered). */
+    onYourSetup: (() -> Unit)? = null,
     /** Receivers on the home network (null: not offered). */
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
     /** The receiver models to choose from ([dev.nitrate.android.AppContainer.receiverModels]). */
@@ -127,7 +129,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport, sendLog)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport, sendLog, onYourSetup)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -146,7 +148,18 @@ private fun LazyListScope.mainPage(
     displayHdr: Set<String> = emptySet(),
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     sendLog: (suspend (String) -> String)? = null,
+    onYourSetup: (() -> Unit)? = null,
 ) {
+    // Your setup first: picture, HDR and sound in plain verdicts, the details behind it.
+    if (onYourSetup != null) item {
+        ListItem(
+            selected = false,
+            onClick = onYourSetup,
+            headlineContent = { Text("Your setup") },
+            supportingContent = { Text("Picture, HDR and sound: what you get, and anything to fix") },
+            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        )
+    }
     // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
     // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
     val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings)
