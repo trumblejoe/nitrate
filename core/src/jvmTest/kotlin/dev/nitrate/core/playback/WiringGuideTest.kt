@@ -13,7 +13,9 @@ class WiringGuideTest {
         assertNull(WiringGuide.receiverMaker("Living room soundbar"))
         assertEquals(WiringGuide.TvMaker.LG, WiringGuide.tvMaker("OLED C3"))
         assertEquals(WiringGuide.TvMaker.LG, WiringGuide.tvMaker("LG TV SSCR2"))
-        assertEquals(WiringGuide.TvMaker.HISENSE, WiringGuide.tvMaker("TOSHIBA-TV"))
+        assertEquals(WiringGuide.TvMaker.FIRE_TV_EDITION, WiringGuide.tvMaker("TOSHIBA-TV"))
+        assertEquals(WiringGuide.TvMaker.FIRE_TV_EDITION, WiringGuide.tvMaker("55LF621U19"))
+        assertTrue("HDMI Input Mode → Mode 2 (2.0)" in WiringGuide.steps(Wiring.RECEIVER_THEN_TV, tv = WiringGuide.TvMaker.FIRE_TV_EDITION)[1].detail)
         assertNull(WiringGuide.tvMaker(""))
     }
 

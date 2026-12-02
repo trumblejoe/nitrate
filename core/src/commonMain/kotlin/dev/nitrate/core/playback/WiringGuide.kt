@@ -11,7 +11,7 @@ data class GuideStep(val title: String, val detail: String)
  */
 object WiringGuide {
     enum class ReceiverMaker { DENON, YAMAHA, SONY, ONKYO }
-    enum class TvMaker { LG, SAMSUNG, SONY, HISENSE, TCL }
+    enum class TvMaker { LG, SAMSUNG, SONY, HISENSE, TCL, FIRE_TV_EDITION }
 
     /** The receiver's maker from what's known of it ("DENON-AVR", "AVR-S540BT", "Yamaha RX-V6A"). */
     fun receiverMaker(vararg known: String?): ReceiverMaker? {
@@ -32,7 +32,9 @@ object WiringGuide {
             listOf("LG ", "LG ", "OLED", "NANO", "QNED").any { it in t } || t.startsWith("LG") -> TvMaker.LG
             listOf("SAMSUNG", "QLED").any { it in t } -> TvMaker.SAMSUNG
             listOf("SONY", "BRAVIA").any { it in t } -> TvMaker.SONY
-            listOf("HISENSE", "TOSHIBA", "VIDAA").any { it in t } -> TvMaker.HISENSE
+            // Toshiba and Insignia's Fire TV sets ("55LF621U19", "NS-55DF710NA19"): each input has an HDMI Input Mode.
+            listOf("TOSHIBA", "INSIGNIA", "LF621", "LF711", "LF421", "NS-").any { it in t } -> TvMaker.FIRE_TV_EDITION
+            listOf("HISENSE", "VIDAA").any { it in t } -> TvMaker.HISENSE
             listOf("TCL").any { it in t } -> TvMaker.TCL
             else -> null
         }
@@ -57,6 +59,8 @@ object WiringGuide {
             TvMaker.LG -> "Settings → General → Devices → HDMI Settings → HDMI Deep Colour → 4K"
             TvMaker.SAMSUNG -> "Settings → Connection → External Device Manager → Input Signal Plus → on"
             TvMaker.SONY -> "Settings → Channels & Inputs → External inputs → HDMI signal format → Enhanced format"
+            // Toshiba/Insignia Fire TV sets: Mode 1 (1.4) offers no 4K HDR at all, so the box sends none.
+            TvMaker.FIRE_TV_EDITION -> "While on that input: Settings → Picture Settings → Advanced Settings → HDMI Input Mode → Mode 2 (2.0)"
             TvMaker.HISENSE, TvMaker.TCL -> "Settings → Picture or Inputs → HDMI 2.0 format (or HDMI mode) → Enhanced"
             null -> "Its picture or input settings: enhanced HDMI, HDMI 2.0 format or deep colour → on"
         } + " · for the input the $from is in",
