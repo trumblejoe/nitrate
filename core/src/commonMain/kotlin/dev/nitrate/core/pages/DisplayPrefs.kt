@@ -149,6 +149,8 @@ data class DisplayPrefs(
     val homePlaylists: Map<String, String> = emptyMap(),
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */
     val menuPlaylists: Map<String, String> = emptyMap(),
+    /** TV rail, top bar and dial: show every page's sections, not only the open page's ([PageSections.shownInMenu]). */
+    val tvMenuShowAllSections: Boolean = false,
 ) {
     /**
      * Easy mode on or off. Turned on, details pages start on Minimal (core `details/DetailsPreset`)
