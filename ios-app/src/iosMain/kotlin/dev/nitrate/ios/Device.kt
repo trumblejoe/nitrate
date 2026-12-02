@@ -23,9 +23,11 @@ internal fun iosIdentity(): ClientIdentity {
 private const val DEVICE_ID = "device_id"
 
 /**
- * What Apple's player (AVPlayer) plays on this device. Every iPhone and iPad Nitrate runs on
- * decodes H.264 and HEVC (10-bit) in hardware up to 4K, and iOS shows HDR10, HLG and Dolby Vision
- * (profiles 5 and 8) itself, tone-mapping them on screens without HDR.
+ * What Apple's player (AVPlayer) plays on this device: H.264, HEVC (10-bit) and, on chips that
+ * decode it in hardware, AV1, as VideoToolbox says ([dev.nitrate.mobile.platform.AppleDecoders]),
+ * up to 4K; iOS shows HDR10, HLG and Dolby Vision (profiles 5 and 8) itself, tone-mapping them on
+ * screens without HDR. Without a hardware answer at all, H.264 and HEVC are assumed (every device
+ * Nitrate runs on has them).
  */
 internal fun appleCapabilities(): DeviceCapabilities {
     val (width, height) = UIScreen.mainScreen.nativeBounds.useContents { size.width.toInt() to size.height.toInt() }
@@ -41,7 +43,11 @@ internal fun appleCapabilities(): DeviceCapabilities {
     fun audio(codec: String) = AudioCodecCaps(codec, decoder = "Apple", passthrough = false)
     val device = UIDevice.currentDevice
     return DeviceCapabilities(
-        video = mapOf("h264" to video("h264", tenBit = false), "hevc" to video("hevc", tenBit = true)),
+        video = run {
+            val chip = dev.nitrate.mobile.platform.AppleDecoders.hardware.ifEmpty { setOf("h264", "hevc") }
+            // AV1 in MP4 plays in Apple's player where the chip decodes it; VP9 doesn't (WebM), so it's left to mpv.
+            listOf("h264" to false, "hevc" to true, "av1" to true).filter { (c, _) -> c in chip || c == "h264" }.associate { (c, ten) -> c to video(c, tenBit = ten) }
+        },
         audio = listOf("aac", "mp3", "ac3", "eac3", "alac", "flac").associateWith(::audio),
         hdr = setOf("HDR10", "HDR10Plus", "HLG", "DOVI"),
         displayWidth = maxOf(width, height),

@@ -48,15 +48,20 @@ object Mpv {
      * codec and container, HDR and Dolby Vision tone-mapped by libplacebo for the screen.
      */
     fun capabilities(apple: DeviceCapabilities): DeviceCapabilities {
-        fun video(codec: String, tenBit: Boolean = true) = VideoCodecCaps(
-            codec = codec,
-            mime = DeviceCapabilities.VIDEO_CODECS.getValue(codec),
-            decoderName = "mpv",
-            hardware = codec == "h264" || codec == "hevc",
-            maxWidth = 3840,
-            maxHeight = 2160,
-            tenBit = tenBit,
-        )
+        // Hardware where VideoToolbox says the chip decodes it; the rest in software, kept to 1080p.
+        val chip = dev.nitrate.mobile.platform.AppleDecoders.hardware.ifEmpty { setOf("h264", "hevc") }
+        fun video(codec: String, tenBit: Boolean = true): VideoCodecCaps {
+            val hw = codec in chip
+            return VideoCodecCaps(
+                codec = codec,
+                mime = DeviceCapabilities.VIDEO_CODECS.getValue(codec),
+                decoderName = if (hw) "mpv (VideoToolbox)" else "mpv",
+                hardware = hw,
+                maxWidth = if (hw) 3840 else 1920,
+                maxHeight = if (hw) 2160 else 1080,
+                tenBit = tenBit,
+            )
+        }
         return apple.copy(
             video = DeviceCapabilities.VIDEO_CODECS.keys.associateWith { video(it, tenBit = it != "mpeg2video" && it != "mpeg4" && it != "vc1") },
             audio = DeviceCapabilities.AUDIO_CODECS.keys.associateWith { AudioCodecCaps(it, decoder = "mpv", passthrough = false) },
