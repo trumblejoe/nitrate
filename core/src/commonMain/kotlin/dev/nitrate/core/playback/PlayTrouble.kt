@@ -82,21 +82,30 @@ object PlayTrouble {
      * How a picture plays here: "picture|hevc|10|hdr10|2160|hw" (codec, bit depth, range or "sdr",
      * size class "2160"/"1080"/"sd", hardware or software decoder).
      */
-    fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, software: Boolean): String {
+    fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, software: Boolean): String =
+        pictureKey(codec, bits, range, height, if (software) DecoderTier.NITRATE_SOFTWARE else DecoderTier.HARDWARE)
+
+    /** As above, by who decoded it: "hw", "sw" (Android's software decoder) or "nitrate" (Nitrate's decoder). */
+    fun pictureKey(codec: String, bits: Int?, range: String?, height: Int, decoder: DecoderTier): String {
         val size = when {
             height > 1440 -> "2160"
             height > 720 -> "1080"
             else -> "sd"
         }
-        return listOf(PICTURE, codec.lowercase(), if ((bits ?: 8) >= 10) "10" else "8", range ?: "sdr", size, if (software) "sw" else "hw").joinToString("|")
+        val who = when (decoder) {
+            DecoderTier.DEVICE_SOFTWARE -> "sw"
+            DecoderTier.NITRATE_SOFTWARE -> "nitrate"
+            else -> "hw"
+        }
+        return listOf(PICTURE, codec.lowercase(), if ((bits ?: 8) >= 10) "10" else "8", range ?: "sdr", size, who).joinToString("|")
     }
 
-    private data class Picture(val codec: String, val tenBit: Boolean, val range: String, val size: String, val software: Boolean)
+    private data class Picture(val codec: String, val tenBit: Boolean, val range: String, val size: String, val software: Boolean, val nitrate: Boolean)
 
     private fun picture(key: String): Picture? {
         val p = key.split('|')
         if (p.size != 6 || p[0] != PICTURE) return null
-        return Picture(p[1], p[2] == "10", p[3], p[4], p[5] == "sw")
+        return Picture(p[1], p[2] == "10", p[3], p[4], p[5] == "sw" || p[5] == "nitrate", p[5] == "nitrate")
     }
 
     /** "HEVC 10-bit HDR10 4K", "· software" when decoded in software. */
@@ -114,7 +123,8 @@ object PlayTrouble {
             "1080" -> "HD"
             else -> "SD"
         }
-        return listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, range, size).joinToString(" ") + if (p.software) " · software" else ""
+        return listOfNotNull(codecLabel(p.codec), "10-bit".takeIf { p.tenBit }, range, size).joinToString(" ") +
+            if (p.nitrate) " · Nitrate's decoder" else if (p.software) " · Android's software decoder" else ""
     }
 
     /** Whether [dropped] frames over [playedMs] of smooth play is trouble. */
@@ -158,17 +168,23 @@ object PlayTrouble {
      * the server converts that codec; 4K, the server converts it above 1080p; 10-bit, it converts
      * 10-bit; else it converts that codec. Null when that's already the setting.
      */
-    fun pictureFix(key: String, settings: PlaybackSettings): Pair<SettingsChange, String>? {
+    fun pictureFix(key: String, settings: PlaybackSettings, nitrateDecodes: Set<String> = emptySet()): Pair<SettingsChange, String>? {
         val p = picture(key) ?: return null
         val always = SettingsChange.ConvertHere(p.codec) to "Server converts"
+        // The step before the server: Nitrate's decoder, where it takes this picture (1080p or less; 10-bit only for H.264).
+        val nitrate = (SettingsChange.UseNitrateDecoder(p.codec) to NitrateDecoder.LABEL).takeIf {
+            !p.nitrate && p.codec in nitrateDecodes && p.codec !in settings.nitrateDecoder && p.size != "2160" && (!p.tenBit || p.codec == "h264")
+        }
         val fix = when {
+            nitrate != null -> nitrate
             p.software -> always
             p.size == "2160" -> SettingsChange.LimitHeight(p.codec, 1080) to "Convert above 1080p"
             p.tenBit -> SettingsChange.EightBitOnly(p.codec) to "Convert 10-bit"
             else -> always
         }
         val done = when (val c = fix.first) {
-            is SettingsChange.ConvertHere -> settings.overrides[c.id] == Override.NEVER
+            is SettingsChange.ConvertHere -> settings.overrides[c.id] == Override.NEVER && c.id !in settings.nitrateDecoder
+            is SettingsChange.UseNitrateDecoder -> c.codec in settings.nitrateDecoder
             is SettingsChange.LimitHeight -> (settings.codecMaxHeight[c.codec] ?: Int.MAX_VALUE) <= c.height || settings.overrides[c.codec] == Override.NEVER
             is SettingsChange.EightBitOnly -> c.codec in settings.eightBitOnly || settings.overrides[c.codec] == Override.NEVER
             else -> false
@@ -182,11 +198,11 @@ object PlayTrouble {
      * narrowest conversion ([pictureFix]); anything else is told, with the playback fixer and the
      * checks as the way on.
      */
-    fun suggestions(settings: PlaybackSettings): List<TroubleSuggestion> =
+    fun suggestions(settings: PlaybackSettings, nitrateDecodes: Set<String> = emptySet()): List<TroubleSuggestion> =
         settings.troubles.mapNotNull { (key, t) ->
             if (t.plays < MIN_PLAYS || t.troubled * 2 < t.plays || t.troubled < 2) return@mapNotNull null
             if (key.startsWith("$PICTURE|")) {
-                val (fix, label) = pictureFix(key, settings) ?: return@mapNotNull null
+                val (fix, label) = pictureFix(key, settings, nitrateDecodes) ?: return@mapNotNull null
                 return@mapNotNull TroubleSuggestion(key, t, "${pictureLabel(key)} stuttered in ${t.jerky} of ${t.plays} plays", null, fix, label)
             }
             val output = key.substringAfterLast('|')

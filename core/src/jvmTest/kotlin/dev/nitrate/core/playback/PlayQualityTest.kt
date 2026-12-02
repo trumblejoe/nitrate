@@ -36,4 +36,14 @@ class PlayQualityTest {
         val device = HouseholdDevice("u", "U", "d", "TV", day, summary)
         assertTrue("Plays · buffering 2.4% of watching" in device.problems, device.problems.toString())
     }
+
+    @Test fun picturesAreCountedByWhoDecodedThem() {
+        val hour = 3_600_000L
+        var q = PlayQuality()
+        repeat(4) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.HARDWARE) }
+        repeat(2) { q = PlayQuality.record(q, 1_000, 1_000, hour, 0, 0, PlaybackQuality.ORIGINAL, DecoderTier.NITRATE_SOFTWARE, stuttered = true) }
+        val lines = PlayQuality.lines(q, 2_000)
+        kotlin.test.assertEquals("4 by this device's hardware · 2 by nitrate's FFmpeg · stuttered in 2 of 6", lines.single { it.label == "Picture decoded" }.value)
+        kotlin.test.assertTrue(PlayQuality.problems(lines).contains("Plays · the picture stuttered in 2 of 6"))
+    }
 }

@@ -28,6 +28,9 @@ data class PlayQuality(
     val pictureConverted: Int = 0,
     val soundConverted: Int = 0,
     val repackaged: Int = 0,
+    /** Plays by who decoded the picture ([DecoderTier] names), and how many of them stuttered (frames dropped, `PlayTrouble.jerky`). */
+    val decoders: Map<String, Int> = emptyMap(),
+    val stuttered: Int = 0,
 ) {
     val averageStartMs: Long? get() = if (timedStarts == 0) null else startMs / timedStarts
 
@@ -47,7 +50,7 @@ data class PlayQuality(
         /** [q] with one play added: [startMs] null when the start wasn't timed. */
         fun record(
             q: PlayQuality, nowMs: Long, startMs: Long?, watchedMs: Long, stalls: Int, stalledMs: Long,
-            delivery: PlaybackQuality,
+            delivery: PlaybackQuality, decoder: DecoderTier? = null, stuttered: Boolean = false,
         ): PlayQuality {
             if (watchedMs < MIN_PLAY_MS) return q
             val base = if (q.plays == 0 || nowMs - q.sinceMs > WINDOW_MS) PlayQuality(sinceMs = nowMs) else q
@@ -63,6 +66,8 @@ data class PlayQuality(
                 pictureConverted = base.pictureConverted + if (delivery == PlaybackQuality.PICTURE_CONVERTED) 1 else 0,
                 soundConverted = base.soundConverted + if (delivery == PlaybackQuality.SOUND_CONVERTED) 1 else 0,
                 repackaged = base.repackaged + if (delivery == PlaybackQuality.REPACKAGED) 1 else 0,
+                decoders = decoder?.takeIf { it != DecoderTier.NONE }?.let { d -> base.decoders + (d.name to (base.decoders[d.name] ?: 0) + 1) } ?: base.decoders,
+                stuttered = base.stuttered + if (stuttered) 1 else 0,
             )
         }
 
@@ -75,6 +80,11 @@ data class PlayQuality(
                 q.averageStartMs?.let { SummaryLine("Start", "${seconds(it)} on average · slowest ${seconds(q.slowestStartMs)}") },
                 SummaryLine("Buffering", if (q.stalls == 0) "none" else "${q.stalls} ${if (q.stalls == 1) "time" else "times"} · ${formatOneDecimal(q.stalledPercent)}% of watching"),
                 SummaryLine("Converted", listOf("picture ${q.pictureConverted}", "sound only ${q.soundConverted}", "repackaged ${q.repackaged}").joinToString(" · ") + " of ${q.plays}"),
+                q.decoders.takeIf { it.isNotEmpty() }?.let { d ->
+                    val decoded = d.values.sum()
+                    SummaryLine("Picture decoded", DecoderTier.entries.mapNotNull { t -> d[t.name]?.let { n -> "$n by ${t.plain.replaceFirstChar { it.lowercase() }}" } }.joinToString(" · ") +
+                        " · stuttered in ${q.stuttered} of $decoded")
+                },
             )
         }
 
@@ -85,6 +95,10 @@ data class PlayQuality(
             }
             lines.firstOrNull { it.label == "Buffering" }?.value?.substringAfter(" · ", "")?.substringBefore("%")?.toDoubleOrNull()?.let { pct ->
                 if (pct > STALLED_PERCENT) add("Plays · buffering ${formatOneDecimal(pct)}% of watching")
+            }
+            lines.firstOrNull { it.label == "Picture decoded" }?.value?.let { Regex("stuttered in (\\d+) of (\\d+)").find(it) }?.let { m ->
+                val (bad, of) = m.destructured
+                if (bad.toInt() * 5 > of.toInt() && bad.toInt() >= 2) add("Plays · the picture stuttered in $bad of $of")
             }
         }
 

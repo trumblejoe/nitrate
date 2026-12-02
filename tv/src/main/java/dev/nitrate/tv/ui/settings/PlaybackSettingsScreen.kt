@@ -102,7 +102,7 @@ fun PlaybackSettingsScreen(
     }
     // The page's first line takes focus, again when the settings arrive with a suggestion at the top
     // (shared offers come later from the network and never take it).
-    val troubled = dev.nitrate.core.playback.PlayTrouble.suggestions(settings).isNotEmpty()
+    val troubled = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, capabilities.nitrateDecodes).isNotEmpty()
     LaunchedEffect(troubled) { runCatching { first.requestFocus() } }
 
     LazyColumn(
@@ -129,7 +129,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport, sendLog, onYourSetup)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -149,6 +149,7 @@ private fun LazyListScope.mainPage(
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     sendLog: (suspend (String) -> String)? = null,
     onYourSetup: (() -> Unit)? = null,
+    nitrateDecodes: Set<String> = emptySet(),
 ) {
     // Your setup first: picture, HDR and sound in plain verdicts, the details behind it.
     if (onYourSetup != null) item {
@@ -162,7 +163,7 @@ private fun LazyListScope.mainPage(
     }
     // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
     // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
-    val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings)
+    val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, nitrateDecodes)
     val suggesting = offers.isNotEmpty() || suggestions.isNotEmpty()
     if (suggesting) section("Suggestions")
     suggestions.forEachIndexed { i, t ->

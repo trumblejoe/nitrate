@@ -311,7 +311,10 @@ class PlaybackSession(
         val stoppedMs = stalledMs
         val delivery = _plan.value?.let { p -> dev.nitrate.core.playback.PlaybackDoctor.diagnose(p, capabilities(), measuredIn ?: dev.nitrate.core.playback.PlaybackSettings(), converted = converted).quality }
         if (!quiet && delivery != null && played >= dev.nitrate.core.playback.PlayQuality.MIN_PLAY_MS) appScope.launch {
-            runCatching { settings.update { it.copy(playQuality = dev.nitrate.core.playback.PlayQuality.record(it.playQuality ?: dev.nitrate.core.playback.PlayQuality(), System.currentTimeMillis(), startedIn, played, stops, stoppedMs, delivery)) } }
+            // Who decoded the picture, and whether it stuttered (null when the server converted it: nothing decoded here to judge).
+            val decoder = picture?.let { _videoDecoder.value?.let(dev.nitrate.core.playback.Decoders::tierOf) }
+            val stuttered = picture != null && dev.nitrate.core.playback.PlayTrouble.jerky(dropped, played)
+            runCatching { settings.update { it.copy(playQuality = dev.nitrate.core.playback.PlayQuality.record(it.playQuality ?: dev.nitrate.core.playback.PlayQuality(), System.currentTimeMillis(), startedIn, played, stops, stoppedMs, delivery, decoder, stuttered)) } }
         }
         smoothMs = 0
         troublesSeen.clear()
@@ -347,8 +350,8 @@ class PlaybackSession(
         val format = videoFormat
         val height = format?.height?.takeIf { it > 0 } ?: stream.height ?: return null
         val range = ClipPlayers.rangeOf(format) ?: stream.rangeType?.lowercase()?.takeIf { it != "sdr" }
-        val software = _videoDecoder.value?.startsWith(dev.nitrate.core.playback.DeviceCapabilities.SOFTWARE_VIDEO_DECODER) == true
-        return dev.nitrate.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, software)
+        val decoder = _videoDecoder.value?.let(dev.nitrate.core.playback.Decoders::tierOf) ?: dev.nitrate.core.playback.DecoderTier.HARDWARE
+        return dev.nitrate.core.playback.PlayTrouble.pictureKey(codec, stream.bitDepth, range, height, decoder)
     }
 
     private fun syncChanged() {

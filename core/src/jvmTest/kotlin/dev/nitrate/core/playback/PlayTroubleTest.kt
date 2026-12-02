@@ -64,7 +64,7 @@ class PlayTroubleTest {
         assertEquals(SettingsChange.EightBitOnly("hevc"), fix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false)).first)
         assertEquals("Server converts", fix(PlayTrouble.pictureKey("h264", 10, null, 1080, software = true)).second)
         assertEquals(SettingsChange.ConvertHere("vc1"), fix(PlayTrouble.pictureKey("vc1", 8, null, 1080, false)).first)
-        assertEquals("H.264 10-bit HD · software", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
+        assertEquals("H.264 10-bit HD · Nitrate's decoder", PlayTrouble.pictureLabel(PlayTrouble.pictureKey("h264", 10, null, 1080, true)))
         // Already converting that codec: nothing more to offer.
         assertNull(PlayTrouble.pictureFix(PlayTrouble.pictureKey("hevc", 10, null, 1080, false), PlaybackSettings(overrides = mapOf("hevc" to Override.NEVER))))
     }
@@ -73,5 +73,28 @@ class PlayTroubleTest {
     fun jerkyByDroppedFramesAMinute() {
         assertTrue(PlayTrouble.jerky(dropped = 400, playedMs = 30 * 60_000))
         assertTrue(!PlayTrouble.jerky(dropped = 100, playedMs = 30 * 60_000))
+    }
+
+    /** A hardware decoder that stutters at 1080p is offered Nitrate's decoder first; if that stutters too, the server. */
+    @Test
+    fun aStutteringHardwareDecoderIsOfferedNitratesDecoderFirst() {
+        val vc1 = PlayTrouble.pictureKey("vc1", 8, null, 1080, DecoderTier.HARDWARE)
+        var s = PlaybackSettings()
+        repeat(3) { s = PlayTrouble.record(s, play(output = "pcm6", jerky = true).copy(picture = vc1), it.toLong()) }
+        val t = PlayTrouble.suggestions(s, nitrateDecodes = setOf("vc1")).single()
+        assertEquals("Nitrate's decoder", t.fixLabel)
+        val nitrate = t.fix!!.apply(s)
+        assertEquals(setOf("vc1"), nitrate.nitrateDecoder)
+        // Without Nitrate's decoder in the app, straight to the server.
+        assertEquals("Server converts", PlayTrouble.suggestions(s).single().fixLabel)
+        // Nitrate's decoder stuttering too: the server converts it, and the choice moves there.
+        val viaNitrate = PlayTrouble.pictureKey("vc1", 8, null, 1080, DecoderTier.NITRATE_SOFTWARE)
+        var n = nitrate
+        repeat(3) { n = PlayTrouble.record(n, play(output = "pcm6", jerky = true).copy(picture = viaNitrate), it.toLong()) }
+        val next = PlayTrouble.suggestions(n, nitrateDecodes = setOf("vc1")).single { it.key == viaNitrate }
+        assertEquals("VC-1 HD · Nitrate's decoder stuttered in 3 of 3 plays", next.headline)
+        val converted = next.fix!!.apply(n)
+        assertEquals(Override.NEVER, converted.overrides["vc1"])
+        assertTrue("vc1" !in converted.nitrateDecoder)
     }
 }

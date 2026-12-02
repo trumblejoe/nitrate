@@ -59,10 +59,15 @@ sealed interface SettingsChange {
 
     /** "Always convert [id] here": the server converts that format on this device from now on (Formats: Server converts). */
     data class ConvertHere(val id: String) : SettingsChange {
-        override fun apply(s: PlaybackSettings) = s.copy(overrides = s.overrides + (id to Override.NEVER))
+        override fun apply(s: PlaybackSettings) = s.copy(overrides = s.overrides + (id to Override.NEVER), nitrateDecoder = s.nitrateDecoder - id)
     }
 
     /** The server converts [codec] above [height] on this device (a picture that kept stuttering at 4K). */
+    /** [codec] decoded by Nitrate's decoder on this device, the device's own skipped ([NitrateDecoder]). */
+    data class UseNitrateDecoder(val codec: String) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(nitrateDecoder = s.nitrateDecoder + codec, overrides = s.overrides - codec)
+    }
+
     data class LimitHeight(val codec: String, val height: Int) : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(codecMaxHeight = s.codecMaxHeight + (codec to height))
     }

@@ -104,7 +104,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { YourSetupSection(c, playback, updatePlayback) }
                 // Suggestions first, only when there are some: what real plays showed (PlayTrouble), a fix
                 // offered, never applied by itself.
-                val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback)
+                val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback, caps.nitrateDecodes)
                 if (troubles.isNotEmpty()) heading("Suggestions")
                 troubles.forEach { t ->
                     item {
@@ -133,7 +133,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         value = c.receiverOffers(receiver, model)
                     }
                     Column {
-                        if (offers.isNotEmpty() && dev.nitrate.core.playback.PlayTrouble.suggestions(playback).isEmpty()) {
+                        if (offers.isNotEmpty() && dev.nitrate.core.playback.PlayTrouble.suggestions(playback, caps.nitrateDecodes).isEmpty()) {
                             Text("Suggestions", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
                         }
                         offers.forEach { o ->
