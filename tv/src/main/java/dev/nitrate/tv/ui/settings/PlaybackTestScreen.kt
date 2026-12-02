@@ -209,8 +209,9 @@ fun PlaybackTestScreen(
             // The profile 7 clips after the rest; the heavy one only when the Companion has it.
             val heavy = runCatching { server?.checkClips().orEmpty().any { it.id == PlaybackTest.HEAVY_FEL_CLIP } }.getOrDefault(false)
             profile7List = PlaybackTest.profile7Clips(heavy, native)
-            libraryList = runCatching { server?.heaviestFiles(PlaybackTest.softwareOnly(capabilities)).orEmpty() }.getOrDefault(emptyList())
-                .filter { server?.videoFileUrl(it.itemId) != null }.map(PlaybackTest::librarySample)
+            // The library's hardest file of each format decoded only in software, and of hardware ones near their limits.
+            libraryList = runCatching { server?.heaviestFiles(PlaybackTest.sampleCodecs(capabilities)).orEmpty() }.getOrDefault(emptyList())
+                .filter { PlaybackTest.worthSampling(capabilities, it) && server?.videoFileUrl(it.itemId) != null }.map(PlaybackTest::librarySample)
             for (clip in PlaybackTest.CLIPS + libraryList + profile7List) {
                 running = clip
                 decoder = null
@@ -346,17 +347,20 @@ fun PlaybackTestScreen(
             items(PlaybackTest.CLIPS, key = { it.key }) { clip ->
                 ResultRow(clip, results.firstOrNull { it.clip == clip }, clip.claimed(capabilities), clip == running)
             }
-            // Formats with no hardware decoder here: the library's hardest file of each, timed as a real watch.
+            // The library's hardest file of each format decoded only in software, and of hardware ones near their limits, timed as a real watch.
             val software = PlaybackTest.softwareOnly(capabilities)
-            if (software.isNotEmpty()) item(key = "library") {
+            if (software.isNotEmpty() || libraryList.isNotEmpty()) item(key = "library") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Software decoding", style = MaterialTheme.typography.titleMedium)
+                    Text("Your hardest files", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "${software.joinToString { dev.nitrate.core.playback.codecLabel(it) }} · needs the Nitrate Companion",
+                        listOfNotNull(
+                            software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.codecLabel(it) }?.let { "$it in software" },
+                            "hardware formats near their limits",
+                        ).joinToString(" · ") + " · needs the Nitrate Companion",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     saved?.deviceCheck?.takeIf { libraryList.isEmpty() }?.let { check ->
-                        software.mapNotNull { c -> check.clips[PlaybackTest.libraryKey(c)]?.let { c to it } }.forEach { (c, r) ->
+                        PlaybackTest.sampleCodecs(capabilities).mapNotNull { c -> check.clips[PlaybackTest.libraryKey(c)]?.let { c to it } }.forEach { (c, r) ->
                             Text("${dev.nitrate.core.playback.codecLabel(c)}: ${r.outcome.label}" + (if (r.shown + r.dropped > 0) ", ${r.dropped} of ${r.shown + r.dropped} frames dropped" else ""),
                                 style = MaterialTheme.typography.bodySmall)
                         }

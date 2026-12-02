@@ -129,4 +129,28 @@ class DolbyVisionAdviceTest {
         assertTrue(clip("Dolby Vision 8.1 4K").claimed(displayOnly))
         assertFalse(clip("Dolby Vision 5 4K").claimed(displayOnly))
     }
+
+    /** Hardware formats are sampled only when the library's hardest file comes near the decoder's rating; too much, and only 4K is converted. */
+    @Test
+    fun `hardware formats near their limits are sampled, and a slow one converts only above 1080p`() {
+        val box = caps(video = listOf(video("hevc").copy(fps4k = 30f, fps1080 = 60f), video("h264")))
+        assertTrue(PlaybackTest.worthSampling(box, HeaviestFile("hevc", "a", 3840, 2160, 29.97, 40_000_000)))
+        assertTrue(!PlaybackTest.worthSampling(box, HeaviestFile("hevc", "b", 3840, 2160, 23.976, 40_000_000)))
+        assertTrue(PlaybackTest.worthSampling(box, HeaviestFile("hevc", "c", 3840, 2160, 23.976, 80_000_000)))
+        assertTrue(!PlaybackTest.worthSampling(box, HeaviestFile("h264", "d", 1920, 1080, 23.976, 20_000_000)))
+        val sample = PlaybackTest.librarySample(HeaviestFile("hevc", "a", 3840, 2160, 29.97, 40_000_000, runTimeMs = 6_000_000))
+        val slow = ClipResult(sample, Outcome.SLOW, "c2.vendor.hevc", "Dropped 60 of 600 frames", 540, 60)
+        val s = PlaybackTest.suggestions(listOf(slow), box, PlaybackSettings()).fold(PlaybackSettings()) { acc, x -> x.apply(acc) }
+        assertEquals(1080, s.codecMaxHeight["hevc"])
+        assertEquals(null, s.overrides["hevc"])
+    }
+
+    @Test
+    fun `the 4-2-2 clip is claimed only where a decoder takes the profile`() {
+        val clip = PlaybackTest.CLIPS.first { it.profile == "high 4:2:2" }
+        val noProfile = caps(video = listOf(video("h264").copy(missingProfiles = setOf("high 4:2:2"))))
+        assertTrue(!clip.claimed(noProfile))
+        assertTrue(clip.claimed(caps(video = listOf(video("h264").copy(missingProfiles = setOf("high 4:2:2"), softwareProfiles = true)))))
+        assertTrue(clip.claimed(caps(video = listOf(video("h264")))))
+    }
 }

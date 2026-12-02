@@ -29,6 +29,8 @@ data class TestClip(
     val level: Int? = null,
     /** Its frame rate. */
     val fps: Int = 24,
+    /** The profile it tests, in Jellyfin's name ("high 4:2:2"), when that's what it tests. */
+    val profile: String? = null,
 ) {
     val uri get() = "asset:///testclips/$asset"
 
@@ -53,7 +55,9 @@ data class TestClip(
             val levelOk = level == null || v?.maxLevel == null || v.maxLevel >= level
             val rate = if (height > 1080) v?.fps4k else v?.fps1080
             val fpsOk = rate == null || rate >= fps
-            v != null && v.maxHeight >= height && (!tenBit || v.tenBit) && (hdr == null || hdr in caps.hdr) && dv && levelOk && fpsOk
+            // A profile the device's decoders lack plays only where Nitrate's decoder takes it.
+            val profileOk = profile == null || v == null || profile !in v.missingProfiles || v.softwareProfiles
+            v != null && v.maxHeight >= height && (!tenBit || v.tenBit) && (hdr == null || hdr in caps.hdr) && dv && levelOk && fpsOk && profileOk
         }
     }
 }
@@ -131,6 +135,8 @@ object PlaybackTest {
         TestClip("av1_1080p.mp4", "AV1 1080p", ClipKind.VIDEO, "av1", 1080),
         TestClip("av1_2160p_10bit.mp4", "AV1 4K 10-bit", ClipKind.VIDEO, "av1", 2160, tenBit = true),
         TestClip("mpeg2_1080p.ts", "MPEG-2 1080p", ClipKind.VIDEO, "mpeg2video", 1080),
+        TestClip("mpeg4_1080p.mp4", "MPEG-4 Part 2 1080p", ClipKind.VIDEO, "mpeg4", 1080),
+        TestClip("h264_1080p_422.mp4", "H.264 1080p 4:2:2", ClipKind.VIDEO, "h264", 1080, profile = "high 4:2:2"),
         TestClip("aac_stereo.m4a", "AAC stereo", ClipKind.AUDIO, "aac"),
         TestClip("mp3_stereo.mp3", "MP3 stereo", ClipKind.AUDIO, "mp3"),
         TestClip("ac3_51.mka", "Dolby Digital 5.1", ClipKind.AUDIO, "ac3"),
@@ -140,6 +146,8 @@ object PlaybackTest {
         TestClip("opus_stereo.webm", "Opus stereo", ClipKind.AUDIO, "opus"),
         TestClip("vorbis_stereo.ogg", "Vorbis stereo", ClipKind.AUDIO, "vorbis"),
         TestClip("flac_stereo.flac", "FLAC stereo", ClipKind.AUDIO, "flac"),
+        TestClip("alac_stereo.m4a", "ALAC stereo", ClipKind.AUDIO, "alac"),
+        TestClip("mp2_stereo.mka", "MP2 stereo", ClipKind.AUDIO, "mp2"),
     )
 
     /** How long a stretch of a library file plays ([librarySample]). */
@@ -167,6 +175,24 @@ object PlaybackTest {
 
     /** Video formats this device decodes only in software (no hardware decoder of its own). */
     fun softwareOnly(caps: DeviceCapabilities): List<String> = caps.video.values.filter { !it.hardware }.map { it.codec }.distinct().sorted()
+
+    /** Formats whose hardest library file is worth asking for: the software-only ones, and every hardware one (kept only when near its limits, [worthSampling]). */
+    fun sampleCodecs(caps: DeviceCapabilities): List<String> = caps.video.keys.sorted()
+
+    /**
+     * Whether the library's hardest [file] of its format is worth a 20-second play here: always for
+     * a format decoded only in software; for a hardware one, only when the file comes near what the
+     * decoder is rated for (90 % of the frame rate it sustains at that size, or above 1080p at
+     * 60 Mbps and more), so a test isn't spent on files it plays with room to spare.
+     */
+    fun worthSampling(caps: DeviceCapabilities, file: HeaviestFile): Boolean {
+        val c = caps.video[file.codec] ?: return false
+        if (!c.hardware) return true
+        if (file.height > c.maxHeight) return false
+        val rated = if (file.height > 1080) c.fps4k else c.fps1080
+        val fps = file.frameRate ?: return false
+        return (rated != null && fps >= rated * 0.9) || (file.height > 1080 && (file.bitRate ?: 0) >= 60_000_000)
+    }
 
     /**
      * A stretch of [file], the hardest of its format in the library: [LIBRARY_SAMPLE_MS] from a third
@@ -221,6 +247,15 @@ object PlaybackTest {
         for (r in all.filter { it.clip.fromLibrary != null && !it.ok }) {
             val codec = r.clip.codec
             if (current.overrides[codec] == Override.NEVER) continue
+            // A hardware format whose hardest file (4K, near the decoder's limits) was too much: only above 1080p, not the whole format.
+            val hw = caps.video[codec]?.hardware == true
+            if (hw && r.clip.height > 1080) {
+                if ((current.codecMaxHeight[codec] ?: Int.MAX_VALUE) <= 1080) continue
+                out += Suggestion("Have the server convert ${codecLabel(codec)} above 1080p here: ${r.clip.label.replaceFirstChar { it.lowercase() }}: ${r.detail.replaceFirstChar { it.lowercase() }}") {
+                    it.copy(codecMaxHeight = it.codecMaxHeight + (codec to 1080))
+                }
+                continue
+            }
             out += Suggestion("Have the server convert ${codecLabel(codec)} here: ${r.clip.label.replaceFirstChar { it.lowercase() }}: ${r.detail.replaceFirstChar { it.lowercase() }}") {
                 it.copy(overrides = it.overrides + (codec to Override.NEVER))
             }

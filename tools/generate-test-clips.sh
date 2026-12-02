@@ -34,6 +34,10 @@ tone() { echo "sine=frequency=440:duration=$D"; }
 "${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libsvtav1 -pix_fmt yuv420p -crf 55 -preset 12 -svtav1-params verbosity=0 -an av1_1080p.mp4
 "${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libsvtav1 -pix_fmt yuv420p10le -crf 58 -preset 12 -svtav1-params verbosity=0 -an av1_2160p_10bit.mp4
 "${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v mpeg2video -q:v 20 -an mpeg2_1080p.ts
+# MPEG-4 Part 2 (DivX/Xvid-era files) and H.264 4:2:2 (camera files): FFmpeg's own encoders and
+# libx264. No VC-1 clip: FFmpeg has no VC-1 encoder (the library's own VC-1 files are sampled instead).
+"${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v mpeg4 -q:v 31 -g 48 -an mpeg4_1080p.mp4
+"${FF[@]}" -f lavfi -i "$(src 1920x1080)" -c:v libx264 -profile:v high422 -pix_fmt yuv422p -crf 40 -an h264_1080p_422.mp4
 
 # Audio only, so a failure points at the audio decoder or HDMI passthrough.
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a aac -b:a 96k aac_stereo.m4a
@@ -45,6 +49,9 @@ tone() { echo "sine=frequency=440:duration=$D"; }
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a libopus -b:a 64k opus_stereo.webm
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a libvorbis -q:a 2 vorbis_stereo.ogg
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a flac flac_stereo.flac
+"${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a alac alac_stereo.m4a
+# MPEG audio layer II, as TV recordings carry it.
+"${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a mp2 -b:a 192k mp2_stereo.mka
 
 ls -la "$OUT"
 du -sh "$OUT"
