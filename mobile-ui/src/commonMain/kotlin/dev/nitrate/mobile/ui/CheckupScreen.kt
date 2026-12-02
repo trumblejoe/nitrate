@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings → Tools → Checkup on a phone, tablet or computer (core `setup/Checkup`): this device's
- * speakers, the audio sync check this phone runs for a TV and when to run it again, setup steps an
+ * speakers, Check with your phone (the TV & receiver check and audio sync this phone runs for a TV), setup steps an
  * update added, and Undo for the last sitting of checks. The TV's own checks are on the TV.
  */
 @Composable
@@ -45,7 +45,7 @@ fun CheckupScreen(actions: AppActions) {
     val newSteps by produceState(emptyList<dev.nitrate.core.setup.SetupStep>()) {
         value = Checkup.newSetupSteps(c.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries.filter { it != dev.nitrate.core.setup.SetupStep.MENU && it != dev.nitrate.core.setup.SetupStep.WIRING })
     }
-    val syncMeter = dev.nitrate.mobile.platform.rememberSyncMeter()
+    val phoneChecks = dev.nitrate.mobile.platform.rememberSyncMeter() != null || dev.nitrate.mobile.platform.rememberCheckWatcher() != null
     var confirmUndo by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -90,13 +90,13 @@ fun CheckupScreen(actions: AppActions) {
                 )
             }
         }
-        if (syncMeter != null) {
+        if (phoneChecks) {
             group("Your TV")
             item {
                 ListItem(
-                    modifier = Modifier.clickable { actions.nav.navigate(AvSyncRoute) },
-                    headlineContent = { Text("Audio sync check") },
-                    supportingContent = { Text("With Nitrate open on the TV · ${CheckupPart.AUDIO_SYNC.takes}") },
+                    modifier = Modifier.clickable { actions.nav.navigate(PhoneCheckRoute()) },
+                    headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) },
+                    supportingContent = { Text("TV & receiver check, then audio sync · with Nitrate open on the TV") },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }

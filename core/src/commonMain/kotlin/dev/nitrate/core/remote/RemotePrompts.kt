@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * A question the TV is asking on screen ("Still watching?", Up Next, a scene in the credits), sent
- * to the user's phones so it can be answered from the remote too. Carried as Jellyfin messages
+ * A question the TV is asking on screen ("Still watching?", Up Next, a scene in the credits, its
+ * Checkup asking for a phone), sent to the user's phones so it can be answered from the remote too. Carried as Jellyfin messages
  * between the user's own sessions (headers [PROMPT], [PROMPT_GONE], [ANSWER]), so no plugin is
  * needed; apps never show these as messages.
  */
@@ -19,8 +19,14 @@ data class RemotePrompt(
     val title: String,
     val detail: String? = null,
     val choices: List<Choice>,
+    /** CHECK_WITH_PHONE: what the phone runs for this TV ([dev.nitrate.core.setup.PhoneCheck]). */
+    val check: dev.nitrate.core.setup.PhoneCheckPlan? = null,
 ) {
-    enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE }
+    /**
+     * CHECK_WITH_PHONE: the TV's Checkup asks a phone to open "Check with your phone" for it (not a
+     * question about what plays: the phone asks it over any page, and opening the page answers it).
+     */
+    enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE, CHECK_WITH_PHONE }
 
     @Serializable data class Choice(val id: String, val label: String)
 

@@ -26,6 +26,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.navigation.compose.composable
 import androidx.tv.material3.MaterialTheme
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -4377,8 +4378,20 @@ class TvScreenshotTest {
         press("ok")
         settle(300)
         check(shows("Checkup · 2 of 2")) { "on to the phone's part" }
-        check(shows("Nitrate › Settings › Tools › Audio sync check", )) { "where to start it on the phone" }
-        check(focusedHasText("Finish")) { "focus on Finish while the phone does its part; focused: ${focusedNodes()}" }
+        check(shows("On your phone: Nitrate › Settings › Tools › Check with your phone")) { "where to start it on the phone" }
+        repeat(20) { if (!focusedHasText("Ask my phone")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Ask my phone")) { "asking the phones takes focus; focused: ${focusedNodes()}" }
+        // Asking: the waiting panel, its Cancel focused (audio sync has no going on without a phone); Back closes it, focus back on Ask my phone.
+        press("ok")
+        settle(300)
+        check(shows("Waiting for your phone · open Nitrate on your phone")) { "the TV waits for a phone" }
+        check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
+        press("back")
+        settle(300)
+        check(!shows("Waiting for your phone · open Nitrate on your phone")) { "Back closes the waiting" }
+        check(focusedHasText("Ask my phone")) { "focus back where it was; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasText("Finish")) press("up") }
+        check(focusedHasText("Finish")) { "Up reaches Finish while the phone does its part; focused: ${focusedNodes()}" }
         // Meanwhile the phone's check saved a correction here.
         kotlinx.coroutines.runBlocking { runContainer!!.playbackSettings.update { it.copy(audioDelayMs = 40) } }
         settle(300)
@@ -4399,6 +4412,84 @@ class TvScreenshotTest {
     }
 
     private var runContainer: AppContainer? = null
+    private var testNav: androidx.navigation.NavHostController? = null
+
+    /**
+     * Settings → Checkup with the TV check and audio sync due: Check with your phone beside Run
+     * what's due (Right reaches it), the due parts saying the phone can do them, and OK on it asks
+     * the phones: "Waiting for your phone", what it'll run, Go on without it focused, then Cancel.
+     */
+    @Test fun checkupPhoneWaiting() = shoot("tv-checkup-phone-waiting", setup = { c ->
+        c.playbackSettings.update { it.copy(deviceCheck = null, measuredSync = emptyMap()) }
+    }, act = {
+        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run what's due")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Run what's due")) { "Run what's due takes focus; focused: ${focusedNodes()}" }
+        check(shows("With your phone: fewer questions")) { "the TV check says the phone can do it" }
+        press("right")
+        check(focusedHasText("Check with your phone")) { "Right reaches Check with your phone; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(shows("Waiting for your phone · open Nitrate on your phone")) { "the TV waits for a phone" }
+        check(shows("TV & receiver check, then audio sync")) { "what the phone will run" }
+        check(focusedHasText("Go on without it")) { "going on without it takes focus; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Cancel")) { "Right reaches Cancel; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }
+
+    /** Back closes the waiting (the phones stop being asked) and focus goes back to the button that opened it. */
+    @Test fun checkupPhoneWaitingBack() = shoot("tv-checkup-phone-waiting-back", setup = { c ->
+        c.playbackSettings.update { it.copy(deviceCheck = null, measuredSync = emptyMap()) }
+    }, act = {
+        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run what's due")) { Thread.sleep(25); settle(100) } }
+        press("right", "ok")
+        settle(300)
+        check(shows("Waiting for your phone")) { "waiting" }
+        press("back")
+        settle(300)
+        check(!shows("Waiting for your phone")) { "Back closes it" }
+        check(focusedHasText("Check with your phone")) { "focus back on the button; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }
+
+    /**
+     * A phone's sitting moving on from the TV check to its sync clips: the check, left by the phone,
+     * goes under the first clip; coming back to it neither starts it again nor takes the phone that
+     * left as still watching (the phone's audio sync goes on without a press here).
+     */
+    @Test fun tvCheckUnderSyncClips() = shoot("tv-tv-check-after-phone", setup = { c ->
+        c.playbackSettings.update { it.copy(deviceCheck = null) }
+        c.remote.start()
+    }, act = {
+        repeat(60) { if (!shows("Your phone is watching · Pixel 8")) { Thread.sleep(25); settle(100) } }
+        check(shows("Your phone is watching · Pixel 8")) { "the phone watches the run" }
+        // The phone's part 1 is over (its UNWATCH; the TV's own at the end of the run is the same).
+        (runContainer!!.server as dev.nitrate.testing.FakeServer).serverEvents.tryEmit(
+            dev.nitrate.core.events.ServerEvent.General("DisplayMessage", mapOf(
+                "Header" to dev.nitrate.core.remote.RemoteSync.HEADER,
+                "Text" to dev.nitrate.core.remote.RemoteSync.encode(dev.nitrate.core.remote.RemoteSync(dev.nitrate.core.remote.RemoteSync.Kind.UNWATCH, "run-1")),
+            )),
+        )
+        repeat(40) { if (shows("Your phone is watching")) { Thread.sleep(25); settle(100) } }
+        check(!shows("Your phone is watching")) { "the phone has left" }
+        // Its first sync clip opens over the check, then closes back to it.
+        testNav!!.navigate("clip")
+        settle(500)
+        check(shows("Sync clip")) { "the clip's page" }
+        testNav!!.popBackStack()
+        settle(1_500)
+        check(shows("TV & receiver check")) { "back on the check" }
+        check(!shows("Your phone is watching")) { "the phone that left isn't taken as watching again" }
+        check(!shows("Back to stop")) { "and the check doesn't start again" }
+    }) { c ->
+        runContainer = c
+        val nav = androidx.navigation.compose.rememberNavController()
+        testNav = nav
+        androidx.navigation.compose.NavHost(nav, startDestination = "check") {
+            composable("check") {
+                dev.nitrate.tv.ui.settings.TvCheckScreen(c, start = true, phone = dev.nitrate.tv.ui.settings.WatchingPhone("phone-1", "run-1", "Pixel 8"))
+            }
+            composable("clip") { androidx.tv.material3.Text("Sync clip") }
+        }
+    }
 
     /** Checks to run: a dot on the rail's Settings stop (said as "Checks to run"), never a pop-up. */
     @Test fun railSettingsCheckupDot() = shoot("tv-rail-checkup-dot", { c ->

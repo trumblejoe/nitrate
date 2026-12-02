@@ -41,7 +41,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Settings → Checkup → Run what's due: the due checks one after another, in the Checkup's order
- * (speakers, playback test, TV & receiver check, sound timing, then the phone's audio sync check),
+ * (speakers, playback test, TV & receiver check, sound timing, then the phone's audio sync check,
+ * whose step asks the household's phones to open Check with your phone for it, [PhoneCheckWaiting]),
  * each started at once and only its new parts where that's all that's due. A strip at the top says
  * where it is and holds Next (or Skip); the check's own page is below it, with whatever it offers
  * to change. Then a summary: each check as it stands now, what changed in Picture & sound in this
@@ -91,11 +92,19 @@ fun CheckupRunScreen(
                 CheckupPart.TV_CHECK -> TvCheckScreen(container, start = true, onlyNew = onlyNew)
                 CheckupPart.SOUND_TIMING -> SoundTimingScreen(container, start = true, onlyNew = onlyNew)
                 CheckupPart.AUDIO_SYNC -> Column(Modifier.padding(horizontal = 58.dp, vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Only a phone times it: the household's phones are asked to open Check with your phone for this TV.
+                    val ask = remember { FocusRequester() }
+                    var waiting by remember { mutableStateOf(false) }
                     Text("Audio sync check", style = MaterialTheme.typography.headlineMedium)
-                    Text("On your phone: Nitrate › Settings › Tools › Audio sync check", style = MaterialTheme.typography.titleLarge)
+                    Text("On your phone: Nitrate › Settings › Tools › ${dev.nitrate.core.setup.PhoneCheck.TITLE}", style = MaterialTheme.typography.titleLarge)
                     Text("Keep Nitrate open here · sit where you watch · ${CheckupPart.AUDIO_SYNC.takes}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Saved on the phone, it comes here by itself; then Finish", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    LaunchedEffect(Unit) { runCatching { nextFocus.requestFocus() } }
+                    Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text("Ask my phone") }
+                    if (waiting) PhoneCheckWaiting(
+                        container, dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false, audioSync = true), onWithout = null,
+                        onClose = { waiting = false; runCatching { ask.requestFocus() } },
+                    )
+                    LaunchedEffect(Unit) { runCatching { ask.requestFocus() } }
                 }
             }
         }

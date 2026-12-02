@@ -71,7 +71,7 @@ import kotlinx.serialization.Serializable
 
 /** Settings → Tools → TV & receiver check (the Companion plugin's clips). */
 /** The TV & receiver check; with [run], a phone ([phone], named [phoneName]) watching it, which starts it at once. */
-@Serializable data class TvCheckRoute(val phone: String? = null, val run: String? = null, val phoneName: String? = null)
+@Serializable data class TvCheckRoute(val phone: String? = null, val run: String? = null, val phoneName: String? = null, val onlyNew: Boolean = false)
 
 /** The phone's audio sync check playing one of its clips here ([dev.nitrate.core.playback.AvSync]). */
 /** A sync clip for the phone's check, or (with [itemId]) a library title's sound from [startMs] for [durationMs]. */

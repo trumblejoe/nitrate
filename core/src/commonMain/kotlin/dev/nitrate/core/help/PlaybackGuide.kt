@@ -88,7 +88,7 @@ object PlaybackGuide {
         ),
         GuideSection(
             "avsync", "Audio sync check with your phone",
-            "On a phone (Android or iPhone), Settings → Tools → Audio sync check times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.",
+            "On a phone (Android or iPhone), Settings → Tools → Check with your phone times your TV's sound against its picture. Nitrate on the TV plays short clips of white flashes and beeps: in each way its sound can go out (decoded in stereo, 5.1 and 7.1, and each surround format sent untouched), at 60 and 50 Hz as well as a film's 24, and in HDR10, HLG, HDR10+, Dolby Vision and dual-layer Dolby Vision (profile 7, played as this TV plays it). The phone's camera sees the flashes and its microphone hears the beeps, and the gap between them is your TV's and receiver's own delay.",
             steps = listOf(
                 "Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.",
                 "Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.",

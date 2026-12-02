@@ -79,11 +79,19 @@ import kotlinx.serialization.Serializable
 @Serializable object GuideRoute
 @Serializable object PlaybackOverviewRoute
 
-/** Settings → Tools → Audio sync check (phones with a camera and microphone: Android). */
-@Serializable object AvSyncRoute
-
-/** Settings → Tools → Phone watches the TV check ([dev.nitrate.core.playback.PhoneWatch]; Android phones and iPhones). */
-@Serializable object PhoneWatchRoute
+/**
+ * Settings → Tools → Check with your phone ([dev.nitrate.core.setup.PhoneCheck]; Android phones and
+ * iPhones): the TV & receiver check watched by the phone, then the audio sync check, in one sitting.
+ * Opened from a TV's Checkup asking ([asked]): that TV ([tv], its device id) already chosen, and what
+ * its Checkup says is due ([tvCheck], [onlyNew], [audioSync]) chosen to run.
+ */
+@Serializable data class PhoneCheckRoute(
+    val tv: String? = null,
+    val asked: Boolean = false,
+    val tvCheck: Boolean = true,
+    val onlyNew: Boolean = false,
+    val audioSync: Boolean = true,
+)
 
 /** Settings → Tools → Checkup ([dev.nitrate.core.setup.Checkup]). */
 @Serializable object CheckupRoute
@@ -487,8 +495,13 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }
             screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
             screen<PlaybackOverviewRoute> { PlaybackOverviewScreen(actions) }
-            screen<AvSyncRoute> { dev.nitrate.mobile.platform.rememberSyncMeter()?.let { m -> AvSyncScreen(actions, m) } }
-            screen<PhoneWatchRoute> { PhoneWatchScreen(actions, dev.nitrate.mobile.platform.rememberCheckWatcher()) }
+            screen<PhoneCheckRoute> { entry ->
+                val r = entry.toRoute<PhoneCheckRoute>()
+                PhoneCheckScreen(
+                    actions, dev.nitrate.mobile.platform.rememberCheckWatcher(), dev.nitrate.mobile.platform.rememberSyncMeter(),
+                    tvDevice = r.tv, ask = if (r.asked) dev.nitrate.core.setup.PhoneCheckPlan(r.tvCheck, r.onlyNew, r.audioSync) else null,
+                )
+            }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<SkipMarksRoute> { SkipMarksScreen(actions) }
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
@@ -684,6 +697,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             ScheduleChangePrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
             // "Also count it for Suzy, where it's next too?": once the player has closed.
             CountingPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            // A TV's Checkup asking for a phone: Check with your phone, that TV chosen (not over the page itself or a player).
+            PhoneCheckPrompt(actions, hidden = currentEntry?.destination?.let { it.hasRoute(PlayerRoute::class) || it.hasRoute(PhoneCheckRoute::class) } == true)
         }
         FirstRunSetupHost(container)
         LaunchedEffect(Unit) { container.updater.checkIfDue() }

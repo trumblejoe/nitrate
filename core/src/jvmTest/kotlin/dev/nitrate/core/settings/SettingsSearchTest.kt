@@ -22,9 +22,11 @@ class SettingsSearchTest {
         assertTrue(SettingsSearch.find("new episodes", tv = true).isEmpty())
         assertTrue(SettingsSearch.find("library health", tv = true).isEmpty())
         assertEquals("Library health", SettingsSearch.find("library health", tv = true, admin = true).first().title)
-        // The phone watching the TV check is found on phones, not on the TV it watches.
-        assertEquals("Phone watches the TV check", SettingsSearch.find("phone watches", tv = false).first().title)
-        assertTrue(SettingsSearch.find("judder camera", tv = false).any { it.place == SettingsPlace.PHONE_WATCH })
+        // One page for both phone checks, found by its name and by the two old pages' names.
+        assertEquals("Check with your phone", SettingsSearch.find("phone watches", tv = false).first().title)
+        assertEquals("Check with your phone", SettingsSearch.find("audio sync check", tv = false).first().title)
+        assertTrue(SettingsSearch.find("judder camera", tv = false).any { it.place == SettingsPlace.PHONE_CHECK })
+        assertTrue(SettingsSearch.find("check with your phone", tv = true).isEmpty())
         assertTrue(SettingsSearch.find("phone watches", tv = true).isEmpty())
     }
 

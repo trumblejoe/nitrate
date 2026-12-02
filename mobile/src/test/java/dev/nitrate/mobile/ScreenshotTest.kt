@@ -1597,141 +1597,228 @@ class ScreenshotTest {
         c.refreshAccount()
     }) { SettingsPageScreen(it, SettingsPage.UPDATES) }
 
-    /**
-     * Audio sync check: the account's Nitrate TVs to choose from (the one taking Nitrate's remote
-     * commands first and chosen), Look again, the time it takes, Start.
-     */
-    @Test fun avSync() = shoot("phone-av-sync", act = {
-        compose.onNodeWithText("Point the camera at Living room TV from where you sit").assertExists()
-        compose.onNodeWithText("Bedroom TV").assertExists()
-        compose.onNodeWithText("Look again").assertExists()
-        // The flashing and beeping is said before Start, and Start asks first.
-        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertExists()
-        compose.onNodeWithText("Start (about 2 min)").assertExists()
-    }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
-
-    /**
-     * Audio sync check results, for the sound output measured: sound by way out (stereo in sync, 5.1 and DTS corrected), picture
-     * (60 Hz and Dolby Vision against 24 Hz), a clip that wasn't heard, the lossless format no clip
-     * can time that the library holds, and Save on the TV.
-     */
-    @Test fun avSyncResults() = shoot("phone-av-sync-results", act = {
-        compose.onNodeWithText("On DENON-AVR (HDMI)").assertExists()
-        compose.onNodeWithText("Decoded here · 5.1").assertExists()
-        compose.onNodeWithText("−80 ms (sound earlier)").assertExists()
-        compose.onNodeWithText("Dolby Vision").assertExists()
-        // The TV sends both untouched, but the library holds only DTS-HD MA (no Atmos in E-AC-3), so only it is named.
-        compose.onNodeWithText("Not timed: DTS-HD MA / DTS:X. No test clip can be made for these, so they get no correction.").assertExists()
-        compose.onNodeWithText("✓ Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
-        compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
-    }) { a ->
-        fun r(format: String, output: String, late: Int, rate: String = "24") =
-            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = rate)
-        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(
-            r("pcm", "pcm2", 6),
-            r("pcm6", "pcm6", 40),
-            r("dts", "dts", 80),
-            r("picture:60", "pcm2", 26, rate = "60"),
-            r("picture:dovi", "pcm2", 61),
-            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
-            r("again:pcm", "pcm2", 14),
-        ), shownUntimed = listOf("dtshd", "eac3joc"), shownDevice = "DENON-AVR (HDMI)")
+    /** Waits (on real threads too) until [text] shows. */
+    private fun waitFor(text: String, tries: Int = 80) {
+        repeat(tries) { if (compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty()) { Thread.sleep(25); settle(100) } }
     }
 
-    /** Start shows the warning first: flashing light and loud beeps, Start or Cancel. */
-    @Test fun avSyncWarning() = shoot("phone-av-sync-warning", wholeScreen = true, act = {
-        compose.onNodeWithText("Start (about 2 min)").performClick()
+    private fun checkClip(id: String, title: String, kind: String, format: String) = dev.nitrate.core.playback.CheckClip(id, title, kind, format, "")
+
+    /** What the phone saw of four clips: heard (the TV asks the rest), heard nothing, HDR measured, a camera too slow for film motion. */
+    private fun watchedClips() = listOf(
+        checkClip("dts_51", "DTS 5.1", "Sound", "dts") to dev.nitrate.core.playback.PhoneSeen("dts_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = true),
+        checkClip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd") to dev.nitrate.core.playback.PhoneSeen("dolby_truehd_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = false),
+        checkClip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10") to dev.nitrate.core.playback.PhoneSeen("look_peaks_hdr10", dev.nitrate.core.playback.WatchKind.HDR_PEAKS, peakRatio = 3.1f),
+        checkClip("look_cadence", "Film motion · 23.976", "Look", "cadence") to dev.nitrate.core.playback.PhoneWatch.see(
+            "look_cadence", dev.nitrate.core.playback.WatchKind.CADENCE,
+            frames = List(40) { i -> dev.nitrate.core.playback.LightFrame(i * 16_666_667L, 16, 9, List(144) { 100 }) }, cameraFps = 60f,
+        ),
+    ).map { (c, s) -> dev.nitrate.mobile.ui.WatchedClip(c, s) }
+
+    private fun timedResult(format: String, output: String, late: Int, rate: String = "24") =
+        dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = rate)
+
+    /** Audio sync measured for the output: stereo in sync, 5.1 and DTS corrected, 60 Hz and Dolby Vision, TrueHD not heard. */
+    private fun syncResults() = listOf(
+        timedResult("pcm", "pcm2", 6),
+        timedResult("pcm6", "pcm6", 40),
+        timedResult("dts", "dts", 80),
+        timedResult("picture:60", "pcm2", 26, rate = "60"),
+        timedResult("picture:dovi", "pcm2", 61),
+        dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
+        timedResult("again:pcm", "pcm2", 14),
+    )
+
+    /**
+     * Check with your phone: the account's Nitrate TVs to choose from (the one taking Nitrate's remote
+     * commands first and chosen), Look again, both parts or one alone, the two parts in order with
+     * what to point at, the flashing warning, Start on the chosen TV.
+     */
+    @Test fun phoneCheck() = shoot("phone-check", act = {
+        waitFor("Start on Living room TV")
+        compose.onNodeWithText("Check with your phone").assertExists()
+        compose.onNodeWithText("Bedroom TV").assertExists()
+        compose.onNodeWithText("Look again").assertExists()
+        compose.onNodeWithText("Both").assertExists()
+        compose.onNodeWithText("Only the TV & receiver check").assertExists()
+        compose.onNodeWithText("Only audio sync").assertExists()
+        compose.onNodeWithText("1 of 2 · TV & receiver check").assertExists()
+        compose.onNodeWithText("2 of 2 · Audio sync").assertExists()
+        compose.onNodeWithText("The camera at the TV from where you sit · about 2 min").assertExists()
+        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertExists()
+        compose.onNodeWithText("Start on Living room TV").assertExists()
+    }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter) }
+
+    /** Start, with audio sync in the sitting, warns first: flashing light and loud beeps, Start or Cancel. */
+    @Test fun phoneCheckWarning() = shoot("phone-check-warning", wholeScreen = true, act = {
+        waitFor("Start on Living room TV")
+        compose.onNodeWithText("Start on Living room TV").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Flashing light and loud beeps").assertExists()
         compose.onNodeWithText("Cancel").assertExists()
-    }) { a -> dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter) }
+    }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter) }
 
-    /** What was only listened for: the speaker walk, a library title, and a format heard as noise; decoding offered for those. */
-    @Test fun avSyncHeard() = shoot("phone-av-sync-heard", act = {
-        compose.onNodeWithText("Heard").performScrollTo().assertExists()
-        compose.onNodeWithText("✗ Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
-        compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
-        compose.onNodeWithText(dev.nitrate.core.playback.AvSync.HEARD_NOISE).performScrollTo().assertExists()
-        compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
-    }) { a ->
-        fun r(format: String, output: String, late: Int) =
-            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = "24")
-        val speakers = listOf(
-            dev.nitrate.core.playback.HeardSpeaker("Front left", 0), dev.nitrate.core.playback.HeardSpeaker("Front right", -1),
-            dev.nitrate.core.playback.HeardSpeaker("Centre", null), dev.nitrate.core.playback.HeardSpeaker("Surround left", -2),
-            dev.nitrate.core.playback.HeardSpeaker("Surround right", -14),
-        )
-        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(
-            r("pcm", "pcm2", 6),
-            dev.nitrate.core.playback.AvSync.Result("walk6", "pcm6", null, dev.nitrate.core.playback.AvSync.speakerSummary(speakers), "24", speakers = speakers),
-            dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, dev.nitrate.core.playback.AvSync.HEARD_NOISE, "24"),
-            dev.nitrate.core.playback.AvSync.Result("library:dtshd", "dtshd", null, dev.nitrate.core.playback.AvSync.HEARD_NOTHING, "24"),
-            r("again:pcm", "pcm2", 10),
-        ), shownDevice = "DENON-AVR (HDMI)")
-    }
+    /** Only the TV & receiver check: one part, so no "1 of 2" and no flashing warning. */
+    @Test fun phoneCheckOnlyTvCheck() = shoot("phone-check-only-tv", act = {
+        waitFor("Start on Living room TV")
+        compose.onNodeWithText("Only the TV & receiver check").performClick()
+        settle(200)
+        compose.onNodeWithText("TV & receiver check").assertExists()
+        compose.onNodeWithText("2 of 2 · Audio sync").assertDoesNotExist()
+        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertDoesNotExist()
+    }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter) }
 
-    /** Results whose repeat disagrees aren't offered for saving. */
-    @Test fun avSyncUnreliable() = shoot("phone-av-sync-unreliable", act = {
-        compose.onNodeWithText("✗ Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again").performScrollTo().assertExists()
-        compose.onNodeWithText("Save on Living room TV").assertDoesNotExist()
-    }) { a ->
-        fun r(format: String, output: String, late: Int) =
-            dev.nitrate.core.playback.AvSync.Result(format, output, dev.nitrate.core.playback.AvMeasure(late, 15, 4), rate = "24")
-        dev.nitrate.mobile.ui.AvSyncScreen(a, NoMeter, shown = listOf(r("pcm", "pcm2", 35), r("pcm6", "pcm6", -165), r("again:pcm", "pcm2", -150)), shownDevice = "AFTKRT (HDMI)")
-    }
+    /** Opened from the Bedroom TV's Checkup: that TV chosen, and only the TV check's new clips (New ones only, on). */
+    @Test fun phoneCheckAsked() = shoot("phone-check-asked", act = {
+        waitFor("Start on Bedroom TV")
+        compose.onNodeWithText("On Bedroom TV").assertExists()
+        compose.onNodeWithText("New ones only").assertExists()
+        compose.onNodeWithText("1 of 2 · TV & receiver check · new ones only").assertExists()
+        compose.onNodeWithText("2 of 2 · Audio sync").assertExists()
+    }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter, tvDevice = "d3", ask = dev.nitrate.core.setup.PhoneCheckPlan(onlyNew = true)) }
 
     /**
-     * Phone watches the TV check: the account's Nitrate TVs to choose from (the first chosen), Look
-     * again, what it is, Start on the chosen TV.
+     * Part 1 running: where the sitting is, the clip on the TV now, where to hold the phone, the
+     * watcher's own words, what comes next by itself, Stop; and what it saw of the clips before,
+     * marked ✓ yes, ⚠ no and ? not sure (then the TV asks).
      */
-    @Test fun phoneWatch() = shoot("phone-tv-check-watch", act = {
-        repeat(80) { if (compose.onAllNodesWithText("Start on Living room TV").fetchSemanticsNodes().isEmpty()) { Thread.sleep(25); settle(100) } }
-        compose.onNodeWithText("Phone watches the TV check").assertExists()
-        compose.onNodeWithText("The TV & receiver check on Living room TV, answered by this phone's camera and microphone").assertExists()
-        compose.onNodeWithText("Bedroom TV").assertExists()
-        compose.onNodeWithText("Look again").assertExists()
-        compose.onNodeWithText("Start on Living room TV").assertExists()
-    }) { a -> dev.nitrate.mobile.ui.PhoneWatchScreen(a, NoWatcher) }
-
-    /**
-     * Watching: the clip on the TV now, where to hold the phone, the watcher's own words, Stop; and
-     * what it saw of the clips before, marked ✓ yes, ⚠ no and ? not sure (then the TV asks).
-     */
-    @Test fun phoneWatchWatching() = shoot("phone-tv-check-watching", act = {
-        repeat(80) { if (compose.onAllNodesWithText("Stop").fetchSemanticsNodes().isEmpty()) { Thread.sleep(25); settle(100) } }
+    @Test fun phoneCheckPart1() = shoot("phone-check-part1", act = {
+        waitFor("Stop")
+        compose.onNodeWithText("1 of 2 · TV & receiver check").assertExists()
         compose.onNodeWithText("Black steps").assertExists()
         compose.onNodeWithText("Point the phone at the TV").assertExists()
         compose.onNodeWithText("Camera held · 30 pictures a second").assertExists()
-        compose.onNodeWithText("Stop").assertExists()
+        compose.onNodeWithText("Next: Audio sync · it starts by itself").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
         compose.onNodeWithText("? Heard it: the TV asks what the receiver shows").performScrollTo().assertExists()
         compose.onNodeWithText("⚠ No: The phone heard nothing").performScrollTo().assertExists()
         compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
         compose.onNodeWithText("? The phone's camera ran at 60 pictures a second: too slow to time the TV's (it needs 100)").performScrollTo().assertExists()
     }) { a ->
-        fun clip(id: String, title: String, kind: String, format: String) = dev.nitrate.core.playback.CheckClip(id, title, kind, format, "")
-        val seen = listOf(
-            clip("dts_51", "DTS 5.1", "Sound", "dts") to dev.nitrate.core.playback.PhoneSeen("dts_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = true),
-            clip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd") to dev.nitrate.core.playback.PhoneSeen("dolby_truehd_51", dev.nitrate.core.playback.WatchKind.SOUND, heard = false),
-            clip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10") to dev.nitrate.core.playback.PhoneSeen("look_peaks_hdr10", dev.nitrate.core.playback.WatchKind.HDR_PEAKS, peakRatio = 3.1f),
-            clip("look_cadence", "Film motion · 23.976", "Look", "cadence") to dev.nitrate.core.playback.PhoneWatch.see(
-                "look_cadence", dev.nitrate.core.playback.WatchKind.CADENCE,
-                frames = List(40) { i -> dev.nitrate.core.playback.LightFrame(i * 16_666_667L, 16, 9, List(144) { 100 }) }, cameraFps = 60f,
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(
+                dev.nitrate.core.setup.PhoneCheckPlan(), at = dev.nitrate.core.setup.PhonePart.TV_CHECK, seen = watchedClips(),
+                now = dev.nitrate.mobile.ui.LookingAt(checkClip("look_black_steps", "Black steps", "Look", "blacksteps"), dev.nitrate.core.playback.WatchKind.BLACK_STEPS),
+                live = "Camera held · 30 pictures a second",
             ),
-        ).map { (c, s) -> dev.nitrate.mobile.ui.WatchedClip(c, s) }
-        dev.nitrate.mobile.ui.PhoneWatchScreen(
-            a, NoWatcher, shown = seen,
-            shownNow = dev.nitrate.mobile.ui.LookingAt(clip("look_black_steps", "Black steps", "Look", "blacksteps"), dev.nitrate.core.playback.WatchKind.BLACK_STEPS),
-            shownLive = "Camera held · 30 pictures a second",
         )
     }
 
-    /** Where there's no camera and microphone to watch with (Windows): said, and nothing to start. */
-    @Test fun phoneWatchNotHere() = shoot("phone-tv-check-watch-not-here", act = {
+    /** Part 2 running straight after part 1, with no second start: where it is, what to point at, the light and beeps, Stop; part 1's answers below. */
+    @Test fun phoneCheckPart2() = shoot("phone-check-part2", act = {
+        waitFor("Stop")
+        compose.onNodeWithText("2 of 2 · Audio sync").assertExists()
+        compose.onNodeWithText("Point the camera at Living room TV from where you sit").assertExists()
+        compose.onNodeWithText("Starting…").assertExists()
+        compose.onNodeWithText("Next: Audio sync · it starts by itself").assertDoesNotExist()
+        compose.onNodeWithText("TV & receiver check").performScrollTo().assertExists()
+        compose.onNodeWithText("✓ Yes: One grey measured 3.1 times the other: HDR").performScrollTo().assertExists()
+        compose.onNodeWithText("Summary").assertDoesNotExist()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(dev.nitrate.core.setup.PhoneCheckPlan(), at = dev.nitrate.core.setup.PhonePart.AUDIO_SYNC, seen = watchedClips(), ended = "Done"),
+        )
+    }
+
+    /**
+     * The sitting done: one summary of both parts. The TV check's answers; audio sync for the sound
+     * output measured: sound by way out (stereo in sync, 5.1 and DTS corrected), picture (60 Hz and
+     * Dolby Vision against 24 Hz), a clip that wasn't heard, the lossless format no clip can time that
+     * the library holds, and Save on the TV.
+     */
+    @Test fun phoneCheckSummary() = shoot("phone-check-summary", act = {
+        waitFor("Summary")
+        compose.onNodeWithText("TV & receiver check").assertExists()
+        compose.onNodeWithText("Done").assertExists()
+        compose.onNodeWithText("⚠ No: The phone heard nothing").performScrollTo().assertExists()
+        compose.onNodeWithText("Audio sync").performScrollTo().assertExists()
+        compose.onNodeWithText("On DENON-AVR (HDMI)").performScrollTo().assertExists()
+        compose.onNodeWithText("Decoded here · 5.1").performScrollTo().assertExists()
+        compose.onNodeWithText("−80 ms (sound earlier)").performScrollTo().assertExists()
+        compose.onNodeWithText("Dolby Vision").performScrollTo().assertExists()
+        // The TV sends both untouched, but the library holds only DTS-HD MA (no Atmos in E-AC-3), so only it is named.
+        compose.onNodeWithText("Not timed: DTS-HD MA / DTS:X. No test clip can be made for these, so they get no correction.").performScrollTo().assertExists()
+        compose.onNodeWithText("✓ Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
+        compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
+        // Then the way to run it again.
+        compose.onNodeWithText("Again on Living room TV").performScrollTo().assertExists()
+        compose.onNodeWithText("Summary").performScrollTo()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(
+                dev.nitrate.core.setup.PhoneCheckPlan(), seen = watchedClips(), ended = "Done",
+                results = syncResults(), untimed = listOf("dtshd", "eac3joc"), device = "DENON-AVR (HDMI)",
+            ),
+        )
+    }
+
+    /** Audio sync alone, done: what was only listened for (the speaker walk, a library title, a format heard as noise), decoding offered for those. */
+    @Test fun phoneCheckHeard() = shoot("phone-check-heard", act = {
+        waitFor("Summary")
+        compose.onNodeWithText("Heard").performScrollTo().assertExists()
+        compose.onNodeWithText("✗ Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
+        compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
+        compose.onNodeWithText(dev.nitrate.core.playback.AvSync.HEARD_NOISE).performScrollTo().assertExists()
+        compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
+    }) { a ->
+        val speakers = listOf(
+            dev.nitrate.core.playback.HeardSpeaker("Front left", 0), dev.nitrate.core.playback.HeardSpeaker("Front right", -1),
+            dev.nitrate.core.playback.HeardSpeaker("Centre", null), dev.nitrate.core.playback.HeardSpeaker("Surround left", -2),
+            dev.nitrate.core.playback.HeardSpeaker("Surround right", -14),
+        )
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(
+                dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false),
+                results = listOf(
+                    timedResult("pcm", "pcm2", 6),
+                    dev.nitrate.core.playback.AvSync.Result("walk6", "pcm6", null, dev.nitrate.core.playback.AvSync.speakerSummary(speakers), "24", speakers = speakers),
+                    dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, dev.nitrate.core.playback.AvSync.HEARD_NOISE, "24"),
+                    dev.nitrate.core.playback.AvSync.Result("library:dtshd", "dtshd", null, dev.nitrate.core.playback.AvSync.HEARD_NOTHING, "24"),
+                    timedResult("again:pcm", "pcm2", 10),
+                ),
+                device = "DENON-AVR (HDMI)",
+            ),
+        )
+    }
+
+    /** Results whose repeat disagrees aren't offered for saving. */
+    @Test fun phoneCheckUnreliable() = shoot("phone-check-unreliable", act = {
+        waitFor("Summary")
+        compose.onNodeWithText("✗ Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again").performScrollTo().assertExists()
+        compose.onNodeWithText("Save on Living room TV").assertDoesNotExist()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(
+                dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false),
+                results = listOf(timedResult("pcm", "pcm2", 35), timedResult("pcm6", "pcm6", -165), timedResult("again:pcm", "pcm2", -150)), device = "AFTKRT (HDMI)",
+            ),
+        )
+    }
+
+    /** Where there's no camera and microphone (Windows): said, and nothing to start. */
+    @Test fun phoneCheckNotHere() = shoot("phone-check-not-here", act = {
         compose.onNodeWithText("Not on this device: it needs a phone's camera and microphone").assertExists()
         compose.onNodeWithText("Open it in Nitrate on your phone · Settings › Tools").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
-    }) { a -> dev.nitrate.mobile.ui.PhoneWatchScreen(a, null) }
+    }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, null, null) }
+
+    /** A TV's Checkup asking: over any page, which TV and what it would run, Open it or Not now. */
+    @Test fun phoneCheckPrompt() = shoot("phone-check-prompt", wholeScreen = true, act = {
+        compose.onNodeWithText("Check with your phone").assertExists()
+        compose.onNodeWithText("Living room TV · TV & receiver check (new ones only), then audio sync").assertExists()
+        compose.onNodeWithText("Open it").assertExists()
+        compose.onNodeWithText("Not now").assertExists()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckPrompt(
+            a, hidden = false,
+            shown = dev.nitrate.core.setup.PhoneCheck.prompt("phonecheck-1", "d1", "Living room TV", dev.nitrate.core.setup.PhoneCheckPlan(onlyNew = true)),
+        )
+    }
 
     /** A watcher that sees nothing (the page's layout only). */
     private object NoWatcher : dev.nitrate.mobile.platform.CheckWatcher {

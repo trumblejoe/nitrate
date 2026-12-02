@@ -124,7 +124,17 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
                 }
                 if (view?.navigable == true) Chip(if (arrows) "Playback" else "Arrows", selected = arrows) { arrows = !arrows }
             }
-            view?.prompt?.takeIf { it.id !in answered }?.let { p -> PromptCard(p) { choice -> answered = answered + p.id; send { answer(p, choice) } } }
+            view?.prompt?.takeIf { it.id !in answered }?.let { p ->
+                PromptCard(p) { choice ->
+                    answered = answered + p.id
+                    send { answer(p, choice) }
+                    // The TV's Checkup asking for this phone: Open it opens Check with your phone for that TV.
+                    if (p.kind == RemotePrompt.Kind.CHECK_WITH_PHONE && choice == dev.nitrate.core.setup.PhoneCheck.CHOICE_OPEN) {
+                        val plan = p.check ?: dev.nitrate.core.setup.PhoneCheckPlan()
+                        actions.nav.navigate(PhoneCheckRoute(tv = p.deviceId, asked = true, tvCheck = plan.tvCheck, onlyNew = plan.onlyNew, audioSync = plan.audioSync))
+                    }
+                }
+            }
             // Nitrate on a TV: choose on the phone, type, and go straight to a page (not over something playing).
             if (view?.choosable == true) {
                 val name = view?.deviceName ?: "the TV"

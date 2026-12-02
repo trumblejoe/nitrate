@@ -64,10 +64,12 @@ data class RemoteSync(
     val format: String? = null,
     /** SEEN: what the phone measured, a [dev.nitrate.core.playback.PhoneSeen] as JSON ([phoneSeen]). */
     val seen: String? = null,
+    /** WATCH: only the clips not answered yet on the TV ("New ones only"); nothing new ends the watching at once. */
+    val onlyNew: Boolean = false,
 ) {
     /**
      * PLAY, SAVE, STOP: the phone's audio sync check asking the TV. PLAYING, ENDED, SAVED: the TV's answers.
-     * WATCH (phone → TV, [deviceId], [deviceLabel] the phone's name; repeated while watching): watch the
+     * WATCH (phone → TV, [deviceId], [deviceLabel] the phone's name, [onlyNew]; repeated while watching): watch the
      * TV & receiver check. LOOK (TV → phone): a clip starts, [watch] what to measure. SEEN (phone → TV):
      * what it measured, [seen]. UNWATCH (either way; [error] why, if not simply done): watching ends.
      */

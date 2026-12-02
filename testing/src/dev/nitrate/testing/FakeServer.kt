@@ -657,6 +657,14 @@ class FakeServer : MediaServer {
         )
     }
 
+    /** The server's live connection, for tests to say what arrives (messages between the user's devices); nothing otherwise. */
+    val serverEvents = kotlinx.coroutines.flow.MutableSharedFlow<dev.nitrate.core.events.ServerEvent>(extraBufferCapacity = 32)
+    override fun events(): kotlinx.coroutines.flow.Flow<dev.nitrate.core.events.ServerEvent> = serverEvents
+
+    /** Messages sent to other sessions, as (session, header, text). */
+    val messagesSent = java.util.Collections.synchronizedList(mutableListOf<Triple<String, String, String>>())
+    override suspend fun sendMessage(sessionId: String, header: String, text: String) { messagesSent += Triple(sessionId, header, text) }
+
     override suspend fun checkClips() = listOf(
         dev.nitrate.core.playback.CheckClip("hdr10", "HDR10 · 4K", "Picture", "HDR10", "The TV shows HDR (or HDR10), or switches to its HDR picture mode."),
         dev.nitrate.core.playback.CheckClip("dolby_vision_81", "Dolby Vision 8.1 · 4K", "Picture", "DOVI", "A Dolby Vision TV shows Dolby Vision; other HDR TVs show HDR10."),

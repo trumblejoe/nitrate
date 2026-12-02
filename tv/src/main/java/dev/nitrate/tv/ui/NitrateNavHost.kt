@@ -472,7 +472,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
         composable<TvCheckRoute> { e ->
             val r = e.toRoute<TvCheckRoute>()
-            dev.nitrate.tv.ui.settings.TvCheckScreen(container, start = r.run != null, phone = r.run?.let { dev.nitrate.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })
+            dev.nitrate.tv.ui.settings.TvCheckScreen(container, start = r.run != null, onlyNew = r.onlyNew, phone = r.run?.let { dev.nitrate.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })
         }
         composable<CheckupRoute> {
             dev.nitrate.tv.ui.settings.CheckupScreen(
@@ -898,7 +898,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             when (ask.kind) {
                 dev.nitrate.core.remote.RemoteSync.Kind.WATCH -> if (watchedRuns.add(ask.run)) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(TvCheckRoute::class) == true) nav.popBackStack()
-                    nav.navigate(TvCheckRoute(ask.deviceId, ask.run, ask.deviceLabel))
+                    nav.navigate(TvCheckRoute(ask.deviceId, ask.run, ask.deviceLabel, ask.onlyNew))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> if (ask.clipId != null || ask.itemId != null) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(SyncClipRoute::class) == true) nav.popBackStack()

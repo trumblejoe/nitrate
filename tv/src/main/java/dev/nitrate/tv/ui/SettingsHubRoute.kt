@@ -218,8 +218,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)
                     dev.nitrate.core.settings.SettingsPlace.LICENCES -> nav.navigate(LicensesRoute)
                     // Phone only.
-                    dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS, dev.nitrate.core.settings.SettingsPlace.REMOTE, dev.nitrate.core.settings.SettingsPlace.AV_SYNC,
-                    dev.nitrate.core.settings.SettingsPlace.PHONE_WATCH -> Unit
+                    dev.nitrate.core.settings.SettingsPlace.NOTIFICATIONS, dev.nitrate.core.settings.SettingsPlace.REMOTE, dev.nitrate.core.settings.SettingsPlace.PHONE_CHECK -> Unit
                 }
             },
         )

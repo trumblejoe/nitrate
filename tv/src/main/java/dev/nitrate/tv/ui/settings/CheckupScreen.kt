@@ -39,7 +39,9 @@ import kotlinx.coroutines.launch
  * and why it's worth running again (core `setup/Checkup`): a new sound output, a new TV or
  * receiver, clips or formats an update added (run on their own, the rest kept), a starting point
  * not yet timed. Fixes from real plays, setup steps an update added, and Undo for the last sitting
- * of checks (settings put back, results kept). Nothing here changes a setting by itself.
+ * of checks (settings put back, results kept). Where a phone can do a due part (the TV & receiver
+ * check with fewer questions, audio sync), Check with your phone asks the household's phones to
+ * open it for this TV ([PhoneCheckWaiting]). Nothing here changes a setting by itself.
  */
 @Composable
 fun CheckupScreen(
@@ -60,7 +62,12 @@ fun CheckupScreen(
     val newSteps by produceState(emptyList<dev.nitrate.core.setup.SetupStep>()) {
         value = Checkup.newSetupSteps(container.setup.seenSteps(), dev.nitrate.core.setup.SetupStep.entries)
     }
-    var phoneHelp by remember { mutableStateOf(false) }
+    // Waiting for a phone to run Check with your phone (what it's asked to run), and where focus goes back to.
+    var phoneWait by remember { mutableStateOf<dev.nitrate.core.setup.PhoneCheckPlan?>(null) }
+    val phoneButton = remember { FocusRequester() }
+    val syncLine = remember { FocusRequester() }
+    var phoneFrom by remember { mutableStateOf<FocusRequester?>(null) }
+    val phonePlan = facts?.let { dev.nitrate.core.setup.PhoneCheck.plan(items, it) }
     var confirmUndo by remember { mutableStateOf(false) }
     var confirmUpdated by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
@@ -87,11 +94,18 @@ fun CheckupScreen(
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
             )
-            if (Checkup.runOrder(items).isNotEmpty()) {
-                Button(onClick = onRunDue, modifier = Modifier.padding(bottom = 8.dp).focusRequester(first)) {
-                    Text("Run what's due (${Checkup.runOrder(items).size})")
+            val due = Checkup.runOrder(items)
+            if (due.isNotEmpty() || phonePlan != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                if (due.isNotEmpty()) Button(onClick = onRunDue, modifier = Modifier.focusRequester(first)) {
+                    Text("Run what's due (${due.size})")
                 }
+                // The parts a phone can do, asked of the household's phones: fewer questions here.
+                if (phonePlan != null) OutlinedButton(
+                    onClick = { phoneFrom = phoneButton; phoneWait = phonePlan },
+                    modifier = Modifier.focusRequester(phoneButton).then(if (due.isEmpty()) Modifier.focusRequester(first) else Modifier),
+                ) { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) }
             }
+            phonePlan?.let { Text(dev.nitrate.core.setup.PhoneCheck.words(it) + " · with your phone: fewer questions", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
         }
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {
@@ -109,7 +123,7 @@ fun CheckupScreen(
                     Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.brief }.ifEmpty { "Nothing to fix" })
                 },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-                modifier = if (Checkup.runOrder(items).isEmpty()) Modifier.focusRequester(first) else Modifier,
+                modifier = if (Checkup.runOrder(items).isEmpty() && phonePlan == null) Modifier.focusRequester(first) else Modifier,
             )
         }
         val groups = listOf(
@@ -120,8 +134,13 @@ fun CheckupScreen(
         groups.forEachIndexed { g, (title, list) ->
             item(key = "h/$title") { Heading(title) }
             items(list, key = { it.part.id }) { item ->
-                CheckupLine(item, Modifier.then(if (g == 0 && item == list.first() && Checkup.runOrder(items).isEmpty()) Modifier.focusRequester(first) else Modifier)) {
-                    if (item.part == CheckupPart.AUDIO_SYNC) phoneHelp = true else onOpen(item.part)
+                CheckupLine(
+                    item,
+                    Modifier.then(if (g == 0 && item == list.first() && Checkup.runOrder(items).isEmpty() && phonePlan == null && (onYourSetup == null || s == null)) Modifier.focusRequester(first) else Modifier)
+                        .then(if (item.part == CheckupPart.AUDIO_SYNC) Modifier.focusRequester(syncLine) else Modifier),
+                ) {
+                    // Audio sync is only ever timed by a phone: the phones are asked for it.
+                    if (item.part == CheckupPart.AUDIO_SYNC) { phoneFrom = syncLine; phoneWait = dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false, audioSync = true) } else onOpen(item.part)
                 }
             }
         }
@@ -225,14 +244,18 @@ fun CheckupScreen(
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
 
-    if (phoneHelp) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { phoneHelp = false }) {
-        val focus = remember { FocusRequester() }
-        Text("Audio sync check", style = MaterialTheme.typography.headlineSmall)
-        Text("On your phone (Android or iPhone)", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Nitrate › Settings › Tools › Audio sync check", style = MaterialTheme.typography.titleLarge)
-        Text("Keep Nitrate open here · sit where you watch", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Button(onClick = { phoneHelp = false }, modifier = Modifier.padding(top = 12.dp).focusRequester(focus)) { Text("OK") }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    phoneWait?.let { plan ->
+        fun closeWait() {
+            phoneWait = null
+            // Focus back on what opened it (the button, or Audio sync's line).
+            runCatching { (phoneFrom ?: first).requestFocus() }
+        }
+        PhoneCheckWaiting(
+            container, plan,
+            // Without a phone: Run what's due as before (audio sync alone needs one).
+            onWithout = if (plan.tvCheck && Checkup.runOrder(items).isNotEmpty()) ({ phoneWait = null; onRunDue() }) else null,
+            onClose = ::closeWait,
+        )
     }
 
     if (confirmUndo && s != null && snap != null) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { confirmUndo = false }, width = 640) {
@@ -266,6 +289,8 @@ private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Un
         if (item.reasons.isNotEmpty()) addAll(item.reasons) else if (item.state == CheckupState.TO_DO) add(item.part.covers)
         item.lastMs?.let { add("Last run ${dateOf(it)}") }
         if (item.due) add(item.part.takes)
+        // A part the phone can do says so ("With your phone: fewer questions").
+        dev.nitrate.core.setup.PhoneCheck.line(item)?.let(::add)
     }.joinToString(" · ")
     ListItem(
         selected = false, onClick = onClick, enabled = item.state != CheckupState.NOT_HERE,

@@ -124,7 +124,10 @@ fun TvCheckScreen(
     var failed by remember { mutableStateOf<String?>(null) }
     // The phone watching, if one is: what it saw of each clip this run, the clip whose sighting is
     // awaited, why it couldn't tell (by question), and whether a run it watches is under way.
-    var watcher by remember { mutableStateOf(phone) }
+    // Kept while the check is under the phone's sync clips (its next part), so coming back here
+    // neither starts the run again nor takes the phone that already left as watching.
+    var phoneDone by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    var watcher by remember { mutableStateOf(phone.takeUnless { phoneDone }) }
     var phoneName by remember { mutableStateOf(phone?.name) }
     var quietMs by remember { mutableLongStateOf(0L) }
     var waiting by remember { mutableStateOf<CheckClip?>(null) }
@@ -144,7 +147,7 @@ fun TvCheckScreen(
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
     // From the Checkup's Run what's due or a phone's WATCH: the first clip plays as soon as the list is here.
-    var started by remember { mutableStateOf(false) }
+    var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
 
     fun play(clip: CheckClip) {
         encoding = null
@@ -198,6 +201,7 @@ fun TvCheckScreen(
 
     /** The phone is gone: the rest of the run goes back to the usual clips, asked of the person. */
     fun phoneLeft() {
+        if (watcher != null) phoneDone = true
         watcher = null
         watchedRun = false
         queue = PhoneWatch.withoutPhone(queue, catalog)
@@ -302,10 +306,19 @@ fun TvCheckScreen(
         started = true
         val q = all.filterNot(PhoneWatch::isPhoneOnly)
         val fresh = onlyNew && seen.isNotEmpty()
-        val base = toRun(if (fresh) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, q).ifEmpty { q } else q)
+        // A phone asking for New ones only gets just those (none: it goes on to its next part); the
+        // Checkup's Run what's due, the whole check when the new ones are all known here already.
+        val newOnes = dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, q)
+        val base = toRun(if (fresh) (if (watcher != null) newOnes else newOnes.ifEmpty { q }) else q)
         val list = if (fresh) newList(base) else runList(base)
         if (list.isEmpty()) {
-            if (watcher != null) endWatching(if (all.isEmpty()) "Needs the Nitrate Companion on your server" else "Nothing to check here")
+            if (watcher != null) endWatching(
+                when {
+                    all.isEmpty() -> "Needs the Nitrate Companion on your server"
+                    fresh -> dev.nitrate.core.setup.PhoneCheck.NOTHING_NEW
+                    else -> dev.nitrate.core.setup.PhoneCheck.NOTHING_HERE
+                },
+            )
             return@LaunchedEffect
         }
         watchedRun = watcher != null
