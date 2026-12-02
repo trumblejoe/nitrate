@@ -10,7 +10,7 @@ import kotlinx.serialization.Serializable
  *   eARC: plain ARC carries Dolby Digital, Dolby Digital Plus and DTS core only, never TrueHD or DTS-HD.
  * - [RECEIVER_THEN_TV]: into the receiver or soundbar, which decodes everything and passes the
  *   picture on: an older one can stop Dolby Vision, HDR10+ or 4K120 on the way.
- * Stored by name ([PlaybackSettings.wiring]) and shared in receiver records as [key].
+ * Stored by name ([PlaybackSettings.wiring]); the device summary carries [key].
  */
 @Serializable
 enum class Wiring(val label: String, val key: String) {

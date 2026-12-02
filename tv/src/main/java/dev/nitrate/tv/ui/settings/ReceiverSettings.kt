@@ -95,15 +95,15 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
 
 /**
  * Picture & sound → Receiver model: the receiver or soundbar on this sound output, chosen from
- * Nitrate's shared list (the brands its HDMI name names first) or typed, kept per output
- * ([dev.nitrate.core.playback.ReceiverModels]). Shared fixes then match it, not just its HDMI name.
+ * Nitrate's built-in list ([dev.nitrate.core.playback.ModelCatalog], the brands its HDMI name names
+ * first) or typed, kept per output ([dev.nitrate.core.playback.ReceiverModels]).
  */
 @Composable
 internal fun ReceiverModelRow(
     settings: PlaybackSettings,
     output: dev.nitrate.core.playback.SoundOutput,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
-    models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+    models: (String) -> List<dev.nitrate.core.playback.ModelBrand> = { dev.nitrate.core.playback.ModelCatalog.brands(it) },
     found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -124,16 +124,16 @@ internal fun ReceiverModelRow(
 }
 
 /**
- * Picture & sound → TV model: the TV this device shows on, from Nitrate's shared list of TVs (the
- * brand its HDMI name names first, when the device is plugged straight into it) or typed. Shared
- * picture fixes then match this TV box on this TV.
+ * Picture & sound → TV model: the TV this device shows on, from Nitrate's built-in list of TVs (the
+ * brand its HDMI name names first, when the device is plugged straight into it) or typed. The wiring
+ * guide names its maker.
  */
 @Composable
 internal fun TvModelRow(
     settings: PlaybackSettings,
     hdmiName: String,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
-    models: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand>,
+    models: (String) -> List<dev.nitrate.core.playback.ModelBrand> = { dev.nitrate.core.playback.ModelCatalog.brands(it, tvs = true) },
     found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
 ) {
     var open by remember { mutableStateOf(false) }
@@ -154,21 +154,21 @@ internal fun TvModelRow(
 
 /**
  * Choosing a model: what's found on the home network first (its full model number, matched to its
- * series in the shared list), a search (the remote's keyboard, or the phone's Type), the brands the
- * HDMI name names first, "Use …" for a model typed in, None to clear it.
+ * series in the list), a search (the remote's keyboard, or the phone's Type), the brands the HDMI
+ * name names first, "Use …" for a model typed in, None to clear it.
  */
 @Composable
 private fun ModelPicker(
     title: String,
     subtitle: String?,
     chosen: String?,
-    models: suspend () -> List<dev.nitrate.core.playback.ModelBrand>,
+    models: () -> List<dev.nitrate.core.playback.ModelBrand>,
     found: suspend () -> List<dev.nitrate.core.receiver.NetworkDevice> = { emptyList() },
     onDismiss: () -> Unit,
     onChoose: (String) -> Unit,
 ) {
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 640) {
-        val brands by produceState<List<dev.nitrate.core.playback.ModelBrand>?>(null) { value = models() }
+        val brands = remember { models() }
         val nearby by produceState<List<dev.nitrate.core.receiver.NetworkDevice>?>(null) { value = found() }
         var query by remember { mutableStateOf("") }
         val first = remember { FocusRequester() }
@@ -181,7 +181,7 @@ private fun ModelPicker(
             subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             dev.nitrate.tv.ui.components.TvTextField(query, { query = it }, "Search or type the model", Modifier.fillMaxWidth().focusRequester(first))
             val list = brands
-            val choices = dev.nitrate.core.playback.ReceiverModels.choices(list.orEmpty(), query)
+            val choices = dev.nitrate.core.playback.ReceiverModels.choices(list, query)
             val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
             if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
                 ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text("Use \u201c$typed\u201d") })
@@ -190,7 +190,7 @@ private fun ModelPicker(
                 val here = nearby
                 if (here == null) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 here.orEmpty().forEach { d ->
-                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list.orEmpty(), d.brand)
+                    val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list, d.brand)
                     val value = series?.model ?: d.model
                     ListItem(
                         selected = dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
@@ -200,10 +200,7 @@ private fun ModelPicker(
                     )
                 }
             }
-            when {
-                list == null -> Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                list.isEmpty() && typed.isEmpty() -> Text("Type the model", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            if (list.isEmpty() && typed.isEmpty()) Text("Type the model", color = MaterialTheme.colorScheme.onSurfaceVariant)
             choices.forEach { c ->
                 ListItem(
                     selected = dev.nitrate.core.playback.ReceiverModels.key(c.model) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),

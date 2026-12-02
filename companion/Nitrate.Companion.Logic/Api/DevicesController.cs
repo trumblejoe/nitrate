@@ -32,104 +32,13 @@ public class DevicesController : ControllerBase
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly DeviceHub _devices;
     private readonly IUserManager _users;
-    private readonly ReceiverCommunity? _community;
 
     /// <summary>Initializes a new instance of the <see cref="DevicesController"/> class.</summary>
-    public DevicesController(DeviceHub devices, IUserManager users, ReceiverCommunity? community = null)
+    public DevicesController(DeviceHub devices, IUserManager users)
     {
         _devices = devices;
         _users = users;
-        _community = community;
     }
-
-    /// <summary>
-    /// What everyone who shared a record from this playing device (TV box model) has the server
-    /// convert for its picture (any signed-in person). 204 when nobody did.
-    /// </summary>
-    [HttpGet("Box")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<BoxCommunity>> Box([FromQuery] string model, CancellationToken cancel)
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        var found = _community is null ? null : await _community.Box(model ?? string.Empty, cancel).ConfigureAwait(false);
-        return found is null ? NoContent() : Ok(found);
-    }
-
-    /// <summary>
-    /// Audio sync measured elsewhere with this receiver and TV (the shared database; any signed-in
-    /// person), as a starting point for a device the phone never timed. 204 when nobody measured one.
-    /// </summary>
-    [HttpGet("Delays")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<CommunityDelays>> Delays([FromQuery] string receiver, [FromQuery] string? model, [FromQuery] string tv, [FromQuery] string? device, [FromQuery] string? firmware, [FromQuery] string? wiring, CancellationToken cancel)
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        var found = _community is null ? null : await _community.Delays(receiver ?? string.Empty, model ?? string.Empty, tv ?? string.Empty, device ?? string.Empty, firmware ?? string.Empty, wiring ?? string.Empty, cancel).ConfigureAwait(false);
-        return found is null ? NoContent() : Ok(found);
-    }
-
-    /// <summary>
-    /// What setups with this TV model found it takes from devices plugged straight in (the shared
-    /// database; any signed-in person): "none" or the HDR kinds. 204 when none tested one.
-    /// </summary>
-    [HttpGet("Tv")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<CommunityTv>> Tv([FromQuery] string tv, CancellationToken cancel)
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        var found = _community is null ? null : await _community.Tv(tv ?? string.Empty, cancel).ConfigureAwait(false);
-        return found is null ? NoContent() : Ok(found);
-    }
-
-    /// <summary>
-    /// The receiver models to choose from (the shared database's list), the brands this HDMI name
-    /// names first (any signed-in person); empty when the list can't be read.
-    /// </summary>
-    [HttpGet("Models")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<ModelBrand>>> Models([FromQuery] string? name, [FromQuery] string? kind, CancellationToken cancel)
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        return Ok(_community is null ? [] : await _community.Models(name ?? string.Empty, string.Equals(kind, "tv", StringComparison.OrdinalIgnoreCase), cancel).ConfigureAwait(false));
-    }
-
-    /// <summary>
-    /// What everyone who shared a record for this receiver says about it (the shared receiver
-    /// database's summary, fetched by the server; any signed-in person). 204 when nobody did.
-    /// </summary>
-    [HttpGet("Community")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<ActionResult<CommunityReceiver>> Community([FromQuery] string name, CancellationToken cancel)
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        var found = _community is null ? null : await _community.Find(name ?? string.Empty, cancel).ConfigureAwait(false);
-        return found is null ? NoContent() : Ok(found);
-    }
-
 
     /// <summary>Keeps the caller's summary for one of their devices (replacing its last).</summary>
     [HttpPost("Report")]
@@ -181,24 +90,6 @@ public class DevicesController : ControllerBase
         }
 
         return Ok(_devices.SameReceiver(name ?? string.Empty, user.Id, deviceId ?? string.Empty));
-    }
-
-    /// <summary>
-    /// Each receiver's record for Nitrate's shared receiver database, exactly as it would be shared,
-    /// with the link that opens it as a GitHub issue for the admin to check and submit (admins only).
-    /// Nothing is ever sent from here.
-    /// </summary>
-    [HttpGet("Shared")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<IReadOnlyList<SharedReceiver>> Shared()
-    {
-        if (Caller() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        return user.HasPermission(PermissionKind.IsAdministrator) ? Ok(ReceiverSharing.Shared(_devices.All())) : StatusCode(StatusCodes.Status403Forbidden);
     }
 
     /// <summary>Asks one device to run its checks (admins): its Checkup and Settings mark show it.</summary>

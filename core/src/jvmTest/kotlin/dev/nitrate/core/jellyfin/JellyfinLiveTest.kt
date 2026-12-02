@@ -1411,9 +1411,8 @@ class JellyfinLiveTest {
 
     /**
      * Receivers on the Companion: one device's summary names its receiver and how it sends sound;
-     * another device on it hears those choices (never its own); the admin sees the record exactly
-     * as it would be shared, with its GitHub link and nothing about people or devices' names; and
-     * the shared database's lookups answer (nothing shared yet is fine).
+     * another device on it hears those choices (never its own); an admin finds the summary in the
+     * household's devices.
      */
     @Test
     fun `receivers on the Companion`() = runBlocking {
@@ -1440,20 +1439,16 @@ class JellyfinLiveTest {
             // Fixes follow the receiver: the den hears the living room's choice, by any spelling of the name.
             assertEquals(listOf(listOf("dts")), b.receiverChoices(receiver.lowercase()).map { it.decodeHere })
             assertTrue("a device never hears its own choices back", a.receiverChoices(receiver).isEmpty())
-            // The shared database's lookups answer whether or not anything was shared yet.
-            println("Community: ${a.receiverCommunity(receiver)} · box: ${a.boxCommunity("AFTKRT")} · models: ${a.receiverModels("DENON-AVR").map { it.brand }} · delays: ${a.communityDelays("DENON-AVR", "AVR-S540BT", "OLED C3", "AFTKRT")} · tv: ${a.communityTv("OLED C3")}")
             // The conversion reader answers for the caller's own plays only: nothing running is "no content".
             if (a.companion()?.features?.contains("conversion") == true) {
                 assertEquals(204, a.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to "nitrate-live-none")).status.value)
             }
-            // Admins: the record as it would be shared.
-            val shared = a.get("Nitrate", "Devices", "Shared")
-            if (shared.status.value == 200) {
-                val text = shared.bodyAsText()
-                assertTrue("the record is there", receiver in text)
-                assertTrue("with its GitHub link", "issues/new?template=receiver-data.yml" in text)
-                assertTrue("never the device's own name", "nitrate-rx-living-room" !in text)
-                assertTrue("the model and picture facts go in it", "AVR-S540BT" in text && "EightBitOnly" in text)
+            // Admins (others are refused): the summary as it was sent, model and picture facts included.
+            runCatching { a.householdDevices() }.getOrNull()?.let { devices ->
+                val kept = devices.singleOrNull { it.deviceId == "nitrate-rx-living-room" }?.summary
+                assertEquals(receiver, kept?.output?.name)
+                assertEquals("AVR-S540BT", kept?.output?.model)
+                assertEquals(listOf("hevc"), kept?.picture?.choices?.eightBitOnly)
             }
         } finally {
             runCatching { a.forgetHouseholdDevice(a.userId!!, "nitrate-rx-living-room") }

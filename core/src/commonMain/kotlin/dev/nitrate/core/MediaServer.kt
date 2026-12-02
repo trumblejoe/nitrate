@@ -593,19 +593,6 @@ interface MediaServer {
      */
     suspend fun receiverChoices(receiver: String): List<dev.nitrate.core.playback.SoundChoices> = emptyList()
 
-    /**
-     * What Nitrate's shared receiver database says about the HDMI device named [receiver] (the
-     * Companion fetches its public summary; the app never reaches GitHub for it). Null when nobody
-     * shared one.
-     */
-    suspend fun receiverCommunity(receiver: String): dev.nitrate.core.playback.CommunityReceiver? = null
-
-    /** What people who shared records from the playing device [model] have the server convert for its picture; null when nobody did. */
-    suspend fun boxCommunity(model: String): dev.nitrate.core.playback.BoxCommunity? = null
-
-    /** The receiver models to choose from (Nitrate's shared list, via the Companion), the brands [receiver] names first; empty without it. */
-    suspend fun receiverModels(receiver: String, tvs: Boolean = false): List<dev.nitrate.core.playback.ModelBrand> = emptyList()
-
     /** The Library images overview (Companion feature `imagesurvey`, admins): one library (or all) by core `admin/ImageGuide`. */
     suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview = unsupported()
 
@@ -638,13 +625,6 @@ interface MediaServer {
 
     /** A video file as it is (seekable, with [authorizationHeader]), for the device check to play a stretch of. */
     fun videoFileUrl(itemId: String): String? = null
-
-    /** What the server reports doing with this device's stream right now (null: not converting, or not known). */
-    /** Audio sync measured elsewhere with this receiver and TV (the shared database, via the Companion); null when none. */
-    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = "", wiring: String = ""): dev.nitrate.core.playback.CommunityDelays? = null
-
-    /** What HDR setups elsewhere with this TV found it takes from devices (the shared database, via the Companion); null when none. */
-    suspend fun communityTv(tv: String): dev.nitrate.core.playback.CommunityTv? = null
 
     /** What the server does with this device's stream now; with the Companion, each part as it really is (for [playSessionId]). */
     suspend fun serverConversion(playSessionId: String? = null): dev.nitrate.core.playback.ServerConversion? = null

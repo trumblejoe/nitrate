@@ -62,8 +62,8 @@ fun PlaybackSettingsScreen(
     capabilities: DeviceCapabilities,
     page: PlaybackPage = PlaybackPage.MAIN,
     onAdvanced: () -> Unit = {},
-    /** Fixes other devices on the same receiver use ([dev.nitrate.android.AppContainer.receiverOffers]). */
-    receiverOffers: suspend (String, String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { _, _ -> emptyList() },
+    /** Fixes to offer: other household devices' on the same receiver, the HDMI report's ([dev.nitrate.android.AppContainer.receiverOffers]). */
+    receiverOffers: suspend (String) -> List<dev.nitrate.core.playback.ReceiverOffer> = { emptyList() },
     /** The HDMI report, where the box lets apps read it ([dev.nitrate.android.AppPlatform.hdmiReport]). */
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     /** Sends a log to the server and answers the file's name (null: not offered). */
@@ -72,22 +72,17 @@ fun PlaybackSettingsScreen(
     onYourSetup: (() -> Unit)? = null,
     /** Receivers on the home network (null: not offered). */
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
-    /** The receiver models to choose from ([dev.nitrate.android.AppContainer.receiverModels]). */
-    receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
-    /** The TV models to choose from. */
-    tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
     /** Works out how the box is wired ([dev.nitrate.android.AppContainer.detectWiring]), as the page opens and the HDMI setup changes. */
     detectWiring: suspend () -> Unit = {},
 ) {
     val settings by store.settings.collectAsState(PlaybackSettings())
     val soundOutput = dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState().value
     val receiver = soundOutput?.name.orEmpty()
-    val model = soundOutput?.let { settings.receiverModels[it.key] }.orEmpty()
     // The HDMI setup changing (a receiver switching inputs, the TV turning on) asks again.
     val hdmiChanges by dev.nitrate.android.playback.EdidReader.changes(androidx.compose.ui.platform.LocalContext.current).collectAsState(0)
     androidx.compose.runtime.LaunchedEffect(hdmiChanges, page) { if (page == PlaybackPage.MAIN) runCatching { detectWiring() } }
-    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, model, settings.tvModel, hdmiChanges, settings.decodeHere, settings.dtsCoreOnly, settings.eightBitOnly, settings.codecMaxHeight, settings.overrides) {
-        value = if (page == PlaybackPage.MAIN) receiverOffers(receiver, model) else emptyList()
+    val offers by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.playback.ReceiverOffer>(), receiver, hdmiChanges, settings.decodeHere, settings.dtsCoreOnly, settings.measuredSync, settings.speakerLayouts) {
+        value = if (page == PlaybackPage.MAIN) receiverOffers(receiver) else emptyList()
     }
     val scope = rememberCoroutineScope()
     val update: ((PlaybackSettings) -> PlaybackSettings) -> Unit = { f -> scope.launch { store.update(f) } }
@@ -101,7 +96,7 @@ fun PlaybackSettingsScreen(
         }
     }
     // The page's first line takes focus, again when the settings arrive with a suggestion at the top
-    // (shared offers come later from the network and never take it).
+    // (receiver offers come later and never take it).
     val troubled = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, capabilities.nitrateDecodes).isNotEmpty()
     LaunchedEffect(troubled) { runCatching { first.requestFocus() } }
 
@@ -129,7 +124,7 @@ fun PlaybackSettingsScreen(
             }
         }
         when (page) {
-            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, receiverModels, tvModels, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes)
+            PlaybackPage.MAIN -> mainPage(settings, update, onAdvanced, first, offers, receivers, capabilities.hdr, hdmiReport, sendLog, onYourSetup, capabilities.nitrateDecodes)
             PlaybackPage.ADVANCED -> advancedPage(settings, capabilities, update, store, scope, first)
             PlaybackPage.SUBTITLES -> subtitlesPage(settings, update, first)
         }
@@ -143,8 +138,6 @@ private fun LazyListScope.mainPage(
     first: FocusRequester,
     offers: List<dev.nitrate.core.playback.ReceiverOffer> = emptyList(),
     receivers: dev.nitrate.core.receiver.ReceiverReader? = null,
-    receiverModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
-    tvModels: suspend (String) -> List<dev.nitrate.core.playback.ModelBrand> = { emptyList() },
     displayHdr: Set<String> = emptySet(),
     hdmiReport: () -> dev.nitrate.core.playback.EdidFacts? = { null },
     sendLog: (suspend (String) -> String)? = null,
@@ -161,8 +154,9 @@ private fun LazyListScope.mainPage(
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
     }
-    // Suggestions first, only when there are some: what real plays showed (PlayTrouble) and what
-    // others with the same receiver or TV box chose (ReceiverFixes). Offered, never applied by themselves.
+    // Suggestions first, only when there are some: what real plays showed (PlayTrouble), what other
+    // household devices on the same receiver chose and the HDMI report's starting points (ReceiverFixes).
+    // Offered, never applied by themselves.
     val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, nitrateDecodes)
     val suggesting = offers.isNotEmpty() || suggestions.isNotEmpty()
     if (suggesting) section("Suggestions")
@@ -216,7 +210,7 @@ private fun LazyListScope.mainPage(
     // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
     item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
-        output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelRow(settings, it, update, receiverModels, found = { receivers?.devices().orEmpty() }) }
+        output?.takeIf { !it.kind.stereoOnly }?.let { ReceiverModelRow(settings, it, update, found = { receivers?.devices().orEmpty() }) }
     }
     if (receivers != null) item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
@@ -268,11 +262,7 @@ private fun LazyListScope.mainPage(
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
     settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
         item {
-            val from = when {
-                m.shared > 0 -> "Shared start (${m.shared}) · "
-                m.base != 0 -> "HDMI report · "
-                else -> "Measured by your phone · "
-            }
+            val from = if (m.base != 0) "HDMI report · " else "Measured by your phone · "
             val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { "All ${dev.nitrate.core.playback.AvSync.signed(it)}" }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture).ifEmpty { null })
             ChoiceRow(from + m.label.ifBlank { device }, "Clear", values.joinToString(" · ")) {
                 update { it.copy(measuredSync = it.measuredSync - device) }
@@ -288,10 +278,10 @@ private fun LazyListScope.mainPage(
         }
     }
     section("Picture")
-    // The TV this device shows on: shared picture fixes match this TV box on this TV.
+    // The TV this device shows on: the wiring guide names its maker, the household summary carries it.
     item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
-        TvModelRow(settings, output?.name.orEmpty(), update, tvModels, found = { receivers?.devices().orEmpty() })
+        TvModelRow(settings, output?.name.orEmpty(), update, found = { receivers?.devices().orEmpty() })
     }
     item {
         val m = settings.frameRateMatch

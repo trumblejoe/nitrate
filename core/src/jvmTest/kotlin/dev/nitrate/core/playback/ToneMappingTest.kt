@@ -133,29 +133,6 @@ class ToneMappingEvidenceTest {
         val path = VideoPath(inRange = "HDR10", displayHdr = emptySet(), sentAsHdr = "your TV showed it in the TV check")
         assertEquals("HDR10, sent as HDR (your TV showed it in the TV check)", path.hdrPath())
     }
-}
-
-class ToneMappingSharedTest {
-    private val sdrScreen = caps(hdr = emptySet()).copy(sdrRequest = true)
-    private fun box(tried: Int, done: Int) = BoxCommunity("AFTKRT", records = tried, toneMapTried = mapOf("HDR10" to tried), toneMapped = mapOf("HDR10" to done))
-
-    @Test fun mostOnTheSameBoxSawItWork() {
-        val offer = ReceiverFixes.toneMapOffer(PlaybackSettings(), box(3, 3), sdrScreen)!!
-        assertEquals("3 of 3 people with AFTKRT: its decoder turns HDR10 into SDR", offer.headline)
-        assertEquals(SettingsChange.ForceAllow(ToneMapping.ID), offer.change)
-        // Taken, HDR10 plays as it is and is tone-mapped here.
-        assertTrue("HDR10" in CapabilityRules.allowedRangeTypes(sdrScreen, offer.change!!.apply(PlaybackSettings())))
-    }
-
-    @Test fun notOfferedWithTooFewTheMinorityOrItsOwnAnswer() {
-        assertNull(ReceiverFixes.toneMapOffer(PlaybackSettings(), box(1, 1), sdrScreen))
-        assertNull(ReceiverFixes.toneMapOffer(PlaybackSettings(), box(4, 2), sdrScreen))
-        val triedHere = PlaybackSettings(deviceCheck = DeviceCheck(1, "Test TV", clips = mapOf(clip("HEVC 4K HDR10").key to CheckedClip(Outcome.PASSED, toneMapped = false))))
-        assertNull(ReceiverFixes.toneMapOffer(triedHere, box(3, 3), sdrScreen))
-        assertNull(ReceiverFixes.toneMapOffer(PlaybackSettings(overrides = mapOf(ToneMapping.ID to Override.NEVER)), box(3, 3), sdrScreen))
-        // An HDR screen needs none.
-        assertNull(ReceiverFixes.toneMapOffer(PlaybackSettings(), box(3, 3), caps().copy(sdrRequest = true)))
-    }
 
     @Test fun theFindingGoesInThePictureFacts() {
         val s = PlaybackSettings(deviceCheck = DeviceCheck(1, "Test TV", clips = mapOf(clip("HEVC 4K HDR10").key to CheckedClip(Outcome.PASSED, toneMapped = true))))

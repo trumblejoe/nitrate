@@ -47,29 +47,6 @@ class YourSetupTest {
         assertEquals("Your TV doesn't do HDR · nothing to fix", YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = false)).headline)
     }
 
-    /** Setups elsewhere with the same TV answer when this one hasn't been tested or told. */
-    @Test fun theSharedDatabaseAnswersForTheSameTv() {
-        val none = YourSetup.hdr(fourK, throughReceiver, community = CommunityTv("Toshiba 55LF621U19", "none", 3, 2))
-        assertEquals(YourSetup.State.GOOD, none.state)
-        assertEquals("Your TV doesn't take HDR from devices · nothing to fix", none.headline)
-        assertTrue("2 of 3 setups with this TV found the same" in none.evidence, none.evidence)
-        val takes = YourSetup.hdr(fourK, throughReceiver, community = CommunityTv("LG C3", "DOVI,HDR10", 1, 1))
-        assertEquals(YourSetup.State.FIX, takes.state)
-        assertEquals("Your TV takes Dolby Vision, HDR10 from devices · something between drops it", takes.headline)
-        assertTrue("1 of 1 setup with" in takes.evidence)
-        // This device's own test or the person's word comes first.
-        assertEquals(YourSetup.State.FIX, YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = true), community = CommunityTv("x", "none", 3, 3)).state)
-        val tested = throughReceiver.copy(straightIn = StraightInReading(listOf("HDR10"), 5))
-        assertEquals("HDR doesn't get through to the TV", YourSetup.hdr(fourK, tested, community = CommunityTv("x", "none", 3, 3)).headline)
-    }
-
-    /** What's shared: the straight-in reading, else the screen when the box is plugged straight into the TV. */
-    @Test fun theTvsHdrForSharing() {
-        assertEquals("none", PictureFacts.tvHdrOf(throughReceiver.copy(straightIn = StraightInReading(emptyList(), 5)), null))
-        assertEquals("DOVI,HDR10,HDR10Plus", PictureFacts.tvHdrOf(throughReceiver.copy(straightIn = StraightInReading(listOf("HDR10+", "HDR10", "Dolby Vision"), 5)), null))
-        assertEquals("", PictureFacts.tvHdrOf(throughReceiver, null))
-    }
-
     @Test fun pictureAndSound() {
         assertEquals("4K at 60 Hz", YourSetup.picture(fourK, throughReceiver).headline)
         assertEquals(YourSetup.State.FIX, YourSetup.picture(fourK.copy(maxHz = 30f), throughReceiver).state)

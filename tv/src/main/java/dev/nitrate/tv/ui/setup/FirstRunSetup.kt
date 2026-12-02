@@ -333,10 +333,8 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
     val settings by container.playbackSettings.settings.collectAsState(null)
     val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
     val display = dev.nitrate.tv.ui.settings.rememberDisplaySeen()
-    val tvModel = settings?.tvModel.orEmpty()
-    val community by produceState<dev.nitrate.core.playback.CommunityTv?>(null, tvModel) { value = container.communityTv(tvModel) }
     settings?.let { s ->
-        dev.nitrate.core.playback.YourSetup.verdicts(display, output, s, community = community).forEach { v ->
+        dev.nitrate.core.playback.YourSetup.verdicts(display, output, s).forEach { v ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     v.mark, style = MaterialTheme.typography.titleMedium,

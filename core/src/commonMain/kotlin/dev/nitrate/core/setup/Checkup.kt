@@ -312,8 +312,7 @@ object Checkup {
                 listOfNotNull(o?.let { "Not timed for ${it.label}" + if (f.settings.tunneling) " · tunneled" else "" }),
             )
         if (!m.byPhone) {
-            val from = if (m.shared > 0) "shared setups" else "the HDMI report"
-            return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf("Starting point from $from: time it to be sure"), m.atMs.takeIf { it > 0 })
+            return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf("Starting point from the HDMI report: time it to be sure"), m.atMs.takeIf { it > 0 })
         }
         changedSince(f, m.atMs)?.let { return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf(it), m.atMs) }
         return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.UP_TO_DATE, listOfNotNull(m.label.takeIf { it.isNotBlank() }), m.atMs)

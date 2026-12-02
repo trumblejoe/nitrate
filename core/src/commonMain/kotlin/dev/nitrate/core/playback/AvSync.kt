@@ -32,11 +32,6 @@ data class MeasuredSync(
     val sound: Map<String, Int> = emptyMap(),
     val picture: Map<String, Int> = emptyMap(),
     val atMs: Long = 0,
-    /**
-     * How many shared setups these were taken from as a starting point ([SettingsChange.UseSharedDelays]);
-     * 0: the phone measured them here. Only measured ones are ever shared on.
-     */
-    val shared: Int = 0,
     /** A correction for every way out and picture, from the HDMI device's own latency report ([EdidFacts.suggestedDelayMs]); 0 when none. */
     val base: Int = 0,
     /** Which phone measured it ([MeterCalibration]); empty for older results. */
@@ -44,8 +39,8 @@ data class MeasuredSync(
     /** An iPhone's result with no calibration taken off it: kept until an Android phone's timing replaces it. */
     val uncalibrated: Boolean = false,
 ) {
-    /** Measured by the phone here (not a shared or reported starting point): only these are ever shared on. */
-    val byPhone: Boolean get() = shared == 0 && base == 0
+    /** Measured by the phone here, not a starting point from the HDMI report. */
+    val byPhone: Boolean get() = base == 0
 }
 
 /** What one clip measured: the sound's lead or lag against the picture ([soundLateMs] positive: sound later). */

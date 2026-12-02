@@ -209,28 +209,6 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             client.get("Nitrate", "Devices", "Receiver", query = mapOf("name" to receiver, "deviceId" to deviceId)).bodyAsText(),
         )
 
-    suspend fun receiverCommunity(receiver: String): dev.nitrate.core.playback.CommunityReceiver? {
-        val response = client.get("Nitrate", "Devices", "Community", query = mapOf("name" to receiver))
-        if (response.status.value != 200) return null
-        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityReceiver.serializer(), response.bodyAsText())
-    }
-
-    suspend fun communityDelays(receiver: String, model: String, tv: String, device: String, firmware: String = "", wiring: String = ""): dev.nitrate.core.playback.CommunityDelays? {
-        val response = client.get(
-            "Nitrate", "Devices", "Delays",
-            query = mapOf("receiver" to receiver, "model" to model, "tv" to tv, "device" to device) +
-                (if (firmware.isNotBlank()) mapOf("firmware" to firmware) else emptyMap()) + (if (wiring.isNotBlank()) mapOf("wiring" to wiring) else emptyMap()),
-        )
-        if (response.status.value != 200) return null
-        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityDelays.serializer(), response.bodyAsText())
-    }
-
-    suspend fun communityTv(tv: String): dev.nitrate.core.playback.CommunityTv? {
-        val response = client.get("Nitrate", "Devices", "Tv", query = mapOf("tv" to tv))
-        if (response.status.value != 200) return null
-        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.CommunityTv.serializer(), response.bodyAsText())
-    }
-
     /** How fast [itemId]'s file sends its data; null when it hasn't been measured. */
     suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? {
         val response = client.get("Nitrate", "Timing", itemId, "Peaks")
@@ -251,18 +229,6 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         if (response.status.value != 200) return null
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.ConversionParts.serializer(), response.bodyAsText())
     }
-
-    suspend fun boxCommunity(model: String): dev.nitrate.core.playback.BoxCommunity? {
-        val response = client.get("Nitrate", "Devices", "Box", query = mapOf("model" to model))
-        if (response.status.value != 200) return null
-        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.BoxCommunity.serializer(), response.bodyAsText())
-    }
-
-    suspend fun receiverModels(receiver: String, tvs: Boolean = false): List<dev.nitrate.core.playback.ModelBrand> =
-        JellyfinJson.decodeFromString(
-            kotlinx.serialization.builtins.ListSerializer(dev.nitrate.core.playback.ModelBrand.serializer()),
-            client.get("Nitrate", "Devices", "Models", query = mapOf("name" to receiver, "kind" to if (tvs) "tv" else null)).bodyAsText(),
-        )
 
     suspend fun householdDevices(): List<dev.nitrate.core.playback.HouseholdDevice> =
         JellyfinJson.decodeFromString<List<HouseholdReportDto>>(client.get("Nitrate", "Devices").bodyAsText()).map { r ->

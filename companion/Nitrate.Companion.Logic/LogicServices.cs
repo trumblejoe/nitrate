@@ -140,11 +140,6 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Devices.DeviceHub(
             new Nitrate.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "devices.json")),
             sp.GetRequiredService<TimeProvider>()));
-        // The shared receiver database's public summary, fetched by the server at most once a day.
-        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Devices.ReceiverCommunity(
-            new HttpClient { Timeout = TimeSpan.FromSeconds(15) },
-            sp.GetRequiredService<TimeProvider>(),
-            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Together.InviteHub(sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.SmartCollections.SmartCollectionStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

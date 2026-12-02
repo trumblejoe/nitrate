@@ -93,14 +93,6 @@
 
                 <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
                 <div id="LogicSettings"></div>
-                <!-- Nitrate's shared receiver database (Nitrate/Devices/Shared): each record shown in full, shared only by the admin submitting it on GitHub. -->
-                <h3>Shared receiver database</h3>
-                <div class="fieldDescription">Each receiver's technical data: its name and what it says it plays, the device's model, how sound goes to it, how plays went. Never people, accounts, devices' names, titles or this server. Shared opens a public GitHub issue under your GitHub name, for you to check and submit (CC0). Nothing is sent from here.</div>
-                <div id="SharedReceivers" style="margin: 0.8em 0 1.5em;">
-                    <button is="emby-button" type="button" id="SharedShow" class="raised emby-button"><span>Show receivers</span></button>
-                    <div id="SharedStatus" class="fieldDescription"></div>
-                    <div id="SharedList"></div>
-                </div>
 
                 <h3>Smart collections</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
@@ -376,49 +368,6 @@
                 return values;
             }
             page.addEventListener('pageshow', loadLogicSettings);
-            page.querySelector('#SharedShow').addEventListener('click', function () {
-                var status = page.querySelector('#SharedStatus');
-                var list = page.querySelector('#SharedList');
-                list.innerHTML = '';
-                ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('Nitrate/Devices/Shared'), dataType: 'json' }).then(function (shared) {
-                    status.textContent = shared.length ? '' : 'No receivers yet: devices report theirs as they play.';
-                    shared.forEach(function (s) {
-                        var title = document.createElement('h4');
-                        title.textContent = s.Record.Receiver + (s.Record.Device ? ' · ' + s.Record.Device : '');
-                        var record = document.createElement('pre');
-                        record.style.cssText = 'max-height: 16em; overflow: auto; white-space: pre-wrap;';
-                        record.textContent = JSON.stringify(s.Record, null, 2);
-                        var share = document.createElement('a');
-                        share.target = '_blank';
-                        share.rel = 'noopener';
-                        share.className = 'button-link';
-                        list.appendChild(title);
-                        list.appendChild(record);
-                        if (s.InLink !== false) {
-                            share.href = s.ShareUrl;
-                            share.textContent = 'Share on GitHub';
-                            list.appendChild(share);
-                        } else {
-                            // Too long for a link: copied, then pasted into the form's Record field.
-                            var note = document.createElement('div');
-                            note.className = 'fieldDescription';
-                            note.textContent = 'Too long for a link: copy it, then paste it into the form\'s Record field.';
-                            var copy = document.createElement('button');
-                            copy.type = 'button';
-                            copy.className = 'raised button-submit';
-                            copy.textContent = 'Copy record';
-                            copy.addEventListener('click', function () {
-                                navigator.clipboard.writeText(s.RecordText).then(function () { copy.textContent = 'Copied ✓'; });
-                            });
-                            share.href = s.FormUrl;
-                            share.textContent = 'Open the form on GitHub';
-                            list.appendChild(note);
-                            list.appendChild(copy);
-                            list.appendChild(share);
-                        }
-                    });
-                }, function () { status.textContent = 'Needs a newer plugin logic.'; });
-            });
 
             // Smart collections: one card per rule.
             var libraries = [];

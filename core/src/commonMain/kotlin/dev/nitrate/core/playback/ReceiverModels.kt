@@ -1,9 +1,6 @@
 package dev.nitrate.core.playback
 
-import kotlinx.serialization.Serializable
-
-/** A brand's models to choose from, and whether the receiver's HDMI name says it's this brand (listed first). */
-@Serializable
+/** A brand's models to choose from ([ModelCatalog]), and whether the HDMI device's name says it's this brand (listed first). */
 data class ModelBrand(val brand: String, val models: List<String> = emptyList(), val matches: Boolean = false)
 
 /** One model to choose, with its brand. */
@@ -11,12 +8,11 @@ data class ModelChoice(val brand: String, val model: String, val matches: Boolea
 
 /**
  * The receiver or soundbar model per sound output ([PlaybackSettings.receiverModels]): chosen
- * from Nitrate's shared list (the Companion fetches it, [dev.nitrate.core.MediaServer.receiverModels])
- * or typed. Models are told apart by their letters and digits only, so "avr s540bt" and
- * "AVR-S540BT" are one.
+ * from Nitrate's built-in list ([ModelCatalog], the same for TVs) or typed. Models are told apart
+ * by their letters and digits only, so "avr s540bt" and "AVR-S540BT" are one.
  */
 object ReceiverModels {
-    /** The longest model kept (tools/receivers.py's limit). */
+    /** The longest model kept. */
     const val MAX_LENGTH = 60
 
     /** Most choices shown at once. */

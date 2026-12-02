@@ -7,6 +7,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -124,10 +125,19 @@ class EdidTest {
         // Every way out and picture gets it.
         assertEquals(60, AvSync.delayFor(taken, device, "dts", "60", "hdr10"))
         assertNull(ReceiverFixes.reportedOffer(taken, device, output.label, Edid.parse(edid())))
-        // Never shared on as a measurement; the phone's own check replaces it.
-        assertNull(DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), taken, null, emptyList(), output = output).delays)
+        // Not the phone's own timing; the phone's own check replaces it.
+        assertFalse(taken.measuredSync.getValue(device).byPhone)
         val measured = AvSync.saved(taken, device, output.label, mapOf("pcm2" to -30), emptyMap())
         assertEquals(-30, AvSync.delayFor(measured, device, "pcm2"))
+        assertTrue(measured.measuredSync.getValue(device).byPhone)
+    }
+
+    @Test
+    fun theHdmiReportGoesIntoTheSummaryWithTheOutput() {
+        val output = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8)
+        val report = EdidFacts("DENON-AVR", "DON", 80, 20, listOf("dts"), 8, "2.3.0.0")
+        val summary = DeviceSummary.build("TV", "AFTKRT", "Nitrate", 0, caps(), PlaybackSettings(), null, emptyList(), output = output, reported = report)
+        assertEquals(report, summary.output!!.reported)
     }
 
     private fun real(name: String) = Edid.parse(Edid.fromHex(javaClass.getResource("/edid/$name")!!.readText())!!)!!

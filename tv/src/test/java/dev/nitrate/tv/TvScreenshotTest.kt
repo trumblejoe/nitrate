@@ -2809,7 +2809,7 @@ class TvScreenshotTest {
         }
         dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(
             c.playbackSettings, c.capabilities,
-            receiverOffers = { _, _ -> listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
+            receiverOffers = { listOf(dev.nitrate.core.playback.ReceiverOffer("truehd", 1, "Another device on DENON-AVR decodes Dolby TrueHD here")) },
             receivers = reader,
         )
     }

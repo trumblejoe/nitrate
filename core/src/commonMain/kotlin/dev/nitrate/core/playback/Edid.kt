@@ -112,7 +112,7 @@ data class EdidFacts(
     /**
      * This device as a sound output, for a computer that knows no output of its own: a receiver,
      * soundbar or TV over HDMI, one that lists a surround format or more than two channels; null
-     * for a plain monitor (it would make every PC screen a "receiver" in the shared records).
+     * for a plain monitor (it would make every PC screen a "receiver").
      */
     fun asOutput(): SoundOutput? =
         if (name.isBlank() || (formats.isEmpty() && (pcmChannels ?: 0) <= 2)) null

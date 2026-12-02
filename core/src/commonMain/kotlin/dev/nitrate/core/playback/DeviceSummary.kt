@@ -34,9 +34,9 @@ data class OutputFacts(
 }
 
 /**
- * What a device's picture side is like, for its admin and (when shared) Nitrate's shared receiver
- * database: the HDR its display reports, its Dolby Vision decoder profiles, the display's refresh
- * rates, its frame-rate matching, and what it has the server convert.
+ * What a device's picture side is like, for its admin: the HDR its display reports, its Dolby
+ * Vision decoder profiles, the display's refresh rates, its frame-rate matching, and what it has
+ * the server convert.
  */
 @Serializable
 data class PictureFacts(
@@ -52,12 +52,6 @@ data class PictureFacts(
     val tv: String = "",
     /** The playback test's HDR to SDR finding: "HDR10"/"HLG" → whether this device's decoder turned it into SDR ([ToneMapping.proven]); only kinds it tried. */
     val toneMaps: Map<String, Boolean> = emptyMap(),
-    /**
-     * What HDR the TV takes from devices, measured with nothing between ([tvHdrOf]): "none", kinds
-     * joined by commas ("HDR10,HLG"), or empty when not known. Shared so others with the same TV
-     * know without testing.
-     */
-    val tvHdr: String = "",
 ) {
     companion object {
         fun of(caps: DeviceCapabilities, settings: PlaybackSettings, display: DisplaySnapshot?) = PictureFacts(
@@ -73,26 +67,7 @@ data class PictureFacts(
             toneMaps = ToneMapping.Transfer.entries.mapNotNull { t ->
                 ToneMapping.proven(settings.deviceCheck, t)?.let { (if (t == ToneMapping.Transfer.PQ) "HDR10" else "HLG") to it }
             }.toMap(),
-            tvHdr = tvHdrOf(settings, caps),
         )
-
-        /**
-         * The TV's own HDR from devices: the straight-in test's reading, else what the screen offers
-         * when the box is plugged straight into the TV; empty otherwise (through a receiver the
-         * answer may be the receiver's).
-         */
-        fun tvHdrOf(settings: PlaybackSettings, caps: DeviceCapabilities?): String {
-            val kinds = settings.straightIn?.hdr?.map(::hdrId)
-                ?: caps?.hdr?.takeIf { settings.wiringNow?.wiring == Wiring.TV }?.toList()
-                ?: return ""
-            val known = kinds.filter { it in HDR_IDS }.distinct().sorted()
-            return if (kinds.isEmpty()) "none" else known.joinToString(",")
-        }
-
-        private val HDR_IDS = setOf("HDR10", "HLG", "DOVI", "HDR10Plus")
-
-        /** Display names ("Dolby Vision", "HDR10+") to the ids shared records use. */
-        fun hdrId(name: String): String = when (name) { "Dolby Vision" -> "DOVI"; "HDR10+" -> "HDR10Plus"; else -> name }
 
         /** "23.976", "24", "59.94": to three places, no trailing zeros. */
         fun rateLabel(hz: Float): String {
@@ -175,8 +150,6 @@ data class DeviceSummary(
     val sound: SoundChoices = SoundChoices(),
     /** The phone's audio sync check per output: label → "Sound … · Picture …" ([AvSync.summary]). */
     val measured: List<SummaryLine> = emptyList(),
-    /** What the phone measured on this sound output, as numbers (never values taken from the shared database). */
-    val delays: MeasuredDelays? = null,
     /** The picture side ([PictureFacts]). */
     val picture: PictureFacts? = null,
     /** The Checkup's due checks here: check → why ([dev.nitrate.core.setup.Checkup.summaryLines]). */
@@ -244,12 +217,9 @@ data class DeviceSummary(
             },
             sound = SoundChoices.of(settings),
             measured = settings.measuredSync.values.sortedBy { it.label }.map { SummaryLine(
-                    it.label + (if (it.shared > 0) " · shared start" else if (it.base != 0) " · HDMI report" else ""),
+                    it.label + (if (it.base != 0) " · HDMI report" else ""),
                     listOfNotNull(it.base.takeIf { b -> b != 0 }?.let { b -> "All ${AvSync.signed(b)}" }, AvSync.summary(it.sound, it.picture).takeIf { s -> s.isNotEmpty() }).joinToString(" · "),
                 ) },
-            delays = output?.let { o -> settings.measuredSync[AvSync.deviceKey(o.key, tunneled = false)] }
-                ?.takeIf { it.byPhone && (it.sound.isNotEmpty() || it.picture.isNotEmpty()) }
-                ?.let { MeasuredDelays(it.sound, it.picture) },
             picture = PictureFacts.of(caps, settings, display),
         )
     }
@@ -314,7 +284,3 @@ fun agoLabel(atMs: Long, nowMs: Long): String {
         else -> "${s / 86_400} day${if (s / 86_400 == 1L) "" else "s"} ago"
     }
 }
-
-/** Audio sync the phone measured on one sound output, by way out and by picture ([MeasuredSync]), for the shared receiver database. */
-@kotlinx.serialization.Serializable
-data class MeasuredDelays(val sound: Map<String, Int> = emptyMap(), val picture: Map<String, Int> = emptyMap())
