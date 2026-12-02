@@ -1242,7 +1242,9 @@ class AppContainer(
         val output = runCatching { platform.soundOutput() }.getOrNull()
         val input = s.receiver?.let { link -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { receivers.input(link) }.getOrNull() } }
         val known = s.receiver != null || output?.let { it.key in s.receiverModels } == true
-        val found = dev.nitrate.core.playback.WiringDetect.detect(r, output, input, known) ?: return s.wiringFound
+        val found = dev.nitrate.core.playback.WiringDetect.detect(r, output, input, known, capabilities.model)
+            ?: return s.wiringFound?.takeUnless { it.source == dev.nitrate.core.playback.WiringSource.HDMI && output?.name.equals(capabilities.model, ignoreCase = true) }
+                .also { if (it == null && s.wiringFound != null) playbackSettings.update { p -> p.copy(wiringFound = null) } }
         if (found != s.wiringFound) playbackSettings.update { it.copy(wiringFound = found) }
         return found
     }

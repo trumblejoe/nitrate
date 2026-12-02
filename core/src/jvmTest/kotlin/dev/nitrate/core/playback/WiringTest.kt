@@ -52,4 +52,12 @@ class WiringTest {
         assertTrue(WiringDetect.hint("range:DOVI", WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.CHOSEN))!!.startsWith("The picture passes through the receiver"))
         assertNull(WiringDetect.hint("ac3", found))
     }
+
+    /** Fire OS names the HDMI output after the box: lossless formats then can't tell a receiver in front from eARC, so it's asked. */
+    @Test fun theBoxsOwnNameSaysNothingOfWhatsInFront() {
+        val out = SoundOutput(OutputKind.HDMI, "AFTKRT", 8, claims = listOf("ac3", "eac3", "truehd", "dtshd", "mat"))
+        kotlin.test.assertNull(WiringDetect.detect(null, out, boxModel = "AFTKRT"))
+        // A real name in front still counts.
+        kotlin.test.assertEquals(Wiring.RECEIVER_THEN_TV, WiringDetect.detect(null, out.copy(name = "DENON-AVR"), boxModel = "AFTKRT")?.wiring)
+    }
 }

@@ -93,6 +93,8 @@ object WiringDetect {
         output: SoundOutput?,
         receiverInput: ReceiverInput? = null,
         receiverKnown: Boolean = false,
+        /** This box's own model ("AFTKRT"): Fire OS names the HDMI output after the box itself, which says nothing of what's in front. */
+        boxModel: String = "",
     ): WiringFound? {
         val hdmiOutput = output?.takeIf { it.kind == OutputKind.HDMI || it.kind == OutputKind.HDMI_ARC || it.kind == OutputKind.HDMI_EARC }
         val formats = (report?.formats.orEmpty() + hdmiOutput?.claims.orEmpty()).map { it.lowercase() }.toSet()
@@ -112,7 +114,8 @@ object WiringDetect {
                 else WiringFound(Wiring.TV, WiringSource.HDMI, "straight into the TV")
             }
         }
-        val name = hdmiOutput?.name?.trim().orEmpty()
+        val name = hdmiOutput?.name?.trim().orEmpty().takeUnless { boxModel.isNotBlank() && it.equals(boxModel.trim(), ignoreCase = true) }.orEmpty()
+        // Nothing named in front: lossless formats could be a receiver in front or eARC back from a TV, so it's asked, never guessed.
         if (name.isEmpty()) return null
         if (receiverName(name)) return WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.HDMI, "$name in front")
         return if (receiverKnown || earc) WiringFound(Wiring.TV_THEN_RECEIVER, WiringSource.HDMI, "$name in front", earc)

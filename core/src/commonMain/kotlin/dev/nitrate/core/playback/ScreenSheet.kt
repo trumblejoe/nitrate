@@ -100,11 +100,17 @@ data class ScreenSheet(
 
         private fun mode(w: Int, h: Int, hz: Float) = "${w}×$h at ${kotlin.math.round(hz).toInt()} Hz"
 
-        fun of(label: String, atMs: Long, display: DisplaySeen?, report: EdidFacts?, output: SoundOutput?): ScreenSheet {
+        fun of(label: String, atMs: Long, display: DisplaySeen?, report: EdidFacts?, output: SoundOutput?, boxModel: String = ""): ScreenSheet {
+            // Fire OS names the HDMI output after the box itself ("AFTKRT"): that's not the device at the other end.
+            val ownName = { n: String? -> n?.takeIf { it.isNotBlank() && !(boxModel.isNotBlank() && it.equals(boxModel, ignoreCase = true)) } }
             val lines = buildList {
                 fun add(group: String, name: String, value: String) = add(SheetLine(group, name, value))
                 // Who's at the other end, and where the box sits.
-                add(AT_THE_OTHER_END, "Device", report?.name?.ifBlank { null } ?: output?.name?.ifBlank { null } ?: "Not named")
+                add(
+                    AT_THE_OTHER_END, "Device",
+                    ownName(report?.name) ?: ownName(output?.name)
+                        ?: if (output?.name?.isNotBlank() == true) "Not named (this box shows its own model, ${output.name})" else "Not named",
+                )
                 report?.maker?.takeIf { it.isNotBlank() }?.let { add(AT_THE_OTHER_END, "Maker", MAKERS[it.uppercase()] ?: it) }
                 report?.address?.takeIf { it.isNotBlank() }?.let { a ->
                     add(
@@ -129,7 +135,7 @@ data class ScreenSheet(
                 }
                 // Sound.
                 if (output != null) {
-                    add(SOUND, "Sound goes to", output.name.ifBlank { output.kind.name } + (output.maxChannels?.let { " · up to $it channels" } ?: ""))
+                    add(SOUND, "Sound goes to", (ownName(output.name) ?: "HDMI") + (output.maxChannels?.let { " · up to $it channels" } ?: ""))
                     add(SOUND, "Untouched sound it takes", output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ").ifEmpty { "None: everything is decoded here" })
                 }
                 if (report != null) {

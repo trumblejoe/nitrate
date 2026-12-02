@@ -49,4 +49,11 @@ class ScreenSheetTest {
         assertTrue("HDR the box will send: HDR10  |  kept: None: HDR goes out as ordinary picture  [CHANGED]" in log, log)
         assertTrue("== Raw kept ==" in log && "Android mode: 3840×2160 at 60 Hz" in log && "HDMI report: EdidFacts(name=DENON-AVR" in log, log)
     }
+
+    @Test fun theBoxsOwnModelIsNotTheOtherEnd() {
+        val sheet = ScreenSheet.of("Now", 1, DisplaySeen(3840, 2160, 60f), null, SoundOutput(OutputKind.HDMI, "AFTKRT", 8, claims = listOf("truehd")), boxModel = "AFTKRT")
+        val by = sheet.lines.associate { it.name to it.value }
+        assertEquals("Not named (this box shows its own model, AFTKRT)", by["Device"])
+        assertEquals("HDMI · up to 8 channels", by["Sound goes to"])
+    }
 }

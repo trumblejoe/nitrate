@@ -400,7 +400,7 @@ internal fun ScreenSheetRow(
     val sheet by produceState<dev.nitrate.core.playback.ScreenSheet?>(null, output) {
         while (true) {
             val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { hdmiReport() }.getOrNull() }
-            value = dev.nitrate.core.playback.ScreenSheet.of(label, System.currentTimeMillis(), readDisplaySeen(context), report, output)
+            value = dev.nitrate.core.playback.ScreenSheet.of(label, System.currentTimeMillis(), readDisplaySeen(context), report, output, android.os.Build.MODEL)
             delay(3_000)
         }
     }
