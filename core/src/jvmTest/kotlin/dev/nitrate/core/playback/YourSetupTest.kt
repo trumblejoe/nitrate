@@ -59,4 +59,34 @@ class YourSetupTest {
         val stereo = YourSetup.sound(SoundOutput(OutputKind.HDMI, "DENON-AVR", 2), throughReceiver)
         assertEquals(YourSetup.State.FIX, stereo.state)
     }
+
+    @Test fun filmMotionSpeakersAndLipSync() {
+        val film = YourSetup.film(fourK.copy(filmRate = true), throughReceiver)!!
+        assertEquals("Films play at their own 24 frames a second", film.headline)
+        assertEquals(YourSetup.State.FIX, YourSetup.film(fourK.copy(filmRate = true), throughReceiver.copy(frameRateMatch = FrameRateMatch.OFF))!!.state)
+        assertEquals("Films play at 60 Hz · the screen's limit", YourSetup.film(fourK.copy(filmRate = false), throughReceiver)!!.headline)
+        kotlin.test.assertNull(YourSetup.film(fourK, throughReceiver))
+        // Speakers only with an HDMI report that lists them.
+        kotlin.test.assertNull(YourSetup.speakers(null, denon, throughReceiver))
+        val report = EdidFacts(speakers = listOf("FL/FR", "LFE1", "FC", "BL/BR"))
+        assertEquals(YourSetup.Action.USE_SPEAKERS, YourSetup.speakers(report, denon, throughReceiver)!!.actions.single())
+        assertEquals(YourSetup.State.GOOD, YourSetup.speakers(report, denon, throughReceiver.copy(speakerLayouts = mapOf(denon.key to SpeakerLayout.FIVE_ONE)))!!.state)
+        // Lip sync: not timed yet, a starting point, or timed by the phone.
+        assertEquals("Not timed yet", YourSetup.lipSync(denon, throughReceiver)!!.headline)
+        val timed = throughReceiver.copy(measuredSync = mapOf(denon.key to MeasuredSync("AFTKRT (HDMI)", atMs = 5)))
+        assertEquals(YourSetup.State.GOOD, YourSetup.lipSync(denon, timed)!!.state)
+    }
+
+    private fun check(vararg s: Pair<String, SeenClip>) = DeviceCheck(1, "AFTKRT", seen = mapOf(*s))
+
+    /** The checks confirm or contradict what the screen and output claim. */
+    @Test fun theChecksFoldIn() {
+        val hdr = fourK.copy(hdr = setOf("HDR10"))
+        val missed = YourSetup.hdr(hdr, throughReceiver.copy(deviceCheck = check("a" to SeenClip(Answer.NO, "HDR10", "HDR10", 2))))
+        assertEquals(YourSetup.State.FIX, missed.state)
+        val shown = YourSetup.hdr(hdr, throughReceiver.copy(deviceCheck = check("a" to SeenClip(Answer.YES, "HDR10", "HDR10", 2))))
+        assertTrue("confirmed in the TV check" in shown.evidence)
+        val noTrueHd = YourSetup.sound(denon, throughReceiver.copy(deviceCheck = check("t" to SeenClip(Answer.NO, "truehd", "TrueHD", 2))))
+        assertEquals(YourSetup.State.FIX, noTrueHd.state)
+    }
 }

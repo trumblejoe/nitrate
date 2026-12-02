@@ -14,6 +14,8 @@ data class DisplaySeen(
     val hdr: Set<String> = emptySet(),
     /** Every mode Android lists ("3840×2160 at 60 Hz"), for the log. */
     val modes: List<String> = emptyList(),
+    /** It lists a 24 Hz (or 23.976) mode, so films can play at their own rate; null: not known. */
+    val filmRate: Boolean? = null,
 )
 
 /** One line of the sheet: what it's about and what the screen says. */

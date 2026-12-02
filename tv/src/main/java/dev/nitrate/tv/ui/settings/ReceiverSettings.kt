@@ -375,6 +375,7 @@ internal fun readDisplaySeen(context: android.content.Context): dev.nitrate.core
         biggest?.physicalWidth ?: info.width, biggest?.physicalHeight ?: info.height, biggest?.refreshRate ?: info.hz,
         info.hdr,
         display?.supportedModes.orEmpty().map { "${it.physicalWidth}×${it.physicalHeight} at ${"%.2f".format(it.refreshRate)} Hz" }.distinct(),
+        filmRate = display?.supportedModes?.takeIf { it.isNotEmpty() }?.any { it.refreshRate in 23.9f..24.1f },
     )
 }.getOrNull()
 

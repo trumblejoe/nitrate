@@ -98,6 +98,11 @@ fun TvCheckScreen(
     var dropped by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    // What the screen and sound output already tell the box: clips whose answer this gives are
+    // known, left out of Check them all, and still playable on their own.
+    val soundOutput by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
+    val baseline = dev.nitrate.core.playback.Baseline.of(container.capabilities, soundOutput)
+    fun toRun(list: List<CheckClip>) = list.filter { baseline.known(it, seen) == null }
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
     // From the Checkup's Run what's due: the first clip plays as soon as the list is here.
@@ -137,7 +142,8 @@ fun TvCheckScreen(
         val all = clips ?: return@LaunchedEffect
         if (!start || started || all.isEmpty() || settings == null) return@LaunchedEffect
         started = true
-        val list = if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, all).ifEmpty { all } else all
+        val list = toRun(if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, all).ifEmpty { all } else all)
+        if (list.isEmpty()) return@LaunchedEffect
         queue = list.drop(1)
         play(list.first())
     }
@@ -154,11 +160,12 @@ fun TvCheckScreen(
                     clips == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = { val all = clips!!; queue = all.drop(1); play(all.first()) }, modifier = Modifier.focusRequester(first)) {
-                            Text("Check them all (about ${(clips!!.size * 30 + 59) / 60} min)")
+                        val all = toRun(clips!!)
+                        Button(onClick = { if (all.isNotEmpty()) { queue = all.drop(1); play(all.first()) } }, modifier = Modifier.focusRequester(first)) {
+                            Text("Check them all (${all.size}, about ${(all.size * 30 + 59) / 60} min)")
                         }
                         // An update brought clips this device hasn't answered: just those.
-                        val new = if (seen.isEmpty()) emptyList() else dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, clips!!)
+                        val new = if (seen.isEmpty()) emptyList() else toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, clips!!))
                         if (new.isNotEmpty()) OutlinedButton(onClick = { queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
                     }
                 }
@@ -195,7 +202,7 @@ fun TvCheckScreen(
                                     (it.receiver?.let { r -> " · Receiver: $r" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
-                        } ?: Text("Not checked", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } ?: Text(baseline.known(clip, seen)?.let { "Known: $it" } ?: "Not checked", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     },
                 )
             }

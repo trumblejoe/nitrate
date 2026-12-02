@@ -1818,17 +1818,22 @@ class TvScreenshotTest {
         c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
     }, act = {
         // The page reads what's kept here (and how the box is wired) first: slower on CI.
-        repeat(60) { if (!shows("Software") || !shows("Run what's due")) { Thread.sleep(25); settle(100) } }
+        repeat(60) { if (!shows("Your setup") || !shows("Run what's due")) { Thread.sleep(25); settle(100) } }
         check(shows("Checkup")) { "the page's heading" }
         check(shows("Run what's due")) { "one button runs everything due" }
-        check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
+        check(shows("Your setup")) { "Your setup's verdicts lead the page" }
         check(shows("New parts")) { "an update's new formats show as new parts" }
+        // Further down the list: scrolled to, as the D-pad would.
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("DENON-AVR (HDMI)", substring = true))
+        check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Software", substring = true))
+        repeat(40) { if (!shows("Software")) { Thread.sleep(25); settle(100) } }
         check(shows("Software")) { "the software the Checkup watches, and TV or receiver updated" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Settings from before", substring = true))
         check(shows("Undo")) { "Undo for the last sitting of checks" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToIndex(0)
         check(focusedNodes().isNotBlank()) { "focus lands on the first check" }
-    }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }
+    }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}, onYourSetup = {}) }
 
     @Test fun playbackTrail() = shoot("tv-playback-trail") { _ ->
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(40.dp)) { dev.nitrate.tv.ui.player.TrailView(dev.nitrate.testing.sampleTrail()) }

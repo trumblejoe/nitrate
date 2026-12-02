@@ -333,4 +333,22 @@ class AvSyncTest {
         assertEquals(m, RemoteSync.decode(RemoteSync.encode(m)))
         assertNull(RemoteSync.decode("not json"))
     }
+
+    /** HDR clips the screen can't show play as ordinary picture: skipped, not timed as HDR. */
+    @Test fun hdrTheScreenCantShowIsSkipped() = kotlinx.coroutines.test.runTest {
+        val played = mutableListOf<String>()
+        var stops = 0
+        val results = AvSync.run(
+            formats = listOf("pcm", "picture:hdr10", "picture:dovi7"),
+            play = { played += it },
+            playing = { _, _ -> AvSync.Playing("pcm2", "24", screenHdr = emptySet()) },
+            stop = { stops++ },
+            record = { kotlinx.coroutines.delay(AvSync.SETTLE_MS + 1); recording(0, seed = played.size) },
+        )
+        assertEquals(listOf("pcm", "again:pcm"), results.map { it.format })
+        assertEquals(2, stops)
+        assertTrue(AvSync.screenShows("dovi7", setOf("hdr10")))
+        assertTrue(!AvSync.screenShows("hdr10plus", setOf("hdr10")))
+        assertEquals(setOf("hdr10", "dovi"), AvSync.rangesOf(setOf("HDR10", "Dolby Vision")))
+    }
 }

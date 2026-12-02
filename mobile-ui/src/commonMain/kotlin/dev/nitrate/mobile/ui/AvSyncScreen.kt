@@ -131,7 +131,7 @@ fun AvSyncScreen(
                                     untimedTv = m.untimed
                                     val d = m.device
                                     if (device == null && d != null) device = d to (m.deviceLabel ?: d)
-                                    out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate, m.device, m.deviceLabel)
+                                    out = AvSync.Playing(m.output ?: AvSync.pcm(2), m.rate, m.device, m.deviceLabel, m.screenHdr?.toSet())
                                 }
                             }
                             out

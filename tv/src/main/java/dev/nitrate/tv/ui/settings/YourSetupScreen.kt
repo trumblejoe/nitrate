@@ -77,7 +77,11 @@ fun YourSetupScreen(
     val context = LocalContext.current
     val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
     val display = rememberDisplaySeen()
-    val verdicts = YourSetup.verdicts(display, output, s, ::dateOf)
+    // The HDMI report where the box lets apps read it (speakers, delays), read off the main thread.
+    val report by produceState<dev.nitrate.core.playback.EdidFacts?>(null) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { container.platform.hdmiReport() }.getOrNull() }
+    }
+    val verdicts = YourSetup.verdicts(display, output, s, report, ::dateOf)
     var guide by remember { mutableStateOf(false) }
     var straightIn by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
@@ -111,6 +115,12 @@ fun YourSetupScreen(
                             YourSetup.Action.TV_NO_HDR -> update { it.copy(tvHdr = false) }
                             YourSetup.Action.TEST_STRAIGHT_IN -> straightIn = true
                             YourSetup.Action.GUIDE -> guide = true
+                            YourSetup.Action.MATCH_RATE -> update { it.copy(frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS) }
+                            YourSetup.Action.USE_SPEAKERS -> {
+                                val key = output?.key
+                                val listed = report?.speakerLayout
+                                if (key != null && listed != null) update { it.copy(speakerLayouts = it.speakerLayouts + (key to listed)) }
+                            }
                         }
                     }) { Text(a.label) }
                 }

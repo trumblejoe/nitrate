@@ -510,7 +510,18 @@ object AvSync {
      * What the TV says as a clip starts: how its sound goes out ([outputLabel] key), the display's
      * rate ([rateKey]), and the sound output it's measuring ([deviceKey], in words [deviceLabel]).
      */
-    data class Playing(val output: String, val rate: String?, val device: String? = null, val deviceLabel: String? = null)
+    data class Playing(val output: String, val rate: String?, val device: String? = null, val deviceLabel: String? = null, val screenHdr: Set<String>? = null)
+
+    /** Whether a screen taking [screenHdr] ("hdr10", "hlg", "dovi", "hdr10plus") shows [range] as it is: profile 7 needs Dolby Vision or HDR10 (its base layer). */
+    fun screenShows(range: String, screenHdr: Set<String>): Boolean = when (range) {
+        "dovi7" -> "dovi" in screenHdr || "hdr10" in screenHdr
+        else -> range in screenHdr
+    }
+
+    /** Android's HDR names ("HDR10", "Dolby Vision", "HDR10+", "HLG") as ranges. */
+    fun rangesOf(displayHdr: Set<String>): Set<String> = displayHdr.mapNotNull {
+        when (it) { "HDR10" -> "hdr10"; "HLG" -> "hlg"; "Dolby Vision" -> "dovi"; "HDR10+" -> "hdr10plus"; else -> null }
+    }.toSet()
 
     /**
      * Times each clip in [formats] (in [FORMATS] order): starts [record]ing, has the TV [play] the
@@ -552,7 +563,9 @@ object AvSync {
                 // The walk needs its channels to reach the receiver as they are.
                 answer.output != pcm(format.removePrefix("walk").toIntOrNull() ?: 6)
             } else if (isPicture(format)) {
-                // A rate clip the TV played at a rate already timed (it didn't switch), or HDR or 4K already timed.
+                // An HDR clip the screen can't show (it plays as ordinary picture: nothing new to time), a rate
+                // clip the TV played at a rate already timed (it didn't switch), or HDR or 4K already timed.
+                rangeOf(format)?.let { r -> answer.screenHdr?.let { !screenShows(r, it) } } == true ||
                 sizeOf(format)?.let { size -> timed.any { it.size == size } }
                     ?: rangeOf(format)?.let { range -> timed.any { it.range == range } } ?: timed.any { it.rate == answer.rate }
             } else {

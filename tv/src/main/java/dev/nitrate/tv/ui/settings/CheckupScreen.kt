@@ -49,6 +49,8 @@ fun CheckupScreen(
     onRunDue: () -> Unit = {},
     /** What this device plays, where its formats disagree. */
     onFormats: () -> Unit = {},
+    /** Your setup, whose verdicts lead the page (null: not offered). */
+    onYourSetup: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val settings by container.playbackSettings.settings.collectAsState(null)
@@ -90,6 +92,24 @@ fun CheckupScreen(
                     Text("Run what's due (${Checkup.runOrder(items).size})")
                 }
             }
+        }
+        // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
+        if (onYourSetup != null && s != null) item(key = "your-setup") {
+            val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
+            val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report)
+            Heading("Your setup")
+            androidx.tv.material3.ListItem(
+                selected = false,
+                onClick = onYourSetup,
+                headlineContent = {
+                    Text(verdicts.joinToString("   ") { "${it.mark} ${it.area.title}" })
+                },
+                supportingContent = {
+                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.headline }.ifEmpty { "Nothing to fix" })
+                },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                modifier = if (Checkup.runOrder(items).isEmpty()) Modifier.focusRequester(first) else Modifier,
+            )
         }
         val groups = listOf(
             "To run" to items.filter { it.due },

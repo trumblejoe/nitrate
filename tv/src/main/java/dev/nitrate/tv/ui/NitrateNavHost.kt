@@ -474,6 +474,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<CheckupRoute> {
             dev.nitrate.tv.ui.settings.CheckupScreen(
                 container,
+                onYourSetup = { nav.navigate(YourSetupRoute) },
                 onOpen = { part ->
                     when (part) {
                         dev.nitrate.core.setup.CheckupPart.SPEAKERS -> nav.navigate(SettingsRoute)

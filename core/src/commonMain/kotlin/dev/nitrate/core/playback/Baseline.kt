@@ -1,0 +1,49 @@
+package dev.nitrate.core.playback
+
+/**
+ * What the screen and the sound output already tell the box, read before any check: the HDR kinds
+ * the screen takes ([DeviceCapabilities.hdr], Jellyfin's names) and the sound formats the output
+ * takes untouched, with its channels. The checks confirm what it claims instead of rediscovering
+ * it: a TV & receiver clip whose answer this already gives is left out of Run all and the
+ * Checkup's count, shown as known, and never counted as a failure ([known]).
+ *
+ * Android's HDR list isn't trusted where this TV showed HDR in the check while Android listed none
+ * (some boxes, Fire TV on Always HDR, send it anyway): then every picture clip is played.
+ */
+data class Baseline(
+    /** "HDR10", "HLG", "DOVI", "HDR10Plus"; null: not known. */
+    val hdr: Set<String>?,
+    /** Sound formats taken untouched ("ac3", "eac3", "truehd", "dts", "dtshd", "mat"); null: not known. */
+    val untouched: Set<String>?,
+    /** The most channels the output takes. */
+    val channels: Int?,
+) {
+    /** Why [clip]'s answer is already known from this, in a few words; null when it's worth playing. */
+    fun known(clip: CheckClip, seen: Map<String, SeenClip> = emptyMap()): String? {
+        if (clip.isPicture) {
+            val hdr = hdr ?: return null
+            if (seen.values.any { it.format in TvCheck.PICTURES && it.answer == Answer.YES && it.displayHdr?.isEmpty() == true }) return null
+            if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(clip.format)}"
+            return null
+        }
+        if (clip.isDecode || clip.isLook || !clip.kind.equals("Sound", ignoreCase = true)) return null
+        return when (clip.format.lowercase()) {
+            "pcm" -> channels?.takeIf { it < 8 }?.let { "The sound output takes $it channels" }
+            "ac3", "eac3", "truehd", "dts" -> untouched?.takeIf { clip.format.lowercase() !in it && !(clip.format.equals("truehd", true) && "mat" in it) }
+                ?.let { "Not taken untouched: decoded here" }
+            else -> null
+        }
+    }
+
+    companion object {
+        fun of(caps: DeviceCapabilities?, output: SoundOutput?): Baseline = Baseline(
+            hdr = caps?.hdr,
+            // An output that lists no formats may simply not say: then nothing about sound is taken as known.
+            untouched = output?.claims?.takeIf { it.isNotEmpty() }?.map { it.lowercase() }?.toSet()
+                ?: caps?.audio?.filterValues { it.passthrough }?.keys?.takeIf { it.isNotEmpty() },
+            channels = output?.maxChannels,
+        )
+
+        fun pictureName(id: String) = when (id) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> id }
+    }
+}

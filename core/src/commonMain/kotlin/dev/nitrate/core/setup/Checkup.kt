@@ -281,7 +281,9 @@ object Checkup {
         val last = seen.values.maxOfOrNull { it.atMs }
         if (seen.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.TO_DO)
         changedSince(f, last)?.let { return CheckupItem(CheckupPart.TV_CHECK, CheckupState.RUN_AGAIN, listOf(it), last) }
-        val new = newTvClips(seen.keys, clips.orEmpty())
+        // Clips the screen's and output's own report already answer aren't new work (Baseline).
+        val baseline = dev.nitrate.core.playback.Baseline.of(f.caps, f.output)
+        val new = newTvClips(seen.keys, clips.orEmpty()).filter { baseline.known(it, seen) == null }
         return if (new.isNotEmpty()) CheckupItem(CheckupPart.TV_CHECK, CheckupState.NEW_PARTS, listOf(count(new.size, "new clip")), last, new.map { it.id })
         else CheckupItem(CheckupPart.TV_CHECK, CheckupState.UP_TO_DATE, lastMs = last)
     }
