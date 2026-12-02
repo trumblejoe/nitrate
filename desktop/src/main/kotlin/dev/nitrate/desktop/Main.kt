@@ -85,6 +85,8 @@ fun main() {
 
 /** libmpv, when it's beside the app: the player plays through it; without it, the player says what's missing. */
 private fun registerMpv() {
+    // Refresh-rate matching (Windows): the player switches the display to suit each film.
+    WindowsDisplayModes.install()
     when (val lib = dev.nitrate.desktop.mpv.LibMpvLoader.load()) {
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded -> dev.nitrate.mobile.ui.DesktopMpv.factory = { config ->
             val api = dev.nitrate.desktop.mpv.JnaMpvApi.create(lib) ?: error("libmpv couldn't start a player")

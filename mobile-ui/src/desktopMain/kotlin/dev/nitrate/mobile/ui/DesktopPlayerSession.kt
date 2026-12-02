@@ -145,6 +145,7 @@ class DesktopPlayerSession(
                 _item.value = record.item
                 val p = downloads.playbackPlan(record) ?: error("This download's file is missing.")
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record)
+                matchRefresh(p)
                 player.load(media(p, start, headers = emptyMap()))
                 _plan.value = p
                 _ended.value = false
@@ -176,6 +177,7 @@ class DesktopPlayerSession(
             audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version,
             maxBitrate = travel.maxBitrateFor(itemId),
         )
+        matchRefresh(p)
         player.load(media(p, startMs, authHeaders()))
         // The saved Audio sync, plus the display's own lip-sync report when it was taken as a start,
         // once per session: a change made in the player stands for the rest of it.
@@ -278,6 +280,15 @@ class DesktopPlayerSession(
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
             .onFailure { _error.value = "Couldn't lower the quality: ${it.message}" }
+    }
+
+    /** Refresh-rate matching: the display switched to suit the film before it starts, put back on leaving ([DesktopRefresh]). */
+    private val refresh = DesktopRefresh()
+
+    private suspend fun matchRefresh(p: PlaybackPlan) {
+        val fps = p.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.VIDEO }?.frameRate
+        val match = runCatching { container.playbackSettings.current().frameRateMatch }.getOrNull() ?: return
+        kotlinx.coroutines.withContext(Dispatchers.IO) { refresh.match(fps, match) }?.let(::showNotice)
     }
 
     private fun showNotice(message: String) {
@@ -417,6 +428,7 @@ class DesktopPlayerSession(
             kotlinx.coroutines.MainScope().launch { runCatching { container.downloads.recordPlayback(d.itemId, at, _durationMs.value, ended) } }
         } else if (reported) _plan.value?.let { server.reportStopped(it, dev.nitrate.core.playback.PlaybackMoments.stopAtMs(currentMs(), _durationMs.value, _segments.value)) }
         player.release()
+        refresh.restore()
         scope.cancel()
     }
 }
