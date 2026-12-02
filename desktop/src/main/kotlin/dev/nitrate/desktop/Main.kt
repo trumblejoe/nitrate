@@ -75,7 +75,12 @@ fun main() {
             state = state,
             onPreviewKeyEvent = { windowShortcut(it) },
         ) {
-            remember(window) { DesktopWindow.frame = window; window.minimumSize = java.awt.Dimension(480, 560) }
+            remember(window) {
+                DesktopWindow.frame = window
+                window.minimumSize = java.awt.Dimension(480, 560)
+                // Windows' media overlay and the keyboard's media keys reach the player (none elsewhere).
+                dev.nitrate.mobile.ui.DesktopMediaControls.system = WindowsMediaControls.create { DesktopWindow.frame }
+            }
             FollowFullscreen(state)
             DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir) { mouseBack(window) }
             LaunchedEffect(Unit) { DesktopApp.downloads.resume() }

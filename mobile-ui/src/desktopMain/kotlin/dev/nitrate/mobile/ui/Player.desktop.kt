@@ -225,6 +225,33 @@ fun DesktopPlayer(
         else { still.rollingOn(next.id); onPlayNext?.invoke(next) }
     }
 
+    // Windows' media overlay and the keyboard's media keys: what's playing, and its buttons (not for recap clips or test plays).
+    if (clipEndMs == null && !testPlay) {
+        val nextUp = upNext
+        LaunchedEffect(item?.id, paused, nextUp?.id) {
+            val i = item ?: return@LaunchedEffect
+            runCatching { DesktopMediaControls.system?.show(DesktopMediaControls.shown(i, playing = !paused, canNext = nextUp != null && onPlayNext != null)) }
+        }
+        DisposableEffect(session) {
+            DesktopMediaControls.handler = { b ->
+                pressed()
+                when (b) {
+                    MediaButton.PLAY -> session.play()
+                    MediaButton.PAUSE -> session.pause()
+                    MediaButton.STOP -> onExit()
+                    MediaButton.NEXT -> upNext?.let { n -> onPlayNext?.invoke(n) }
+                    MediaButton.PREVIOUS -> session.seekBy(-10_000)
+                    MediaButton.FAST_FORWARD -> session.seekBy(10_000)
+                    MediaButton.REWIND -> session.seekBy(-10_000)
+                }
+            }
+            onDispose {
+                DesktopMediaControls.handler = null
+                runCatching { DesktopMediaControls.system?.clear() }
+            }
+        }
+    }
+
     // Sleep timer: pauses at a time, or stops at the end of this instead of rolling on.
     var sleepAt by remember { mutableStateOf<Long?>(null) }
     var sleepAtEnd by remember { mutableStateOf(false) }

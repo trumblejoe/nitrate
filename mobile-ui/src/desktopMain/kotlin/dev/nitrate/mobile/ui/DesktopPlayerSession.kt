@@ -354,6 +354,12 @@ class DesktopPlayerSession(
         _paused.value = !_paused.value
     }
 
+    /** Plays on (a media key, the system's overlay). */
+    fun play() {
+        player.play()
+        _paused.value = false
+    }
+
     /** Pauses (the sleep timer). */
     fun pause() {
         player.pause()
