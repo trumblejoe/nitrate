@@ -199,6 +199,12 @@ class LibMpvPlayer(
     override fun setAudioDelay(ms: Int) { api.setProperty("audio-delay", formatSeconds(ms / 1000.0)) }
     override fun setSubtitleDelay(ms: Int) { api.setProperty("sub-delay", formatSeconds(ms / 1000.0)) }
 
+    override fun setAudioFilter(filter: String, channels: Int?) {
+        // An upmix needs the output opened with that many channels; otherwise what the output takes.
+        api.setProperty("audio-channels", when (channels) { null -> "auto-safe"; 4 -> "3.1"; 6 -> "5.1"; 8 -> "7.1"; else -> "auto-safe" })
+        api.setProperty("af", filter)
+    }
+
     override fun decoding() = dev.nitrate.core.playback.MpvDecoding.read { api.getString(it) }
 
     override fun describe(): List<Pair<String, String>> {

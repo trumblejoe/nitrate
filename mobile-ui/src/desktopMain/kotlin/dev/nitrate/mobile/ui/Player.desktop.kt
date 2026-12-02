@@ -113,13 +113,15 @@ actual fun PlayerScreen(
     }
     val container = actions.container
     val settings = remember(container) { DesktopPlayerSettings.shared(container.platform.filesDir) }
+    // Clearer dialogue and Night work on decoded sound: nothing goes to the receiver untouched while either is on.
+    val soundMode = container.playbackSettings.settings.collectAsState(null).value?.let(dev.nitrate.core.playback.SoundMode::of)
     val session = remember(itemId) {
         val s = settings.values.value
         val player = factory(
             MpvConfig(
                 output = s.output,
                 hardwareDecoding = s.hardwareDecoding,
-                spdif = dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
+                spdif = if (soundMode != null && soundMode != dev.nitrate.core.playback.SoundMode.NORMAL) "" else dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = s.volume,
                 userAgent = "Nitrate/${container.platform.identity.version}",
             ),
@@ -602,13 +604,14 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
         }
     }
     val decoding = remember(mpvRows) { session.player.decoding() }
+    val processing = session.soundProcessing.collectAsState().value
     // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
     val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
         plan.infoSections(
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
             serverReport = session.serverReport.collectAsState().value,
-        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + mpvRows) else it }
+        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + listOfNotNull(processing?.let { p -> "Sound processing" to p }) + mpvRows) else it }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Info") },

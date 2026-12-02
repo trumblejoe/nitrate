@@ -62,6 +62,12 @@ interface MpvPlayer {
     /** Subtitles later (positive) or earlier, in ms (mpv's sub-delay). */
     fun setSubtitleDelay(ms: Int)
 
+    /**
+     * The sound's processing (mpv's `af`, core `DesktopPlayback.audioFilter`; "" for none) and how
+     * many channels may go out ([channels] null: as the output takes them, mpv's auto-safe).
+     */
+    fun setAudioFilter(filter: String, channels: Int?) {}
+
     /** What mpv says about the playback for the Info panel: label to value, in order. */
     fun describe(): List<Pair<String, String>>
 

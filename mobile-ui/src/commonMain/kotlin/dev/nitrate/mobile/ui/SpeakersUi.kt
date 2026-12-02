@@ -132,7 +132,8 @@ fun androidx.compose.foundation.layout.BoxScope.SpeakersBanner(output: SoundOutp
 fun SpeakersSetupPrompt(container: dev.nitrate.android.AppContainer) {
     val settled by container.backups.settled.collectAsState(false)
     val settings by container.playbackSettings.settings.collectAsState(null)
-    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
+    // A computer knows its output only through the HDMI report (its receiver or TV).
+    val output by androidx.compose.runtime.rememberUpdatedState(rememberOutputOrHdmi(container))
     var asking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var decided by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()

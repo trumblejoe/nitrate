@@ -159,8 +159,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     )
                 }
                 item {
-                    val output by dev.nitrate.mobile.platform.rememberSoundOutput()
-                    SpeakersSettings(playback, output, updatePlayback)
+                    // A computer knows its output only through the HDMI report (its receiver or TV).
+                    SpeakersSettings(playback, rememberOutputOrHdmi(c), updatePlayback)
                 }
                 // The receiver or soundbar's model, on outputs that can carry surround (HDMI, USB…).
                 item {
@@ -903,7 +903,7 @@ fun ReceiverModelLine(
  * reads over HDMI ([dev.nitrate.android.AppContainer.soundOutputOrHdmi]).
  */
 @Composable
-private fun rememberOutputOrHdmi(c: dev.nitrate.android.AppContainer): dev.nitrate.core.playback.SoundOutput? {
+internal fun rememberOutputOrHdmi(c: dev.nitrate.android.AppContainer): dev.nitrate.core.playback.SoundOutput? {
     val own by dev.nitrate.mobile.platform.rememberSoundOutput()
     val hdmi by androidx.compose.runtime.produceState<dev.nitrate.core.playback.SoundOutput?>(null, own) {
         if (own == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { c.soundOutputOrHdmi() }.getOrNull() }

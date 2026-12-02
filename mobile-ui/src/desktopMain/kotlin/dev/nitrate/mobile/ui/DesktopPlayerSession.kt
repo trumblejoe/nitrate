@@ -17,6 +17,7 @@ import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import dev.nitrate.core.playback.soundMode
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -47,6 +48,41 @@ class DesktopPlayerSession(
     private val _plan = MutableStateFlow<PlaybackPlan?>(null)
     val plan: StateFlow<PlaybackPlan?> = _plan
     private val conversion = dev.nitrate.android.ServerConversionWatch(server, scope)
+
+    /** What's done to the sound for Info ("Upmixed to 5.1 · Clearer dialogue"), or null. */
+    private val _soundProcessing = MutableStateFlow<String?>(null)
+    val soundProcessing: StateFlow<String?> = _soundProcessing
+
+    /** The output's speakers (the HDMI receiver or TV the display report reads), read once per session. */
+    private var output: dev.nitrate.core.playback.SoundOutput? = null
+    private var outputRead = false
+
+    /**
+     * The sound mode (Clearer dialogue, Night) and stereo upmixed to the output's speakers, as on
+     * Android: worked out for the track playing whenever it or the settings change, and set on mpv.
+     */
+    private fun followSound() {
+        scope.launch {
+            kotlinx.coroutines.flow.combine(_plan, container.playbackSettings.settings) { p, s -> p to s }.collect { (p, s) ->
+                p ?: return@collect
+                if (!outputRead) {
+                    outputRead = true
+                    output = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { container.soundOutputOrHdmi() }.getOrNull() }
+                }
+                val audio = p.source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == p.audioIndex }
+                    ?: p.source.streams.firstOrNull { it.kind == StreamKind.AUDIO }
+                val channels = audio?.channels
+                val upmix = dev.nitrate.core.playback.Speakers.upmixTo(s.upmixStereo, channels ?: 2, isVideo = true, output, s.speakerLayouts)
+                val mode = s.soundMode
+                player.setAudioFilter(dev.nitrate.core.playback.DesktopPlayback.audioFilter(mode, channels, upmix), upmix?.takeIf { (channels ?: 2) == 2 })
+                _soundProcessing.value = dev.nitrate.core.playback.DesktopPlayback.processingWords(mode, channels, upmix)
+            }
+        }
+    }
+
+    init {
+        followSound()
+    }
     /** What the server says it's doing with this play while it converts it, for Info. */
     val serverReport: StateFlow<dev.nitrate.core.playback.ServerConversion?> = conversion.report
     init {

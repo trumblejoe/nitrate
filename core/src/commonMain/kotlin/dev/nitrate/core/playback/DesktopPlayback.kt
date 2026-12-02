@@ -59,5 +59,55 @@ object DesktopPlayback {
     fun spdifOption(bitstream: Set<String>): String = BITSTREAM_CODECS.filter { it in bitstream }
         .joinToString(",") { if (it == "dts") "dts-hd" else it }
 
+    /**
+     * mpv's `af` for the sound [mode] and an upmix of stereo to [upmixTo] channels (3.1, 5.1 or 7.1,
+     * [Speakers.upmixTo]) on a [channels]-channel track, built from FFmpeg's own LGPL filters; ""
+     * for none. In order: stereo spread over the speakers (`surround`), voices lifted (stereo:
+     * `dialoguenhance` pulls the centre out and it's mixed back in, louder; 3.1, 5.1 and 7.1: the
+     * centre raised against the rest), then for Night, loud parts held down (`acompressor`) with a
+     * limiter. Mono and unusual layouts keep their voices as they are.
+     */
+    fun audioFilter(mode: SoundMode, channels: Int?, upmixTo: Int?): String {
+        val chain = mutableListOf<String>()
+        var c = channels ?: 2
+        val upmix = upmixTo?.takeIf { c == 2 }?.let(LAYOUTS::get)
+        if (upmix != null) {
+            chain += "surround=chl_out=$upmix"
+            c = upmixTo
+        }
+        if (mode != SoundMode.NORMAL) {
+            val layout = LAYOUTS[c]
+            when {
+                c == 2 -> {
+                    chain += "dialoguenhance=original=1:enhance=1:voice=2"
+                    chain += "pan=stereo|c0=c0+0.6*c2|c1=c1+0.6*c2"
+                }
+                layout != null -> chain += "pan=$layout|" + (0 until c).joinToString("|") { i ->
+                    when (i) {
+                        CENTRE -> "c$i=1.8*c$i"
+                        LFE -> "c$i=c$i"
+                        else -> "c$i=0.8*c$i"
+                    }
+                }
+            }
+        }
+        if (mode == SoundMode.NIGHT) {
+            chain += "acompressor=threshold=0.125:ratio=4:attack=20:release=300:makeup=2"
+            chain += "alimiter=limit=0.95"
+        }
+        return if (chain.isEmpty()) "" else "lavfi=[" + chain.joinToString(",") + "]"
+    }
+
+    /** The words for Info's sound processing line, or null when nothing's done to it. */
+    fun processingWords(mode: SoundMode, channels: Int?, upmixTo: Int?): String? = listOfNotNull(
+        upmixTo?.takeIf { (channels ?: 2) == 2 }?.let(LAYOUTS::get)?.let { "Upmixed to $it" },
+        mode.label.takeIf { mode != SoundMode.NORMAL },
+    ).joinToString(" · ").ifEmpty { null }
+
+    /** Channel counts FFmpeg names, as decoders order them (FL FR FC LFE, then the rest). */
+    private val LAYOUTS = mapOf(4 to "3.1", 6 to "5.1", 8 to "7.1")
+    private const val CENTRE = 2
+    private const val LFE = 3
+
     private val EIGHT_BIT_ONLY = setOf("mpeg2video", "mpeg4", "vc1")
 }

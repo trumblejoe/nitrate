@@ -79,6 +79,22 @@ class DesktopPlayerTest {
     }
 
     @Test
+    fun `clearer dialogue and night are set on mpv for the track playing`() {
+        val server = PlayingServer()
+        val mpv = FakeMpvPlayer()
+        val c = container(server)
+        kotlinx.coroutines.runBlocking { c.playbackSettings.update { it.copy(dialogueBoost = true) } }
+        val session = DesktopPlayerSession(c, reported = false, player = mpv)
+        session.load("m1", fromStart = false, startMs = null)
+        waitFor("the sound filter") { mpv.calls.any { it.startsWith("af=lavfi=[") } }
+        assertTrue(session.soundProcessing.value.orEmpty().contains("Clearer dialogue"), session.soundProcessing.value.toString())
+        // Back to Normal: the filter goes.
+        kotlinx.coroutines.runBlocking { c.playbackSettings.update { it.copy(dialogueBoost = false) } }
+        waitFor("no filter") { "af= channels=null" in mpv.calls }
+        session.release()
+    }
+
+    @Test
     fun `when mpv can't play the file, the server converts it once from the same spot`() {
         val server = PlayingServer()
         val mpv = FakeMpvPlayer()

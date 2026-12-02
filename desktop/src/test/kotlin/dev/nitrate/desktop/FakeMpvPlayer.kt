@@ -36,6 +36,7 @@ class FakeMpvPlayer : MpvPlayer {
     override fun setMuted(muted: Boolean) { calls += "mute=$muted" }
     override fun setAudioDelay(ms: Int) { calls += "audio-delay=$ms" }
     override fun setSubtitleDelay(ms: Int) { calls += "sub-delay=$ms" }
+    override fun setAudioFilter(filter: String, channels: Int?) { calls += "af=$filter channels=$channels" }
     override fun describe() = listOf("Video decoder" to "h264", "Hardware decoding" to "d3d11va")
     override fun release() { released = true }
 }
