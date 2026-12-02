@@ -139,7 +139,7 @@ class DownloadManager(
     /** Every trip with downloads here. */
     fun tripIds(): Set<String> = mine(store.data.value).mapNotNull { it.tripId }.toSet()
 
-    private suspend fun enqueue(items: List<MediaItem>, quality: DownloadQuality, hevc: Boolean, auto: Boolean, tracks: TrackRequest? = null, trip: Pair<String, String>? = null): Int {
+    private suspend fun enqueue(items: List<MediaItem>, quality: DownloadQuality, hevc: Boolean, auto: Boolean, tracks: TrackRequest? = null, trip: Pair<String, String>? = null, kept: KeepSource? = null): Int {
         val user = server.userId ?: return 0
         val url = server.serverUrl ?: return 0
         val existing = mine(store.data.value).map { it.itemId }.toSet()
@@ -153,8 +153,9 @@ class DownloadManager(
                     audioIndex = tracks?.audioIndex?.takeIf { fresh.size == 1 }, subtitleIndex = tracks?.subtitleIndex?.takeIf { fresh.size == 1 },
                     burnInSubtitles = tracks?.burnIn == true && !quality.isOriginal,
                     tripId = trip?.first, tripPickId = trip?.second,
-                    // From a group's card or a page entered from one: its plays count for that group.
-                    watchGroupId = item.watchGroupId.takeIf { trip == null && !auto },
+                    // From a group's card or a page entered from one (or kept for a group's title): its plays count for that group.
+                    watchGroupId = if (kept != null) kept.groupId else item.watchGroupId.takeIf { trip == null && !auto },
+                    keptFor = kept?.key,
                 )
             })
         }
@@ -167,53 +168,133 @@ class DownloadManager(
     /** This user's smart download rules. */
     val rules: Flow<List<SmartRule>> = store.data.map { d -> d.rules.filter { it.userId == server.userId && it.serverUrl == server.serverUrl } }
 
-    /** Turns on smart downloads for [series] and fills it right away. */
-    suspend fun setSmartRule(series: MediaItem, keep: Int, quality: DownloadQuality, hevc: Boolean) {
+    /** Turns on keeping [series]'s next [keep] episodes here (the user's own choice for that show) and fills it right away. */
+    suspend fun setSmartRule(series: MediaItem, keep: Int, quality: DownloadQuality, hevc: Boolean, deleteWatched: Boolean = true) {
         val user = server.userId ?: return
         val url = server.serverUrl ?: return
-        val rule = SmartRule(url, user, series.id, series.name, keep, quality, hevc)
+        val rule = SmartRule(url, user, series.id, series.name, keep, quality, hevc, deleteWatched)
         store.update { d -> d.copy(rules = d.rules.filterNot { it.matches(series.id) } + rule) }
-        scheduler.scheduleSmartRefresh(true, store.data.value.settings.wifiOnly)
-        refreshSmart()
+        refreshOnlyIfNeeded()
+        refreshSmart(force = true)
     }
 
-    /** Keeps the background refresh running (trips being packed need it as smart downloads do). */
-    fun keepRefreshing() = scheduler.scheduleSmartRefresh(true, store.data.value.settings.wifiOnly)
+    /** Keeps the background refresh running (trips being packed need it as kept downloads do). */
+    fun keepRefreshing() {
+        val told = true to store.data.value.settings.wifiOnly
+        if (told == refreshTold) return
+        refreshTold = told
+        scheduler.scheduleSmartRefresh(true, told.second)
+    }
 
-    /** Turns smart downloads off for a show. Episodes already downloaded stay. */
+    /** What the background refresh was last told (null: not yet, since the app started). */
+    private var refreshTold: Pair<Boolean, Boolean>? = null
+
+    /**
+     * Keeps the background refresh running while something needs it (a show set, following, a
+     * trip), else stops it; tells the platform only when that changes (and once after starting).
+     */
+    private fun refreshOnlyIfNeeded() {
+        val d = store.data.value
+        val on = d.rules.isNotEmpty() || d.settings.follow || mine(d).any { it.tripId != null }
+        val told = on to d.settings.wifiOnly
+        if (told == refreshTold) return
+        refreshTold = told
+        scheduler.scheduleSmartRefresh(on, d.settings.wifiOnly)
+    }
+
+    /** Stops keeping a show set by the user. Episodes already here stay, as the user's own downloads. */
     suspend fun removeSmartRule(seriesId: String) {
         store.update { d -> d.copy(rules = d.rules.filterNot { it.matches(seriesId) }) }
-        if (store.data.value.rules.isEmpty() && mine(store.data.value).none { it.tripId != null }) scheduler.scheduleSmartRefresh(false, false)
+        release { Keeping.keyOf(it) == Keeping.showKey(seriesId) }
+        refreshOnlyIfNeeded()
+    }
+
+    /** Kept downloads matching [which] become the user's own: nothing lets them go by itself any more. */
+    private suspend fun release(which: (DownloadRecord) -> Boolean) {
+        val user = server.userId ?: return
+        val url = server.serverUrl ?: return
+        store.update { d -> d.copy(records = d.records.map { r -> if (r.userId == user && r.serverUrl == url && r.auto && r.tripId == null && which(r)) r.copy(auto = false, keptFor = null) else r }) }
+    }
+
+    /** The keys of the shows the user set themselves. */
+    private fun chosenKeys() = store.data.value.rules.filter { it.userId == server.userId && it.serverUrl == server.serverUrl }.map { Keeping.showKey(it.seriesId) }.toSet()
+
+    /** Turns "Shows you're watching" on or off (and answers its offer), then brings the downloads in line. */
+    suspend fun setFollow(on: Boolean) {
+        updateSettings { it.copy(follow = on, followOffered = true) }
+        // Turned off: what it brought stays, as the user's own downloads.
+        if (!on) chosenKeys().let { chosen -> release { Keeping.keyOf(it) !in chosen } }
+        refreshOnlyIfNeeded()
+        if (on) runCatching { refreshSmart(force = true) }
+    }
+
+    /** "Not now" on the offer of "Shows you're watching": not offered again (the switch stays). */
+    suspend fun declineFollow() = updateSettings { it.copy(followOffered = true) }
+
+    /** A show "Shows you're watching" leaves alone ([skip]), or follows again. */
+    suspend fun skipFollowing(seriesId: String, skip: Boolean) {
+        updateSettings { it.copy(followSkip = if (skip) it.followSkip + seriesId else it.followSkip - seriesId) }
+        // Left alone from now: its episodes here stay, as the user's own (unless the user set the show themselves).
+        if (skip && Keeping.showKey(seriesId) !in chosenKeys()) release { Keeping.keyOf(it) == Keeping.showKey(seriesId) }
+        runCatching { refreshSmart(force = true) }
     }
 
     private fun SmartRule.matches(seriesId: String) = this.seriesId == seriesId && userId == server.userId && serverUrl == server.serverUrl
 
     /**
-     * Brings every show with a rule up to date: deletes episodes the rule downloaded once they're
-     * watched (here or elsewhere), then queues the next unwatched ones. Needs the server; returns
-     * how many episodes were queued.
+     * The rest of "Shows you're watching" (the shows played lately, the playlists part-way through,
+     * the watch groups' titles), built by the app from what it knows of them; given the settings and
+     * what's played on this device but not sent yet.
      */
-    suspend fun refreshSmart(): Int {
-        var queued = 0
+    var followed: suspend (settings: DownloadSettings, playedHere: Set<String>) -> List<KeepSource> = { _, _ -> emptyList() }
+
+    /** What the last refresh found: the sources it kept for and what didn't fit (for the Downloads page). */
+    val keepStatus = MutableStateFlow<KeepStatus?>(null)
+
+    /**
+     * Brings the kept downloads in line ([Keeping.plan]): every show the user set, and with "Shows
+     * you're watching" on, every followed source. Lets go of what's no longer wanted (watched, the
+     * show dropped out or turned off; never with unsent watch state or a part started), then queues
+     * the next parts that fit in the room for them. Needs the server; returns how many were queued.
+     */
+    suspend fun refreshSmart(force: Boolean = false): Int {
+        // Opening the app again soon after asks nothing: kept downloads change as episodes are watched, not by the minute.
+        val last = keepStatus.value
+        if (!force && last != null && now() - last.atMs < REFRESH_GAP_MS) return 0
+        val data = store.data.value
+        val settings = data.settings
+        val playedHere = mine(data).filter { it.item.user.played }.map { it.itemId }.toSet()
+        val sources = mutableListOf<KeepSource>()
+        var reached = true
         for (rule in rules.first()) {
             val episodes = try {
                 server.allEpisodes(rule.seriesId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                reached = false
                 continue
             }
-            // Local watch state not yet synced counts too.
-            val localPlayed = mine(store.data.value).filter { it.item.user.played }.map { it.itemId }.toSet()
-            val withLocal = episodes.map { if (it.id in localPlayed) it.copy(user = it.user.copy(played = true)) else it }
-            val watched = withLocal.filter { it.user.played }.map { it.id }.toSet()
-            if (rule.deleteWatched) {
-                mine(store.data.value)
-                    .filter { it.auto && it.item.seriesId == rule.seriesId && it.itemId in watched && !it.pendingSync }
-                    .forEach { remove(it.itemId) }
-            }
-            queued += enqueue(UpNext.upcoming(withLocal, rule.keep), rule.quality, rule.hevc, auto = true)
+            sources += KeepSource(Keeping.showKey(rule.seriesId), KeepKind.SHOW, rule.seriesName, Keeping.nextEpisodes(episodes, playedHere, rule.keep), rule.quality, rule.hevc, chosen = true, deleteWatched = rule.deleteWatched)
         }
+        if (settings.follow) {
+            val chosen = sources.map { it.key }.toSet()
+            try {
+                sources += followed(settings, playedHere).filter { it.key !in chosen }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                reached = false
+            }
+        }
+        // Without the server's answer for every source, nothing is let go: a source missing for lack of an answer isn't one turned off.
+        val plan = Keeping.plan(sources, mine(store.data.value), settings.keepLimitBytes).let { if (reached) it else it.copy(remove = emptyList()) }
+        // Said first: the page shows what's kept even if queueing below stops part-way.
+        keepStatus.value = KeepStatus(sources.map { KeptSource(it.key, it.kind, it.name, it.chosen, it.wanted.size, plan.heldBack[it.key] ?: 0) }, now())
+        plan.remove.forEach { remove(it.itemId) }
+        var queued = 0
+        for ((item, source) in plan.queue) queued += enqueue(listOf(item), source.quality, source.hevc, auto = true, kept = source)
+        refreshOnlyIfNeeded()
         // enqueue() already scheduled the queue for anything new.
         return queued
     }
@@ -556,9 +637,14 @@ class DownloadManager(
      * Where to resume: the server's position when it answers quickly (it may have been watched
      * elsewhere), else this device's.
      */
-    suspend fun resumePositionMs(record: DownloadRecord): Long {
-        // A group's download carries on where it was left with the group, never the user's own place.
-        if (record.watchGroupId != null) return if (record.groupPlayed) 0 else record.groupPositionMs
+    suspend fun resumePositionMs(record: DownloadRecord, counts: PlayCounts? = null): Long {
+        when (val c = counts ?: defaultCounts(record)) {
+            // Played for a group: where it was left with that group, never the user's own place.
+            is PlayCounts.Group -> return if (record.groupPendingId == c.groupId) (if (record.groupPlayed) 0 else record.groupPositionMs) else groupResume(c.groupId, record.itemId)
+            // A sitting of a playlist: where it was left in the playlist.
+            is PlayCounts.Playlist -> return if (record.listPendingId == c.playlistId) (if (record.listPlayed) 0 else record.listPositionMs) else playlistResume(c.playlistId, record.itemId)
+            PlayCounts.Own -> {}
+        }
         if (record.pendingSync) return record.item.user.positionMs
         val remote = withTimeoutOrNull(3_000) { runCatching { server.userData(record.itemId) }.getOrNull() }
         return remote?.let { if (it.played) 0 else it.positionMs } ?: record.item.user.positionMs
@@ -570,7 +656,7 @@ class DownloadManager(
      * [BOOK_MIN_RESUME_MS] on and counts as read only in its last [BOOK_END_MS] (5% of a long book
      * is half an hour). Sent by [syncWatchState].
      */
-    suspend fun recordPlayback(itemId: String, positionMs: Long, durationMs: Long, ended: Boolean) {
+    suspend fun recordPlayback(itemId: String, positionMs: Long, durationMs: Long, ended: Boolean, counts: PlayCounts? = null) {
         val fraction = if (durationMs > 0) positionMs.toDouble() / durationMs else 0.0
         val book = record(itemId)?.item?.kind == dev.nitrate.core.model.ItemKind.AUDIOBOOK
         val played = ended || if (book) durationMs > 0 && durationMs - positionMs < BOOK_END_MS else fraction >= PLAYED_FRACTION
@@ -581,8 +667,19 @@ class DownloadManager(
             else -> positionMs
         }
         edit(itemId) { r ->
-            // A group's download: the group's record and resume point, the user's own state untouched.
-            if (r.watchGroupId != null) return@edit r.copy(groupPlayed = played || r.groupPlayed, groupPositionMs = if (played) 0 else position, pendingSync = true)
+            when (val c = counts ?: defaultCounts(r)) {
+                // For a group: that group's record and resume point, the user's own state untouched.
+                is PlayCounts.Group -> {
+                    val same = r.groupPendingId == c.groupId
+                    return@edit r.copy(groupPendingId = c.groupId, groupPlayed = played || (same && r.groupPlayed), groupPositionMs = if (played) 0 else position)
+                }
+                // A playlist sitting: the playlist's own record, the user's own state untouched.
+                is PlayCounts.Playlist -> {
+                    val same = r.listPendingId == c.playlistId
+                    return@edit r.copy(listPendingId = c.playlistId, listPlayed = played || (same && r.listPlayed), listPositionMs = if (played) 0 else position)
+                }
+                PlayCounts.Own -> {}
+            }
             // Rewatching part of a watched item keeps it watched, as the server does.
             val user = r.item.user.copy(played = played || r.item.user.played, positionMs = position)
             r.copy(item = r.item.copy(user = user), pendingSync = true, watchedAtMs = now())
@@ -596,21 +693,33 @@ class DownloadManager(
      */
     suspend fun syncWatchState(): Int {
         var synced = 0
-        for (r in mine(store.data.value).filter { it.pendingSync }) {
-            r.watchGroupId?.let { group ->
-                // A group's download: counted in the group's record, or its resume point there. A group
+        for (r in mine(store.data.value).filter { it.groupPendingId != null || it.listPendingId != null }) {
+            r.groupPendingId?.let { group ->
+                // Played for a group: counted in the group's record, or its resume point there. A group
                 // the user has left (or a server without the Companion) doesn't hold up the rest.
                 try {
                     if (r.groupPlayed) server.markForGroups(listOf(group), listOf(r.itemId))
                     else if (r.groupPositionMs > 0) server.setGroupResume(group, r.itemId, r.groupPositionMs)
-                    edit(r.key) { it.copy(pendingSync = false) }
+                    edit(r.key) { it.copy(groupPendingId = null) }
                     synced++
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                 }
-                continue
             }
+            r.listPendingId?.let { playlist ->
+                // A playlist sitting: into the playlist's own record (where it was left, or watched).
+                try {
+                    playlistStop(playlist, r.itemId, r.listPositionMs, r.item.runtimeMs, r.listPlayed)
+                    edit(r.key) { it.copy(listPendingId = null) }
+                    synced++
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
+        for (r in mine(store.data.value).filter { it.pendingSync }) {
             try {
                 val remote = server.userData(r.itemId)
                 val localAt = r.watchedAtMs ?: 0
@@ -633,6 +742,18 @@ class DownloadManager(
         }
         return synced
     }
+
+    /** How a play of [record] counts when nothing says otherwise: for its group when it's a group's download, else the user's own. */
+    fun defaultCounts(record: DownloadRecord): PlayCounts = record.watchGroupId?.let { PlayCounts.Group(it) } ?: PlayCounts.Own
+
+    /** The group's resume point for a part (from what the app knows of it), for a group play with nothing kept here. */
+    var groupResume: (groupId: String, itemId: String) -> Long = { _, _ -> 0L }
+
+    /** Where a playlist's own record left a part, for a sitting with nothing kept here. */
+    var playlistResume: (playlistId: String, itemId: String) -> Long = { _, _ -> 0L }
+
+    /** Sends a sitting played on this device to the playlist's own record (throws when it can't). */
+    var playlistStop: suspend (playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) -> Unit = { _, _, _, _, _ -> error("No playlist records") }
 
     /** Space used by this user's downloads. */
     fun bytesUsed(): Long = mine(store.data.value).sumOf { r -> listOfNotNull(r.videoFile, r.posterFile, r.backdropFile).plus(r.subtitles.map { it.file }).plus(r.assFiles.values).plus(r.fontFiles).distinct().sumOf { fileSize(Path(dirFor(r), it)) } }
@@ -666,6 +787,9 @@ class DownloadManager(
     private fun randomId() = Random.nextBytes(16).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
     private companion object {
+        /** Kept downloads are worked out again at most this often unless the user changed something. */
+        const val REFRESH_GAP_MS = 10 * 60_000L
+
         const val BUFFER = 64 * 1024
         const val SAVE_EVERY_MS = 3_000L
         const val PLAYED_FRACTION = 0.9

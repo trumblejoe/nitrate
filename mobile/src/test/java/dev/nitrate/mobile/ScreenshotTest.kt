@@ -856,6 +856,52 @@ class ScreenshotTest {
         )
     }
 
+    /** The Downloads tab with "Shows you're watching" on: a show set by hand, what's followed (a playlist, a group's title), what needs room. */
+    @Test
+    fun downloadsKept() = shoot("phone-downloads-kept", keptDownloads(), setup = ::followSamples) { DownloadsScreen(it) }
+
+    /** Further down the same page: what's here, grouped, each saying why. */
+    @Test
+    fun downloadsHere() = shoot("phone-downloads-here", keptDownloads(), setup = ::followSamples, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Default quality"))
+        compose.waitForIdle()
+        settle(300)
+    }) { DownloadsScreen(it) }
+
+    private val fakeEpisode = { s: Int, n: Int -> MediaItem("s${s}e$n", "Episode title $n", ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = s, indexNumber = n, runtimeMs = 2_700_000) }
+    private val harbour = { n: Int -> MediaItem("ph$n", "Harbour $n", ItemKind.EPISODE, seriesId = "series-2", seriesName = "Paper Moon Harbour", seasonNumber = 1, indexNumber = n, runtimeMs = 3_000_000) }
+    private val reelFilm = MediaItem("m7", "Silver Screen", ItemKind.MOVIE, runtimeMs = 7_200_000)
+
+    private fun keptDownloads(): DownloadsData {
+        val server = FakeServer()
+        fun rec(item: MediaItem, kept: String?, bytes: Long, group: String? = null, trip: String? = null) =
+            DownloadRecord(item.id, server.serverUrl, server.userId, item, DownloadQuality.LOW, state = DownloadState.COMPLETED, bytesDownloaded = bytes, totalBytes = bytes,
+                createdAtMs = bytes, auto = kept != null, keptFor = kept, watchGroupId = group, tripId = trip)
+        return DownloadsData(
+            records = listOf(
+                rec(fakeEpisode(2, 1), "show:series-1", 470_000_000),
+                rec(fakeEpisode(2, 2), "show:series-1", 465_000_000),
+                rec(harbour(3), "show:series-2", 520_000_000),
+                rec(harbour(4), "group:g1:series-2", 515_000_000, group = "g1"),
+                rec(reelFilm, "playlist:pl1", 1_300_000_000),
+                rec(MediaItem("m1", "Nitrate", ItemKind.MOVIE, runtimeMs = 7_000_000), null, 6_400_000_000).copy(quality = DownloadQuality.ORIGINAL),
+            ),
+            settings = dev.nitrate.core.downloads.DownloadSettings(follow = true, followOffered = true, keepLimitBytes = 5_000_000_000),
+            rules = listOf(dev.nitrate.core.downloads.SmartRule(server.serverUrl!!, server.userId!!, "series-1", "The Night Reel", keep = 2, quality = DownloadQuality.LOW)),
+        )
+    }
+
+    private suspend fun followSamples(c: dev.nitrate.android.AppContainer) {
+        val low = DownloadQuality.LOW
+        c.downloads.followed = { _, _ ->
+            listOf(
+                dev.nitrate.core.downloads.KeepSource("show:series-2", dev.nitrate.core.downloads.KeepKind.SHOW, "Paper Moon Harbour", listOf(harbour(3)), low, false),
+                dev.nitrate.core.downloads.KeepSource("group:g1:series-2", dev.nitrate.core.downloads.KeepKind.GROUP, "Paper Moon Harbour · Group · Sam", listOf(harbour(4), harbour(5), harbour(6)), low, false, groupId = "g1"),
+                dev.nitrate.core.downloads.KeepSource("playlist:pl1", dev.nitrate.core.downloads.KeepKind.PLAYLIST, "Road trip", listOf(reelFilm), low, false, playlistId = "pl1"),
+            )
+        }
+    }
+
     /** The player's overlays over a still: seek feedback, scrubbing preview and Up Next. */
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")

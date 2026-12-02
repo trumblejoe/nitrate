@@ -325,7 +325,7 @@ object TripPlanner {
 
     /** Records of [tripId] that go once the trip's over: watched ones only ([watchedOnly]), else all; a title someone started stays. */
     fun toClear(records: List<DownloadRecord>, tripId: String, watchedOnly: Boolean): List<DownloadRecord> =
-        records.filter { it.tripId == tripId && !it.pendingSync }.filter { r ->
+        records.filter { it.tripId == tripId && !it.unsent }.filter { r ->
             val watched = r.item.user.played
             val started = !watched && r.item.user.positionMs > 0
             if (watchedOnly) watched else !started

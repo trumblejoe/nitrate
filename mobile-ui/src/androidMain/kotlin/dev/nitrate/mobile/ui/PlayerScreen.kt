@@ -193,9 +193,11 @@ actual fun PlayerScreen(
                 session.load(itemId, fromStart) // Deleted meanwhile: stream it instead.
                 return@LaunchedEffect
             }
-            val start = if (fromStart) 0L else downloads.resumePositionMs(record)
+            // Who it counts for, said where it was started (a group's card, a playlist), as an online play.
+            val counts = actions.container.downloadCounts(record.item)
+            val start = if (fromStart) 0L else downloads.resumePositionMs(record, counts)
             session.loadLocal(record.item, plan, start) { position, duration, ended ->
-                downloads.recordPlayback(itemId, position, duration, ended)
+                downloads.recordPlayback(itemId, position, duration, ended, counts)
             }
         }
     }

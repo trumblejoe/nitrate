@@ -404,16 +404,3 @@ fun AddToTripSheet(actions: AppActions, onDismiss: () -> Unit, onPick: (MediaIte
     }
 }
 
-/** "Pack for a trip" from a details page: which trip (not over yet) to add [item] to, or plan a new one. */
-@Composable
-fun PackForTripSheet(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
-    val trips = actions.container.trips
-    val now = remember { dev.nitrate.android.nowMs() }
-    val list by trips.trips().collectAsState(emptyList())
-    ChoiceSheet("Pack ${spoilerSafe(item).displayTitle} for…", onDismiss) { choice ->
-        list.filter { it.returnMs > now }.forEach { trip ->
-            choice(trip.name, tripDates(trip)) { actions.scope.launch { runCatching { trips.addTo(trip, item) } } }
-        }
-        choice("Plan a new trip", null) { actions.nav.navigate(TripRoute()) }
-    }
-}

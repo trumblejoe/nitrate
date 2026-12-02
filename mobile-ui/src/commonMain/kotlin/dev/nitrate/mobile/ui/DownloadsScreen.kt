@@ -70,26 +70,36 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
 import kotlinx.coroutines.launch
 
-/** Downloaded and downloading items, with download settings. Works without a connection. */
+/**
+ * Everything kept on this device, in one place (works without a connection): what's downloading,
+ * what's kept automatically ("Shows you're watching" and the shows set by hand, each with what
+ * didn't fit), the trips being packed, then what's here, grouped, each saying why it's here, and
+ * the download settings.
+ */
 @Composable
 fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val downloads = actions.container.downloads
     val records by downloads.downloads.collectAsState(emptyList())
     val settings by downloads.settings.collectAsState(DownloadSettings())
     val rules by downloads.rules.collectAsState(emptyList())
+    val status by downloads.keepStatus.collectAsState()
+    val trips by actions.container.trips.trips().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var removing by remember { mutableStateOf<DownloadRecord?>(null) }
+    var followOptions by remember { mutableStateOf(false) }
+    var addShow by remember { mutableStateOf(false) }
+    var changing by remember { mutableStateOf<MediaItem?>(null) }
+    // Once when the page opens: what's kept, against the server (quietly; offline it keeps the last).
+    LaunchedEffect(Unit) { runCatching { downloads.refreshSmart() } }
 
     val active = records.filter { it.state != DownloadState.COMPLETED }
     val done = records.filter { it.state == DownloadState.COMPLETED }
-    val movies = done.filter { it.item.kind != ItemKind.EPISODE }.sortedBy { it.item.name }
-    val shows = done.filter { it.item.kind == ItemKind.EPISODE }
-        .groupBy { it.item.seriesName ?: "Other" }
-        .toList().sortedBy { it.first.lowercase() }.toMap()
-        .mapValues { (_, eps) -> eps.sortedWith(compareBy({ it.item.seasonNumber ?: 0 }, { it.item.indexNumber ?: 0 })) }
+    val groups = remember(done, status) { hereGroups(done, status) }
     // Read once per change: the files aren't large in number.
     val used = remember(records) { downloads.bytesUsed() }
     val free = remember(records) { actions.container.downloadSpaceFree() }
+    val keptUsed = remember(records) { dev.nitrate.core.downloads.Keeping.used(records) }
+    val now = remember { dev.nitrate.android.nowMs() }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
@@ -106,28 +116,109 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 }
             }
         }
-        item { DownloadSettingsCard(actions, settings) }
-        item {
-            ListItem(
-                modifier = Modifier.pressable({ actions.nav.navigate(TripsRoute) }),
-                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                leadingContent = { Icon(NitrateIcons.Auto, null, tint = accentColor()) },
-                headlineContent = { Text("Packing for a trip") },
-            )
-        }
-        if (rules.isNotEmpty()) {
-            item { SectionTitle("Smart downloads", Modifier.padding(top = 8.dp)) }
-            items(rules, key = { "r-${it.seriesId}" }) { rule ->
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-                    leadingContent = { Icon(NitrateIcons.Auto, null, tint = accentColor()) },
-                    headlineContent = { Text(rule.seriesName) },
-                    supportingContent = { Text("Keeps the next ${rule.keep} · ${rule.quality.label}") },
-                    trailingContent = { TextButton(onClick = { scope.launch { downloads.removeSmartRule(rule.seriesId) } }) { Text("Turn off") } },
+        // Offered once: keep the next episodes of what the user's watching.
+        if (!settings.follow && !settings.followOffered) item {
+            Column(
+                Modifier.padding(ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(NitrateIcons.Auto, null, tint = accentColor(), modifier = Modifier.padding(end = 8.dp))
+                    Text("Shows you're watching", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+                Text(
+                    "Next ${settings.followCount} episodes of each, kept here · ${if (settings.wifiOnly) "Wi-Fi only" else "any network"} · up to ${DownloadSizing.formatBytes(settings.keepLimitBytes)}",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.Button(onClick = { scope.launch { downloads.setFollow(true) } }) { Text("Turn on") }
+                    TextButton(onClick = { scope.launch { downloads.declineFollow() } }) { Text("Not now") }
+                }
+            }
+        }
+        if (active.isNotEmpty()) {
+            item { SectionTitle("In progress", Modifier.padding(top = 16.dp)) }
+            items(active, key = { "a-${it.itemId}" }) { r ->
+                ActiveRow(r, actions, onRemove = { removing = r }, onPause = { scope.launch { downloads.pause(r.itemId) } }, onResume = { scope.launch { downloads.resume(r.itemId) } })
             }
         }
 
+        // Kept automatically.
+        item { SectionTitle("Keep downloaded", Modifier.padding(top = 16.dp)) }
+        item {
+            SwitchRow(
+                "Shows you're watching",
+                if (settings.follow) followWords(settings) else null,
+                settings.follow,
+                Modifier.padding(horizontal = ScreenPadding),
+            ) { on -> scope.launch { downloads.setFollow(on) } }
+        }
+        if (settings.follow || rules.isNotEmpty()) item {
+            Text(
+                "${DownloadSizing.formatBytes(keptUsed)} of ${DownloadSizing.formatBytes(settings.keepLimitBytes)} used" +
+                    (status?.heldBack?.takeIf { it > 0 }?.let { " · $it more need room" } ?: ""),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = ScreenPadding),
+            )
+        }
+        val sources = status?.sources.orEmpty()
+        val chosenKeys = rules.map { dev.nitrate.core.downloads.Keeping.showKey(it.seriesId) }.toSet()
+        // The shows set by hand first (always listed, even before the first refresh), then what's followed.
+        items(rules, key = { "rule-${it.seriesId}" }) { rule ->
+            val src = sources.firstOrNull { it.key == dev.nitrate.core.downloads.Keeping.showKey(rule.seriesId) }
+            KeptLine(
+                rule.seriesName,
+                listOfNotNull("Next ${rule.keep}", rule.quality.label, "keeps watched ones".takeIf { !rule.deleteWatched }, src?.heldBack?.takeIf { it > 0 }?.let { "$it need room" }).joinToString(" · "),
+                action = "Change",
+            ) { changing = MediaItem(rule.seriesId, rule.seriesName, ItemKind.SERIES) }
+        }
+        if (settings.follow) items(sources.filter { !it.chosen && it.key !in chosenKeys }, key = { "src-${it.key}" }) { src ->
+            KeptLine(
+                src.name,
+                listOfNotNull(
+                    when (src.kind) {
+                        dev.nitrate.core.downloads.KeepKind.SHOW -> "Next ${src.wanted}"
+                        dev.nitrate.core.downloads.KeepKind.PLAYLIST -> "Playlist · next ${src.wanted}"
+                        // Its name already says the group ("… · Group · Sam").
+                        dev.nitrate.core.downloads.KeepKind.GROUP -> "Next ${src.wanted}"
+                    },
+                    src.heldBack.takeIf { it > 0 }?.let { "$it need room" },
+                ).joinToString(" · "),
+                action = if (src.kind == dev.nitrate.core.downloads.KeepKind.SHOW) "Stop" else null,
+            ) { scope.launch { downloads.skipFollowing(src.key.removePrefix("show:"), skip = true) } }
+        }
+        item {
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { addShow = true }) { Text("Add a show") }
+                if (settings.follow) TextButton(onClick = { followOptions = true }) { Text("Options") }
+            }
+        }
+
+        // Trips this device packs for.
+        item { SectionTitle("Trips", Modifier.padding(top = 8.dp)) }
+        items(trips.filter { it.returnMs > now }, key = { "trip-${it.id}" }) { trip ->
+            val ready = actions.container.trips.readinessHere(trip)
+            ListItem(
+                modifier = Modifier.pressable({ actions.nav.navigate(TripRoute(trip.id)) }),
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                headlineContent = { Text(trip.name) },
+                supportingContent = {
+                    Column {
+                        Text(tripDates(trip))
+                        ready?.let { Text(it.describe(now, "this ${actions.container.trips.here?.kind ?: "device"}"), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
+                    }
+                },
+            )
+        }
+        item {
+            Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { actions.nav.navigate(TripRoute()) }) { Text("Plan a trip") }
+                if (trips.any { it.returnMs <= now }) TextButton(onClick = { actions.nav.navigate(TripsRoute) }) { Text("Past trips") }
+            }
+        }
+
+        // What's on this device.
+        item { SectionTitle("On this device", Modifier.padding(top = 8.dp)) }
         if (records.isEmpty()) {
             item {
                 Text(
@@ -137,30 +228,151 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 )
             }
         }
-        if (active.isNotEmpty()) {
-            item { SectionTitle("In progress", Modifier.padding(top = 16.dp)) }
-            items(active, key = { "a-${it.itemId}" }) { r ->
-                ActiveRow(r, actions, onRemove = { removing = r }, onPause = { scope.launch { downloads.pause(r.itemId) } }, onResume = { scope.launch { downloads.resume(r.itemId) } })
+        groups.forEach { g ->
+            item(key = "h-${g.key}") {
+                Column(Modifier.padding(horizontal = ScreenPadding).padding(top = 12.dp)) {
+                    Text(g.title, style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    g.why?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
+                }
+            }
+            items(g.records, key = { "d-${g.key}-${it.itemId}" }) { r ->
+                DoneRow(r, actions, why = why(r, trips, g), onPlay = {
+                    // From a playlist's place: a sitting of that playlist, as playing it from the playlist is.
+                    g.playlistId?.let { actions.container.playlists.startedFrom(it, r.itemId) }
+                    actions.play(r.item, false)
+                }, onRemove = { removing = r })
             }
         }
-        if (movies.isNotEmpty()) {
-            item { SectionTitle("Movies", Modifier.padding(top = 16.dp)) }
-            items(movies, key = { "m-${it.itemId}" }) { r -> DoneRow(r, actions, onRemove = { removing = r }) }
-        }
-        shows.forEach { (series, episodes) ->
-            item(key = "s-$series") { SectionTitle(series, Modifier.padding(top = 16.dp)) }
-            items(episodes, key = { "e-${it.itemId}" }) { r -> DoneRow(r, actions, onRemove = { removing = r }) }
-        }
+        item { SectionTitle("Settings", Modifier.padding(top = 16.dp)) }
+        item { DownloadSettingsCard(actions, settings) }
     }
 
     removing?.let { r ->
         NitrateDialog(
             onDismissRequest = { removing = null },
             title = { Text(if (r.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text("It stays on your server.") },
+            text = { Text(if (r.keptFor != null) "It stays on your server. Kept downloads may bring it back while it's next." else "It stays on your server.") },
             confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(r.itemId) }; removing = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } },
         )
+    }
+    if (followOptions) FollowOptionsSheet(actions, settings) { followOptions = false }
+    if (addShow) ShowPickerSheet(actions, onDismiss = { addShow = false }) { changing = it }
+    changing?.let { show -> SmartDownloadDialog(actions, show, rules.firstOrNull { it.seriesId == show.id }) { changing = null } }
+}
+
+/** "Next 3 · up to 10 GB · playlists and groups too". */
+private fun followWords(s: DownloadSettings) = listOfNotNull(
+    "Next ${s.followCount}",
+    "up to ${DownloadSizing.formatBytes(s.keepLimitBytes)}",
+    when {
+        s.followPlaylists && s.followGroups -> "playlists and groups too"
+        s.followPlaylists -> "playlists too"
+        s.followGroups -> "groups too"
+        else -> null
+    },
+).joinToString(" · ")
+
+/** One source kept automatically, with its one action (Change for a show set by hand, Stop for a followed show). */
+@Composable
+private fun KeptLine(name: String, detail: String, action: String?, onAction: () -> Unit) {
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        leadingContent = { Icon(NitrateIcons.Auto, null, tint = accentColor()) },
+        headlineContent = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = { Text(detail) },
+        trailingContent = action?.let { a -> { TextButton(onClick = onAction) { Text(a) } } },
+    )
+}
+
+/** A heading of what's here: a film list, a show, a playlist kept, each saying why where it's one reason. */
+private data class HereGroup(val key: String, val title: String, val why: String?, val records: List<DownloadRecord>, val playlistId: String? = null)
+
+/** What's here grouped: playlists kept for (their entries in order), each show's episodes, then films. */
+private fun hereGroups(done: List<DownloadRecord>, status: dev.nitrate.core.downloads.KeepStatus?): List<HereGroup> {
+    val byKey = status?.sources.orEmpty().associateBy { it.key }
+    val (inPlaylists, rest) = done.partition { it.keptFor?.startsWith("playlist:") == true }
+    val out = mutableListOf<HereGroup>()
+    inPlaylists.groupBy { it.keptFor!! }.forEach { (key, list) ->
+        out += HereGroup(key, byKey[key]?.name ?: "Playlist", "Kept: playlist you're part-way through", list.sortedBy { it.createdAtMs }, playlistId = key.removePrefix("playlist:"))
+    }
+    rest.filter { it.item.kind == ItemKind.EPISODE }
+        .groupBy { it.item.seriesName ?: "Other" }
+        .toList().sortedBy { it.first.lowercase() }
+        .forEach { (series, eps) ->
+            out += HereGroup("s-$series", series, null, eps.sortedWith(compareBy({ it.item.seasonNumber ?: 0 }, { it.item.indexNumber ?: 0 })))
+        }
+    rest.filter { it.item.kind != ItemKind.EPISODE }.sortedBy { it.item.name }.takeIf { it.isNotEmpty() }?.let { out += HereGroup("films", "Films and videos", null, it) }
+    return out
+}
+
+/** Why one download is here, in a few words: "Kept", "Trip: Italy", "You downloaded" (null where its heading says it). */
+private fun why(r: DownloadRecord, trips: List<dev.nitrate.core.downloads.Trip>, group: HereGroup): String? = when {
+    group.why != null -> null
+    r.tripId != null -> "Trip: " + (trips.firstOrNull { it.id == r.tripId }?.name ?: "past trip")
+    r.keptFor != null || r.auto -> "Kept"
+    else -> "You downloaded"
+}
+
+/** "Shows you're watching": how many next parts, the room, and whether playlists and groups count. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, onDismiss: () -> Unit) {
+    val downloads = actions.container.downloads
+    val scope = rememberCoroutineScope()
+    val groupsThere = actions.container.companion.collectAsState().value?.features?.contains("groupwatch") == true
+    fun save(change: (DownloadSettings) -> DownloadSettings) = scope.launch { downloads.updateSettings(change); runCatching { downloads.refreshSmart(force = true) } }
+    NitrateSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Shows you're watching", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text("Episodes kept · ${settings.followCount}", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.forEach { n -> FilterChip(selected = settings.followCount == n, onClick = { save { it.copy(followCount = n) } }, label = { Text("$n") }) }
+            }
+            Text("Room · ${DownloadSizing.formatBytes(settings.keepLimitBytes)}", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b)) }) }
+            }
+            SwitchRow("Playlists you're part-way through", null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
+            if (groupsThere) SwitchRow("Your watch groups' titles", "Counted for the group", settings.followGroups) { on -> save { it.copy(followGroups = on) } }
+            if (settings.followSkip.isNotEmpty()) {
+                Text("Stopped", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                settings.followSkip.forEach { id ->
+                    val name by androidx.compose.runtime.produceState<String?>(null, id) { value = runCatching { actions.server.getItem(id).name }.getOrNull() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name ?: "A show", Modifier.weight(1f))
+                        TextButton(onClick = { scope.launch { downloads.skipFollowing(id, skip = false) } }) { Text("Follow again") }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** "Add a show": find a show to keep its next episodes here (then its own settings). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun ShowPickerSheet(actions: AppActions, onDismiss: () -> Unit, onPick: (MediaItem) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val results by androidx.compose.runtime.produceState<List<MediaItem>?>(null, query) {
+        if (query.length < 2) { value = null; return@produceState }
+        kotlinx.coroutines.delay(300)
+        value = runCatching { actions.server.search(query, emptySet()).shows }.getOrNull()
+    }
+    NitrateSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            androidx.compose.material3.OutlinedTextField(query, { query = it }, label = { Text("Find a show") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            LazyColumn(Modifier.padding(top = 8.dp)) {
+                items(results.orEmpty().take(30), key = { it.id }) { show ->
+                    ListItem(
+                        modifier = Modifier.pressable({ onPick(show); onDismiss() }),
+                        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                        headlineContent = { Text(show.name) },
+                        supportingContent = show.productionYear?.let { y -> { Text("$y") } },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -189,9 +401,9 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, detail: String?, checked: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().selectable(checked, role = Role.Switch) { onChange(!checked) }.padding(vertical = 4.dp),
+        modifier.fillMaxWidth().selectable(checked, role = Role.Switch) { onChange(!checked) }.padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -214,7 +426,7 @@ private fun Thumb(r: DownloadRecord, actions: AppActions) {
 private fun DownloadRecord.title() = if (item.kind == ItemKind.EPISODE) "S${item.seasonNumber ?: "?"}:E${item.indexNumber ?: "?"} · ${item.name}" else item.name
 
 @Composable
-private fun DoneRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Unit) {
+private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay: () -> Unit, onRemove: () -> Unit) {
     val user = r.item.user
     // A group's download: the group's state and its people mark; else the user's own.
     val group = r.watchGroupId?.let { id -> actions.container.partners.collectAsState().value?.groups?.firstOrNull { it.id == id } }
@@ -232,19 +444,19 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Unit
         else -> null
     }
     ListItem(
-        modifier = Modifier.clickable { actions.play(r.item, false) },
+        modifier = Modifier.clickable(onClick = onPlay),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
         leadingContent = { Thumb(r, actions) },
         headlineContent = { Text(r.title(), maxLines = 2, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.watchGroupId != null) Icon(NitrateIcons.Group, null, Modifier.padding(end = 4.dp).size(14.dp), tint = accentColor())
-                Text(listOfNotNull(r.quality.label, r.totalBytes?.let(DownloadSizing::formatBytes), status, "Not synced".takeIf { r.pendingSync }).joinToString(" · "))
+                Text(listOfNotNull(why, r.quality.label, r.totalBytes?.let(DownloadSizing::formatBytes), status, "Not synced".takeIf { r.unsent }).joinToString(" · "))
             }
         },
         trailingContent = {
             Row {
-                IconButton(onClick = { actions.play(r.item, false) }) { Icon(Icons.Default.PlayArrow, "Play") }
+                IconButton(onClick = onPlay) { Icon(Icons.Default.PlayArrow, "Play") }
                 IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, "Delete") }
             }
         },
@@ -346,14 +558,6 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
 }
 
 /** "Auto" action on a show: keeps its next episodes downloaded. */
-@Composable
-fun SmartDownloadAction(actions: AppActions, series: MediaItem) {
-    val rules by actions.container.downloads.rules.collectAsState(emptyList())
-    val rule = rules.firstOrNull { it.seriesId == series.id }
-    var open by remember { mutableStateOf(false) }
-    RoundAction(NitrateIcons.Auto, if (rule != null) "Auto: ${rule.keep}" else "Auto", onClick = { open = true }, active = rule != null)
-    if (open) SmartDownloadDialog(actions, series, rule) { open = false }
-}
 
 @Composable
 fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?, onDismiss: () -> Unit) {
@@ -361,6 +565,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
     val settings by downloads.settings.collectAsState(DownloadSettings())
     val scope = rememberCoroutineScope()
     var keep by remember { mutableStateOf(rule?.keep ?: 3) }
+    var keepWatched by remember { mutableStateOf(rule?.deleteWatched == false) }
     var quality by remember { mutableStateOf(rule?.quality ?: settings.quality) }
     var working by remember { mutableStateOf(false) }
     val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -368,14 +573,9 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
 
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Smart downloads") },
+        title = { Text("Keep ${series.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    "Next episodes kept · watched ones deleted",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 Text("Episodes to keep", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3, 5, 10).forEach { n -> FilterChip(selected = keep == n, onClick = { keep = n }, label = { Text("$n") }) }
@@ -384,6 +584,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DownloadQuality.entries.forEach { q -> FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label) }) }
                 }
+                SwitchRow("Keep watched ones", null, keepWatched) { keepWatched = it }
             }
         },
         confirmButton = {
@@ -393,7 +594,7 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
                 working = true
                 // Closed once saved: closing first would cancel this scope.
                 scope.launch {
-                    runCatching { downloads.setSmartRule(series, keep, quality, settings.hevc && !quality.isOriginal) }
+                    runCatching { downloads.setSmartRule(series, keep, quality, settings.hevc && !quality.isOriginal, deleteWatched = !keepWatched) }
                     onDismiss()
                 }
             }) { Text(if (rule == null) "Turn on" else "Save") }

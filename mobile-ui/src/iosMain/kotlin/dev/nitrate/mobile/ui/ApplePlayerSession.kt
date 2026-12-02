@@ -199,6 +199,9 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     /** The download being played (null: streaming). Its watch state is kept on the device, never reported. */
     private var download: dev.nitrate.core.downloads.DownloadRecord? = null
 
+    /** Who this download's play counts for, said where it was started (a group's card, a playlist), taken once as it starts. */
+    private var counts: dev.nitrate.core.downloads.PlayCounts? = null
+
     /**
      * Plays a download from the device: MP4/MOV (a converted copy) in Apple's player, anything else
      * (an original MKV...) in mpv. Where it stops is saved for [dev.nitrate.core.downloads.DownloadManager.syncWatchState].
@@ -212,9 +215,10 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 downloads.makeSeekable(record)
                 record = downloads.withServerDefaults(downloads.find(itemId) ?: record)
                 download = record
+                counts = container.downloadCounts(record.item)
                 _item.value = record.item
                 val p = downloads.playbackPlan(record) ?: error("This download's file is missing.")
-                val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record)
+                val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 val fileContainer = p.source.container.orEmpty().lowercase()
                 val apple = fileContainer.split(',').any { it.trim() in setOf("mp4", "m4v", "mov") }
                 val factory = Mpv.factory
@@ -250,7 +254,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     /** Saves where a download is (every few seconds, and when it stops). */
     private suspend fun recordLocal(ended: Boolean = false) {
         val r = download ?: return
-        runCatching { container.downloads.recordPlayback(r.itemId, currentMs(), _durationMs.value, ended) }
+        runCatching { container.downloads.recordPlayback(r.itemId, currentMs(), _durationMs.value, ended, counts) }
     }
 
     private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?) {
@@ -460,7 +464,8 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             val d = download!!
             // Past the credits counts as watched, as when it plays to the end (PlaybackMoments.watchedAtMs).
             val ended = _ended.value || dev.nitrate.core.playback.PlaybackMoments.stopAtMs(at, _durationMs.value, _segments.value) != at
-            kotlinx.coroutines.MainScope().launch { runCatching { container.downloads.recordPlayback(d.itemId, at, _durationMs.value, ended) } }
+            val c = counts
+            kotlinx.coroutines.MainScope().launch { runCatching { container.downloads.recordPlayback(d.itemId, at, _durationMs.value, ended, c) } }
         } else if (reported) _plan.value?.let { server.reportStopped(it, dev.nitrate.core.playback.PlaybackMoments.stopAtMs(currentMs(), _durationMs.value, _segments.value)) }
         mpv?.release()
         endObserver?.let { NSNotificationCenter.defaultCenter.removeObserver(it) }

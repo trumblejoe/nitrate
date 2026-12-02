@@ -156,6 +156,13 @@ class PlaylistPlaying(
         if (next.size > MAX_STARTED) next.entries.drop(next.size - MAX_STARTED).associate { it.key to it.value } else next
     }
 
+    /** The playlist [itemId] is being started from, if any (a download's play counts for it), taken once. */
+    fun startedPlaylist(itemId: String): String? {
+        val from = started.value[itemId] ?: return null
+        started.update { it - itemId }
+        return from
+    }
+
     /** [itemId] plays on its own after all (started elsewhere since): not a playlist sitting. */
     fun playsOnItsOwn(itemId: String) = started.update { it - itemId }
 
@@ -216,6 +223,25 @@ class PlaylistPlaying(
             val runtime = raw.firstOrNull { it.id == stop.itemId }?.runtimeMs
             save(dev.nitrate.core.playlists.PlaylistRecords.stopped(record, stop.itemId, stop.positionMs, runtime, ended = false, atMs = nowMs()))
         }
+    }
+
+    /** Playlists sat in since [sinceMs] (their own records), the most recent first: what "Shows you're watching" follows. */
+    suspend fun satInSince(sinceMs: Long): List<dev.nitrate.core.playlists.PlaylistRecord> =
+        loadRecords().filter { it.lastAtMs >= sinceMs && it.lastId != null }.sortedByDescending { it.lastAtMs }
+
+    /** A playlist's name, for the Downloads page. */
+    suspend fun name(playlistId: String): String? = nameOf(playlistId)
+
+    /**
+     * A sitting played on this device without a connection, sent now: into the playlist's own
+     * record as any sitting's stop is. Throws when the record can't be saved (it's sent again later).
+     */
+    suspend fun stoppedOffline(playlistId: String, itemId: String, positionMs: Long, runtimeMs: Long?, played: Boolean) {
+        val raw = rawEntries(playlistId, fresherThanMs = STRUCTURE_MS)
+        val record = recordFor(playlistId, raw, fresh = true) ?: error("No record for $playlistId")
+        val next = dev.nitrate.core.playlists.PlaylistRecords.stopped(record, itemId, positionMs, runtimeMs, ended = played, atMs = nowMs())
+        records.put(next)
+        known.update { it + (knownKey(playlistId) to next) }
     }
 
     /** What's left to watch in [playlistId] from where it was left (by its own record), for packing a trip. */

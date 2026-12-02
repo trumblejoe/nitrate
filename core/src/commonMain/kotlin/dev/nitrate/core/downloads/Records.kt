@@ -72,12 +72,32 @@ data class DownloadRecord(
      * downloaded from the user's own library (null) plays as theirs, whatever card it's played from.
      */
     val watchGroupId: String? = null,
-    /** For [watchGroupId]: watched with the group on this device (sent by `syncWatchState`). */
+    /** Watched with a group on this device (sent by `syncWatchState` to [groupPendingId]'s record). */
     val groupPlayed: Boolean = false,
-    /** For [watchGroupId]: where it was left with the group on this device. */
+    /** Where it was left with a group on this device. */
     val groupPositionMs: Long = 0,
+    /**
+     * The group the play on this device counted for ([groupPlayed], [groupPositionMs]), not sent
+     * yet: the download's own group ([watchGroupId]) unless it was started from another group's card.
+     */
+    val groupPendingId: String? = null,
+    /**
+     * Kept by "Shows you're watching" or a show's own setting ([Keeping]): the source's key
+     * ("show:…", "playlist:…", "group:…:…"). Null for downloads the user made themselves.
+     */
+    val keptFor: String? = null,
+    /**
+     * A sitting of this playlist played on this device (started from the playlist's place), not sent
+     * yet: counted in the playlist's own record, as [listPlayed] and [listPositionMs].
+     */
+    val listPendingId: String? = null,
+    val listPlayed: Boolean = false,
+    val listPositionMs: Long = 0,
 ) {
     val key get() = Key(serverUrl, userId, itemId)
+
+    /** Watch state played on this device not sent yet: the user's own, a group's or a playlist's. */
+    val unsent get() = pendingSync || groupPendingId != null || listPendingId != null
 
     /** 0..1, or null when the size is unknown. */
     val progress: Float? get() = totalBytes?.takeIf { it > 0 }?.let { (bytesDownloaded.toFloat() / it).coerceIn(0f, if (state == DownloadState.COMPLETED) 1f else 0.99f) }
@@ -92,6 +112,20 @@ data class DownloadSettings(
     /** Ask the server for HEVC: smaller files, if this device decodes HEVC. */
     val hevc: Boolean = false,
     val wifiOnly: Boolean = true,
+    /**
+     * "Shows you're watching": keep the next [followCount] parts of the shows played lately, the
+     * playlists part-way through ([followPlaylists]) and the watch groups' titles ([followGroups]).
+     */
+    val follow: Boolean = false,
+    val followCount: Int = Keeping.DEFAULT_EPISODES,
+    val followPlaylists: Boolean = true,
+    val followGroups: Boolean = true,
+    /** Shows (series ids) "Shows you're watching" leaves alone. */
+    val followSkip: Set<String> = emptySet(),
+    /** Room for everything kept automatically (followed and set per show). */
+    val keepLimitBytes: Long = Keeping.DEFAULT_LIMIT_BYTES,
+    /** The offer of "Shows you're watching" was answered (turned on, or Not now): not shown again. */
+    val followOffered: Boolean = false,
 )
 
 /**

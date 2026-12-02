@@ -239,7 +239,7 @@ class Trips(
                 }
                 if (topUp && pick.kind == PickKind.SHOW) {
                     // Room for the next ones: watched episodes of this show packed for the trip go.
-                    dl.tripRecords(trip.id).filter { it.tripPickId == pick.id && it.item.user.played && !it.pendingSync }.forEach { dl.remove(it.itemId) }
+                    dl.tripRecords(trip.id).filter { it.tripPickId == pick.id && it.item.user.played && !it.unsent }.forEach { dl.remove(it.itemId) }
                 } else if (topUp) continue
                 dl.enqueueForTrip(items, pick.quality ?: quality, hevc, trip.id, pick.id)
             }
@@ -252,7 +252,8 @@ class Trips(
         PickKind.SHOW -> {
             val episodes = server.allEpisodes(pick.seriesId ?: pick.id)
             val playedHere = dl.downloads.first().filter { it.item.user.played }.map { it.itemId }.toSet()
-            UpNext.upcoming(episodes.map { if (it.id in playedHere) it.copy(user = it.user.copy(played = true)) else it }, pick.episodes ?: 3)
+            // The same next episodes kept downloads pick.
+            dev.nitrate.core.downloads.Keeping.nextEpisodes(episodes, playedHere, pick.episodes ?: 3)
         }
         PickKind.SEASON -> server.episodes(pick.seriesId ?: "", pick.id).filterNot { it.user.played }
         PickKind.TITLE -> listOf(server.getItem(pick.id))

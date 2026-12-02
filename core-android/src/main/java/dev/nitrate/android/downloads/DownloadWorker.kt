@@ -82,7 +82,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
             downloads.refreshSmart()
             // Trips this device carries: their plans may have changed elsewhere (the TV).
             runCatching { container.trips.pack() }
-            val left = downloads.downloads.first().count { it.pendingSync }
+            val left = downloads.downloads.first().count { it.unsent }
             return if (left > 0) Result.retry() else Result.success()
         }
 

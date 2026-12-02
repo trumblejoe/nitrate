@@ -248,7 +248,6 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) }
                         })
                         if (item.isPlayable) DownloadAction(actions, item)
-                        if (item.kind == ItemKind.SERIES) SmartDownloadAction(actions, item)
                         // Send it to the TV (or another of your devices) and control it from here.
                         var playingOn by remember { mutableStateOf(false) }
                         val sendable = if (item.kind == ItemKind.SERIES) playTarget else item.takeIf { it.isPlayable }
@@ -744,7 +743,6 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         // In one of the user's watch groups: the same choices as a long press on its Watching together card.
         if (together) entry("Watch group…", null) { open = "together" }
         if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry("Add to a playlist or collection", null) { open = "add" }
-        if (!music && (video || item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON || item.kind == ItemKind.BOX_SET)) entry("Pack for a trip", null) { open = "trip" }
         studio?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", "From $it", year = it)) } }
         if (canManage) entry("Manage", null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
@@ -755,7 +753,6 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         "chat" -> EarlierChatDialog(actions, item.id, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
-        "trip" -> PackForTripSheet(actions, item, onDismiss)
     }
 }
 

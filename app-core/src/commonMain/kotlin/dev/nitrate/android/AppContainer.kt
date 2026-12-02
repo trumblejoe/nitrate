@@ -195,7 +195,76 @@ class AppContainer(
             scheduler = platform.downloadScheduler(),
             trackMemory = trackMemory,
             describedAudio = ::prefersDescribedAudio,
-        )
+        ).also { dl ->
+            dl.followed = { settings, playedHere -> keptSources(settings, playedHere) }
+            dl.groupResume = { group, item -> partnersState.value?.groups?.firstOrNull { it.id == group }?.resume?.get(item)?.positionMs ?: 0L }
+            dl.playlistResume = { playlist, item -> playlists.resumeIn(playlist, item) }
+            dl.playlistStop = { playlist, item, at, runtime, played -> playlists.stoppedOffline(playlist, item, at, runtime, played) }
+        }
+    }
+
+    /**
+     * What "Shows you're watching" keeps here besides the shows the user set: the shows played
+     * lately, the playlists part-way through (by their own records) and the watch groups' titles (by
+     * each group's record, downloaded as the group's). Reads the server: throws when it can't, so
+     * nothing is let go for lack of an answer.
+     */
+    private suspend fun keptSources(settings: dev.nitrate.core.downloads.DownloadSettings, playedHere: Set<String>): List<dev.nitrate.core.downloads.KeepSource> {
+        val keeping = dev.nitrate.core.downloads.Keeping
+        val quality = settings.quality
+        val hevc = settings.hevc && !quality.isOriginal
+        val count = settings.followCount
+        val out = mutableListOf<dev.nitrate.core.downloads.KeepSource>()
+        fun playable(items: List<dev.nitrate.core.model.MediaItem>) = items.filter { it.isPlayable && it.kind != dev.nitrate.core.model.ItemKind.AUDIO && it.kind != dev.nitrate.core.model.ItemKind.AUDIOBOOK }
+        // The user's own shows, played lately.
+        for ((seriesId, name) in keeping.followedShows(server.recentlyPlayed(200), nowMs(), settings.followSkip)) {
+            val next = keeping.nextEpisodes(server.allEpisodes(seriesId), playedHere, count)
+            if (next.isNotEmpty()) out += dev.nitrate.core.downloads.KeepSource(keeping.showKey(seriesId), dev.nitrate.core.downloads.KeepKind.SHOW, name, next, quality, hevc)
+        }
+        // Playlists part-way through, by their own records (what carries on from where each was left).
+        if (settings.followPlaylists) {
+            for (r in playlists.satInSince(nowMs() - keeping.LAPSE_MS).take(keeping.MAX_FOLLOWED)) {
+                // Entries from the Companion's facts are ids and watch state only: the ones kept are read whole.
+                val rest = playable(playlists.remaining(r.playlistId).take(count).map { e -> if (e.name.isNotEmpty()) e else runCatching { server.getItem(e.id) }.getOrDefault(e) })
+                if (rest.isEmpty()) continue
+                val name = playlists.name(r.playlistId) ?: "Playlist"
+                out += dev.nitrate.core.downloads.KeepSource(keeping.playlistKey(r.playlistId), dev.nitrate.core.downloads.KeepKind.PLAYLIST, name, rest, quality, hevc, playlistId = r.playlistId)
+            }
+        }
+        // The watch groups' titles, by each group's own record; parts the schedule hasn't opened yet wait.
+        if (settings.followGroups && companion.value?.features?.contains("groupwatch") == true) {
+            val info = server.partners()
+            val standings = server.groupStandings()
+            for (g in info.groups) for (t in g.titles) {
+                val k = standings[t.id] ?: continue
+                val ids = keeping.groupNext(k, g.id, count + 5).filterNot { g.locks(it, k.order) }.take(count)
+                if (ids.isEmpty()) continue
+                val items = if (k.noun == "episode") server.allEpisodes(t.id).associateBy { it.id }.let { byId -> ids.mapNotNull(byId::get) }
+                    else ids.mapNotNull { id -> runCatching { server.getItem(id) }.getOrNull() }
+                val parts = playable(items)
+                if (parts.isEmpty()) continue
+                out += dev.nitrate.core.downloads.KeepSource(
+                    keeping.groupKey(g.id, t.id), dev.nitrate.core.downloads.KeepKind.GROUP,
+                    "${t.name} · ${dev.nitrate.core.partners.Viewing.group(g)}", parts, quality, hevc, groupId = g.id,
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * Who a play of a download counts for, by where it was started (as an online play is): a
+     * group's card (or the guard's answer) for that group, "Watch individually" for the user, a
+     * playlist's place for a sitting of it; else null (the download's own: its group's, or the user's).
+     * Taken once, as the player starts.
+     */
+    fun downloadCounts(item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.downloads.PlayCounts? {
+        when (val origin = watchPartners.takeOrigin(plugins.host, item)) {
+            is dev.nitrate.core.partners.PlayOrigin.GroupCard -> return dev.nitrate.core.downloads.PlayCounts.Group(origin.groupId)
+            dev.nitrate.core.partners.PlayOrigin.ForMyself -> return dev.nitrate.core.downloads.PlayCounts.Own
+            else -> {}
+        }
+        return playlists.startedPlaylist(item.id)?.let { dev.nitrate.core.downloads.PlayCounts.Playlist(it) }
     }
 
     /** What search looks through beyond films and shows: the areas the user has libraries for (from the list kept on the device). */

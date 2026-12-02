@@ -318,7 +318,33 @@ class DownloadManagerTest {
         assertEquals(2, groupCalls.size)
         assertTrue(groupCalls[1], "g1" in groupCalls[1])
         assertTrue(posted.isEmpty())
+        assertNull(record().groupPendingId)
         assertFalse(record().pendingSync)
+    }
+
+    @Test
+    fun `a play counts for whatever it was started for, not where the download came from`() = runBlocking {
+        signIn()
+        manager.enqueue(listOf(movie), DownloadQuality.ORIGINAL, hevc = false)
+        manager.runQueue()
+        assertNull(record().watchGroupId)
+
+        // The user's own download, played from a group's card: the group's resume point, the user's untouched.
+        manager.recordPlayback(ITEM_ID, positionMs = 30_000, durationMs = 60_000, ended = false, counts = PlayCounts.Group("g2"))
+        assertEquals("g2", record().groupPendingId)
+        assertFalse(record().pendingSync)
+        assertEquals(30_000, manager.resumePositionMs(record(), PlayCounts.Group("g2")))
+        // A sitting of a playlist: its own record, sent through the app's playlist records.
+        val stops = mutableListOf<String>()
+        manager.playlistStop = { playlist, item, at, _, played -> stops += "$playlist $item $at $played" }
+        manager.recordPlayback(ITEM_ID, positionMs = 60_000, durationMs = 60_000, ended = true, counts = PlayCounts.Playlist("p1"))
+        assertEquals(0, manager.resumePositionMs(record(), PlayCounts.Playlist("p1")))
+        assertEquals(2, manager.syncWatchState())
+        assertEquals(listOf("p1 $ITEM_ID 0 true"), stops)
+        assertTrue(groupCalls.single(), "/Groups/g2/Resume" in groupCalls.single())
+        assertTrue(posted.isEmpty())
+        assertNull(record().groupPendingId)
+        assertNull(record().listPendingId)
     }
 
     @Test
@@ -394,13 +420,62 @@ class DownloadManagerTest {
         // A manual download of the same show is never deleted by the rule.
         manager.enqueue(listOf(movie.copy(id = episodeId(4), kind = ItemKind.EPISODE, seriesId = "show")), DownloadQuality.ORIGINAL, false)
 
-        // 2 and 4 watched elsewhere: the rule drops its copy of 2, keeps 3, adds 5; manual 4 stays.
+        // 2 watched elsewhere: the rule drops its copy of 2, keeps 3; 4 (next too) is already here, the user's own.
+        showEpisodes = episodesJson(watched = setOf(1, 2))
+        manager.refreshSmart(force = true)
+        assertEquals(listOf("3", "4"), ids())
+        // 4 watched, 3 skipped: 3 is behind where the user is, so it goes too; manual 4 stays.
         showEpisodes = episodesJson(watched = setOf(1, 2, 4))
-        manager.refreshSmart()
-        assertEquals(listOf("3", "4", "5"), ids())
+        manager.refreshSmart(force = true)
+        assertEquals(listOf("4", "5"), ids())
 
+        // Turned off: what it brought stays, as the user's own downloads.
         manager.removeSmartRule("show")
+        assertEquals(0, manager.refreshSmart(force = true))
+        assertEquals(listOf("4", "5"), ids())
+        assertTrue(manager.downloads.first().none { it.auto || it.keptFor != null })
+    }
+
+    @Test
+    fun `shows you're watching keeps what the app follows, within the room, and lets go once watched`() = runBlocking {
+        signIn()
+        val e = (1..5).map { n -> MediaItem(episodeId(n), "E$n", ItemKind.EPISODE, seriesId = "show", seriesName = "Show", runtimeMs = 600_000) }
+        var wanted = listOf(e[1], e[2])
+        manager.followed = { settings, _ -> listOf(KeepSource(Keeping.showKey("show"), KeepKind.SHOW, "Show", wanted.take(settings.followCount), DownloadQuality.LOW, false)) }
+        // Off: nothing kept.
+        assertEquals(0, manager.refreshSmart(force = true))
+        // Asked again within minutes without a change: nothing asked of the server.
         assertEquals(0, manager.refreshSmart())
+        manager.setFollow(true)
+        assertEquals(listOf("2", "3"), ids())
+        assertTrue(manager.downloads.first().all { it.keptFor == "show:show" })
+        manager.runQueue()
+        // 2 watched: it goes, 4 comes.
+        wanted = listOf(e[2], e[3])
+        manager.refreshSmart(force = true)
+        assertEquals(listOf("3", "4"), ids())
+        // The room set smaller than what's there: nothing new comes, what's there stays.
+        manager.updateSettings { it.copy(keepLimitBytes = 1) }
+        wanted = listOf(e[2], e[3], e[4])
+        manager.updateSettings { it.copy(followCount = 3) }
+        manager.refreshSmart(force = true)
+        assertEquals(listOf("3", "4"), ids())
+        assertEquals(1, manager.keepStatus.value!!.heldBack)
+        // Turned off: they stay, as the user's own.
+        manager.setFollow(false)
+        assertTrue(manager.downloads.first().none { it.auto })
+    }
+
+    @Test
+    fun `nothing is let go when the server can't say what's wanted`() = runBlocking {
+        signIn()
+        val e2 = MediaItem(episodeId(2), "E2", ItemKind.EPISODE, seriesId = "show", runtimeMs = 600_000)
+        manager.followed = { _, _ -> listOf(KeepSource(Keeping.showKey("show"), KeepKind.SHOW, "Show", listOf(e2), DownloadQuality.LOW, false)) }
+        manager.setFollow(true)
+        assertEquals(listOf("2"), ids())
+        manager.followed = { _, _ -> throw IOException("offline") }
+        manager.refreshSmart(force = true)
+        assertEquals(listOf("2"), ids())
     }
 
     private suspend fun ids() = manager.downloads.first().map { it.itemId.last().toString() }.sorted()
