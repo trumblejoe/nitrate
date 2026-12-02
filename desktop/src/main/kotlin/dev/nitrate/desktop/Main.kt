@@ -82,6 +82,7 @@ fun main() {
                 dev.nitrate.mobile.ui.DesktopMediaControls.system = WindowsMediaControls.create { DesktopWindow.frame }
             }
             FollowFullscreen(state)
+            FollowPip(state, window)
             DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir) { mouseBack(window) }
             LaunchedEffect(Unit) { DesktopApp.downloads.resume() }
         }
@@ -116,6 +117,47 @@ private fun FollowFullscreen(state: WindowState) {
     val full by DesktopWindow.fullscreen.collectAsState()
     LaunchedEffect(full) { state.placement = if (full) WindowPlacement.Fullscreen else WindowPlacement.Floating }
 }
+
+/**
+ * Picture in picture: the window shrinks to 16:9 in the bottom-right corner of its screen (above the
+ * taskbar), stays above other windows, and gets back its size, place and full screen after.
+ */
+@Composable
+private fun FollowPip(state: WindowState, window: androidx.compose.ui.awt.ComposeWindow) {
+    val pip by DesktopWindow.pip.collectAsState()
+    val saved = remember { arrayOfNulls<Any>(4) }
+    LaunchedEffect(pip) {
+        if (pip) {
+            saved[0] = state.placement; saved[1] = state.size; saved[2] = state.position; saved[3] = DesktopWindow.fullscreen.value
+            DesktopWindow.fullscreen.value = false
+            state.placement = WindowPlacement.Floating
+            window.minimumSize = java.awt.Dimension(PIP_MIN_W, PIP_MIN_H)
+            val gc = window.graphicsConfiguration
+            val screen = gc.bounds
+            val insets = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(gc)
+            state.size = DpSize(PIP_W.dp, PIP_H.dp)
+            state.position = androidx.compose.ui.window.WindowPosition(
+                (screen.x + screen.width - insets.right - PIP_W - PIP_MARGIN).dp,
+                (screen.y + screen.height - insets.bottom - PIP_H - PIP_MARGIN).dp,
+            )
+            window.isAlwaysOnTop = true
+        } else if (saved[1] != null) {
+            window.isAlwaysOnTop = false
+            window.minimumSize = java.awt.Dimension(480, 560)
+            state.size = saved[1] as DpSize
+            state.position = saved[2] as androidx.compose.ui.window.WindowPosition
+            state.placement = saved[0] as WindowPlacement
+            DesktopWindow.fullscreen.value = saved[3] as Boolean
+            saved.fill(null)
+        }
+    }
+}
+
+private const val PIP_W = 480
+private const val PIP_H = 270
+private const val PIP_MIN_W = 320
+private const val PIP_MIN_H = 180
+private const val PIP_MARGIN = 16
 
 /** The mouse's back button goes back like Esc (Compose's back navigation listens for Esc). */
 private fun mouseBack(window: java.awt.Window) {

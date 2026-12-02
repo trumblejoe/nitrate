@@ -106,7 +106,23 @@ object DesktopWindow {
     val fullscreen = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     fun toggleFullscreen() {
+        // From picture in picture, back to the size it was first.
+        if (pip.value) {
+            pip.value = false
+            return
+        }
         fullscreen.value = !fullscreen.value
+    }
+
+    /**
+     * Picture in picture: the window small in a corner of the screen, above other windows, showing
+     * the video with play/pause and the way back (:desktop's window follows it, and puts back the
+     * size, place and full screen it had).
+     */
+    val pip = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    fun togglePip() {
+        pip.value = !pip.value
     }
 }
 

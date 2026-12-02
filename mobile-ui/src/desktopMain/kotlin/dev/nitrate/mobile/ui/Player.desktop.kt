@@ -198,6 +198,9 @@ fun DesktopPlayer(
     var upNextFrom by remember { mutableStateOf<String?>(null) }
     var upNextHidden by remember(item?.id) { mutableStateOf(false) }
     val fullscreen by DesktopWindow.fullscreen.collectAsState()
+    val pip by DesktopWindow.pip.collectAsState()
+    // Leaving the player (whatever way) leaves picture in picture.
+    DisposableEffect(Unit) { onDispose { DesktopWindow.pip.value = false } }
 
     // Controls: up while the mouse moves or something's pressed, gone a few seconds later while playing.
     var shownAt by remember { mutableLongStateOf(dev.nitrate.android.nowMs()) }
@@ -317,6 +320,7 @@ fun DesktopPlayer(
     fun back() {
         when {
             panel != null -> panel = null
+            pip -> DesktopWindow.pip.value = false
             fullscreen -> DesktopWindow.fullscreen.value = false
             else -> onExit()
         }
@@ -341,7 +345,7 @@ fun DesktopPlayer(
                     .pointerInput(session) {
                         detectTapGestures(
                             onTap = { if (controls) { session.togglePlay(); pressed() } else touch() },
-                            onDoubleTap = { DesktopWindow.toggleFullscreen(); touch() },
+                            onDoubleTap = { if (DesktopWindow.pip.value) DesktopWindow.pip.value = false else DesktopWindow.toggleFullscreen(); touch() },
                         )
                     }
                     .testTag("player"),
@@ -365,7 +369,18 @@ fun DesktopPlayer(
                     }
                 }
 
-                AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+                // Picture in picture: only play/pause and the way back, over the video.
+                if (pip) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
+                        Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                            IconButton(onClick = { session.togglePlay(); pressed() }) {
+                                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) "Play" else "Pause", tint = Color.White, modifier = Modifier.size(36.dp))
+                            }
+                            TextButton(onClick = { DesktopWindow.pip.value = false; pressed() }) { Text("Full size", color = Color.White) }
+                        }
+                    }
+                }
+                if (!pip) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
                         TopBar(
                             item = item, plan = plan != null && clipEndMs == null, easy = easy,
@@ -494,6 +509,7 @@ private fun handleKey(e: KeyEvent, session: DesktopPlayerSession, pressed: () ->
         Key.DirectionDown -> session.setVolume(session.volume.value - 5)
         Key.M -> session.setMuted(!session.muted.value)
         Key.F -> DesktopWindow.toggleFullscreen()
+        Key.P -> DesktopWindow.togglePip()
         Key.Escape -> back()
         else -> return false
     }
@@ -600,6 +616,7 @@ private fun BoxScope.BottomBar(
                 onValueChange = { session.setVolume((it * 130).toInt()); onPressed() },
                 modifier = Modifier.width(120.dp).semantics { contentDescription = "Volume"; stateDescription = if (muted) "Muted" else "$volume%" },
             )
+            TextButton(onClick = { DesktopWindow.pip.value = true; onPressed() }) { Text("Picture in picture", color = Color.White) }
             TextButton(onClick = { DesktopWindow.toggleFullscreen(); onPressed() }) {
                 Text(if (fullscreen) "Exit full screen" else "Full screen", color = Color.White)
             }

@@ -155,4 +155,34 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 5_000) { "aid=2" in mpv.calls }
         session.release()
     }
+
+    @Test
+    fun `picture in picture shows play and the way back, and Esc leaves it`() = runDesktopComposeUiTest(480, 270) {
+        val server = PlayingServer()
+        val c = container(server)
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = false, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        dev.nitrate.mobile.platform.DesktopWindow.pip.value = true
+        try {
+            setContent {
+                NitrateTheme {
+                    val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                    DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+                }
+            }
+            waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Full size")).fetchSemanticsNodes().isNotEmpty() }
+            // Only play/pause and the way back: no timeline, no menus.
+            assertTrue(onAllNodes(hasContentDescription("Timeline")).fetchSemanticsNodes().isEmpty())
+            save("desktop-player-pip")
+            val silent = dev.nitrate.testing.A11y.silent(this)
+            check(silent.isEmpty()) { "a screen reader would say nothing for:\n" + silent.joinToString("\n") }
+            onNodeWithTag("player").performKeyInput { pressKey(Key.Escape) }
+            waitUntil(timeoutMillis = 5_000) { !dev.nitrate.mobile.platform.DesktopWindow.pip.value }
+            waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Picture in picture")).fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            dev.nitrate.mobile.platform.DesktopWindow.pip.value = false
+            session.release()
+        }
+    }
 }
