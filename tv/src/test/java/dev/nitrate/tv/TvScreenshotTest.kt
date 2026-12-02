@@ -795,9 +795,9 @@ class TvScreenshotTest {
     }
 
     /**
-     * The All tab laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill the
-     * page): Up from the first row reaches Sort at the end of the tabs bar, then the All tab; then a
-     * title with a picture is focused for the shot.
+     * The All section laid out as [layout] (Fixed: details held at the top; Scrolling: posters fill
+     * the page): it opens on the first title, Up reaches Sort in the bar, Up again opens the menu on
+     * All (nothing on the page above the bar); then a title with a picture is focused for the shot.
      */
     private fun browseLayoutShot(name: String, layout: dev.nitrate.core.pages.GridLayout) = shoot(name, setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridLayout = layout))
@@ -807,17 +807,15 @@ class TvScreenshotTest {
         check(labelSays("Movies, All")) { "should be on the All section" }
         settle(1500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("16 items")).fetchSemanticsNodes().isNotEmpty()) { "the count should sit in the bar" }
-        press("down")
-        val afterDown = focusedNodes() + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.boundsInRoot.toString() }
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
-        check(focusedHasText("Arclight")) { "Down from the tabs should reach the grid; after Down: $afterDown; now: ${focusedNodes()}" }
+        check(focusedHasText("Arclight")) { "the section should open on its first title; now: ${focusedNodes()}" }
         press("up")
         settle(500)
         check(focusedHasText("Sort")) { "Up from the first row should reach Sort; focused: ${focusedNodes()}" }
         press("up")
         settle(500)
-        check(focusedHasText("All")) { "Up from the bar should reach the chosen tab" }
-        press("down")
+        check(focusedHasText("All") && menuOpen()) { "Up from the bar should open the menu on All; focused: ${focusedNodes()}" }
+        press("back")
         settle(500)
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
         press("down", "right", "right", "right")
