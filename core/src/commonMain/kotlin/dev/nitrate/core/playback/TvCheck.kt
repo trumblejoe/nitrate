@@ -34,6 +34,8 @@ data class SeenClip(
     val displayHdr: Set<String>? = null,
     /** Sound: what a receiver on the network said it was playing, when it answered for the user ([dev.nitrate.core.receiver.ReceiverSignals]). */
     val receiver: String? = null,
+    /** What the user's phone measured, in words, when it answered for the user ([PhoneWatch.answer]): "One grey measured 3.1 times the other: HDR". */
+    val phone: String? = null,
     /** Decode: the decoder that played it ("c2.android.av1.decoder", "nitrate.ffmpeg.h264"). */
     val decoder: String? = null,
     /** Decode: frames dropped while it played. */
@@ -63,6 +65,15 @@ object TvCheck {
     /** The film-grain clip's format ([CheckClip.isLook]): AV1 that carries its grain as instructions for the decoder to draw. */
     const val FILM_GRAIN = "grain"
 
+    /**
+     * The phone-watched clips' formats ([PhoneWatch]): "peaks:HDR10"/"peaks:HLG" (HDR highlights,
+     * answering the HDR10 and HLG questions), the black steps (answering the black level's), and
+     * film motion (its own question: did the display match the film's rate?).
+     */
+    const val PEAKS_PREFIX = "peaks:"
+    const val BLACK_STEPS = "blacksteps"
+    const val CADENCE = "cadence"
+
     /** The picture clips' formats: does the TV switch to them? */
     val PICTURES = setOf("HDR10", "HDR10Plus", "HLG", "DOVI")
 
@@ -74,7 +85,7 @@ object TvCheck {
     }
 
     /** Formats that are neither HDR nor sound: what's decoded here, and how the picture looks. */
-    private val NOT_SOUND = DECODE_FORMATS + BLACK_LEVEL + FILM_GRAIN
+    private val NOT_SOUND = DECODE_FORMATS + BLACK_LEVEL + FILM_GRAIN + BLACK_STEPS + CADENCE
 
     /** A decode clip that played to its end: it played (Yes) unless more than 1 frame in 20 was dropped (it stuttered). */
     fun decoded(rendered: Int, dropped: Int): Answer = if (dropped > 0 && dropped * 20 > rendered + dropped) Answer.NO else Answer.YES
@@ -109,7 +120,7 @@ object TvCheck {
         if (pictures.isNotEmpty() && pictures.none { it.answer == Answer.YES } && pictures.any { it.answer == Answer.NO }) add(TestAdvice(
             "The TV showed no HDR at all. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, an 18 Gbps cable, and the device's display settings (Dynamic range: Adaptive).",
         ))
-        val sounds = seen.values.filter { it.format !in PICTURES && it.format !in NOT_SOUND }
+        val sounds = seen.values.filter { it.format !in PICTURES && it.format !in NOT_SOUND && !it.format.startsWith(PEAKS_PREFIX) }
         sounds.filter { it.answer == Answer.NO && it.passthrough == true }.forEach {
             add(TestAdvice("${it.title} went out untouched, but the receiver didn't show it: check the receiver's input decode mode (Auto) and that it's the receiver, not the TV, playing the sound."))
         }
@@ -123,6 +134,15 @@ object TvCheck {
             add(TestAdvice(
                 "The black level looked wrong: the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)." +
                     if (rgbRangeSelectable == false) " The TV doesn't follow the box's choice by itself: set both by hand." else "",
+            ))
+        }
+        // Film motion (only a phone answers it): 3:2 judder, the display left at its own rate.
+        seen.values.filter { it.format == CADENCE }.maxByOrNull { it.atMs }?.takeIf { it.answer == Answer.NO }?.let {
+            if (settings.frameRateMatch != FrameRateMatch.ALWAYS) add(TestAdvice(
+                "Films judder here: the display stays at its own rate. Match frame rate switches it to each film's.",
+                SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), "Set Match frame rate to Always",
+            )) else add(TestAdvice(
+                "Films judder though Match frame rate is Always: the TV may not take 24 Hz from this input, or its motion setting adds judder.",
             ))
         }
     }
@@ -156,11 +176,11 @@ object TvCheck {
         }
     }
 
-    /** What the check says about a file of [hdr] ("HDR10", "DOVI", "HLG") and [audioCodec], for How it plays. */
     /** The user said the TV showed one of the HDR or Dolby Vision clips. */
     fun showedHdr(seen: Map<String, SeenClip>): Boolean =
         seen.values.any { it.format in PICTURES && it.answer == Answer.YES }
 
+    /** What the check says about a file of [hdr] ("HDR10", "DOVI", "HLG") and [audioCodec], for How it plays. */
     fun quoted(seen: Map<String, SeenClip>, hdr: String?, audioCodec: String?): List<String> = buildList {
         hdr?.let { f -> seen.values.filter { it.format == f }.maxByOrNull { it.atMs }?.let { s ->
             add(when (s.answer) {

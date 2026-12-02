@@ -470,7 +470,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         }
         composable<HouseholdDevicesRoute> { dev.nitrate.tv.ui.settings.HouseholdDevicesScreen(container, onOpen = { nav.navigate(DetailsRoute(it)) }) }
         composable<GuideRoute> { dev.nitrate.tv.ui.settings.GuideScreen(admin = account?.isAdmin == true) }
-        composable<TvCheckRoute> { dev.nitrate.tv.ui.settings.TvCheckScreen(container) }
+        composable<TvCheckRoute> { e ->
+            val r = e.toRoute<TvCheckRoute>()
+            dev.nitrate.tv.ui.settings.TvCheckScreen(container, start = r.run != null, phone = r.run?.let { dev.nitrate.tv.ui.settings.WatchingPhone(r.phone, it, r.phoneName) })
+        }
         composable<CheckupRoute> {
             dev.nitrate.tv.ui.settings.CheckupScreen(
                 container,
@@ -479,7 +482,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     when (part) {
                         dev.nitrate.core.setup.CheckupPart.SPEAKERS -> nav.navigate(SettingsRoute)
                         dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST -> nav.navigate(PlaybackTestRoute)
-                        dev.nitrate.core.setup.CheckupPart.TV_CHECK -> nav.navigate(TvCheckRoute)
+                        dev.nitrate.core.setup.CheckupPart.TV_CHECK -> nav.navigate(TvCheckRoute())
                         dev.nitrate.core.setup.CheckupPart.SOUND_TIMING -> nav.navigate(SoundTimingRoute())
                         dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC -> Unit
                     }
@@ -489,7 +492,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onFormats = { nav.navigate(DevicePlaysRoute) },
             )
         }
-        composable<YourSetupRoute> { dev.nitrate.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }
+        composable<YourSetupRoute> { dev.nitrate.tv.ui.settings.YourSetupScreen(container, onTvCheck = { nav.navigate(TvCheckRoute()) }, onDevicePlays = { nav.navigate(DevicePlaysRoute) }) }
         composable<DevicePlaysRoute> { dev.nitrate.tv.ui.settings.DevicePlaysScreen(container, onFormats = { nav.navigate(AdvancedPlaybackRoute) }) }
         composable<CheckupRunRoute> { dev.nitrate.tv.ui.settings.CheckupRunScreen(container, onDone = { nav.popBackStack() }) }
         composable<SyncClipRoute> { e ->
@@ -887,10 +890,16 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // A phone's remote: "Start a Group Watch Session" hosted here. It gathers longer than the usual minute
     // (the phone's Start now says when) and plays here, counting for the group, through the guards.
     // The phone's audio sync check: play its clip here (in place of one already playing), or save
-    // what it measured for this TV (per way the sound goes out) and say so.
+    // what it measured for this TV (per way the sound goes out) and say so. A phone watching the TV
+    // check opens it (from anywhere, once per run: its repeats while it watches are left to the check).
+    val watchedRuns = remember { mutableSetOf<String>() }
     LaunchedEffect(Unit) {
         container.remote.syncAsks.collect { ask ->
             when (ask.kind) {
+                dev.nitrate.core.remote.RemoteSync.Kind.WATCH -> if (watchedRuns.add(ask.run)) {
+                    if (nav.currentBackStackEntry?.destination?.hasRoute(TvCheckRoute::class) == true) nav.popBackStack()
+                    nav.navigate(TvCheckRoute(ask.deviceId, ask.run, ask.deviceLabel))
+                }
                 dev.nitrate.core.remote.RemoteSync.Kind.PLAY -> if (ask.clipId != null || ask.itemId != null) {
                     if (nav.currentBackStackEntry?.destination?.hasRoute(SyncClipRoute::class) == true) nav.popBackStack()
                     nav.navigate(SyncClipRoute(ask.clipId.orEmpty(), ask.run, ask.deviceId, ask.fps ?: 23.976f, ask.itemId, ask.startMs ?: 0, ask.durationMs ?: 0))

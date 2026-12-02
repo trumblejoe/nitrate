@@ -288,8 +288,12 @@ object Checkup {
         else CheckupItem(CheckupPart.TV_CHECK, CheckupState.UP_TO_DATE, lastMs = last)
     }
 
-    /** The TV & receiver clips not answered yet on this device. */
-    fun newTvClips(seen: Set<String>, clips: List<CheckClip>): List<CheckClip> = clips.filter { it.id !in seen }
+    /**
+     * The TV & receiver clips not answered yet on this device; never the phone-only ones
+     * ([dev.nitrate.core.playback.PhoneWatch.PHONE_ONLY]): only a watching phone plays those.
+     */
+    fun newTvClips(seen: Set<String>, clips: List<CheckClip>): List<CheckClip> =
+        clips.filter { it.id !in seen && !dev.nitrate.core.playback.PhoneWatch.isPhoneOnly(it) }
 
     private fun soundTiming(f: CheckupFacts): CheckupItem? {
         if (f.timeable.isEmpty()) return null

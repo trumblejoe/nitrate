@@ -28,7 +28,8 @@ public enum TestClipKind
 
     /// <summary>
     /// How the picture looks (tools/generate-look-clips.sh): the TV check plays it and asks what the
-    /// person sees, e.g. whether the box and TV agree on the colour range (black level).
+    /// person sees, e.g. whether the box and TV agree on the colour range (black level). Some are
+    /// for a phone's camera to measure instead (HDR highlights, black steps, film motion).
     /// </summary>
     Look,
 }
@@ -72,6 +73,11 @@ public static class TestClipCatalog
         ("decode_mp2.ts", "MP2 sound (TV recordings)", TestClipKind.Decode, "mp2", "Plays with sound."),
         ("look_blacklevel.mkv", "Black level", TestClipKind.Look, "blacklevel", "Bars 1 to 5 all show, and the space under × stays black (the × itself is just its label)."),
         ("look_grain.mkv", "AV1 film grain", TestClipKind.Look, "grain", "Fine grain moves over the grey. A flat, smooth grey means the decoder leaves AV1's grain out."),
+        // Watched by a phone's camera (core PhoneWatch): the TV check plays them only while a phone watches.
+        ("look_peaks_hdr10.mp4", "HDR highlights · HDR10", TestClipKind.Look, "peaks:HDR10", "For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other."),
+        ("look_peaks_hlg.mp4", "HDR highlights · HLG", TestClipKind.Look, "peaks:HLG", "For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other."),
+        ("look_black_steps.mkv", "Black steps", TestClipKind.Look, "blacksteps", "For the phone: steps just above black, and one below it, in turn. Each step up shows; below black doesn't."),
+        ("look_cadence.mkv", "Film motion · 23.976", TestClipKind.Look, "cadence", "For the phone: a bar stepping across. Every picture held as long as the last means the display matched the film."),
         ("sync_pcm.mkv", "Audio sync · PCM", TestClipKind.Sync, "pcm", "Flashes and beeps for the phone to time."),
         ("sync_pcm51.mkv", "Audio sync · PCM 5.1", TestClipKind.Sync, "pcm6", "Flashes and beeps for the phone to time."),
         ("sync_pcm71.mkv", "Audio sync · PCM 7.1", TestClipKind.Sync, "pcm8", "Flashes and beeps for the phone to time."),

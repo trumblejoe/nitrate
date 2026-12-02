@@ -136,23 +136,29 @@ class RemoteControlHub(
             dev.nitrate.core.remote.RemoteChatState.GONE -> _chats.value = _chats.value - text
             dev.nitrate.core.remote.RemoteChatDo.HEADER -> dev.nitrate.core.remote.RemoteChatDo.decode(text)?.let { _chatDos.tryEmit(it) }
             dev.nitrate.core.remote.RemoteSync.HEADER -> dev.nitrate.core.remote.RemoteSync.decode(text)?.let { m ->
-                when (m.kind) {
-                    dev.nitrate.core.remote.RemoteSync.Kind.PLAY, dev.nitrate.core.remote.RemoteSync.Kind.SAVE, dev.nitrate.core.remote.RemoteSync.Kind.STOP -> _syncAsks.tryEmit(m)
-                    else -> _syncNews.tryEmit(m)
+                // To the TV's side, the phone's, or (UNWATCH) whichever end is listening.
+                when (dev.nitrate.core.remote.RemoteSync.forTv(m.kind)) {
+                    true -> _syncAsks.tryEmit(m)
+                    false -> _syncNews.tryEmit(m)
+                    null -> { _syncAsks.tryEmit(m); _syncNews.tryEmit(m) }
                 }
             }
         }
     }
 
-    // ---- The phone's audio sync check (core AvSync) ----
+    // ---- The phone's audio sync check (core AvSync), and the phone watching the TV check (core PhoneWatch) ----
 
-    private val _syncAsks = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 8)
-    /** TV: a phone's audio sync check asks to play a clip, stop, or save what it measured. */
+    private val _syncAsks = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 16)
+    /** TV: a phone's audio sync check asks to play a clip, stop, or save what it measured; a phone watches the TV check, sends what it saw, or leaves. */
     val syncAsks: SharedFlow<dev.nitrate.core.remote.RemoteSync> = _syncAsks
 
-    private val _syncNews = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 8)
-    /** Phone: the TV's answers (playing and how its sound goes out, ended, saved). */
+    private val _syncNews = MutableSharedFlow<dev.nitrate.core.remote.RemoteSync>(extraBufferCapacity = 16)
+    /** Phone: the TV's answers (playing and how its sound goes out, ended, saved; a clip to look at; the check done). */
     val syncNews: SharedFlow<dev.nitrate.core.remote.RemoteSync> = _syncNews
+
+    /** TV: the name of the user's phone [deviceId] (its session's device name), if it's signed in now. */
+    suspend fun phoneName(deviceId: String?): String? =
+        runCatching { phones() }.getOrDefault(emptyList()).firstOrNull { it.deviceId == deviceId }?.deviceName?.takeIf { it.isNotBlank() }
 
     /** Sends [message] to the session [sessionId] (phone to TV). */
     suspend fun sendSync(sessionId: String, message: dev.nitrate.core.remote.RemoteSync) =
@@ -163,6 +169,11 @@ class RemoteControlHub(
         val text = dev.nitrate.core.remote.RemoteSync.encode(message.copy(deviceId = server.deviceId))
         runCatching { phones() }.getOrDefault(emptyList()).filter { phoneDeviceId == null || it.deviceId == phoneDeviceId }
             .forEach { runCatching { server.sendMessage(it.id, dev.nitrate.core.remote.RemoteSync.HEADER, text) } }
+    }
+
+    /** TV: [answerSync] without waiting (a clip starting, the TV check closing). */
+    fun answerSyncSoon(phoneDeviceId: String?, message: dev.nitrate.core.remote.RemoteSync) {
+        scope.launch { answerSync(phoneDeviceId, message) }
     }
 
     /** The user's phones running Nitrate (not this device), which may answer for it. */

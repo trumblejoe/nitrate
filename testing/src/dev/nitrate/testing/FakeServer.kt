@@ -664,6 +664,9 @@ class FakeServer : MediaServer {
         dev.nitrate.core.playback.CheckClip("look_blacklevel", "Black level", "Look", "blacklevel", "Five numbered dark bars show; the bar marked × doesn't."),
         dev.nitrate.core.playback.CheckClip("decode_av1", "AV1", "Decode", "av1", "Plays smoothly."),
         dev.nitrate.core.playback.CheckClip("decode_interlaced", "Interlaced 1080i", "Decode", "interlaced", "The moving bars' edges are smooth, not combed."),
+        // Only a watching phone plays these (core PhoneWatch).
+        dev.nitrate.core.playback.CheckClip("look_peaks_hdr10", "HDR highlights · HDR10", "Look", "peaks:HDR10", "For the phone: two greys in turn. Shown in HDR, one is several times brighter than the other.", "video/mp4"),
+        dev.nitrate.core.playback.CheckClip("look_cadence", "Film motion · 23.976", "Look", "cadence", "For the phone: a bar stepping across. Every picture held as long as the last means the display matched the film.", "video/x-matroska"),
         dev.nitrate.core.playback.CheckClip("sync_pcm", "Audio sync · PCM", "Sync", "pcm", "Flashes and beeps for the phone to time."),
         dev.nitrate.core.playback.CheckClip("sync_dts", "Audio sync · DTS", "Sync", "dts", "Flashes and beeps for the phone to time."),
     )

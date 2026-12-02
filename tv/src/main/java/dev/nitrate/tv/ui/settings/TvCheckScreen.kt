@@ -17,11 +17,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,8 +55,13 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.core.playback.Answer
 import dev.nitrate.core.playback.CheckClip
 import dev.nitrate.core.playback.DeviceCheck
+import dev.nitrate.core.playback.PhoneSeen
+import dev.nitrate.core.playback.PhoneWatch
 import dev.nitrate.core.playback.SeenClip
 import dev.nitrate.core.playback.TvCheck
+import dev.nitrate.core.remote.RemoteSync
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Amber for "No", green for "Yes" (whatever the theme's own colours). */
@@ -63,19 +71,33 @@ private val Green = Color(0xFF81C784)
 private val PCM = setOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_24BIT, C.ENCODING_PCM_32BIT, C.ENCODING_PCM_8BIT)
 
 /**
+ * The user's phone watching this check ([PhoneWatch], [RemoteSync.Kind.WATCH]): its device, the run
+ * it named (every message carries it), and its name for "Your phone is watching".
+ */
+data class WatchingPhone(val deviceId: String?, val run: String, val name: String? = null)
+
+/**
  * Settings → Tools → TV & receiver check: the Companion plugin's clips (HDR10, Dolby Vision, HLG;
  * Dolby Digital, DD+, TrueHD, DTS, 7.1 PCM) played full screen one by one, each followed by "Did
  * you see it?", since only the person in front of the TV can see its badge or the receiver's
  * display. Answers are kept per device ([DeviceCheck.seen]), quoted by How it plays, and turned
  * into settings to change ([TvCheck.advice]).
+ *
+ * With the user's phone watching ([phone]), its camera and microphone answer what they can: each
+ * question is played by the clip that answers it best ([PhoneWatch.withPhone]: HDR highlights for
+ * HDR10 and HLG, black steps for the black level, film motion last at the film's rate), the phone
+ * told to LOOK; after each, a confident answer is kept with the phone's words, and otherwise the
+ * usual clip plays and the person is asked as before. A networked receiver still answers sound
+ * first. The phone leaving (UNWATCH, or not heard for [PhoneWatch.FORGET_MS]) goes back to asking.
  */
 @OptIn(UnstableApi::class)
 @Composable
 fun TvCheckScreen(
     container: AppContainer,
-    /** Start at once (the Checkup's Run what's due); [onlyNew]: just the clips not answered yet. */
+    /** Start at once (the Checkup's Run what's due, a phone's WATCH); [onlyNew]: just the clips not answered yet. */
     start: Boolean = false,
     onlyNew: Boolean = false,
+    phone: WatchingPhone? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -83,6 +105,9 @@ fun TvCheckScreen(
         // Clips for the playback test ("Playback") and the phone's audio sync check ("Sync") aren't for looking at the TV or receiver.
         value = runCatching { container.server.checkClips().filter { it.isPicture || it.isDecode || it.isLook || it.kind.equals("Sound", ignoreCase = true) } }.getOrDefault(emptyList())
     }
+    val catalog = clips.orEmpty()
+    // What a person answers: never the phone-only clips, which only a watching phone plays.
+    val questions = catalog.filterNot(PhoneWatch::isPhoneOnly)
     val settings by container.playbackSettings.settings.collectAsState(null)
     val seen = settings?.deviceCheck?.seen.orEmpty()
     // The clips still to play when checking them all, and the one playing or being asked about.
@@ -97,15 +122,26 @@ fun TvCheckScreen(
     var decoder by remember { mutableStateOf<String?>(null) }
     var dropped by remember { mutableStateOf<Int?>(null) }
     var failed by remember { mutableStateOf<String?>(null) }
+    // The phone watching, if one is: what it saw of each clip this run, the clip whose sighting is
+    // awaited, why it couldn't tell (by question), and whether a run it watches is under way.
+    var watcher by remember { mutableStateOf(phone) }
+    var phoneName by remember { mutableStateOf(phone?.name) }
+    var quietMs by remember { mutableLongStateOf(0L) }
+    var waiting by remember { mutableStateOf<CheckClip?>(null) }
+    val sightings = remember { mutableStateMapOf<String, PhoneSeen>() }
+    var phoneNotes by remember { mutableStateOf(emptyMap<String, String>()) }
+    var watchedRun by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     // What the screen and sound output already tell the box: clips whose answer this gives are
     // known, left out of Check them all, and still playable on their own.
     val soundOutput by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
     val baseline = dev.nitrate.core.playback.Baseline.of(container.capabilities, soundOutput)
     fun toRun(list: List<CheckClip>) = list.filter { baseline.known(it, seen) == null }
+    // With the phone watching, each question played by the clip that answers it best, film motion last.
+    fun runList(list: List<CheckClip>) = if (watcher != null) PhoneWatch.withPhone(list, toRun(catalog)) else list
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
-    // From the Checkup's Run what's due: the first clip plays as soon as the list is here.
+    // From the Checkup's Run what's due or a phone's WATCH: the first clip plays as soon as the list is here.
     var started by remember { mutableStateOf(false) }
 
     fun play(clip: CheckClip) {
@@ -114,18 +150,24 @@ fun TvCheckScreen(
         decoder = null
         dropped = null
         failed = null
+        sightings.remove(clip.id)
         playing = clip
     }
 
-    fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null) {
+    fun next() {
+        queue.firstOrNull()?.let { n -> queue = queue.drop(1); play(n) }
+    }
+
+    fun answer(clip: CheckClip, a: Answer, fromReceiver: String? = null, phoneWords: String? = null, played: CheckClip = clip) {
         val record = SeenClip(
             answer = a, format = clip.format, title = clip.title, atMs = System.currentTimeMillis(),
-            passthrough = encoding?.let { it !in PCM }?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook },
+            passthrough = encoding?.let { it !in PCM }?.takeIf { !played.isPicture && !played.isDecode && !played.isLook },
             displayHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.takeIf { clip.isPicture },
             receiver = fromReceiver,
-            decoder = decoder.takeIf { clip.isDecode || clip.isLook },
-            dropped = dropped.takeIf { clip.isDecode },
-            error = failed.takeIf { clip.isDecode },
+            phone = phoneWords,
+            decoder = decoder.takeIf { played.isDecode || played.isLook },
+            dropped = dropped.takeIf { played.isDecode },
+            error = failed.takeIf { played.isDecode },
         )
         scope.launch {
             container.playbackSettings.update { s ->
@@ -135,15 +177,133 @@ fun TvCheckScreen(
             container.shareWithAdmin()
         }
         asking = null
-        queue.firstOrNull()?.let { next -> queue = queue.drop(1); play(next) }
+        next()
+    }
+
+    // ---- The phone watching ----
+
+    /** The phone couldn't tell (or left): the usual clip, then the person asked as before; film motion, never asked, skipped. */
+    fun fallBack(clip: CheckClip) {
+        val question = PhoneWatch.questionOf(clip, catalog)
+        when {
+            !PhoneWatch.isPhoneOnly(clip) -> asking = clip
+            PhoneWatch.isOwnQuestion(clip) || question.id == clip.id -> next()
+            else -> play(question)
+        }
+    }
+
+    /** The phone is gone: the rest of the run goes back to the usual clips, asked of the person. */
+    fun phoneLeft() {
+        watcher = null
+        watchedRun = false
+        queue = PhoneWatch.withoutPhone(queue, catalog)
+        waiting?.let { c -> waiting = null; fallBack(c) }
+    }
+
+    /** This TV ends the watching, telling the phone why ([why] null: the check is done). */
+    fun endWatching(why: String?) {
+        val w = watcher ?: return
+        container.remote.answerSyncSoon(w.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, w.run, error = why))
+        phoneLeft()
+    }
+
+    /** The person stopped the run (Back): the phone, if watching it, is told. */
+    fun stopRun() {
+        queue = emptyList()
+        if (watchedRun) endWatching("Stopped on the TV")
+    }
+
+    /** A clip that isn't decoded ended: wait for the phone's sighting where it watches, else ask. */
+    fun ended(clip: CheckClip) {
+        when {
+            watcher != null && PhoneWatch.watchKind(clip) != null -> waiting = clip
+            PhoneWatch.isPhoneOnly(clip) -> fallBack(clip)
+            else -> asking = clip
+        }
+    }
+
+    /** A clip started: the watching phone is told what to measure, and for how long. */
+    fun lookAt(clip: CheckClip, durationMs: Long) {
+        val w = watcher ?: return
+        val kind = PhoneWatch.watchKind(clip) ?: return
+        container.remote.answerSyncSoon(w.deviceId, RemoteSync.look(w.run, clip, kind, durationMs))
+    }
+
+    LaunchedEffect(watcher?.deviceId) {
+        val w = watcher ?: return@LaunchedEffect
+        if (phoneName == null) phoneName = container.remote.phoneName(w.deviceId)
+    }
+    // The phone's messages: still there (WATCH again), what it saw, or gone.
+    LaunchedEffect(Unit) {
+        container.remote.syncAsks.collect { m ->
+            val w = watcher ?: return@collect
+            if (m.run != w.run) return@collect
+            when (m.kind) {
+                RemoteSync.Kind.WATCH -> quietMs = 0
+                RemoteSync.Kind.SEEN -> {
+                    quietMs = 0
+                    m.phoneSeen?.let { sightings[it.clipId] = it }
+                }
+                RemoteSync.Kind.UNWATCH -> phoneLeft()
+                else -> Unit
+            }
+        }
+    }
+    // A phone not heard from in a while has gone.
+    LaunchedEffect(watcher) {
+        if (watcher == null) return@LaunchedEffect
+        quietMs = 0
+        while (true) {
+            kotlinx.coroutines.delay(1_000)
+            quietMs += 1_000
+            if (quietMs > PhoneWatch.FORGET_MS) { phoneLeft(); break }
+        }
+    }
+    // After a watched clip: a networked receiver first (sound), then the phone's sighting, else ask.
+    LaunchedEffect(waiting?.id) {
+        val clip = waiting ?: return@LaunchedEffect
+        receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { said ->
+            dev.nitrate.core.receiver.ReceiverSignals.matches(said, clip.format)?.let { shows ->
+                waiting = null
+                answer(clip, if (shows) Answer.YES else Answer.NO, fromReceiver = said.label)
+                return@LaunchedEffect
+            }
+        }
+        val sighting = kotlinx.coroutines.withTimeoutOrNull(PhoneWatch.SEEN_WAIT_MS) { snapshotFlow { sightings[clip.id] }.filterNotNull().first() }
+        if (waiting?.id != clip.id) return@LaunchedEffect
+        waiting = null
+        val question = PhoneWatch.questionOf(clip, catalog)
+        val said = sighting?.let { PhoneWatch.answer(clip, it) }
+        if (said != null) answer(question, said.answer, phoneWords = said.words, played = clip)
+        else {
+            sighting?.note?.let { phoneNotes = phoneNotes + (question.id to it) }
+            fallBack(clip)
+        }
+    }
+    // A watched run done: the phone is told.
+    LaunchedEffect(watchedRun, playing, asking, waiting, queue) {
+        if (watchedRun && playing == null && asking == null && waiting == null && queue.isEmpty()) {
+            watchedRun = false
+            endWatching(null)
+        }
+    }
+    // The check closing while a phone watches.
+    DisposableEffect(Unit) {
+        onDispose { watcher?.let { w -> container.remote.answerSyncSoon(w.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, w.run, error = "The TV check closed")) } }
     }
 
     LaunchedEffect(clips, settings != null) {
         val all = clips ?: return@LaunchedEffect
-        if (!start || started || all.isEmpty() || settings == null) return@LaunchedEffect
+        if (!start || started || settings == null) return@LaunchedEffect
         started = true
-        val list = toRun(if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, all).ifEmpty { all } else all)
-        if (list.isEmpty()) return@LaunchedEffect
+        val q = all.filterNot(PhoneWatch::isPhoneOnly)
+        val base = toRun(if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, q).ifEmpty { q } else q)
+        val list = runList(base)
+        if (list.isEmpty()) {
+            if (watcher != null) endWatching(if (all.isEmpty()) "Needs the Nitrate Companion on your server" else "Nothing to check here")
+            return@LaunchedEffect
+        }
+        watchedRun = watcher != null
         queue = list.drop(1)
         play(list.first())
     }
@@ -160,30 +320,44 @@ fun TvCheckScreen(
                     clips == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        val all = toRun(clips!!)
-                        Button(onClick = { if (all.isNotEmpty()) { queue = all.drop(1); play(all.first()) } }, modifier = Modifier.focusRequester(first)) {
+                        val all = runList(toRun(questions))
+                        Button(onClick = { if (all.isNotEmpty()) { watchedRun = watcher != null; queue = all.drop(1); play(all.first()) } }, modifier = Modifier.focusRequester(first)) {
                             Text("Check them all (${all.size}, about ${(all.size * 30 + 59) / 60} min)")
                         }
                         // An update brought clips this device hasn't answered: just those.
-                        val new = if (seen.isEmpty()) emptyList() else toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, clips!!))
-                        if (new.isNotEmpty()) OutlinedButton(onClick = { queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
+                        val new = if (seen.isEmpty()) emptyList() else runList(toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, questions)))
+                        if (new.isNotEmpty()) OutlinedButton(onClick = { watchedRun = watcher != null; queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
+                    }
+                }
+                watcher?.let {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Your phone is watching" + (phoneName?.let { n -> " · $n" } ?: ""), style = MaterialTheme.typography.titleMedium, color = Green)
+                        OutlinedButton(onClick = { endWatching("Stopped on the TV") }) { Text("Stop watching") }
                     }
                 }
             }
         }
-        val list = clips.orEmpty()
+        // Film motion and the like: questions only a phone answers, shown while one watches or once answered.
+        val phoneQuestions = catalog.filter { PhoneWatch.isPhoneOnly(it) && PhoneWatch.isOwnQuestion(it) && (watcher != null || it.id in seen) }
         listOf(
-            "Picture: does the TV switch?" to list.filter { it.isPicture },
-            "Picture: does it look right?" to list.filter { it.isLook },
-            "Sound: what does the receiver show?" to list.filter { !it.isPicture && !it.isDecode && !it.isLook },
-            "Decoding: does it play here?" to list.filter { it.isDecode },
+            "Picture: does the TV switch?" to questions.filter { it.isPicture },
+            "Picture: does it look right?" to questions.filter { it.isLook },
+            "Sound: what does the receiver show?" to questions.filter { !it.isPicture && !it.isDecode && !it.isLook },
+            "Decoding: does it play here?" to questions.filter { it.isDecode },
+            "Measured by your phone" to phoneQuestions,
         ).forEach { (title, group) ->
             if (group.isNotEmpty()) item { Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
             items(group, key = { it.id }) { clip ->
                 val s = seen[clip.id]
                 ListItem(
                     selected = false,
-                    onClick = { queue = emptyList(); play(clip) },
+                    onClick = {
+                        queue = emptyList()
+                        watchedRun = false
+                        // With the phone watching, a question it answers is played by its own clip; a phone-only one needs it.
+                        if (watcher != null) play(PhoneWatch.standIn(clip, toRun(catalog)) ?: clip)
+                        else if (!PhoneWatch.isPhoneOnly(clip)) play(clip)
+                    },
                     headlineContent = { Text(clip.title) },
                     supportingContent = { Text(clip.lookFor, style = MaterialTheme.typography.bodySmall) },
                     trailingContent = {
@@ -196,13 +370,18 @@ fun TvCheckScreen(
                                 } + (it.decoder?.let { d -> " · ${TvCheck.decoderKind(d)}" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             ) else Text(
-                                (if (clip.isLook) when (it.answer) { Answer.YES -> "Looks right"; Answer.NO -> "Looks wrong"; Answer.UNSURE -> "Not sure" }
+                                (if (it.format == TvCheck.CADENCE) when (it.answer) { Answer.YES -> "Smooth"; Answer.NO -> "Judders"; Answer.UNSURE -> "Not sure" }
+                                else if (clip.isLook) when (it.answer) { Answer.YES -> "Looks right"; Answer.NO -> "Looks wrong"; Answer.UNSURE -> "Not sure" }
                                 else when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" }) +
                                     (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: "") +
-                                    (it.receiver?.let { r -> " · Receiver: $r" } ?: ""),
+                                    (it.receiver?.let { r -> " · Receiver: $r" } ?: "") +
+                                    (it.phone?.let { p -> " · Phone: $p" } ?: ""),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
-                        } ?: Text(baseline.known(clip, seen)?.let { "Known: $it" } ?: "Not checked", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } ?: Text(
+                            baseline.known(clip, seen)?.let { "Known: $it" } ?: phoneNotes[clip.id]?.let { "Phone: $it" } ?: "Not checked",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     },
                 )
             }
@@ -246,7 +425,10 @@ fun TvCheckScreen(
     }
 
     playing?.let { clip ->
-        Dialog(onDismissRequest = { playing = null; asking = clip }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Film motion plays at the film's rate where real playback would switch for it (Match frame rate: Always), as the audio sync check's clips do.
+        val cadence = clip.format == TvCheck.CADENCE
+        val activity = remember { dev.nitrate.tv.ui.player.findActivityOf(context) }
+        Dialog(onDismissRequest = { playing = null; if (PhoneWatch.isPhoneOnly(clip)) stopRun() else asking = clip }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val player = remember(clip.id) {
                 val http = DefaultHttpDataSource.Factory().setDefaultRequestProperties(mapOf("Authorization" to container.server.authorizationHeader()))
                 // Decode and look clips play as real playback does here (Nitrate's own decoders included), so what plays here is what they prove.
@@ -269,6 +451,13 @@ fun TvCheckScreen(
                             }
                         })
                         addListener(object : Player.Listener {
+                            var looked = false
+                            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                                // The phone measures from the clip's first moments, for as long as it plays.
+                                if (!isPlaying || looked) return
+                                looked = true
+                                lookAt(clip, built.duration.takeIf { it > 0 } ?: 20_000L)
+                            }
                             override fun onPlaybackStateChanged(state: Int) {
                                 if (state != Player.STATE_ENDED) return
                                 playing = null
@@ -279,7 +468,7 @@ fun TvCheckScreen(
                                     // Only the interlaced clip needs eyes: the others say themselves whether they played smoothly,
                                     // unless no frame was counted (tunneled playback, or nothing shown): then eyes decide.
                                     if (clip.format != TvCheck.INTERLACED && rendered > 0) answer(clip, TvCheck.decoded(rendered, dropped ?: 0)) else asking = clip
-                                } else asking = clip
+                                } else ended(clip)
                             }
                             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
                                 if (!clip.isDecode) return
@@ -289,11 +478,26 @@ fun TvCheckScreen(
                             }
                         })
                         container.server.checkClipUrl(clip.id)?.let { setMediaItem(MediaItem.fromUri(it)) }
-                        prepare()
-                        playWhenReady = true
+                        if (!cadence) {
+                            prepare()
+                            playWhenReady = true
+                        }
                     }
             }
-            DisposableEffect(player) { onDispose { player.release() } }
+            // Film motion: the TV switched to the clip's rate first (when matching is Always), and back after.
+            if (cadence) LaunchedEffect(player) {
+                if (activity != null && container.playbackSettings.current().frameRateMatch == dev.nitrate.core.playback.FrameRateMatch.ALWAYS) {
+                    runCatching { dev.nitrate.tv.ui.player.switchForClip(activity, 23.976f) }
+                }
+                player.prepare()
+                player.playWhenReady = true
+            }
+            DisposableEffect(player) {
+                onDispose {
+                    player.release()
+                    if (cadence) activity?.let { dev.nitrate.tv.ui.player.releaseClipRate(it) }
+                }
+            }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 // One window for the whole run: each clip's own player is put on it as that clip starts
                 // (left to the first, the next clips played with nowhere to show and the first's last picture stayed).
@@ -303,7 +507,7 @@ fun TvCheckScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(
-                    "${clip.title} · Back to stop",
+                    clip.title + (watcher?.takeIf { PhoneWatch.watchKind(clip) != null }?.let { " · ${phoneName ?: "Your phone"} is watching" } ?: "") + " · Back to stop",
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -311,11 +515,28 @@ fun TvCheckScreen(
         }
     }
 
+    // Waiting for what the phone saw: a moment, or the person answers it themselves.
+    waiting?.let { clip ->
+        val question = PhoneWatch.questionOf(clip, catalog)
+        dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { waiting = null; stopRun() }, width = 760) {
+            Text(question.title, style = MaterialTheme.typography.headlineSmall)
+            Text("${phoneName ?: "Your phone"} is measuring…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val mine = remember { FocusRequester() }
+            OutlinedButton(onClick = { waiting = null; fallBack(clip) }, modifier = Modifier.focusRequester(mine)) {
+                Text(if (PhoneWatch.isOwnQuestion(clip)) "Skip it" else "Answer it myself")
+            }
+            if (queue.isNotEmpty()) Text("${queue.size} more to go", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            LaunchedEffect(Unit) { runCatching { mine.requestFocus() } }
+        }
+    }
+
     asking?.let { clip ->
-        dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; queue = emptyList() }, width = 760) {
+        dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; stopRun() }, width = 760) {
             Text(clip.title, style = MaterialTheme.typography.headlineSmall)
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
             receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text("Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
+            // Why the phone couldn't tell, when it watched.
+            phoneNotes[clip.id]?.let { Text("Phone: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"

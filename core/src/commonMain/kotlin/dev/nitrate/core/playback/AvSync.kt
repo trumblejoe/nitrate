@@ -143,6 +143,31 @@ object AvSync {
     const val SPEAKER_QUIET_DB = -12
 
     /**
+     * One block of microphone samples as a [ToneSample] starting [atNs]: its level at [hz]
+     * (Goertzel: the magnitude over the block divided by its length, so a sine of amplitude A gives
+     * about A/2) and its [ToneSample.loudness] (RMS). [sample] gives sample i of [count] (−1..1) at
+     * [rate] a second. The sync meters measure the beep ([TONE_HZ], the default) every 2.5 ms; the
+     * phone watching the TV check measures the badge clips' tones ([PhoneWatch.SOUND_TONES_HZ]) over
+     * [PhoneWatch.TONE_BLOCK_MS] blocks.
+     */
+    inline fun toneSample(atNs: Long, count: Int, rate: Double, hz: Double = TONE_HZ.toDouble(), sample: (Int) -> Double): ToneSample {
+        val coeff = 2 * kotlin.math.cos(2 * kotlin.math.PI * hz / rate)
+        var s1 = 0.0
+        var s2 = 0.0
+        var power = 0.0
+        for (i in 0 until count) {
+            val x = sample(i)
+            power += x * x
+            val s0 = x + coeff * s1 - s2
+            s2 = s1
+            s1 = s0
+        }
+        val n = count.coerceAtLeast(1)
+        val level = (kotlin.math.sqrt((s1 * s1 + s2 * s2 - coeff * s1 * s2).coerceAtLeast(0.0)) / n).toFloat()
+        return ToneSample(atNs, level, kotlin.math.sqrt(power / n).toFloat())
+    }
+
+    /**
      * Whether the microphone heard sound at all: its loudest stretches well above its quietest (the
      * room before the TV started). A receiver that can't play a format plays silence; one playing it
      * wrongly plays noise, which is sound without the beeps.

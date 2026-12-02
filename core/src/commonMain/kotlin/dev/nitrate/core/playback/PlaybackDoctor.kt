@@ -77,6 +77,11 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(eightBitOnly = s.eightBitOnly + codec, tenBitAllowed = s.tenBitAllowed - codec)
     }
 
+    /** Refresh-rate matching set to [match] (the TV check's film motion juddered: the display stayed at its own rate). */
+    data class MatchFrameRate(val match: FrameRateMatch) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(frameRateMatch = match)
+    }
+
     /** The server deinterlaces interlaced video for this device (the TV check's interlaced clip looked combed). */
     data object DeinterlaceOnServer : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(deinterlaceOnServer = true)

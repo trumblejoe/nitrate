@@ -204,8 +204,9 @@ data class DeviceSummary(
             },
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(
-                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else if (s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN) "Look · ${s.title}" else s.title,
+                    if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else if (s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE) "Look · ${s.title}" else s.title,
                     s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: "") +
+                        (s.phone?.let { " · phone: $it" } ?: "") +
                         (s.decoder?.let { " · ${TvCheck.decoderKind(it)} ($it)" } ?: "") + (s.dropped?.takeIf { it > 0 }?.let { " · $it frames dropped" } ?: "") + (s.error?.let { " · $it" } ?: ""),
                 )
             },
@@ -253,7 +254,13 @@ data class HouseholdDevice(
                 // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
                 add(when {
                     it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here"
-                    it.label.startsWith("Look · ") -> it.label.removePrefix("Look · ").let { l -> if ("grain" in l.lowercase()) "$l: grain not drawn" else "$l: looked wrong (colour range)" }
+                    it.label.startsWith("Look · ") -> it.label.removePrefix("Look · ").let { l ->
+                        when {
+                            "grain" in l.lowercase() -> "$l: grain not drawn"
+                            "motion" in l.lowercase() -> "$l: judders (the display didn't match the film's rate)"
+                            else -> "$l: looked wrong (colour range)"
+                        }
+                    }
                     else -> "${it.label}: not seen at the TV or receiver"
                 })
             }

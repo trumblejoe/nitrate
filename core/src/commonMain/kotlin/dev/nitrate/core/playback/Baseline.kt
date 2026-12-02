@@ -26,6 +26,13 @@ data class Baseline(
             if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(clip.format)}"
             return null
         }
+        // The phone's HDR highlights clips stand in for the HDR10 and HLG pictures: known alike.
+        if (clip.format.startsWith(TvCheck.PEAKS_PREFIX)) {
+            val hdr = hdr ?: return null
+            if (seen.values.any { it.format in TvCheck.PICTURES && it.answer == Answer.YES && it.displayHdr?.isEmpty() == true }) return null
+            val format = clip.format.removePrefix(TvCheck.PEAKS_PREFIX)
+            return if (format !in hdr) (if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(format)}") else null
+        }
         if (clip.isDecode || clip.isLook || !clip.kind.equals("Sound", ignoreCase = true)) return null
         return when (clip.format.lowercase()) {
             "pcm" -> channels?.takeIf { it < 8 }?.let { "The sound output takes $it channels" }

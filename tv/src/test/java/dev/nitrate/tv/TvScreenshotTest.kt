@@ -1809,6 +1809,43 @@ class TvScreenshotTest {
         ))) }
     }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
 
+    /**
+     * The user's phone watching the TV check: which phone, a way to stop it, and the question only it
+     * answers (film motion); the clips it stands in with never shown as questions of their own.
+     */
+    @Test fun tvCheckPhoneWatching() = shoot("tv-tv-check-phone-watching", setup = { c -> c.playbackSettings.update { it.copy(deviceCheck = null) } }, act = {
+        repeat(40) { if (!shows("Your phone is watching · Pixel 8") || !focusedHasText("Check them all")) { Thread.sleep(25); settle(100) } }
+        check(shows("Your phone is watching · Pixel 8")) { "says which phone watches" }
+        check(focusedHasText("Check them all")) { "the run takes focus; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Stop watching")) { "Down reaches Stop watching; focused: ${focusedNodes()}" }
+        // At the end of the list: the question only the phone answers; the clips it stands in with never questions of their own.
+        val list = compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst()
+        list.performScrollToNode(androidx.compose.ui.test.hasText("Film motion · 23.976"))
+        settle(200)
+        check(shows("Measured by your phone") && shows("Film motion · 23.976")) { "the question only the phone answers" }
+        check(!shows("HDR highlights · HDR10")) { "a stand-in isn't a question of its own" }
+        list.performScrollToNode(androidx.compose.ui.test.hasText("TV & receiver check"))
+    }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c, phone = dev.nitrate.tv.ui.settings.WatchingPhone("phone-1", "run-1", "Pixel 8")) }
+
+    /** Answers the phone gave, kept with its words; film motion juddering offers Match frame rate, never set by itself. */
+    @Test fun tvCheckPhoneAnswered() = shoot("tv-tv-check-phone-answered", setup = { c ->
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(
+            "hdr10" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HDR10", "HDR10 · 4K", 1, phone = "One grey measured 3.1 times the other: HDR"),
+            "dolby_truehd_51" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true, phone = "The phone heard nothing"),
+            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
+        ))) }
+    }, act = {
+        repeat(40) { if (!shows("Phone: One grey measured 3.1 times the other: HDR")) { Thread.sleep(25); settle(100) } }
+        check(shows("Seen · Phone: One grey measured 3.1 times the other: HDR")) { "the phone's answer, in its words" }
+        check(shows("Not seen · sent untouched · Phone: The phone heard nothing")) { "silence from the receiver" }
+        // Further down: film motion, answered (shown without a phone watching now), and what to do about it.
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Judders", substring = true))
+        check(shows("Judders · Phone: Pictures held 33 and 50 ms in turn: 3:2 judder")) { "film motion's answer" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Set Match frame rate to Always"))
+        check(shows("Set Match frame rate to Always")) { "offered, not applied" }
+    }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
+
     /** Settings → Checkup: what's due and why, what's up to date, and Undo for the last sitting of checks. */
     @Test fun checkup() = shoot("tv-checkup", setup = { c ->
         val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS.drop(1).associate { it.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED) }

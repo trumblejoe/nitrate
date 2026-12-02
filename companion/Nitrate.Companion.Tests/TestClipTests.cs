@@ -9,9 +9,14 @@ public class TestClipTests
     public void EveryCheckClipShipsAndOpens()
     {
         var clips = TestClipCatalog.All();
-        Assert.Equal(36, clips.Count);
-        // How the picture looks: the colour range, and whether AV1's film grain is drawn.
-        Assert.Equal(new[] { "blacklevel", "grain" }, clips.Where(c => c.Kind == TestClipKind.Look).Select(c => c.Format).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal(40, clips.Count);
+        // How the picture looks: the colour range, and whether AV1's film grain is drawn; and, for a
+        // phone's camera to measure, HDR highlights, black steps and film motion.
+        Assert.Equal(
+            new[] { "blacklevel", "blacksteps", "cadence", "grain", "peaks:HDR10", "peaks:HLG" },
+            clips.Where(c => c.Kind == TestClipKind.Look).Select(c => c.Format).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal("video/mp4", TestClipCatalog.Open("look_peaks_hdr10")!.Value.ContentType);
+        Assert.Equal("video/x-matroska", TestClipCatalog.Open("look_cadence")!.Value.ContentType);
         // The decoding clips the TV check plays as playback would.
         Assert.Equal(
             new[] { "av1", "h264-10bit", "h264-422", "interlaced", "mp2", "vp9" },
