@@ -61,31 +61,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 @Composable
-private fun rememberCustomPages(actions: AppActions): List<CustomPage> {
+internal fun rememberCustomPages(actions: AppActions): List<CustomPage> {
     val user = actions.server.userId
     val flow = remember(user) { user?.let { actions.container.displaySettings.customPages(it) } ?: flowOf(emptyList()) }
     return flow.collectAsState(emptyList()).value
 }
 
 /** Custom pages pinned to Home, as a row of chips at the top. */
-@Composable
-fun PinnedPages(actions: AppActions) {
-    val pages = rememberCustomPages(actions).filter { it.pinned }
-    if (pages.isEmpty()) return
-    LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(pages, key = { it.id }) { page ->
-            Text(
-                page.title,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.10f))
-                    .border(1.dp, accentColor().copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                    .pressable({ actions.nav.navigate(CustomPageRoute(page.id)) }).padding(horizontal = 16.dp, vertical = 9.dp),
-            )
-        }
-    }
-}
-
 /** "Your pages" in the Library tab: open, create, rename, pin or delete custom pages. */
 @Composable
 fun CustomPagesSection(actions: AppActions) {

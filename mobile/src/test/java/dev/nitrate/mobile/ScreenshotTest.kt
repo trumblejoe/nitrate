@@ -1221,27 +1221,27 @@ class ScreenshotTest {
     @Test fun libraryRecommended() = shoot("phone-library-movies") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
 
     /** A library's All tab with Home's look: tinted background, pill tabs, the compact bar; Fixed grid keeps them at the top. */
-    @Test fun libraryAllFixed() = shoot("phone-library-all-fixed") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+    @Test fun libraryAllFixed() = shoot("phone-library-all-fixed") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** Fixed grid, scrolled: the tabs and the bar stay while the posters go under them. */
-    @Test fun libraryAllFixedScrolled() = shoot("phone-library-all-fixed-scrolled", act = ::scrollGrid) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+    @Test fun libraryAllFixedScrolled() = shoot("phone-library-all-fixed-scrolled", act = ::scrollGrid) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** Scrolling grid, scrolled: the tabs and the bar have gone up with the posters (the back arrow and name stay). */
     @Test fun libraryAllScrollingScrolled() = shoot(
         "phone-library-all-scrolling-scrolled",
         setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(phoneGridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
         act = ::scrollGrid,
-    ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+    ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** Scrolling grid at the top: it looks just like the fixed one until it moves. */
     @Test fun libraryAllScrolling() = shoot(
         "phone-library-all-scrolling",
         setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(phoneGridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
-    ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+    ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** A library's All tab: the top bar's pencil opens Customize on the list, its View (Posters, Artwork, List) and Full list. */
     @Test fun libraryAllCustomize() {
-        shoot("phone-library-all-customize", act = ::openListCustomize, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+        shoot("phone-library-all-customize", act = ::openListCustomize, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("View").assertExists()
         compose.onNodeWithText("Full list").assertExists()
     }
@@ -1256,10 +1256,71 @@ class ScreenshotTest {
             compose.waitForIdle()
             settle(1_500)
             compose.waitForIdle()
-        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startTab = 1) }
+        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("View").assertDoesNotExist()
         val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
         check(saved.view == dev.nitrate.core.pages.BrowseView.ARTWORK) { "Artwork should be saved under browse/lib-movies, was ${saved.view}" }
+    }
+
+    /** The library's name opens its sections in a sheet; choosing All shows it and names it under the name. */
+    @Test fun librarySectionsSheet() {
+        shoot("phone-library-sections", act = {
+            compose.onNodeWithContentDescription("Movies, Recommended").performClick()
+            compose.waitForIdle(); settle(800); compose.waitForIdle()
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
+        compose.onNodeWithText("SECTIONS").assertExists()
+        compose.onNodeWithText("Edit sections").assertExists()
+        compose.onNodeWithText("All").performClick()
+        compose.waitForIdle(); settle(800); compose.waitForIdle()
+        compose.onNodeWithText("SECTIONS").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Movies, All").assertExists()
+    }
+
+    /** Edit sections: each shown or hidden, moved, renamed, and your own added (the same list the TV arranges). */
+    @Test fun libraryEditSections() {
+        shoot("phone-library-edit-sections", act = {
+            compose.onNodeWithContentDescription("Movies, Recommended").performClick()
+            compose.waitForIdle(); settle(800); compose.waitForIdle()
+            compose.onNodeWithText("Edit sections").performClick()
+            compose.waitForIdle(); settle(800); compose.waitForIdle()
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
+        compose.onNodeWithText("Add your own section").assertExists()
+        compose.onNodeWithText("Genres").assertExists()
+    }
+
+    /** A library's Genres section on the phone: a row per genre, as on the TV. */
+    @Test fun libraryGenresSection() = shoot("phone-library-genres") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "genres") }
+
+    /** Home's pinned pages are its sections: "Home" opens them; choosing one shows its rows in Home's place. */
+    @Test fun homeSections() {
+        shoot("phone-home-sections", setup = { c ->
+            c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true)))
+        }, act = {
+            // The title (the nav pill's Home is called "Home" too).
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Home") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Button))[0].performClick()
+            compose.waitForIdle(); settle(800); compose.waitForIdle()
+        }, wholeScreen = true) { MainScreen(it, onSignedOut = {}) }
+        compose.onNodeWithText("Kids").performClick()
+        compose.waitForIdle(); settle(1_000); compose.waitForIdle()
+        compose.onNodeWithContentDescription("Home, Kids").assertExists()
+    }
+
+    /** A tablet's library: its sections down the left instead of the sheet. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletLibrarySections() {
+        shoot("tablet-library-sections") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
+        compose.onNodeWithText("All").assertExists()
+        compose.onNodeWithText("Recommended").assertExists()
+    }
+
+    /** A tablet's main screen: a rail down the left instead of the floating pill, Home's sections under Home. */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletRail() {
+        shoot("tablet-rail", setup = { c ->
+            c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true)))
+        }) { MainScreen(it, onSignedOut = {}) }
+        compose.onNodeWithText("Kids").assertExists()
+        compose.onNodeWithText("Settings").assertExists()
     }
 
     private fun openListCustomize() {

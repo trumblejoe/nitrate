@@ -106,8 +106,14 @@ private val BROWSE_SORTS = listOf(QuerySort.NAME, QuerySort.DATE_ADDED, QuerySor
  * the Customize sheet (which holds its View) so a change there shows at once.
  */
 @Composable
-fun browseViewModel(actions: AppActions, library: MediaItem): BrowseViewModel =
-    viewModel(key = "browse-${library.id}") { BrowseViewModel(actions.server, actions.container.displaySettings, library) }
+fun browseViewModel(
+    actions: AppActions,
+    library: MediaItem,
+    /** Where the list's options are saved: the library's own, or a section's (Unwatched keeps its own). */
+    key: String = "browse/${library.id}",
+    startWith: dev.nitrate.core.pages.BrowseOptions = dev.nitrate.core.pages.BrowseOptions(),
+): BrowseViewModel =
+    viewModel(key = "browse-${library.id}-$key") { BrowseViewModel(actions.server, actions.container.displaySettings, library, key, startWith) }
 
 /**
  * A library's full list: sort, filters (watched, favourites, genres, decade, rating, 4K/HD),
@@ -115,9 +121,8 @@ fun browseViewModel(actions: AppActions, library: MediaItem): BrowseViewModel =
  * is chosen in the page's Customize sheet.
  */
 @Composable
-fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable () -> Unit)? = null) {
+fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable () -> Unit)? = null, vm: BrowseViewModel = browseViewModel(actions, library)) {
     val prefs = LocalDisplayPrefs.current
-    val vm = browseViewModel(actions, library)
     val state by vm.state.collectAsStateWithLifecycle()
     val genres by vm.genres.collectAsStateWithLifecycle()
     val libraryFilters by vm.filters.collectAsStateWithLifecycle()

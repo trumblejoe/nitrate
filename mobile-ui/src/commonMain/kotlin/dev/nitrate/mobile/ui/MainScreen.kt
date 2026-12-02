@@ -73,7 +73,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
 
 /** Bottom space tab screens leave for the floating navigation pill, which sits above the system navigation bar. */
 val NavBarClearance: Dp
-    @Composable get() = 96.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + LocalPlayingElsewhere.current
+    @Composable get() = (if (LocalNavRail.current) 16.dp else 96.dp) + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + LocalPlayingElsewhere.current
 
 /** Extra room above the navigation pill while the "Playing on…" bar shows there. */
 val LocalPlayingElsewhere = androidx.compose.runtime.compositionLocalOf { 0.dp }
@@ -105,10 +105,16 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     var listening by remember { mutableStateOf(false) }
     var casting by remember { mutableStateOf(false) }
     val cast = dev.nitrate.mobile.platform.rememberCast()
+    // Wide windows (tablets, iPad, desktop): a rail down the left instead of the floating pill.
+    val rail = wideDetails()
+    val sectionHost = remember { SectionHost() }
+    androidx.compose.runtime.CompositionLocalProvider(LocalNavRail provides rail, LocalSectionHost provides sectionHost) {
     val base = NavBarClearance
     // Room above the nav pill for the bars over it: what's playing here, and on another device.
     androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)) {
-    Box(Modifier.fillMaxSize()) {
+    Row(Modifier.fillMaxSize()) {
+    if (rail) SideRail(tabs.map { NavTab(it.label, it.icon) }, tabs.indexOf(tab), onSelect = { tab = tabs[it] }, host = sectionHost)
+    Box(Modifier.weight(1f).fillMaxSize()) {
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
         when (tab) {
             Tab.HOME -> HomeTab(actions, Modifier.fillMaxSize(), onSearch = { tab = Tab.SEARCH })
@@ -124,12 +130,14 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         // Casting to a Chromecast: above the song playing here.
         CastBar(actions, cast, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp)), onShown = { casting = it })
         PlayingElsewhereBar(actions, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)), onShown = { playingElsewhere = it })
-        GlassNavBar(
+        if (!rail) GlassNavBar(
             tabs = tabs.map { NavTab(it.label, it.icon) },
             selected = tabs.indexOf(tab),
             onSelect = { tab = tabs[it] },
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+    }
+    }
     }
     }
 }

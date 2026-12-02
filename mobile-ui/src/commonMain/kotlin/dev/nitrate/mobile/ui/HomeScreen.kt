@@ -93,6 +93,30 @@ import kotlin.math.absoluteValue
 @Composable
 fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> Unit = {}) {
     val container = actions.container
+    // Home's sections (core `PageSections`): Home, the pages pinned to it (shown here in place), then
+    // the playlists pinned to it (their own page). Reached from "Home ⌄" at the top.
+    val pinnedPlaylists = LocalDisplayPrefs.current.homePlaylists
+    val sections = dev.nitrate.core.pages.PageSections.forHome(rememberCustomPages(actions), pinnedPlaylists)
+    var sectionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId) ?: sections.first()
+    var choosing by remember { mutableStateOf(false) }
+    val chooseSection: (String) -> Unit = { id ->
+        val playlist = sections.firstOrNull { it.id == id }?.playlistId
+        if (playlist != null) actions.nav.navigate(PlaylistRoute(playlist)) else sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }
+    }
+    if (choosing) SectionSheet("Home", sections, section.id, onChoose = chooseSection, onEdit = null, onDismiss = { choosing = false })
+    // The wide rail shows them under Home instead of the sheet.
+    ReportSections(sections, section.id, chooseSection)
+    val railShown = LocalNavRail.current
+    val homeTitle: @Composable () -> Unit = {
+        SectionTitle("Home", section.label.takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
+    }
+    // A pinned page: its rows in Home's place, Back to Home itself.
+    section.customPageId?.let { pageId ->
+        dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) { sectionId = null }
+        androidx.compose.runtime.key(pageId) { HomePinnedPage(actions, pageId, section.label, modifier, onSearch, homeTitle) }
+        return
+    }
     // Artwork first: rows the user hasn't styled show as showcases or artwork, not posters.
     val vm = viewModel(key = "home") { RowsViewModel(PageKeys.HOME, container.server::homeRows, container.displaySettings, container.server, container.serverChanges, ArtworkFirst::display, cache = container.dataCache, loadProgressSkipping = dev.nitrate.android.viewmodel.homeRowsLoader(container.server, container.displaySettings, container.playlists)) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -134,7 +158,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                     LazyColumn(state = list, contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp), verticalArrangement = Arrangement.spacedBy(28.dp), modifier = Modifier.fillMaxSize()) {
                         // Room for the wordmark bar.
                         item(key = "top") { Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp)) }
-                        item(key = "pages") { PinnedPages(actions) }
+                        if (sections.size > 1) item(key = "sections") { homeTitle() }
                         items(s.rows, key = { it.key }) { row ->
                             // Rows added or removed by a reload slide and fade rather than jump.
                             Box(Modifier.animateItem()) {
@@ -156,13 +180,38 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                         .padding(start = ScreenPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Wordmark(Modifier.weight(1f))
+                    // The rail has the wordmark on a wide window.
+                    if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
                     IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit Home", tint = Color.White) }
                     IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
                 }
             }
         }
     }
+    }
+}
+
+/** A page pinned to Home, shown as one of Home's sections: its rows under the wordmark and "Home ⌄". */
+@Composable
+private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, modifier: Modifier, onSearch: () -> Unit, homeTitle: @Composable () -> Unit) {
+    TintedBackdrop(null, modifier) {
+        SectionRows(
+            actions, "custom-$pageId", PageKeys.custom(pageId), title, null, loadBuiltIn = { emptyList() }, loadProgress = null,
+            contentPadding = PaddingValues(bottom = NavBarClearance + 24.dp),
+            top = {
+                Column {
+                    Spacer(Modifier.windowInsetsPadding(WindowInsets.statusBars).height(56.dp))
+                    homeTitle()
+                }
+            },
+        )
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = ScreenPadding, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
+            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
+        }
     }
 }
 

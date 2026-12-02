@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -119,50 +120,116 @@ fun ReadableWidth(max: androidx.compose.ui.unit.Dp, content: @Composable () -> U
 }
 
 /**
- * A library: Home's look throughout (the artwork-tinted background, a light top bar, pill tabs and
- * Home's cards). Recommended is its rows; All (and the other list tabs) the full list, whose tabs
- * and bar stay at the top or scroll away per [DisplayPrefs.phoneGridLayout].
+ * A library: Home's look throughout (the artwork-tinted background, a light top bar and Home's
+ * cards). Its sections (core `PageSections`: the library's tabs as arranged, the same stored list as
+ * the TV's, a music library's All as Albums and Artists) are reached from its name ("Films ⌄", a
+ * sheet), or on a wide window from a column down the left; the section showing is named under it.
+ * Recommended and the other row sections are rows; All and Unwatched the full list (its bar stays at
+ * the top or scrolls away per [DisplayPrefs.phoneGridLayout]); Collections and music Playlists grids.
  */
 @Composable
-fun LibraryScreen(actions: AppActions, libraryId: String, startTab: Int = 0) {
+fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? = null) {
     val library by produceState<Result<MediaItem>?>(null, libraryId) { value = runCatching { actions.server.getItem(libraryId) } }
     val lib = library?.getOrNull()
     // The page takes its colour from the library's own picture, as Home does from its first artwork.
     val tint by dev.nitrate.mobile.platform.rememberArtworkColor(lib?.let { actions.server.backdropUrl(it, 320) ?: actions.server.imageUrl(it) })
     val hasRecommended = lib?.collection == CollectionKind.MOVIES || lib?.collection == CollectionKind.TV_SHOWS
     val music = lib?.collection == CollectionKind.MUSIC
-    var tab by rememberSaveable { mutableIntStateOf(startTab) }
-    // The full list showing (All, or a library without Recommended): it carries the tabs itself, and
-    // the top bar's pencil opens Customize with its View.
-    val browsing = lib != null && lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS &&
-        !(music && tab == 1) && !(hasRecommended && tab == 0)
+    val user = actions.server.userId
+    val saved by remember(user, libraryId) {
+        user?.let { actions.container.displaySettings.libraryTabs(it, libraryId) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsStateWithLifecycle(emptyList())
+    // Live TV and the playlists library are pages of their own, without sections.
+    val sectioned = lib != null && lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS
+    val sections = if (sectioned) dev.nitrate.core.pages.PageSections.forLibrary(saved, hasRecommended, music) else emptyList()
+    var sectionId by rememberSaveable(libraryId) { mutableStateOf(startSection) }
+    val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId)
+    val tab = section?.tab
+    val easy = LocalDisplayPrefs.current.easyMode
+    var choosing by remember { mutableStateOf(false) }
+    var editingSections by remember { mutableStateOf(false) }
+    // Back on a section other than the first goes to the first, then leaves.
+    dev.nitrate.mobile.platform.PlatformBackHandler(enabled = section != null && section.id != sections.firstOrNull()?.id) { sectionId = sections.firstOrNull()?.id }
+    // The full list showing (All or Unwatched): the top bar's pencil opens Customize with its View.
+    val listKey = when {
+        tab?.kind == dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> "browse/$libraryId/unwatched"
+        tab?.kind == dev.nitrate.core.pages.LibraryTabKind.ALL && section?.artists != true -> "browse/$libraryId"
+        else -> null
+    }
     var customizing by remember { mutableStateOf(false) }
+    val wide = wideDetails()
     TintedBackdrop(tint) {
         Column(Modifier.fillMaxSize()) {
-            PageTopBar(lib?.name ?: "", onBack = { actions.nav.popBackStack() }) {
-                if (browsing) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, "Customize this page", tint = androidx.compose.ui.graphics.Color.White) }
+            // The name is the way to the sections (on a wide window they're down the left instead).
+            val choose: (() -> Unit)? = if (sections.size > 1 && !wide) ({ choosing = true }) else null
+            Row(
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White) }
+                SectionTitle(lib?.name ?: "", section?.label?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
+                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, "Customize this page", tint = androidx.compose.ui.graphics.Color.White) }
             }
-            if (customizing && browsing && lib != null) {
-                CustomizeSheet(null, null, actions, onDismiss = { customizing = false }, list = ListPanel(lib.name, lib.id, browseViewModel(actions, lib)))
-            }
+            if (choosing && section != null) SectionSheet(
+                lib?.name ?: "", sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }), onDismiss = { choosing = false },
+            )
+            if (editingSections && lib != null) EditSectionsSheet(actions, lib, saved, hasRecommended, music) { editingSections = false }
             when {
                 library == null -> Loading()
                 lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: "Couldn't load library")
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
-                else -> {
-                    val tabs: (@Composable () -> Unit)? = if (hasRecommended || music) {
-                        { PageTabs(listOf(if (music) "Albums" else "Recommended", if (music) "Artists" else "All"), tab, onSelect = { tab = it }) }
-                    } else null
-                    if (!browsing) tabs?.invoke()
-                    when {
-                        music && tab == 1 -> ArtistsGrid(actions, lib)
-                        hasRecommended && tab == 0 -> LibraryRows(actions, lib)
-                        // Playlists keep their own tile grid; every other library gets sort, filters and A–Z.
-                        lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
-                        else -> BrowseLibrary(actions, lib, header = tabs)
+                lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
+                section == null || tab == null -> Loading()
+                else -> Row(Modifier.fillMaxSize()) {
+                    if (wide && sections.size > 1) SectionColumn(sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }))
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        androidx.compose.runtime.key(section.id) { SectionPage(actions, lib, tab, section.artists, listKey, customizing) { customizing = false } }
                     }
                 }
             }
+        }
+    }
+}
+
+/** What a library's [tab] shows: rows, the full list, a grid or the artists. */
+@Composable
+private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.core.pages.LibraryTab, artists: Boolean, listKey: String?, customizing: Boolean, onCustomized: () -> Unit) {
+    val server = actions.server
+    val types = dev.nitrate.core.pages.LibraryTabs.typesFor(lib.collection)
+    val list = listKey?.let { key ->
+        val unwatched = tab.kind == dev.nitrate.core.pages.LibraryTabKind.UNWATCHED
+        browseViewModel(actions, lib, key, if (unwatched) dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true) else dev.nitrate.core.pages.BrowseOptions())
+    }
+    if (customizing && list != null) CustomizeSheet(null, null, actions, onDismiss = onCustomized, list = ListPanel(lib.name, lib.id, list))
+    when (tab.kind) {
+        dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED -> LibraryRows(actions, lib)
+        dev.nitrate.core.pages.LibraryTabKind.ALL -> if (artists) ArtistsGrid(actions, lib) else BrowseLibrary(actions, lib, vm = list!!)
+        dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> BrowseLibrary(actions, lib, vm = list!!)
+        dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS, dev.nitrate.core.pages.LibraryTabKind.DECADES -> SectionRows(
+            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label}", lib.id,
+            loadBuiltIn = { emptyList() },
+            // Hidden genre/studio/decade rows are never asked for.
+            loadProgress = { skip ->
+                kotlinx.coroutines.flow.flow {
+                    emit(dev.nitrate.core.rows.RowsProgress(dev.nitrate.core.pages.LibraryTabs.rows(
+                        lib.id, tab.kind, types,
+                        genres = { server.genres(lib.id) },
+                        studios = { server.studios(lib.id) },
+                        years = { server.libraryFilters(lib.id, types).years },
+                        load = server::queryItems,
+                        skip = skip,
+                        more = server::moreOfQuery,
+                    ), complete = true))
+                }
+            },
+        )
+        dev.nitrate.core.pages.LibraryTabKind.OWN -> SectionRows(
+            actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label}", lib.id,
+            loadBuiltIn = { emptyList() }, loadProgress = null,
+        )
+        dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> ItemsGrid(actions, "collections-${lib.id}", empty = "No collections on this server yet.") { server.collections() }
+        dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> ItemsGrid(actions, "music-playlists-${lib.id}", square = true, empty = "No music playlists yet.") {
+            server.playlists().filter { it.mediaKind == MediaKind.AUDIO }
         }
     }
 }
@@ -177,28 +244,6 @@ fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable androidx.
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White) }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         actions()
-    }
-}
-
-/** A page's tabs as pills, like the selected tab in Home's floating bar: accent-tinted when chosen. */
-@Composable
-fun PageTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val accent = accentColor()
-    Row(modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        labels.forEachIndexed { i, label ->
-            val on = i == selected
-            Text(
-                label,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = if (on) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                modifier = Modifier.clip(RoundedCornerShape(20.dp))
-                    .background(if (on) accent.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .selectable(selected = on, role = androidx.compose.ui.semantics.Role.Tab, onClick = { onSelect(i) })
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
     }
 }
 
