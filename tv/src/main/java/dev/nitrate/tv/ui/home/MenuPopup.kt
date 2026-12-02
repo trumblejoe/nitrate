@@ -107,7 +107,8 @@ internal fun MenuPopup(
     // Focus starts on a tile when there's one for where you are: the section showing (a page with
     // sections), or the page's tile among its group's members; else on the current page's line.
     val startTile: String? = current?.let { c ->
-        if (c.children.isNotEmpty()) c.children.firstOrNull { it.selected }?.id else c.sections.firstOrNull { it.selected }?.id
+        if (c.children.isNotEmpty()) c.children.firstOrNull { it.selected }?.let { m -> groupTileId(m, m.sections.firstOrNull { it.selected }) }
+        else c.sections.firstOrNull { it.selected }?.id
     }
     // The stop in focus on the left: the right side shows it.
     var paneId by remember { mutableStateOf(current?.id ?: all.firstOrNull()?.id) }
@@ -250,44 +251,54 @@ private fun StopPane(
             val readout = entry.readout ?: entry.children.takeIf { it.isNotEmpty() }?.let { "${it.size} inside" }
             if (readout != null) Text(readout, style = Mono(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp))
             Spacer(Modifier.height(4.dp))
-            // Tiles: the page's sections, or a group's members; one size.
-            val tiles: List<Triple<String, String, Pair<String?, () -> Unit>>> = when {
-                entry.children.isNotEmpty() -> entry.children.map { m -> Triple(m.id, m.label, (if (m.selected) "Here now" else null) to m.onClick) }
-                else -> entry.sections.map { s -> Triple(s.id, s.label, s.detail to s.onClick) }
-            }
-            val selectedId = if (entry.children.isNotEmpty()) entry.children.firstOrNull { it.selected }?.id else entry.sections.firstOrNull { it.selected }?.id
-            if (tiles.isEmpty()) Text(
+            // Tiles, one size: the page's sections; for a group, each of its pages on a line of its own,
+            // its name over its sections (a page with one section, a single tile), so any section of
+            // any page in the group is one press away.
+            val lines: List<Pair<String?, List<PaneTile>>> = if (entry.children.isNotEmpty()) entry.children.map { m ->
+                m.label to (m.sections.takeIf { it.isNotEmpty() }?.map { sec -> PaneTile(groupTileId(m, sec), sec.label, sec.detail, sec.selected && m.selected, sec.preview, sec.onClick, held(m)) }
+                    ?: listOf(PaneTile(groupTileId(m, null), "Open ${m.label}", if (m.selected) "Here now" else null, m.selected, emptyList(), m.onClick, held(m))))
+            } else listOf(null to entry.sections.map { sec -> PaneTile(sec.id, sec.label, sec.detail, sec.selected, sec.preview, sec.onClick, null) })
+            val allTiles = lines.flatMap { it.second }
+            if (allTiles.isEmpty()) Text(
                 "OK opens ${entry.label}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp),
             ) else Column(
-                Modifier.focusProperties {
-                    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-                    exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
-                }.focusGroup(),
+                Modifier.weight(1f, fill = false)
+                    .focusProperties {
+                        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                        exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
+                    }
+                    .focusGroup()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(TileGap),
             ) {
-                tiles.chunked(3).forEachIndexed { r, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                        row.forEachIndexed { c, (id, label, rest) ->
-                            val (detail, action) = rest
-                            val member = entry.children.firstOrNull { it.id == id }
-                            SectionTile(
-                                label, detail, selected = id == selectedId,
-                                onClick = { onChoose(action) },
-                                onLongClick = member?.let(held),
-                                modifier = Modifier.weight(1f)
-                                    .then(if (r == 0 && c == 0) Modifier.focusRequester(firstTile) else Modifier)
-                                    .then(if (id == showing) Modifier.focusRequester(menuFocus) else Modifier)
-                                    .onFocusChanged { if (it.isFocused) onTile(id) },
-                            )
+                lines.forEach { (heading, tiles) ->
+                    if (heading != null) Text(
+                        heading.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
+                        color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                    )
+                    tiles.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
+                            row.forEach { t ->
+                                SectionTile(
+                                    t.label, t.detail, selected = t.selected,
+                                    onClick = { onChoose(t.onClick) },
+                                    onLongClick = t.onLongClick,
+                                    modifier = Modifier.weight(1f)
+                                        .then(if (t == allTiles.first()) Modifier.focusRequester(firstTile) else Modifier)
+                                        .then(if (t.id == showing) Modifier.focusRequester(menuFocus) else Modifier)
+                                        .onFocusChanged { if (it.isFocused) onTile(t.id) },
+                                )
+                            }
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
             // A look inside: a few titles from the section in focus (else the page as a whole), from what was last loaded.
-            val section = entry.sections.firstOrNull { it.id == (focusedTile ?: showing) } ?: entry.sections.firstOrNull { it.selected } ?: entry.sections.firstOrNull()
-            val own = section?.preview.orEmpty()
-            val titles = dev.nitrate.tv.ui.partners.spoilerSafe(own.ifEmpty { entry.sections.firstOrNull()?.preview.orEmpty() }).take(7)
+            val focusedOne = allTiles.firstOrNull { it.id == (focusedTile ?: showing) } ?: allTiles.firstOrNull { it.selected } ?: allTiles.firstOrNull()
+            val section = focusedOne?.let { PreviewOf(it.label, it.preview) }
+            val own = section?.titles.orEmpty()
+            val titles = dev.nitrate.tv.ui.partners.spoilerSafe(own.ifEmpty { allTiles.firstOrNull()?.preview.orEmpty() }).take(7)
             if (titles.isNotEmpty() && server != null) {
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -307,6 +318,22 @@ private fun StopPane(
         }
     }
 }
+
+/** A tile on the popup's right: a section (or, in a group, a page's section or the page itself). */
+private data class PaneTile(
+    val id: String,
+    val label: String,
+    val detail: String?,
+    val selected: Boolean,
+    val preview: List<dev.nitrate.core.model.MediaItem>,
+    val onClick: () -> Unit,
+    val onLongClick: (() -> Unit)?,
+)
+
+private data class PreviewOf(val label: String, val titles: List<dev.nitrate.core.model.MediaItem>)
+
+/** A group's tile id: its page and section (unique across the group's pages), or the page alone. */
+private fun groupTileId(member: NavEntry, section: NavSection?) = if (section == null) member.id else "${member.id}/${section.id}"
 
 @Composable
 private fun Mono() = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)

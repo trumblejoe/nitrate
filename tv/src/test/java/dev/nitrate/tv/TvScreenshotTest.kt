@@ -578,6 +578,37 @@ class TvScreenshotTest {
         }
     }
 
+    /**
+     * A group in the pop-up: each of its pages on a line of its own with its sections beside it, so
+     * any section of any page in the group is one press away (▲▼ between pages, ◀▶ along sections).
+     */
+    @Test fun menuPopupGroupSections() = shoot("tv-menu-popup-group-sections", { c ->
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenuGroups = listOf(animeGroup)))
+    }, act = {
+        press("menu")
+        press("down", "down")
+        check(focusedHasText("Anime")) { "Down twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Recommended")) { "▶ goes to the group's first page's first section; focused: ${focusedNodes()}" }
+        check(shows("MOVIES") && shows("TV SHOWS")) { "each page of the group is named over its sections" }
+        press("right")
+        check(focusedHasText("All")) { "▶ moves along that page's sections" }
+        press("down")
+        check(focusedHasText("All") || focusedHasText("Recommended")) { "▼ goes to the next page's sections; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-popup-group-sections-open.png")
+    }) { c ->
+        val sections = dev.nitrate.core.pages.PageSections.forLibrary(emptyList(), hasRecommended = true)
+        val info = listOf("a1", "a2").associate { dev.nitrate.core.pages.MenuStops.library(it) to dev.nitrate.tv.ui.home.MenuStopInfo(sections) }
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "", sections = info)
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("m"), overlay = false) {
+                val focus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+                androidx.tv.material3.Button(onClick = {}, modifier = Modifier.padding(200.dp).focusRequester(focus)) { androidx.tv.material3.Text("Movies page") }
+                androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            }
+        }
+    }
+
     /** The side rail: the library's sections indented under it, focus on the one showing; ▼ and OK change it. */
     @Test fun menuRailSections() = libraryShot("tv-menu-rail-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT)) {
         settle(500)
@@ -4461,8 +4492,8 @@ class TvScreenshotTest {
         settle(600)
         check(focusedHasText("Movies") && !focusedHasText("Anime")) { "OK on the group goes to its first member: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-group-open.png")
-        press("right")
-        check(focusedHasText("TV Shows")) { "Right moves among the members" }
+        press("down")
+        check(focusedHasText("TV Shows")) { "Down moves to the group's next page; focused: ${focusedNodes()}" }
         press("back")
         settle(300)
         check(focusedHasText("Anime") && shows("Kids Movies")) { "Back steps back to the group's line; focused: ${focusedNodes()}" }
