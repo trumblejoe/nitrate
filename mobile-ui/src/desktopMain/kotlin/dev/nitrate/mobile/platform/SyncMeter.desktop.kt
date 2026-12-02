@@ -7,7 +7,10 @@ import androidx.compose.runtime.Composable
 actual fun rememberSyncMeter(): SyncMeter? = null
 
 @Composable
-actual fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit = { it() }
+actual fun rememberCameraAndMicPermission(onGranted: () -> Unit, onRefused: (askAgain: Boolean) -> Unit): (proceed: () -> Unit) -> Unit = { it() }
+
+@Composable
+actual fun rememberOpenAppSettings(): (() -> Unit)? = null
 
 @Composable
 actual fun KeepScreenOn(on: Boolean) = Unit

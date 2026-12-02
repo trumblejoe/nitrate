@@ -78,6 +78,10 @@ class SyncPart(
     var decodeNote by mutableStateOf<String?>(null)
         private set
 
+    /** Stopped part way (Stop, leaving): nothing timed is kept. Shown empty results (screenshot tests) read as stopped. */
+    var stopped by mutableStateOf(shown?.isEmpty() == true)
+        private set
+
     /**
      * Times [target]'s sound against its picture: a clip per format the Companion carries ([clips],
      * format → clip id) and a library title's sound per format no clip can be made for ([library]).
@@ -91,6 +95,7 @@ class SyncPart(
         decodeNote = null
         device = null
         step = null
+        stopped = false
         val run = "sync-" + dev.nitrate.android.nowMs()
         // The TV's answers for this run, kept from the start so none is missed.
         val news = Channel<RemoteSync>(Channel.UNLIMITED)
@@ -136,6 +141,7 @@ class SyncPart(
             step = null
             if (results == null) results = emptyList()
             // Stopped part way: the clip playing on the TV closes too.
+            if (!finished) stopped = true
             if (!finished) withContext(NonCancellable) { runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.STOP, run)) } }
         }
     }

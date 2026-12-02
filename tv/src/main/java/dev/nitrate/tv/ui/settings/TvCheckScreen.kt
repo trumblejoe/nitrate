@@ -138,6 +138,11 @@ fun TvCheckScreen(
     var phoneNotes by remember { mutableStateOf(emptyMap<String, String>()) }
     var watchedRun by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    // A question only a phone answers, chosen with no phone watching: the household's phones asked
+    // (the Checkup's waiting panel), focus back on its line when that closes.
+    var askPhone by remember { mutableStateOf<CheckClip?>(null) }
+    var askedFrom by remember { mutableStateOf<String?>(null) }
+    val askedLine = remember { FocusRequester() }
     // What the screen and sound output already tell the box: clips whose answer this gives are
     // known, left out of Check them all, and still playable on their own.
     val soundOutput by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
@@ -389,9 +394,13 @@ fun TvCheckScreen(
                         // With the phone watching, a question it answers is played by its own clip; a phone-only one needs it.
                         if (watcher != null) play(PhoneWatch.standIn(clip, toRun(catalog)) ?: clip)
                         else if (!PhoneWatch.isPhoneOnly(clip)) play(clip)
+                        else { askedFrom = clip.id; askPhone = clip }
                     },
+                    modifier = if (askedFrom == clip.id) Modifier.focusRequester(askedLine) else Modifier,
                     headlineContent = { Text(clip.title) },
-                    supportingContent = { Text(clip.lookFor, style = MaterialTheme.typography.bodySmall) },
+                    supportingContent = {
+                        Text(clip.lookFor + if (watcher == null && PhoneWatch.isPhoneOnly(clip)) " · needs your phone" else "", style = MaterialTheme.typography.bodySmall)
+                    },
                     trailingContent = {
                         s?.let {
                             if (clip.isDecode) Text(
@@ -435,6 +444,16 @@ fun TvCheckScreen(
         }
     }
     LaunchedEffect(clips) { if (!clips.isNullOrEmpty()) runCatching { first.requestFocus() } }
+
+    askPhone?.let { clip ->
+        PhoneCheckWaiting(
+            container, dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = true, audioSync = false),
+            // Only a phone measures it: no going on without one.
+            onWithout = null,
+            onClose = { askPhone = null; runCatching { askedLine.requestFocus() }.onFailure { runCatching { first.requestFocus() } } },
+            needs = clip.title,
+        )
+    }
 
     // A receiver on the network asked what it's playing every few seconds while a sound clip plays.
     val link = settings?.receiver

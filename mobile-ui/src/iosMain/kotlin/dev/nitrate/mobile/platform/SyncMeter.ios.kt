@@ -81,8 +81,9 @@ actual fun rememberSyncMeter(): SyncMeter? = remember {
 }
 
 @Composable
-actual fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit {
+actual fun rememberCameraAndMicPermission(onGranted: () -> Unit, onRefused: (askAgain: Boolean) -> Unit): (proceed: () -> Unit) -> Unit {
     val granted by rememberUpdatedState(onGranted)
+    val refused by rememberUpdatedState(onRefused)
     return remember {
         { proceed ->
             val camera = AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo) == AVAuthorizationStatusAuthorized
@@ -94,11 +95,22 @@ actual fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -
                 AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { cameraOk ->
                     @Suppress("DEPRECATION")
                     AVAudioSession.sharedInstance().requestRecordPermission { micOk ->
-                        if (cameraOk && micOk) dispatch_async(dispatch_get_main_queue()) { granted() }
+                        // iOS asks once: refused, only the app's page in Settings can allow them.
+                        dispatch_async(dispatch_get_main_queue()) { if (cameraOk && micOk) granted() else refused(false) }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+actual fun rememberOpenAppSettings(): (() -> Unit)? = remember {
+    {
+        platform.Foundation.NSURL.URLWithString(platform.UIKit.UIApplicationOpenSettingsURLString)?.let {
+            UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
+        }
+        Unit
     }
 }
 

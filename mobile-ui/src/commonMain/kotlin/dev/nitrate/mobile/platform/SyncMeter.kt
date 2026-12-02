@@ -26,9 +26,17 @@ data class SyncRecording(val light: List<LightSample>, val tone: List<ToneSample
 @Composable
 expect fun rememberSyncMeter(): SyncMeter?
 
-/** Asks for the camera and microphone if needed, then [onGranted]; the answer runs `proceed` when already allowed. */
+/**
+ * Asks for the camera and microphone if needed, then [onGranted]; the answer runs `proceed` when
+ * already allowed. Refused, [onRefused] hears whether the system will ask again (`askAgain`), or
+ * only the app's page in the system's settings can allow them now ([rememberOpenAppSettings]).
+ */
 @Composable
-expect fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit
+expect fun rememberCameraAndMicPermission(onGranted: () -> Unit, onRefused: (askAgain: Boolean) -> Unit = {}): (proceed: () -> Unit) -> Unit
+
+/** Opens the app's own page in the system's settings (where a refused permission is allowed); null where there's none. */
+@Composable
+expect fun rememberOpenAppSettings(): (() -> Unit)?
 
 /** Keeps the screen on while [on] (the audio sync check: a phone locking mid-run stops the camera). */
 @Composable

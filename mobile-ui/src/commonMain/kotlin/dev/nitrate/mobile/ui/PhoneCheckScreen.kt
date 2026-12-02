@@ -36,6 +36,7 @@ import dev.nitrate.mobile.platform.CheckWatcher
 import dev.nitrate.mobile.platform.KeepScreenOn
 import dev.nitrate.mobile.platform.SyncMeter
 import dev.nitrate.mobile.platform.rememberCameraAndMicPermission
+import dev.nitrate.mobile.platform.rememberOpenAppSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -50,6 +51,8 @@ data class PhoneCheckShown(
     val results: List<AvSync.Result>? = null,
     val untimed: List<String> = emptyList(),
     val device: String? = null,
+    /** The camera and microphone refused: true while the system will ask again, false when only its settings can allow them. */
+    val refused: Boolean? = null,
 )
 
 /** Which parts the person chose to run. */
@@ -130,13 +133,22 @@ fun PhoneCheckScreen(
     // The sitting: its plan, the part running, the parts it has reached (their results shown), Stop.
     var sitting by remember { mutableStateOf(shown?.sitting) }
     var at by remember { mutableStateOf(shown?.at) }
-    var ran by remember { mutableStateOf(shown?.let { s -> s.sitting.parts.takeWhile { it != s.at } + listOfNotNull(s.at) }.orEmpty()) }
+    // Shown with nothing found and nothing running: not started yet (the refused camera, say).
+    var ran by remember {
+        mutableStateOf(
+            shown?.takeUnless { it.at == null && it.seen.isEmpty() && it.ended == null && it.results == null }
+                ?.let { s -> s.sitting.parts.takeWhile { it != s.at } + listOfNotNull(s.at) }.orEmpty(),
+        )
+    }
     var running by remember { mutableStateOf(shown?.at != null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    // The camera and microphone refused (true: the system will ask again; false: only its settings can allow them).
+    var refused by remember { mutableStateOf(shown?.refused) }
 
     fun start(target: ServerSession, p: PhoneCheckPlan) {
         job?.cancel()
         job = scope.launch {
+            refused = null
             sitting = p
             ran = emptyList()
             running = true
@@ -163,7 +175,8 @@ fun PhoneCheckScreen(
         }
     }
 
-    val askFirst = rememberCameraAndMicPermission { chosen?.let { start(it, plan) } }
+    val askFirst = rememberCameraAndMicPermission(onGranted = { chosen?.let { start(it, plan) } }, onRefused = { refused = it })
+    val openSettings = rememberOpenAppSettings()
     // The phone locking mid-clip stops the camera: the screen stays on while the sitting runs.
     KeepScreenOn(running)
     // Audio sync flashes white and beeps for minutes: said before every start that includes it, and asked.
@@ -207,6 +220,10 @@ fun PhoneCheckScreen(
                     if (PhonePart.AUDIO_SYNC in ran && sync != null && !sync.results.isNullOrEmpty()) {
                         Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         SyncResults(sync, chosen, library, container, scope)
+                    } else if (!running && PhonePart.AUDIO_SYNC in ran && sync?.results != null) {
+                        // Stopped part way (or nothing timed): said, as part 1 says how it ended.
+                        Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                        Text(if (sync.stopped) "Stopped · nothing timed or saved" else "Nothing timed", style = MaterialTheme.typography.titleSmall)
                     } else if (!running && s.audioSync && PhonePart.AUDIO_SYNC !in ran) {
                         Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                         Text("Not run: the TV & receiver check didn't finish", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -260,6 +277,15 @@ fun PhoneCheckScreen(
                     }
                     if (plan.audioSync) Text("⚠ Flashing light and loud beeps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                     Text("Nothing seen or heard leaves the phone", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // Start refused the camera or microphone: said, with the way to allow them.
+                    refused?.let { askAgain ->
+                        Text(
+                            "⚠ Camera and microphone not allowed" + if (askAgain) "" else " · allow them in the phone's settings for Nitrate",
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error,
+                        )
+                        if (askAgain) OutlinedButton(onClick = { askFirst { chosen?.let { start(it, plan) } } }) { Text("Ask again") }
+                        else openSettings?.let { open -> OutlinedButton(onClick = open) { Text("Open settings") } }
+                    }
                     if (!plan.isEmpty) Button(onClick = { if (plan.audioSync) warning = true else askFirst { chosen?.let { start(it, plan) } } }) {
                         Text((if (ran.isEmpty()) "Start on " else "Again on ") + name)
                     }

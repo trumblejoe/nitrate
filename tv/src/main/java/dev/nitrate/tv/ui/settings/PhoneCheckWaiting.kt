@@ -37,10 +37,11 @@ import kotlinx.coroutines.flow.first
  * opening Nitrate meanwhile). It says whether a phone answered; the phone starting (its WATCH or
  * first sync clip) closes it, as this TV's pages for the check open by themselves. Go on without it
  * runs the checks here as before ([onWithout]; null where only a phone can do them); Back or Cancel
- * closes it ([onClose]) and the phones stop being asked.
+ * closes it ([onClose]) and the phones stop being asked. [needs]: what opened it that only a phone
+ * answers (the TV check's film motion), said first.
  */
 @Composable
-fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: (() -> Unit)?, onClose: () -> Unit) {
+fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: (() -> Unit)?, onClose: () -> Unit, needs: String? = null) {
     val close by rememberUpdatedState(onClose)
     // Asked again (a new question) after a phone said Not now.
     var round by remember { mutableIntStateOf(0) }
@@ -66,6 +67,7 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
         ) {
             val primary = remember { FocusRequester() }
             val again = remember { FocusRequester() }
+            needs?.let { Text("Needs your phone · $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(PhoneCheck.TITLE, style = MaterialTheme.typography.headlineSmall)
             Text(
                 when (answer) {

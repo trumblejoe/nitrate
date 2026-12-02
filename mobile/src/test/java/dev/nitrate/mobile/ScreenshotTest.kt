@@ -1800,6 +1800,43 @@ class ScreenshotTest {
         )
     }
 
+    /** Start refused the camera and microphone for good: said plainly, with the app's system settings to allow them. */
+    @Test fun phoneCheckRefused() = shoot("phone-check-refused", act = {
+        waitFor("Start on Living room TV")
+        compose.onNodeWithText("⚠ Camera and microphone not allowed · allow them in the phone's settings for Nitrate").performScrollTo().assertExists()
+        compose.onNodeWithText("Open settings").performScrollTo().assertExists()
+        compose.onNodeWithText("Ask again").assertDoesNotExist()
+        // Nothing ran: no summary, still Start.
+        compose.onNodeWithText("Summary").assertDoesNotExist()
+        compose.onNodeWithText("Start on Living room TV").performScrollTo().assertExists()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter, shown = dev.nitrate.mobile.ui.PhoneCheckShown(dev.nitrate.core.setup.PhoneCheckPlan(), refused = false))
+    }
+
+    /** Refused once, where the system will ask again: Ask again. */
+    @Test fun phoneCheckRefusedAskAgain() = shoot("phone-check-refused-ask", act = {
+        waitFor("Start on Living room TV")
+        compose.onNodeWithText("⚠ Camera and microphone not allowed").performScrollTo().assertExists()
+        compose.onNodeWithText("Ask again").performScrollTo().assertExists()
+        compose.onNodeWithText("Open settings").assertDoesNotExist()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter, shown = dev.nitrate.mobile.ui.PhoneCheckShown(dev.nitrate.core.setup.PhoneCheckPlan(), refused = true))
+    }
+
+    /** Audio sync stopped part way: its part of the summary says so, as the TV check's does. */
+    @Test fun phoneCheckSyncStopped() = shoot("phone-check-sync-stopped", act = {
+        waitFor("Summary")
+        compose.onNodeWithText("TV & receiver check").assertExists()
+        compose.onNodeWithText("Audio sync").performScrollTo().assertExists()
+        compose.onNodeWithText("Stopped · nothing timed or saved").performScrollTo().assertExists()
+        compose.onNodeWithText("Summary").performScrollTo()
+    }) { a ->
+        dev.nitrate.mobile.ui.PhoneCheckScreen(
+            a, NoWatcher, NoMeter,
+            shown = dev.nitrate.mobile.ui.PhoneCheckShown(dev.nitrate.core.setup.PhoneCheckPlan(), seen = watchedClips(), ended = "Done", results = emptyList()),
+        )
+    }
+
     /** Where there's no camera and microphone (Windows): said, and nothing to start. */
     @Test fun phoneCheckNotHere() = shoot("phone-check-not-here", act = {
         compose.onNodeWithText("Not on this device: it needs a phone's camera and microphone").assertExists()

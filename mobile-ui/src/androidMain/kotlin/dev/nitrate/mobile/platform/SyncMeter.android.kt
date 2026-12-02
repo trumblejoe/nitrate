@@ -53,13 +53,35 @@ actual fun rememberSyncMeter(): SyncMeter? {
 }
 
 @Composable
-actual fun rememberCameraAndMicPermission(onGranted: () -> Unit): (proceed: () -> Unit) -> Unit {
+actual fun rememberCameraAndMicPermission(onGranted: () -> Unit, onRefused: (askAgain: Boolean) -> Unit): (proceed: () -> Unit) -> Unit {
     val context = LocalContext.current
     val granted by rememberUpdatedState(onGranted)
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.all { it }) granted() }
+    val refused by rememberUpdatedState(onRefused)
     val wanted = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        val no = wanted.filter { r[it] != true }
+        if (no.isEmpty()) granted()
+        else {
+            // Android asks again only while it would show a reason; after "Don't allow" twice, only Settings can.
+            val activity = context.findActivity()
+            refused(activity == null || no.all { androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, it) })
+        }
+    }
     return { proceed ->
         if (wanted.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }) proceed() else launcher.launch(wanted)
+    }
+}
+
+@Composable
+actual fun rememberOpenAppSettings(): (() -> Unit)? {
+    val context = LocalContext.current
+    return remember(context) {
+        {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+            Unit
+        }
     }
 }
 

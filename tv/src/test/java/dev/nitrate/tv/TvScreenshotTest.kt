@@ -1850,6 +1850,34 @@ class TvScreenshotTest {
         check(shows("Decode Dolby TrueHD here") || shows("Server converts Dolby TrueHD")) { "the sound the phone heard nothing from offers decoding it here" }
     }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
 
+    /**
+     * Film motion answered before, with no phone watching now: its line says it needs the phone, and
+     * OK asks the household's phones (the Checkup's waiting panel, Cancel focused; no going on
+     * without one); Back closes it with focus back on the line.
+     */
+    @Test fun tvCheckPhoneNeeded() = shoot("tv-tv-check-phone-needed", setup = { c ->
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(0, "TV", seen = mapOf(
+            "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1, phone = "Pictures held 33 and 50 ms in turn: 3:2 judder"),
+        ))) }
+    }, act = {
+        repeat(40) { if (!focusedHasText("Check them all")) { Thread.sleep(25); settle(100) } }
+        repeat(60) { if (!focusedHasText("Film motion · 23.976")) press("down") }
+        check(focusedHasText("Film motion · 23.976")) { "the film motion line is reachable; focused: ${focusedNodes()}" }
+        check(focusedHasText("needs your phone")) { "it says it needs the phone; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+        check(shows("Needs your phone · Film motion · 23.976")) { "OK says why" }
+        check(shows("Waiting for your phone · open Nitrate on your phone")) { "and asks the phones" }
+        check(!shows("Go on without it")) { "only a phone measures it" }
+        check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
+        press("back")
+        settle(300)
+        check(!shows("Waiting for your phone · open Nitrate on your phone")) { "Back closes the waiting" }
+        check(focusedHasText("Film motion · 23.976")) { "focus back on the line; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(300)
+    }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
+
     /** Settings → Checkup: what's due and why, what's up to date, and Undo for the last sitting of checks. */
     @Test fun checkup() = shoot("tv-checkup", setup = { c ->
         val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS.drop(1).associate { it.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED) }
