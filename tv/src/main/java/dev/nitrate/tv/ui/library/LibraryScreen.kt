@@ -201,11 +201,6 @@ fun LibraryScreen(
             dev.nitrate.core.pages.LibraryTabKind.ALL -> Box(padded) { if (music && artists) ArtistsGrid(repository, lib, tabs, onOpen) else BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label) }
         }
         }
-        // The section's name large for a moment after it changes, then just the label.
-        dev.nitrate.tv.ui.home.SectionFlash(
-            section.id, section.label, sections.indexOfFirst { it.id == section.id }, sections.size,
-            Modifier.align(Alignment.TopStart).padding(start = PagePadding + insets.start, top = 64.dp + insets.top),
-        )
     }
 }
 

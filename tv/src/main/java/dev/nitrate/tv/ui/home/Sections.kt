@@ -1,9 +1,5 @@
 package dev.nitrate.tv.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,35 +111,6 @@ fun SectionLabel(name: String, section: String?, modifier: Modifier = Modifier, 
 
 @Composable
 private fun LabelStyle() = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 2.sp)
-
-/**
- * The section's name shown large for a moment after it changes (the Channel keys, the menu), then
- * gone, leaving the small [SectionLabel]: about the three seconds a glance takes. Not when the page
- * first opens on it.
- */
-@Composable
-fun SectionFlash(sectionId: String?, label: String?, index: Int, count: Int, modifier: Modifier = Modifier) {
-    var seen by remember { mutableStateOf(sectionId) }
-    var showing by remember { mutableStateOf(false) }
-    LaunchedEffect(sectionId) {
-        if (sectionId == seen) return@LaunchedEffect
-        seen = sectionId; showing = true
-        kotlinx.coroutines.delay(1_400); showing = false
-    }
-    AnimatedVisibility(showing && label != null && count > 1, modifier, enter = fadeIn() + slideInVertically { -it / 4 }, exit = fadeOut()) {
-        Column(
-            Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(16.dp)).padding(horizontal = 26.dp, vertical = 16.dp)
-                .clearAndSetSemantics { },
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(label.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold), color = Color.White)
-            Text(
-                "section ${index + 1} of $count", style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
-                color = Color.White.copy(alpha = 0.62f),
-            )
-        }
-    }
-}
 
 /**
  * The sections the rail, the top bar and the dial show under [entry]: the open page's always (when

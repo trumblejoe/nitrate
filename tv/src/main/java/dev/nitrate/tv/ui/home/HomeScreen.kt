@@ -167,11 +167,6 @@ fun HomeScreen(
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides vm) { page(tabs) }
         }
     }
-        // The section's name large for a moment after it changes, then just the label.
-        SectionFlash(
-            section.id, section.label, sections.indexOfFirst { it.id == section.id }, sections.size,
-            Modifier.align(Alignment.TopStart).padding(start = 58.dp + insets.start, top = 64.dp + insets.top),
-        )
     }
     }
     // Start on the rows, not the menu (the menu is a press to the left).
