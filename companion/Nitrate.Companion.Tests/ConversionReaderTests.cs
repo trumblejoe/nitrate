@@ -88,4 +88,41 @@ public class ConversionReaderTests
         Assert.Equal("h264_rkmpp", parts.DecodeWith);
         Assert.Equal("hardware", parts.Encode);
     }
+
+    [Fact]
+    public void EncodersSayWhereTheServerConvertsAndToneMaps()
+    {
+        var intel = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions
+        {
+            HardwareAccelerationType = MediaBrowser.Model.Entities.HardwareAccelerationType.qsv,
+            EnableHardwareEncoding = true,
+            HardwareDecodingCodecs = new[] { "H264", "hevc", "hevc" },
+            EnableDecodingColorDepth10Hevc = true,
+            AllowHevcEncoding = true,
+            EnableTonemapping = false,
+            EnableVppTonemapping = true,
+            VaapiDevice = "/dev/dri/renderD128",
+        });
+        Assert.Equal("qsv", intel.Acceleration);
+        Assert.True(intel.HardwareEncoding);
+        Assert.Equal(new[] { "h264", "hevc" }, intel.HardwareDecodes);
+        Assert.True(intel.Hevc);
+        Assert.Equal("hardware", intel.ToneMapping);
+
+        // No acceleration: the processor does it all, tone-mapping included, and no codecs are listed.
+        var cpu = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions
+        {
+            HardwareAccelerationType = MediaBrowser.Model.Entities.HardwareAccelerationType.none,
+            EnableHardwareEncoding = true,
+            HardwareDecodingCodecs = new[] { "h264" },
+            EnableTonemapping = true,
+        });
+        Assert.False(cpu.HardwareEncoding);
+        Assert.Empty(cpu.HardwareDecodes);
+        Assert.Equal("processor", cpu.ToneMapping);
+
+        var off = ServerEncoders.From(new MediaBrowser.Model.Configuration.EncodingOptions { EnableTonemapping = false, EnableVppTonemapping = false, EnableVideoToolboxTonemapping = false });
+        Assert.Equal("off", off.ToneMapping);
+        Assert.Equal(string.Empty, off.ToneMapWith);
+    }
 }

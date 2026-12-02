@@ -782,6 +782,13 @@ class JellyfinClient(
         settings.copy(groups = settings.groups + listOfNotNull(encoding?.let(JellyfinServerSettings::converting)) + dev.nitrate.core.account.CompanionStatus.group(companion.await(), indexed.await()))
     }
 
+    override suspend fun serverEncoders(withCompanion: Boolean): dev.nitrate.core.playback.ServerEncoders? {
+        if (withCompanion) runCatching { companionApi.encoders() }.getOrNull()?.let { return it }
+        // Without the Companion only an admin may read the server's settings; anyone else is refused.
+        val encoding = runCatching { get("System", "Configuration", "encoding").decode<JsonObject>() }.getOrNull() ?: return null
+        return dev.nitrate.core.playback.ServerEncoders.of(encoding)
+    }
+
     override suspend fun serverConversion(playSessionId: String?): dev.nitrate.core.playback.ServerConversion? {
         val sessions = get("Sessions", query = mapOf("deviceId" to identity.deviceId, "activeWithinSeconds" to 120)).decode<kotlinx.serialization.json.JsonArray>()
         val info = sessions.firstNotNullOfOrNull { (it as? JsonObject)?.get("TranscodingInfo") as? JsonObject } ?: return null

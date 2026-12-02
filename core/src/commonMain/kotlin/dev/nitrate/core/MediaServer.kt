@@ -649,6 +649,13 @@ interface MediaServer {
     /** What the server does with this device's stream now; with the Companion, each part as it really is (for [playSessionId]). */
     suspend fun serverConversion(playSessionId: String? = null): dev.nitrate.core.playback.ServerConversion? = null
 
+    /**
+     * How the server converts (graphics chip or processor, what it may encode to, tone-mapping):
+     * from the Companion ([withCompanion]) for anyone, else the server's own settings for an admin;
+     * null when neither can say.
+     */
+    suspend fun serverEncoders(withCompanion: Boolean = false): dev.nitrate.core.playback.ServerEncoders? = null
+
     /** Switches the audio or subtitles (-1: off) playing on another device. */
     suspend fun setSessionTrack(sessionId: String, kind: dev.nitrate.core.model.StreamKind, index: Int): Unit = unsupported()
 

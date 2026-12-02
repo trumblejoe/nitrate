@@ -239,6 +239,13 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     /** What the server's conversion of this play does with each part; null when there's none. */
+    /** How the server converts (graphics chip or processor, tone-mapping); null when it can't be read. */
+    suspend fun encoders(): dev.nitrate.core.playback.ServerEncoders? {
+        val response = client.get("Nitrate", "Playback", "Encoders")
+        if (response.status.value != 200) return null
+        return JellyfinJson.decodeFromString(dev.nitrate.core.playback.ServerEncoders.serializer(), response.bodyAsText())
+    }
+
     suspend fun conversion(playSessionId: String): dev.nitrate.core.playback.ConversionParts? {
         val response = client.get("Nitrate", "Playback", "Conversion", query = mapOf("playSessionId" to playSessionId))
         if (response.status.value != 200) return null

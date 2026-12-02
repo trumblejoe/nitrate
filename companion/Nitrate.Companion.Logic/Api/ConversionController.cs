@@ -24,13 +24,34 @@ public class ConversionController : ControllerBase
     private readonly ITranscodeManager _transcodes;
     private readonly ISessionManager _sessions;
     private readonly IUserManager _users;
+    private readonly MediaBrowser.Controller.Configuration.IServerConfigurationManager? _config;
 
     /// <summary>Initializes a new instance of the <see cref="ConversionController"/> class.</summary>
-    public ConversionController(ITranscodeManager transcodes, ISessionManager sessions, IUserManager users)
+    public ConversionController(ITranscodeManager transcodes, ISessionManager sessions, IUserManager users, MediaBrowser.Controller.Configuration.IServerConfigurationManager? config = null)
     {
         _transcodes = transcodes;
         _sessions = sessions;
         _users = users;
+        _config = config;
+    }
+
+    /// <summary>
+    /// How this server converts (graphics chip or processor, what it may encode to, how it turns HDR
+    /// into SDR), for any signed-in person's apps to say before playing; 204 when it can't be read.
+    /// </summary>
+    [HttpGet("Encoders")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult<ServerEncoders> Encoders()
+    {
+        var claim = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        if (!Guid.TryParse(claim, out var userId) || _users.GetUserById(userId) is null)
+        {
+            return Unauthorized();
+        }
+
+        var options = _config == null ? null : MediaBrowser.Common.Configuration.EncodingConfigurationExtensions.GetEncodingOptions(_config);
+        return options == null ? NoContent() : Ok(ServerEncoders.From(options));
     }
 
     /// <summary>

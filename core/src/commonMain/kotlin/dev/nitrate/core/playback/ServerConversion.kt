@@ -32,8 +32,11 @@ data class ServerConversion(
 ) {
     /** The hardware in words. */
     val hardwareLabel: String?
-        get() = when (hardware?.lowercase()) {
-            null -> null
+        get() = hardware?.let(::accelerationLabel)
+
+    companion object {
+        /** Jellyfin's acceleration in words ("qsv" → "Intel Quick Sync", "none" → "the processor"). */
+        fun accelerationLabel(id: String): String = when (id.lowercase()) {
             "none" -> "the processor"
             "qsv" -> "Intel Quick Sync"
             "nvenc" -> "NVIDIA"
@@ -42,8 +45,9 @@ data class ServerConversion(
             "videotoolbox" -> "Apple VideoToolbox"
             "v4l2m2m" -> "V4L2"
             "rkmpp" -> "Rockchip"
-            else -> hardware
+            else -> id
         }
+    }
 
     /** "Intel Quick Sync" for a part done on the server's graphics hardware, "the processor" for one done in software. */
     private fun where(kind: String?, with: String?): String? = when (kind) {

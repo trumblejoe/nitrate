@@ -61,10 +61,13 @@ data class PlaybackPrediction(
     val subtitles: String?,
     /** What the device check confirmed (or found wrong) for this kind of file. */
     val checked: List<String> = emptyList(),
+    /** Where the server converts the picture ("Read on the processor, encoded to HEVC on the graphics chip (Intel Quick Sync)"), from its settings ([ServerEncoders]); null when it isn't converted or that isn't known. */
+    val conversion: String? = null,
 ) {
     /** Label → text, for How it plays and the overview's detail. */
     fun rows(): List<Pair<String, String>> = buildList {
         add("Server" to (delivery.label + reasons.takeIf { it.isNotEmpty() }?.joinToString("; ", prefix = ": ").orEmpty()))
+        conversion?.let { add("Conversion" to it) }
         picture?.let { add("Picture" to it) }
         if (decoder != DecoderTier.NONE) add("Decoder" to decoder.label + (decoderName?.let { " ($it)" } ?: ""))
         hdr?.let { add("HDR" to it) }
@@ -109,6 +112,8 @@ object PlaybackPredictor {
         display: DisplaySnapshot? = null,
         /** A profile 7 file's kind, as found when it last played here (null: not played yet). */
         dvLayers: DolbyVisionLayers? = null,
+        /** How the server converts (null: not known). */
+        encoders: ServerEncoders? = null,
     ): PlaybackPrediction {
         val video = source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
         val audio = audio(source, audioIndex)
@@ -117,7 +122,11 @@ object PlaybackPredictor {
         val check = settings.deviceCheck
 
         // The picture and its decoder: the file's own, or what the server converts it to.
-        val outCodec = if (converted) listOf("hevc", "h264").firstOrNull { c -> CapabilityRules.videoCodecs(caps, settings).any { it.id == c && it.allowed } } ?: "h264" else video?.codec?.lowercase()
+        val outCodec = if (converted) {
+            val deviceTakes = listOf("hevc", "h264").firstOrNull { c -> CapabilityRules.videoCodecs(caps, settings).any { it.id == c && it.allowed } } ?: "h264"
+            // A server that may not encode HEVC sends H.264 whatever the device takes.
+            encoders?.encodesTo(deviceTakes == "hevc") ?: deviceTakes
+        } else video?.codec?.lowercase()
         val picture = video?.let { v ->
             if (converted) "${describe(v)}, converted to ${codecLabel(outCodec)}" + (if (tonemapped(verdict)) " SDR" else "")
             else describe(v)
@@ -127,7 +136,7 @@ object PlaybackPredictor {
             else -> tier(outCodec, if (converted) null else video, caps)
         }
 
-        val hdr = video?.let { hdrPath(it, verdict, caps, settings, dvLayers) }
+        val hdr = video?.let { hdrPath(it, verdict, caps, settings, dvLayers, encoders) }
 
         // Sound.
         val processing = listOfNotNull("dialogue boost".takeIf { settings.dialogueBoost }, "night mode".takeIf { settings.nightMode })
@@ -170,6 +179,7 @@ object PlaybackPredictor {
             refresh = refresh,
             subtitles = subtitles,
             checked = check?.let { checked(it, if (converted) null else video, outCodec, audioCodec, sound, video?.rangeType) }.orEmpty(),
+            conversion = if (converted && video != null && outCodec != null) encoders?.conversion(video.codec, (video.bitDepth ?: 8) > 8, outCodec) else null,
         )
     }
 
@@ -194,10 +204,10 @@ object PlaybackPredictor {
         return CapabilityRules.profile7Choice(caps, settings, layers).because
     }
 
-    private fun hdrPath(v: MediaStream, verdict: DeliveryVerdict, caps: DeviceCapabilities, settings: PlaybackSettings, dvLayers: DolbyVisionLayers? = null): String? {
+    private fun hdrPath(v: MediaStream, verdict: DeliveryVerdict, caps: DeviceCapabilities, settings: PlaybackSettings, dvLayers: DolbyVisionLayers? = null, encoders: ServerEncoders? = null): String? {
         val range = v.rangeType ?: return null
         if (range == "SDR" || range == "Unknown") return null
-        if (tonemapped(verdict)) return "Tone-mapped to SDR by the server (see why above)"
+        if (tonemapped(verdict)) return "Tone-mapped to SDR by the server" + (encoders?.toneMapPlace?.let { " $it" } ?: "") + " (see why above)"
         val allowed = CapabilityRules.allowedRangeTypes(caps, settings).toSet()
         val dv = CapabilityRules.hdrFormats(caps, settings).any { it.id == PlaybackSettings.hdrId("DOVI") && it.allowed }
         // A screen without this HDR, whose decoder turns it into SDR here (ToneMapping).

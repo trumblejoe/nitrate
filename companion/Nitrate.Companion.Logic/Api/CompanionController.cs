@@ -59,6 +59,8 @@ public class CompanionController : ControllerBase
         features.Add("devices");
         // What the server's conversion of the caller's own playback does with each part (GET /Nitrate/Playback/Conversion).
         features.Add("conversion");
+        // How the server converts, for everyone (GET /Nitrate/Playback/Encoders).
+        features.Add("encoders");
         // DVD and DVB picture subtitles as a pack the apps draw over a converted picture (GET /Nitrate/Subtitles/{itemId}/{index}/Pictures).
         features.Add("picturesubs");
         // Each file's measured average and peak bitrate (GET /Nitrate/Timing/{itemId}/Peaks), for the apps' network check.

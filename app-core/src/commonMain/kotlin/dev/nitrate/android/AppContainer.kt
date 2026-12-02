@@ -1107,6 +1107,20 @@ class AppContainer(
         return if (kind == dev.nitrate.core.model.StreamKind.AUDIO) setup.copy(audioIndex = index) else setup.copy(subtitleIndex = index)
     }
 
+    private var encodersKept: Pair<Long, dev.nitrate.core.playback.ServerEncoders?>? = null
+
+    /**
+     * How the server converts, asked at most once every ten minutes (an admin may change it), for
+     * How it plays and the overview to say where a conversion runs; null when it can't be known.
+     */
+    suspend fun serverEncoders(): dev.nitrate.core.playback.ServerEncoders? {
+        encodersKept?.takeIf { nowMs() - it.first < 10 * 60_000L }?.let { return it.second }
+        val withCompanion = companionState.value?.features?.contains("encoders") == true
+        val answer = runCatching { server.serverEncoders(withCompanion) }.getOrNull()
+        encodersKept = nowMs() to answer
+        return answer
+    }
+
     /** How [itemId] would play on this device and why, before playing it (details page), with the tracks it would start with. */
     suspend fun checkPlayback(itemId: String, isAudio: Boolean = false, item: MediaItem? = null): dev.nitrate.core.playback.PlaybackDiagnosis {
         val tracks = item?.let { runCatching { trackSetup(it) }.getOrNull() }
@@ -1117,7 +1131,7 @@ class AppContainer(
         val settings = playbackSettings.current()
         // The device's part (decoder, HDR, sound, refresh rate), for the file and tracks the server answered for.
         val prediction = runCatching {
-            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, plan.source, plan.audioIndex, plan.subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion())
+            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, plan.source, plan.audioIndex, plan.subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion(), serverEncoders())
         }.getOrNull()
         return dev.nitrate.core.playback.PlaybackDoctor.diagnose(plan, capabilities, settings).copy(plan = plan, prediction = prediction)
     }
@@ -1130,9 +1144,10 @@ class AppContainer(
         val settings = playbackSettings.current()
         val display = platform.displaySnapshot()
         val pictures = picturesFromCompanion()
+        val encoders = serverEncoders()
         val sources = server.playbackSources(libraryId, onProgress)
         val entries = dev.nitrate.core.playback.PlaybackOverview.build(sources) { item, source ->
-            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, source, itemId = item.id, display = display, dvLayers = dvLayersOf(item.id), picturesFromCompanion = pictures)
+            dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, source, itemId = item.id, display = display, dvLayers = dvLayersOf(item.id), picturesFromCompanion = pictures, encoders = encoders)
         }
         val overview = dev.nitrate.core.playback.PlaybackOverview(
             entries = entries,
@@ -1414,7 +1429,7 @@ class AppContainer(
 
     /** How [itemId] would play here, worked out on the device alone (no call to the server's playback decision). */
     suspend fun predictPlayback(itemId: String, source: dev.nitrate.core.model.MediaSource, audioIndex: Int? = null, subtitleIndex: Int? = null): dev.nitrate.core.playback.PlaybackPrediction =
-        dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, playbackSettings.current(), source, audioIndex, subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion())
+        dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, playbackSettings.current(), source, audioIndex, subtitleIndex, itemId, platform.displaySnapshot(), dvLayersOf(itemId), picturesFromCompanion(), serverEncoders())
 
     /** Applies a fix found by [checkPlayback] (settings and versions; tracks are chosen in the player). */
     suspend fun applyPlaybackFix(itemId: String, fix: dev.nitrate.core.playback.PlaybackFix) {

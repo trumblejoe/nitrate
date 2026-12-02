@@ -89,6 +89,31 @@ class PlaybackPredictionTest {
         assertTrue(p.reasons.any { "the display doesn't report HDR10 (Android says it shows no HDR)" in it }, p.reasons.toString())
     }
 
+    /** Where the server converts, from its settings: before playing, for everyone with the Companion. */
+    @Test fun theServersEncodersSayWhereItConverts() {
+        val intel = ServerEncoders("qsv", hardwareEncoding = true, hardwareDecodes = listOf("h264", "hevc"), hevc10Decode = false, hevc = true, toneMapping = "hardware")
+        val p = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film(), encoders = intel)
+        // 10-bit HEVC isn't read on the chip here, so the processor reads it first.
+        assertEquals("Read on the processor, encoded to HEVC on the graphics chip (Intel Quick Sync)", p.conversion)
+        assertTrue(p.rows().any { it.first == "Conversion" })
+        assertEquals("Tone-mapped to SDR by the server on the graphics chip (Intel Quick Sync) (see why above)", p.hdr)
+        // HEVC encoding off on the server: the picture comes out as H.264 whatever the device takes.
+        val noHevc = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film(), encoders = intel.copy(hevc = false, hevc10Decode = true, toneMapping = "off"))
+        assertEquals("Read and encoded to H.264 on the graphics chip (Intel Quick Sync)", noHevc.conversion)
+        assertTrue("washed out" in noHevc.hdr!!, noHevc.hdr)
+        // Played as it is: nothing about converting.
+        kotlin.test.assertNull(ProfileCheck.predict(tv, PlaybackSettings(), film(), encoders = intel).conversion)
+    }
+
+    @Test fun encodersFromTheServersOwnSettings() {
+        val json = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"HardwareAccelerationType":"none","EnableHardwareEncoding":true,"HardwareDecodingCodecs":["h264"],"EnableTonemapping":true,"TonemappingAlgorithm":"bt2390","AllowHevcEncoding":false,"EncoderPreset":"veryfast"}""",
+        ) as kotlinx.serialization.json.JsonObject
+        val e = ServerEncoders.of(json)
+        assertEquals(ServerEncoders("none", false, emptyList(), false, hevc = false, av1 = false, toneMapping = "processor", toneMapWith = "bt2390", preset = "veryfast"), e)
+        assertEquals("Read and encoded to H.264 on the processor", e.conversion("hevc", true, e.encodesTo(true)))
+    }
+
     @Test fun toneMappingNamesTheSettingWhenItIsASetting() {
         // The display takes HDR10, but it's set to Never: say so rather than blame the display.
         val settings = PlaybackSettings(overrides = mapOf(PlaybackSettings.hdrId("HDR10") to Override.NEVER))

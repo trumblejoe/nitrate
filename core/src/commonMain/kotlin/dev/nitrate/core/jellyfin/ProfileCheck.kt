@@ -205,7 +205,8 @@ object ProfileCheck {
         display: dev.nitrate.core.playback.DisplaySnapshot? = null,
         dvLayers: dev.nitrate.core.playback.DolbyVisionLayers? = null,
         picturesFromCompanion: Boolean = false,
+        encoders: dev.nitrate.core.playback.ServerEncoders? = null,
     ): dev.nitrate.core.playback.PlaybackPrediction = dev.nitrate.core.playback.PlaybackPredictor.predict(
-        source, verdict(caps, settings, source, audioIndex, subtitleIndex, itemId, picturesFromCompanion), caps, settings, audioIndex, subtitleIndex, display, dvLayers,
+        source, verdict(caps, settings, source, audioIndex, subtitleIndex, itemId, picturesFromCompanion), caps, settings, audioIndex, subtitleIndex, display, dvLayers, encoders,
     )
 }
