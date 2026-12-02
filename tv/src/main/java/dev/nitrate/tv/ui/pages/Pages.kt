@@ -89,7 +89,7 @@ fun PagesScreen(container: AppContainer, onOpen: (String, Boolean) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "new") { PageTile("New page", null, androidx.compose.material.icons.Icons.Filled.Add, Modifier.focusRequester(first)) { creating = true } }
-            items(pages.size, key = { pages[it].id }) { i -> val page = pages[i]; PageTile(page.title, if (page.pinned) "A tab on Home" else null, dev.nitrate.tv.ui.home.NavIcons.pages) { onOpen(page.id, false) } }
+            items(pages.size, key = { pages[it].id }) { i -> val page = pages[i]; PageTile(page.title, if (page.pinned) "A section of Home" else null, dev.nitrate.tv.ui.home.NavIcons.pages) { onOpen(page.id, false) } }
         }
     }
     // Once the grid has placed its first tile (asking at once found nothing and left focus nowhere).
@@ -177,7 +177,7 @@ fun CustomPageScreen(
             Button(onClick = { editing = true }) { Text("Edit rows") }
             OutlinedButton(onClick = { renaming = true }) { Text("Rename") }
             OutlinedButton(onClick = { save(pages.map { if (it.id == pageId) it.copy(pinned = !it.pinned) else it }) }) {
-                Text(if (page?.pinned == true) "Remove from Home's tabs" else "Add as a tab on Home")
+                Text(if (page?.pinned == true) "Remove from Home's sections" else "Add as a section of Home")
             }
             OutlinedButton(onClick = {
                 user?.let { scope.launch { container.displaySettings.deleteCustomPage(it, pageId) } }
@@ -225,8 +225,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         val u = container.server.userId ?: return
         scope.launch { container.displaySettings.savePrefs(u, change(prefs)) }
     }
-    var pickingTabStyle by remember { mutableStateOf(false) }
-    if (pickingTabStyle) dev.nitrate.tv.ui.components.TabStylePicker(prefs.tvTabStyle, onPick = { style -> update { it.copy(tvTabStyle = style) }; pickingTabStyle = false }, onDismiss = { pickingTabStyle = false })
     val shown: List<PrefToggle> = listOf(
         Triple("Community rating", { p -> p.communityRating }, { p, v -> p.copy(communityRating = v) }),
         Triple("Critic rating", { p -> p.criticRating }, { p, v -> p.copy(criticRating = v) }),
@@ -408,14 +406,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             )
         }
         item {
-            ListItem(
-                selected = false,
-                onClick = { pickingTabStyle = true },
-                headlineContent = { Text("Tabs") },
-                trailingContent = { Text("${prefs.tvTabStyle.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
             val places = dev.nitrate.core.pages.LetterBarPlace.entries
             ListItem(
                 selected = false,
@@ -467,6 +457,17 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 onClick = { update { it.copy(tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = !on) } },
                 headlineContent = { Text("Fade in") },
                 trailingContent = { Switch(checked = on, onCheckedChange = null) },
+            )
+        }
+        // The pop-up shows the sections of whichever page is in focus anyway; the rail, bar and dial
+        // show the open page's, or every page's with this. Not in easy mode.
+        if (now != TvMenuStyle.OVERLAY && !prefs.easyMode) item {
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },
+                headlineContent = { Text("Show every library's sections") },
+                supportingContent = { Text(if (prefs.tvMenuShowAllSections) "Under every page in the menu" else "Only under the page you're on") },
+                trailingContent = { Switch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
             )
         }
         item {

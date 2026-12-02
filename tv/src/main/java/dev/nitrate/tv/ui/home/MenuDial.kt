@@ -127,6 +127,7 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
         if (dir == 0 && at == pos && (pos == null || pos.first == 0)) onCorner?.invoke()
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
     val selected = at?.let { (s, r) -> entry(s, r) }
     // A group's spoke: OK opens a short list of its stops in the middle (▲▼ and OK; Back or ◀ folds it).
     var group by remember { mutableStateOf<NavEntry?>(null) }
@@ -170,7 +171,7 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
         rings = rings.size,
         stop = ::entry,
         at = at,
-        centre = selected?.label ?: "▲ ▶ ▼ ◀",
+        centre = selected?.let { sel -> menuSections(sel, prefs).size.takeIf { it > 0 }?.let { n -> "${sel.label}\nOK: $n sections" } ?: sel.label } ?: "▲ ▶ ▼ ◀",
         showEmpty = false,
         modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack) 0.94f else 0.6f))
             .focusRequester(focus)
@@ -184,6 +185,12 @@ internal fun Dial(slots: List<NavEntry?>, onClose: () -> Unit, onCorner: (() -> 
                             // Held: the stop's quick version (once), and the release doesn't click it too.
                             e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 1 && long != null -> { held = true; onClose(); long() }
                             e.type == KeyEventType.KeyUp && !held && selected?.children?.isNotEmpty() == true -> { groupAt = 0; group = selected }
+                            // A page with sections shown: the same list, of its sections, at the one showing.
+                            e.type == KeyEventType.KeyUp && !held && selected != null && menuSections(selected, prefs).isNotEmpty() -> {
+                                val asStops = menuSections(selected, prefs).map { sec -> NavEntry(sec.label, selected.icon, selected = sec.selected, id = sec.id, onClick = sec.onClick) }
+                                groupAt = asStops.indexOfFirst { it.selected }.coerceAtLeast(0)
+                                group = selected.copy(children = asStops)
+                            }
                             e.type == KeyEventType.KeyUp && !held -> selected?.let { onClose(); it.onClick() }
                             e.type == KeyEventType.KeyUp -> held = false
                         }
@@ -228,7 +235,7 @@ internal fun DialFace(
             centre,
             style = MaterialTheme.typography.titleMedium,
             color = Color.White,
-            maxLines = 2,
+            maxLines = 3,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier.width(first + 20.dp),
         )

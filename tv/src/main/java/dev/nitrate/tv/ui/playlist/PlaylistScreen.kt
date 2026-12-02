@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 
 private val PagePadding = 58.dp
 
-/** Where a playlist is pinned: [onHome] as a Home tab, [inMenu] as a menu stop; the setters save it. */
+/** Where a playlist is pinned: [onHome] as a section of Home, [inMenu] as a menu stop; the setters save it. */
 class PlaylistPinning(
     val onHome: Boolean,
     val inMenu: Boolean,
@@ -99,9 +99,9 @@ fun PlaylistScreen(
     onPlayFrom: ((playlist: MediaItem, item: MediaItem) -> Unit)? = null,
     /** Everything in a video playlist (whole shows as their episodes), for where the user is and marking watched. */
     playlists: PlaylistPlaying? = null,
-    /** Shown at the top (Home's tabs, when the playlist is pinned there); the page then leaves focus to them. */
+    /** Shown at the top (Home's label, when the playlist is pinned there as a section of Home). */
     header: (@Composable () -> Unit)? = null,
-    /** Pinned to Home's tabs / in the menu (`DisplayPrefs.homePlaylists`/`menuPlaylists`), and changing that. Null: not offered. */
+    /** Pinned to Home as a section / in the menu (`DisplayPrefs.homePlaylists`/`menuPlaylists`), and changing that. Null: not offered. */
     pinning: PlaylistPinning? = null,
     /** Opens at this title's entry (a "Continue your playlists" card): scrolled to and focused. Null: the page's first button. */
     focusOn: String? = null,
@@ -149,7 +149,7 @@ fun PlaylistScreen(
     LaunchedEffect(target, entries != null) {
         if (placed) return@LaunchedEffect
         when {
-            focusOn == null -> { if (header == null) runCatching { playFocus.requestFocus() }; placed = true }
+            focusOn == null -> { runCatching { playFocus.requestFocus() }; placed = true }
             target >= 0 -> {
                 listState.scrollToItem(target)
                 // Asked over the next frames until the entry is laid out.

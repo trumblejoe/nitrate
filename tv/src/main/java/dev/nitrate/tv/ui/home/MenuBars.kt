@@ -81,6 +81,7 @@ import dev.nitrate.core.pages.CustomPage
 import dev.nitrate.core.pages.DisplayPrefs
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import dev.nitrate.core.pages.MenuGroups
 import dev.nitrate.core.pages.MenuLayout
 import kotlin.math.PI
@@ -164,13 +165,27 @@ internal fun SideMenu(
                 .padding(vertical = if (large) 48.dp else 28.dp, horizontal = if (large) 28.dp else 14.dp),
             verticalArrangement = Arrangement.spacedBy(if (large) 10.dp else 4.dp),
         ) {
+            val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+            // A page's sections, indented under its stop (the open page's; every page's when asked for).
+            // The section showing takes the menu's focus in place of its stop.
+            @Composable
+            fun Sections(entry: NavEntry, depth: Int) {
+                menuSections(entry, prefs).forEach { section ->
+                    SectionLine(
+                        section, large, depth, onClick = { onClose(); section.onClick() },
+                        modifier = if (entry.selected && section.selected) Modifier.focusRequester(menuFocus) else Modifier,
+                    )
+                }
+            }
             stops.forEach { entry ->
                 if (entry.children.isEmpty()) {
+                    val sectionTakesFocus = entry.selected && menuSections(entry, prefs).any { it.selected }
                     MenuPanelItem(
                         entry, large, indent = false, onClick = choose(entry),
                         onLongClick = entry.onLongClick?.let { l -> { onClose(); l() } },
-                        modifier = if (entry == target) Modifier.focusRequester(menuFocus) else Modifier,
+                        modifier = if (entry == target && !sectionTakesFocus) Modifier.focusRequester(menuFocus) else Modifier,
                     )
+                    Sections(entry, 1)
                 } else {
                     val here = entry.children.any { it.selected }
                     val open = openGroup == entry.id || here
@@ -198,19 +213,48 @@ internal fun SideMenu(
                             modifier = Modifier.focusRequester(groupFocus).then(if (entry == target && !here) Modifier.focusRequester(menuFocus) else Modifier),
                         )
                         if (open) entry.children.forEachIndexed { i, child ->
+                            val sectionTakesFocus = child.selected && menuSections(child, prefs).any { it.selected }
                             MenuPanelItem(
                                 child, large, indent = true, onClick = choose(child),
                                 onLongClick = child.onLongClick?.let { l -> { onClose(); l() } },
                                 modifier = Modifier
                                     .then(if (i == 0) Modifier.focusRequester(firstChild) else Modifier)
-                                    .then(if (child.selected) Modifier.focusRequester(menuFocus) else Modifier),
+                                    .then(if (child.selected && !sectionTakesFocus) Modifier.focusRequester(menuFocus) else Modifier),
                             )
+                            Sections(child, 2)
                         }
                     }
                     LaunchedEffect(focusFirst, open) {
                         if (focusFirst && open) { kotlinx.coroutines.delay(16); runCatching { firstChild.requestFocus() }; focusFirst = false }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** One of a page's sections in the rail, indented under its stop, a line in the accent joining them; the one showing marked. */
+@Composable
+private fun SectionLine(section: NavSection, large: Boolean, depth: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val accent = MaterialTheme.colorScheme.secondary
+    Row(Modifier.padding(start = (if (large) 36.dp else 20.dp) * depth).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(2.dp).fillMaxHeight().background(accent.copy(alpha = 0.55f)))
+        Surface(
+            onClick = onClick,
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(if (large) 14.dp else 10.dp)),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Color.Transparent,
+                contentColor = Color.White.copy(alpha = 0.85f),
+                focusedContainerColor = Color.White,
+                focusedContentColor = Color.Black,
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
+            modifier = Modifier.padding(start = 8.dp).fillMaxWidth().then(modifier)
+                .semantics { if (section.selected) stateDescription = "Showing now" },
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = if (large) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(section.label, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (section.selected) Box(Modifier.size(7.dp).background(accent, CircleShape))
             }
         }
     }
@@ -267,6 +311,118 @@ private fun MenuPanelItem(
  */
 @Composable
 internal fun MenuBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menuFocus: FocusRequester, toContent: () -> Unit, modifier: Modifier, endRoom: androidx.compose.ui.unit.Dp = 0.dp, toCorner: (() -> Unit)? = null) {
+    // The current page's sections, on a row of their own nearer the page (several may not fit beside
+    // the stops): ▲ from the page reaches them first, then the stops, then the corner.
+    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    val withSections = currentWithSections(entries, prefs)
+    val sections = withSections?.let { menuSections(it, prefs) }.orEmpty()
+    if (sections.isEmpty()) return StopsBar(entries, edge, overlay, menuFocus, toContent, modifier, endRoom, toCorner, towardsSections = null, stopsFocus = null)
+    val stopsFocus = remember { FocusRequester() }
+    val sectionsFocus = remember { FocusRequester() }
+    val shade = Color.Black.copy(alpha = 0.6f)
+    val background = when {
+        prefs.tvMenuBlack -> Modifier.background(Color.Black)
+        !overlay -> Modifier
+        edge == Edge.TOP -> Modifier.background(Brush.verticalGradient(listOf(shade, shade.copy(alpha = 0.35f), Color.Transparent)))
+        else -> Modifier.background(Brush.verticalGradient(listOf(Color.Transparent, shade.copy(alpha = 0.35f), shade)))
+    }
+    val sectionsRow: @Composable () -> Unit = {
+        SectionsBar(
+            sections, edge, menuFocus = menuFocus, ownFocus = sectionsFocus,
+            toStops = { runCatching { stopsFocus.requestFocus() } }, toContent = toContent, endRoom = endRoom,
+        )
+    }
+    Column(modifier.fillMaxWidth().then(background)) {
+        if (edge == Edge.BOTTOM) sectionsRow()
+        StopsBar(entries, edge, overlay = false, menuFocus = null, toContent, Modifier, endRoom, toCorner, towardsSections = { runCatching { sectionsFocus.requestFocus() } }, stopsFocus = stopsFocus)
+        if (edge == Edge.TOP) sectionsRow()
+    }
+}
+
+/** How tall the bar is: [BarHeight], and a row of sections under (or over) it when the current page shows them. */
+@Composable
+internal fun barHeight(entries: List<NavEntry>): androidx.compose.ui.unit.Dp =
+    if (currentWithSections(entries, dev.nitrate.tv.ui.components.LocalDisplayPrefs.current) != null) BarHeight + SectionsBarHeight else BarHeight
+
+internal val SectionsBarHeight = 56.dp
+
+/**
+ * The bar's row of the current page's sections, joined to its stop by a line in the accent: the one
+ * showing takes the menu's focus ([menuFocus]); towards the stops goes to them ([toStops]), towards
+ * the page back to it. Many sections scroll along it, fading at the edge.
+ */
+@Composable
+private fun SectionsBar(sections: List<NavSection>, edge: Edge, menuFocus: FocusRequester, ownFocus: FocusRequester, toStops: () -> Unit, toContent: () -> Unit, endRoom: androidx.compose.ui.unit.Dp) {
+    val accent = MaterialTheme.colorScheme.secondary
+    val towardsPage = if (edge == Edge.TOP) Key.DirectionDown else Key.DirectionUp
+    val towardsStops = if (edge == Edge.TOP) Key.DirectionUp else Key.DirectionDown
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val showing = sections.indexOfFirst { it.selected }.coerceAtLeast(0)
+    LaunchedEffect(showing) { runCatching { listState.scrollToItem(showing) } }
+    Row(Modifier.fillMaxWidth().height(SectionsBarHeight).padding(end = endRoom), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(start = 58.dp).width(18.dp).height(2.dp).background(accent.copy(alpha = 0.7f)))
+        LazyRow(
+            Modifier.weight(1f)
+                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val fade = 56.dp.toPx()
+                    if (listState.canScrollForward) drawRect(
+                        Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                    )
+                }
+                .focusRequester(ownFocus)
+                .focusProperties {
+                    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                    enter = { menuFocus }
+                }
+                .focusGroup()
+                .onPreviewKeyEvent { e ->
+                    when (e.key) {
+                        towardsStops -> { if (e.type == KeyEventType.KeyDown) toStops(); true }
+                        towardsPage -> { if (e.type == KeyEventType.KeyDown) toContent(); true }
+                        else -> false
+                    }
+                },
+            state = listState,
+            contentPadding = PaddingValues(start = 8.dp, end = 50.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            itemsIndexed(sections, key = { _, s -> s.id }) { _, section ->
+                Surface(
+                    onClick = section.onClick,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = if (section.selected) Color.White.copy(alpha = 0.14f) else Color.Transparent,
+                        contentColor = Color.White.copy(alpha = 0.85f),
+                        focusedContainerColor = Color.White,
+                        focusedContentColor = Color.Black,
+                    ),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
+                    modifier = Modifier.then(if (section.selected) Modifier.focusRequester(menuFocus) else Modifier)
+                        .semantics { if (section.selected) stateDescription = "Showing now" },
+                ) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(section.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        if (section.selected) Box(Modifier.size(6.dp).background(accent, CircleShape))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The bar's row of stops. With [towardsSections], the page's sections are a row of their own between
+ * the stops and the page: moving towards the page goes there instead of to the page, and [stopsFocus]
+ * brings focus back to the current page's stop.
+ */
+@Composable
+private fun StopsBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menuFocus: FocusRequester?, toContent: () -> Unit, modifier: Modifier, endRoom: androidx.compose.ui.unit.Dp, toCorner: (() -> Unit)?, towardsSections: (() -> Unit)?, stopsFocus: FocusRequester?) {
+    val ownFocus = remember { FocusRequester() }
+    @Suppress("NAME_SHADOWING") val menuFocus = menuFocus ?: ownFocus
     val shade = Color.Black.copy(alpha = 0.6f)
     val background = when {
         dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvMenuBlack -> Modifier.background(Color.Black)
@@ -321,9 +477,13 @@ internal fun MenuBar(entries: List<NavEntry>, edge: Edge, overlay: Boolean, menu
                     return@onPreviewKeyEvent true
                 }
                 if (e.key != towardsPage) return@onPreviewKeyEvent false
-                if (e.type == KeyEventType.KeyDown) toContent()
+                if (e.type == KeyEventType.KeyDown) (towardsSections ?: toContent)()
                 true
-            },
+            }
+            .then(if (stopsFocus != null) Modifier.focusRequester(stopsFocus).focusProperties {
+                @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                enter = { ownFocus }
+            }.focusGroup() else Modifier),
         state = listState,
         contentPadding = PaddingValues(start = 50.dp, end = if (endRoom > 0.dp) 12.dp else 50.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),

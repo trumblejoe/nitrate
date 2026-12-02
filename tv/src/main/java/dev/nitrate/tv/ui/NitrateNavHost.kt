@@ -174,9 +174,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     val storedPrefs by remember(userId) { userId?.let { container.displaySettings.prefs(it) } ?: kotlinx.coroutines.flow.flowOf(dev.nitrate.core.pages.DisplayPrefs()) }
         .collectAsState(dev.nitrate.core.pages.DisplayPrefs())
     val menuPlaylists = storedPrefs.menuPlaylists
-    val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists) {
+    // Each page's sections (Home's pinned pages, each library's tabs) for the menu, from what's stored.
+    val menuSections = dev.nitrate.tv.ui.home.rememberMenuSections(container, libraries, customPages, storedPrefs.homePlaylists)
+    // A section chosen in the menu for a page that isn't open: that page opens on it.
+    val startSection = remember { dev.nitrate.tv.ui.home.StartSection() }
+    val menuCatalog = remember(libraries, customPages, nav, channelsOn, menuPlaylists, menuSections) {
         dev.nitrate.tv.ui.home.menuCatalog(
-            libraries, customPages, playlists = menuPlaylists, actions =
+            libraries, customPages, playlists = menuPlaylists, sections = menuSections, actions =
             dev.nitrate.tv.ui.home.MenuActions(
                 onSearch = { nav.navigate(SearchRoute(), fromHome) },
                 onHome = {
@@ -196,6 +200,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onNowPlaying = { nav.navigate(NowPlayingRoute) { launchSingleTop = true } },
                 onMore = { nav.navigate(MoreRoute, fromHome) },
                 onPlaylist = { id -> nav.navigate(PlaylistRoute(id), fromHome) },
+                onSection = { stop, section ->
+                    startSection.set(stop, section)
+                    if (stop == dev.nitrate.core.pages.MenuStops.HOME) {
+                        val atHome = nav.currentBackStackEntry?.destination?.hasRoute(HomeRoute::class) == true
+                        if (!atHome && !nav.popBackStack(HomeRoute, inclusive = false)) nav.navigate(HomeRoute) { launchSingleTop = true }
+                    } else libraries.firstOrNull { dev.nitrate.core.pages.MenuStops.library(it.id) == stop }?.let { nav.navigate(LibraryRoute(it.id), fromHome) }
+                },
                 onSignOut = {
                     scope.launch {
                         container.signOut()
@@ -206,7 +217,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             ),
         )
     }
-    // A playlist's page: on its own (PlaylistRoute) or as a Home tab (pinned), with pinning in its More.
+    // A playlist's page: on its own (PlaylistRoute) or as a section of Home (pinned), with pinning in its More.
     fun savePrefs(change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs) {
         val user = userId ?: return
         scope.launch { container.displaySettings.savePrefs(user, change(container.displaySettings.prefs(user).first())) }
@@ -251,7 +262,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     ProvideDisplayPrefs(container, userId) {
     NitrateTheme {
-    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog) {
+    androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides menuCatalog, dev.nitrate.tv.ui.home.LocalStartSection provides startSection) {
     NavHost(
         navController = nav,
         startDestination = startRoute,

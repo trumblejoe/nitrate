@@ -70,12 +70,12 @@ class PageLooksTest {
         assertEquals(PageArrangement.ROWS, PageArrangement.FULL_ART.next())
     }
 
-    @Test fun aPageCanHaveItsOwnTabStyle() {
-        val prefs = PageLooks.change(DisplayPrefs(), "library/films") { it.copy(tabStyle = TabStyle.NEON) }
-        assertEquals(TabStyle.NEON, PageLooks.forPage(prefs, "library/films/genres").tvTabStyle)
-        assertEquals(TabStyle.CHIPS, PageLooks.forPage(prefs, PageKeys.HOME).tvTabStyle)
+    @Test fun aLibrarysSectionsShareItsLayout() {
+        val prefs = PageLooks.change(DisplayPrefs(), "library/films") { it.copy(focusStyle = FocusStyle.GLOW) }
+        assertEquals(FocusStyle.GLOW, PageLooks.forPage(prefs, "library/films/tab/genres").tvFocusStyle)
+        assertEquals(FocusStyle.GROW, PageLooks.forPage(prefs, PageKeys.HOME).tvFocusStyle)
         val everywhere = PageLooks.useEverywhere(prefs, "library/films")
-        assertEquals(TabStyle.NEON, everywhere.tvTabStyle)
+        assertEquals(FocusStyle.GLOW, everywhere.tvFocusStyle)
         assertTrue(everywhere.pageLooks.isEmpty())
     }
 

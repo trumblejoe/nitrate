@@ -104,7 +104,7 @@ fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (Med
 /**
  * Home's setup, laid out like a library's: its theme, then its tabs. "Home" (its own rows) comes
  * first and always shows; the user's own pages follow, shown as tabs when switched on (pinned), and
- * "Add your own tab" makes a new one.
+ * "Add your own section" makes a new one.
  */
 @Composable
 fun HomeSetupScreen(container: AppContainer) {
@@ -162,13 +162,13 @@ fun HomeSetupScreen(container: AppContainer) {
         )
     }
     renaming?.let { page ->
-        NameDialog("Rename tab", page.title, onDismiss = { renaming = null }) { name ->
+        NameDialog("Rename section", page.title, onDismiss = { renaming = null }) { name ->
             save(pages.map { if (it.id == page.id) it.copy(title = name.trim().ifEmpty { it.title }) else it })
             renaming = null
         }
     }
     if (adding) {
-        NameDialog("Your own tab", "", onDismiss = { adding = false }) { name ->
+        NameDialog("Your own section", "", onDismiss = { adding = false }) { name ->
             val made = CustomPage(dev.nitrate.tv.ui.rows.newId(), name.trim().ifEmpty { "My page" }, pinned = true)
             save(pages + made)
             adding = false
@@ -233,7 +233,7 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
 
 @Composable
 private fun TabsLabel() {
-    Text("Tabs", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+    Text("Sections", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
 }
 
 /** A tab: [shown] is its switch (null for one that always shows). */
@@ -252,7 +252,7 @@ private fun TabItem(label: String, detail: String?, shown: Boolean?, modifier: M
 private fun AddTabItem(onClick: () -> Unit) {
     ListItem(
         selected = false, onClick = onClick,
-        headlineContent = { Text("Add your own tab") },
+        headlineContent = { Text("Add your own section") },
         supportingContent = { Text("\"Kids\", \"4K\", \"Unwatched horror\"…") },
         trailingContent = { Text("+", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
@@ -270,7 +270,7 @@ private fun TabActions(
     onMove: ((Int) -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onRows: (() -> Unit)? = null,
-    removeLabel: String = "Remove this tab",
+    removeLabel: String = "Remove this section",
     onRemove: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
@@ -279,7 +279,7 @@ private fun TabActions(
         // The first choice takes focus, whichever it is.
         var focusTaken = false
         fun first(): Modifier = if (focusTaken) Modifier else { focusTaken = true; Modifier.focusRequester(focus) }
-        if (hidden != null && onToggle != null) Button(onClick = onToggle, modifier = first()) { Text(if (hidden) "Show this tab" else "Hide this tab") }
+        if (hidden != null && onToggle != null) Button(onClick = onToggle, modifier = first()) { Text(if (hidden) "Show this section" else "Hide this section") }
         if (onRows != null) OutlinedButton(onClick = onRows, modifier = first()) { Text("Rows: order, hide, add") }
         if (onMove != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { onMove(-1) }, enabled = upEnabled, modifier = if (upEnabled) first() else Modifier) { Text("Move up") }
@@ -293,7 +293,7 @@ private fun TabActions(
 
 /**
  * One library's tabs: every kind it offers and the user's own, in order. OK on a tab: show or hide
- * it, move it, rename it, edit its rows (row tabs), or remove it (your own). "Add your own tab" at
+ * it, move it, rename it, edit its rows (row tabs), or remove it (your own). "Add your own section" at
  * the end.
  */
 @Composable
@@ -346,14 +346,14 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     }
 
     renaming?.let { tab ->
-        NameDialog("Rename tab", tab.label, onDismiss = { renaming = null }) { name ->
+        NameDialog("Rename section", tab.label, onDismiss = { renaming = null }) { name ->
             save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != it.kind.label }) else it })
             renaming = null
         }
     }
     if (adding) {
-        NameDialog("Your own tab", "", onDismiss = { adding = false }) { name ->
-            val made = LibraryTabs.newOwn(tabs, name.trim().ifEmpty { "My tab" })
+        NameDialog("Your own section", "", onDismiss = { adding = false }) { name ->
+            val made = LibraryTabs.newOwn(tabs, name.trim().ifEmpty { "My section" })
             save(tabs + made)
             adding = false
             // Straight on to its rows: an empty tab shows nothing.

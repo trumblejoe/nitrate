@@ -67,7 +67,7 @@ fun FullArtPage(
     onEditPage: () -> Unit,
     insets: MenuInsets = MenuInsets(),
     modifier: Modifier = Modifier,
-    /** Above the first row, top right (a library's tabs): Up from the first row, Down back. */
+    /** Where you are (the page's name and section), top left; not focusable: Up from the first row goes to the menu. */
     header: (@Composable () -> Unit)? = null,
 ) {
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description). With Watch groups
@@ -75,9 +75,6 @@ fun FullArtPage(
     val togetherOn = dev.nitrate.tv.ui.partners.LocalTogetherCards.current != null
     @Suppress("NAME_SHADOWING") val rows = dev.nitrate.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.nitrate.core.partners.TogetherRow.ROW_KEYS })
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    val headerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-    // The page sees keys before the tabs over it: while they have focus, the keys are theirs.
-    var headerFocused by remember { mutableStateOf(false) }
     val shown = rows.filter { it.items.isNotEmpty() }
     if (shown.isEmpty()) {
         Box(modifier.fillMaxSize(), Alignment.Center) { Text("Nothing here yet") }
@@ -136,7 +133,6 @@ fun FullArtPage(
         modifier
             .fillMaxSize()
             .onPreviewKeyEvent { event ->
-                if (headerFocused) return@onPreviewKeyEvent false
                 val down = event.type == KeyEventType.KeyDown
                 when (event.key) {
                     // Past the first/last item: on to the menu if it's that way, else round to the other
@@ -162,7 +158,6 @@ fun FullArtPage(
                         if (down) when {
                             along && current > 0 -> itemIndex[row.key] = current - 1
                             rowIndex > 0 -> { val previous = shown[rowIndex - 1]; if (along) itemIndex[previous.key] = previous.items.lastIndex.coerceAtLeast(0); rowKey = previous.key }
-                            header != null -> runCatching { headerFocus.requestFocus() }
                             else -> reachMenu(event.key)
                         }
                         true
@@ -227,21 +222,9 @@ fun FullArtPage(
             )
         }
 
-        header?.let { tabs ->
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(end = insets.end + dev.nitrate.tv.ui.components.LocalClockRoom.current, top = 20.dp + insets.top)
-                    .focusRequester(headerFocus)
-                    .onFocusChanged { headerFocused = it.hasFocus }
-                    .focusGroup()
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        when (e.key) {
-                            Key.DirectionDown -> { runCatching { pageFocus.requestFocus() }; true }
-                            Key.DirectionUp -> { reachMenu(e.key); true }
-                            else -> false
-                        }
-                    },
-            ) { tabs() }
+        // Where you are (the page's name and section), small at the top left; never focusable.
+        header?.let { label ->
+            Box(Modifier.align(Alignment.TopStart).padding(start = insets.start, top = insets.top)) { label() }
         }
 
     }

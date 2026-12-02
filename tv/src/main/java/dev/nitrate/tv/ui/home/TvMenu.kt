@@ -107,6 +107,12 @@ data class NavEntry(
     val onLongClick: (() -> Unit)? = null,
     /** A group (`group:<id>`): OK opens it in place onto these stops instead of going anywhere. */
     val children: List<NavEntry> = emptyList(),
+    /** The page's sections (a library's Recommended, All…; Home's pinned pages), shown under the stop. */
+    val sections: List<NavSection> = emptyList(),
+    /** The page's own picture (a library's), behind its sections in the overlay. */
+    val art: String? = null,
+    /** A short readout about the page known without asking the server ("412 titles · 3 in progress"). */
+    val readout: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -382,11 +388,12 @@ fun TvMenu(
                     onLast -> Edge.BOTTOM
                     else -> null
                 }
+                val barRoom = barHeight(stops)
                 Box(Modifier.fillMaxSize()) {
                     page(when {
                         autoHide || edge == null -> MenuInsets()
-                        edge == Edge.TOP -> MenuInsets(top = BarHeight)
-                        else -> MenuInsets(bottom = BarHeight)
+                        edge == Edge.TOP -> MenuInsets(top = barRoom)
+                        else -> MenuInsets(bottom = barRoom)
                     })
                     edge?.let { e ->
                         MenuBar(
@@ -490,8 +497,23 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry("Customize this page", NavIcons.customize, id = CUSTOMIZE_STOP, onClick = { customize.openPage() }) else null
     // The overlay's pop-up shows More's stops in a section of their own, so it has no More stop.
     val popup = style == TvMenuStyle.OVERLAY
-    val more = if (popup) marked.more(prefs) else emptyList()
-    val stops = marked.stops(prefs)
+    // The open page's sections, as the page tells them (which shows, switching in place), over the
+    // stored ones the catalog has for its stop.
+    val sectionHost = remember { SectionHost() }
+    val liveSections = sectionHost.sections
+    val liveCurrent = sectionHost.current
+    fun NavEntry.live(): NavEntry = when {
+        id == current && liveSections.size > 1 -> copy(sections = liveSections.map { s ->
+            sections.firstOrNull { it.id == s.id }.let { stored ->
+                NavSection(s.id, s.label, selected = s.id == liveCurrent, detail = stored?.detail, preview = stored?.preview.orEmpty()) { sectionHost.onSelect(s.id) }
+            }
+        })
+        id == current -> copy(sections = emptyList())
+        children.isNotEmpty() -> copy(children = children.map { it.live() })
+        else -> this
+    }
+    val more = if (popup) marked.more(prefs).map { it.live() } else emptyList()
+    val stops = marked.stops(prefs).map { it.live() }
         .let { s -> if (popup) s.filter { it.id != MenuStops.MORE } else s }
         .let { s -> if (customizeStop == null) s else s.indexOfFirst { it.id == dev.nitrate.core.pages.MenuStops.SETTINGS }.let { at -> if (at < 0) s + customizeStop else s.take(at) + customizeStop + s.drop(at) } }
         .let { s -> if (music && marked.nowPlaying != null) listOf(marked.nowPlaying) + s else s }
@@ -506,10 +528,12 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
         )
     }
     TvMenu(
-        style, stops, marked.dial(prefs), overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
+        style, stops, marked.dial(prefs).map { it?.live() }, overlay, autoHide = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE, corner = corner,
         more = more,
     ) { insets ->
-        ThemedPage(pageKey, insets, customize) { content(insets) }
+        CompositionLocalProvider(LocalSectionHost provides sectionHost) {
+            ThemedPage(pageKey, insets, customize) { content(insets) }
+        }
     }
 }
 

@@ -118,6 +118,8 @@ class MenuActions(
     val onPlaylist: (String) -> Unit = {},
     /** Sign out (the profile corner's account panel; easy mode asks first). */
     val onSignOut: (() -> Unit)? = null,
+    /** A section of a page that isn't open (stop id, section id): opens the page on it. */
+    val onSection: (String, String) -> Unit = { _, _ -> },
 )
 
 /**
@@ -197,7 +199,23 @@ class MenuCatalog(
  * The menu's stops for these libraries, custom pages and the playlists added to it ([playlists]:
  * id → name); [current] is underlined.
  */
-fun menuCatalog(libraries: List<MediaItem>, pages: List<CustomPage>, actions: MenuActions, current: String = MenuStops.HOME, playlists: Map<String, String> = emptyMap()): MenuCatalog {
+fun menuCatalog(
+    libraries: List<MediaItem>,
+    pages: List<CustomPage>,
+    actions: MenuActions,
+    current: String = MenuStops.HOME,
+    playlists: Map<String, String> = emptyMap(),
+    /** Each page's sections by stop id (Home, each library), as stored: [MenuStopInfo]. */
+    sections: Map<String, MenuStopInfo> = emptyMap(),
+): MenuCatalog {
+    fun NavEntry.withSections(): NavEntry {
+        val info = sections[id] ?: return this
+        // One section is just the page: nothing to choose between.
+        return copy(
+            sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, s.label, detail = info.details[s.id], preview = info.previews[s.id].orEmpty()) { actions.onSection(id, s.id) } },
+            art = info.art, readout = info.readout,
+        )
+    }
     val list = buildList {
         add(NavEntry("Search", NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
         add(NavEntry("Home", NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
@@ -210,16 +228,35 @@ fun menuCatalog(libraries: List<MediaItem>, pages: List<CustomPage>, actions: Me
         add(NavEntry("More", NavIcons.more, id = MenuStops.MORE, onClick = actions.onMore))
         add(NavEntry("Settings", NavIcons.settings, id = MenuStops.SETTINGS, onClick = actions.onSettings))
         add(NavEntry("Switch user", NavIcons.profile, id = MenuStops.PROFILES, onLongClick = actions.onQuickSwitch, onClick = actions.onProfiles))
-    }.map { if (it.id == current) it.copy(selected = true) else it }
+    }.map { if (it.id == current) it.copy(selected = true) else it }.map { it.withSections() }
     val listsLike = libraries.filter { it.collection == CollectionKind.BOX_SETS || it.collection == CollectionKind.PLAYLISTS }.map { it.id }.toSet()
     return MenuCatalog(
         list.associateBy { it.id },
-        // Pinned pages are Home's tabs, so they aren't stops by default (they can still be added in Menu stops).
+        // Pinned pages are Home's sections, so they aren't stops by default (they can still be added in Menu stops).
         MenuStops.defaults(libraries.map { it.id }, emptyList()) + playlists.keys.map(MenuStops::playlist),
         nowPlaying = NavEntry("Now playing", NavIcons.music, id = NOW_PLAYING_STOP, onClick = actions.onNowPlaying),
         moreDefaults = MenuStops.defaultMore(list.map { it.id }) { it in listsLike },
         signOut = actions.onSignOut,
     )
+}
+
+/**
+ * What the menu knows about a page's stop without asking the server: its [sections] (core
+ * `PageSections`, from what's stored), its picture, a readout, and short counts per section from
+ * what was last loaded ([details], by section id).
+ */
+data class MenuStopInfo(
+    val sections: List<dev.nitrate.core.pages.PageSection>,
+    val art: String? = null,
+    val readout: String? = null,
+    val details: Map<String, String> = emptyMap(),
+    /** A few titles per section (by id) from what was last loaded; [PAGE_PREVIEW] for the page as a whole. */
+    val previews: Map<String, List<MediaItem>> = emptyMap(),
+) {
+    companion object {
+        /** [previews]' key for titles from the page as a whole (shown for a section with none of its own). */
+        const val PAGE_PREVIEW = ""
+    }
 }
 
 /** The menu stop that leads back to the listening player (not one the user arranges). */

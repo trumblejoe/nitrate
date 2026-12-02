@@ -293,7 +293,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
             )
             if (hasTabs) ListItem(
                 selected = false, onClick = { open = "tabs" },
-                headlineContent = { Text("Tabs") },
+                headlineContent = { Text("Sections") },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (!hasRows) Modifier.focusRequester(first) else Modifier,
             )
@@ -322,19 +322,10 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         Column {
             ThemeItem(prefs.pageThemes[owner], first.takeIf { !hasRows && !hasTabs }) { open = "theme" }
             BackgroundItem(prefs.pageBackdrops[owner]) { open = "background" }
-            if (hasTabs) {
-                val style = PageLooks.resolved(prefs, owner).tabStyle ?: prefs.tvTabStyle
-                ChoiceItem("Tab style", style.label) { open = "tabStyle" }
-            }
         }
         when (open) {
             "theme" -> ThemeChoice(container, owner, name) { open = null }
             "background" -> BackgroundChoice(container, owner, name) { open = null }
-            "tabStyle" -> dev.nitrate.tv.ui.components.TabStylePicker(
-                PageLooks.resolved(prefs, owner).tabStyle ?: prefs.tvTabStyle,
-                onPick = { style -> container.changePrefs { PageLooks.change(it, owner) { look -> look.copy(tabStyle = style) } }; open = null },
-                onDismiss = { open = null },
-            )
         }
     }
     item {

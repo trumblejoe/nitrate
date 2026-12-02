@@ -35,10 +35,11 @@ import kotlinx.coroutines.launch
 private val PagePadding = 58.dp
 
 /**
- * A page of rows (Home's tabs, a library's Genres, Studios, Decades or own tab) shown as its rows
+ * A page of rows (Home's sections, a library's Genres, Studios, Decades or own section) shown as its rows
  * ([rowsContent], each row with its own look) or its titles together in one of the All tab's views,
  * chosen in Customize → View ([dev.nitrate.tv.ui.pages.ReportTabView]); saved per page under [viewKey].
- * [upTo] is the chosen tab: ▲ from a grid's first row goes there.
+ * [upTo] is where focus goes when the view changes in Customize (the page itself); ▲ from a grid's
+ * first row leaves the page for the menu, as from rows.
  */
 @Composable
 fun RowsOrTitles(
@@ -78,7 +79,7 @@ fun RowsOrTitles(
     } else {
         // Spoiler-safe as the rows themselves show them.
         val items = dev.nitrate.tv.ui.partners.spoilerSafe(remember(rows) { rows.flatMap { it.items }.distinctBy { it.id } })
-        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, upTo = upTo, label = label)
+        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, label = label)
     }
 }
 
@@ -97,7 +98,7 @@ internal fun TitlesInView(
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
     empty: String = "Nothing here yet.",
-    /** Where ▲ from the grid's first row goes (the chosen tab); else into the tabs. */
+    /** Where ▲ from the grid's first row goes; null: off the page, to the menu. */
     upTo: FocusRequester? = null,
     label: String = "",
 ) {
@@ -119,12 +120,9 @@ internal fun TitlesInView(
         return
     }
     // As the All tab: the page theme and the focused title behind, Home's cards, Fixed or Scrolling grid.
-    val target = upTo ?: remember { FocusRequester() }
     TitleGrid(
         items, view, columns, repository, label,
-        bar = {
-            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().then(if (upTo == null) Modifier.focusRequester(target).focusGroup() else Modifier)) { header() }
-        },
-        upTo = target, onOpen = onOpen, onPlay = onPlay, music = music, empty = empty,
+        bar = { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) { header() } },
+        upTo = upTo, onOpen = onOpen, onPlay = onPlay, music = music, empty = empty,
     )
 }

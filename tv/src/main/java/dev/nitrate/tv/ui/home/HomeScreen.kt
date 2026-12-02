@@ -92,57 +92,53 @@ fun HomeScreen(
     // Home's own layout (it may differ from every page's: core PageLooks).
     val prefs = dev.nitrate.core.pages.PageLooks.forPage(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current, PageKeys.HOME)
     val fullArt = prefs.tvArrangement.fullArt
-    val pinnedPages = customPages.filter { it.pinned }
-    // Playlists pinned to Home are tabs too, after the pages ("playlist:<id>").
+    // Home's sections: Home, then the pages pinned to it, then the playlists pinned to it. They're
+    // shown in the menu (under Home's stop), never on the page.
     val pinnedPlaylists = if (playlistPage == null) emptyMap() else dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.homePlaylists
-    // Pinned pages are Home's other tabs (as a library's tabs are): "Home" first, then each page.
-    var pageTab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
-    val openPage = pinnedPages.firstOrNull { it.id == pageTab }
-    val openPlaylist = pageTab?.removePrefix(PLAYLIST_TAB)?.takeIf { pageTab!!.startsWith(PLAYLIST_TAB) && it in pinnedPlaylists }
-    val otherTabs = pinnedPages.map { dev.nitrate.tv.ui.components.PageTab(it.id, it.title) } +
-        pinnedPlaylists.map { (id, name) -> dev.nitrate.tv.ui.components.PageTab(PLAYLIST_TAB + id, name) }
-    val openTab = openPage?.id ?: openPlaylist?.let { PLAYLIST_TAB + it }
-    val tabFocus = remember { mutableMapOf<String, FocusRequester>() }
-    fun tabFocus(key: String) = tabFocus.getOrPut(key) { FocusRequester() }
+    val sections = dev.nitrate.core.pages.PageSections.forHome(customPages, pinnedPlaylists)
+    val start = LocalStartSection.current
     var switched by remember { mutableStateOf<String?>(null) }
+    var sectionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start.take(dev.nitrate.core.pages.MenuStops.HOME)) }
+    LaunchedEffect(start.version) { start.take(dev.nitrate.core.pages.MenuStops.HOME)?.let { sectionId = it; switched = "start#" + System.nanoTime() } }
+    val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId) ?: sections.first()
+    val openPage = section.customPageId?.let { id -> customPages.firstOrNull { it.id == id } }
+    val openPlaylist = section.playlistId
     LaunchedEffect(switched) {
-        val key = switched?.substringBefore('#') ?: return@LaunchedEffect
-        // The new page and its tabs are composed a frame or two later: focus stays on the tab chosen.
-        repeat(10) {
-            kotlinx.coroutines.delay(32)
-            if (runCatching { tabFocus(key).requestFocus() }.isSuccess) return@LaunchedEffect
+        if (switched == null) return@LaunchedEffect
+        // The new section is composed a frame or two later: focus goes into it, never left in the menu.
+        repeat(20) {
+            kotlinx.coroutines.delay(48)
+            if (runCatching { content.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
     }
-    // Back on a pinned page goes to Home's own tab first (as on a library's other tabs).
-    androidx.activity.compose.BackHandler(enabled = openTab != null) {
-        pageTab = null; switched = "home#" + System.nanoTime()
-    }
-    val tabs: (@Composable () -> Unit)? = if (otherTabs.isEmpty()) null else {
+    fun select(id: String) { if (id != section.id) { sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }; switched = id + "#" + System.nanoTime() } }
+    // Back on a pinned page goes to Home itself first (as on a library's other sections).
+    androidx.activity.compose.BackHandler(enabled = !section.isHome) { select(dev.nitrate.core.pages.PageSection.HOME) }
+    // Where you are, small at the top left, once Home has sections to tell apart; not focusable.
+    val tabs: (@Composable () -> Unit)? = if (sections.size < 2) null else {
         {
-            Row(Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                dev.nitrate.tv.ui.components.PageTabs(
-                    listOf(dev.nitrate.tv.ui.components.PageTab("home", "Home")) + otherTabs,
-                    selected = openTab ?: "home",
-                    onSelect = { id -> pageTab = id.takeIf { it != "home" }; switched = id + "#" + System.nanoTime() },
-                    focusFor = ::tabFocus,
-                )
-            }
+            SectionLabel(
+                "Home", section.label.takeIf { !section.isHome },
+                Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp),
+            )
         }
     }
     MainMenu(dev.nitrate.core.pages.MenuStops.HOME, overlay = fullArt) { insets ->
+    ReportSections(sections, section.id, ::select)
     // Channel/Page keys step through Home and its pinned pages from anywhere on the page.
-    val tabIds = listOf("home") + otherTabs.map { it.key }
     Box(Modifier.fillMaxSize()
-        .tabKeys(tabIds, openTab ?: "home") { id -> pageTab = id.takeIf { it != "home" }; switched = id + "#" + System.nanoTime() }
+        .tabKeys(sections.map { it.id }, section.id, ::select)
         .onFocusChanged { homeHasFocus = it.hasFocus }.focusRequester(content).focusGroup()) {
     if (openPlaylist != null && playlistPage != null) {
-        key(openPlaylist) { playlistPage(openPlaylist) { Box(Modifier.padding(top = insets.top, end = insets.end)) { tabs!!() } } }
+        key(openPlaylist) { playlistPage(openPlaylist) { Box(Modifier.padding(top = insets.top, start = insets.start)) { tabs!!() } } }
     } else if (openPage != null) {
-        // The page draws its tabs again as it goes from loading to its rows: keep focus on the tab
-        // chosen through that (only just after choosing it, so later reloads never take focus).
+        // The page is drawn again as it goes from loading to its rows: focus goes into it through that
+        // (only just after choosing it, so later reloads never take focus).
         var chosenAt by remember(openPage.id) { mutableStateOf(System.currentTimeMillis()) }
-        PinnedPage(openPage, repository, displaySettings, changes, dataCache, fullArt, insets, tabs!!, onOpen, onPlay, tabFocus(openPage.id),
+        key(openPage.id) {
+        PinnedPage(openPage, repository, displaySettings, changes, dataCache, fullArt, insets, tabs!!, onOpen, onPlay, content,
             onRedrawn = { if (System.currentTimeMillis() - chosenAt < 4_000) switched = openPage.id + "#" + System.nanoTime() })
+        }
     } else when (val s = state) {
         RowsState.Loading -> dev.nitrate.tv.ui.components.RowsPlaceholder()
         is RowsState.Error -> Box(Modifier.fillMaxSize(), Alignment.Center) {
@@ -171,6 +167,11 @@ fun HomeScreen(
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides vm) { page(tabs) }
         }
     }
+        // The section's name large for a moment after it changes, then just the label.
+        SectionFlash(
+            section.id, section.label, sections.indexOfFirst { it.id == section.id }, sections.size,
+            Modifier.align(Alignment.TopStart).padding(start = 58.dp + insets.start, top = 64.dp + insets.top),
+        )
     }
     }
     // Start on the rows, not the menu (the menu is a press to the left).
@@ -187,10 +188,7 @@ fun HomeScreen(
     }
 }
 
-/** Tab ids of playlists pinned to Home. */
-internal const val PLAYLIST_TAB = "playlist:"
-
-/** A pinned page as one of Home's tabs: its rows, laid out as Home is, the tabs above them. */
+/** A pinned page as one of Home's sections: its rows, laid out as Home is, the page's label above them. */
 @Composable
 private fun PinnedPage(
     page: dev.nitrate.core.pages.CustomPage,
@@ -203,7 +201,7 @@ private fun PinnedPage(
     tabs: @Composable () -> Unit,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
-    /** The page's tab: ▲ from a grid's first row goes there. */
+    /** Home's own focus: where focus goes after the page's view changes in Customize. */
     tabFocus: FocusRequester,
     onRedrawn: () -> Unit,
 ) {
@@ -214,9 +212,9 @@ private fun PinnedPage(
     if (editing) PageEditor(page.title, vm, repository, libraryId = null, onDone = { editing = false })
     val shape = when (val s = state) { is RowsState.Loaded -> if (s.rows.isEmpty()) "empty" else "rows"; is RowsState.Error -> "error"; RowsState.Loading -> "loading" }
     LaunchedEffect(shape) { onRedrawn() }
-    // The tabs where they are on the full page: top right with full art, else top left.
+    // The label where it is on the full page: top left.
     val placedTabs: @Composable () -> Unit = {
-        Box(Modifier.fillMaxWidth().padding(end = insets.end), contentAlignment = if (fullArt) Alignment.TopEnd else Alignment.TopStart) { tabs() }
+        Box(Modifier.fillMaxWidth().padding(start = insets.start), contentAlignment = Alignment.TopStart) { tabs() }
     }
     when (val s = state) {
         is RowsState.Loaded -> when {

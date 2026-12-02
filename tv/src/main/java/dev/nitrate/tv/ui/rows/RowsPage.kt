@@ -93,8 +93,8 @@ fun RowsPage(
     /** An "Edit page" button after the rows: off everywhere now (Settings → Display → Pages does it; holding OK on a row offers it too). */
     editButton: Boolean = false,
     /**
-     * Focus coming into the page goes to the card left, else the first row, never the tabs above them
-     * (Home: opening it or coming back to it). Library pages keep it off: they open on their tab.
+     * Focus coming into the page goes to the card left, else the first row (opening the page or coming
+     * back to it). Home and library pages have it on.
      */
     startOnRows: Boolean = false,
 ) {
@@ -137,7 +137,7 @@ fun RowsPage(
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
     // Into the row at [index] by hand (from a column down the side, where the focus search between
     // rows found nothing): placed first, since it may not be composed, then asked until it has focus.
-    // False when there's no such row (Up from the first goes on to the tabs as usual).
+    // False when there's no such row (Up from the first goes on off the page, to the menu, as usual).
     fun toRow(index: Int): Boolean {
         val target = rows.getOrNull(index) ?: return false
         pageScope.launch {
@@ -259,10 +259,10 @@ fun RowsPage(
     var styleNote by remember { mutableStateOf<Pair<String, Long>?>(null) }
     LaunchedEffect(styleNote) { if (styleNote != null) { kotlinx.coroutines.delay(2_500); styleNote = null } }
     // Focus coming into the page (opening it, coming back to it) goes to the card left, else the first
-    // row: never the tabs above them, which are the first thing on the page (see startOnRows).
+    // row (see startOnRows).
     Box(modifier.fillMaxSize()
         // Holding ▲ on a row: straight to the first row (on a long page that's many presses). The first
-        // press has moved up one already; the repeats are taken here, so they never run on into the tabs.
+        // press has moved up one already; the repeats are taken here, so they never run on off the page.
         .onPreviewKeyEvent { e ->
             if (e.key != Key.DirectionUp || e.type != KeyEventType.KeyDown || e.nativeKeyEvent.repeatCount == 0) return@onPreviewKeyEvent false
             if (focusedRowIndex !in rows.indices) return@onPreviewKeyEvent false
@@ -279,7 +279,7 @@ fun RowsPage(
         }
         .focusGroup()) {
         // The title's picture (or the page's chosen background) and the theme over it: drawn by the menu
-        // around the page, so they carry on through tab switches.
+        // around the page, so they carry on through section changes.
         // A row with its cards hidden, in use, puts its own title's picture there instead.
         val usedRow = if (focusedRowIndex in rows.indices) focusedRowIndex else 0
         val artKey = activeShowcase ?: rows.getOrNull(usedRow)?.takeIf { oneAtATime && (overrides[it.key] ?: it.defaultDisplay).normalized().cardsHidden }?.key
@@ -320,12 +320,12 @@ fun RowsPage(
         }
 
         Column(Modifier.fillMaxSize().onFocusChanged { pageFocused = it.hasFocus }) {
-            // The page's tabs, at the very top (above the focused title, as they're top right on full
+            // The page's label (where you are), at the very top (above the focused title, as on full
             // art): there while on them or the first row, out of the rows' way further down. They
             // count as above every row, so a Full Showcase below shows as its banner meanwhile.
             val tabsShown = focusedRowIndex <= 0 || focusedRowIndex == HEADER_FOCUSED
             if (header != null && oneAtATime) {
-                // One at a time the tabs keep their place and only fade: collapsing them moved the
+                // One at a time the label keeps its place and only fades: collapsing it moved the
                 // whole page each time the first row was left or reached.
                 val tabsAlpha by androidx.compose.animation.core.animateFloatAsState(if (tabsShown) 1f else 0f, label = "tabs")
                 androidx.compose.foundation.layout.Box(Modifier.graphicsLayer { alpha = tabsAlpha }.onFocusChanged { if (it.hasFocus) focusedRowIndex = HEADER_FOCUSED }) { header() }
@@ -746,7 +746,7 @@ private fun corner(top: Boolean, end: Boolean) = when {
     else -> Alignment.BottomStart
 }
 
-/** [RowsPage]'s focused row while the page's header (its tabs) has focus. */
+/** [RowsPage]'s focused row while the page's header has focus (it no longer takes focus: the label isn't focusable). */
 private const val HEADER_FOCUSED = Int.MAX_VALUE
 
 /** The card last focused (row index, item id), kept with the page's saved state. */

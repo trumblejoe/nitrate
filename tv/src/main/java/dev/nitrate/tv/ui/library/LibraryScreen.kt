@@ -23,6 +23,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -91,83 +93,73 @@ fun LibraryScreen(
         return
     }
 
-    val hasRecommended = lib.collection == CollectionKind.MOVIES || lib.collection == CollectionKind.TV_SHOWS
-    val music = lib.collection == CollectionKind.MUSIC
-    // The tabs as arranged in Settings → Display → Pages (Recommended and All until then).
+    val (hasRecommended, music) = dev.nitrate.tv.ui.home.libraryKinds(lib)
+    val stop = dev.nitrate.core.pages.MenuStops.library(lib.id)
+    // The sections as arranged in Settings → Display → Pages (Recommended and All until then): the
+    // library's tabs as before (same stored list and ids), a music library's All as Albums and Artists.
+    // They're shown in the menu, never on the page.
     val userId = repository.userId
     val saved by remember(userId, lib.id) {
         userId?.let { displaySettings.libraryTabs(it, lib.id) } ?: kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsStateWithLifecycle(emptyList())
-    val shownTabs = dev.nitrate.core.pages.LibraryTabs.shown(dev.nitrate.core.pages.LibraryTabs.resolve(saved, hasRecommended, music))
-    var tabId by rememberSaveable { mutableStateOf<String?>(null) }
-    val tab = shownTabs.firstOrNull { it.id == tabId } ?: shownTabs.first()
-    var artists by rememberSaveable { mutableStateOf(false) }
-    // Switching tabs replaces the page, the tabs with it: focus goes to the tab just chosen
-    // (else it fell through to the menu).
-    val tabFocus = remember { mutableMapOf<String, androidx.compose.ui.focus.FocusRequester>() }
-    fun tabFocus(key: String) = tabFocus.getOrPut(key) { androidx.compose.ui.focus.FocusRequester() }
+    val sections = dev.nitrate.core.pages.PageSections.forLibrary(saved, hasRecommended, music)
+    // Opened on a section chosen in the menu, else the first; kept with the page (Back from a details page).
+    val start = dev.nitrate.tv.ui.home.LocalStartSection.current
+    var sectionId by rememberSaveable { mutableStateOf(start.take(stop)) }
+    LaunchedEffect(start.version) { start.take(stop)?.let { sectionId = it } }
+    val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId) ?: return
+    val tab = section.tab ?: return
+    val artists = section.artists
+    // The page's own focus: where it starts, and where it goes after a section change or a new view.
+    val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var switched by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(switched) {
-        val key = switched?.substringBefore('#') ?: return@LaunchedEffect
-        // The new page and its tabs are composed a frame or two later.
-        repeat(10) {
-            kotlinx.coroutines.delay(32)
-            if (runCatching { tabFocus(key).requestFocus() }.isSuccess) return@LaunchedEffect
+        if (switched == null) return@LaunchedEffect
+        // The new section is composed a frame or two later: focus goes into it, never left in the menu.
+        repeat(20) {
+            kotlinx.coroutines.delay(48)
+            if (pageHasFocusNow(pageFocus)) return@LaunchedEffect
         }
     }
-    fun switchTo(key: String, change: () -> Unit) { change(); switched = key + "#" + System.nanoTime() }
-    // Opening the library: focus starts on its current tab, on the page (not left in the menu). Coming
-    // back to it (from a details page) leaves focus to the page, which puts it on the title left.
+    fun select(id: String) { if (id != section.id) { sectionId = id; switched = id + "#" + System.nanoTime() } }
+    dev.nitrate.tv.ui.home.ReportSections(sections, section.id, ::select)
+    // Opening the library: focus starts on the page (its first row or title). Coming back to it (from
+    // a details page) leaves focus to the page, which puts it on the title left; a page that can't say
+    // where it was (a grid view) still gets focus rather than nothing.
     var opened by rememberSaveable(lib.id) { mutableStateOf(false) }
     var pageHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(lib.id) {
-        if (!opened) { opened = true; switched = tab.id + "#open" }
+        if (!opened) { opened = true; switched = "open" }
         else {
-            // A page that can't say where it was (a grid view) still gets its tab rather than nothing.
             kotlinx.coroutines.delay(1_500)
-            if (!pageHasFocus) switched = tab.id + "#back"
+            if (!pageHasFocus) switched = "back"
         }
     }
-    // Back on a tab other than the first goes to the first (the library's own page); Back there leaves.
-    val firstTab = shownTabs.first()
-    androidx.activity.compose.BackHandler(enabled = tab.id != firstTab.id) {
-        switchTo(firstTab.id) { tabId = firstTab.id }
-    }
+    // Back on a section other than the first goes to the first (the library's own page); Back there leaves.
+    val first = sections.first()
+    androidx.activity.compose.BackHandler(enabled = section.id != first.id) { select(first.id) }
 
+    // Where you are: the library's name and the section, small at the top left; not focusable.
     val tabs: @Composable () -> Unit = {
-        Row(
+        dev.nitrate.tv.ui.home.SectionLabel(
+            lib.name.orEmpty(), section.label.takeIf { sections.size > 1 },
             // 24 dp from the top: inside the TV's overscan margin (Android TV's guidance is about 27 dp).
             Modifier.padding(start = PagePadding, end = PagePadding, top = 24.dp, bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(lib.name.orEmpty(), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(end = 16.dp))
-            if (shownTabs.size > 1) {
-                dev.nitrate.tv.ui.components.PageTabs(
-                    shownTabs.map { dev.nitrate.tv.ui.components.PageTab(it.id, it.label) }, selected = tab.id,
-                    onSelect = { id -> switchTo(id) { tabId = id } }, focusFor = ::tabFocus,
-                )
-            }
-            if (music && tab.kind == dev.nitrate.core.pages.LibraryTabKind.ALL) {
-                dev.nitrate.tv.ui.components.PageTabs(
-                    listOf(dev.nitrate.tv.ui.components.PageTab("albums", "Albums"), dev.nitrate.tv.ui.components.PageTab("artists", "Artists")),
-                    selected = if (artists) "artists" else "albums",
-                    onSelect = { id -> switchTo(id) { artists = id == "artists" } }, focusFor = ::tabFocus,
-                )
-            }
-        }
+        )
     }
     val padded = Modifier.padding(start = insets.start, top = insets.top, end = insets.end, bottom = insets.bottom)
     val types = dev.nitrate.core.pages.LibraryTabs.typesFor(lib.collection)
 
-    // Channel/Page keys step through the library's tabs from anywhere on the page.
+    // Channel/Page keys step through the library's sections from anywhere on the page.
     androidx.compose.foundation.layout.Box(Modifier
-        .tabKeys(shownTabs.map { it.id }, tab.id) { id -> switchTo(id) { tabId = id } }
-        .onFocusChanged { pageHasFocus = it.hasFocus }) {
+        .tabKeys(sections.map { it.id }, section.id, ::select)
+        .onFocusChanged { pageHasFocus = it.hasFocus }
+        .focusRequester(pageFocus).focusGroup()) {
+        key(section.id) {
         when (tab.kind) {
             dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED -> TabRows(
                 "library-rows-$libraryId", PageKeys.library(lib.id), { repository.libraryRows(lib) }, { skip -> repository.libraryRowsProgress(lib, skip) },
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id),
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
             )
             dev.nitrate.core.pages.LibraryTabKind.GENRES, dev.nitrate.core.pages.LibraryTabKind.STUDIOS, dev.nitrate.core.pages.LibraryTabKind.DECADES -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab),
@@ -186,34 +178,44 @@ fun LibraryScreen(
                         ), complete = true))
                     }
                 },
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id),
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
             )
             // The user's own page of rows (made in Settings → Display → Pages).
             dev.nitrate.core.pages.LibraryTabKind.OWN -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), { emptyList() }, null,
-                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id),
+                lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
                 empty = "No rows yet",
             )
-            dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id)) }
+            dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus) }
             // The user's music playlists; OK opens one (its page plays it as a queue).
             dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> Box(padded) {
-                CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, tab.label, tabFocus(tab.id),
+                CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus,
                     key = "browse/${lib.id}/playlists", empty = "No music playlists yet.",
                     load = { repository.playlists().filter { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO } })
             }
             dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> Box(padded) {
-                BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabFocus = tabFocus(tab.id), tabName = tab.label,
+                BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label,
                     viewKey = "browse/${lib.id}/unwatched",
                     startWith = dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, sort = dev.nitrate.core.pages.QuerySort.DATE_ADDED, descending = true))
             }
-            dev.nitrate.core.pages.LibraryTabKind.ALL -> Box(padded) { if (music && artists) ArtistsGrid(repository, lib, tabs, onOpen) else BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabFocus = tabFocus(tab.id), tabName = tab.label) }
+            dev.nitrate.core.pages.LibraryTabKind.ALL -> Box(padded) { if (music && artists) ArtistsGrid(repository, lib, tabs, onOpen) else BrowseLibrary(repository, displaySettings, lib, tabs, onOpen, onPlay, admin = admin, tabName = section.label) }
         }
+        }
+        // The section's name large for a moment after it changes, then just the label.
+        dev.nitrate.tv.ui.home.SectionFlash(
+            section.id, section.label, sections.indexOfFirst { it.id == section.id }, sections.size,
+            Modifier.align(Alignment.TopStart).padding(start = PagePadding + insets.start, top = 64.dp + insets.top),
+        )
     }
 }
 
+/** Whether focus is inside the page now; asks it in if not (the first card, row or title). */
+private fun pageHasFocusNow(page: androidx.compose.ui.focus.FocusRequester): Boolean =
+    runCatching { page.requestFocus() }.getOrDefault(false)
+
 /**
- * A tab that's a page of rows (Recommended, Genres, Studios, Decades, the user's own): as Home is
- * laid out (full art with the tabs top right, or rows under them), each row's look its own.
+ * A section that's a page of rows (Recommended, Genres, Studios, Decades, the user's own): as Home
+ * is laid out (full art, or rows), the page's label above, each row's look its own.
  */
 @Composable
 private fun TabRows(
@@ -231,7 +233,7 @@ private fun TabRows(
     tabs: @Composable () -> Unit,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
-    /** The tab's name (Customize → View) and its focus (▲ from a grid's first row). */
+    /** The section's name (Customize → View) and the page's focus (after a view changes). */
     tabName: String,
     tabFocus: androidx.compose.ui.focus.FocusRequester,
     empty: String = "Nothing here yet.",
@@ -255,7 +257,7 @@ private fun TabRows(
                         onSaveDisplay = vm::save, onEditPage = { editing = true }, insets = insets, header = header,
                     ) else RowsPage(
                         onEditPage = { editing = true }, rows = s.rows, overrides = overrides, repository = repository,
-                        onOpen = onOpen, onPlay = onPlay, onSaveDisplay = vm::save, header = header,
+                        onOpen = onOpen, onPlay = onPlay, onSaveDisplay = vm::save, header = header, startOnRows = true,
                     )
                     }
                 }
@@ -273,7 +275,7 @@ private fun TabRows(
 /**
  * The server's collections (box sets), under the tabs, in any of the All tab's views (the grids with
  * their column choice, or a show view), chosen in Customize → View and saved for the tab. ▲ from the
- * grid's first row goes to the chosen tab ([tabFocus]).
+ * grid's first row leaves the page for the menu; [tabFocus] (the page) takes focus after the view changes.
  */
 @Composable
 private fun CollectionsGrid(
@@ -330,6 +332,6 @@ private fun CollectionsGrid(
     TitleGrid(
         list, view, columns, repository, lib.name,
         bar = { Box(Modifier.fillMaxWidth()) { tabs() } },
-        upTo = tabFocus, onOpen = onOpen, onPlay = onPlay, empty = empty,
+        upTo = null, onOpen = onOpen, onPlay = onPlay, empty = empty,
     )
 }

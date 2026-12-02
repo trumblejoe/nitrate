@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 /**
  * One page's own layout on TV (Home, a library, a custom page, More from… pages), by its top-level
  * page key ([PageKeys]). Anything left null follows the layout every page uses ([DisplayPrefs]'s
- * own tv fields), so a page only differs where the user made it differ. A library's tabs and Home's
+ * own tv fields), so a page only differs where the user made it differ. A library's sections and Home's
  * pinned pages go with the page they're on.
  */
 @Serializable
@@ -16,8 +16,6 @@ data class PageLook(
     val captionSize: CaptionSize? = null,
     val rowPlace: RowPlace? = null,
     val rowExtent: RowExtent? = null,
-    /** How the page's tabs look. */
-    val tabStyle: TabStyle? = null,
     /** Full art: ▲▼ step along the row too, changing rows only past its first or last title. */
     val upDownAlong: Boolean? = null,
     /** How the focused card shows. */
@@ -46,7 +44,6 @@ object PageLooks {
         captionSize = prefs.tvCaptionSize,
         rowPlace = prefs.tvRowPlace,
         rowExtent = prefs.tvRowExtent,
-        tabStyle = prefs.tvTabStyle,
         upDownAlong = prefs.tvUpDownAlong,
         focusStyle = prefs.tvFocusStyle,
         cardCorners = prefs.tvCardCorners,
@@ -64,7 +61,6 @@ object PageLooks {
             captionSize = own.captionSize ?: base.captionSize,
             rowPlace = own.rowPlace ?: base.rowPlace,
             rowExtent = own.rowExtent ?: base.rowExtent,
-            tabStyle = own.tabStyle ?: base.tabStyle,
             upDownAlong = own.upDownAlong ?: base.upDownAlong,
             focusStyle = own.focusStyle ?: base.focusStyle,
             cardCorners = own.cardCorners ?: base.cardCorners,
@@ -89,7 +85,6 @@ object PageLooks {
             tvCaptionSize = look.captionSize ?: prefs.tvCaptionSize,
             tvRowPlace = look.rowPlace ?: prefs.tvRowPlace,
             tvRowExtent = look.rowExtent ?: prefs.tvRowExtent,
-            tvTabStyle = look.tabStyle ?: prefs.tvTabStyle,
             tvUpDownAlong = look.upDownAlong ?: prefs.tvUpDownAlong,
             tvFocusStyle = look.focusStyle ?: prefs.tvFocusStyle,
             tvCardCorners = look.cardCorners ?: prefs.tvCardCorners,
@@ -110,7 +105,6 @@ object PageLooks {
             captionSize = next.captionSize.takeIf { it != base.captionSize },
             rowPlace = next.rowPlace.takeIf { it != base.rowPlace },
             rowExtent = next.rowExtent.takeIf { it != base.rowExtent },
-            tabStyle = next.tabStyle.takeIf { it != base.tabStyle },
             upDownAlong = next.upDownAlong.takeIf { it != base.upDownAlong },
             focusStyle = next.focusStyle.takeIf { it != base.focusStyle },
             cardCorners = next.cardCorners.takeIf { it != base.cardCorners },
@@ -136,7 +130,6 @@ object PageLooks {
             tvCaptionSize = look.captionSize ?: prefs.tvCaptionSize,
             tvRowPlace = look.rowPlace ?: prefs.tvRowPlace,
             tvRowExtent = look.rowExtent ?: prefs.tvRowExtent,
-            tvTabStyle = look.tabStyle ?: prefs.tvTabStyle,
             tvUpDownAlong = look.upDownAlong ?: prefs.tvUpDownAlong,
             tvFocusStyle = look.focusStyle ?: prefs.tvFocusStyle,
             tvCardCorners = look.cardCorners ?: prefs.tvCardCorners,
@@ -155,23 +148,23 @@ object PageLooks {
 enum class LayoutPreset(val label: String, val detail: String, val look: PageLook) {
     CINEMATIC(
         "Cinematic", "One title fills the screen, its name bottom left",
-        PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, TabStyle.UNDERLINE, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
+        PageLook(PageArrangement.FULL_ART, CaptionCorner.BOTTOM_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     CLASSIC(
         "Classic rows", "Rows stacked down the page under the focused title's summary",
-        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, TabStyle.CHIPS, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
+        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     SHOWCASE(
         "Showcase", "One row at a time over the picture, captions changing sides, roomy cards",
-        PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, TabStyle.PILL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.ROOMY),
+        PageLook(PageArrangement.ROWS, CaptionCorner.ALTERNATE, CaptionSize.NORMAL, RowPlace.BOTTOM, RowExtent.PARTIAL, false, FocusStyle.GROW, CardCorners.ROUNDED, CardSpacing.ROOMY),
     ),
     COMPACT(
         "Compact", "Stacked rows, short captions, tight square cards: the most titles on screen",
-        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.COMPACT, RowPlace.BOTTOM, RowExtent.FULL, TabStyle.UNDERLINE, false, FocusStyle.OUTLINE, CardCorners.SQUARE, CardSpacing.TIGHT),
+        PageLook(PageArrangement.STACKED, CaptionCorner.TOP_LEFT, CaptionSize.COMPACT, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.OUTLINE, CardCorners.SQUARE, CardSpacing.TIGHT),
     ),
     MINIMAL(
         "Minimal", "One row at a time, logos instead of names, nothing but the picture",
-        PageLook(PageArrangement.ROWS, CaptionCorner.BOTTOM_LEFT, CaptionSize.MINIMAL, RowPlace.BOTTOM, RowExtent.FULL, TabStyle.LARGE, false, FocusStyle.GLOW, CardCorners.ROUNDED, CardSpacing.NORMAL),
+        PageLook(PageArrangement.ROWS, CaptionCorner.BOTTOM_LEFT, CaptionSize.MINIMAL, RowPlace.BOTTOM, RowExtent.FULL, false, FocusStyle.GLOW, CardCorners.ROUNDED, CardSpacing.NORMAL),
     ),
     ;
 
@@ -191,7 +184,6 @@ fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): Displa
         tvCaptionSize = look.captionSize!!,
         tvRowPlace = look.rowPlace!!,
         tvRowExtent = look.rowExtent!!,
-        tvTabStyle = look.tabStyle!!,
         tvUpDownAlong = look.upDownAlong!!,
         tvFocusStyle = look.focusStyle!!,
         tvCardCorners = look.cardCorners!!,

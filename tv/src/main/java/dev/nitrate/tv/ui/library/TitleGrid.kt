@@ -84,8 +84,8 @@ import kotlinx.coroutines.launch
  * shows them, so every library tab looks alike: the page theme with the focused title's picture
  * behind, Home's cards, and per the page's [dev.nitrate.core.pages.GridLayout] either the focused
  * title's details held under [bar] (Fixed) or [bar] scrolling away with the posters (Scrolling).
- * [bar] is the whole tabs bar (the tabs and the buttons at its end); [upTo] is where ▲ from the
- * first row goes (the bar's first button).
+ * [bar] is the bar above the grid (the page's label and any buttons at its end); [upTo] is where ▲
+ * from the first row goes (the bar's first button), else ▲ leaves the page for the menu.
  */
 private val PagePadding = 58.dp
 
@@ -98,7 +98,7 @@ internal fun TitleGrid(
     repository: MediaServer,
     label: String,
     bar: @Composable () -> Unit,
-    upTo: FocusRequester,
+    upTo: FocusRequester?,
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
@@ -139,7 +139,7 @@ internal fun TitleGrid(
         Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             when {
                 // ▲ from the first row: to the bar's buttons (scrolled back into sight first), not whichever tab is above.
-                e.key == Key.DirectionUp && e.type == KeyEventType.KeyDown && focusedIndex in 0 until columns -> {
+                upTo != null && e.key == Key.DirectionUp && e.type == KeyEventType.KeyDown && focusedIndex in 0 until columns -> {
                     if (e.nativeKeyEvent.repeatCount == 0) scope.launch {
                         if (!fixed) runCatching { grid.scrollToItem(0) }
                         repeat(10) { if (runCatching { upTo.requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }

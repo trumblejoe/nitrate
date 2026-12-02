@@ -155,14 +155,26 @@ class TvScreenshotTest {
         shoot(name, { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = check, content = content)
 
     /** Left from the page opens the overlay (the default menu) on Home; Right goes back to the page. */
-    /** Pinned pages are tabs beside Home; Up from the rows reaches them, and choosing one keeps focus on its tab. */
-    @Test fun homeTabs() = shoot("tv-home-tabs", act = {
-        press("up", "right", "ok")
-        settle(1_000)
-        check(focusedHasText("Kids")) { "focus should stay on the tab chosen" }
+    /**
+     * Pinned pages are Home's sections, in the menu: Menu opens the pop-up with focus on the section
+     * showing (Home), ▶ reaches Kids, and choosing it shows Kids with focus on the page.
+     */
+    @Test fun homeSections() = shoot("tv-home-sections", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+        settle(500)
+        press("menu")
+        settle(400)
+        check(focusedHasText("Home")) { "the pop-up should open on the section showing; focused: ${focusedNodes()}" }
+        check(shows("Kids") && shows("4K films")) { "Home's sections should be on the right" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-popup-home-sections.png")
+        press("right")
+        check(focusedHasText("Kids")) { "▶ should reach Kids; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(1_200)
+        check(labelSays("Home, Kids")) { "the page should say it's showing Kids" }
+        check(somethingFocused() && !focusedHasText("Kids")) { "focus should go to the page, not stay in the menu; focused: ${focusedNodes()}" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = true))
-        HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages)
+        WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
     }
 
     /** A theme far down the list is focused when the picker opens on it, so another can be chosen straight from it. */
@@ -473,7 +485,7 @@ class TvScreenshotTest {
         WithMenu(c) {
             val p = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
             val fullArt = (p.tvLibraryArrangement ?: p.tvArrangement).fullArt
-            dev.nitrate.tv.ui.home.MainMenu("lib-movies", overlay = fullArt) { insets ->
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = fullArt) { insets ->
                 dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, fullArt = fullArt, insets = insets)
             }
         }
@@ -503,12 +515,118 @@ class TvScreenshotTest {
         repeat(50) { if (done()) return; Thread.sleep(50); settle(200) }
     }
 
-    /** From the first row back up to the tabs: the row stays whole in its place under them. */
-    @Test fun libraryRowUpToTabs() = libraryShot("tv-library-row-up-to-tabs", rowsLibrary) {
+    /** Up from the first row opens the menu (nothing on the page above it), on the library's section showing. */
+    @Test fun libraryUpToMenu() = libraryShot("tv-library-up-to-menu", rowsLibrary) {
+        settle(500)
+        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
+        check(focusedHasText("Recommended")) { "Up past the page's top should open the menu on Recommended; focused: ${focusedNodes()}" }
+        check(shows("All")) { "the library's other sections should be beside it" }
+    }
+
+    /**
+     * The pop-up's two columns on a library: Menu opens on the section showing (Recommended), the
+     * library's sections beside it; ◀ goes to the library's line in the list, ▶ back into its
+     * sections, and choosing All shows All with focus on the page.
+     */
+    @Test fun menuPopupSections() = libraryShot("tv-menu-popup-sections", rowsLibrary) {
+        settle(500)
+        press("menu")
+        settle(400)
+        check(focusedHasText("Recommended")) { "the pop-up should open on the section showing; focused: ${focusedNodes()}" }
+        check(shows("All")) { "the library's sections should be on the right" }
+        press("left")
+        check(focusedHasText("Movies")) { "◀ from the first section should reach the library's line; focused: ${focusedNodes()}" }
+        press("right")
+        check(focusedHasText("Recommended")) { "▶ should go back into its sections; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-popup-sections-open.png")
+        press("right", "ok")
+        settle(1_000)
+        check(labelSays("Movies, All")) { "choosing All should show it" }
+        check(somethingFocused() && !shows("Recommended")) { "the pop-up should close with focus on the page; focused: ${focusedNodes()}" }
+    }
+
+    /**
+     * The pop-up as it is in use: the library's picture behind its name, its readout, a count on each
+     * section and a row of titles from the section in focus (all from what was last loaded).
+     */
+    @Test fun menuPopupPictureAndPreview() = shoot("tv-menu-popup-picture", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+        settle(500)
+        press("menu")
+        settle(800)
+        check(shows("In Recommended".uppercase())) { "the preview row should be headed by the section in focus" }
+        press("right")
+        settle(600)
+        check(shows("In All".uppercase())) { "the preview row should follow focus to All" }
+    }) { c ->
+        val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() }
+        val items by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) {
+            value = c.server.views().firstOrNull { it.id == "lib-movies" }?.let { c.server.libraryRows(it).flatMap { r -> r.items } }.orEmpty()
+        }
+        val lib = libraries.firstOrNull { it.id == "lib-movies" }
+        val info = dev.nitrate.tv.ui.home.MenuStopInfo(
+            sections = dev.nitrate.core.pages.PageSections.forLibrary(emptyList(), hasRecommended = true),
+            art = lib?.let { c.server.backdropUrl(it) ?: c.server.imageUrl(it) },
+            readout = "16 titles · 2 in progress",
+            details = mapOf("recommended" to "4 rows"),
+            previews = mapOf("recommended" to items.take(7), "all" to items.reversed().take(7)),
+        )
+        val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), sections = mapOf(dev.nitrate.core.pages.MenuStops.library("lib-movies") to info))
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
+                dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, insets = insets)
+            }
+        }
+    }
+
+    /** The side rail: the library's sections indented under it, focus on the one showing; ▼ and OK change it. */
+    @Test fun menuRailSections() = libraryShot("tv-menu-rail-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT)) {
+        settle(500)
+        press("menu")
+        settle(300)
+        check(focusedHasText("Recommended")) { "the rail should open on the section showing; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-rail-sections-open.png")
         press("down")
-        settle(800)
+        check(focusedHasText("All")) { "▼ should reach All; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(1_000)
+        check(labelSays("Movies, All")) { "choosing All should show it" }
+        check(somethingFocused()) { "focus should be on the page" }
+    }
+
+    /**
+     * The top bar's two rows: Up from the page reaches the sections row (on the one showing), Up
+     * again the stops, Down back to the sections; choosing All shows it.
+     */
+    @Test fun menuBarSections() = libraryShot("tv-menu-bar-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.TOP)) {
+        settle(500)
+        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
+        check(focusedHasText("Recommended")) { "Up should reach the sections row; focused: ${focusedNodes()}" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-bar-sections-open.png")
         press("up")
-        settle(800)
+        check(focusedHasText("Movies")) { "Up again should reach the library's stop; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("Recommended")) { "Down should come back to the section showing; focused: ${focusedNodes()}" }
+        press("right", "ok")
+        settle(1_000)
+        check(labelSays("Movies, All")) { "choosing All should show it" }
+    }
+
+    /** The dial: the library's spoke says how many sections it has, and OK lists them at the one showing. */
+    @Test fun menuDialSections() = libraryShot("tv-menu-dial-sections", rowsLibrary.copy(tvMenu = dev.nitrate.core.pages.TvMenuStyle.RADIAL)) {
+        settle(500)
+        press("menu")
+        settle(300)
+        // Find the library's spoke: each direction from the centre, then back.
+        for (dir in listOf("up", "right", "down", "left")) {
+            press(dir)
+            if (shows("2 sections")) break
+            press(when (dir) { "up" -> "down"; "down" -> "up"; "left" -> "right"; else -> "left" })
+        }
+        check(shows("2 sections")) { "a spoke should say the library's sections" }
+        press("ok")
+        settle(300)
+        check(shows("Recommended") && shows("All")) { "OK should list the sections" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-menu-dial-sections-open.png")
     }
 
     /** Genres shown as its titles in a view (Artwork, 5 across) instead of rows; Customize → View says so. */
@@ -577,14 +695,9 @@ class TvScreenshotTest {
             ))
             c.displaySettings.saveView("user-1", genres, dev.nitrate.core.pages.TabView(rows = false))
         }, act = {
-            // Down from the tabs into the titles, along to the first, Up to the Genres tab above it.
+            // The library opens on its first section, Genres, shown as titles.
             settle(500)
-            press("down")
-            if (compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasText("Genres")).fetchSemanticsNodes().isNotEmpty()) press("down")
-            repeat(4) { if (!focusedHasText("Nitrate")) press("left") }
-            press("up")
-            settle(300)
-            check(focusedHasText("Genres")) { "Up from the first title should reach the Genres tab; focused: ${focusedNodes()}" }
+            check(labelSays("Movies, Genres")) { "the library should open on Genres" }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on the current view; focused: ${focusedNodes()}" }
             press("left")
@@ -602,25 +715,25 @@ class TvScreenshotTest {
         }) { c -> MoviesWithMenu(c) }
     }
 
-    /** Choosing All keeps focus on the tabs (it used to fall through to the menu). */
-    @Test fun libraryTabSwitch() = libraryShot("tv-library-tab-switch", rowsLibrary) {
-        press("right", "ok")
-        settle(800)
-        check(focusedHasText("All")) { "focus should stay on the All tab" }
+    /** Changing section (Channel up) shows All, says so, and focus goes into it (never to the menu or nowhere). */
+    @Test fun librarySectionSwitch() = libraryShot("tv-library-section-switch", rowsLibrary) {
+        settle(500)
+        channel()
+        check(labelSays("Movies, All")) { "the label should say All" }
+        check(somethingFocused()) { "focus should be on the page" }
     }
 
     /** The All view: the A–Z bar down the right (away from the menu rail on the left). */
     @Test fun libraryLettersRight() = libraryShot("tv-library-letters-right", rowsLibrary) {
-        press("right", "ok")
-        settle(800)
+        settle(500)
+        channel()
     }
 
     /** Left from the first title in the All view stays on it (focus never lost; the overlay opens with Menu or Up past the top). */
     @Test fun libraryLeftToMenu() = libraryShot("tv-library-left-to-menu", rowsLibrary) {
-        press("right", "ok")
-        settle(800)
-        // Down from the tabs bar (Sort, Filters and View at its end) goes straight into the grid.
-        press("down")
+        settle(500)
+        channel()
+        // The new section takes focus on its first title.
         val afterDown = focusedNodes()
         // Left along the first row to its first title.
         repeat(6) { if (!focusedHasText("Arclight")) press("left") }
@@ -635,9 +748,8 @@ class TvScreenshotTest {
      */
     @Test fun allTabMovesAroundEasily() = libraryShot("tv-library-all-moving", rowsLibrary) {
         settle(500)
-        repeat(4) { if (!focusedHasText("All")) press("right") }
-        check(focusedHasText("All")) { "should reach the All tab" }
-        press("ok")
+        channel()
+        check(labelSays("Movies, All")) { "should be on the All section" }
         settle(1500)
         press("down", "down", "down", "down")
         settle(500)
@@ -660,9 +772,8 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridLayout = layout))
     }, act = {
         settle(500)
-        repeat(4) { if (!focusedHasText("All")) press("right") }
-        check(focusedHasText("All")) { "should reach the All tab" }
-        press("ok")
+        channel()
+        check(labelSays("Movies, All")) { "should be on the All section" }
         settle(1500)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("16 items")).fetchSemanticsNodes().isNotEmpty()) { "the count should sit in the bar" }
         press("down")
@@ -736,16 +847,17 @@ class TvScreenshotTest {
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
 
-    /** Up from a cards-hidden row to a library's tabs. */
-    @Test fun libraryCardsHiddenUpToTabs() = shoot("tv-library-cards-hidden-up-to-tabs", setup = { c ->
+    /** Up from a cards-hidden row opens the menu on the library's section showing. */
+    @Test fun libraryCardsHiddenUpToMenu() = shoot("tv-library-cards-hidden-up-to-menu", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary)
         val lib = c.server.views().first { it.id == "lib-movies" }
         val rows = c.server.libraryRows(lib)
         c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
     }, act = {
-        press("down", "up")
-        check(focusedHasText("Recommended") || focusedHasText("All")) { "Up from the row should reach the tabs" }
-    }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
+        settle(500)
+        repeat(3) { if (!focusedHasText("Recommended")) press("up") }
+        check(focusedHasText("Recommended")) { "Up from the row should open the menu on Recommended; focused: ${focusedNodes()}" }
+    }) { c -> MoviesWithMenu(c) }
 
     /** The All view as a bouncing box: posters flying round it; Down from the bar catches one. */
     @Test fun libraryBounceView() = shoot("tv-library-bounce", setup = { c ->
@@ -830,11 +942,12 @@ class TvScreenshotTest {
             genres = listOf("Drama"), tags = listOf("noir"),
         ))
     }, act = {
-        // Each tab on one line: as tall as the others (nothing wrapped onto a second line).
-        val heights = listOf("All", "Recommended", "Decades").map { t -> compose.onAllNodes(androidx.compose.ui.test.hasText(t)).fetchSemanticsNodes().first().boundsInRoot.height }
-        check(heights.max() - heights.min() < 4f) { "tabs on one line each: $heights" }
-        check(shows("Clear filters")) { "the buttons are there too" }
-    }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
+        // The bar has the page's label and its buttons; the sections are in the menu, not on the page.
+        settle(500)
+        check(labelSays("Movies, All")) { "the label says where you are" }
+        check(!shows("Decades")) { "no tabs on the page" }
+        check(shows("Clear filters")) { "the buttons are there" }
+    }) { c -> MoviesWithMenu(c) }
 
     /** Filters: Clear all at the top beside Done; the chosen tags shown, the rest behind "More tags…". */
     @Test fun libraryFilterPanel() = shoot("tv-library-filter-panel", act = {
@@ -1205,8 +1318,8 @@ class TvScreenshotTest {
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
     }
 
-    /** Channel/Page keys step through Home's tabs from the rows, without going up to the tabs. */
-    @Test fun channelKeysChangeTabs() = shoot("tv-channel-keys-tabs", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+    /** Channel/Page keys step through Home's sections from the rows, without opening the menu. */
+    @Test fun channelKeysChangeSections() = shoot("tv-channel-keys-sections", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
         settle(500)
         val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
         fun key(code: Int) {
@@ -1216,12 +1329,14 @@ class TvScreenshotTest {
             settle(800)
         }
         key(android.view.KeyEvent.KEYCODE_CHANNEL_UP)
-        check(focusedHasText("Kids")) { "Channel up should open the next tab (Kids)" }
+        check(labelSays("Home, Kids")) { "Channel up should show the next section (Kids)" }
+        check(somethingFocused()) { "focus should be on the page" }
         key(android.view.KeyEvent.KEYCODE_CHANNEL_UP)
-        check(focusedHasText("Kids")) { "past the last tab nothing should happen" }
+        check(labelSays("Home, Kids")) { "past the last section nothing should happen" }
         key(android.view.KeyEvent.KEYCODE_PAGE_UP)
-        // Home's own page comes back with focus on the card left in its rows, its tab chosen.
-        check(compose.onAllNodes(androidx.compose.ui.test.isSelected() and androidx.compose.ui.test.hasText("Home")).fetchSemanticsNodes().isNotEmpty()) { "Page up should go back to Home's tab" }
+        // Home's own page comes back, focus on its rows.
+        check(labelSays("Home") && !labelSays("Home, Kids")) { "Page up should go back to Home" }
+        check(somethingFocused()) { "focus should be on the page" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
         WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}, customPages = pages) }
@@ -1303,13 +1418,13 @@ class TvScreenshotTest {
         check(at() == first) { "Continue Watching should still be on its second card: ${at()} vs $first" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
-    /** Home with tabs opens (or is come back to, e.g. Back from a library) on the first row's card, not the tabs. */
-    @Test fun homeWithTabsOpensOnRows() = shoot("tv-home-tabs-opens-on-rows", setup = { c ->
+    /** Home with sections opens (or is come back to, e.g. Back from a library) on the first row's card. */
+    @Test fun homeWithSectionsOpensOnRows() = shoot("tv-home-sections-opens-on-rows", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
     }, act = {
         settle(500)
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "something should have focus" }
-        check(!focusedHasText("Home") && !focusedHasText("Kids")) { "Home opened with focus on the tabs" }
+        check(!focusedHasText("Kids")) { "Home opened with focus in the menu" }
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot.top > 400f) { "focus should be on the row along the bottom" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
@@ -1408,12 +1523,12 @@ class TvScreenshotTest {
     }
 
     /** Customize → This page → Tabs opens Home's tabs (it crashed: a lazy list inside a scrolling dialog). */
-    @Test fun customizePageTabs() = shoot("tv-customize-tabs", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+    @Test fun customizePageSections() = shoot("tv-customize-sections", setup = { c -> c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
         settle(800)
-        check(focusedHasText("Tabs")) { "This page should open on Tabs when there's no row list" }
+        check(focusedHasText("Sections")) { "This page should open on Sections when there's no row list" }
         press("ok")
         settle(800)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Always")).fetchSemanticsNodes().isNotEmpty()) { "Home's tabs should open" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Always")).fetchSemanticsNodes().isNotEmpty()) { "Home's sections should open" }
     }) { c ->
         WithMenu(c) {
             HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
@@ -1567,18 +1682,19 @@ class TvScreenshotTest {
         }
     }
 
-    /** In a library on a tab other than the first, Back goes to the first tab (not out of the library). */
-    @Test fun libraryBackToFirstTab() = libraryShot("tv-library-back-to-first-tab", rowsLibrary) {
-        press("right", "ok")
-        settle(800)
-        check(focusedHasText("All")) { "should be on the All tab" }
+    /** In a library on a section other than the first, Back goes to the first section (not out of the library). */
+    @Test fun libraryBackToFirstSection() = libraryShot("tv-library-back-to-first-section", rowsLibrary) {
+        settle(500)
+        channel()
+        check(labelSays("Movies, All")) { "should be on the All section" }
         // The remote's Back reaches the app as the activity's back press.
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         settle(800)
-        check(focusedHasText("Recommended")) { "Back should go to the first tab" }
+        check(labelSays("Movies, Recommended")) { "Back should go to the first section" }
+        check(somethingFocused()) { "focus should be on the page" }
     }
 
-    /** Home with tabs: Up from the second row lands on the first row's card, not the tabs. */
+    /** Home with sections: Up from the second row lands on the first row's card. */
     @Test fun upToFirstRowNotTabs() = shoot("tv-up-to-first-row", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
     }, act = {
@@ -1589,7 +1705,7 @@ class TvScreenshotTest {
         val second = at()
         check(second != first) { "Down should reach Next Up" }
         press("up")
-        check(!focusedHasText("Home") && !focusedHasText("Kids") && !focusedHasText("View")) { "Up from Next Up went to the tabs" }
+        check(!focusedHasText("Kids") && !focusedHasText("View")) { "Up from Next Up left the rows" }
         check(at() == first) { "Up should come back to Continue Watching's card: ${at()} vs $first" }
     }) { c ->
         val pages = listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true))
@@ -2589,13 +2705,15 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.MenuStopsEditor(dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT), catalog) {}
     }
 
-    /** A playlist pinned to Home is one of its tabs: choosing it shows the playlist's page under the tabs. */
+    /** A playlist pinned to Home is one of its sections: changing to it shows the playlist's page, the label saying so. */
     @Test fun homePinnedPlaylist() = shoot("tv-home-pinned-playlist", { c ->
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(homePlaylists = mapOf("p1" to "Rainy day")))
     }, act = {
-        press("up", "right", "ok")
-        settle(1_500)
-        check(focusedHasText("Rainy day")) { "focus should stay on the playlist's tab" }
+        settle(500)
+        channel()
+        settle(1_000)
+        check(labelSays("Home, Rainy day")) { "the label should say Rainy day" }
+        check(somethingFocused()) { "focus should be on the playlist's page" }
     }) { c ->
         HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {},
             playlistPage = { id, header ->
@@ -2763,19 +2881,6 @@ class TvScreenshotTest {
             check(marks.all.value["ab1"]!!.size == 2) { marks.all.value.toString() }
         }) { c -> dev.nitrate.tv.ui.music.NowPlayingScreen(player, c.server, onBack = {}, bookmarkStore = marks) }
     }
-
-    /** Every tab style in the picker, each drawn with "Recommended" open and "All" focused. */
-    @Test fun tabStyles() = shoot("tv-tab-styles") { dev.nitrate.tv.ui.components.TabStyleChoices(dev.nitrate.core.pages.TabStyle.CHIPS) {} }
-
-    @Test fun tabStylesMore() = shoot("tv-tab-styles-more", act = { press("down", "down", "down", "down", "down", "down", "down", "down", "down") }) {
-        dev.nitrate.tv.ui.components.TabStyleChoices(dev.nitrate.core.pages.TabStyle.CHIPS) {}
-    }
-
-    /** A library page with the neon tabs. */
-    @Test fun libraryNeonTabs() = libraryShot("tv-library-neon-tabs", rowsLibrary.copy(tvTabStyle = dev.nitrate.core.pages.TabStyle.NEON)) {}
-
-    /** Dark glass tabs: smoked panes, the open one lit from within. */
-    @Test fun libraryDarkGlassTabs() = libraryShot("tv-library-dark-glass-tabs", rowsLibrary.copy(tvTabStyle = dev.nitrate.core.pages.TabStyle.DARK_GLASS)) {}
 
     @Test fun settingsHub() = shoot("tv-settings-hub") { _ ->
         fun links(vararg l: Pair<String, String>) = l.map { (label, detail) -> dev.nitrate.tv.ui.settings.SettingsLink(label, detail) {} }
@@ -4216,6 +4321,22 @@ class TvScreenshotTest {
 
     private fun shows(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
+    /** The page's where-you-are label says [words] ("Movies, All"): the section showing. */
+    private fun labelSays(words: String) = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(words)).fetchSemanticsNodes().isNotEmpty()
+
+    /** Something on screen has focus (it's never left nowhere). */
+    private fun somethingFocused() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()
+
+    /** The remote's Channel up (or down): the page's next (previous) section. */
+    private fun channel(up: Boolean = true) {
+        val roots = compose.onAllNodes(androidx.compose.ui.test.isRoot())
+        val code = if (up) android.view.KeyEvent.KEYCODE_CHANNEL_UP else android.view.KeyEvent.KEYCODE_CHANNEL_DOWN
+        listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a ->
+            roots[roots.fetchSemanticsNodes().size - 1].performKeyPress(androidx.compose.ui.input.key.KeyEvent(android.view.KeyEvent(0, 0, a, code, 0)))
+        }
+        settle(800)
+    }
+
     private fun menuHome(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs, check: () -> Unit) =
         shoot(name, { c -> c.displaySettings.savePrefs("user-1", prefs) }, act = check) { c ->
             WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
@@ -4240,26 +4361,30 @@ class TvScreenshotTest {
         press("menu")
         check(focusedHasText("Home")) { "Menu should open the pop-up on its own stop; focused: ${focusedNodes()}" }
         val home = focusedBounds()
-        check(home.left > 120f && home.top > 200f) { "the pop-up sits in the middle, not down the edge: $home" }
+        check(home.left > 100f && home.top > 100f) { "the pop-up sits in the middle, not down the edge: $home" }
         check(shows("Movies") && shows("Search")) { "the pop-up has the libraries and Search in words" }
         check(avatars() == 1) { "the avatar is in the pop-up's top row" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Settings")).fetchSemanticsNodes().isEmpty()) { "Settings is behind the avatar, not a tile" }
         check(!shows("Switch user")) { "Switch user is behind the avatar, not a tile" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-opened.png")
         press("left")
-        check(focusedHasText("Home")) { "Left past the grid's edge goes nowhere" }
-        press("right")
-        check(focusedHasText("Movies")) { "Right moves along the grid; focused: ${focusedNodes()}" }
-        press("right", "right")
-        check(focusedHasText("Customize this page")) { "Customize this page is a tile; focused: ${focusedNodes()}" }
-        press("right")
-        check(focusedHasText("Customize this page")) { "Right past the last tile goes nowhere" }
-        press("left", "left", "left", "up")
-        check(focusedHasText("Search")) { "Up from Home reaches Search in the top row; focused: ${focusedNodes()}" }
+        check(focusedHasText("Home")) { "Left past the list's edge goes nowhere" }
+        press("down")
+        check(focusedHasText("Movies")) { "Down moves down the list; focused: ${focusedNodes()}" }
+        check(shows("OK opens Movies")) { "the right side shows the stop in focus" }
+        repeat(8) { if (!focusedHasText("Customize this page")) press("down") }
+        check(focusedHasText("Customize this page")) { "Customize this page is a line of the list; focused: ${focusedNodes()}" }
+        repeat(12) { press("down") }
+        val last = focusedName()
+        press("down")
+        check(focusedName() == last && menuOpen()) { "Down past the last line goes nowhere" }
+        repeat(10) { if (!focusedHasText("Home")) press("up") }
+        press("up")
+        check(focusedHasText("Search")) { "Up from Home reaches Search at the list's top; focused: ${focusedNodes()}" }
         press("up")
         check(focusedHasText("Search") && menuOpen()) { "Up past the top goes nowhere" }
         press("down")
-        check(focusedHasText("Home")) { "Down from Search comes back to the grid; focused: ${focusedNodes()}" }
+        check(focusedHasText("Home")) { "Down from Search comes back to the list; focused: ${focusedNodes()}" }
         press("back")
         check(!menuOpen()) { "Back closes the pop-up" }
         check(focusedName() == card) { "focus should come back to the card left: ${focusedName()} vs $card" }
@@ -4301,9 +4426,9 @@ class TvScreenshotTest {
         check(focusedHasText("Home"))
         check(shows("Your pages")) { "More's stops show in the pop-up" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("More")).fetchSemanticsNodes().size == 1) { "one More heading, no More tile" }
-        press("down")
-        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "Down from the main tiles reaches More's; focused: ${focusedNodes()}" }
-        press("down")
+        repeat(12) { if (!(focusedHasText("Your pages") || focusedHasText("Comics"))) press("down") }
+        check(focusedHasText("Your pages") || focusedHasText("Comics")) { "Down the list reaches More's; focused: ${focusedNodes()}" }
+        repeat(6) { press("down") }
         check(menuOpen()) { "Down past the bottom goes nowhere" }
     }
 
@@ -4327,20 +4452,20 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(tvMenuGroups = listOf(animeGroup)))
     }, act = {
         press("menu")
-        check(focusedHasText("Movies")) { "the pop-up opens on the page's stop: ${focusedNodes()}" }
-        press("right", "right")
-        check(focusedHasText("Anime")) { "Right twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
+        check(focusedHasText("Movies")) { "the pop-up opens on the page's line: ${focusedNodes()}" }
+        press("down", "down")
+        check(focusedHasText("Anime")) { "Down twice from Movies reaches the Anime group; focused: ${focusedNodes()}" }
+        check(shows("2 inside")) { "the right side shows the group in focus" }
         check(shows("Collections")) { "Collections (kept in More) shows in the More section" }
         press("ok")
         settle(600)
-        check(focusedHasText("Movies") && !focusedHasText("Anime")) { "focus goes to the group's first stop: ${focusedNodes()}" }
-        check(shows("Back returns to the menu") && shows("TV Shows") && !shows("Kids")) { "the group's own grid, under its name" }
+        check(focusedHasText("Movies") && !focusedHasText("Anime")) { "OK on the group goes to its first member: ${focusedNodes()}" }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-overlay-group-open.png")
         press("right")
-        check(focusedHasText("TV Shows")) { "Right moves within the group's grid" }
+        check(focusedHasText("TV Shows")) { "Right moves among the members" }
         press("back")
         settle(300)
-        check(focusedHasText("Anime") && shows("Kids Movies")) { "Back folds the group, focus on its tile; focused: ${focusedNodes()}" }
+        check(focusedHasText("Anime") && shows("Kids Movies")) { "Back steps back to the group's line; focused: ${focusedNodes()}" }
         press("back")
         check(!shows("Kids Movies")) { "Back again closes the pop-up" }
         check(focusedHasText("Movies page")) { "focus is back on the page; focused: ${focusedNodes()}" }
@@ -4359,7 +4484,7 @@ class TvScreenshotTest {
     @Test fun overlayScrollsManyStops() = shoot("tv-overlay-many", act = {
         press("menu")
         check(focusedHasText("Home")) { "Menu opens the pop-up on Home" }
-        repeat(8) { press("down") }
+        repeat(30) { if (!(focusedHasText("Comics") || focusedHasText("Your pages"))) press("down") }
         val at = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
         check(focusedHasText("Comics") || focusedHasText("Your pages")) { "Down reaches the More section at the bottom; focused: ${focusedNodes()}" }
         check(at.top >= 0f && at.bottom <= 1080f) { "the focused tile is on screen: $at" }

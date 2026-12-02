@@ -18,6 +18,10 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Copy measurements from the phone check's summary, to tune its thresholds.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
+- TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
+- TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
+- In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.
+- The pop-up menu showing, inside a group, each library as a line with its own sections beside it.
 
 ## Windows, not done yet
 
