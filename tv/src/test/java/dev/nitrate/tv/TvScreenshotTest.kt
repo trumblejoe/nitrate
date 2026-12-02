@@ -1844,6 +1844,9 @@ class TvScreenshotTest {
         check(shows("Judders · Phone: Pictures held 33 and 50 ms in turn: 3:2 judder")) { "film motion's answer" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Set Match frame rate to Always"))
         check(shows("Set Match frame rate to Always")) { "offered, not applied" }
+        // Silence from the receiver though sent untouched: decoding it here (or the server converting it) offered, as for a person's No.
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("your phone heard nothing from the receiver", substring = true))
+        check(shows("Decode Dolby TrueHD here") || shows("Server converts Dolby TrueHD")) { "the sound the phone heard nothing from offers decoding it here" }
     }) { c -> dev.nitrate.tv.ui.settings.TvCheckScreen(c) }
 
     /** Settings → Checkup: what's due and why, what's up to date, and Undo for the last sitting of checks. */
@@ -2958,6 +2961,34 @@ class TvScreenshotTest {
         check(shows("Your TV doesn't take HDR from devices · nothing to fix")) { "the HDR verdict from the straight-in test" }
         check(shows("Straight into the TV it offered no HDR")) { "its evidence beside it" }
         check(shows("Look closer")) { "the details stay one press away" }
+        check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }
+    }) { c -> dev.nitrate.tv.ui.settings.YourSetupScreen(c) }
+
+    /**
+     * Your setup after a phone watched the TV check: film motion measured as judder outranks the
+     * screen's modes (Match frame rate Always offered, not set), the black level and the sound the
+     * phone heard nothing from, each line ending in where it came from.
+     */
+    @Test fun yourSetupMeasuredByPhone() = shoot("tv-your-setup-phone", setup = { c ->
+        c.playbackSettings.update {
+            it.copy(
+                frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS,
+                deviceCheck = dev.nitrate.core.playback.DeviceCheck(1, "TV", seen = mapOf(
+                    "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1,
+                        phone = "Pictures held 33 and 50 ms in turn: 3:2 judder", frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS),
+                    "look_blacklevel" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "blacklevel", "Black level", 1,
+                        phone = "The darkest step didn't show: blacks crushed"),
+                )),
+            )
+        }
+    }, act = {
+        repeat(40) { if (!shows("Films judder (measured by your phone)")) { Thread.sleep(25); settle(100) } }
+        check(shows("Films judder (measured by your phone)")) { "the measurement outranks the screen's modes" }
+        check(shows("Pictures held 33 and 50 ms in turn: 3:2 judder")) { "the phone's words as the evidence" }
+        check(shows("Set Match frame rate to Always")) { "offered, not set" }
+        check(shows("Blacks look wrong · the colour range")) { "the black level from the phone's black steps" }
+        check(shows("measured by your phone")) { "the black level's line ends in where it came from" }
+        check(shows("read from the TV")) { "the picture's line ends in where it came from" }
         check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }
     }) { c -> dev.nitrate.tv.ui.settings.YourSetupScreen(c) }
 

@@ -44,6 +44,8 @@ object ToneMapping {
     /** Why Automatic leaves HDR as it is: what says the TV takes it. */
     enum class Evidence(val words: String) {
         TV_CHECK("your TV showed it in the TV check"),
+        /** The TV check's answer came from the phone's camera ([SeenClip.phone]). */
+        PHONE("your phone measured it on the TV in the TV check"),
         HDMI_REPORT("the TV's HDMI report lists it"),
     }
 
@@ -57,10 +59,11 @@ object ToneMapping {
             Transfer.PQ -> setOf("HDR10", "HDR10Plus")
             Transfer.HLG -> setOf("HLG")
         }
-        val answers = settings.deviceCheck?.seen.orEmpty().values.filter { it.format in formats && it.answer != Answer.UNSURE }
+        // Each picture's latest answer, the person's or the phone's alike (TvCheck.answers).
+        val answers = TvCheck.byFormat(settings.deviceCheck?.seen.orEmpty()).values.filter { it.format in formats && it.answer != Answer.UNSURE }
         if (answers.isNotEmpty()) {
             // Any picture of that kind shown counts (HDR10+ shown is HDR10 shown); else the TV check said No.
-            return if (answers.any { it.answer == Answer.YES }) Evidence.TV_CHECK else null
+            return answers.filter { it.answer == Answer.YES }.maxByOrNull { it.atMs }?.let { if (it.phone != null) Evidence.PHONE else Evidence.TV_CHECK }
         }
         val listed = settings.hdmi?.hdr ?: return null
         return if (formats.any { it in listed }) Evidence.HDMI_REPORT else null

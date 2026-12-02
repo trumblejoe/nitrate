@@ -289,11 +289,18 @@ object Checkup {
     }
 
     /**
-     * The TV & receiver clips not answered yet on this device; never the phone-only ones
-     * ([dev.nitrate.core.playback.PhoneWatch.PHONE_ONLY]): only a watching phone plays those.
+     * The TV & receiver questions not answered yet on this device (by the person or a phone: a
+     * phone's answer is kept under the question it answers). Without a phone, never the phone-only
+     * clips ([dev.nitrate.core.playback.PhoneWatch.PHONE_ONLY]): only a watching phone plays those.
+     * With one ([phone]), its own questions (film motion) not measured yet are new too; its stand-ins
+     * never are (their questions are), [dev.nitrate.core.playback.PhoneWatch.withPhone] plays them.
      */
-    fun newTvClips(seen: Set<String>, clips: List<CheckClip>): List<CheckClip> =
-        clips.filter { it.id !in seen && !dev.nitrate.core.playback.PhoneWatch.isPhoneOnly(it) }
+    fun newTvClips(seen: Set<String>, clips: List<CheckClip>, phone: Boolean = false): List<CheckClip> {
+        val answered = seen.map { dev.nitrate.core.playback.PhoneWatch.answers(it) ?: it }.toSet()
+        return clips.filter {
+            it.id !in answered && (!dev.nitrate.core.playback.PhoneWatch.isPhoneOnly(it) || phone && dev.nitrate.core.playback.PhoneWatch.isOwnQuestion(it))
+        }
+    }
 
     private fun soundTiming(f: CheckupFacts): CheckupItem? {
         if (f.timeable.isEmpty()) return null

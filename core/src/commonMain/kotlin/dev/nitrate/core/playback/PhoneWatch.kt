@@ -144,11 +144,13 @@ object PhoneWatch {
     /**
      * The check's run while a phone watches: each question played by the clip that answers it best
      * (its phone-only stand-in where the server has one), film motion last. [questions]: what the
-     * check would run without the phone (no phone-only clips); [catalog]: every clip, phone-only too.
+     * check would run without the phone (no phone-only clips); [catalog]: every clip, phone-only too;
+     * [answered]: for "New ones only", the questions answered already (by id), whose phone-only
+     * questions (film motion) are then left out too.
      */
-    fun withPhone(questions: List<CheckClip>, catalog: List<CheckClip>): List<CheckClip> {
+    fun withPhone(questions: List<CheckClip>, catalog: List<CheckClip>, answered: Set<String>? = null): List<CheckClip> {
         val run = questions.filterNot(::isPhoneOnly).map { standIn(it, catalog) ?: it }
-        return (run + catalog.filter { isPhoneOnly(it) && isOwnQuestion(it) }).distinctBy { it.id }
+        return (run + catalog.filter { isPhoneOnly(it) && isOwnQuestion(it) && (answered == null || it.id !in answered) }).distinctBy { it.id }
     }
 
     /** [run] once the phone has gone: stand-ins back to their own questions, film motion left out. */

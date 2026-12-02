@@ -81,7 +81,7 @@ fun YourSetupScreen(
     val report by produceState<dev.nitrate.core.playback.EdidFacts?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { container.platform.hdmiReport() }.getOrNull() }
     }
-    val verdicts = YourSetup.verdicts(display, output, s, report, ::dateOf)
+    val verdicts = YourSetup.verdicts(display, output, s, report, ::dateOf, caps = container.capabilities)
     var guide by remember { mutableStateOf(false) }
     var straightIn by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
@@ -104,10 +104,11 @@ fun YourSetupScreen(
                 leadingContent = { Text(v.mark, style = MaterialTheme.typography.headlineSmall, color = tint) },
                 overlineContent = { Text(v.area.title) },
                 headlineContent = { Text(v.headline) },
-                supportingContent = { Text(v.evidence) },
+                // Where it came from ends the line: "measured by your phone", "you answered", "read from the TV"…
+                supportingContent = { Text(v.evidenceLine) },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
             )
-            if (v.actions.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 56.dp, bottom = 6.dp)) {
+            if (v.actions.isNotEmpty() || v.offers.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 56.dp, bottom = 6.dp)) {
                 v.actions.forEach { a ->
                     OutlinedButton(onClick = {
                         when (a) {
@@ -124,6 +125,8 @@ fun YourSetupScreen(
                         }
                     }) { Text(a.label) }
                 }
+                // Settings changes it offers (the TV check's own offers): made only when pressed.
+                v.offers.forEach { o -> OutlinedButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
             }
         }
         Text("How it's connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))

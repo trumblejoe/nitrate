@@ -96,7 +96,7 @@ fun CheckupScreen(
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {
             val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
-            val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report)
+            val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report, caps = container.capabilities)
             Heading("Your setup")
             androidx.tv.material3.ListItem(
                 selected = false,
@@ -105,7 +105,8 @@ fun CheckupScreen(
                     Text(verdicts.joinToString("   ") { "${it.mark} ${it.area.title}" })
                 },
                 supportingContent = {
-                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.headline }.ifEmpty { "Nothing to fix" })
+                    // Each with where it came from ("measured by your phone", "you answered"…).
+                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.brief }.ifEmpty { "Nothing to fix" })
                 },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (Checkup.runOrder(items).isEmpty()) Modifier.focusRequester(first) else Modifier,

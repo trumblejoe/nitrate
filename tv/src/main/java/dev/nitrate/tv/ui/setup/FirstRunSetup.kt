@@ -346,7 +346,8 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
                     modifier = Modifier.width(28.dp),
                 )
                 Text(v.area.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(160.dp))
-                Text(v.headline, style = MaterialTheme.typography.titleMedium)
+                // Where it came from beside it ("read from the TV", "measured by your phone"…).
+                Text(v.brief, style = MaterialTheme.typography.titleMedium)
             }
         }
     }

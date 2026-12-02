@@ -139,6 +139,8 @@ fun TvCheckScreen(
     fun toRun(list: List<CheckClip>) = list.filter { baseline.known(it, seen) == null }
     // With the phone watching, each question played by the clip that answers it best, film motion last.
     fun runList(list: List<CheckClip>) = if (watcher != null) PhoneWatch.withPhone(list, toRun(catalog)) else list
+    // New ones only: with the phone, its own questions (film motion) only where not measured yet.
+    fun newList(list: List<CheckClip>) = if (watcher != null) PhoneWatch.withPhone(list, toRun(catalog), answered = seen.keys) else list
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
     // From the Checkup's Run what's due or a phone's WATCH: the first clip plays as soon as the list is here.
@@ -168,6 +170,8 @@ fun TvCheckScreen(
             decoder = decoder.takeIf { played.isDecode || played.isLook },
             dropped = dropped.takeIf { played.isDecode },
             error = failed.takeIf { played.isDecode },
+            // Film motion: measured under this refresh-rate matching (another one makes it say nothing).
+            frameRateMatch = settings?.frameRateMatch?.takeIf { clip.format == TvCheck.CADENCE },
         )
         scope.launch {
             container.playbackSettings.update { s ->
@@ -297,8 +301,9 @@ fun TvCheckScreen(
         if (!start || started || settings == null) return@LaunchedEffect
         started = true
         val q = all.filterNot(PhoneWatch::isPhoneOnly)
-        val base = toRun(if (onlyNew && seen.isNotEmpty()) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, q).ifEmpty { q } else q)
-        val list = runList(base)
+        val fresh = onlyNew && seen.isNotEmpty()
+        val base = toRun(if (fresh) dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, q).ifEmpty { q } else q)
+        val list = if (fresh) newList(base) else runList(base)
         if (list.isEmpty()) {
             if (watcher != null) endWatching(if (all.isEmpty()) "Needs the Nitrate Companion on your server" else "Nothing to check here")
             return@LaunchedEffect
@@ -325,7 +330,7 @@ fun TvCheckScreen(
                             Text("Check them all (${all.size}, about ${(all.size * 30 + 59) / 60} min)")
                         }
                         // An update brought clips this device hasn't answered: just those.
-                        val new = if (seen.isEmpty()) emptyList() else runList(toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, questions)))
+                        val new = if (seen.isEmpty()) emptyList() else newList(toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, questions)))
                         if (new.isNotEmpty()) OutlinedButton(onClick = { watchedRun = watcher != null; queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
                     }
                 }

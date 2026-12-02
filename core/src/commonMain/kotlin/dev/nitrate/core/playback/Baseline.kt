@@ -22,14 +22,14 @@ data class Baseline(
     fun known(clip: CheckClip, seen: Map<String, SeenClip> = emptyMap()): String? {
         if (clip.isPicture) {
             val hdr = hdr ?: return null
-            if (seen.values.any { it.format in TvCheck.PICTURES && it.answer == Answer.YES && it.displayHdr?.isEmpty() == true }) return null
+            if (shownUnreported(seen)) return null
             if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(clip.format)}"
             return null
         }
         // The phone's HDR highlights clips stand in for the HDR10 and HLG pictures: known alike.
         if (clip.format.startsWith(TvCheck.PEAKS_PREFIX)) {
             val hdr = hdr ?: return null
-            if (seen.values.any { it.format in TvCheck.PICTURES && it.answer == Answer.YES && it.displayHdr?.isEmpty() == true }) return null
+            if (shownUnreported(seen)) return null
             val format = clip.format.removePrefix(TvCheck.PEAKS_PREFIX)
             return if (format !in hdr) (if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(format)}") else null
         }
@@ -41,6 +41,10 @@ data class Baseline(
             else -> null
         }
     }
+
+    /** The TV showed HDR (the person's latest answer, or the phone's) while Android listed none: Android's list isn't to be trusted here. */
+    private fun shownUnreported(seen: Map<String, SeenClip>): Boolean =
+        TvCheck.answers(seen).values.any { it.format in TvCheck.PICTURES && it.answer == Answer.YES && it.displayHdr?.isEmpty() == true }
 
     companion object {
         fun of(caps: DeviceCapabilities?, output: SoundOutput?): Baseline = Baseline(

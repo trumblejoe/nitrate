@@ -46,7 +46,7 @@ object DevicePlays {
      */
     private fun interlaced(caps: DeviceCapabilities, settings: PlaybackSettings): Row? {
         if (caps.video.isEmpty()) return null
-        val seen = settings.deviceCheck?.seen.orEmpty().values.filter { it.format == TvCheck.INTERLACED }.maxByOrNull { it.atMs }
+        val seen = TvCheck.byFormat(settings.deviceCheck?.seen.orEmpty())[TvCheck.INTERLACED]
         val hardware = caps.video.values.any { it.hardware }
         val onServer = settings.deinterlaceOnServer
         var row = Row(
@@ -71,7 +71,7 @@ object DevicePlays {
 
     // Picture: video codecs.
     private fun picture(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> {
-        val seen = settings.deviceCheck?.seen.orEmpty().values
+        val seen = TvCheck.answers(settings.deviceCheck?.seen.orEmpty()).values
         return CapabilityRules.videoCodecs(caps, settings).mapNotNull { cap ->
             val id = cap.id
             val v = caps.video[id]
@@ -138,7 +138,8 @@ object DevicePlays {
 
     // HDR: each format, then HDR to SDR where it applies.
     private fun hdr(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> {
-        val seen = settings.deviceCheck?.seen.orEmpty().values
+        // Each question's latest answer, the person's or the phone's (TvCheck.answers): the same decisions either way.
+        val seen = TvCheck.answers(settings.deviceCheck?.seen.orEmpty()).values
         val listed = settings.hdmi?.hdr
         val allowed = CapabilityRules.allowedRangeTypes(caps, settings).toSet()
         val rows = DeviceCapabilities.HDR_FORMATS.map { f ->
@@ -146,7 +147,9 @@ object DevicePlays {
             val name = TvCheck.pictureName(f)
             val reported = f in caps.hdr
             val inReport = listed?.let { f in it }
-            val shown = seen.filter { it.format == f && it.answer != Answer.UNSURE }.maxByOrNull { it.atMs }?.answer
+            val latest = seen.filter { it.format == f && it.answer != Answer.UNSURE }.maxByOrNull { it.atMs }
+            val shown = latest?.answer
+            val phone = latest?.phone != null
             val choice = settings.overrides[id]
             val transfer = ToneMapping.transferOf(f)
             val result = when {
@@ -156,16 +159,16 @@ object DevicePlays {
                 f == "DOVI" && ("DOVIWithHDR10" in allowed) -> "plays as its HDR10 layer"
                 else -> "server tone-maps"
             }
-            val checks = shown?.let { "TV check: " + if (it == Answer.YES) "shown" else "not shown" }
+            val checks = shown?.let { "TV check: " + (if (it == Answer.YES) "shown" else "not shown") + (if (phone) " (measured by your phone: ${latest?.phone})" else "") }
             // The TV check wins; without an answer, the HDMI report.
             val takes = shown?.let { it == Answer.YES } ?: inReport
             var row = Row(id, name, Group.HDR, if (reported) "yes" else "no", inReport?.let { if (it) "listed" else "not listed" }, checks, choice, result)
             row = when {
                 takes == true && !reported && choice == null -> row.copy(
-                    disagreement = if (shown == Answer.YES) "Your TV showed it, though Android doesn't report it" else "The HDMI report lists it, though Android doesn't",
+                    disagreement = if (shown == Answer.YES) (if (phone) "Your phone measured it on the TV" else "Your TV showed it") + ", though Android doesn't report it" else "The HDMI report lists it, though Android doesn't",
                     fix = SettingsChange.ForceAllow(id), fixLabel = "Set $name to This device")
                 shown == Answer.NO && (reported || choice == Override.ALWAYS) && choice != Override.NEVER -> row.copy(
-                    disagreement = "${if (choice == Override.ALWAYS) "Set to This device" else "Android reports it"}, but your TV didn't show it" +
+                    disagreement = "${if (choice == Override.ALWAYS) "Set to This device" else "Android reports it"}, but " + (if (phone) "your phone measured it not shown on the TV" else "your TV didn't show it") +
                         (WiringDetect.hint(id, settings.wiringNow)?.let { " · $it" } ?: ""),
                     fix = SettingsChange.ConvertHere(id), fixLabel = "Server converts $name")
                 shown == null && inReport == false && reported -> row.copy(
@@ -188,7 +191,7 @@ object DevicePlays {
 
     // Sound: each codec, decoded here or sent on untouched.
     private fun sound(caps: DeviceCapabilities, settings: PlaybackSettings): List<Row> {
-        val seen = settings.deviceCheck?.seen.orEmpty().values
+        val seen = TvCheck.answers(settings.deviceCheck?.seen.orEmpty()).values
         val listed = settings.hdmi?.formats
         return CapabilityRules.audioCodecs(caps, settings).mapNotNull { cap ->
             val id = cap.id
@@ -205,7 +208,10 @@ object DevicePlays {
                 else -> "decoded here"
             }
             val checks = listOfNotNull(
-                receiver?.let { "TV check: receiver " + when (it.answer) { Answer.YES -> "showed it"; Answer.NO -> "didn't show it"; Answer.UNSURE -> "not sure" } },
+                receiver?.let {
+                    if (it.phone != null && it.answer == Answer.NO) "TV check: your phone heard nothing"
+                    else "TV check: receiver " + when (it.answer) { Answer.YES -> "showed it"; Answer.NO -> "didn't show it"; Answer.UNSURE -> "not sure" }
+                },
                 timing?.let { "Sound timing: ${it.verdict.label.lowercase()}" },
             ).joinToString(" · ").ifEmpty { null }
             val choice = settings.overrides[id]
@@ -219,9 +225,18 @@ object DevicePlays {
             row = when {
                 inReport == true && a?.passthrough != true -> row.copy(
                     disagreement = "The HDMI report lists it, but Android doesn't pass it through: check the device's sound output setting (Surround: Auto or Best available)")
-                receiver?.answer == Answer.NO && receiver.passthrough == true -> row.copy(
-                    disagreement = WiringDetect.hint(id, settings.wiringNow)?.let { "Sent untouched, but the receiver didn't show it: $it" }
-                        ?: "Sent untouched, but the receiver didn't show it: check its input decode mode (Auto)")
+                // Not shown, or nothing heard by the phone, though sent untouched: decoding it here (or the server
+                // converting it) is offered alike, never made; settled once it's chosen.
+                receiver?.answer == Answer.NO && receiver.passthrough == true && id !in settings.decodeHere && choice != Override.NEVER -> {
+                    val notShown = if (receiver.phone != null) "your phone heard nothing from the receiver" else "the receiver didn't show it"
+                    val decodes = a?.decoder != null
+                    row.copy(
+                        disagreement = WiringDetect.hint(id, settings.wiringNow)?.let { "Sent untouched, but $notShown: $it" }
+                            ?: "Sent untouched, but $notShown: check its input decode mode (Auto)",
+                        fix = if (decodes) SettingsChange.DecodeHere(id) else SettingsChange.ConvertHere(id),
+                        fixLabel = if (decodes) "Decode ${capabilityLabel(id)} here" else "Server converts ${capabilityLabel(id)}",
+                    )
+                }
                 a?.supported != true && receiver?.answer == Answer.YES && choice == null -> row.copy(
                     disagreement = "The receiver showed it, though Android doesn't report it",
                     fix = SettingsChange.ForceAllow(id), fixLabel = "Set ${capabilityLabel(id)} to This device")

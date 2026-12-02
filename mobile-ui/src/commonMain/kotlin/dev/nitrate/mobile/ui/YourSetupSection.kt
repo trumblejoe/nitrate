@@ -32,7 +32,7 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
     }
     val (report, output) = facts ?: return
     val display = dev.nitrate.mobile.platform.readDisplaySeen(report.hdr.map(dev.nitrate.core.playback.Baseline::pictureName).toSet())
-    val verdicts = YourSetup.verdicts(display, output, playback, report, { dev.nitrate.mobile.platform.formatDate(it) }, computer = true)
+    val verdicts = YourSetup.verdicts(display, output, playback, report, { dev.nitrate.mobile.platform.formatDate(it) }, computer = true, caps = c.capabilities)
     Column {
         Text("Your setup", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
         verdicts.forEach { v ->
@@ -51,8 +51,9 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                 headlineContent = { Text(v.headline) },
                 supportingContent = {
                     Column {
-                        Text(v.evidence)
-                        if (v.actions.isNotEmpty()) Row {
+                        // Where it came from ends the line ("read from the TV", "timed by your phone"…).
+                        Text(v.evidenceLine)
+                        if (v.actions.isNotEmpty() || v.offers.isNotEmpty()) Row {
                             v.actions.forEach { a ->
                                 TextButton(onClick = {
                                     when (a) {
@@ -69,6 +70,8 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
                                     }
                                 }) { Text(a.label) }
                             }
+                            // Settings changes it offers: made only when pressed.
+                            v.offers.forEach { o -> TextButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
                         }
                     }
                 },

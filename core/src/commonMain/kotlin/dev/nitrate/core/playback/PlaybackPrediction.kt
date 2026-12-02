@@ -189,7 +189,7 @@ object PlaybackPredictor {
             soundDetail = soundDetail,
             refresh = refresh,
             subtitles = subtitles,
-            checked = check?.let { checked(it, if (converted) null else video, outCodec, audioCodec, sound, video?.rangeType) }.orEmpty(),
+            checked = check?.let { checked(it, if (converted) null else video, outCodec, audioCodec, sound, video?.rangeType, video?.frameRate?.let { r -> r in 23.5f..24.5f } == true, settings.frameRateMatch) }.orEmpty(),
             conversion = if (converted && video != null && outCodec != null) encoders?.conversion(video.codec, (video.bitDepth ?: 8) > 8, outCodec) else null,
         )
     }
@@ -282,7 +282,7 @@ object PlaybackPredictor {
     }
 
     /** What the device check says about this kind of file. */
-    private fun checked(check: DeviceCheck, video: MediaStream?, outCodec: String?, audioCodec: String?, sound: SoundRoute, fileRange: String?): List<String> = buildList {
+    private fun checked(check: DeviceCheck, video: MediaStream?, outCodec: String?, audioCodec: String?, sound: SoundRoute, fileRange: String?, film: Boolean = false, frameRateMatch: FrameRateMatch? = null): List<String> = buildList {
         val clips = PlaybackTest.CLIPS.associateBy { it.asset }
         val codec = video?.codec?.lowercase() ?: outCodec
         if (codec != null) {
@@ -298,7 +298,8 @@ object PlaybackPredictor {
         }
         // What the user saw at the TV and receiver for this kind of file (the TV & receiver check).
         val hdrKind = fileRange?.let { r -> when { r.startsWith("DOVI") -> "DOVI"; r.startsWith("HDR10") -> "HDR10"; r == "HLG" -> "HLG"; else -> null } }
-        addAll(TvCheck.quoted(check.seen, hdrKind, audioCodec.takeIf { sound == SoundRoute.PASSTHROUGH }))
+        // The person's answers and the phone's alike (the later of the two), the phone's own words quoted; film motion for a film at 24.
+        addAll(TvCheck.quoted(check.seen, hdrKind, audioCodec.takeIf { sound == SoundRoute.PASSTHROUGH }, film, frameRateMatch))
         // How its sound kept time passed through (the sound timing check).
         audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
         if (audioCodec != null) {

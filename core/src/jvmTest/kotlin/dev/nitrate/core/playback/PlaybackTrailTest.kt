@@ -122,8 +122,8 @@ class PlaybackTrailTest {
             "dolby_truehd_51" to SeenClip(Answer.NO, "truehd", "Dolby TrueHD 5.1", 1, passthrough = true),
         )
         val advice = TvCheck.advice(seen, tv, PlaybackSettings())
-        // HDR10 seen though Android reports none: Always. TrueHD sent untouched but not shown: advice only.
-        assertEquals(listOf("Set HDR10 to Always"), advice.mapNotNull { it.changeLabel })
+        // HDR10 seen though Android reports none: Always. TrueHD sent untouched but not shown: decoding it here offered (never made).
+        assertEquals(listOf("Set HDR10 to Always", "Decode Dolby TrueHD here"), advice.mapNotNull { it.changeLabel })
         assertTrue(advice.any { it.text.startsWith("Dolby TrueHD 5.1 went out untouched, but the receiver didn't show it") }, advice.toString())
         val p = ProfileCheck.predict(tv, PlaybackSettings(deviceCheck = DeviceCheck(0, "TV", seen = seen)), film.copy(streams = listOf(film.streams[0].copy(rangeType = "HDR10"), film.streams[1])))
         assertTrue("You saw the TV show HDR10 in the TV check" in p.checked, p.checked.toString())
