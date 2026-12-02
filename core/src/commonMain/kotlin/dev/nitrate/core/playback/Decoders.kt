@@ -10,7 +10,7 @@ import dev.nitrate.core.model.PlaybackPlan
  * server does with the file.
  */
 object Decoders {
-    /** Which of them a decoder [name] is (as the player names it: "OMX.MTK…", "c2.android.opus.decoder", "ffmpeg6.0-opus", "FFmpeg (software) hevc"). */
+    /** Which of them a decoder [name] is (as the player names it: "OMX.MTK…", "c2.android.opus.decoder", "ffmpeg6.0-opus", "FFmpeg (software) vc1"). */
     fun tierOf(name: String): DecoderTier = when {
         name.startsWith(DeviceCapabilities.SOFTWARE_VIDEO_DECODER) || name.startsWith("ffmpeg") || name.startsWith("nitrate.ffmpeg.") -> DecoderTier.NITRATE_SOFTWARE
         name.startsWith("c2.android.") || name.startsWith("OMX.google.") -> DecoderTier.DEVICE_SOFTWARE

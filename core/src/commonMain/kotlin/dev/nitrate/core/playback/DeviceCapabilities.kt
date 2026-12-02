@@ -102,6 +102,8 @@ data class DeviceCapabilities(
     val engine: PlayerEngine = PlayerEngine.MEDIA3,
     /** The decoders can be asked for SDR pictures from HDR video (Android 12 and later; [ToneMapping]); whether one does is the playback test's to find. */
     val sdrRequest: Boolean = false,
+    /** Formats Nitrate's own decoder (FFmpeg) takes in this app on this device ([NitrateDecoder]); empty without it. */
+    val nitrateDecodes: Set<String> = emptySet(),
 ) {
     companion object {
         const val DOLBY_VISION_MIME = "video/dolby-vision"

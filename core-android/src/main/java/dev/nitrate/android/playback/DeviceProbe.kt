@@ -195,6 +195,8 @@ object DeviceProbe {
         // Physical panel size, not the (often 1080p) UI size.
         val mode = display?.mode
         return DeviceCapabilities(
+            nitrateDecodes = DeviceCapabilities.VIDEO_CODECS.filter { (id, mime) -> id in dev.nitrate.core.playback.NitrateDecoder.VIDEO && softwareVideo(mime) }.keys +
+                DeviceCapabilities.AUDIO_CODECS.filter { (id, mime) -> id in dev.nitrate.core.playback.NitrateDecoder.AUDIO && ffmpegDecodes(mime) }.keys,
             video = video,
             audio = audio,
             hdr = hdr,

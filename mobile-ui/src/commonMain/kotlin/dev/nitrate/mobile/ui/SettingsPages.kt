@@ -565,15 +565,10 @@ internal fun Capability(
     cap: EffectiveCapability, settings: PlaybackSettings, update: ((PlaybackSettings) -> PlaybackSettings) -> Unit, decodedBy: String? = null,
     caps: dev.nitrate.core.playback.DeviceCapabilities? = null,
 ) {
-    val override = settings.overrides[cap.id]
     ListItem(
         modifier = Modifier.clickable {
-            val next = when (override) {
-                null -> Override.ALWAYS
-                Override.ALWAYS -> Override.NEVER
-                Override.NEVER -> null
-            }
-            update { s -> s.copy(overrides = if (next == null) s.overrides - cap.id else s.overrides + (cap.id to next)) }
+            // Automatic -> This device -> Nitrate's decoder (where it takes the format) -> Server converts -> Automatic
+            update { s -> dev.nitrate.core.playback.NitrateDecoder.next(s, cap.id, caps?.nitrateDecodes?.contains(cap.id) == true) }
         },
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
@@ -585,7 +580,7 @@ internal fun Capability(
         },
         trailingContent = {
             Text(
-                (override?.label ?: "Automatic") + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
+                dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id) + " · " + if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id).removeSuffix(" play") else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
                 color = if (cap.allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
         },

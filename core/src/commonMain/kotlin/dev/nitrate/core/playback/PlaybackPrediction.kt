@@ -137,7 +137,7 @@ object PlaybackPredictor {
         }
         val (tier, decoderName) = when {
             video == null -> DecoderTier.NONE to null
-            else -> tier(outCodec, if (converted) null else video, caps)
+            else -> tier(outCodec, if (converted) null else video, caps, settings)
         }
 
         val hdr = video?.let { v ->
@@ -209,7 +209,9 @@ object PlaybackPredictor {
     }
 
     /** Which decoder takes the picture: hardware first, then Android's software one, then Nitrate's. */
-    private fun tier(codec: String?, video: MediaStream?, caps: DeviceCapabilities): Pair<DecoderTier, String?> {
+    private fun tier(codec: String?, video: MediaStream?, caps: DeviceCapabilities, settings: PlaybackSettings = PlaybackSettings()): Pair<DecoderTier, String?> {
+        // Set to Nitrate's decoder in Formats: the device's own is skipped.
+        if (codec != null && codec in settings.nitrateDecoder && codec in caps.nitrateDecodes) return DecoderTier.NITRATE_SOFTWARE to null
         val c = codec?.let { caps.video[it] } ?: return DecoderTier.NONE to null
         val tenBit = (video?.bitDepth ?: 8) > 8
         val profile = video?.profile?.lowercase()

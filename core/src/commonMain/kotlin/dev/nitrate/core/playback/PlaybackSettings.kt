@@ -76,6 +76,8 @@ data class PlaybackSettings(
     val allowDirectPlay: Boolean = true,
     val allowDirectStream: Boolean = true,
     val overrides: Map<String, Override> = emptyMap(),
+    /** Formats decoded by Nitrate's own decoder rather than this device's ([NitrateDecoder]); per device. */
+    val nitrateDecoder: Set<String> = emptySet(),
     /** No longer used (see [LearnedFailure]); kept so saved settings read, and cleared. */
     val learnedFailures: Map<String, LearnedFailure> = emptyMap(),
     /** No longer used (see [LearnedFailure]). */

@@ -670,6 +670,11 @@ class PlaybackSession(
         }.setEnableDecoderFallback(true)
             // FFmpeg (ffmpeg-decoder) only for audio the device has no decoder for.
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+            // Formats set to Nitrate's decoder (or tried with it after the device's failed): the
+            // device's decoders aren't offered, so Nitrate's FFmpeg renderer takes them.
+            .setMediaCodecSelector { mime, secure, tunneling ->
+                if (mime in nitrateMimes) emptyList() else androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT.getDecoderInfos(mime, secure, tunneling)
+            }
         // Read-ahead sized to the memory this app may use (ReadAhead): a 1 GB box can't hold Media3's default.
         val heap = Runtime.getRuntime().maxMemory()
         val lowRam = runCatching { (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice }.getOrDefault(false)
@@ -853,6 +858,20 @@ class PlaybackSession(
                 // the original sound copied. Whether a format is always converted here is the user's
                 // choice: the fixer's "Always convert … here", or Settings' Formats.
                 val part = failedId?.takeIf { it in dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS || it in dev.nitrate.core.playback.DeviceCapabilities.VIDEO_CODECS }
+                // Nitrate's decoder first, once, before anything is converted: the step after this
+                // device's decoders in the order things play (unless it's what just failed).
+                val nitrateFailed = part != null && (part in nitrateTried || part in (measuredIn?.nitrateDecoder ?: emptySet()))
+                if (part != null && part !in converted && !nitrateFailed && nitrateTakes(part, failed, picture = videoFailed)) {
+                    nitrateTried = nitrateTried + part
+                    updateNitrateMimes()
+                    val name = dev.nitrate.core.playback.codecLabel(part)
+                    showNotice("$deviceNoun couldn't decode this ${if (videoFailed) "picture" else "sound"} ($name, ${e.errorCodeName}). Nitrate's decoder takes it this time; nothing is converted.")
+                    log("${if (videoFailed) "Picture" else "Sound"} failed in the device's decoder at ${at}ms: Nitrate's decoder takes it ($part), this play only")
+                    server.reportStopped(failed, at)
+                    _plan.value = null
+                    restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = failed.subtitleIndex, convert = converted)
+                    return
+                }
                 if (part != null && part !in converted) {
                     val sound = part in dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS
                     val name = dev.nitrate.core.playback.codecLabel(part)
@@ -948,6 +967,7 @@ class PlaybackSession(
                 decodeHere = s.decodeHere
                 dtsCoreOnly = s.dtsCoreOnly
                 measuredIn = s
+                updateNitrateMimes(s)
                 val upmixChanged = s.upmixStereo != upmixOn || s.speakerLayouts != speakerLayouts
                 upmixOn = s.upmixStereo
                 speakerLayouts = s.speakerLayouts
@@ -1422,6 +1442,32 @@ class PlaybackSession(
      */
     @Volatile private var converted: Set<String> = emptySet()
 
+    /** Formats tried with Nitrate's decoder this item after the device's failed ([NitrateDecoder]); once each. */
+    @Volatile private var nitrateTried: Set<String> = emptySet()
+    @Volatile private var nitrateItem: String? = null
+
+    /** The mime types the device's decoders are skipped for: the formats set to Nitrate's decoder, and those tried with it. */
+    @Volatile private var nitrateMimes: Set<String> = emptySet()
+
+    private fun updateNitrateMimes(s: dev.nitrate.core.playback.PlaybackSettings? = measuredIn) {
+        val ids = s?.nitrateDecoder.orEmpty() + nitrateTried
+        nitrateMimes = ids.mapNotNull { dev.nitrate.core.playback.DeviceCapabilities.VIDEO_CODECS[it] ?: dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS[it] }.toSet()
+    }
+
+    /** Whether Nitrate's decoder is in this app and takes [part] of [p] (a picture within 1080p, progressive). */
+    private fun nitrateTakes(part: String, p: PlaybackPlan, picture: Boolean): Boolean {
+        if (!dev.nitrate.core.playback.NitrateDecoder.takes(part)) return false
+        return if (picture) {
+            val v = p.source.streams.firstOrNull { it.kind == StreamKind.VIDEO }
+            val mime = dev.nitrate.core.playback.DeviceCapabilities.VIDEO_CODECS[part] ?: return false
+            dev.nitrate.core.playback.NitrateDecoder.takesPicture(part, v?.width, v?.height, v?.isInterlaced) &&
+                runCatching { dev.nitrate.ffmpeg.FfmpegVideoDecoder.supports(mime) }.getOrDefault(false)
+        } else {
+            val mime = dev.nitrate.core.playback.DeviceCapabilities.AUDIO_CODECS[part] ?: return false
+            runCatching { androidx.media3.decoder.ffmpeg.FfmpegLibrary.isAvailable() && androidx.media3.decoder.ffmpeg.FfmpegLibrary.supportsFormat(mime) }.getOrDefault(false)
+        }
+    }
+
     /** The sound's codec, when [w] is sound trouble (running dry, drifting) with the sound decoded here and not yet converted. */
     private fun soundTroubleCodec(w: dev.nitrate.core.playback.SyncWarning, p: dev.nitrate.core.model.PlaybackPlan): String? {
         if (w.trouble != dev.nitrate.core.playback.SyncTrouble.SOUND_GAPS && w.trouble != dev.nitrate.core.playback.SyncTrouble.DRIFT) return null
@@ -1771,6 +1817,12 @@ class PlaybackSession(
         runCatching { settings.clearFailures() }
         // The same item (a track change, a fix) keeps what was converted; another item starts afresh.
         val kept = if (_plan.value?.itemId == current.id) converted else emptySet()
+        // Another item: what was tried with Nitrate's decoder starts afresh.
+        if (nitrateItem != current.id) {
+            nitrateItem = current.id
+            nitrateTried = emptySet()
+            updateNitrateMimes()
+        }
         val sound = convert ?: kept
         converted = sound
         forcedTranscode = forceTranscode

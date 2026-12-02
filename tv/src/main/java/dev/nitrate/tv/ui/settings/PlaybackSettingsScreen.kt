@@ -394,7 +394,7 @@ private fun LazyListScope.advancedPage(
     item { ToggleRow("Allow direct play", settings.allowDirectPlay, null) { v -> update { it.copy(allowDirectPlay = v) } } }
     item { ToggleRow("Allow direct stream", settings.allowDirectStream, null) { v -> update { it.copy(allowDirectStream = v) } } }
 
-        section("Formats: video", "Automatic → This device → Server converts · hold OK: clear limits")
+        section("Formats: video", "Automatic → This device → Nitrate's decoder → Server converts · hold OK: clear limits")
         items(CapabilityRules.videoCodecs(capabilities, settings), key = { it.id }) { cap ->
             val c = capabilities.video[cap.id]
             val reported = c?.let {
@@ -409,7 +409,7 @@ private fun LazyListScope.advancedPage(
                 "10-bit allowed (passed the test)".takeIf { cap.id in settings.tenBitAllowed },
                 "software decoder: up to 1080p unless set to This device".takeIf { c != null && !c.hardware && settings.overrides[cap.id] != dev.nitrate.core.playback.Override.ALWAYS },
             )
-            CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id))
+            CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id), nitrateDecodes = capabilities.nitrateDecodes)
         }
 
         section("HDR formats", "Off: tone-mapped by the server, or here with HDR to SDR")
@@ -430,7 +430,7 @@ private fun LazyListScope.advancedPage(
         items(CapabilityRules.audioCodecs(capabilities, settings), key = { it.id }) { cap ->
             val a = capabilities.audio[cap.id]
             val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> "decoded by $d" } }
-            CapabilityRow(cap, reported, emptyList(), settings, update)
+            CapabilityRow(cap, reported, emptyList(), settings, update, nitrateDecodes = capabilities.nitrateDecodes)
         }
         item(key = "passthrough-extras") {
             // What the receiver takes as it is beyond the basic formats (sent automatically when it can).
@@ -595,18 +595,14 @@ private fun CapabilityRow(
     /** What the device check measured for this format (software decoding), in words. */
     measured: String? = null,
     prefix: String = "TV reports: ",
+    /** Formats Nitrate's own decoder takes here ([dev.nitrate.core.playback.DeviceCapabilities.nitrateDecodes]): offered as a choice. */
+    nitrateDecodes: Set<String> = emptySet(),
 ) {
-    val override = settings.overrides[cap.id]
     ListItem(
         selected = false,
         onClick = {
-            // Automatic -> This device -> Server converts -> Automatic
-            val next = when (override) {
-                null -> Override.ALWAYS
-                Override.ALWAYS -> Override.NEVER
-                Override.NEVER -> null
-            }
-            update { s -> s.copy(overrides = if (next == null) s.overrides - cap.id else s.overrides + (cap.id to next)) }
+            // Automatic -> This device -> Nitrate's decoder (where it takes the format) -> Server converts -> Automatic
+            update { s -> dev.nitrate.core.playback.NitrateDecoder.next(s, cap.id, cap.id in nitrateDecodes) }
         },
         onLongClick = {
             update { s ->
@@ -629,7 +625,7 @@ private fun CapabilityRow(
         },
         trailingContent = {
             Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                Text(override?.label ?: "Automatic", color = MaterialTheme.colorScheme.primary)
+                Text(dev.nitrate.core.playback.NitrateDecoder.label(settings, cap.id), color = MaterialTheme.colorScheme.primary)
                 Text(
                     if (cap.allowed) dev.nitrate.core.playback.Decoders.playsHere(cap.id) else dev.nitrate.core.playback.Decoders.serverConverts(cap.id),
                     style = MaterialTheme.typography.labelSmall,

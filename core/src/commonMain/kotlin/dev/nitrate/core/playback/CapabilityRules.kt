@@ -108,7 +108,9 @@ object CapabilityRules {
         val userHeight = settings.maxResolution.height ?: Int.MAX_VALUE
         return videoCodecs(caps, settings).filter { it.allowed }.map { cap ->
             // A codec forced on that the device doesn't report gets 4K (or the panel size) and 10-bit.
-            val c = caps.video[cap.id]
+            // Set to Nitrate's decoder: played as its software decoder plays (1080p, progressive, no hardware limits).
+            val nitrate = cap.id in settings.nitrateDecoder && cap.id in NitrateDecoder.VIDEO
+            val c = caps.video[cap.id]?.let { if (nitrate) it.copy(hardware = false, tenBit = cap.id == "h264", missingProfiles = emptySet()) else it }
             // Software decoding keeps up to 1080p; above that it stutters on TV boxes and phones.
             // "Always" for the codec lifts it (the user, or the playback test, knows better).
             val softCap = if (c != null && !c.hardware && settings.overrides[cap.id] != Override.ALWAYS) SOFTWARE_MAX_HEIGHT else Int.MAX_VALUE

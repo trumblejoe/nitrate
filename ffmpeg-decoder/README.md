@@ -1,11 +1,14 @@
 # FFmpeg decoders
 
 Software decoding for audio the device can't decode itself and the TV or receiver can't take over
-HDMI: DTS (and the DTS core of DTS-HD), Dolby TrueHD, Dolby Digital (Plus) and ALAC; Opus with more
-than two channels, ahead of the device's own decoder (`MultichannelOpusRenderer`: some devices' put
-the centre channel in the left front); and for video
-the device has no decoder for, up to 1080p: H.264 (including 10-bit "Hi10P", for devices whose
-hardware is 8-bit only), MPEG-2, MPEG-4 Part 2 and VC-1 (from MKV).
+HDMI: DTS (and the DTS core of DTS-HD), Dolby TrueHD, Dolby Digital (Plus), ALAC and MPEG audio
+(MP1, MP2, MP3, as TV recordings carry them); Opus with more than two channels, ahead of the
+device's own decoder (`MultichannelOpusRenderer`: some devices' put the centre channel in the left
+front); and for video the device has no decoder for, up to 1080p: H.264 (including 10-bit "Hi10P",
+for devices whose hardware is 8-bit only), MPEG-2, MPEG-4 Part 2, VC-1 (from MKV), VP9 and AV1
+(through dav1d). The same decoders also take a format set to "Nitrate's decoder" in Formats, and
+one the device's own decoder just failed on (once, before the server converts it): the device's
+decoders are then left out for that format (`PlaybackSession`'s codec selector).
 
 - `src/main/java/dev/nitrate/ffmpeg`, `src/main/jni/ffmpeg_video_jni.cc`: Nitrate's own video
   decoder and renderer (Media3's FFmpeg video renderer is only a stub upstream). Frames come out
