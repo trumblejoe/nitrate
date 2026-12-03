@@ -47,4 +47,21 @@ class CompositionLayoutTest {
         assertNull(CompositionLayout.move(wide, 10, Heading.DOWN))
         assertNull(CompositionLayout.move(wide, 10, Heading.RIGHT))
     }
+
+    @Test fun thirdsIsNineEqualPlacesWithTheGapsOnTheThirdsLines() {
+        val slots = CompositionLayout.slots(Composition.THIRDS, 16f / 9f)
+        assertEquals(9, slots.size)
+        assertTrue(slots.all { it.kind == SlotKind.ARTWORK })
+        // The gaps between columns straddle 1/3 and 2/3.
+        listOf(1 to 2, 2 to 3).forEachIndexed { k, (a, b) ->
+            val gap = (slots[a - 1].x + slots[a - 1].w + slots[b - 1].x) / 2
+            assertEquals((k + 1) / 3f, gap, 0.002f)
+        }
+        assertEquals(1, CompositionLayout.move(slots, 0, Heading.RIGHT))
+        assertEquals(3, CompositionLayout.move(slots, 0, Heading.DOWN))
+        assertEquals(4, CompositionLayout.move(slots, 1, Heading.DOWN))
+        assertNull(CompositionLayout.move(slots, 8, Heading.RIGHT))
+        // A tall page: posters.
+        assertTrue(CompositionLayout.slots(Composition.THIRDS, 9f / 19f).all { it.kind == SlotKind.SMALL })
+    }
 }

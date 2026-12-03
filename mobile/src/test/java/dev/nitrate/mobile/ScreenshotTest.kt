@@ -1380,6 +1380,12 @@ class ScreenshotTest {
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
+    /** Composition, Rule of thirds, upright: nine posters three by three. */
+    @Test fun browseCompositionThirds() = shoot("phone-browse-composition-thirds", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.THIRDS))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
     }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }

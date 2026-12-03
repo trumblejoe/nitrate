@@ -179,6 +179,19 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                     source.overviewOf(item)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.88f)), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
+            SlotKind.ARTWORK -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10)
+                // The chosen one darkens at its foot for its name and facts.
+                if (chosen) Column(
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xD9000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    BasicText(source.titleOf(item), style = style.title.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    BasicText(facts(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1)
+                }
+            }
             SlotKind.MEDIUM, SlotKind.SMALL -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val medium = slot.kind == SlotKind.MEDIUM
                 Picture(

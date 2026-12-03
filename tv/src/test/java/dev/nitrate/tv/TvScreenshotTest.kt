@@ -912,7 +912,7 @@ class TvScreenshotTest {
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** A library's All tab in [view]: Down from the bar into it, then Right twice; something in it keeps focus. */
-    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null) = shoot("tv-library-view-$name", setup = { c ->
+    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null, composition: dev.nitrate.core.pages.Composition? = null) = shoot("tv-library-view-$name", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary)
         c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(
             dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL),
@@ -920,6 +920,7 @@ class TvScreenshotTest {
         ))
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = view))
         if (lines != null) c.displaySettings.savePrefs("user-1", rowsLibrary.copy(collageLines = lines))
+        if (composition != null) c.displaySettings.savePrefs("user-1", rowsLibrary.copy(composition = composition))
     }, act = {
         repeat(downs) { press("down") }
         repeat(rights) { press("right") }
@@ -1045,6 +1046,8 @@ class TvScreenshotTest {
     @Test fun libraryCorridorPeeled() = showViewShot(dev.nitrate.core.pages.BrowseView.CORRIDOR, then = listOf("ok"), name = "corridor-peeled")
     /** Composition, Hierarchical: one large title, two medium, eight small; the chosen one on the small row, named under it. */
     @Test fun libraryComposition() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1)
+    /** Composition, Rule of thirds: nine artwork pictures three by three, the chosen one named at its foot. */
+    @Test fun libraryCompositionThirds() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-thirds", composition = dev.nitrate.core.pages.Composition.THIRDS)
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */

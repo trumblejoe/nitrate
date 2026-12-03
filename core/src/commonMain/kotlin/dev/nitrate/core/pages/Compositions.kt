@@ -11,6 +11,7 @@ import kotlin.math.abs
 @Serializable
 enum class Composition(val label: String, val note: String) {
     HIERARCHICAL("Hierarchical", "One large title, two medium, a row of small: sizes follow the sort"),
+    THIRDS("Rule of thirds", "Nine titles three by three, each a third of the screen, the gaps on the thirds lines"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -21,6 +22,8 @@ enum class SlotKind {
     MEDIUM,
     /** A poster, named under it while chosen. */
     SMALL,
+    /** A title's artwork filling the place, its name on it while chosen. */
+    ARTWORK,
 }
 
 /** One place on a composed page, in fractions of the page (0..1 across and down). */
@@ -44,6 +47,7 @@ object CompositionLayout {
     /** The places of [composition] on a page [aspect] (width over height) wide: wide pages (TVs, landscape) and tall ones (phones) differ. */
     fun slots(composition: Composition, aspect: Float): List<Slot> = when (composition) {
         Composition.HIERARCHICAL -> hierarchical(aspect)
+        Composition.THIRDS -> thirds(aspect)
     }
 
     /** How many titles a page of [composition] holds. */
@@ -77,6 +81,29 @@ object CompositionLayout {
                 add(Slot(0f, featureH + gy, mediumW, mediumH, SlotKind.MEDIUM))
                 add(Slot(mediumW + gx, featureH + gy, mediumW, mediumH, SlotKind.MEDIUM))
                 for (r in 0 until 2) for (c in 0 until 4) add(Slot(c * (smallW + gx), smallTop + r * (smallH + gy), smallW, smallH, SlotKind.SMALL))
+            }
+        }
+    }
+
+    /**
+     * Nine places, three by three, each a third of the page with the gaps on the thirds lines: artwork
+     * on a wide page; on a tall one the thirds are tall, so posters.
+     */
+    private fun thirds(aspect: Float): List<Slot> {
+        val gx = GAP
+        val gy = GAP * aspect.coerceAtLeast(0.1f)
+        val kind = if (aspect >= 1f) SlotKind.ARTWORK else SlotKind.SMALL
+        // Each gap centred on a thirds line: the middle column and row a gap's width narrower than a third.
+        fun span(i: Int, g: Float): Pair<Float, Float> = when (i) {
+            0 -> 0f to 1f / 3 - g / 2
+            1 -> 1f / 3 + g / 2 to 1f / 3 - g
+            else -> 2f / 3 + g / 2 to 1f / 3 - g / 2
+        }
+        return buildList {
+            for (r in 0 until 3) for (c in 0 until 3) {
+                val (x, w) = span(c, gx)
+                val (y, h) = span(r, gy)
+                add(Slot(x, y, w, h, kind))
             }
         }
     }
