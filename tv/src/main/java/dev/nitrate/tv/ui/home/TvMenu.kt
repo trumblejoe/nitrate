@@ -113,6 +113,8 @@ data class NavEntry(
     val art: String? = null,
     /** A short readout about the page known without asking the server ("412 titles · 3 in progress"). */
     val readout: String? = null,
+    /** Titles from across the page's cached rows, for a section with none of its own (the pop-up's preview row). */
+    val preview: List<MediaItem> = emptyList(),
     val onClick: () -> Unit,
 )
 

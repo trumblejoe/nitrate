@@ -89,11 +89,13 @@ fun rememberMenuSections(
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
             fun page(s: PageSection) = sectionPageKey(libraryId.orEmpty(), s)?.let { cached[it] }
-            // The page's first shown row with a few titles in it: what the page opens with.
-            fun titles(rows: List<dev.nitrate.core.rows.MediaRow>?) = rows?.firstOrNull { r -> r.items.size >= 3 }?.items?.take(8).orEmpty()
+            // Every title in the section's shown rows (its order and hidden rows respected): the pop-up
+            // picks a different handful from them each time it opens.
+            fun titles(rows: List<dev.nitrate.core.rows.MediaRow>?) = rows.orEmpty().flatMap { it.items }.distinctBy { it.id }.take(PREVIEW_POOL)
             val details = sections.mapNotNull { s -> page(s)?.count { it.items.isNotEmpty() }?.takeIf { it > 0 }?.let { n -> s.id to (if (n == 1) "1 row" else "$n rows") } }.toMap()
             val previews = sections.associate { s -> s.id to titles(page(s)) }.filterValues { it.isNotEmpty() }
-            val whole = titles(sections.firstOrNull()?.let(::page))
+            // For sections with no rows of their own (All, Unwatched, Collections): the whole page's.
+            val whole = sections.flatMap { s -> page(s).orEmpty() }.flatMap { it.items }.distinctBy { it.id }.take(PREVIEW_POOL)
             val inProgress = sections.firstOrNull()?.let(::page)?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
             MenuStopInfo(
                 sections = sections,
@@ -114,3 +116,6 @@ internal fun shownRows(page: dev.nitrate.android.storage.CachedPage, layout: dev
     dev.nitrate.core.pages.PageComposer.entries(page.builtIn.map { it.key }, layout).filterNot { it.hidden }.mapNotNull { e ->
         if (e.isCustom) page.custom[e.id] else page.builtIn.firstOrNull { it.key == e.rowKey }
     }
+
+/** At most this many titles kept per section for the pop-up's preview row to pick from. */
+private const val PREVIEW_POOL = 60

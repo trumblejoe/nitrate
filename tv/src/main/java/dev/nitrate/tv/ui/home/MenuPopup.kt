@@ -126,6 +126,8 @@ internal fun MenuPopup(
     // Back in the tiles steps back to the list only once the list has been used: opened on a tile
     // (the section showing), the first Back closes the menu, as everywhere else.
     var listUsed by remember { mutableStateOf(false) }
+    // Picked once per opening: the preview rows show a different handful of titles next time.
+    val shuffle = remember { kotlin.random.Random.nextInt() }
     val searchFocus = remember { FocusRequester() }
 
     // Opening: the page dims and the card scales and fades up, quickly.
@@ -211,6 +213,7 @@ internal fun MenuPopup(
                     onTile = { id -> tileId = id; inTiles = true },
                     onChoose = { action -> onClose(); action() },
                     held = held,
+                    shuffle = shuffle,
                 )
             }
         }
@@ -234,6 +237,8 @@ private fun StopPane(
     onTile: (String) -> Unit,
     onChoose: (() -> Unit) -> Unit,
     held: (NavEntry) -> (() -> Unit)?,
+    /** This opening's shuffle: the preview row's handful of titles changes each time the menu opens. */
+    shuffle: Int,
 ) {
     val server = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.server
     Box(Modifier.fillMaxSize()) {
@@ -298,7 +303,13 @@ private fun StopPane(
             val focusedOne = allTiles.firstOrNull { it.id == (focusedTile ?: showing) } ?: allTiles.firstOrNull { it.selected } ?: allTiles.firstOrNull()
             val section = focusedOne?.let { PreviewOf(it.label, it.preview) }
             val own = section?.titles.orEmpty()
-            val titles = dev.nitrate.tv.ui.partners.spoilerSafe(own.ifEmpty { allTiles.firstOrNull()?.preview.orEmpty() }).take(7)
+            // A different handful each time the menu opens (the same while it's open, so moving back
+            // to a tile shows what it showed): picked from the section's titles, else the page's.
+            val pool = own.ifEmpty { entry.preview.ifEmpty { allTiles.firstOrNull()?.preview.orEmpty() } }
+            val picked = remember(pool, focusedOne?.id, shuffle) {
+                pool.shuffled(kotlin.random.Random(shuffle xor (focusedOne?.id ?: entry.id).hashCode())).take(7)
+            }
+            val titles = dev.nitrate.tv.ui.partners.spoilerSafe(picked)
             if (titles.isNotEmpty() && server != null) {
                 Spacer(Modifier.weight(1f))
                 Text(

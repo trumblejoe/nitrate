@@ -213,7 +213,7 @@ fun menuCatalog(
         // One section is just the page: nothing to choose between.
         return copy(
             sections = info.sections.takeIf { it.size > 1 }.orEmpty().map { s -> NavSection(s.id, s.label, detail = info.details[s.id], preview = info.previews[s.id].orEmpty()) { actions.onSection(id, s.id) } },
-            art = info.art, readout = info.readout,
+            art = info.art, readout = info.readout, preview = info.previews[MenuStopInfo.PAGE_PREVIEW].orEmpty(),
         )
     }
     val list = buildList {
