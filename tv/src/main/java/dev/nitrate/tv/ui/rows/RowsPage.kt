@@ -128,7 +128,13 @@ fun RowsPage(
     var roomAbove by remember { mutableStateOf(0) }
     // Something on the page (not the menu or a dialog) has focus.
     var pageFocused by remember { mutableStateOf(false) }
-    val showcaseIndex = remember { mutableStateMapOf<String, Int>() }
+    // Where each cards-hidden row is (by row key): kept across opening a title and coming Back.
+    val showcaseIndex = androidx.compose.runtime.saveable.rememberSaveable(
+        saver = androidx.compose.runtime.saveable.listSaver<androidx.compose.runtime.snapshots.SnapshotStateMap<String, Int>, Any>(
+            save = { m -> m.flatMap { (k, v) -> listOf(k, v) } },
+            restore = { l -> mutableStateMapOf<String, Int>().apply { l.chunked(2).forEach { (k, v) -> put(k as String, v as Int) } } },
+        ),
+    ) { mutableStateMapOf<String, Int>() }
     // The picture each cards-hidden row is showing (its title's, or the one its rotation reached).
     val cardlessArt = remember { mutableStateMapOf<String, String?>() }
     var editing by remember { mutableStateOf<MediaRow?>(null) }

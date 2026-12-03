@@ -1600,6 +1600,25 @@ class ScreenshotTest {
         rows.firstOrNull { it.key.startsWith("home/latest/") }?.let { dev.nitrate.mobile.ui.CinematicRow(it, display, a, onDisplay = {}) }
     }
 
+    /** A cards-hidden row keeps its place across opening a title and coming Back (the page leaves and returns as the back stack does). */
+    @Test fun cardsHiddenKeepsPlaceAfterBack() {
+        val shown = androidx.compose.runtime.mutableStateOf(true)
+        shoot("phone-cards-hidden-back", act = {
+            settle(800)
+            compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.9f, endX = width * 0.1f, durationMillis = 300) }
+            settle(1_000)
+            compose.onNodeWithText("2 / ", substring = true).assertExists()
+            compose.runOnIdle { shown.value = false }
+            settle(400)
+            compose.runOnIdle { shown.value = true }
+            settle(1_200)
+            compose.onNodeWithText("2 / ", substring = true).assertExists()
+        }) { a ->
+            val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (shown.value) holder.SaveableStateProvider("home") { CardsHidden(a) }
+        }
+    }
+
     @Test fun cardsHiddenRow() = shoot("phone-row-cards-hidden") { CardsHidden(it) }
 
     @Test @Config(qualifiers = "w891dp-h411dp-land-night-xxhdpi")

@@ -3057,6 +3057,33 @@ class TvScreenshotTest {
         }
     }
 
+    /**
+     * A cards-hidden row keeps its place across opening a title and coming Back (the page leaves and
+     * returns as the navigation's back stack does): it used to start again at its first title.
+     */
+    @Test fun cardsHiddenKeepsPlaceAfterBack() {
+        var shown by androidx.compose.runtime.mutableStateOf(true)
+        shoot("tv-cards-hidden-back", { c ->
+            c.displaySettings.savePrefs("user-1", rowsHome)
+            val rows = c.server.homeRows()
+            c.displaySettings.save("user-1", rows[0], dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false))
+        }, act = {
+            press("right")
+            settle(600)
+            check(shows("2 / ")) { "a step along the row" }
+            compose.runOnIdle { shown = false }
+            settle(400)
+            compose.runOnIdle { shown = true }
+            settle(1_500)
+            check(shows("2 / ")) { "back on the page, the row is where it was" }
+        }) { c ->
+            val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (shown) holder.SaveableStateProvider("home") {
+                WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) }
+            }
+        }
+    }
+
     /** Down from a cards-hidden row to the next: nothing of it may be left over the row below. */
     @Test fun cardsHiddenThenDown() = shoot("tv-cards-hidden-then-down", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)
