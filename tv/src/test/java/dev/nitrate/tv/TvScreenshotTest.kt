@@ -9,7 +9,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
@@ -918,9 +917,10 @@ class TvScreenshotTest {
             dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL),
             dev.nitrate.core.pages.LibraryTab("recommended", dev.nitrate.core.pages.LibraryTabKind.RECOMMENDED),
         ))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = view))
-        if (lines != null) c.displaySettings.savePrefs("user-1", rowsLibrary.copy(collageLines = lines))
-        if (composition != null) c.displaySettings.savePrefs("user-1", rowsLibrary.copy(composition = composition))
+        // The pattern and lines are this list's own, saved with its view.
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(
+            view = view, collageLines = lines ?: dev.nitrate.core.pages.CollageLines.GENRE, composition = composition ?: dev.nitrate.core.pages.Composition.HIERARCHICAL,
+        ))
     }, act = {
         repeat(downs) { press("down") }
         repeat(rights) { press("right") }
@@ -1065,9 +1065,9 @@ class TvScreenshotTest {
     @Test fun compositionSpiralAsksForEachPictureOnce() {
         val asked = java.util.concurrent.ConcurrentHashMap<String, MutableSet<Int>>()
         shoot("tv-library-view-composition-spiral-turned", setup = { c ->
-            c.displaySettings.savePrefs("user-1", rowsLibrary.copy(composition = dev.nitrate.core.pages.Composition.SPIRAL))
+            c.displaySettings.savePrefs("user-1", rowsLibrary)
             c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
-            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.SPIRAL))
         }, act = {
             press("down")
             settle(800)
@@ -1576,27 +1576,33 @@ class TvScreenshotTest {
     }
 
     /**
-     * Customize's Everywhere tab: what reaches past the page, headed by how far. On a library: Every
-     * library (Composition's pattern, Collage's lines), then Your display profile (What's shown, the
-     * row marker, clock and caption box), none of which is on This page any more.
+     * Customize's Everywhere tab: Your display profile (What's shown, the row marker, clock and caption
+     * box), none of which is on This page. Composition's pattern is this list's own, on This page
+     * under the view.
      */
-    @Test fun customizeEverywhere() = shoot("tv-customize-everywhere", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+    @Test fun customizeEverywhere() {
+        var picked: dev.nitrate.core.pages.Composition? = null
+        shoot("tv-customize-everywhere", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
         settle(800)
         check(!shows("Your display profile") && !shows("Clock")) { "This page holds only this page's choices" }
+        check(shows("Pattern") && shows(dev.nitrate.core.pages.Composition.SPIRAL.label)) { "Composition's pattern sits under the view, for this list" }
+        compose.onNode(androidx.compose.ui.test.hasText(dev.nitrate.core.pages.Composition.SPIRAL.label).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.runOnIdle { check(picked == dev.nitrate.core.pages.Composition.SPIRAL) { "choosing a pattern saves it for this list" } }
         repeat(6) { if (!focusedHasText("This page")) press("up") }
         press("right")
         settle(400)
         check(focusedHasText("Everywhere")) { "the Everywhere tab is beside This page; focused: ${focusedNodes()}" }
         press("ok")
         settle(600)
-        check(shows("Every library") && shows("Composition's pattern") && shows("Collage's lines join")) { "a library's Everywhere starts with every library's view choices" }
+        check(!shows("Every library") && !shows("Composition's pattern")) { "nothing about a library's views is everywhere" }
         repeat(12) { if (!shows("Clock")) { press("down"); settle(150) } }
-        check(shows("Your display profile") && shows("What's shown") && shows("Clock")) { "then the display profile's" }
+        check(shows("Your display profile") && shows("What's shown") && shows("Clock")) { "the display profile's choices" }
     }) { c ->
-        val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.COMPOSITION, columns = null, onRows = {}, onView = {}, onColumns = {})
+        val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.COMPOSITION, columns = null, onRows = {}, onView = {}, onColumns = {}, onComposition = { picked = it })
         WithMenu(c) {
             dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) {}
         }
+    }
     }
 
     /** Customize on a library: Stationary title details turns its list's details off, for that library only. */

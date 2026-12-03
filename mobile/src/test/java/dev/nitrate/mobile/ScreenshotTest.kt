@@ -1246,7 +1246,7 @@ class ScreenshotTest {
         check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "every library's choices are in Everywhere, not This page" }
     }
 
-    /** Customize's Everywhere tab: every library's choices (Composition's pattern, Collage's lines, Full list), then the display profile's What's shown. */
+    /** Customize's Everywhere tab: every library's Full list, then the display profile's What's shown; never a view's pattern or lines (each list's own). */
     @Test fun libraryAllCustomizeEverywhere() {
         shoot("phone-library-all-customize-everywhere", act = {
             openListCustomize()
@@ -1254,7 +1254,7 @@ class ScreenshotTest {
             settle(400)
         }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("Every library").assertExists()
-        compose.onNodeWithText("Composition's pattern").assertExists()
+        check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
         compose.onNodeWithText("Full list").assertExists()
         compose.onNodeWithText("Your display profile", substring = true).assertExists()
         compose.onNodeWithText("What's shown", substring = true).assertExists()
@@ -1274,6 +1274,21 @@ class ScreenshotTest {
         compose.onNodeWithText("View").assertDoesNotExist()
         val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
         check(saved.view == dev.nitrate.core.pages.BrowseView.ARTWORK) { "Artwork should be saved under browse/lib-movies, was ${saved.view}" }
+    }
+
+    /** Composition's pattern sits under the view on This page and is saved with this list's own view. */
+    @Test fun libraryAllCustomizePattern() {
+        shoot("phone-library-all-customize-pattern", setup = { c ->
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        }, act = {
+            openListCustomize()
+            compose.onNodeWithText(dev.nitrate.core.pages.Composition.SPIRAL.label).performScrollTo().performClick()
+            compose.waitForIdle()
+            settle(600)
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        compose.onNodeWithText("Pattern").assertExists()
+        val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+        check(saved.composition == dev.nitrate.core.pages.Composition.SPIRAL) { "the pattern should be saved with this list, was ${saved.composition}" }
     }
 
     /** The library's name opens its sections in a sheet; choosing All shows it and names it under the name. */
@@ -1396,38 +1411,32 @@ class ScreenshotTest {
 
     /** Composition, Rule of thirds, upright: nine posters three by three. */
     @Test fun browseCompositionThirds() = shoot("phone-browse-composition-thirds", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.THIRDS))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.THIRDS))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Composition, Dynamic symmetry, upright: the largest poster in the middle, four at the crossings, one above and one below. */
     @Test fun browseCompositionSymmetry() = shoot("phone-browse-composition-symmetry", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.DYNAMIC_SYMMETRY))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.DYNAMIC_SYMMETRY))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Composition, Diagonal phi, upright: the list down the diagonal, the chosen title largest in the middle. */
     @Test fun browseCompositionDiagonal() = shoot("phone-browse-composition-diagonal", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.DIAGONAL_PHI))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.DIAGONAL_PHI))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Composition, Golden triangle, upright: the chosen title low on the left, the next ones climbing the diagonal. */
     @Test fun browseCompositionTriangle() = shoot("phone-browse-composition-triangle", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.GOLDEN_TRIANGLE))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.GOLDEN_TRIANGLE))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Composition, Phi grid, upright: the chosen poster in the middle, its neighbours in the corners above and below. */
     @Test fun browseCompositionPhi() = shoot("phone-browse-composition-phi", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.PHI_GRID))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.PHI_GRID))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     /** Composition, Fibonacci spiral, upright: the chosen title in the square across the top, the next ones winding inward below. */
     @Test fun browseCompositionSpiral() = shoot("phone-browse-composition-spiral", setup = { c ->
-        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.SPIRAL))
-        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION, composition = dev.nitrate.core.pages.Composition.SPIRAL))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->

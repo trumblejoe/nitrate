@@ -70,10 +70,6 @@ data class DisplayPrefs(
     val groupChat: Map<String, Boolean> = emptyMap(),
     /** Group chat in the player (the group's conversation popping up, writing), on unless turned off; one setting for every group. */
     val chatOn: Boolean = true,
-    /** What Collage's hairlines join (every library's Collage, both apps). */
-    val collageLines: CollageLines = CollageLines.GENRE,
-    /** The Composition view's pattern (every library's Composition view), chosen in Customize. */
-    val composition: Composition = Composition.HIERARCHICAL,
     val recapPlaylists: Set<String> = emptySet(),
     val accent: AccentMode = AccentMode.ARTWORK,
     /** Pure black backgrounds (OLED). */

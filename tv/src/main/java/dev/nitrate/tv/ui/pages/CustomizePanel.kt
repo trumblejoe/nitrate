@@ -92,6 +92,11 @@ class TabViewChoice(
     val onView: (dev.nitrate.core.pages.BrowseView) -> Unit,
     /** A count, or null for Automatic. */
     val onColumns: (Int?) -> Unit,
+    /** This tab's Composition pattern and Collage lines (offered under the view when it's chosen). */
+    val composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
+    val lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
+    val onComposition: (dev.nitrate.core.pages.Composition) -> Unit = {},
+    val onLines: (dev.nitrate.core.pages.CollageLines) -> Unit = {},
 )
 
 /**
@@ -215,7 +220,7 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                     when (section) {
                         CustomizeSection.ROW -> request.row?.title.orEmpty()
                         CustomizeSection.PAGE -> name
-                        CustomizeSection.EVERYWHERE -> "Every library, and your display profile"
+                        CustomizeSection.EVERYWHERE -> "Your display profile, on every page"
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -232,10 +237,10 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                         )
                         CustomizeSection.PAGE -> {
                             // The tab's view first (its choice in use takes focus), then the rest of the page.
-                            if (view != null) viewItems(view, first, container) { section = CustomizeSection.EVERYWHERE }
+                            if (view != null) viewItems(view, first)
                             pageSection(container, owner, name, request.vm, if (view != null) FocusRequester() else first)
                         }
-                        CustomizeSection.EVERYWHERE -> everywhereSection(container, first, libraryViews = view != null)
+                        CustomizeSection.EVERYWHERE -> everywhereSection(container, first)
                     }
                 }
             }
@@ -347,7 +352,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
  * show views, then how many across for a grid. Saved for that tab, shown behind the panel at once.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester, container: AppContainer, onEverywhere: () -> Unit) {
+private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester) {
     item { Heading("View", choice.tab) }
     item {
         androidx.compose.foundation.layout.FlowRow(
@@ -361,16 +366,24 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             }
         }
     }
-    // Collage's lines and Composition's pattern are every library's: set in Everywhere, named here with the way there.
-    if (choice.rows != true && (choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE || choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION)) item {
-        val prefs = rememberStoredPrefs(container)
-        val collage = choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE
-        ListItem(
-            selected = false, onClick = onEverywhere,
-            headlineContent = { Text(if (collage) "Lines join" else "Pattern") },
-            supportingContent = { Text("Every library's ${choice.view.label}, in Everywhere") },
-            trailingContent = { Text("${if (collage) prefs.collageLines.label else prefs.composition.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-        )
+    // Composition's pattern and Collage's lines: this tab's own, as its columns.
+    if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION) item {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.pages.Composition.entries.forEach { c -> FilterChip(selected = choice.composition == c, onClick = { choice.onComposition(c) }) { Text(c.label) } }
+            }
+            Text(choice.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE) item {
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Lines join", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.pages.CollageLines.entries.forEach { l -> FilterChip(selected = choice.lines == l, onClick = { choice.onLines(l) }) { Text(l.label) } }
+            }
+            Text(choice.lines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
     // The plain grids: how many titles across (kept per view).
     if (choice.rows != true && !choice.view.columnChoices.isEmpty()) item {
@@ -386,41 +399,10 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
 }
 
 /**
- * Everywhere: what reaches past this page, each group headed by how far. Every library: Collage's
- * lines and Composition's pattern (on a library's page). Your display profile: What's shown, and the
+ * Everywhere: what reaches past this page, under your display profile: What's shown, and the
  * marker, clock and caption box on every page.
  */
-private fun LazyListScope.everywhereSection(container: AppContainer, first: FocusRequester, libraryViews: Boolean) {
-    if (libraryViews) {
-        item { Heading("Every library") }
-        item {
-            val prefs = rememberStoredPrefs(container)
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Composition's pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    dev.nitrate.core.pages.Composition.entries.forEachIndexed { i, c ->
-                        FilterChip(
-                            selected = prefs.composition == c, onClick = { container.changePrefs { it.copy(composition = c) } },
-                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                        ) { Text(c.label) }
-                    }
-                }
-                Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            val prefs = rememberStoredPrefs(container)
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Collage's lines join", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                        FilterChip(selected = prefs.collageLines == l, onClick = { container.changePrefs { it.copy(collageLines = l) } }) { Text(l.label) }
-                    }
-                }
-                Text(prefs.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
+private fun LazyListScope.everywhereSection(container: AppContainer, first: FocusRequester) {
     item {
         val user = container.server.userId
         val profile by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
@@ -433,7 +415,7 @@ private fun LazyListScope.everywhereSection(container: AppContainer, first: Focu
             headlineContent = { Text("What's shown") },
             supportingContent = { Text("What's written about titles everywhere: ratings, year, runtime, end time, plots, logos…") },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            modifier = if (!libraryViews) Modifier.focusRequester(first) else Modifier,
+            modifier = Modifier.focusRequester(first),
         )
         if (shown) androidx.compose.ui.window.Dialog(
             onDismissRequest = { shown = false },

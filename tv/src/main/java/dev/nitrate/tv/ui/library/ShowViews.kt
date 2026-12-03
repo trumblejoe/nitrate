@@ -109,6 +109,9 @@ class ShowArgs(
     val chosen: androidx.compose.runtime.MutableIntState? = null,
     /** Counts the page's jumps (the jump bar, number keys): views that move by focus (the wall) follow them. */
     val jumped: Int = 0,
+    /** The list's own Composition pattern and Collage lines. */
+    val composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
+    val lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
 )
 
 /**
@@ -168,7 +171,7 @@ private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
         overviewOf = @Composable { item: MediaItem -> dev.nitrate.tv.ui.partners.plotOf(item) },
         onOpen = args.onOpen, onPlay = { if (it.isPlayable) args.onPlay(it) else args.onOpen(it) }, onNeedMore = args.onNeedMore,
         complete = args.total >= 0 && args.items.size >= args.total,
-        lines = prefs.collageLines, tv = true, composition = prefs.composition,
+        lines = args.lines, tv = true, composition = args.composition,
         // What's written about a title, as What's shown has it.
         factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
         genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,

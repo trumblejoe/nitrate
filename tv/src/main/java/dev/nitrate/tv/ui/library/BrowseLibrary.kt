@@ -247,6 +247,8 @@ fun BrowseLibrary(
             tabName, rows = null, view = options.view, columns = chosenColumns, onRows = {},
             onView = { v -> update { it.copy(view = v) } },
             onColumns = { n -> vm.update { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
+            composition = options.composition, lines = options.collageLines,
+            onComposition = { c -> vm.update { it.copy(composition = c) } }, onLines = { l -> vm.update { it.copy(collageLines = l) } },
         ),
         refocus = sortButton,
     )
@@ -338,6 +340,7 @@ fun BrowseLibrary(
                         letterAt = if (options.alphabetical && options.view == BrowseView.BOUNCE) vm::positionOf else null,
                         total = state.total,
                         chosen = chosen, jumped = jumps,
+                        composition = options.composition, lines = options.collageLines,
                     )
                     if (options.view == BrowseView.BOUNCE) BounceBox(args, Modifier.fillMaxSize())
                     else ShowView(options.view, args, Modifier.fillMaxSize())

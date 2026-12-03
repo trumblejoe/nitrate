@@ -643,7 +643,7 @@ internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrat
         items = state.items, server = actions.server, titleOf = { it.name },
         overviewOf = @Composable { item: MediaItem -> plotOf(item) },
         onOpen = open, onPlay = { actions.play(it, false) }, onNeedMore = more,
-        complete = state.complete, lines = prefs.collageLines, tv = false, chosen = chosen, composition = prefs.composition,
+        complete = state.complete, lines = state.options.collageLines, tv = false, chosen = chosen, composition = state.options.composition,
         // What's written about a title, as What's shown has it.
         factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
         genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,

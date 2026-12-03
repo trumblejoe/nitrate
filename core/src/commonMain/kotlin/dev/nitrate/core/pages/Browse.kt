@@ -43,7 +43,7 @@ enum class BrowseView(val label: String, val tvOnly: Boolean = false, val column
     PANES("Panes", shared = true),
     /** Posters lying in a street in low sun; each peels up as you reach it and blows away as you pass. */
     PAVEMENT("Pavement", shared = true),
-    /** A page of titles laid out on a composition (Hierarchical, and more to come: [DisplayPrefs.composition]), sizes following the sort. */
+    /** A page of titles laid out on a composition ([BrowseOptions.composition], per list), sizes following the sort. */
     COMPOSITION("Composition", shared = true);
 
     /** One title chosen at a time (not a grid): a TV-only or a shared view. */
@@ -88,6 +88,9 @@ data class BrowseOptions(
     val tags: List<String> = emptyList(),
     /** Columns chosen for a grid view (by view; missing = [BrowseView.defaultColumns]). */
     val columns: Map<BrowseView, Int> = emptyMap(),
+    /** This list's Composition pattern and Collage lines (each section its own, as its columns). */
+    val composition: Composition = Composition.HIERARCHICAL,
+    val collageLines: CollageLines = CollageLines.GENRE,
 ) {
     /** How many columns [view] shows: the user's choice for it, else its own default. */
     fun columnsFor(view: BrowseView, music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
@@ -208,6 +211,9 @@ data class TabView(
     val rows: Boolean = true,
     val view: BrowseView = BrowseView.GRID,
     val columns: Map<BrowseView, Int> = emptyMap(),
+    /** This tab's Composition pattern and Collage lines. */
+    val composition: Composition = Composition.HIERARCHICAL,
+    val collageLines: CollageLines = CollageLines.GENRE,
 ) {
     fun columnsFor(music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
 

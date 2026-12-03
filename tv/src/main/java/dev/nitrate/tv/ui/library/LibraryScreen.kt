@@ -305,6 +305,8 @@ private fun CollectionsGrid(
             tabName, rows = null, view = view, columns = columns, onRows = {},
             onView = { v -> save { it.copy(view = v) } },
             onColumns = { n -> save { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
+            composition = options.composition, lines = options.collageLines,
+            onComposition = { c -> save { it.copy(composition = c) } }, onLines = { l -> save { it.copy(collageLines = l) } },
         ),
         refocus = tabFocus,
     )
@@ -316,7 +318,7 @@ private fun CollectionsGrid(
                 list == null -> dev.nitrate.tv.ui.components.GridPlaceholder()
                 list.isEmpty() -> Text(empty)
                 else -> {
-                    val args = ShowArgs(list, repository, music = false, titleOf = { it.name }, onOpen = onOpen, onPlay = onPlay, onNeedMore = {}, total = list.size)
+                    val args = ShowArgs(list, repository, music = false, titleOf = { it.name }, onOpen = onOpen, onPlay = onPlay, onNeedMore = {}, total = list.size, composition = options.composition, lines = options.collageLines)
                     if (view == dev.nitrate.core.pages.BrowseView.BOUNCE) BounceBox(args, Modifier.weight(1f).fillMaxWidth())
                     else ShowView(view, args, Modifier.weight(1f).fillMaxWidth())
                 }

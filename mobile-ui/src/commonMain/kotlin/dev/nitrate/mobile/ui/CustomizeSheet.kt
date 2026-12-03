@@ -65,13 +65,13 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
         val libraryPage = list != null || panel?.libraryId != null
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else "Every library, and your display profile", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else if (libraryPage) "Every library's full list, and your display profile" else "Your display profile, on every page", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This page") })
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Everywhere") })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (tab == 0) ListSections(list, actions, divider = false) { tab = 1 }
+                if (tab == 0) ListSections(list, actions, divider = false)
                 else EverywhereSection(actions, libraryPage, onDismiss)
             }
         }
@@ -80,12 +80,12 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
 
 /**
  * This page's section for a library's full list: View (the list showing, saved with its sort and
- * filters under its own key, as the bar's View pill once did). Collage's lines and Composition's
- * pattern are every library's, named here with the way to Everywhere ([onEverywhere]).
+ * filters under its own key, as the bar's View pill once did), and with Composition or Collage chosen,
+ * this list's own pattern or lines.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean, onEverywhere: () -> Unit) {
+private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean) {
     if (list == null) return
     val state by list.vm.state.collectAsStateWithLifecycle()
     // TV-only views (Bouncing box…) show as Posters here, as the list draws them.
@@ -97,18 +97,30 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
             FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label) })
         }
     }
-    if (view == dev.nitrate.core.pages.BrowseView.COLLAGE || view == dev.nitrate.core.pages.BrowseView.COMPOSITION) {
-        val prefs = LocalDisplayPrefs.current
-        val collage = view == dev.nitrate.core.pages.BrowseView.COLLAGE
-        TextButton(onClick = onEverywhere) {
-            Text((if (collage) "Lines join: ${prefs.collageLines.label}" else "Pattern: ${prefs.composition.label}") + " · every library's, in Everywhere")
+    // This list's own pattern and lines, as its view.
+    if (view == dev.nitrate.core.pages.BrowseView.COMPOSITION) {
+        Text("Pattern", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            dev.nitrate.core.pages.Composition.entries.forEach { c ->
+                FilterChip(selected = state.options.composition == c, onClick = { list.vm.update { it.copy(composition = c) } }, label = { Text(c.label) })
+            }
         }
+        Text(state.options.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (view == dev.nitrate.core.pages.BrowseView.COLLAGE) {
+        Text("Lines join", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
+                FilterChip(selected = state.options.collageLines == l, onClick = { list.vm.update { it.copy(collageLines = l) } }, label = { Text(l.label) })
+            }
+        }
+        Text(state.options.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 /**
  * Everywhere: what reaches past this page, headed by how far. Every library (on a library's page):
- * Composition's pattern, Collage's lines and how the full list is laid out. Your display profile:
+ * how the full list is laid out. Your display profile:
  * What's shown (its settings page).
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -121,19 +133,6 @@ private fun EverywhereSection(actions: AppActions, libraryPage: Boolean, onDismi
     }
     if (libraryPage) {
         Text("Every library", style = MaterialTheme.typography.titleMedium, color = accentTextColor())
-        Text("Composition's pattern", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.pages.Composition.entries.forEach { c ->
-                FilterChip(selected = prefs.composition == c, onClick = { save { it.copy(composition = c) } }, label = { Text(c.label) })
-            }
-        }
-        Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Collage's lines join", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                FilterChip(selected = prefs.collageLines == l, onClick = { save { it.copy(collageLines = l) } }, label = { Text(l.label) })
-            }
-        }
         Text("Full list", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.pages.GridLayout.entries.forEach { g ->
@@ -180,7 +179,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> "Every library, and your display profile" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> if (panel.libraryId != null) "Every library's full list, and your display profile" else "Your display profile, on every page" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This page") })

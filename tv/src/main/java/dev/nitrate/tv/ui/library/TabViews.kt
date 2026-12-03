@@ -72,6 +72,8 @@ fun RowsOrTitles(
             onRows = { save(look.copy(rows = true)) },
             onView = { v -> save(look.copy(rows = false, view = v)) },
             onColumns = { n -> save(look.copy(columns = if (n == null) look.columns - look.view else look.columns + (look.view to n))) },
+            composition = look.composition, lines = look.collageLines,
+            onComposition = { save(look.copy(composition = it)) }, onLines = { save(look.copy(collageLines = it)) },
         ),
         refocus = upTo,
     )
@@ -80,7 +82,7 @@ fun RowsOrTitles(
     } else {
         // Spoiler-safe as the rows themselves show them.
         val items = dev.nitrate.tv.ui.partners.spoilerSafe(remember(rows) { rows.flatMap { it.items }.distinctBy { it.id } })
-        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, label = label)
+        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, label = label, composition = look.composition, lines = look.collageLines)
     }
 }
 
@@ -102,6 +104,8 @@ internal fun TitlesInView(
     /** Where ▲ from the grid's first row goes; null: off the page, to the menu. */
     upTo: FocusRequester? = null,
     label: String = "",
+    composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
+    lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
 ) {
     if (view.isShow) {
         Column(Modifier.fillMaxSize().padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -111,7 +115,7 @@ internal fun TitlesInView(
                     items == null -> dev.nitrate.tv.ui.components.GridPlaceholder()
                     items.isEmpty() -> Text(empty)
                     else -> {
-                        val args = ShowArgs(items, repository, music, titleOf = { it.name }, onOpen = onOpen, onPlay = { if (it.isPlayable) onPlay(it) else onOpen(it) }, onNeedMore = {}, total = items.size)
+                        val args = ShowArgs(items, repository, music, titleOf = { it.name }, onOpen = onOpen, onPlay = { if (it.isPlayable) onPlay(it) else onOpen(it) }, onNeedMore = {}, total = items.size, composition = composition, lines = lines)
                         if (view == BrowseView.BOUNCE) BounceBox(args, Modifier.weight(1f).fillMaxWidth())
                         else ShowView(view, args, Modifier.weight(1f).fillMaxWidth())
                     }
