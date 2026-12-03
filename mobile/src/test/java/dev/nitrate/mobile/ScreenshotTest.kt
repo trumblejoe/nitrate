@@ -1404,6 +1404,12 @@ class ScreenshotTest {
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
+    /** Composition, Phi grid, upright: the chosen poster in the middle, its neighbours in the corners above and below. */
+    @Test fun browseCompositionPhi() = shoot("phone-browse-composition-phi", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.PHI_GRID))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
     }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }

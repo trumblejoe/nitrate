@@ -123,4 +123,24 @@ class CompositionLayoutTest {
             c.slots.forEach { s -> assertTrue(s.x + s.w <= box.x + 1e-4f || s.y + s.h <= 0.7f, "$aspect: $s sits in the details' corner") }
         }
     }
+
+    @Test fun phiGridPutsTheChosenPosterInTheCentreColumnAndItsNeighboursInTheCorners() {
+        for (aspect in listOf(16f / 9f, 1.93f, 9f / 19f)) {
+            val c = CompositionLayout.carousel(Composition.PHI_GRID, aspect)!!
+            assertEquals(5, c.slots.size)
+            val chosen = c.slots[c.chosen]
+            assertEquals(0.5f, chosen.cx, 0.002f)
+            assertEquals(SlotKind.BARE, chosen.kind)
+            // Before on the left, after on the right.
+            assertTrue(c.slots.take(2).all { it.cx < 0.5f } && c.slots.drop(3).all { it.cx > 0.5f })
+            for (i in c.slots.indices) for (j in i + 1 until c.slots.size) {
+                val p = c.slots[i]; val q = c.slots[j]
+                val apart = p.x + p.w <= q.x + 1e-4f || q.x + q.w <= p.x + 1e-4f || p.y + p.h <= q.y + 1e-4f || q.y + q.h <= p.y + 1e-4f
+                assertTrue(apart, "$aspect: $p overlaps $q")
+            }
+        }
+        // Wide: the poster inside the phi lines' centre column.
+        val wide = CompositionLayout.carousel(Composition.PHI_GRID, 1.93f)!!.let { it.slots[it.chosen] }
+        assertTrue(wide.x >= 0.382f && wide.x + wide.w <= 0.618f, "the poster sits between the phi lines: $wide")
+    }
 }

@@ -1054,6 +1054,8 @@ class TvScreenshotTest {
     @Test fun libraryCompositionDiagonal() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 2, name = "composition-diagonal", composition = dev.nitrate.core.pages.Composition.DIAGONAL_PHI)
     /** Composition, Golden triangle: the chosen title low on the left, the next ones climbing the diagonal, its picture above it and details lower right. */
     @Test fun libraryCompositionTriangle() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-triangle", composition = dev.nitrate.core.pages.Composition.GOLDEN_TRIANGLE)
+    /** Composition, Phi grid: the third title chosen in the centre column, named under it; the two before on the left, the two after on the right. */
+    @Test fun libraryCompositionPhi() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 2, name = "composition-phi", composition = dev.nitrate.core.pages.Composition.PHI_GRID)
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */

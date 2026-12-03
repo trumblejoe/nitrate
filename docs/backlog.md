@@ -29,4 +29,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Housekeeping
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
-- Composition view patterns still to build, one at a time (drawn in the compositions mock-up): Phi grid (focused poster in the narrow centre column, neighbours in the corners), Fibonacci spiral (focused in the largest square, ▶ turns the spiral).
+- Composition view patterns still to build, one at a time (drawn in the compositions mock-up): Fibonacci spiral (focused in the largest square, ▶ turns the spiral).

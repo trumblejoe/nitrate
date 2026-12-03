@@ -227,7 +227,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
             },
     ) {
         // The chosen title's picture in the pattern's outline, fading from one title to the next.
-        androidx.compose.animation.Crossfade(current, label = "picture") { item ->
+        if (carousel.picture.size >= 3) androidx.compose.animation.Crossfade(current, label = "picture") { item ->
             if (item != null) {
                 val outline = androidx.compose.foundation.shape.GenericShape { size, _ ->
                     carousel.picture.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * size.width, y * size.height) else lineTo(x * size.width, y * size.height) }
@@ -262,10 +262,12 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
                     .size(width = with(density) { (box.w * wPx).toDp() }, height = androidx.compose.ui.unit.Dp.Unspecified)
                     .padding(bottom = 30.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalAlignment = if (box.centred) Alignment.CenterHorizontally else Alignment.Start,
             ) {
-                BasicText(source.titleOf(current), style = style.display.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(facts(current), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)))
-                source.overviewOf(current)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.85f)), maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                val align = if (box.centred) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
+                BasicText(source.titleOf(current), style = style.display.copy(color = Color.White, textAlign = align), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                BasicText(facts(current), style = style.label.copy(color = Color.White.copy(alpha = 0.8f), textAlign = align))
+                source.overviewOf(current)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.85f), textAlign = align), maxLines = if (box.centred) 2 else 3, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -311,6 +313,15 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                 Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier),
                 heightPx = h.roundToInt().coerceIn(200, 900), corner = 10,
             )
+            SlotKind.PANEL -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = false)
+                BasicText(
+                    source.titleOf(item), style = style.title.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
+            }
             SlotKind.ARTWORK -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
                 Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10)
                 // The chosen one darkens at its foot for its name and facts.

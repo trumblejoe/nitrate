@@ -15,6 +15,7 @@ enum class Composition(val label: String, val note: String) {
     DYNAMIC_SYMMETRY("Dynamic symmetry", "Posters where the diagonals cross: the largest in the middle, four at the crossings, smaller ones between"),
     DIAGONAL_PHI("Diagonal phi", "The list along a diagonal, the chosen title largest where the diagonals cross; its picture above, its details below"),
     GOLDEN_TRIANGLE("Golden triangle", "A diagonal cuts the screen: the chosen title's picture above it, the list climbing it, the details in the corner below"),
+    PHI_GRID("Phi grid", "The chosen title in the narrow centre column the phi lines leave, the two before and after it in the corners"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -29,6 +30,8 @@ enum class SlotKind {
     ARTWORK,
     /** A poster alone (the chosen title's words are elsewhere on the page). */
     BARE,
+    /** A title's artwork filling the place, always named on it (a neighbour of the chosen title). */
+    PANEL,
 }
 
 /** One place on a composed page, in fractions of the page (0..1 across and down). */
@@ -65,6 +68,7 @@ object CompositionLayout {
     fun carousel(composition: Composition, aspect: Float): Carousel? = when (composition) {
         Composition.DIAGONAL_PHI -> diagonalPhi(aspect)
         Composition.GOLDEN_TRIANGLE -> goldenTriangle(aspect)
+        Composition.PHI_GRID -> phiGrid(aspect)
         else -> null
     }
 
@@ -200,6 +204,55 @@ object CompositionLayout {
     }
 
     /**
+     * Phi grid: lines at 0.382 and 0.618 of the page each way. Wide: the chosen title's poster stands
+     * in the narrow centre column they leave, its words under it; the two titles before it are
+     * artwork panels in the left corners, the two after it in the right. Tall (the centre column too
+     * thin there): the chosen poster in the middle, its words under it, the panels in the corners
+     * above and below.
+     */
+    private fun phiGrid(aspect: Float): Carousel {
+        val a = aspect.coerceAtLeast(0.1f)
+        val gx = GAP
+        val gy = GAP * a
+        val lo = 0.382f
+        val hi = 0.618f
+        return if (a >= 1f) {
+            val cornerW = lo - gx / 2
+            val cornerH = lo - gy / 2
+            val posterW = hi - lo - 2 * gx
+            val posterH = minOf(0.72f, posterW * 1.5f * a)
+            val posterX = lo + gx
+            Carousel(
+                slots = listOf(
+                    Slot(0f, 0f, cornerW, cornerH, SlotKind.PANEL),
+                    Slot(0f, hi + gy / 2, cornerW, cornerH, SlotKind.PANEL),
+                    Slot(posterX + (posterW - posterH / (1.5f * a)) / 2, 0.02f, posterH / (1.5f * a), posterH, SlotKind.BARE),
+                    Slot(hi + gx / 2, 0f, cornerW, cornerH, SlotKind.PANEL),
+                    Slot(hi + gx / 2, hi + gy / 2, cornerW, cornerH, SlotKind.PANEL),
+                ),
+                chosen = 2, picture = emptyList(), pictureAlpha = 0f,
+                details = DetailsBox(x = lo, bottom = 0.98f, w = hi - lo, centred = true),
+            )
+        } else {
+            val cornerW = (1f - gx) / 2
+            val cornerH = 0.2f
+            val posterW = 0.5f
+            val posterH = minOf(0.36f, posterW * 1.5f * a)
+            Carousel(
+                slots = listOf(
+                    Slot(0f, 0f, cornerW, cornerH, SlotKind.PANEL),
+                    Slot(0f, 1f - cornerH, cornerW, cornerH, SlotKind.PANEL),
+                    Slot((1f - posterW) / 2, cornerH + gy * 2, posterW, posterH, SlotKind.BARE),
+                    Slot(cornerW + gx, 0f, cornerW, cornerH, SlotKind.PANEL),
+                    Slot(cornerW + gx, 1f - cornerH, cornerW, cornerH, SlotKind.PANEL),
+                ),
+                chosen = 2, picture = emptyList(), pictureAlpha = 0f,
+                details = DetailsBox(x = 0.05f, bottom = 1f - cornerH - gy, w = 0.9f, centred = true),
+            )
+        }
+    }
+
+    /**
      * The place an arrow goes to from [from] among [slots]: the nearest whose centre lies well beyond
      * this one's that way (straight on counts for more than sideways), null when there's none (the
      * edge of the page).
@@ -247,5 +300,5 @@ data class Carousel(
     val details: DetailsBox,
 )
 
-/** Where the chosen title's words go on a carousel's page: [x] from the left, [w] wide, its foot at [bottom] (fractions of the page). */
-data class DetailsBox(val x: Float, val bottom: Float, val w: Float)
+/** Where the chosen title's words go on a carousel's page: [x] from the left, [w] wide, its foot at [bottom] (fractions of the page), [centred] or from the left. */
+data class DetailsBox(val x: Float, val bottom: Float, val w: Float, val centred: Boolean = false)
