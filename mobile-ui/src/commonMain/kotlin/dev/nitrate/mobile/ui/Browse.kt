@@ -290,38 +290,17 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
     if (filtering) FilterSheet(
         options, genres, libraryFilters, codecs = dev.nitrate.core.pages.Codecs.offeredFor(library.collection), onChange = update, onDismiss = { filtering = false },
         tagCounts = { actions.server.tagCounts(library.id, Browse.typesFor(library.collection)) },
+        total = state.total,
     )
 }
 
 @Composable
 private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOptions) -> BrowseOptions) -> Unit, onFilters: () -> Unit, onView: (BrowseView) -> Unit = {}) {
-    var sortMenu by remember { mutableStateOf(false) }
     var viewMenu by remember { mutableStateOf(false) }
-    // Compact, like Home's top: small glass pills and the count as small text.
+    // Two small glass pills: Sort & filter (accent-tinted while a filter is on, never a count; the
+    // count and the sort are inside it, as on the TV) and the view, named.
     Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box {
-            BarPill(
-                options.sort.label,
-                onClick = { sortMenu = true },
-                trailing = if (options.descending) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
-                state = if (options.descending) "Sorted highest or newest first" else "Sorted lowest or oldest first",
-            )
-            DropdownMenu(sortMenu, onDismissRequest = { sortMenu = false }) {
-                BROWSE_SORTS.forEach { sort ->
-                    DropdownMenuItem(
-                        text = { Text(sort.label) },
-                        trailingIcon = { if (sort == options.sort) Icon(Icons.Default.Check, null) },
-                        onClick = { onChange { it.withSort(sort) }; sortMenu = false },
-                    )
-                }
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(if (options.descending) "Reverse: lowest/oldest first" else "Reverse: highest/newest first") },
-                    onClick = { onChange { it.copy(descending = !it.descending) }; sortMenu = false },
-                )
-            }
-        }
-        BarPill(if (options.filterCount > 0) "Filters · ${options.filterCount}" else "Filters", onClick = onFilters, active = options.filterCount > 0)
+        BarPill("Sort & filter", onClick = onFilters, active = options.filterCount > 0, state = if (options.filterCount > 0) "Filters on" else null)
         // The view (Posters, Vortex…), as the TV's ⏪ ⏩ and a keyboard's [ ] change it.
         Box {
             val view = options.view.let { if (it.tvOnly) BrowseView.GRID else it }
@@ -332,8 +311,6 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -458,6 +435,8 @@ private fun FilterSheet(
     onChange: ((BrowseOptions) -> BrowseOptions) -> Unit, onDismiss: () -> Unit,
     /** How many titles carry each tag, for the tag sheet's most used first. */
     tagCounts: suspend () -> Map<String, Int> = { emptyMap() },
+    /** How many titles the list holds as sorted and filtered now (-1 until known). */
+    total: Int = -1,
 ) {
     var choosingTags by remember { mutableStateOf(false) }
     if (choosingTags) {
@@ -467,8 +446,20 @@ private fun FilterSheet(
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fadingScroll().padding(horizontal = ScreenPadding).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Filters", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (options.filterCount > 0) TextButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear all") }
+                Column(Modifier.weight(1f)) {
+                    Text("Sort & filter", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (options.filterCount > 0) TextButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear filters") }
+            }
+            // The sort first: what it's ordered by, and which way round.
+            Group("Sort by") {
+                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }, label = { Text(sort.label) }) }
+            }
+            Group("Order") {
+                val byName = options.sort == dev.nitrate.core.pages.QuerySort.NAME
+                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }, label = { Text(if (byName) "A to Z" else "Lowest or oldest first") })
+                FilterChip(options.descending, { onChange { it.copy(descending = true) } }, label = { Text(if (byName) "Z to A" else "Highest or newest first") })
             }
             Group("Watched") {
                 WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }, label = { Text(w.label) }) }
@@ -479,6 +470,21 @@ private fun FilterSheet(
             }
             Group("Quality") {
                 ResolutionFilter.entries.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label) }) }
+            }
+            Group("Rating") {
+                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") }) }
+            }
+            Group("Decade") {
+                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text("Any") })
+                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }, label = { Text("${d}s") }) }
+            }
+            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
+                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }, label = { Text(r) }) }
+            }
+            if (genres.isNotEmpty()) Group("Genres (any of)") {
+                genres.forEach { g ->
+                    FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }, label = { Text(g) })
+                }
             }
             if (codecs) {
                 // Read from each file's streams (shows by their episodes); the first use takes a moment.
@@ -494,21 +500,6 @@ private fun FilterSheet(
                 }
                 Group("Audio codec (any of)") {
                     dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }, label = { Text(label) }) }
-                }
-            }
-            Group("Rating") {
-                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") }) }
-            }
-            Group("Decade") {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text("Any") })
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }, label = { Text("${d}s") }) }
-            }
-            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
-                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }, label = { Text(r) }) }
-            }
-            if (genres.isNotEmpty()) Group("Genres (any of)") {
-                genres.forEach { g ->
-                    FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }, label = { Text(g) })
                 }
             }
             // Tags can run to hundreds: the chosen ones here, the rest in a sheet of their own.

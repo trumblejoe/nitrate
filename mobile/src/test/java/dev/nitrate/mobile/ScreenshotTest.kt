@@ -1323,6 +1323,24 @@ class ScreenshotTest {
         compose.onNodeWithText("Settings").assertExists()
     }
 
+    /**
+     * A library's list bar, as on the TV: Sort & filter (tinted while a filter is on, no count) and
+     * View; Sort & filter opens one sheet with the count and the sort at its top.
+     */
+    @Test fun librarySortAndFilter() {
+        shoot("phone-library-sort-filter", setup = { c ->
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED))
+        }, act = {
+            compose.onNode(androidx.compose.ui.test.hasText("Sort & filter") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Filters on")).assertExists()
+            compose.onAllNodesWithText("Filters ·", substring = true).assertCountEquals(0)
+            compose.onNodeWithText("Sort & filter").performClick()
+            compose.waitForIdle(); settle(800); compose.waitForIdle()
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        compose.onNodeWithText("Sort by").assertExists()
+        compose.onNodeWithText("Order").assertExists()
+        compose.onNodeWithText("Clear filters").assertExists()
+    }
+
     private fun openListCustomize() {
         compose.onNodeWithContentDescription("Customize this page").performClick()
         compose.waitForIdle()
