@@ -63,6 +63,8 @@ class ShowSource(
     val tv: Boolean = false,
     /** The chosen title, held by the page (its jump bar and view changes move it and keep it); null: the view keeps its own. */
     val chosen: MutableIntState? = null,
+    /** The Composition view's pattern. */
+    val composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
 )
 
 /** The app's type and accent, so the views read like the rest of it. */
@@ -97,6 +99,7 @@ fun SharedShowView(view: BrowseView, source: ShowSource, style: ShowStyle, host:
         BrowseView.CORRIDOR -> Corridor(source, style, host, modifier)
         BrowseView.PANES -> Panes(source, style, host, modifier)
         BrowseView.PAVEMENT -> Pavement(source, style, host, modifier)
+        BrowseView.COMPOSITION -> CompositionView(source, style, host, modifier)
         else -> Unit
     }
 }

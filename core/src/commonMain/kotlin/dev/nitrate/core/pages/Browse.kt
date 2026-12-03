@@ -42,7 +42,9 @@ enum class BrowseView(val label: String, val tvOnly: Boolean = false, val column
     /** A row of glass panes, each a title's artwork; fly through them one by one. */
     PANES("Panes", shared = true),
     /** Posters lying in a street in low sun; each peels up as you reach it and blows away as you pass. */
-    PAVEMENT("Pavement", shared = true);
+    PAVEMENT("Pavement", shared = true),
+    /** A page of titles laid out on a composition (Hierarchical, and more to come: [DisplayPrefs.composition]), sizes following the sort. */
+    COMPOSITION("Composition", shared = true);
 
     /** One title chosen at a time (not a grid): a TV-only or a shared view. */
     val isShow: Boolean get() = tvOnly || shared

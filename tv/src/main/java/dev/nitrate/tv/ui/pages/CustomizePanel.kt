@@ -397,6 +397,19 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             Text(prefs.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+    // Composition: its pattern (one setting for every library's Composition view).
+    if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION) item {
+        val prefs = rememberStoredPrefs(container)
+        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.pages.Composition.entries.forEach { c ->
+                    FilterChip(selected = prefs.composition == c, onClick = { container.changePrefs { it.copy(composition = c) } }) { Text(c.label) }
+                }
+            }
+            Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
     // The plain grids: how many titles across (kept per view).
     if (choice.rows != true && !choice.view.columnChoices.isEmpty()) item {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

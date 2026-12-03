@@ -70,6 +70,8 @@ data class DisplayPrefs(
     val chatOn: Boolean = true,
     /** What Collage's hairlines join (every library's Collage, both apps). */
     val collageLines: CollageLines = CollageLines.GENRE,
+    /** The Composition view's pattern (every library's Composition view), chosen in Customize. */
+    val composition: Composition = Composition.HIERARCHICAL,
     val recapPlaylists: Set<String> = emptySet(),
     val accent: AccentMode = AccentMode.ARTWORK,
     /** Pure black backgrounds (OLED). */

@@ -633,7 +633,7 @@ internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrat
         items = state.items, server = actions.server, titleOf = { it.name },
         overviewOf = @Composable { item: MediaItem -> item.overview?.takeIf { prefs.overview && !descriptionHidden(item) } },
         onOpen = open, onPlay = { actions.play(it, false) }, onNeedMore = more,
-        complete = state.complete, lines = prefs.collageLines, tv = false, chosen = chosen,
+        complete = state.complete, lines = prefs.collageLines, tv = false, chosen = chosen, composition = prefs.composition,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineSmall, title = type.titleMedium, body = type.bodyMedium, label = type.labelMedium, accent = accentColor(),

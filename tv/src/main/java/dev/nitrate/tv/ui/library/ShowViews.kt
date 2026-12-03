@@ -159,7 +159,7 @@ private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
         overviewOf = @Composable { item: MediaItem -> item.overview?.takeIf { prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item) } },
         onOpen = args.onOpen, onPlay = { if (it.isPlayable) args.onPlay(it) else args.onOpen(it) }, onNeedMore = args.onNeedMore,
         complete = args.total >= 0 && args.items.size >= args.total,
-        lines = prefs.collageLines, tv = true,
+        lines = prefs.collageLines, tv = true, composition = prefs.composition,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineMedium, title = type.titleLarge, body = type.bodyLarge, label = type.labelLarge,

@@ -104,6 +104,22 @@ private fun ListSections(list: ListPanel?, libraryPage: Boolean, actions: AppAct
                 }
             }
         }
+        // Composition: its pattern (one setting for every library's Composition view).
+        if (view == dev.nitrate.core.pages.BrowseView.COMPOSITION) {
+            val prefs = LocalDisplayPrefs.current
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            Text("Pattern", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                dev.nitrate.core.pages.Composition.entries.forEach { c ->
+                    FilterChip(
+                        selected = prefs.composition == c,
+                        onClick = { actions.server.userId?.let { u -> scope.launch { actions.container.displaySettings.savePrefs(u, prefs.copy(composition = c)) } } },
+                        label = { Text(c.label) },
+                    )
+                }
+            }
+            Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall)
+        }
     }
     // A library's page: how its full list (All) is laid out, the same choice as Settings › Display.
     if (libraryPage) {

@@ -1043,6 +1043,10 @@ class TvScreenshotTest {
     /** Corridor: two posters along, the grid round the chosen one lit; then OK peels it off the wall. */
     @Test fun libraryCorridor() = showViewShot(dev.nitrate.core.pages.BrowseView.CORRIDOR)
     @Test fun libraryCorridorPeeled() = showViewShot(dev.nitrate.core.pages.BrowseView.CORRIDOR, then = listOf("ok"), name = "corridor-peeled")
+    /** Composition, Hierarchical: one large title, two medium, eight small; the chosen one on the small row, named under it. */
+    @Test fun libraryComposition() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1)
+    /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
+    @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */
     @Test fun libraryPanes() = showViewShot(dev.nitrate.core.pages.BrowseView.PANES)
     /** Pavement: two passed (blown off), the third stood up with its words. */
