@@ -119,8 +119,12 @@ data class DisplayPrefs(
     /** Cards' corners and the gap between them (per page through [PageLook]). */
     val tvCardCorners: CardCorners = CardCorners.ROUNDED,
     val tvCardSpacing: CardSpacing = CardSpacing.NORMAL,
-    /** A library's full list (All and the other list tabs): the focused title's details held at the top, or posters filling the page (per page through [PageLook.gridLayout]). */
-    val tvGridLayout: GridLayout = GridLayout.FIXED,
+    /**
+     * A library's full list (All and the other list tabs) on TV, "Stationary title details": the focused
+     * title's logo, facts and description held at the top above the grid; off, the grid has the page
+     * (two big rows of posters, the focused one's name under it). Per page through [PageLook.gridDetails].
+     */
+    val tvGridDetails: Boolean = true,
     /** Phones, tablets, iPhone, iPad and desktop: a library's full list keeps its tabs and Sort/Filters bar pinned, or lets them scroll away. */
     val phoneGridLayout: GridLayout = GridLayout.FIXED,
     /** Rows one at a time and full art: a slim marker saying which row this is ("3 / 9"). */
@@ -246,15 +250,15 @@ enum class RowExtent(val label: String) { FULL("Full length"), PARTIAL("Part way
 enum class CardCorners(val label: String) { ROUNDED("Rounded"), SQUARE("Square") }
 
 /**
- * How a library's full list is laid out. TV: [FIXED] holds the focused title's picture and details at
- * the top as Home does, the posters scrolling beneath; [SCROLLING] lets the posters fill the page and
- * everything scroll together. Phone and the rest: [FIXED] pins the tabs and the Sort/Filters bar,
- * [SCROLLING] lets them scroll away with the posters.
+ * How a library's full list is laid out on phones, tablets, iPhone, iPad and desktop: [FIXED] pins
+ * the tabs and the Sort/Filters bar, [SCROLLING] lets them scroll away with the posters. (TV has one
+ * grid with its "Stationary title details" switch, [DisplayPrefs.tvGridDetails]; a further TV grid
+ * layout, when there is one, is chosen here.)
  */
 @Serializable
-enum class GridLayout(val label: String, val tvDetail: String, val phoneDetail: String) {
-    FIXED("Fixed grid", "The focused title's details stay at the top, the posters scroll beneath", "The tabs and the Sort and Filters bar stay at the top"),
-    SCROLLING("Scrolling grid", "The posters fill the page and scroll with it", "The tabs and the bar scroll away with the posters"),
+enum class GridLayout(val label: String, val phoneDetail: String) {
+    FIXED("Fixed grid", "The tabs and the Sort and Filters bar stay at the top"),
+    SCROLLING("Scrolling grid", "The tabs and the bar scroll away with the posters"),
 }
 
 /** The gap between cards in a row on TV, in dp. */

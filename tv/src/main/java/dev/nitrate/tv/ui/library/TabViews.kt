@@ -64,13 +64,14 @@ fun RowsOrTitles(
     }.collectAsStateWithLifecycle(TabView())
     val scope = rememberCoroutineScope()
     fun save(next: TabView) { val u = user ?: return; scope.launch { displaySettings.saveView(u, viewKey, next) } }
-    val columns = look.columnsFor(music)
+    // Posters: the user's count, else Automatic (null).
+    val columns = if (look.view == BrowseView.GRID) look.columnsSet else look.columnsFor(music)
     dev.nitrate.tv.ui.pages.ReportTabView(
         dev.nitrate.tv.ui.pages.TabViewChoice(
             tabName, rows = look.rows, view = look.view, columns = columns,
             onRows = { save(look.copy(rows = true)) },
             onView = { v -> save(look.copy(rows = false, view = v)) },
-            onColumns = { n -> save(look.copy(columns = look.columns + (look.view to n))) },
+            onColumns = { n -> save(look.copy(columns = if (n == null) look.columns - look.view else look.columns + (look.view to n))) },
         ),
         refocus = upTo,
     )
@@ -91,7 +92,7 @@ fun RowsOrTitles(
 internal fun TitlesInView(
     items: List<MediaItem>?,
     view: BrowseView,
-    columns: Int,
+    columns: Int?,
     repository: MediaServer,
     header: @Composable () -> Unit,
     onOpen: (MediaItem) -> Unit,
@@ -119,7 +120,7 @@ internal fun TitlesInView(
         }
         return
     }
-    // As the All tab: the page theme and the focused title behind, Home's cards, Fixed or Scrolling grid.
+    // As the All tab: the page theme and the focused title behind, Home's cards, the same grid.
     TitleGrid(
         items, view, columns, repository, label,
         bar = { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) { header() } },

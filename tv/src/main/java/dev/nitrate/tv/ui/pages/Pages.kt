@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.pages
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import dev.nitrate.core.pages.TvMenuStyle
 import dev.nitrate.core.pages.applyToPage
 import dev.nitrate.core.pages.applyEverywhere
@@ -415,12 +417,15 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             )
         }
         item {
-            val layouts = dev.nitrate.core.pages.GridLayout.entries
+            // A library's full list: the focused title's details held at the top above the grid, or not.
+            val on = prefs.tvGridDetails
             ListItem(
                 selected = false,
-                onClick = { update { it.copy(tvGridLayout = layouts[(it.tvGridLayout.ordinal + 1) % layouts.size]) } },
-                headlineContent = { Text("Library list") },
-                trailingContent = { Text("${prefs.tvGridLayout.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                onClick = { update { it.copy(tvGridDetails = !it.tvGridDetails) } },
+                headlineContent = { Text("Stationary title details") },
+                supportingContent = { Text(if (on) "The focused title's details stay at the top of library lists" else "Library lists' posters have the page, names under them") },
+                trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
+                modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
             )
         }
         // Four kinds of menu: the overlay (default), the side rail, the top bar and the dial.

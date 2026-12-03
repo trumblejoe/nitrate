@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.pages
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import dev.nitrate.core.pages.applyToPage
 import dev.nitrate.core.pages.applyEverywhere
 import androidx.compose.foundation.background
@@ -83,10 +85,12 @@ class TabViewChoice(
     val tab: String,
     val rows: Boolean?,
     val view: dev.nitrate.core.pages.BrowseView,
-    val columns: Int,
+    /** The user's count; null for Automatic (posters: decided by the room there is). */
+    val columns: Int?,
     val onRows: () -> Unit,
     val onView: (dev.nitrate.core.pages.BrowseView) -> Unit,
-    val onColumns: (Int) -> Unit,
+    /** A count, or null for Automatic. */
+    val onColumns: (Int?) -> Unit,
 )
 
 /**
@@ -398,6 +402,8 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Columns", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Posters can leave it to the room there is (two big rows without the title details).
+                if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text("Automatic") }
                 choice.view.columnChoices.forEach { n -> FilterChip(selected = n == choice.columns, onClick = { choice.onColumns(n) }) { Text("$n") } }
             }
         }
@@ -453,15 +459,16 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                     set { it.copy(cardSpacing = (it.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).cycleNext()) }
                 }
             }
-            // A library's full list (All and the other list tabs): details fixed at the top, or a grid that scrolls.
+            // A library's full list (All and the other list tabs): the focused title's details held at the top, or not.
             if (owner.startsWith("library/")) {
-                val grid = look.gridLayout ?: dev.nitrate.core.pages.GridLayout.FIXED
+                val on = look.gridDetails ?: true
                 ListItem(
                     selected = false,
-                    onClick = { set { it.copy(gridLayout = (it.gridLayout ?: dev.nitrate.core.pages.GridLayout.FIXED).cycleNext()) } },
-                    headlineContent = { Text("Library list") },
-                    supportingContent = { Text(grid.tvDetail) },
-                    trailingContent = { Text("${grid.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    onClick = { set { it.copy(gridDetails = !(it.gridDetails ?: true)) } },
+                    headlineContent = { Text("Stationary title details") },
+                    supportingContent = { Text(if (on) "The focused title's details stay at the top of the list" else "The posters have the page, names under them") },
+                    trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
                 )
             }
             if (arrangement == PageArrangement.FULL_ART) {

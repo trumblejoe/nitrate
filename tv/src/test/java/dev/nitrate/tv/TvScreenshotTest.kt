@@ -800,8 +800,8 @@ class TvScreenshotTest {
      * the page): it opens on the first title, Up reaches Sort in the bar, Up again opens the menu on
      * All (nothing on the page above the bar); then a title with a picture is focused for the shot.
      */
-    private fun browseLayoutShot(name: String, layout: dev.nitrate.core.pages.GridLayout) = shoot(name, setup = { c ->
-        c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridLayout = layout))
+    private fun browseLayoutShot(name: String, details: Boolean) = shoot(name, setup = { c ->
+        c.displaySettings.savePrefs("user-1", rowsLibrary.copy(tvGridDetails = details))
     }, act = {
         settle(500)
         channel()
@@ -823,6 +823,13 @@ class TvScreenshotTest {
         settle(1_000)
         val card = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
         check(card.bottom <= 1080f && card.top >= 0f) { "the focused title should be scrolled into sight, at $card" }
+        // Without the details: two big rows of posters fill the page (Automatic columns), names under the focused one.
+        if (!details) {
+            val tops = compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()
+                .map { it.boundsInRoot }.filter { it.width in 100f..600f && it.height > it.width && it.top >= 0f && it.bottom <= 1080f }.map { it.top.toInt() / 20 }.distinct()
+            check(tops.size == 2) { "two whole rows of posters should show, rows at ${tops.map { it * 20 }}" }
+            check(shows("2023")) { "the focused poster's name and year show under it" }
+        }
     }) { c ->
         WithMenu(c) {
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = false) { insets ->
@@ -830,8 +837,8 @@ class TvScreenshotTest {
             }
         }
     }
-    @Test fun browseFixed() = browseLayoutShot("tv-browse-fixed", dev.nitrate.core.pages.GridLayout.FIXED)
-    @Test fun browseScrolling() = browseLayoutShot("tv-browse-scrolling", dev.nitrate.core.pages.GridLayout.SCROLLING)
+    @Test fun browseWithDetails() = browseLayoutShot("tv-browse-details", details = true)
+    @Test fun browseWithoutDetails() = browseLayoutShot("tv-browse-no-details", details = false)
 
     /** Library pages can be full art like Home, with their tabs top right. */
     @Test fun libraryFullArt() = libraryShot("tv-library-full-art", dev.nitrate.core.pages.DisplayPrefs()) { press("up") }
@@ -1510,24 +1517,24 @@ class TvScreenshotTest {
         }
     }
 
-    /** Customize on a library: Library list switches its full list to the scrolling grid, for that library only. */
+    /** Customize on a library: Stationary title details turns its list's details off, for that library only. */
     @Test fun customizeLibraryList() {
         lateinit var container: AppContainer
         shoot("tv-customize-library-list", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
             settle(800)
-            repeat(16) { if (!focusedHasText("Library list")) { press("down"); settle(200) } }
-            check(focusedHasText("Library list")) { "a library's layout choices should include Library list" }
-            check(focusedHasText("Fixed grid")) { "Library list should say the grid in use" }
+            repeat(16) { if (!focusedHasText("Stationary title details")) { press("down"); settle(200) } }
+            check(focusedHasText("Stationary title details")) { "a library's layout choices should include Stationary title details" }
+            check(focusedHasText("On")) { "it should say it's on" }
             press("ok")
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             repeat(50) {
-                if (stored.pageLooks["library/lib-movies"]?.gridLayout == dev.nitrate.core.pages.GridLayout.SCROLLING) return@repeat
+                if (stored.pageLooks["library/lib-movies"]?.gridDetails == false) return@repeat
                 settle(200); Thread.sleep(50)
                 stored = runBlocking { container.displaySettings.prefs("user-1").first() }
             }
-            check(stored.pageLooks["library/lib-movies"]?.gridLayout == dev.nitrate.core.pages.GridLayout.SCROLLING) { "the library should have the scrolling grid of its own: ${stored.pageLooks}" }
-            check(stored.tvGridLayout == dev.nitrate.core.pages.GridLayout.FIXED) { "every page's grid should be unchanged" }
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Scrolling grid", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the choice should show" }
+            check(stored.pageLooks["library/lib-movies"]?.gridDetails == false) { "the library should have the details off of its own: ${stored.pageLooks}" }
+            check(stored.tvGridDetails) { "every page's setting should be unchanged" }
+            check(focusedHasText("Off")) { "it should say it's off" }
         }) { c ->
             WithMenu(c) {
                 dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}

@@ -170,19 +170,22 @@ fun BrowseLibrary(
 
     // Album covers are square.
     val music = library.collection == dev.nitrate.core.model.CollectionKind.MUSIC
-    val columns = options.columnsFor(options.view, music)
+    // Posters' columns: the user's number, else Automatic (decided by the room there is, WholeRows).
+    val chosenColumns = if (options.view == BrowseView.GRID) options.columnsSet(options.view) else options.columnsFor(options.view, music)
+    var columns by remember { androidx.compose.runtime.mutableIntStateOf(options.columnsFor(options.view, music)) }
     // The A–Z bar: above the titles, down one side (the user's choice, away from the menu by
     // default) or off. Above, it's one of the grid's first items.
     val prefs = LocalDisplayPrefs.current
     // Fixed: the focused title's details held at the top (as on Home), the posters scrolling beneath.
     // Scrolling: the posters fill the page, the tabs bar scrolling away with them.
-    val fixed = prefs.tvGridLayout == dev.nitrate.core.pages.GridLayout.FIXED
+    // "Stationary title details": the focused title's details held at the top; off, the grid has the page.
+    val details = prefs.tvGridDetails
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
     val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
     val lettersOnTop = letterPlace == dev.nitrate.core.pages.LetterBarPlace.TOP
     // The grid's items before the titles: the bar (scrolling only) and the A–Z row (above).
-    val leading = (if (fixed) 0 else 1) + (if (lettersOnTop) 1 else 0)
+    val leading = if (lettersOnTop) 1 else 0
     val jumpTo: (String) -> Unit = { stop ->
         scope.launch {
             val index = vm.positionOfStop(stop) ?: return@launch
@@ -232,7 +235,6 @@ fun BrowseLibrary(
     val sortButton = remember { FocusRequester() }
     fun toBar() {
         scope.launch {
-            if (!fixed) runCatching { grid.scrollToItem(0) }
             repeat(10) { if (runCatching { sortButton.requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }
         }
     }
@@ -240,9 +242,9 @@ fun BrowseLibrary(
     // it (a show view isn't a grid), and focus goes to Sort once the panel closes.
     dev.nitrate.tv.ui.pages.ReportTabView(
         dev.nitrate.tv.ui.pages.TabViewChoice(
-            tabName, rows = null, view = options.view, columns = columns, onRows = {},
+            tabName, rows = null, view = options.view, columns = chosenColumns, onRows = {},
             onView = { v -> update { it.copy(view = v) } },
-            onColumns = { n -> vm.update { it.copy(columns = it.columns + (it.view to n)) } },
+            onColumns = { n -> vm.update { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
         ),
         refocus = sortButton,
     )
@@ -346,14 +348,14 @@ fun BrowseLibrary(
         }
     } else Box(Modifier.fillMaxSize()) {
     // The title in focus (else the one last focused, else the first): its picture behind the page and,
-    // fixed, its details at the top, as on Home.
+    // with Stationary title details, its details at the top, as on Home.
     val shownIndex = when { focusedIndex >= 0 -> focusedIndex; lastFocused >= 0 -> lastFocused; else -> 0 }
     val shown = state.items.getOrNull(shownIndex)
     val backdropUrl = shown?.let { repository.backdropUrl(it) }
     dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true)
     // The picture whole behind the details; darker under the posters so their words read.
     val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
-    if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(fixed)
+    if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
     Row(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
         val deep = focusedIndex >= columns
         when {
@@ -377,8 +379,8 @@ fun BrowseLibrary(
     }) {
     if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(start = 36.dp))
     Column(Modifier.weight(1f).fillMaxHeight()) {
-    if (fixed) {
-        bar()
+    bar()
+    if (details) {
         val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
         Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
             if (shown != null) dev.nitrate.tv.ui.components.ArtCaption(
@@ -388,19 +390,21 @@ fun BrowseLibrary(
         }
     }
     val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
-    WholeRows(grid, prefs.tvCardSpacing.dp, columns, aspect, PagePadding) { spacing, gridSize, side ->
+    WholeRows(
+        grid, prefs.tvCardSpacing.dp, chosenColumns, options.columnsFor(options.view, music), aspect, PagePadding,
+        // Posters with the page to themselves: two big rows.
+        autoRows = if (options.view == BrowseView.GRID && !details) 2 else null, choices = options.view.columnChoices,
+        onColumns = { columns = it },
+    ) { spacing, gridSize, side, gridColumns ->
     LazyVerticalGrid(
-        columns = GridCells.Fixed(columns),
+        columns = GridCells.Fixed(gridColumns),
         state = grid,
         // Room round the edge, so a focused (grown) card isn't cut off; the first row starts where rows line up.
-        contentPadding = PaddingValues(start = side, end = side, top = if (fixed) spacing else 0.dp, bottom = 48.dp),
+        contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
         verticalArrangement = Arrangement.spacedBy(spacing),
         modifier = gridSize,
     ) {
-        // Scrolling: the tabs bar is the grid's first line, scrolling away with the posters (the
-        // page's own edge, not the grid's padding).
-        if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(side)) { bar() } }
         if (lettersOnTop) {
             item(key = "letters", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
@@ -424,16 +428,16 @@ fun BrowseLibrary(
                 val ticked = if (selecting) (if (item.id in selected) "✓ " else "○ ") + item.name else null
                 if (options.view != BrowseView.LIST) {
                     val artwork = options.view == BrowseView.ARTWORK && !music
-                    // As Home's rows: posters bare (the details above name the focused one; scrolling,
-                    // its name shows under it), artwork and album covers with their words.
+                    // As Home's rows: posters bare (the details above name the focused one; without
+                    // them, its name shows under it), artwork and album covers with their words.
                     val words = ticked != null || artwork || music
                     MediaCard(
                         item = item,
-                        title = ticked ?: item.displayTitle.takeIf { words || !fixed },
+                        title = ticked ?: item.displayTitle.takeIf { words || !details },
                         imageUrl = if (artwork) repository.imageUrl(item, ImageKind.THUMB, 360) ?: repository.backdropUrl(item, 640) else repository.imageUrl(item, ImageKind.PRIMARY, 360),
                         width = null,
                         aspectRatio = if (music) 1f else if (artwork) 16f / 9f else 2f / 3f,
-                        subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { ticked == null && (words || !fixed) },
+                        subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { ticked == null && (words || !details) },
                         titleOnFocus = !words,
                         onClick = { tap(item) },
                         onPlay = { if (item.isPlayable) onPlay(item) else onOpen(item) },
@@ -601,17 +605,17 @@ internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boo
 }
 
 /**
- * The shade over the focused title's picture: light behind the details at the top (fixed), darker
+ * The shade over the focused title's picture: light behind the details at the top (Stationary title details), darker
  * under the posters, so their words and focus read over any picture.
  */
 @Composable
-internal fun GridShade(fixed: Boolean) {
+internal fun GridShade(details: Boolean) {
     val dark = Color.Black
-    val brush = if (fixed) androidx.compose.ui.graphics.Brush.verticalGradient(
+    val brush = if (details) androidx.compose.ui.graphics.Brush.verticalGradient(
         0f to dark.copy(alpha = 0.55f), 0.3f to dark.copy(alpha = 0.25f), 0.45f to dark.copy(alpha = 0.55f), 1f to dark.copy(alpha = 0.88f),
     ) else androidx.compose.ui.graphics.Brush.verticalGradient(0f to dark.copy(alpha = 0.6f), 1f to dark.copy(alpha = 0.85f))
     Box(Modifier.fillMaxSize().background(brush))
-    if (fixed && !LocalDisplayPrefs.current.tvCaptionBox) Box(
+    if (details && !LocalDisplayPrefs.current.tvCaptionBox) Box(
         Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to dark.copy(alpha = 0.45f), 0.55f to Color.Transparent)),
     )
 }
@@ -649,47 +653,61 @@ internal fun GridReturn(
  * A grid of titles shown in whole rows only: it moves a row at a time, rows lined up under its top with
  * room for a focused card's growth, and it's as tall as the whole rows that fit, so no sliver of a row
  * shows above or below ([RowsInSight]). A row's height is the whole title, its words under the picture
- * included. When most of one more row would fit, the cards are made a little smaller so it does (the
- * grid narrower, centred), rather than leave that space empty ([RowsInSight.fit]); never more than
- * 15% smaller. [content] lays out the grid with the row spacing, the size to give it and its side padding.
+ * included.
+ *
+ * How many across: [chosen] when the user picked a number; else, with [autoRows] (posters with the
+ * page to themselves), as many as fit with the posters sized so exactly that many rows fill the height
+ * ([RowsInSight.autoColumns]); else [fallback]. When most of one more row would fit, the cards are made a
+ * little smaller so it does (never more than 15%), rather than leave that space empty
+ * ([RowsInSight.fit]). The grid is narrowed (centred) to make cards smaller. [onColumns] hears the
+ * count used, for the page's own keys; [content] lays out the grid with the row spacing, its size, its
+ * side padding and the count.
  */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
     grid: androidx.compose.foundation.lazy.grid.LazyGridState,
     cardSpacing: Int,
-    columns: Int,
+    chosen: Int?,
+    fallback: Int,
     /** The cards' picture shape (width over height); null when the cards aren't pictures (the list). */
     aspect: Float?,
     side: androidx.compose.ui.unit.Dp,
-    content: @Composable (spacing: androidx.compose.ui.unit.Dp, gridSize: Modifier, side: androidx.compose.ui.unit.Dp) -> Unit,
+    autoRows: Int? = null,
+    choices: IntRange = 1..12,
+    onColumns: (Int) -> Unit = {},
+    content: @Composable (spacing: androidx.compose.ui.unit.Dp, gridSize: Modifier, side: androidx.compose.ui.unit.Dp, columns: Int) -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val spacing = (cardSpacing + 4).dp
     val room = with(density) { spacing.toPx() }
     val across = with(density) { cardSpacing.dp.toPx() }
-    // What a card has besides its picture (its words under it), measured: the same at any card size.
     val measured by remember(grid, room) {
         androidx.compose.runtime.derivedStateOf {
             val cards = grid.layoutInfo.visibleItemsInfo.filter { it.key != "bar" && it.key != "letters" && it.span == 1 }
             val tops = cards.map { it.offset.y }.distinct().sorted()
             val tallest = cards.maxByOrNull { it.size.height } ?: return@derivedStateOf null
-            Triple(RowSize(tallest.size.height.toFloat(), if (tops.size > 1) (tops[1] - tops[0]).toFloat() else tallest.size.height + room), tallest.size.width.toFloat(), tallest)
+            RowSize(tallest.size.height.toFloat(), if (tops.size > 1) (tops[1] - tops[0]).toFloat() else tallest.size.height + room) to tallest.size.width.toFloat()
         }
     }
-    val rowSize = measured?.first
     val spec = remember(room) { RowsInSight(room) { measured?.first } }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val sidePx = with(density) { side.toPx() }
-            val inset = measured?.let { (r, width, _) ->
-                if (aspect == null) 0f else {
-                    val words = (r.height - width / aspect).coerceAtLeast(0f)
-                    RowsInSight.fit(constraints.maxWidth - 2 * sidePx, constraints.maxHeight.toFloat(), columns, across, room, aspect, words)
-                }
-            } ?: 0f
-            val whole = rowSize?.let { r -> with(density) { RowsInSight.height(constraints.maxHeight.toFloat(), r, room).toDp() } }
-            content(spacing, Modifier.fillMaxWidth().then(if (whole != null) Modifier.height(whole) else Modifier.fillMaxHeight()), side + with(density) { inset.toDp() })
+            val width = constraints.maxWidth - 2 * sidePx
+            val height = constraints.maxHeight.toFloat()
+            // What a card has besides its picture (its words under it), measured: the same at any card size.
+            val words = measured?.let { (r, w) -> if (aspect == null) 0f else (r.height - w / aspect).coerceAtLeast(0f) }
+            val auto = if (chosen == null && autoRows != null && aspect != null && words != null) RowsInSight.autoColumns(width, height, autoRows, across, room, aspect, words, choices) else null
+            val columns = chosen ?: auto?.first ?: fallback
+            val inset = when {
+                auto != null -> auto.second
+                aspect != null && words != null && measured != null -> RowsInSight.fit(width, height, columns, across, room, aspect, words)
+                else -> 0f
+            }
+            androidx.compose.runtime.SideEffect { onColumns(columns) }
+            val whole = measured?.first?.let { r -> with(density) { RowsInSight.height(height, r, room).toDp() } }
+            content(spacing, Modifier.fillMaxWidth().then(if (whole != null) Modifier.height(whole) else Modifier.fillMaxHeight()), side + with(density) { inset.toDp() }, columns)
         }
     }
 }
@@ -725,6 +743,22 @@ internal class RowsInSight(private val room: Float, private val rows: () -> RowS
 
     companion object {
         /**
+         * Automatic columns: posters sized so exactly [rows] rows fill [available] (cards [aspect] wide over
+         * high with [words] under them, [room] between rows and above and below), and as many across as fit
+         * in [width] ([choices] at most and at least): the count, and how much narrower (px each side) the
+         * grid is so they're exactly that size.
+         */
+        fun autoColumns(width: Float, available: Float, rows: Int, across: Float, room: Float, aspect: Float, words: Float, choices: IntRange): Pair<Int, Float>? {
+            if (rows < 1 || width <= 0f || available <= 0f) return null
+            val cardHeight = (available - 2 * room - (rows - 1) * room) / rows - words - 1f
+            if (cardHeight <= 0f) return null
+            val cardWidth = cardHeight * aspect
+            val count = ((width + across) / (cardWidth + across)).toInt().coerceIn(choices.first, choices.last)
+            val inset = ((width - count * cardWidth - (count - 1) * across) / 2).coerceAtLeast(0f)
+            return count to inset
+        }
+
+        /**
          * How much narrower (px each side) a grid [width] wide, [columns] across, must be for one more
          * whole row to fit in [available] (cards [aspect] wide over high with [words] under them, rows
          * [room] apart and room above and below): 0 when the rows fit already or most of a row wouldn't.
@@ -750,13 +784,6 @@ internal class RowsInSight(private val room: Float, private val rows: () -> RowS
             return minOf(available, room + count * r.pitch - gap + room)
         }
     }
-}
-
-/** Lays [this] out [by] wider on each side than its slot: the tabs bar inside the padded grid, at the page's own edge. */
-internal fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->
-    val px = by.roundToPx()
-    val placeable = measurable.measure(constraints.copy(minWidth = constraints.minWidth + 2 * px, maxWidth = constraints.maxWidth + 2 * px))
-    layout(constraints.maxWidth, placeable.height) { placeable.place(-px, 0) }
 }
 
 /** A wide row for the list view: poster, title, facts and overview (as display settings allow). */

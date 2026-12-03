@@ -82,8 +82,9 @@ import kotlinx.coroutines.launch
 /**
  * A fixed list of titles in one of the grid views (posters, artwork or list) the way the All tab
  * shows them, so every library tab looks alike: the page theme with the focused title's picture
- * behind, Home's cards, and per the page's [dev.nitrate.core.pages.GridLayout] either the focused
- * title's details held under [bar] (Fixed) or [bar] scrolling away with the posters (Scrolling).
+ * behind, Home's cards, and with "Stationary title details" (the page's [dev.nitrate.core.pages.DisplayPrefs.tvGridDetails])
+ * the focused title's details held under [bar], else the grid having the page (posters' names under
+ * them). [columns] is the user's count, null for Automatic (WholeRows).
  * [bar] is the bar above the grid (the page's label and any buttons at its end); [upTo] is where ▲
  * from the first row goes (the bar's first button), else ▲ leaves the page for the menu.
  */
@@ -94,7 +95,7 @@ private val PagePadding = 58.dp
 internal fun TitleGrid(
     items: List<MediaItem>?,
     view: BrowseView,
-    columns: Int,
+    chosenColumns: Int?,
     repository: MediaServer,
     label: String,
     bar: @Composable () -> Unit,
@@ -105,14 +106,15 @@ internal fun TitleGrid(
     empty: String = "Nothing here yet.",
 ) {
     val prefs = LocalDisplayPrefs.current
-    val fixed = prefs.tvGridLayout == dev.nitrate.core.pages.GridLayout.FIXED
+    val details = prefs.tvGridDetails
+    var columns by remember { androidx.compose.runtime.mutableIntStateOf(chosenColumns ?: view.defaultColumns(music)) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     var focusedIndex by remember { mutableStateOf(-1) }
     // Kept with the page: Back from a title's details page comes back to it (GridReturn).
     var lastFocused by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
     val list = items.orEmpty()
-    val leading = if (fixed) 0 else 1
+    val leading = 0
     // ▼ from the bar: into the grid at the title last used, else the first in sight.
     val gridEntry = remember { FocusRequester() }
     val count by androidx.compose.runtime.rememberUpdatedState(list.size)
@@ -137,13 +139,12 @@ internal fun TitleGrid(
     Box(Modifier.fillMaxSize()) {
         dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true)
         val backdropChoice = dev.nitrate.tv.ui.pages.LocalLayoutPage.current?.let { prefs.pageBackdrops[it] } ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
-        if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(fixed)
+        if (backdropChoice.kind == dev.nitrate.core.effects.PageBackdrop.Kind.ARTWORK && backdropUrl != null) GridShade(details)
         Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             when {
                 // ▲ from the first row: to the bar's buttons (scrolled back into sight first), not whichever tab is above.
                 upTo != null && e.key == Key.DirectionUp && e.type == KeyEventType.KeyDown && focusedIndex in 0 until columns -> {
                     if (e.nativeKeyEvent.repeatCount == 0) scope.launch {
-                        if (!fixed) runCatching { grid.scrollToItem(0) }
                         repeat(10) { if (runCatching { upTo.requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }
                     }
                     true
@@ -153,8 +154,8 @@ internal fun TitleGrid(
                 else -> false
             }
         }) {
-            if (fixed) {
-                wrappedBar()
+            wrappedBar()
+            if (details) {
                 val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
                 Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
                     if (shown != null) dev.nitrate.tv.ui.components.ArtCaption(
@@ -164,16 +165,19 @@ internal fun TitleGrid(
                 }
             }
             val aspect = if (view == BrowseView.LIST) null else if (music) 1f else if (view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
-            WholeRows(grid, prefs.tvCardSpacing.dp, columns, aspect, PagePadding) { spacing, gridSize, side ->
+            WholeRows(
+                grid, prefs.tvCardSpacing.dp, chosenColumns, view.defaultColumns(music), aspect, PagePadding,
+                autoRows = if (view == BrowseView.GRID && !details) 2 else null, choices = view.columnChoices,
+                onColumns = { columns = it },
+            ) { spacing, gridSize, side, gridColumns ->
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
+                    columns = GridCells.Fixed(gridColumns),
                     state = grid,
-                    contentPadding = PaddingValues(start = side, end = side, top = if (fixed) spacing else 0.dp, bottom = 48.dp),
+                    contentPadding = PaddingValues(start = side, end = side, top = spacing, bottom = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
                     verticalArrangement = Arrangement.spacedBy(spacing),
                     modifier = gridSize,
                 ) {
-                    if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(side)) { wrappedBar() } }
                     when {
                         items == null -> item(span = { GridItemSpan(maxLineSpan) }) { dev.nitrate.tv.ui.components.GridPlaceholder() }
                         list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Text(empty, style = MaterialTheme.typography.titleMedium) }
@@ -188,11 +192,11 @@ internal fun TitleGrid(
                                 val words = artwork || music
                                 MediaCard(
                                     item = item,
-                                    title = item.displayTitle.takeIf { words || !fixed },
+                                    title = item.displayTitle.takeIf { words || !details },
                                     imageUrl = if (artwork) repository.imageUrl(item, ImageKind.THUMB, 360) ?: repository.backdropUrl(item, 640) else repository.imageUrl(item, ImageKind.PRIMARY, 360),
                                     width = null,
                                     aspectRatio = if (music) 1f else if (artwork) 16f / 9f else 2f / 3f,
-                                    subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { words || !fixed },
+                                    subtitle = (if (music) item.albumArtist else item.productionYear?.takeIf { prefs.year }?.toString()).takeIf { words || !details },
                                     titleOnFocus = !words,
                                     onClick = { onOpen(item) },
                                     onPlay = { if (item.isPlayable) onPlay(item) else onOpen(item) },

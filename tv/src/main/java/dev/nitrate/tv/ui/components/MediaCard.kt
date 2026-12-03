@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.components
 
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.ui.draw.blur
 import dev.nitrate.core.pages.CardTitles
 import androidx.compose.foundation.background
@@ -213,12 +214,16 @@ fun MediaCard(
         }
         val wordsAlpha = if (!titleOnFocus || focused) 1f else 0f
         if (shownTitle != null && !logoShown) {
+            // A name shown only on focus (posters in a library list) scrolls sideways when it's too long
+            // to fit, so it's read whole; others stop at an ellipsis.
+            val scrolling = titleOnFocus && focused
             Text(
                 shownTitle,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp).graphicsLayer { alpha = wordsAlpha },
+                overflow = if (scrolling) TextOverflow.Clip else TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 8.dp).graphicsLayer { alpha = wordsAlpha }
+                    .then(if (scrolling) Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 900, repeatDelayMillis = 1_500) else Modifier),
             )
         }
         if (shownSubtitle != null && !logoShown) {

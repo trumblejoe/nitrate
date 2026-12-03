@@ -298,12 +298,13 @@ private fun CollectionsGrid(
         scope.launch { displaySettings.saveView(user, key, change(options)) }
     }
     val view = options.view
-    val columns = options.columnsFor(view, music = false)
+    // Posters: the user's count, else Automatic (null).
+    val columns = if (view == dev.nitrate.core.pages.BrowseView.GRID) options.columnsSet(view) else options.columnsFor(view, music = false)
     dev.nitrate.tv.ui.pages.ReportTabView(
         dev.nitrate.tv.ui.pages.TabViewChoice(
             tabName, rows = null, view = view, columns = columns, onRows = {},
             onView = { v -> save { it.copy(view = v) } },
-            onColumns = { n -> save { it.copy(columns = it.columns + (it.view to n)) } },
+            onColumns = { n -> save { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
         ),
         refocus = tabFocus,
     )
@@ -323,7 +324,7 @@ private fun CollectionsGrid(
         }
         return
     }
-    // As the All tab: the page theme and the focused collection behind, Home's cards, Fixed or Scrolling grid.
+    // As the All tab: the page theme and the focused collection behind, Home's cards, the same grid.
     TitleGrid(
         list, view, columns, repository, lib.name,
         bar = { Box(Modifier.fillMaxWidth()) { tabs() } },

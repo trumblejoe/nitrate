@@ -90,6 +90,9 @@ data class BrowseOptions(
     /** How many columns [view] shows: the user's choice for it, else its own default. */
     fun columnsFor(view: BrowseView, music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
 
+    /** The columns the user chose for [view]; null for Automatic (the app decides, TV by the room there is). */
+    fun columnsSet(view: BrowseView): Int? = columns[view]?.takeIf { it in view.columnChoices }
+
     /** How many filters narrow the list, for a badge on the Filter button. */
     val filterCount: Int
         get() = listOf(watched != WatchFilter.ANY, favoritesOnly, genres.isNotEmpty(), decade != null, minRating != null, resolution != ResolutionFilter.ANY, videoCodecs.isNotEmpty(), audioCodecs.isNotEmpty(), bitDepths.isNotEmpty(), videoRanges.isNotEmpty(), officialRatings.isNotEmpty(), tags.isNotEmpty()).count { it }
@@ -205,4 +208,7 @@ data class TabView(
     val columns: Map<BrowseView, Int> = emptyMap(),
 ) {
     fun columnsFor(music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
+
+    /** The columns chosen for the view; null for Automatic. */
+    val columnsSet: Int? get() = columns[view]?.takeIf { it in view.columnChoices }
 }
