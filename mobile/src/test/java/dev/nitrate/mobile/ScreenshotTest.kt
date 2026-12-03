@@ -1398,6 +1398,12 @@ class ScreenshotTest {
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
+    /** Composition, Golden triangle, upright: the chosen title low on the left, the next ones climbing the diagonal. */
+    @Test fun browseCompositionTriangle() = shoot("phone-browse-composition-triangle", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.GOLDEN_TRIANGLE))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
     }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }

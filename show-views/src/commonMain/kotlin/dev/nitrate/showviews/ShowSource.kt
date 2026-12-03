@@ -158,11 +158,11 @@ internal fun facts(item: MediaItem): String = listOfNotNull(
     item.communityRating?.let { r -> "★ " + ((r * 10).toInt() / 10f).toString() },
 ).joinToString(" · ")
 
-/** A title's poster (or a picture of [kind]), its name on a plain card until (or unless) it loads. */
+/** A title's poster (or a picture of [kind]), its name on a plain card until (or unless) it loads ([named]: a picture behind words named elsewhere goes without). */
 @Composable
-internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, modifier: Modifier, kind: ImageKind = ImageKind.PRIMARY, heightPx: Int = 600, corner: Int = 8) {
+internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, modifier: Modifier, kind: ImageKind = ImageKind.PRIMARY, heightPx: Int = 600, corner: Int = 8, named: Boolean = true) {
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Color(0xFF2A2E3A)), contentAlignment = Alignment.Center) {
-        BasicText(item.name, style = style.label.copy(color = Color(0xCCFFFFFF)), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
+        if (named) BasicText(item.name, style = style.label.copy(color = Color(0xCCFFFFFF)), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         val url = if (kind == ImageKind.BACKDROP) server.backdropUrl(item, heightPx * 16 / 9) else server.imageUrl(item, kind, heightPx)
         AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
     }

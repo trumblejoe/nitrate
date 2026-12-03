@@ -105,4 +105,22 @@ class CompositionLayoutTest {
         // A paged pattern has no carousel.
         assertNull(CompositionLayout.carousel(Composition.THIRDS, 16f / 9f))
     }
+
+    @Test fun goldenTriangleClimbsTheDiagonalFromTheChosenTitle() {
+        for (aspect in listOf(16f / 9f, 1.93f, 9f / 19f)) {
+            val c = CompositionLayout.carousel(Composition.GOLDEN_TRIANGLE, aspect)!!
+            val chosen = c.slots[c.chosen]
+            assertTrue(c.slots.all { it.h <= chosen.h }, "the chosen title is the largest")
+            // Up the diagonal: each next one further right and higher.
+            c.slots.zipWithNext().forEach { (p, q) -> assertTrue(q.cx > p.cx && q.cy < p.cy, "$q should climb from $p") }
+            for (i in c.slots.indices) for (j in i + 1 until c.slots.size) {
+                val p = c.slots[i]; val q = c.slots[j]
+                val apart = p.x + p.w <= q.x + 1e-4f || q.x + q.w <= p.x + 1e-4f || p.y + p.h <= q.y + 1e-4f || q.y + q.h <= p.y + 1e-4f
+                assertTrue(apart, "$aspect: $p overlaps $q")
+            }
+            // The details' corner is clear of the posters.
+            val box = c.details
+            c.slots.forEach { s -> assertTrue(s.x + s.w <= box.x + 1e-4f || s.y + s.h <= 0.7f, "$aspect: $s sits in the details' corner") }
+        }
+    }
 }

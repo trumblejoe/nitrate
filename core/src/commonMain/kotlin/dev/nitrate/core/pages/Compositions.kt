@@ -14,6 +14,7 @@ enum class Composition(val label: String, val note: String) {
     THIRDS("Rule of thirds", "Nine titles three by three, each a third of the screen, the gaps on the thirds lines"),
     DYNAMIC_SYMMETRY("Dynamic symmetry", "Posters where the diagonals cross: the largest in the middle, four at the crossings, smaller ones between"),
     DIAGONAL_PHI("Diagonal phi", "The list along a diagonal, the chosen title largest where the diagonals cross; its picture above, its details below"),
+    GOLDEN_TRIANGLE("Golden triangle", "A diagonal cuts the screen: the chosen title's picture above it, the list climbing it, the details in the corner below"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -63,6 +64,7 @@ object CompositionLayout {
      */
     fun carousel(composition: Composition, aspect: Float): Carousel? = when (composition) {
         Composition.DIAGONAL_PHI -> diagonalPhi(aspect)
+        Composition.GOLDEN_TRIANGLE -> goldenTriangle(aspect)
         else -> null
     }
 
@@ -169,6 +171,31 @@ object CompositionLayout {
             slots = slots, chosen = 2,
             picture = listOf(0f to 0f, 1f to 0f, 1f to 1f), pictureAlpha = 0.6f,
             details = DetailsBox(x = 0.02f, bottom = 0.98f, w = if (wide) 0.4f else 0.55f),
+        )
+    }
+
+    /**
+     * Golden triangle: a diagonal from bottom left to top right; the chosen title sits where the line
+     * square to it from a corner meets it (a fraction min(1, a²) / (a² + 1) along it on a page a wide
+     * to 1 high), the one before below it (wide pages), the next ones climbing the diagonal, smaller
+     * as they go. The chosen title's picture fills the triangle above the diagonal; its details sit
+     * in the open corner below it, on the right.
+     */
+    private fun goldenTriangle(aspect: Float): Carousel {
+        val a = aspect.coerceAtLeast(0.1f)
+        val wide = a >= 1f
+        val foot = minOf(1f, a * a) / (a * a + 1f)
+        // (distance along the diagonal from bottom left, poster height) for each place, in list order.
+        val places = if (wide) listOf(0.06f to 0.24f, foot to 0.44f, 0.4f to 0.34f, 0.57f to 0.28f, 0.73f to 0.22f, 0.88f to 0.17f)
+            else listOf(foot to 0.24f, 0.4f to 0.17f, 0.62f to 0.13f, 0.84f to 0.1f)
+        val slots = places.map { (t, h) ->
+            val w = h * (2f / 3f) / a
+            Slot((t - w / 2).coerceIn(0f, 1f - w), ((1f - t) - h / 2).coerceIn(0f, 1f - h), w, h, SlotKind.BARE)
+        }
+        return Carousel(
+            slots = slots, chosen = if (wide) 1 else 0,
+            picture = listOf(0f to 0f, 1f to 0f, 0f to 1f), pictureAlpha = 0.6f,
+            details = DetailsBox(x = if (wide) 0.6f else 0.42f, bottom = 0.98f, w = if (wide) 0.38f else 0.56f),
         )
     }
 

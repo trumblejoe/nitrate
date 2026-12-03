@@ -237,7 +237,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
                     Modifier.size(with(density) { wPx.toDp() }, with(density) { hPx.toDp() })
                         .graphicsLayer { alpha = carousel.pictureAlpha }
                         .clip(outline),
-                ) { Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = hPx.roundToInt().coerceIn(360, 1080), corner = 0) }
+                ) { Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = hPx.roundToInt().coerceIn(360, 1080), corner = 0, named = false) }
             }
         }
         // The list, further ones first so the chosen title sits on top.
