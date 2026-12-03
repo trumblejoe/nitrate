@@ -1101,6 +1101,27 @@ class TvScreenshotTest {
 
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
+    /** Composition's pattern has its own button beside the view's: it opens the patterns, and the one picked is saved for this list. */
+    @Test fun compositionPatternButton() {
+        lateinit var container: AppContainer
+        shoot("tv-library-composition-pattern-button", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", rowsLibrary)
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        }, act = {
+            settle(800)
+            compose.onNode(androidx.compose.ui.test.hasContentDescription("Pattern: Hierarchical").and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(600)
+            check(shows("Fibonacci spiral") && shows("Rule of thirds")) { "the button opens the patterns" }
+            compose.onNode(androidx.compose.ui.test.hasText("Rule of thirds").and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(800)
+            val saved = kotlinx.coroutines.runBlocking { container.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+            check(saved.composition == dev.nitrate.core.pages.Composition.THIRDS) { "the pattern picked is saved for this list, was ${saved.composition}" }
+            check(shows("Rule of thirds")) { "the button names the pattern now in use" }
+        }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
+    }
+
     /** Panes: two flown through, the third on the glass in front. */
     @Test fun libraryPanes() = showViewShot(dev.nitrate.core.pages.BrowseView.PANES)
     /** Pavement: two passed (blown off), the third stood up with its words. */

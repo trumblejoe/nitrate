@@ -294,7 +294,7 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
                     .border(1.dp, Hairline.copy(alpha = 0.3f), RoundedCornerShape(50)).padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                BasicText("Lines: " + source.lines.label, style = style.label.copy(color = Hairline))
+                if (!source.namedInBar) BasicText("Lines: " + source.lines.label, style = style.label.copy(color = Hairline))
                 current?.let { BasicText(source.titleOf(it), style = style.label.copy(color = Hairline.copy(alpha = 0.6f)), maxLines = 1) }
             }
         }

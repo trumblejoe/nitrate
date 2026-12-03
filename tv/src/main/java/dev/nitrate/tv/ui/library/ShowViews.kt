@@ -112,6 +112,8 @@ class ShowArgs(
     /** The list's own Composition pattern and Collage lines. */
     val composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
     val lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
+    /** The page's bar has a button naming the lines and the pattern. */
+    val namedInBar: Boolean = false,
 )
 
 /**
@@ -175,6 +177,7 @@ private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
         // What's written about a title, as What's shown has it.
         factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
         genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,
+        namedInBar = args.namedInBar,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineMedium, title = type.titleLarge, body = type.bodyLarge, label = type.labelLarge,

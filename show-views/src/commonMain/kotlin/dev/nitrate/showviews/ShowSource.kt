@@ -76,6 +76,8 @@ class ShowSource(
     val genres: Boolean = true,
     val cast: Boolean = true,
     val similar: Boolean = true,
+    /** The page's bar has a button naming Collage's lines (or Composition's pattern): the view doesn't say it again. */
+    val namedInBar: Boolean = false,
 )
 
 /** The app's type and accent, so the views read like the rest of it. */

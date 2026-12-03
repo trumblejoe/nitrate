@@ -262,6 +262,9 @@ fun BrowseLibrary(
             BarButton("Sort & filter", Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
             BarButton(options.view.label, Modifier.semantics { contentDescription = "View: ${options.view.label}" }) { dialog = "view" }
+            // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
+            if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label, Modifier.semantics { contentDescription = "Pattern: ${options.composition.label}" }) { dialog = "pattern" }
+            if (options.view == BrowseView.COLLAGE) BarButton("Lines: ${options.collageLines.label}") { dialog = "lines" }
             if (canBulkEdit) {
                 if (!selecting) BarButton("Select to edit") { selecting = true }
                 else {
@@ -340,7 +343,7 @@ fun BrowseLibrary(
                         letterAt = if (options.alphabetical && options.view == BrowseView.BOUNCE) vm::positionOf else null,
                         total = state.total,
                         chosen = chosen, jumped = jumps,
-                        composition = options.composition, lines = options.collageLines,
+                        composition = options.composition, lines = options.collageLines, namedInBar = true,
                     )
                     if (options.view == BrowseView.BOUNCE) BounceBox(args, Modifier.fillMaxSize())
                     else ShowView(options.view, args, Modifier.fillMaxSize())
@@ -487,6 +490,14 @@ fun BrowseLibrary(
             val all = BrowseView.entries
             cycleView(all.indexOf(v) - all.indexOf(options.view))
         }, onDismiss = { dialog = null })
+        "pattern" -> PickDialog("Pattern", dev.nitrate.core.pages.Composition.entries.map { it.label to it.note }, options.composition.ordinal, onPick = { i ->
+            dialog = null
+            vm.update { it.copy(composition = dev.nitrate.core.pages.Composition.entries[i]) }
+        }, onDismiss = { dialog = null })
+        "lines" -> PickDialog("Lines join", dev.nitrate.core.pages.CollageLines.entries.map { it.label to it.note }, options.collageLines.ordinal, onPick = { i ->
+            dialog = null
+            vm.update { it.copy(collageLines = dev.nitrate.core.pages.CollageLines.entries[i]) }
+        }, onDismiss = { dialog = null })
         "filters" -> FilterDialog(
             options, genres, libraryFilters, codecs = dev.nitrate.core.pages.Codecs.offeredFor(library.collection), onChange = update, onDismiss = { dialog = null },
             total = state.total,
@@ -557,6 +568,27 @@ private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDism
                 FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label) }
             }
         }
+        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    }
+}
+
+/** One of a few named choices ([choices]: label and a line saying what it does), the [current] one focused; the focused one's line shown under them. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PickDialog(title: String, choices: List<Pair<String, String>>, current: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val first = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(current) }
+    dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 560) {
+        Text(title, style = MaterialTheme.typography.headlineSmall)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            choices.forEachIndexed { i, (label, _) ->
+                FilterChip(
+                    selected = i == current, onClick = { onPick(i) },
+                    modifier = (if (i == current) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (it.isFocused) focused = i },
+                ) { Text(label) }
+            }
+        }
+        Text(choices.getOrNull(focused)?.second.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
 }

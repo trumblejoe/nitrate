@@ -320,6 +320,25 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
                 }
             }
         }
+        // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
+        if (options.view == BrowseView.COMPOSITION) Box {
+            var open by remember { mutableStateOf(false) }
+            BarPill(options.composition.label, onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = "Pattern: ${options.composition.label}")
+            DropdownMenu(open, onDismissRequest = { open = false }) {
+                dev.nitrate.core.pages.Composition.entries.forEach { c ->
+                    DropdownMenuItem(text = { Text(c.label) }, trailingIcon = { if (c == options.composition) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(composition = c) }; open = false })
+                }
+            }
+        }
+        if (options.view == BrowseView.COLLAGE) Box {
+            var open by remember { mutableStateOf(false) }
+            BarPill("Lines: ${options.collageLines.label}", onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
+            DropdownMenu(open, onDismissRequest = { open = false }) {
+                dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
+                    DropdownMenuItem(text = { Text(l.label) }, trailingIcon = { if (l == options.collageLines) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(collageLines = l) }; open = false })
+                }
+            }
+        }
     }
 }
 
@@ -653,6 +672,8 @@ internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrat
         // What's written about a title, as What's shown has it.
         factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
         genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,
+        // The full list's bar names the lines and the pattern.
+        namedInBar = true,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineSmall, title = type.titleMedium, body = type.bodyMedium, label = type.labelMedium, accent = accentColor(),

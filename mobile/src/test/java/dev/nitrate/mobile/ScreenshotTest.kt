@@ -1467,6 +1467,23 @@ class ScreenshotTest {
         check(opened == listOf(titles[0].id)) { "tapping the lightbox's picture should open its title, opened $opened" }
     }
 
+    /** Collage's lines have their own pill beside the view's: it lists what they can join, and the one picked is saved for this list. */
+    @Test fun collageLinesPill() {
+        shoot("phone-collage-lines-pill", setup = { c ->
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COLLAGE))
+        }, act = {
+            settle(1_000)
+            compose.onNodeWithText("Lines: Shared genre").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Shared director").performClick()
+            compose.waitForIdle()
+            settle(800)
+        }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+        compose.onNodeWithText("Lines: Shared director").assertExists()
+        val saved = kotlinx.coroutines.runBlocking { shot!!.displaySettings.view("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions()).first() }
+        check(saved.collageLines == dev.nitrate.core.pages.CollageLines.DIRECTOR) { "the lines picked are saved for this list, was ${saved.collageLines}" }
+    }
+
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.CORRIDOR))
