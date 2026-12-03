@@ -433,6 +433,8 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
         }
     }
     val narrow = stops.all { it.label.length <= 2 }
+    // A few short stops (ratings) get bigger type in the same width; a whole A–Z stays small to fit.
+    val size = if (dev.nitrate.core.pages.JumpBar.roomy(stops)) 16.sp else 10.sp
     Column(
         modifier.width(if (narrow) 30.dp else 66.dp)
             .onSizeChanged { height = it.height.coerceAtLeast(1) }
@@ -442,7 +444,7 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
     ) {
         stops.forEach {
             Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = it.spoken }, contentAlignment = Alignment.Center) {
-                Text(it.label, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = accentColor(), maxLines = 1)
+                Text(it.label, fontSize = size, fontWeight = FontWeight.Bold, color = accentColor(), maxLines = 1)
             }
         }
     }
@@ -497,10 +499,10 @@ private fun FilterSheet(
                 Switch(options.favoritesOnly, { on -> onChange { it.copy(favoritesOnly = on) } }, Modifier.labelled("Favourites only"))
             }
             Group("Quality") {
-                ResolutionFilter.entries.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label) }) }
+                ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label) }) }
             }
             Group("Rating") {
-                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") }) }
+                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") }) }
             }
             Group("Decade") {
                 FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text("Any") })

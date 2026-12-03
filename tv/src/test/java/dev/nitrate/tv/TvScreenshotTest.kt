@@ -1003,6 +1003,9 @@ class TvScreenshotTest {
         check(at("Sort by") < at("Watched")) { "the sort comes first" }
         check(at("Genres (any of)") < at("Video codec") && at("Audio codec") < at("Tags (any of)")) { "the codecs sit just above the tags" }
         check(shows("noir")) { "the chosen tag shows" }
+        // Quality and rating as decades: Any, then highest first.
+        fun x(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
+        check(x("4K") < x("HD and up") && x("★ 8+") < x("★ 7+") && x("★ 7+") < x("★ 6+")) { "quality and rating go highest first" }
     }) { c ->
         dev.nitrate.tv.ui.library.FilterDialog(
             dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, tags = listOf("noir")),
@@ -1121,6 +1124,18 @@ class TvScreenshotTest {
             check(shows("Rule of thirds")) { "the button names the pattern now in use" }
         }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
     }
+
+    /** Sorted by rating: the jump bar's few stops ("9+" to "<5") in bigger type, still inside the slim strip. */
+    @Test fun libraryRatingJumpBar() = shoot("tv-library-rating-jump-bar", setup = { c ->
+        c.displaySettings.savePrefs("user-1", rowsLibrary)
+        c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.RATING, descending = true))
+    }, act = {
+        settle(800)
+        val label = compose.onAllNodes(androidx.compose.ui.test.hasText("9+"), useUnmergedTree = true).fetchSemanticsNodes().first()
+        val stop = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Rated 9 and up")).fetchSemanticsNodes().first()
+        check(label.size.height >= 18 && label.boundsInRoot.width <= stop.boundsInRoot.width + 0.5f) { "bigger type, inside the strip: label ${label.boundsInRoot}, stop ${stop.boundsInRoot}" }
+    }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** Panes: two flown through, the third on the glass in front. */
     @Test fun libraryPanes() = showViewShot(dev.nitrate.core.pages.BrowseView.PANES)

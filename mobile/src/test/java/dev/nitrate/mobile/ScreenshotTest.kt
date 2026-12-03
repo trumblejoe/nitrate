@@ -1370,6 +1370,19 @@ class ScreenshotTest {
         compose.onNodeWithText("Sort by").assertExists()
         compose.onNodeWithText("Order").assertExists()
         compose.onNodeWithText("Clear filters").assertExists()
+        // Quality and rating as decades: Any, then highest first.
+        fun x(text: String) = compose.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.x
+        check(x("4K") < x("HD and up") && x("★ 8+") < x("★ 7+") && x("★ 7+") < x("★ 6+")) { "quality and rating go highest first" }
+    }
+
+    /** Sorted by rating: the jump strip's few stops ("9+" to "<5") in bigger type, inside the same slim strip. */
+    @Test fun libraryRatingJumpStrip() {
+        shoot("phone-library-rating-jump-strip", setup = { c ->
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(sort = dev.nitrate.core.pages.QuerySort.RATING, descending = true))
+        }) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        val label = compose.onAllNodesWithText("9+", useUnmergedTree = true).fetchSemanticsNodes().first()
+        val stop = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Rated 9 and up")).fetchSemanticsNodes().first()
+        check(label.size.height >= 50 && label.boundsInRoot.width <= stop.boundsInRoot.width) { "bigger type, inside the strip: label ${label.boundsInRoot}, stop ${stop.boundsInRoot}" }
     }
 
     private fun openListCustomize() {

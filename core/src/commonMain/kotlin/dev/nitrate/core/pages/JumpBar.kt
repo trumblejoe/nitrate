@@ -22,6 +22,12 @@ object JumpBar {
     }
 
     /** Rating bands, highest first: 9 and up … 5 and up, then under 5 (0). */
+    /**
+     * A few short stops (the rating bands' "9+"…"<5"), not a whole A–Z: they have the height for
+     * bigger type in the same narrow strip.
+     */
+    fun roomy(stops: List<JumpStop>): Boolean = stops.size <= 12 && stops.all { it.label.length <= 2 }
+
     private val RATING_BANDS = listOf(9 to "9+", 8 to "8+", 7 to "7+", 6 to "6+", 5 to "5+", 0 to "<5")
 
     /** How recently added, newest first: within days (0 for longer ago). */

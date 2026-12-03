@@ -523,10 +523,12 @@ internal fun JumpColumn(stops: List<dev.nitrate.core.pages.JumpStop>, current: S
         verticalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 6.dp),
     ) {
         val landing = current?.takeIf { c -> stops.any { it.key == c } } ?: stops.firstOrNull()?.key
+        // A few short stops (ratings) get bigger type in the same width; a whole A–Z stays small to fit.
+        val roomy = dev.nitrate.core.pages.JumpBar.roomy(stops)
         stops.forEach { stop ->
             val m = (if (narrow) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxWidth().height(40.dp))
                 .then(if (stop.key == landing) Modifier.focusRequester(focus) else Modifier)
-            LetterKey(stop, lit = stop.key == current, m, small = true) { onStop(stop.key) }
+            LetterKey(stop, lit = stop.key == current, m, small = true, roomy = roomy) { onStop(stop.key) }
         }
     }
 }
@@ -544,7 +546,7 @@ internal fun JumpRow(stops: List<dev.nitrate.core.pages.JumpStop>, current: Stri
 }
 
 @Composable
-private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modifier: Modifier, small: Boolean = false, onClick: () -> Unit) {
+private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modifier: Modifier, small: Boolean = false, roomy: Boolean = false, onClick: () -> Unit) {
     Surface(
         onClick = onClick, shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
         // No box round each stop until it's focused: a quiet strip; the chosen title's stop in the accent.
@@ -552,7 +554,11 @@ private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modif
         modifier = modifier.semantics { contentDescription = stop.spoken },
     ) {
         Box(Modifier.fillMaxSize(), Alignment.Center) {
-            Text(stop.label, style = MaterialTheme.typography.labelSmall.let { if (small) it.copy(fontSize = it.fontSize * 0.9f) else MaterialTheme.typography.labelLarge }, maxLines = 1)
+            Text(stop.label, style = when {
+                small && roomy -> MaterialTheme.typography.titleMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                small -> MaterialTheme.typography.labelSmall.let { it.copy(fontSize = it.fontSize * 0.9f) }
+                else -> MaterialTheme.typography.labelLarge
+            }, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -900,9 +906,9 @@ internal fun FilterDialog(
                 FilterChip(!options.favoritesOnly, { onChange { it.copy(favoritesOnly = false) } }) { Text("Everything") }
                 FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text("Favourites only") }
             }
-            Group("Quality") { ResolutionFilter.entries.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
+            Group("Quality") { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
             Group("Rating") {
-                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
+                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
             }
             Group("Decade") {
                 FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text("Any") }

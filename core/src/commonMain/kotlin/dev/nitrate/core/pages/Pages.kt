@@ -72,7 +72,15 @@ data class ItemQuery(
 enum class WatchFilter(val label: String) { ANY("Any"), UNWATCHED("Unwatched"), WATCHED("Watched"), IN_PROGRESS("In progress") }
 
 @Serializable
-enum class ResolutionFilter(val label: String) { ANY("Any"), HD("HD and up"), UHD("4K") }
+enum class ResolutionFilter(val label: String) {
+    ANY("Any"), HD("HD and up"), UHD("4K");
+    companion object {
+        /** As the filters offer them: Any, then highest first (as decades, newest first). */
+        val choices: List<ResolutionFilter> = listOf(ANY, UHD, HD)
+        /** The rating filter's steps, the same way: Any (null), then highest first. */
+        val ratingSteps: List<Float?> = listOf(null, 8f, 7f, 6f)
+    }
+}
 
 @Serializable
 enum class QuerySort(val label: String) {
