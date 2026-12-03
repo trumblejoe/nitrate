@@ -105,10 +105,13 @@ fun HomeScreen(
     val openPlaylist = section.playlistId
     LaunchedEffect(switched) {
         if (switched == null) return@LaunchedEffect
-        // The new section is composed a frame or two later: focus goes into it, never left in the menu.
-        repeat(20) {
+        // The new section is composed a frame or two later, and a grid's titles may take a few seconds
+        // to arrive: focus goes into it as soon as there's something to take it, never left nowhere.
+        // Asked again until Home really has it (a first card can take it and then be replaced).
+        repeat(100) {
             kotlinx.coroutines.delay(48)
-            if (runCatching { content.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            if (homeHasFocus) return@LaunchedEffect
+            runCatching { content.requestFocus() }
         }
     }
     fun select(id: String) { if (id != section.id) { sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }; switched = id + "#" + System.nanoTime() } }

@@ -729,6 +729,7 @@ class TvScreenshotTest {
             // The library opens on its first section, Genres, shown as titles.
             settle(500)
             check(labelSays("Movies, Genres")) { "the library should open on Genres" }
+            waitFor { somethingFocused() }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on the current view; focused: ${focusedNodes()}" }
             press("left")
@@ -806,7 +807,7 @@ class TvScreenshotTest {
         channel()
         check(labelSays("Movies, All")) { "should be on the All section" }
         settle(1500)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("16 items")).fetchSemanticsNodes().isNotEmpty()) { "the count should sit in the bar" }
+        check(shows("Sort & filter") && !shows("16 items")) { "the bar has Sort & filter, the count is inside it" }
         repeat(8) { if (!focusedHasText("Arclight")) press("left") }
         check(focusedHasText("Arclight")) { "the section should open on its first title; now: ${focusedNodes()}" }
         press("up")
@@ -975,21 +976,31 @@ class TvScreenshotTest {
         settle(500)
         check(labelSays("Movies, All")) { "the label says where you are" }
         check(!shows("Decades")) { "no tabs on the page" }
-        check(shows("Clear filters")) { "the buttons are there" }
+        // Filters on: Sort & filter accented (no count, no Clear filters in the bar).
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Sort & filter") and androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Filters on")).fetchSemanticsNodes().isNotEmpty()) { "Sort & filter should be accented with filters on" }
+        check(!shows("Clear filters") && !shows("Filters ·")) { "no count or Clear filters in the bar" }
     }) { c -> MoviesWithMenu(c) }
 
-    /** Filters: Clear all at the top beside Done; the chosen tags shown, the rest behind "More tags…". */
+    /**
+     * Sort & filter: the count and Clear filters at the top beside Done, the sort first, the codecs
+     * just above the tags at the bottom; the chosen tags shown, the rest behind "More tags…".
+     */
     @Test fun libraryFilterPanel() = shoot("tv-library-filter-panel", act = {
         fun top(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().first().boundsInRoot.top
-        check(kotlin.math.abs(top("Clear all") - top("Done")) < 4f) { "Clear all sits beside Done, at the top" }
+        // Where a heading sits in the scrolling panel, scrolled out of sight or not (bounds are clipped).
+        fun at(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
+        check(kotlin.math.abs(top("Clear filters") - top("Done")) < 4f) { "Clear filters sits beside Done, at the top" }
+        check(shows("780 titles")) { "the count is in the panel" }
         check(focusedHasText("Done")) { "focused: ${focusedNodes()}" }
+        check(at("Sort by") < at("Watched")) { "the sort comes first" }
+        check(at("Genres (any of)") < at("Video codec") && at("Audio codec") < at("Tags (any of)")) { "the codecs sit just above the tags" }
         check(shows("noir")) { "the chosen tag shows" }
     }) { c ->
         dev.nitrate.tv.ui.library.FilterDialog(
             dev.nitrate.core.pages.BrowseOptions(watched = dev.nitrate.core.pages.WatchFilter.UNWATCHED, tags = listOf("noir")),
             genres = listOf("Drama", "Comedy"),
             available = dev.nitrate.core.model.LibraryFilters(genres = listOf("Drama", "Comedy"), years = listOf(1999, 2010), tags = (1..80).map { "tag $it" } + "noir"),
-            codecs = false, onChange = {}, onDismiss = {},
+            codecs = true, onChange = {}, onDismiss = {}, total = 780,
         )
     }
 
@@ -1042,7 +1053,7 @@ class TvScreenshotTest {
             c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
         }, act = {
             // The View button is back: the on-screen way to what ⏪ ⏩ do.
-            check(shows("View:")) { "the bar has a View button (⏪ ⏩ on screen)" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("View")).fetchSemanticsNodes().isNotEmpty()) { "the bar has a View button (⏪ ⏩ on screen)" }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on Posters; focused: ${focusedNodes()}" }
             repeat(3) { press("right") }

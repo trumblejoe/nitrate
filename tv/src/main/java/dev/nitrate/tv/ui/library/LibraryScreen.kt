@@ -113,12 +113,17 @@ fun LibraryScreen(
     // The page's own focus: where it starts, and where it goes after a section change or a new view.
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var switched by remember { mutableStateOf<String?>(null) }
+    var pageHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(switched) {
         if (switched == null) return@LaunchedEffect
-        // The new section is composed a frame or two later: focus goes into it, never left in the menu.
-        repeat(20) {
+        // The new section is composed a frame or two later, and a grid's titles may take a few seconds
+        // to arrive: focus goes into it as soon as there's something to take it, never left nowhere.
+        // Asked again until the page really has it: a first card can take it and then be replaced as
+        // the grid fills in, which left focus nowhere.
+        repeat(100) {
             kotlinx.coroutines.delay(48)
-            if (pageHasFocusNow(pageFocus)) return@LaunchedEffect
+            if (pageHasFocus) return@LaunchedEffect
+            runCatching { pageFocus.requestFocus() }
         }
     }
     fun select(id: String) { if (id != section.id) { sectionId = id; switched = id + "#" + System.nanoTime() } }
@@ -127,7 +132,6 @@ fun LibraryScreen(
     // a details page) leaves focus to the page, which puts it on the title left; a page that can't say
     // where it was (a grid view) still gets focus rather than nothing.
     var opened by rememberSaveable(lib.id) { mutableStateOf(false) }
-    var pageHasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(lib.id) {
         if (!opened) { opened = true; switched = "open" }
         else {
@@ -203,10 +207,6 @@ fun LibraryScreen(
         }
     }
 }
-
-/** Whether focus is inside the page now; asks it in if not (the first card, row or title). */
-private fun pageHasFocusNow(page: androidx.compose.ui.focus.FocusRequester): Boolean =
-    runCatching { page.requestFocus() }.getOrDefault(false)
 
 /**
  * A section that's a page of rows (Recommended, Genres, Studios, Decades, the user's own): as Home

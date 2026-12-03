@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
@@ -244,18 +245,16 @@ fun BrowseLibrary(
         ),
         refocus = sortButton,
     )
-    // Sort, filters, the count and selecting: small, at the end of the tabs bar; ▲ from them to the chosen tab.
+    // Two small buttons at the end of the bar (admins a third): Sort & filter (accented while a filter
+    // is on; the count and the sort are inside it) and View. ▲ from them leaves the page for the menu.
     val buttons: @Composable () -> Unit = {
         Row(
             Modifier.focusProperties { if (tabFocus != null) up = tabFocus },
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (state.total >= 0) Text("${state.total} items", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 4.dp))
+            BarButton("Sort & filter", Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton("View: ${options.view.label}") { dialog = "view" }
-            BarButton("Sort: ${options.sort.label}${if (options.descending) " ↓" else " ↑"}", Modifier.focusRequester(sortButton)) { dialog = "sort" }
-            BarButton(if (options.filterCount > 0) "Filters · ${options.filterCount}" else "Filters") { dialog = "filters" }
-            if (options.filterCount > 0) BarButton("Clear filters") { update { it.clearFilters() } }
+            BarButton("View") { dialog = "view" }
             if (canBulkEdit) {
                 if (!selecting) BarButton("Select to edit") { selecting = true }
                 else {
@@ -473,7 +472,6 @@ fun BrowseLibrary(
             dialog = null
             if (changed) { selecting = false; selected = emptySet(); vm.reload() }
         }
-        "sort" -> SortDialog(options, onPick = { change -> update(change); dialog = null }, onDismiss = { dialog = null })
         "view" -> ViewDialog(options.view, onPick = { v ->
             dialog = null
             val all = BrowseView.entries
@@ -481,6 +479,7 @@ fun BrowseLibrary(
         }, onDismiss = { dialog = null })
         "filters" -> FilterDialog(
             options, genres, libraryFilters, codecs = dev.nitrate.core.pages.Codecs.offeredFor(library.collection), onChange = update, onDismiss = { dialog = null },
+            total = state.total,
             tagCounts = { repository.tagCounts(library.id, Browse.typesFor(library.collection)) },
         )
     }
@@ -582,8 +581,18 @@ internal fun TabsAndButtons(modifier: Modifier, tabs: @Composable () -> Unit, bu
 
 /** A small button at the end of the tabs bar (Sort, Filters and the like). */
 @Composable
-internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    OutlinedButton(
+internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, accented: Boolean = false, onClick: () -> Unit) {
+    // Accented (amber, as chosen chips are) while what it opens is in use: no count needed.
+    if (accented) androidx.tv.material3.Button(
+        onClick = onClick, enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+        colors = androidx.tv.material3.ButtonDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ),
+        modifier = modifier.height(32.dp).semantics { stateDescription = "Filters on" },
+    ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+    else OutlinedButton(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
         modifier = modifier.height(32.dp),
@@ -670,29 +679,6 @@ internal fun ListCard(repository: MediaServer, item: MediaItem, modifier: Modifi
     }
 }
 
-@Composable
-private fun SortDialog(options: BrowseOptions, onPick: ((BrowseOptions) -> BrowseOptions) -> Unit, onDismiss: () -> Unit) {
-    val first = remember { FocusRequester() }
-    dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 420) {
-        Column(
-            Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sort by", style = MaterialTheme.typography.headlineSmall)
-            BROWSE_SORTS.forEach { sort ->
-                FilterChip(
-                    selected = sort == options.sort,
-                    onClick = { onPick { it.withSort(sort) } },
-                    modifier = if (sort == options.sort) Modifier.focusRequester(first) else Modifier,
-                ) { Text(sort.label) }
-            }
-            Spacer(Modifier.size(4.dp))
-            OutlinedButton(onClick = { onPick { it.copy(descending = !it.descending) } }) {
-                Text(if (options.descending) "Reverse (lowest/oldest first)" else "Reverse (highest/newest first)")
-            }
-            LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilterDialog(
@@ -700,6 +686,8 @@ internal fun FilterDialog(
     onChange: ((BrowseOptions) -> BrowseOptions) -> Unit, onDismiss: () -> Unit,
     /** How many titles carry each tag, for the tag panel's most used first. */
     tagCounts: suspend () -> Map<String, Int> = { emptyMap() },
+    /** How many titles the list holds as sorted and filtered now (-1 until known). */
+    total: Int = -1,
 ) {
     val first = remember { FocusRequester() }
     var choosingTags by remember { mutableStateOf(false) }
@@ -715,9 +703,20 @@ internal fun FilterDialog(
         ) {
             // The panel's own controls together at the top: Clear all beside Done.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (options.filterCount > 0) "Filters · ${options.filterCount}" else "Filters", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                if (options.filterCount > 0) OutlinedButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear all") }
+                Column(Modifier.weight(1f)) {
+                    Text("Sort & filter", style = MaterialTheme.typography.headlineSmall)
+                    if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (options.filterCount > 0) OutlinedButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear filters") }
                 OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Done") }
+            }
+            // The sort first: what it's ordered by, and which way round.
+            Group("Sort by") {
+                BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }) { Text(sort.label) } }
+            }
+            Group("Order") {
+                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) "A to Z" else "Lowest or oldest first") }
+                FilterChip(options.descending, { onChange { it.copy(descending = true) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) "Z to A" else "Highest or newest first") }
             }
             Group("Watched") { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label) } } }
             Group("Favourites") {
@@ -725,6 +724,19 @@ internal fun FilterDialog(
                 FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text("Favourites only") }
             }
             Group("Quality") { ResolutionFilter.entries.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
+            Group("Rating") {
+                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
+            }
+            Group("Decade") {
+                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text("Any") }
+                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }) { Text("${d}s") } }
+            }
+            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
+                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }) { Text(r) } }
+            }
+            if (genres.isNotEmpty()) Group("Genres (any of)") {
+                genres.forEach { g -> FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }) { Text(g) } }
+            }
             if (codecs) {
                 // Read from each file's streams (shows by their episodes); the first use takes a moment.
                 // Video choices combine per stream: codec, bit depth and range all on the same video.
@@ -740,19 +752,6 @@ internal fun FilterDialog(
                 Group("Audio codec (any of)") {
                     dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }) { Text(label) } }
                 }
-            }
-            Group("Rating") {
-                listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
-            }
-            Group("Decade") {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text("Any") }
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }) { Text("${d}s") } }
-            }
-            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
-                available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }) { Text(r) } }
-            }
-            if (genres.isNotEmpty()) Group("Genres (any of)") {
-                genres.forEach { g -> FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }) { Text(g) } }
             }
             // Tags can run to hundreds: the chosen ones here, the rest in a panel of their own.
             if (available.tags.isNotEmpty()) Group("Tags (any of)") {
