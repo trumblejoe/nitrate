@@ -1053,7 +1053,7 @@ class TvScreenshotTest {
             c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
         }, act = {
             // The View button is back: the on-screen way to what ⏪ ⏩ do.
-            check(compose.onAllNodes(androidx.compose.ui.test.hasText("View")).fetchSemanticsNodes().isNotEmpty()) { "the bar has a View button (⏪ ⏩ on screen)" }
+            check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View: Posters")).fetchSemanticsNodes().isNotEmpty()) { "the bar has the view's button, named for it (⏪ ⏩ on screen)" }
             openCustomize()
             check(focusedHasText("Posters")) { "Customize → View should open on Posters; focused: ${focusedNodes()}" }
             repeat(3) { press("right") }

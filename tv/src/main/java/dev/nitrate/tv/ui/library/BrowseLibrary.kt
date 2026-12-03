@@ -254,7 +254,7 @@ fun BrowseLibrary(
         ) {
             BarButton("Sort & filter", Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton("View") { dialog = "view" }
+            BarButton(options.view.label, Modifier.semantics { contentDescription = "View: ${options.view.label}" }) { dialog = "view" }
             if (canBulkEdit) {
                 if (!selecting) BarButton("Select to edit") { selecting = true }
                 else {
