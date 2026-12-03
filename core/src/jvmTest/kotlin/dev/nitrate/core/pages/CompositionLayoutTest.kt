@@ -85,4 +85,24 @@ class CompositionLayoutTest {
         // From the middle, every way leads somewhere.
         Heading.entries.forEach { h -> assertTrue(CompositionLayout.move(wide, 0, h) != null, "nothing $h of the middle") }
     }
+
+    @Test fun diagonalPhiRunsTheListDownTheDiagonalTheChosenLargestInTheMiddle() {
+        for (aspect in listOf(16f / 9f, 1.93f, 9f / 19f)) {
+            val c = CompositionLayout.carousel(Composition.DIAGONAL_PHI, aspect)!!
+            assertEquals(5, c.slots.size)
+            val chosen = c.slots[c.chosen]
+            assertEquals(0.5f, chosen.cx, 0.001f)
+            assertEquals(0.5f, chosen.cy, 0.001f)
+            assertTrue(c.slots.all { it.h <= chosen.h }, "the chosen title is the largest")
+            // Down the diagonal: each next one further right and further down.
+            c.slots.zipWithNext().forEach { (p, q) -> assertTrue(q.cx > p.cx && q.cy > p.cy, "$q should follow $p down the diagonal") }
+            for (i in c.slots.indices) for (j in i + 1 until c.slots.size) {
+                val p = c.slots[i]; val q = c.slots[j]
+                val apart = p.x + p.w <= q.x + 1e-4f || q.x + q.w <= p.x + 1e-4f || p.y + p.h <= q.y + 1e-4f || q.y + q.h <= p.y + 1e-4f
+                assertTrue(apart, "$aspect: $p overlaps $q")
+            }
+        }
+        // A paged pattern has no carousel.
+        assertNull(CompositionLayout.carousel(Composition.THIRDS, 16f / 9f))
+    }
 }

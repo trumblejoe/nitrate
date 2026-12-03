@@ -1392,6 +1392,12 @@ class ScreenshotTest {
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
 
+    /** Composition, Diagonal phi, upright: the list down the diagonal, the chosen title largest in the middle. */
+    @Test fun browseCompositionDiagonal() = shoot("phone-browse-composition-diagonal", setup = { c ->
+        c.displaySettings.savePrefs("user-1", DisplayPrefs(composition = dev.nitrate.core.pages.Composition.DIAGONAL_PHI))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+    }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
     @Test fun browsePavement() = shoot("phone-browse-pavement", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.PAVEMENT))
     }, act = { settle(1_800) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }

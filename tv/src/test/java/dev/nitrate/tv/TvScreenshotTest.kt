@@ -1050,6 +1050,8 @@ class TvScreenshotTest {
     @Test fun libraryCompositionThirds() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-thirds", composition = dev.nitrate.core.pages.Composition.THIRDS)
     /** Composition, Dynamic symmetry: posters where the diagonals cross, the largest in the middle; ▼ from it reaches the crossing below. */
     @Test fun libraryCompositionSymmetry() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 0, name = "composition-symmetry", composition = dev.nitrate.core.pages.Composition.DYNAMIC_SYMMETRY)
+    /** Composition, Diagonal phi: the list down the diagonal, the third title chosen and largest where the diagonals cross, its picture above and details below. */
+    @Test fun libraryCompositionDiagonal() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 2, name = "composition-diagonal", composition = dev.nitrate.core.pages.Composition.DIAGONAL_PHI)
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */

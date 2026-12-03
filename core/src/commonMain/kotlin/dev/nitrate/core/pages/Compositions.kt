@@ -13,6 +13,7 @@ enum class Composition(val label: String, val note: String) {
     HIERARCHICAL("Hierarchical", "One large title, two medium, a row of small: sizes follow the sort"),
     THIRDS("Rule of thirds", "Nine titles three by three, each a third of the screen, the gaps on the thirds lines"),
     DYNAMIC_SYMMETRY("Dynamic symmetry", "Posters where the diagonals cross: the largest in the middle, four at the crossings, smaller ones between"),
+    DIAGONAL_PHI("Diagonal phi", "The list along a diagonal, the chosen title largest where the diagonals cross; its picture above, its details below"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -25,6 +26,8 @@ enum class SlotKind {
     SMALL,
     /** A title's artwork filling the place, its name on it while chosen. */
     ARTWORK,
+    /** A poster alone (the chosen title's words are elsewhere on the page). */
+    BARE,
 }
 
 /** One place on a composed page, in fractions of the page (0..1 across and down). */
@@ -50,6 +53,17 @@ object CompositionLayout {
         Composition.HIERARCHICAL -> hierarchical(aspect)
         Composition.THIRDS -> thirds(aspect)
         Composition.DYNAMIC_SYMMETRY -> dynamicSymmetry(aspect)
+        else -> carousel(composition, aspect)?.slots.orEmpty()
+    }
+
+    /**
+     * For the patterns where the chosen title stays in one place and the list slides through the
+     * others (rather than pages of places): the places by their distance from the chosen title, and
+     * the stage around them. Null for the paged patterns.
+     */
+    fun carousel(composition: Composition, aspect: Float): Carousel? = when (composition) {
+        Composition.DIAGONAL_PHI -> diagonalPhi(aspect)
+        else -> null
     }
 
     /** How many titles a page of [composition] holds. */
@@ -137,6 +151,28 @@ object CompositionLayout {
     }
 
     /**
+     * Diagonal phi: the list down the diagonal from top left to bottom right, the chosen title largest
+     * where the diagonals cross, two either side smaller with distance; the chosen title's picture
+     * fills the triangle above that diagonal, faded, and its details sit in the lower left corner.
+     */
+    private fun diagonalPhi(aspect: Float): Carousel {
+        val a = aspect.coerceAtLeast(0.1f)
+        val wide = a >= 1f
+        val step = if (wide) 0.17f else 0.21f
+        val heights = if (wide) listOf(0.22f, 0.34f, 0.5f, 0.34f, 0.22f) else listOf(0.1f, 0.16f, 0.26f, 0.16f, 0.1f)
+        val slots = heights.mapIndexed { k, h ->
+            val f = 0.5f + (k - 2) * step
+            val w = h * (2f / 3f) / a
+            Slot((f - w / 2).coerceIn(0f, 1f - w), (f - h / 2).coerceIn(0f, 1f - h), w, h, SlotKind.BARE)
+        }
+        return Carousel(
+            slots = slots, chosen = 2,
+            picture = listOf(0f to 0f, 1f to 0f, 1f to 1f), pictureAlpha = 0.6f,
+            details = DetailsBox(x = 0.02f, bottom = 0.98f, w = if (wide) 0.4f else 0.55f),
+        )
+    }
+
+    /**
      * The place an arrow goes to from [from] among [slots]: the nearest whose centre lies well beyond
      * this one's that way (straight on counts for more than sideways), null when there's none (the
      * edge of the page).
@@ -169,3 +205,20 @@ object CompositionLayout {
         }.minByOrNull { it.second }?.first
     }
 }
+
+/**
+ * A pattern where the chosen title stays put and the list slides through the places either side:
+ * [slots] in list order (each the next title), [chosen] the chosen title's place; [picture] the
+ * outline (fractions of the page, corners in order) the chosen title's picture fills, at
+ * [pictureAlpha]; [details] where its name, facts and story go.
+ */
+data class Carousel(
+    val slots: List<Slot>,
+    val chosen: Int,
+    val picture: List<Pair<Float, Float>>,
+    val pictureAlpha: Float,
+    val details: DetailsBox,
+)
+
+/** Where the chosen title's words go on a carousel's page: [x] from the left, [w] wide, its foot at [bottom] (fractions of the page). */
+data class DetailsBox(val x: Float, val bottom: Float, val w: Float)
