@@ -104,11 +104,13 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
                 }
                 CompositionLayout.move(here, slot, heading)?.let { index.intValue = page * size + it; return true }
                 // Past the page's edge: the next page from its first place, or the one before at its last.
+                // Up from the top places always leaves for the bar (its buttons, then the jump bar), on any
+                // page: the page before is ◀ away.
                 return when (heading) {
                     Heading.RIGHT -> turn(page + 1, 0)
                     Heading.DOWN -> turn(page + 1, 0) || true
                     Heading.LEFT -> turn(page - 1, size - 1)
-                    Heading.UP -> page > 0 && turn(page - 1, size - 1)
+                    Heading.UP -> false
                 }
             }
 

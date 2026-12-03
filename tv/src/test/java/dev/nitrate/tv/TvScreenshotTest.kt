@@ -911,7 +911,7 @@ class TvScreenshotTest {
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** A library's All tab in [view]: Down from the bar into it, then Right twice; something in it keeps focus. */
-    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null, composition: dev.nitrate.core.pages.Composition? = null) = shoot("tv-library-view-$name", setup = { c ->
+    private fun showViewShot(view: dev.nitrate.core.pages.BrowseView, downs: Int = 2, rights: Int = 2, then: List<String> = emptyList(), name: String = view.name.lowercase(), lines: dev.nitrate.core.pages.CollageLines? = null, composition: dev.nitrate.core.pages.Composition? = null, check: (() -> Unit)? = null) = shoot("tv-library-view-$name", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary)
         c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(
             dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL),
@@ -926,9 +926,11 @@ class TvScreenshotTest {
         repeat(rights) { press("right") }
         then.forEach { press(it) }
         settle(1_600)
-        val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
-        // The view starts just under the tabs bar (Sort and Filters sit at its end).
-        check(focused.isNotEmpty() && focused.first().boundsInRoot.top > 110f) { "focus should be in the ${view.label} view, got ${focused.map { it.boundsInRoot }}" }
+        if (check != null) check() else {
+            val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes()
+            // The view starts just under the tabs bar (Sort and Filters sit at its end).
+            check(focused.isNotEmpty() && focused.first().boundsInRoot.top > 110f) { "focus should be in the ${view.label} view, got ${focused.map { it.boundsInRoot }}" }
+        }
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     @Test fun libraryCoverFlow() = showViewShot(dev.nitrate.core.pages.BrowseView.COVERFLOW)
@@ -1136,6 +1138,11 @@ class TvScreenshotTest {
         val stop = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Rated 9 and up")).fetchSemanticsNodes().first()
         check(label.size.height >= 18 && label.boundsInRoot.width <= stop.boundsInRoot.width + 0.5f) { "bigger type, inside the strip: label ${label.boundsInRoot}, stop ${stop.boundsInRoot}" }
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
+
+    /** A paged Composition, on its second page: ▲ from the top places goes up to the bar's buttons, not back a page. */
+    @Test fun compositionUpFromTopGoesToBar() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, then = listOf("up"), name = "composition-up-to-bar", check = {
+        check(focusedHasText("Sort & filter") || focusedHasText("Composition") || focusedHasText("Hierarchical")) { "▲ from the top of a later page reaches the bar; focused: ${focusedNodes()}" }
+    })
 
     /** Panes: two flown through, the third on the glass in front. */
     @Test fun libraryPanes() = showViewShot(dev.nitrate.core.pages.BrowseView.PANES)
