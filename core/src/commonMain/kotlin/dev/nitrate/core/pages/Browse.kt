@@ -91,6 +91,8 @@ data class BrowseOptions(
     /** This list's Composition pattern and Collage lines (each section its own, as its columns). */
     val composition: Composition = Composition.HIERARCHICAL,
     val collageLines: CollageLines = CollageLines.GENRE,
+    /** Phones, tablets, iPhone, iPad and desktop: the bar pinned or scrolling away with the posters (this list's own). */
+    val gridLayout: GridLayout = GridLayout.FIXED,
 ) {
     /** How many columns [view] shows: the user's choice for it, else its own default. */
     fun columnsFor(view: BrowseView, music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)

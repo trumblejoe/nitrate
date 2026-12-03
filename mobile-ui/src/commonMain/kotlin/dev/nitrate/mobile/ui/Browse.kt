@@ -186,7 +186,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
     }
 
     // Fixed grid: the tabs and the bar stay at the top; Scrolling grid: they scroll away with the posters.
-    val pinned = prefs.phoneGridLayout == GridLayout.FIXED
+    val pinned = options.gridLayout == GridLayout.FIXED
     // The tabs (from the library page), the Sort/Filters bar and, for admins, picking titles to edit.
     val top: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth()) {

@@ -62,17 +62,16 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
     if (row != null && panel != null) RowCustomizeSheet(row, panel, actions, onDismiss)
     else NitrateSheet(onDismissRequest = onDismiss) {
         var tab by remember { mutableIntStateOf(0) }
-        val libraryPage = list != null || panel?.libraryId != null
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else if (libraryPage) "Every library's full list, and your display profile" else "Your display profile, on every page", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else "On every page", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This page") })
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Everywhere") })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) ListSections(list, actions, divider = false)
-                else EverywhereSection(actions, libraryPage, onDismiss)
+                else EverywhereSection(actions, onDismiss)
             }
         }
     }
@@ -116,32 +115,22 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         }
         Text(state.options.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    // This list's bar: pinned, or scrolling away with the posters.
+    Text("Full list", style = MaterialTheme.typography.titleSmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        dev.nitrate.core.pages.GridLayout.entries.forEach { g ->
+            FilterChip(selected = state.options.gridLayout == g, onClick = { list.vm.update { it.copy(gridLayout = g) } }, label = { Text(g.label) })
+        }
+    }
+    Text(state.options.gridLayout.phoneDetail + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
- * Everywhere: what reaches past this page, headed by how far. Every library (on a library's page):
- * how the full list is laid out. Your display profile:
- * What's shown (its settings page).
+ * Everywhere: what reaches past this page: your display profile's What's shown (its settings page).
+ * Everything about a library's list (view, pattern, lines, Full list) is that list's own, on This page.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun EverywhereSection(actions: AppActions, libraryPage: Boolean, onDismiss: () -> Unit) {
-    val prefs = LocalDisplayPrefs.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    fun save(change: (dev.nitrate.core.pages.DisplayPrefs) -> dev.nitrate.core.pages.DisplayPrefs) {
-        actions.server.userId?.let { u -> scope.launch { actions.container.displaySettings.savePrefs(u, change(prefs)) } }
-    }
-    if (libraryPage) {
-        Text("Every library", style = MaterialTheme.typography.titleMedium, color = accentTextColor())
-        Text("Full list", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            dev.nitrate.core.pages.GridLayout.entries.forEach { g ->
-                FilterChip(selected = prefs.phoneGridLayout == g, onClick = { save { it.copy(phoneGridLayout = g) } }, label = { Text(g.label) })
-            }
-        }
-        Text(prefs.phoneGridLayout.phoneDetail + ".", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        HorizontalDivider()
-    }
+private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
     val user = actions.server.userId
     val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     Text("Your display profile" + (profile?.let { " “$it”" } ?: ""), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
@@ -179,7 +168,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> if (panel.libraryId != null) "Every library's full list, and your display profile" else "Your display profile, on every page" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> "On every page" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This page") })
@@ -229,7 +218,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                 } else if (tab == 1) {
                     TextButton(onClick = { editingRows = true }) { Text("Edit rows") }
                 } else {
-                    EverywhereSection(actions, panel.libraryId != null, onDismiss)
+                    EverywhereSection(actions, onDismiss)
                 }
             }
         }

@@ -220,7 +220,7 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                     when (section) {
                         CustomizeSection.ROW -> request.row?.title.orEmpty()
                         CustomizeSection.PAGE -> name
-                        CustomizeSection.EVERYWHERE -> "Your display profile, on every page"
+                        CustomizeSection.EVERYWHERE -> "On every page"
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

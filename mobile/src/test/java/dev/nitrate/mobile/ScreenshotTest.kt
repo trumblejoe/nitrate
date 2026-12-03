@@ -1229,33 +1229,33 @@ class ScreenshotTest {
     /** Scrolling grid, scrolled: the tabs and the bar have gone up with the posters (the back arrow and name stay). */
     @Test fun libraryAllScrollingScrolled() = shoot(
         "phone-library-all-scrolling-scrolled",
-        setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(phoneGridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
+        setup = { c -> c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(gridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
         act = ::scrollGrid,
     ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** Scrolling grid at the top: it looks just like the fixed one until it moves. */
     @Test fun libraryAllScrolling() = shoot(
         "phone-library-all-scrolling",
-        setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(phoneGridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
+        setup = { c -> c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(gridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
     ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
     /** A library's All tab: the top bar's pencil opens Customize on the list, its View (Posters, Artwork, List) on This page. */
     @Test fun libraryAllCustomize() {
         shoot("phone-library-all-customize", act = ::openListCustomize, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("View").assertExists()
-        check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "every library's choices are in Everywhere, not This page" }
+        compose.onNodeWithText("Full list").performScrollTo().assertExists()
     }
 
-    /** Customize's Everywhere tab: every library's Full list, then the display profile's What's shown; never a view's pattern or lines (each list's own). */
+    /** Customize's Everywhere tab: only the display profile's What's shown; a list's view, pattern, lines and Full list are its own, on This page. */
     @Test fun libraryAllCustomizeEverywhere() {
         shoot("phone-library-all-customize-everywhere", act = {
             openListCustomize()
             compose.onNodeWithText("Everywhere").performClick()
             settle(400)
         }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
-        compose.onNodeWithText("Every library").assertExists()
+        check(compose.onAllNodesWithText("Every library").fetchSemanticsNodes().isEmpty()) { "nothing about a library's list is everywhere" }
         check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
-        compose.onNodeWithText("Full list").assertExists()
+        check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "Full list is this list's own" }
         compose.onNodeWithText("Your display profile", substring = true).assertExists()
         compose.onNodeWithText("What's shown", substring = true).assertExists()
     }

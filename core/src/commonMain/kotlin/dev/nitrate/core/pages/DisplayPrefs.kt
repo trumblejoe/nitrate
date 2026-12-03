@@ -125,8 +125,6 @@ data class DisplayPrefs(
      * (two big rows of posters, the focused one's name under it). Per page through [PageLook.gridDetails].
      */
     val tvGridDetails: Boolean = true,
-    /** Phones, tablets, iPhone, iPad and desktop: a library's full list keeps its tabs and Sort/Filters bar pinned, or lets them scroll away. */
-    val phoneGridLayout: GridLayout = GridLayout.FIXED,
     /** Rows one at a time and full art: a slim marker saying which row this is ("3 / 9"). */
     val tvRowMarker: Boolean = true,
     /** A small clock in the page's top corner. */
@@ -251,7 +249,8 @@ enum class CardCorners(val label: String) { ROUNDED("Rounded"), SQUARE("Square")
 
 /**
  * How a library's full list is laid out on phones, tablets, iPhone, iPad and desktop: [FIXED] pins
- * the tabs and the Sort/Filters bar, [SCROLLING] lets them scroll away with the posters. (TV has one
+ * the tabs and the Sort/Filters bar, [SCROLLING] lets them scroll away with the posters. Each list's
+ * own ([BrowseOptions.gridLayout]). (TV has one
  * grid with its "Stationary title details" switch, [DisplayPrefs.tvGridDetails]; a further TV grid
  * layout, when there is one, is chosen here.)
  */

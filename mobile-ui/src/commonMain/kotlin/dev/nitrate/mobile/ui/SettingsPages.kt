@@ -449,11 +449,6 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
     }
     // A Home layout choice (it was in What's shown).
     item(key = "combine") { Toggle("Continue and Next Up together", "One row on Home", prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
-    item(key = "grid") {
-        // A library's full list: tabs and bar pinned, or scrolling away with the posters.
-        val grids = dev.nitrate.core.pages.GridLayout.entries
-        Choice("Library lists", prefs.phoneGridLayout.label) { update { it.copy(phoneGridLayout = grids[(it.phoneGridLayout.ordinal + 1) % grids.size]) } }
-    }
 }
 
 /** What Nitrate does around what you play (display profile settings). */

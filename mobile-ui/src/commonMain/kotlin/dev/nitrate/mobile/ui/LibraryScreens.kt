@@ -125,7 +125,7 @@ fun ReadableWidth(max: androidx.compose.ui.unit.Dp, content: @Composable () -> U
  * the TV's, a music library's All as Albums and Artists) are reached from its name ("Films ⌄", a
  * sheet), or on a wide window from a column down the left; the section showing is named under it.
  * Recommended and the other row sections are rows; All and Unwatched the full list (its bar stays at
- * the top or scrolls away per [DisplayPrefs.phoneGridLayout]); Collections and music Playlists grids.
+ * the top or scrolls away per its own [dev.nitrate.core.pages.BrowseOptions.gridLayout]); Collections and music Playlists grids.
  */
 @Composable
 fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? = null) {
