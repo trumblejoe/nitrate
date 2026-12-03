@@ -2983,6 +2983,38 @@ class TvScreenshotTest {
         }
     }
 
+    /** A cards-hidden row's caption follows the row's own choices: details and overview off leave the title alone. */
+    @Test fun cardsHiddenFollowsRowOptions() {
+        lateinit var row: dev.nitrate.core.rows.MediaRow
+        shoot("tv-cards-hidden-row-options", { c -> row = c.server.homeRows().first { r -> r.items.any { it.overview != null && it.productionYear != null } } }, act = {
+            val item = row.items[0]
+            compose.onNodeWithText(item.displayTitle).assertExists()
+            item.overview?.let { check(compose.onAllNodesWithText(it.take(20), substring = true).fetchSemanticsNodes().isEmpty()) { "overview should be off" } }
+            item.productionYear?.let { check(compose.onAllNodesWithText(it.toString(), substring = true).fetchSemanticsNodes().isEmpty()) { "details should be off" } }
+        }) { c ->
+            dev.nitrate.tv.ui.rows.CardlessRow(
+                row, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false,
+                    showcase = dev.nitrate.core.rows.ShowcaseOptions(showLogo = false, showDetails = false, showOverview = false)), c.server,
+                dev.nitrate.tv.ui.rows.RowActions({}, {}, {}, {}), index = 0, onIndexChange = {}, onActiveChange = {},
+                expanded = true, onArtwork = {},
+            )
+        }
+    }
+
+    /** A cards-hidden row's options offer its caption's choices, each saying when What's shown keeps it off. */
+    @Test fun rowOptionsSayWhatsShown() {
+        lateinit var row: dev.nitrate.core.rows.MediaRow
+        shoot("tv-row-options-whats-shown", { c ->
+            c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(overview = false, logos = false))
+            row = c.server.homeRows().first()
+        }, act = {
+            compose.onNodeWithText("Show overview").assertExists()
+            check(compose.onAllNodesWithText("Off in What's shown").fetchSemanticsNodes().size >= 2) { "logo and overview should say What's shown keeps them off" }
+        }) { _ ->
+            dev.nitrate.tv.ui.rows.RowSettingsDialog(row, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false), onChange = {}, onDismiss = {})
+        }
+    }
+
     /** Down from a cards-hidden row to the next: nothing of it may be left over the row below. */
     @Test fun cardsHiddenThenDown() = shoot("tv-cards-hidden-then-down", { c ->
         c.displaySettings.savePrefs("user-1", rowsHome)

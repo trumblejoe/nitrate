@@ -136,10 +136,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
     val firstMod = first?.let { Modifier.focusRequester(it) } ?: Modifier
 
                 if (fullArt) {
-                    item { ToggleItem("Show logo", display.showcase.showLogo, firstMod) { showcase { copy(showLogo = it) } } }
-                    item { ToggleItem("Show details", display.showcase.showDetails) { showcase { copy(showDetails = it) } } }
-                    item { ToggleItem("Show ratings", display.showcase.showRatings) { showcase { copy(showRatings = it) } } }
-                    item { ToggleItem("Show overview", display.showcase.showOverview) { showcase { copy(showOverview = it) } } }
+                    showcaseItems(display, onChange, firstMod)
                     item { captionChoice(display, onChange) }
                 } else {
                 item {
@@ -181,15 +178,20 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 }
                 if (display.cardsHidden) {
                     // One title at a time over the page's background: ◀▶ step through the row.
+                    // Its caption: the same choices as a full-art page's.
+                    showcaseItems(display, onChange)
                     item { ToggleItem("Wrap round", display.showcase.infiniteScroll) { showcase { copy(infiniteScroll = it) } } }
                     item { ToggleItem("Rotate artwork", display.showcase.rotateArtwork) { showcase { copy(rotateArtwork = it) } } }
                 } else {
-                    item { ToggleItem("Show titles", display.showTitles) { onChange(display.copy(showTitles = it)) } }
+                    item {
+                        val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+                        ToggleItem("Show titles", display.showTitles, detail = dev.nitrate.core.pages.ShownBy.titles(prefs)) { onChange(display.copy(showTitles = it)) }
+                    }
                     if (display.showTitles) item {
                         ChoiceItem("Titles show", if (display.titlesOnFocus) "On the focused card" else "On every card") { onChange(display.copy(titlesOnFocus = !display.titlesOnFocus)) }
                     }
                     if (display.style == RowStyle.WIDE) item {
-                        ToggleItem("Logos on the pictures", display.logoCards) { onChange(display.copy(logoCards = it)) }
+                        ToggleItem("Logos on the pictures", display.logoCards, detail = dev.nitrate.core.pages.ShownBy.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { onChange(display.copy(logoCards = it)) }
                     }
                     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) item {
                         ToggleItem("Wrap round", display.wrapRound) { onChange(display.copy(wrapRound = it)) }
@@ -237,13 +239,28 @@ internal fun ChoiceItem(label: String, value: String, modifier: Modifier = Modif
     )
 }
 
+/**
+ * A caption's choices (rows with cards hidden, full-art pages): logo, details, ratings, overview,
+ * each saying when the display profile's What's shown keeps it off.
+ */
+private fun androidx.compose.foundation.lazy.LazyListScope.showcaseItems(display: RowDisplay, onChange: (RowDisplay) -> Unit, firstMod: Modifier = Modifier) {
+    fun showcase(update: ShowcaseOptions.() -> ShowcaseOptions) = onChange(display.copy(showcase = display.showcase.update()))
+    val by = dev.nitrate.core.pages.ShownBy
+    item { ToggleItem("Show logo", display.showcase.showLogo, firstMod, by.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showLogo = it) } } }
+    item { ToggleItem("Show details", display.showcase.showDetails) { showcase { copy(showDetails = it) } } }
+    item { ToggleItem("Show ratings", display.showcase.showRatings, detail = by.ratings(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showRatings = it) } } }
+    item { ToggleItem("Show overview", display.showcase.showOverview, detail = by.overview(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showOverview = it) } } }
+}
+
+/** A switch line; [detail] says why it has no effect (What's shown keeps that off, or sets it everywhere). */
 @Composable
-internal fun ToggleItem(label: String, checked: Boolean, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit) {
+internal fun ToggleItem(label: String, checked: Boolean, modifier: Modifier = Modifier, detail: String? = null, onToggle: (Boolean) -> Unit) {
     ListItem(
         modifier = modifier,
         selected = false,
         onClick = { onToggle(!checked) },
         headlineContent = { Text(label) },
+        supportingContent = detail?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
     )
 }

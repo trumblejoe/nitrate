@@ -197,8 +197,18 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
                         RowSize.entries.forEach { s -> FilterChip(selected = display.size == s, onClick = { save(display.copy(size = s)) }, label = { Text(s.label) }) }
                     }
                     if (display.style == RowStyle.WIDE) SwitchLine("Show cards", null, display.cards) { save(display.copy(cards = it)) }
+                    val prefs = LocalDisplayPrefs.current
+                    val by = dev.nitrate.core.pages.ShownBy
                     if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
-                        SwitchLine("Titles under pictures", null, display.showTitles) { save(display.copy(showTitles = it)) }
+                        SwitchLine("Titles under pictures", by.titles(prefs), display.showTitles) { save(display.copy(showTitles = it)) }
+                    }
+                    if (display.cardsHidden) {
+                        // One title at a time: what its caption shows (What's shown is the base; this only hides more).
+                        fun showcase(change: dev.nitrate.core.rows.ShowcaseOptions.() -> dev.nitrate.core.rows.ShowcaseOptions) = save(display.copy(showcase = display.showcase.change()))
+                        SwitchLine("Show logo", by.logos(prefs), display.showcase.showLogo) { showcase { copy(showLogo = it) } }
+                        SwitchLine("Show details", null, display.showcase.showDetails) { showcase { copy(showDetails = it) } }
+                        SwitchLine("Show ratings", by.ratings(prefs), display.showcase.showRatings) { showcase { copy(showRatings = it) } }
+                        SwitchLine("Show overview", by.overview(prefs), display.showcase.showOverview) { showcase { copy(showOverview = it) } }
                     }
                     if (display.style == RowStyle.CRESSIDA) {
                         Text("Ink", style = MaterialTheme.typography.titleSmall)
