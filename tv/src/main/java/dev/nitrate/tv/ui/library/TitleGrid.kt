@@ -109,7 +109,8 @@ internal fun TitleGrid(
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()
     var focusedIndex by remember { mutableStateOf(-1) }
-    var lastFocused by remember { mutableStateOf(-1) }
+    // Kept with the page: Back from a title's details page comes back to it (GridReturn).
+    var lastFocused by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
     val list = items.orEmpty()
     val leading = if (fixed) 0 else 1
     // ▼ from the bar: into the grid at the title last used, else the first in sight.
@@ -121,6 +122,7 @@ internal fun TitleGrid(
             if (lastFocused in inSight) lastFocused else inSight.firstOrNull() ?: 0
         }
     }
+    GridReturn(grid, leading, lastFocused, { focusedIndex }, { count }, {}, gridEntry)
     val wrappedBar: @Composable () -> Unit = {
         // ▼ anywhere on the bar (a tab or a button): into the grid (taken as a key: the tabs keep their own ▼).
         Box(Modifier.fillMaxWidth().onPreviewKeyEvent { e ->

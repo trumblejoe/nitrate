@@ -135,8 +135,9 @@ fun BrowseLibrary(
     }
     // The title in focus: its picture behind the page (as on Home), and where Back and a held ▲ start from.
     var focusedIndex by remember { mutableStateOf(-1) }
-    // The last title focused: its picture stays while focus is up on the bar or the tabs.
-    var lastFocused by remember { mutableStateOf(-1) }
+    // The last title focused: its picture stays while focus is up on the bar or the tabs, and Back from
+    // its details page comes back to it (kept with the page: GridReturn).
+    var lastFocused by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
     val firstTitle = remember { FocusRequester() }
     // Back deep in the grid (or a held ▲): to the first title; Back there goes on as before (the first tab, then out).
     fun toFirstTitle() {
@@ -275,6 +276,7 @@ fun BrowseLibrary(
             if (lastFocused in inSight) lastFocused else inSight.firstOrNull() ?: 0
         }
     }
+    if (!options.view.isShow) GridReturn(grid, leading, lastFocused, { focusedIndex }, { state.items.size }, vm::loadMore, gridEntry)
     val downToGrid = !options.view.isShow && !lettersOnTop && state.items.isNotEmpty()
     // The tabs bar as on Home and the other tabs: the library's name and tabs, then the buttons at its end.
     // The tabs keep their whole width; when the buttons don't fit beside them (many tabs, filters
@@ -612,6 +614,35 @@ internal fun GridShade(fixed: Boolean) {
     if (fixed && !LocalDisplayPrefs.current.tvCaptionBox) Box(
         Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(0f to dark.copy(alpha = 0.45f), 0.55f to Color.Transparent)),
     )
+}
+
+/**
+ * Back on a grid from a title's details page: focus to the title left ([lastFocused], kept with the
+ * page), never the first in sight. Its row is scrolled into view first and more titles are loaded
+ * when it's further down than the grid has loaded yet; [entry] is the requester the grid gives the
+ * title last used when it's in sight. Asked until that title has focus (a few seconds at most).
+ */
+@Composable
+internal fun GridReturn(
+    grid: androidx.compose.foundation.lazy.grid.LazyGridState,
+    leading: Int,
+    lastFocused: Int,
+    focusedIndex: () -> Int,
+    count: () -> Int,
+    loadMore: () -> Unit,
+    entry: FocusRequester,
+) {
+    val cameBackTo = remember { lastFocused }
+    LaunchedEffect(cameBackTo) {
+        if (cameBackTo < 0) return@LaunchedEffect
+        repeat(100) {
+            kotlinx.coroutines.delay(50)
+            if (focusedIndex() == cameBackTo) return@LaunchedEffect
+            if (count() <= cameBackTo) { loadMore(); return@repeat }
+            if (grid.layoutInfo.visibleItemsInfo.none { it.index == cameBackTo + leading }) runCatching { grid.scrollToItem(cameBackTo + leading) }
+            runCatching { entry.requestFocus() }
+        }
+    }
 }
 
 /**

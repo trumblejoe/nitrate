@@ -1703,9 +1703,54 @@ class TvScreenshotTest {
         shoot("tv-library-back-from-details", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
             fun at() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
             settle(800)
-            press("down", "right")
+            // Far along a row of 20: its card is out of the row's first screenful, so the row has to
+            // come back scrolled to it.
+            repeat(9) { press("right"); settle(100) }
+            settle(300)
             val left = at()
             check(!focusedHasText("Recommended")) { "should be on a title" }
+            compose.runOnIdle { onDetails = true }
+            settle(500)
+            compose.runOnIdle { onDetails = false }
+            runCatching { compose.waitUntil(timeoutMillis = 10_000) {
+                settle(100)
+                compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().firstOrNull()?.boundsInRoot == left
+            } }
+            check(at() == left) { "should come back to $left, got ${at()}" }
+        }) { c ->
+            // A library whose first row holds 20 titles.
+            val long = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override suspend fun libraryRows(library: MediaItem) = c.server.libraryRows(library).mapIndexed { i, r ->
+                        if (i == 0) r.copy(items = (0 until 20).map { n -> r.items[n % r.items.size].copy(id = "${r.items[n % r.items.size].id}-$n") }, more = null) else r
+                    }
+                    // Coming back, the rows take a while (a real server): the page waits for them.
+                    var loads = 0
+                    override fun libraryRowsProgress(library: MediaItem, skip: Set<String>) = kotlinx.coroutines.flow.flow {
+                        if (loads++ > 0) kotlinx.coroutines.delay(2_500)
+                        emit(dev.nitrate.core.rows.RowsProgress(libraryRows(library).filterNot { it.key in skip }, complete = true))
+                    }
+                }
+            }
+            val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+            if (onDetails) androidx.tv.material3.Text("Details") else holder.SaveableStateProvider("library") {
+                WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(long, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) }
+            }
+        }
+    }
+
+    /** The library's All grid, to a title's details page and Back: focus comes back to that title, not the first in sight. */
+    @Test fun libraryGridBackFromDetailsKeepsPlace() {
+        var onDetails by androidx.compose.runtime.mutableStateOf(false)
+        shoot("tv-library-grid-back-from-details", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+            fun at() = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
+            settle(800)
+            channel()
+            settle(1_000)
+            check(labelSays("Movies, All")) { "should be on the All section" }
+            press("down", "right", "right")
+            settle(300)
+            val left = at()
             compose.runOnIdle { onDetails = true }
             settle(500)
             compose.runOnIdle { onDetails = false }
