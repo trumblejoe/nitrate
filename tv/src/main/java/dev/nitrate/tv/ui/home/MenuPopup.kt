@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -66,8 +68,10 @@ import coil3.compose.AsyncImage
 import dev.nitrate.tv.ui.partners.spoilerBlur
 
 private val RowHeight = 42.dp
-private val TileHeight = 66.dp
-private val TileGap = 12.dp
+private val PillHeight = 46.dp
+private val ArtHeight = 300.dp
+/** How many titles the preview row shows. */
+private const val PreviewCount = 6
 private val CardPadding = 22.dp
 private val ListWidth = 280.dp
 
@@ -222,7 +226,7 @@ internal fun MenuPopup(
 
 /**
  * The right side for [entry]: its picture faded into the card, its name and readout, then its
- * sections (or a group's members) as tiles of one size, three across, and a row of titles from the
+ * sections (or a group's members) in one row of pills under its name (a group: a row per page), and a row of titles from the
  * section in focus ([focusedTile]). [showing] is the section the page shows (focus starts there).
  */
 @Composable
@@ -244,9 +248,9 @@ private fun StopPane(
     Box(Modifier.fillMaxSize()) {
         // The page's own picture, faded into the card from the top and the left.
         if (entry.art != null) {
-            AsyncImage(entry.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(230.dp).graphicsLayer { alpha = 0.55f })
-            Box(Modifier.fillMaxWidth().height(232.dp).background(Brush.verticalGradient(listOf(cardColour.copy(alpha = 0.1f), cardColour.copy(alpha = 0.85f), cardColour))))
-            Box(Modifier.width(80.dp).height(232.dp).background(Brush.horizontalGradient(listOf(cardColour, Color.Transparent))))
+            AsyncImage(entry.art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(ArtHeight).graphicsLayer { alpha = 0.6f })
+            Box(Modifier.fillMaxWidth().height(ArtHeight + 2.dp).background(Brush.verticalGradient(listOf(cardColour.copy(alpha = 0.05f), cardColour.copy(alpha = 0.25f), cardColour.copy(alpha = 0.8f), cardColour))))
+            Box(Modifier.width(80.dp).height(ArtHeight + 2.dp).background(Brush.horizontalGradient(listOf(cardColour, Color.Transparent))))
         }
         Column(Modifier.fillMaxSize().padding(start = 18.dp, end = CardPadding, top = CardPadding, bottom = CardPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -266,37 +270,46 @@ private fun StopPane(
             val allTiles = lines.flatMap { it.second }
             if (allTiles.isEmpty()) Text(
                 "OK opens ${entry.label}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp),
-            ) else Column(
-                Modifier.weight(1f, fill = false)
-                    .focusProperties {
-                        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-                        exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
-                    }
-                    .focusGroup()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(TileGap),
-            ) {
-                lines.forEach { (heading, tiles) ->
-                    if (heading != null) Text(
-                        heading.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
-                        color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp, top = 4.dp),
-                    )
-                    tiles.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(TileGap)) {
-                            row.forEach { t ->
-                                SectionTile(
-                                    t.label, t.detail, selected = t.selected,
+            ) else Box(Modifier.weight(1f).fillMaxWidth()) {
+                // The pills take what they need from the top; the space under them is the picture's, the
+                // preview row sits at the bottom.
+                Column(
+                    Modifier
+                        .focusProperties {
+                            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+                            exit = { d -> if (d == FocusDirection.Left) lineFocus else FocusRequester.Default }
+                        }
+                        .focusGroup()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    lines.forEach { (heading, tiles) ->
+                        if (heading != null) Text(
+                            heading.uppercase(), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
+                            color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+                        )
+                        // One row of pills per page: as many sections as there are, along the row (it
+                        // scrolls sideways, fading at the edge, when they don't all fit).
+                        PillRow {
+                            tiles.forEach { t ->
+                                SectionPill(
+                                    t.label, selected = t.selected,
                                     onClick = { onChoose(t.onClick) },
                                     onLongClick = t.onLongClick,
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
                                         .then(if (t == allTiles.first()) Modifier.focusRequester(firstTile) else Modifier)
                                         .then(if (t.id == showing) Modifier.focusRequester(menuFocus) else Modifier)
                                         .onFocusChanged { if (it.isFocused) onTile(t.id) },
                                 )
                             }
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
+                    // The section in focus and its count, under the pills (when a count is known).
+                    val inFocus = allTiles.firstOrNull { it.id == (focusedTile ?: showing) }
+                    if (inFocus?.detail != null) Text(
+                        "${inFocus.label} · ${inFocus.detail}",
+                        style = Mono(), color = Color.White.copy(alpha = 0.5f), modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+                    )
                 }
             }
             // A look inside: a few titles from the section in focus (else the page as a whole), from what was last loaded.
@@ -307,11 +320,11 @@ private fun StopPane(
             // to a tile shows what it showed): picked from the section's titles, else the page's.
             val pool = own.ifEmpty { entry.preview.ifEmpty { allTiles.firstOrNull()?.preview.orEmpty() } }
             val picked = remember(pool, focusedOne?.id, shuffle) {
-                pool.shuffled(kotlin.random.Random(shuffle xor (focusedOne?.id ?: entry.id).hashCode())).take(7)
+                pool.shuffled(kotlin.random.Random(shuffle xor (focusedOne?.id ?: entry.id).hashCode())).take(PreviewCount)
             }
             val titles = dev.nitrate.tv.ui.partners.spoilerSafe(picked)
             if (titles.isNotEmpty() && server != null) {
-                Spacer(Modifier.weight(1f))
+                if (allTiles.isEmpty()) Spacer(Modifier.weight(1f))
                 Text(
                     ("In " + (if (own.isNotEmpty() && section != null) section.label else entry.label)).uppercase(),
                     style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
@@ -323,7 +336,7 @@ private fun StopPane(
                             server.imageUrl(item)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item)) }
                         }
                     }
-                    repeat(7 - titles.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(PreviewCount - titles.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -375,31 +388,54 @@ private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> U
     }
 }
 
-/** A section (or a group's member) on the right: its name and a short count, the one showing marked. */
+/** A row of pills that scrolls sideways when they don't all fit, its far edge fading while there's more. */
 @Composable
-private fun SectionTile(label: String, detail: String?, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
+private fun PillRow(content: @Composable () -> Unit) {
+    val scroll = rememberScrollState()
+    Row(
+        Modifier.fillMaxWidth()
+            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fade = 48.dp.toPx()
+                if (scroll.canScrollForward) drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - fade, endX = size.width),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+                if (scroll.canScrollBackward) drawRect(
+                    Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = fade),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            }
+            .horizontalScroll(scroll)
+            // Room for the focused pill's growth, so it's never clipped.
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) { content() }
+}
+
+/** A section (or, in a group, a page's section or the page itself) on the right: its name, the one showing marked. */
+@Composable
+private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(16.dp)),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = Color(0xFF23232C).copy(alpha = 0.94f),
+            containerColor = Color(0xFF23232C).copy(alpha = 0.92f),
             contentColor = Color.White,
             focusedContainerColor = MaterialTheme.colorScheme.onSurface,
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = modifier.height(TileHeight).semantics { if (selected) stateDescription = "Showing now" },
+        modifier = modifier.height(PillHeight).semantics { if (selected) stateDescription = "Showing now" },
     ) {
-        Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
-                // The tile's own colour (dark once focused on its light face): the theme's type styles carry a grey of their own.
-                val ink = androidx.tv.material3.LocalContentColor.current
-                Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (detail != null) Text(detail, style = Mono(), color = ink.copy(alpha = 0.7f), maxLines = 1)
-            }
-            if (selected) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(8.dp).background(accent, CircleShape))
+        Row(Modifier.fillMaxHeight().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The pill's own colour (dark once focused on its light face): the theme's type styles carry a grey of their own.
+            val ink = androidx.tv.material3.LocalContentColor.current
+            Text(label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1)
+            if (selected) Box(Modifier.size(7.dp).background(accent, CircleShape))
         }
     }
 }
