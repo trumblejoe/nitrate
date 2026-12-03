@@ -3992,6 +3992,39 @@ class TvScreenshotTest {
         check(opened.lastOrNull().let { it?.id == "season-3" && it.kind == ItemKind.SEASON && it.seriesId == "series-1" }) { "a season card opens its season's page" }
     }
 
+    /**
+     * A show's page: the buttons' row is never squeezed (More reached along it shows whole, on the
+     * screen), and coming back up from the seasons puts the page at its top again, the title whole.
+     */
+    @Test fun showDetailsButtonsAndTop() = shoot("tv-series-details-buttons", act = {
+        fun titleTop() = compose.onAllNodes(androidx.compose.ui.test.hasText("3 of 6 watched", substring = true), useUnmergedTree = true).fetchSemanticsNodes().first().positionInRoot.y
+        settle(800)
+        val top = titleTop()
+        repeat(8) { press("right") }
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasAnyDescendant(androidx.compose.ui.test.hasContentDescription("More")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) { "▶ along the row should reach More" }
+        compose.onRoot().captureRoboImage("build/outputs/roborazzi/tv-series-details-buttons-more.png")
+        // Its own size and place (the header's text column may end before it: the row runs on past it).
+        val more = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("More"), useUnmergedTree = true).fetchSemanticsNodes().first()
+        val width = compose.onRoot().fetchSemanticsNode().size.width
+        check(more.positionInRoot.x + more.size.width <= width && more.size.width >= more.size.height * 0.9f) { "More should show whole on the screen: ${more.positionInRoot} ${more.size} (screen $width wide)" }
+        press("down")
+        settle(600)
+        press("up")
+        settle(800)
+        check(kotlin.math.abs(titleTop() - top) < 2f) { "back in the buttons the page should be at its top: ${titleTop()} vs $top" }
+    }) { c ->
+        // The longest row: Continue part-way, From start, the time it ends, Trailer, the marks and More.
+        val server = androidx.compose.runtime.remember {
+            object : dev.nitrate.core.MediaServer by c.server {
+                override suspend fun getItem(id: String) = c.server.getItem(id).let {
+                    if (id == "series-1") it.copy(remoteTrailers = listOf(dev.nitrate.core.model.RemoteTrailer("https://example.com/trailer"))) else it
+                }
+                override suspend fun nextUpFor(seriesId: String) = c.server.nextUpFor(seriesId)?.let { it.copy(user = it.user.copy(positionMs = 600_000)) }
+            }
+        }
+        dev.nitrate.tv.ui.details.DetailsScreen(server, "series-1", null, onPlay = { _, _ -> }, onOpen = {})
+    }
+
     /** A show's page with every part on: airing and the next new episode, network and creators, how far through it. */
     @Test fun showDetailsParts() {
         shoot("tv-series-parts") { c -> dev.nitrate.tv.ui.details.DetailsScreen(c.server, "series-1", null, onPlay = { _, _ -> }, onOpen = {}) }

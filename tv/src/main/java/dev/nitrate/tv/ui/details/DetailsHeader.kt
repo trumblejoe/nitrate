@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -202,7 +203,12 @@ internal fun Header(
             dev.nitrate.tv.ui.partners.ViewingPill(item)
             val marks = dev.nitrate.tv.ui.partners.LocalGroupMarks.current
             // One short row: play, start over, the trailer, then watched, favourite and everything else under More.
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // At its own width, past the header's text column when it needs to be: never squeezed, so More
+            // and the round buttons always show whole.
+            Row(
+                Modifier.wrapContentWidth(Alignment.Start, unbounded = true),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Button(
                     onClick = { playTarget?.let { onPlay(it, false) } },
                     enabled = playTarget != null && (item.kind == ItemKind.SERIES || item.kind == ItemKind.BOOK || item.isPlayable),

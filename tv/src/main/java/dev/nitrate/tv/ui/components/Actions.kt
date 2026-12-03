@@ -31,7 +31,8 @@ fun RoundAction(icon: ImageVector, label: String, active: Boolean = false, onHin
         onClick = onClick,
         modifier = Modifier.onFocusChanged { if (it.isFocused) onHint(label) else onHint(null) },
     ) {
-        Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        // The button's own colour when off (dark on its light face once focused), the accent when on.
+        Icon(icon, contentDescription = label, tint = if (active) MaterialTheme.colorScheme.primary else androidx.tv.material3.LocalContentColor.current)
     }
 }
 

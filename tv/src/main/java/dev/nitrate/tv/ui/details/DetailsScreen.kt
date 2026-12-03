@@ -162,13 +162,21 @@ fun DetailsScreen(
         val safeAll = dev.nitrate.tv.ui.partners.spoilerSafe(state.allEpisodes)
         val soFar = if (item.kind == dev.nitrate.core.model.ItemKind.SERIES && prefs.shows(dev.nitrate.core.details.DetailsPart.CAST_SO_FAR) && safeAll.any { it.spoiler })
             dev.nitrate.core.details.DetailsFacts.castSoFar(item, state.allEpisodes, state.episodePeople) { e -> safeAll.firstOrNull { it.id == e.id }?.spoiler == false } else null
+        // While focus is in the header (Play and the buttons by it, as the page opens or coming back up
+        // from the rows), the page sits at its top: the logo and facts whole, never part scrolled away.
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        var headerFocused by remember { mutableStateOf(false) }
+        LaunchedEffect(headerFocused) { if (headerFocused) runCatching { list.animateScrollToItem(0) } }
         LazyColumn(
+            state = list,
             contentPadding = PaddingValues(bottom = 48.dp),
             verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
             item(key = "header") {
+                Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
                 Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat,
                     season = if (seasonId != null && item.kind == ItemKind.SERIES) state.seasons.getOrNull(state.selectedSeason) else null)
+                }
             }
 
             // A show's page: its seasons, as cards. A season's page: its episodes, one under another.
