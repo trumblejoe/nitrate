@@ -380,7 +380,7 @@ fun BrowseLibrary(
         val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
         Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
             if (shown != null) dev.nitrate.tv.ui.components.ArtCaption(
-                shown, label = "${library.name} · ${shownIndex + 1} / ${state.total.coerceAtLeast(state.items.size)}", end = false,
+                shown, label = null, end = false,
                 logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shown),
             )
         }
