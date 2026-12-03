@@ -243,6 +243,9 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
         // The list, further ones first so the chosen title sits on top.
         val first = (floor(pos).toInt() - carousel.chosen - 1).coerceAtLeast(0)
         val last = (ceil(pos).toInt() + (slots.lastIndex - carousel.chosen) + 1).coerceAtMost(items.lastIndex)
+        // Each title's picture asked for once, at the largest place's size, and only scaled as it glides
+        // between places: a size changing every frame asked anew every frame, so pictures never arrived.
+        val askPx = remember(slots, hPx) { ((slots.maxOf { it.h } * hPx) / 120f).roundToInt().coerceAtLeast(1) * 120 }
         (first..last).sortedByDescending { abs(it - pos) }.forEach { i ->
             val d = i - pos
             val slot = placeAt(d) ?: return@forEach
@@ -250,7 +253,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
             val fade = (1f - edge.coerceAtLeast(0f) / 0.6f).coerceIn(0f, 1f)
             androidx.compose.runtime.key(items[i].id) {
                 val lit = i == index.intValue && (focused || !source.tv)
-                Box(Modifier.graphicsLayer { alpha = fade }) { Place(items[i], slot, wPx, hPx, 0f, lit, i == index.intValue, source, style) }
+                Box(Modifier.graphicsLayer { alpha = fade }) { Place(items[i], slot, wPx, hPx, 0f, lit, i == index.intValue, source, style, askPx) }
             }
         }
         // The chosen title's words in the pattern's box.
@@ -281,7 +284,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
 
 /** One title in its place on the page: the feature with its words on its artwork, or a poster with its name under it. */
 @Composable
-private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Float, lit: Boolean, chosen: Boolean, source: ShowSource, style: ShowStyle) {
+private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Float, lit: Boolean, chosen: Boolean, source: ShowSource, style: ShowStyle, askPx: Int? = null) {
     val density = LocalDensity.current
     val grow by animateFloatAsState(if (lit) 1.03f else 1f, label = "place")
     val x = slot.x * wPx + shift
@@ -289,6 +292,9 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
     val w = slot.w * wPx
     val h = slot.h * hPx
     val shape = RoundedCornerShape(10.dp)
+    // The picture's size asked of the server: fixed for a title as it moves ([askPx]), else its place's,
+    // in steps, so a place's size changing by a little never asks again.
+    val ask = askPx ?: ((h / 120f).roundToInt().coerceAtLeast(1) * 120)
     Box(
         Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }
             .size(with(density) { w.toDp() }, with(density) { h.toDp() })
@@ -297,7 +303,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
         when (slot.kind) {
             SlotKind.FEATURE -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
                 // Its name is written on it, so no stand-in name while the picture loads.
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = false)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = false)
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
@@ -312,10 +318,10 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
             SlotKind.BARE -> Picture(
                 item, source.server, style,
                 Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier),
-                heightPx = h.roundToInt().coerceIn(200, 900), corner = 10,
+                heightPx = ask.coerceIn(200, 900), corner = 10,
             )
             SlotKind.PANEL -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = false)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = false)
                 BasicText(
                     source.titleOf(item), style = style.title.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -325,7 +331,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
             }
             SlotKind.ARTWORK -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
                 // A stand-in name only where there's room for it to read (not on the spiral's small squares).
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = w > 240f * density.density && !chosen)
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = ask.coerceIn(240, 1080), corner = 10, named = w > 240f * density.density && !chosen)
                 // The chosen one darkens at its foot for its name and facts.
                 if (chosen) Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
@@ -342,7 +348,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                 Picture(
                     item, source.server, style,
                     Modifier.fillMaxWidth().weight(1f).then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier),
-                    heightPx = h.roundToInt().coerceIn(200, 900), corner = 10,
+                    heightPx = ask.coerceIn(200, 900), corner = 10,
                 )
                 // A medium poster is always named; a small one while chosen (its room kept, so nothing moves).
                 val words = if (medium) 1f else if (chosen) 1f else 0f

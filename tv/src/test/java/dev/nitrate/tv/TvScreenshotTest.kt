@@ -1058,6 +1058,35 @@ class TvScreenshotTest {
     @Test fun libraryCompositionPhi() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 2, name = "composition-phi", composition = dev.nitrate.core.pages.Composition.PHI_GRID)
     /** Composition, Fibonacci spiral: the second title chosen, filling the largest square with its words; the next ones winding inward. */
     @Test fun libraryCompositionSpiral() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 1, name = "composition-spiral", composition = dev.nitrate.core.pages.Composition.SPIRAL)
+    /**
+     * The spiral turning: each title's picture is asked for at one size only (its square's size
+     * changing every frame as it glides used to ask anew every frame, so pictures never arrived).
+     */
+    @Test fun compositionSpiralAsksForEachPictureOnce() {
+        val asked = java.util.concurrent.ConcurrentHashMap<String, MutableSet<Int>>()
+        shoot("tv-library-view-composition-spiral-turned", setup = { c ->
+            c.displaySettings.savePrefs("user-1", rowsLibrary.copy(composition = dev.nitrate.core.pages.Composition.SPIRAL))
+            c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+            c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        }, act = {
+            press("down")
+            settle(800)
+            repeat(4) { press("right"); settle(60); settle(60); settle(60); settle(400) }
+            val many = asked.filterValues { it.size > 1 }
+            check(many.isEmpty()) { "each title's picture should be asked for at one size, but: $many" }
+        }) { c ->
+            val counting = androidx.compose.runtime.remember {
+                object : dev.nitrate.core.MediaServer by c.server {
+                    override fun backdropUrl(item: MediaItem, maxWidth: Int): String? {
+                        asked.getOrPut(item.id) { java.util.concurrent.ConcurrentHashMap.newKeySet() }.add(maxWidth)
+                        return c.server.backdropUrl(item, maxWidth)
+                    }
+                }
+            }
+            WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(counting, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) }
+        }
+    }
+
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */
