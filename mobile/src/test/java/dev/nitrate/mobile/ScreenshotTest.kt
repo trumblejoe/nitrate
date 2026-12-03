@@ -1430,6 +1430,43 @@ class ScreenshotTest {
         check(opened.isNotEmpty() && opened.last() != titles[0].id) { "after the swipe the tap should open the title chosen now, not the first; opened $opened (first ${titles[0].id})" }
     }
 
+    /**
+     * Collage's lightbox held upright: the picture above its name, facts and buttons (not squeezed
+     * beside it), and tapping the picture opens the title.
+     */
+    @Test fun collageLightboxUpright() {
+        val opened = mutableListOf<String>()
+        lateinit var titles: List<dev.nitrate.core.model.MediaItem>
+        shoot("phone-collage-lightbox", setup = { c ->
+            titles = c.server.queryPage(dev.nitrate.core.pages.ItemQuery(libraryId = "lib-movies"), 0, 20).first
+        }, act = {
+            settle(1_000)
+            // The chosen picture sits in the middle: a tap on it opens the lightbox.
+            compose.onRoot().performTouchInput { click(center) }
+            settle(800)
+            compose.onNodeWithText("Details").assertExists()
+            // The lightbox's name is the lowest one: under the picture, from the left edge (not squeezed beside it).
+            val words = compose.onAllNodesWithText(titles[0].name).fetchSemanticsNodes().maxBy { it.boundsInRoot.top }.boundsInRoot
+            check(words.left < 200f && words.top > 1_000f) { "the name should sit under the picture, got $words" }
+        }) { a ->
+            val type = MaterialTheme.typography
+            dev.nitrate.showviews.SharedShowView(
+                dev.nitrate.core.pages.BrowseView.COLLAGE,
+                dev.nitrate.showviews.ShowSource(
+                    titles, a.server, titleOf = { it.name }, overviewOf = { null },
+                    onOpen = { opened += it.id }, onPlay = {}, onNeedMore = {}, complete = true,
+                ),
+                dev.nitrate.showviews.ShowStyle(type.headlineSmall, type.titleMedium, type.bodyMedium, type.labelMedium, Color(0xFFE8A33D)),
+                dev.nitrate.showviews.ShowHost(backHandler = { _, _ -> }),
+                Modifier.fillMaxSize(),
+            )
+        }
+        // The picture, upright, in the top part of the screen.
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * 0.3f)) }
+        compose.waitForIdle()
+        check(opened == listOf(titles[0].id)) { "tapping the lightbox's picture should open its title, opened $opened" }
+    }
+
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.CORRIDOR))

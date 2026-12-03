@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -295,17 +298,31 @@ internal fun CollageView(source: ShowSource, style: ShowStyle, host: ShowHost, m
                 current?.let { BasicText(source.titleOf(it), style = style.label.copy(color = Hairline.copy(alpha = 0.6f)), maxLines = 1) }
             }
         }
-        // The lightbox: the picture large, its details and buttons.
+        // The lightbox: the picture large, its details and buttons; beside each other on a wide screen,
+        // the picture above its words on a tall one. Tapping the picture opens the title.
         if (lightbox && current != null) {
             val wide = board.tiles.getOrNull(index.intValue)?.wide == true
-            Row(
-                Modifier.fillMaxSize().zIndex(10f).background(Color(0xF0101114)).padding(horizontal = 48.dp, vertical = 36.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp),
-            ) {
-                Picture(current, source.server, style, (if (wide) Modifier.weight(1.4f).aspectRatio(16f / 9f) else Modifier.fillMaxHeight().aspectRatio(2f / 3f)).border(6.dp, Color.White),
-                    kind = if (wide) ImageKind.BACKDROP else ImageKind.PRIMARY, heightPx = 900, corner = 0)
-                PeelDetails(current, source, style, button, dark = true, modifier = Modifier.weight(1f),
-                    hint = if (source.tv) "◀ ▶ another · ▲ ▼ choose · OK · Back closes" else "Tap outside to close")
+            val openIt = Modifier.pointerInput(current.id) { detectTapGestures { source.onOpen(current) } }
+            BoxWithConstraints(Modifier.fillMaxSize().zIndex(10f).background(Color(0xF0101114))) {
+                val tall = maxWidth < maxHeight
+                val pictureMax = maxHeight * 0.5f
+                val hint = if (source.tv) "◀ ▶ another · ▲ ▼ choose · OK · Back closes" else "Tap the picture for its page, outside to close"
+                if (tall) Column(
+                    Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Picture(current, source.server, style,
+                        (if (wide) Modifier.fillMaxWidth().aspectRatio(16f / 9f) else Modifier.heightIn(max = pictureMax).aspectRatio(2f / 3f)).border(6.dp, Color.White).then(openIt),
+                        kind = if (wide) ImageKind.BACKDROP else ImageKind.PRIMARY, heightPx = 900, corner = 0)
+                    PeelDetails(current, source, style, button, dark = true, modifier = Modifier.fillMaxWidth(), hint = hint)
+                } else Row(
+                    Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 36.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.dp),
+                ) {
+                    Picture(current, source.server, style, (if (wide) Modifier.weight(1.4f).aspectRatio(16f / 9f) else Modifier.fillMaxHeight().aspectRatio(2f / 3f)).border(6.dp, Color.White).then(openIt),
+                        kind = if (wide) ImageKind.BACKDROP else ImageKind.PRIMARY, heightPx = 900, corner = 0)
+                    PeelDetails(current, source, style, button, dark = true, modifier = Modifier.weight(1f), hint = hint)
+                }
             }
         }
     }
