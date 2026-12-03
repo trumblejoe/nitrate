@@ -67,6 +67,8 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
     val stand = remember { Animatable(0f) }
     var focused by remember { mutableStateOf(false) }
     val current = items.getOrNull(index.intValue)
+    // Gestures outlive a composition: they open the title chosen now, not the one chosen when they began.
+    val openChosen = androidx.compose.runtime.rememberUpdatedState { current?.let(source.onOpen) }
     LaunchedEffect(index.intValue) {
         stand.snapTo(0f)
         delay(240)
@@ -101,7 +103,7 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                         while (drag >= stepPx) { step(-1); drag -= stepPx }
                     }
                 }
-                .pointerInput(Unit) { detectTapGestures { current?.let(source.onOpen) } },
+                .pointerInput(Unit) { detectTapGestures { openChosen.value() } },
         ) {
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }

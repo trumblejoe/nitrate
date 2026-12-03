@@ -74,6 +74,7 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
             val carousel = remember(source.composition, aspect) { CompositionLayout.carousel(source.composition, aspect) }
             if (carousel != null) CarouselStage(carousel, wPx, hPx, index, source, style, host) else {
             val slots = remember(source.composition, aspect) { CompositionLayout.slots(source.composition, aspect) }
+            val liveSource = androidx.compose.runtime.rememberUpdatedState(source)
             val size = slots.size
             val page = index.intValue / size
             val pages = ceil(items.size / size.toFloat()).toInt().coerceAtLeast(1)
@@ -112,7 +113,7 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
                 Modifier.fillMaxSize()
                     .onFocusChanged { focused = it.hasFocus }
                     .showInput(current?.let { source.titleOf(it) }, false, host.focus, host.repeats, ::key)
-                    .pointerInput(items.size, size) {
+                    .pointerInput(items.size, size, page) {
                         var drag = 0f
                         detectHorizontalDragGestures(onDragEnd = { drag = 0f }) { change, amount ->
                             change.consume()
@@ -122,10 +123,10 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
                             if (drag >= turnPx) { turn(page - 1, 0); drag = 0f }
                         }
                     }
-                    .pointerInput(items.size, size, page, wPx, hPx) {
+                    .pointerInput(items.size, size, page, wPx, hPx, slots) {
                         detectTapGestures { at ->
                             val hit = slots.take(onPage(page)).indexOfFirst { s -> at.x in s.x * wPx..(s.x + s.w) * wPx && at.y in s.y * hPx..(s.y + s.h) * hPx }
-                            if (hit >= 0) { index.intValue = page * size + hit; items.getOrNull(page * size + hit)?.let(source.onOpen) }
+                            if (hit >= 0) { index.intValue = page * size + hit; items.getOrNull(page * size + hit)?.let(liveSource.value.onOpen) }
                         }
                     },
             ) {
@@ -172,6 +173,8 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
     var focused by remember { mutableStateOf(false) }
     val pos by animateFloatAsState(index.intValue.toFloat(), spring(dampingRatio = 0.86f, stiffness = 170f), label = "carousel")
     val current = items.getOrNull(index.intValue)
+    // Gestures outlive a composition: they read the title chosen now (and the app's callbacks as they are now).
+    val live = androidx.compose.runtime.rememberUpdatedState(source)
     fun step(by: Int): Boolean {
         val next = index.intValue + by
         if (next !in items.indices) return false
@@ -211,7 +214,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
                     while (drag >= stepPx) { step(-1); drag -= stepPx }
                 }
             }
-            .pointerInput(items.size, wPx, hPx) {
+            .pointerInput(items.size, wPx, hPx, carousel) {
                 detectTapGestures { at ->
                     // A title tapped: the chosen one opens, another is chosen.
                     val hit = (-carousel.chosen..(slots.lastIndex - carousel.chosen)).firstOrNull { d ->
@@ -220,7 +223,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
                     }
                     when {
                         hit == null -> {}
-                        hit == 0 -> current?.let(source.onOpen)
+                        hit == 0 -> items.getOrNull(index.intValue)?.let(live.value.onOpen)
                         else -> step(hit)
                     }
                 }

@@ -96,6 +96,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
 import org.junit.Rule
 import org.junit.Test
@@ -1394,6 +1396,39 @@ class ScreenshotTest {
     @Test fun browseCollage() = shoot("phone-browse-collage", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COLLAGE))
     }, act = { settle(1_500) }) { dev.nitrate.mobile.ui.BrowseLibrary(it, moviesLibrary) }
+
+    /**
+     * A sliding pattern after a swipe: tapping the chosen title opens the one chosen now. (The tap used
+     * to keep the title chosen when the view first appeared, so it opened the one before the swipe.)
+     */
+    @Test fun compositionTapOpensTheTitleChosenNow() {
+        val opened = mutableListOf<String>()
+        lateinit var titles: List<dev.nitrate.core.model.MediaItem>
+        shoot("phone-composition-tap-after-swipe", setup = { c ->
+            titles = c.server.queryPage(dev.nitrate.core.pages.ItemQuery(libraryId = "lib-movies"), 0, 20).first
+        }, act = {
+            settle(800)
+            compose.onRoot().performTouchInput { swipeLeft(startX = centerX + 150f, endX = centerX - 150f, durationMillis = 400) }
+            settle(1_200)
+            // The chosen title fills the big square across the top.
+            compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(centerX, height * 0.22f)) }
+            settle(400)
+        }) { a ->
+            val type = MaterialTheme.typography
+            dev.nitrate.showviews.SharedShowView(
+                dev.nitrate.core.pages.BrowseView.COMPOSITION,
+                dev.nitrate.showviews.ShowSource(
+                    titles, a.server, titleOf = { it.name }, overviewOf = { null },
+                    onOpen = { opened += it.id }, onPlay = {}, onNeedMore = {}, complete = true,
+                    composition = dev.nitrate.core.pages.Composition.SPIRAL,
+                ),
+                dev.nitrate.showviews.ShowStyle(type.headlineSmall, type.titleMedium, type.bodyMedium, type.labelMedium, Color(0xFFE8A33D)),
+                dev.nitrate.showviews.ShowHost(backHandler = { _, _ -> }),
+                Modifier.fillMaxSize(),
+            )
+        }
+        check(opened.isNotEmpty() && opened.last() != titles[0].id) { "after the swipe the tap should open the title chosen now, not the first; opened $opened (first ${titles[0].id})" }
+    }
 
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->

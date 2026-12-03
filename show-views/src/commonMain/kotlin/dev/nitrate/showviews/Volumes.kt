@@ -85,6 +85,8 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
     var turnFrom by remember { mutableIntStateOf(0) }
     var focused by remember { mutableStateOf(false) }
     val current = items.getOrNull(index.intValue)
+    // Gestures outlive a composition: they open the title chosen now, not the one chosen when they began.
+    val openChosen = androidx.compose.runtime.rememberUpdatedState { current?.let(source.onOpen) }
     LaunchedEffect(index.intValue) {
         page = 0
         turnFrom = 0
@@ -137,7 +139,7 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
                         },
                     ) { change, amount -> change.consume(); dx += amount.x; dy += amount.y }
                 }
-                .pointerInput(Unit) { detectTapGestures { current?.let(source.onOpen) } },
+                .pointerInput(Unit) { detectTapGestures { openChosen.value() } },
         ) {
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }

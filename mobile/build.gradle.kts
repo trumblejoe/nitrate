@@ -110,6 +110,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
+    testImplementation(project(":show-views"))
     testImplementation(libs.robolectric)
     testImplementation(libs.glance.appwidget.testing)
     testImplementation(libs.media3.test.utils.robolectric)

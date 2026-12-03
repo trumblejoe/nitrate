@@ -29,3 +29,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Housekeeping
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
+- Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.

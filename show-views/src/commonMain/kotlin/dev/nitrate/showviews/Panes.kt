@@ -45,10 +45,12 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /**
- * Panes: light; each title a tall sheet of frosted glass with its artwork on it, lined up one behind
- * another, paler and softer into the distance. ▶/▼ fly you through the front pane (it grows past you
- * and is gone; the next sharpens with its name and story on the glass), ◀/▲ fly back; OK opens the
- * title. Frosting is a pale wash, so it looks the same on every device. Touch: drag to fly, tap to open.
+ * Panes: light; each title a tall sheet of glass with its artwork on it, lined up one behind another
+ * over the chosen title's backdrop, paler into the distance. The front pane is clear (its picture
+ * sharp, only a thin sheen at its edge); the ones behind frost with distance. ▶/▼ fly you through the
+ * front pane (it grows past you and is gone; the next clears with its name and story on the glass),
+ * ◀/▲ fly back; OK opens the title. Frosting is a pale wash, so it looks the same on every device.
+ * Touch: drag to fly, tap to open.
  */
 @Composable
 internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifier: Modifier) {
@@ -57,6 +59,8 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
     val pos by animateFloatAsState(index.intValue.toFloat(), spring(dampingRatio = 0.92f, stiffness = 110f), label = "panes")
     var focused by remember { mutableStateOf(false) }
     val current = items.getOrNull(index.intValue)
+    // Gestures outlive a composition: they open the title chosen now, not the one chosen when they began.
+    val openChosen = androidx.compose.runtime.rememberUpdatedState { current?.let(source.onOpen) }
     fun step(by: Int): Boolean {
         val next = index.intValue + by
         if (next !in items.indices) return false
@@ -87,8 +91,15 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
                         while (drag >= stepPx) { step(-1); drag -= stepPx }
                     }
                 }
-                .pointerInput(Unit) { detectTapGestures { current?.let(source.onOpen) } },
+                .pointerInput(Unit) { detectTapGestures { openChosen.value() } },
         ) {
+            // Behind the panes: the chosen title's backdrop, fading from one to the next, under a light
+            // wash that keeps the view light and lets the panes stand out.
+            // (Below every pane: the panes stack by negative depth.)
+            androidx.compose.animation.Crossfade(current, Modifier.zIndex(-100f), label = "panes-backdrop") { item ->
+                if (item != null) Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = 720, corner = 0, named = false)
+            }
+            Box(Modifier.fillMaxSize().zIndex(-99f).background(Brush.verticalGradient(listOf(Color(0xFFF1F4F7).copy(alpha = 0.55f), Color(0xFFE7ECF1).copy(alpha = 0.35f), Color(0xFFD3DCE5).copy(alpha = 0.55f)))))
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
@@ -105,7 +116,8 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
                 // Further panes smaller and higher; a passing one swells past you and fades.
                 val s = if (d >= 0) 1f / (1f + 0.42f * d) else 1f - d * 2.4f
                 val fade = if (d < 0) (1f + d / 0.6f).coerceIn(0f, 1f) else (1.15f - d * 0.16f).coerceIn(0f, 1f)
-                val frost = (d * 0.16f).coerceIn(0f, 0.7f)
+                // Clear at the front, frosting with distance.
+                val frost = (abs(d) * 0.18f).coerceIn(0f, 0.6f)
                 val side = if (i % 2 == 0) -1f else 1f
                 // The row runs off to the right and up, each pane stepping aside so its edge shows.
                 val dd = d.coerceAtLeast(0f)
@@ -119,15 +131,14 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
                         .zIndex(-d)
                         .graphicsLayer { scaleX = s; scaleY = s; alpha = fade; rotationY = side * 8f * d.coerceIn(0f, 3f); cameraDistance = 16f * density.density }
                         .clip(RoundedCornerShape(6.dp))
-                        .background(Color.White.copy(alpha = 0.25f))
                         .border(if (front && (focused || !source.tv)) 2.5.dp else 1.dp, if (front && (focused || !source.tv)) style.accent else Color.White.copy(alpha = 0.85f), RoundedCornerShape(6.dp)),
                 ) {
-                    Picture(item, source.server, style, Modifier.fillMaxSize().graphicsLayer { alpha = 0.92f }, kind = ImageKind.BACKDROP, heightPx = paneH.roundToInt().coerceIn(240, 1080), corner = 0)
-                    // The glass: a pale frost deepening with distance, and a sheen across it.
-                    Box(Modifier.fillMaxSize().background(Color(0xFFEFF3F7).copy(alpha = 0.18f + frost)))
+                    Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = paneH.roundToInt().coerceIn(240, 1080), corner = 0)
+                    // The glass: frost only on the panes behind, and a thin sheen in the top corner.
+                    if (frost > 0.01f) Box(Modifier.fillMaxSize().background(Color(0xFFEFF3F7).copy(alpha = frost)))
                     Box(Modifier.fillMaxSize().background(Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.32f), 0.25f to Color.Transparent, 0.62f to Color.Transparent, 0.7f to Color.White.copy(alpha = 0.14f), 0.78f to Color.Transparent,
-                        start = Offset.Zero, end = Offset(paneW * s, paneH * s),
+                        0f to Color.White.copy(alpha = 0.22f), 0.12f to Color.Transparent,
+                        start = Offset.Zero, end = Offset(paneW, paneH),
                     )))
                     if (front) Column(
                         Modifier.align(Alignment.BottomStart).fillMaxWidth()
