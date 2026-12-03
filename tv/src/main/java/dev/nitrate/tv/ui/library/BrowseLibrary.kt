@@ -235,6 +235,9 @@ fun BrowseLibrary(
     }
     // ▲ from the first titles: to Sort, at the end of the tabs bar (scrolled back into sight first).
     val sortButton = remember { FocusRequester() }
+    // ▲ held in a drawn view (see the page's keys below): whether focus is in the view, and a hold in progress.
+    var viewFocused by remember { mutableStateOf(false) }
+    var holdingUp by remember { mutableStateOf(false) }
     fun toBar() {
         scope.launch {
             repeat(10) { if (runCatching { sortButton.requestFocus() }.getOrDefault(false)) return@launch; kotlinx.coroutines.delay(32) }
@@ -306,6 +309,14 @@ fun BrowseLibrary(
             Key.Five -> 5; Key.Six -> 6; Key.Seven -> 7; Key.Eight -> 8; Key.Nine -> 9; else -> -1
         }
         when {
+            // ▲ held in a drawn view: straight up to the bar's buttons (the jump bar is ▼ from there), the
+            // rest of the hold swallowed so it doesn't carry on up to the tabs and the menu. A shortcut:
+            // ▲ from the view's top still gets there too.
+            e.key == Key.DirectionUp && options.view.isShow && (holdingUp || (viewFocused && e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount >= 1)) -> {
+                if (e.type == KeyEventType.KeyDown && !holdingUp) { holdingUp = true; toBar() }
+                if (e.type == KeyEventType.KeyUp) holdingUp = false
+                true
+            }
             e.key == Key.MediaFastForward || e.key == Key.MediaRewind -> {
                 if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) cycleView(if (e.key == Key.MediaFastForward) 1 else -1)
                 true
@@ -329,7 +340,7 @@ fun BrowseLibrary(
             if (letterPlace == dev.nitrate.core.pages.LetterBarPlace.LEFT) JumpColumn(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo, Modifier.padding(end = 10.dp))
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (lettersOnTop) JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo)
-            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().focusRequester(viewFocus)) {
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().focusRequester(viewFocus).onFocusChanged { viewFocused = it.hasFocus }) {
             when {
                 state.error != null && state.items.isEmpty() -> Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text("Try again") } }
                 state.loading -> dev.nitrate.tv.ui.components.GridPlaceholder()

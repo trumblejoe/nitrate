@@ -1144,6 +1144,12 @@ class TvScreenshotTest {
         check(focusedHasText("Sort & filter") || focusedHasText("Composition") || focusedHasText("Hierarchical")) { "▲ from the top of a later page reaches the bar; focused: ${focusedNodes()}" }
     })
 
+    /** Holding ▲ in a drawn view (Vortex, deep in it) goes straight up to the bar's buttons and stops there. */
+    @Test fun showViewHoldUpGoesToBar() = showViewShot(dev.nitrate.core.pages.BrowseView.VORTEX, rights = 5, name = "vortex-hold-up", check = {
+        holdKey(android.view.KeyEvent.KEYCODE_DPAD_UP)
+        check(focusedHasText("Sort & filter")) { "holding ▲ reaches the bar's first button and stays there; focused: ${focusedNodes()}" }
+    })
+
     /** Panes: two flown through, the third on the glass in front. */
     @Test fun libraryPanes() = showViewShot(dev.nitrate.core.pages.BrowseView.PANES)
     /** Pavement: two passed (blown off), the third stood up with its words. */
