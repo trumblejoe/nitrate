@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 
 /** Whether a library's page has sections at all (Live TV and the playlists library are pages of their own). */
 fun hasSections(lib: MediaItem): Boolean = lib.collection != CollectionKind.LIVE_TV && lib.collection != CollectionKind.PLAYLISTS
@@ -71,11 +72,16 @@ fun rememberMenuSections(
         }
     }
     val account = server.currentAccountKey ?: "${server.serverUrl}|${server.userId}"
-    // What was last loaded for each section that's a page of rows: how many rows, and a few titles.
-    val cached by produceState<Map<String, dev.nitrate.android.storage.CachedPage>>(emptyMap(), base, account) {
+    // What was last loaded for each section that's a page of rows, as the page shows it: its rows in
+    // the user's order, hidden ones left out (the page's own layout, core PageComposer).
+    val cached by produceState<Map<String, List<dev.nitrate.core.rows.MediaRow>>>(emptyMap(), base, account) {
         value = withContext(Dispatchers.IO) {
             val keys = base.flatMap { (_, v) -> v.second.mapNotNull { s -> sectionPageKey(v.first.orEmpty(), s) } }.toSet()
-            keys.mapNotNull { key -> runCatching { container.dataCache.read(account, key) }.getOrNull()?.let { key to it } }.toMap()
+            keys.mapNotNull { key ->
+                val page = runCatching { container.dataCache.read(account, key) }.getOrNull() ?: return@mapNotNull null
+                val layout = user?.let { runCatching { container.displaySettings.layout(it, key).first() }.getOrNull() } ?: dev.nitrate.core.pages.PageLayout()
+                key to shownRows(page, layout)
+            }.toMap()
         }
     }
     return remember(base, cached, libraries) {
@@ -83,12 +89,12 @@ fun rememberMenuSections(
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
             fun page(s: PageSection) = sectionPageKey(libraryId.orEmpty(), s)?.let { cached[it] }
-            fun titles(p: dev.nitrate.android.storage.CachedPage?) =
-                p?.let { (it.builtIn + it.custom.values).firstOrNull { r -> r.items.size >= 3 }?.items?.take(8) }.orEmpty()
-            val details = sections.mapNotNull { s -> page(s)?.let { p -> (p.builtIn.count { it.items.isNotEmpty() } + p.custom.size).takeIf { it > 0 }?.let { n -> s.id to (if (n == 1) "1 row" else "$n rows") } } }.toMap()
+            // The page's first shown row with a few titles in it: what the page opens with.
+            fun titles(rows: List<dev.nitrate.core.rows.MediaRow>?) = rows?.firstOrNull { r -> r.items.size >= 3 }?.items?.take(8).orEmpty()
+            val details = sections.mapNotNull { s -> page(s)?.count { it.items.isNotEmpty() }?.takeIf { it > 0 }?.let { n -> s.id to (if (n == 1) "1 row" else "$n rows") } }.toMap()
             val previews = sections.associate { s -> s.id to titles(page(s)) }.filterValues { it.isNotEmpty() }
             val whole = titles(sections.firstOrNull()?.let(::page))
-            val inProgress = sections.firstOrNull()?.let(::page)?.builtIn?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
+            val inProgress = sections.firstOrNull()?.let(::page)?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
             MenuStopInfo(
                 sections = sections,
                 art = lib?.let { server.backdropUrl(it) ?: server.imageUrl(it) },
@@ -102,3 +108,9 @@ fun rememberMenuSections(
         }
     }
 }
+
+/** A cached page's rows as the page shows them: the user's order, hidden rows left out, built-in and own rows alike. */
+internal fun shownRows(page: dev.nitrate.android.storage.CachedPage, layout: dev.nitrate.core.pages.PageLayout): List<dev.nitrate.core.rows.MediaRow> =
+    dev.nitrate.core.pages.PageComposer.entries(page.builtIn.map { it.key }, layout).filterNot { it.hidden }.mapNotNull { e ->
+        if (e.isCustom) page.custom[e.id] else page.builtIn.firstOrNull { it.key == e.rowKey }
+    }

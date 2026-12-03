@@ -383,8 +383,10 @@ private fun SectionTile(label: String, detail: String?, selected: Boolean, onCli
     ) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
-                Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (detail != null) Text(detail, style = Mono(), maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.65f })
+                // The tile's own colour (dark once focused on its light face): the theme's type styles carry a grey of their own.
+                val ink = androidx.tv.material3.LocalContentColor.current
+                Text(label, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (detail != null) Text(detail, style = Mono(), color = ink.copy(alpha = 0.7f), maxLines = 1)
             }
             if (selected) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(8.dp).background(accent, CircleShape))
         }
