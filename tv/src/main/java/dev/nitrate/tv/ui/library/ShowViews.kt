@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.library
 
+import dev.nitrate.core.pages.yearOf
+import dev.nitrate.core.pages.facts
+import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -152,14 +155,23 @@ fun ShowView(view: BrowseView, args: ShowArgs, modifier: Modifier = Modifier) {
 @Composable
 private fun SharedOnTv(view: BrowseView, args: ShowArgs, modifier: Modifier) {
     val prefs = LocalDisplayPrefs.current
+    // The facts line builder with the TV's clock format, for the view to call outside composition.
+    val format = android.text.format.DateFormat.getTimeFormat(androidx.compose.ui.platform.LocalContext.current)
+    val factsLine = androidx.compose.runtime.rememberUpdatedState<(MediaItem) -> String> { item ->
+        val now = System.currentTimeMillis()
+        prefs.facts(item) { left -> format.format(java.util.Date(now + left)) }.joinToString(" · ")
+    }
     val type = MaterialTheme.typography
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val source = dev.nitrate.showviews.ShowSource(
         items = args.items, server = args.repository, titleOf = args.titleOf, chosen = args.chosen,
-        overviewOf = @Composable { item: MediaItem -> item.overview?.takeIf { prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item) } },
+        overviewOf = @Composable { item: MediaItem -> dev.nitrate.tv.ui.partners.plotOf(item) },
         onOpen = args.onOpen, onPlay = { if (it.isPlayable) args.onPlay(it) else args.onOpen(it) }, onNeedMore = args.onNeedMore,
         complete = args.total >= 0 && args.items.size >= args.total,
         lines = prefs.collageLines, tv = true, composition = prefs.composition,
+        // What's written about a title, as What's shown has it.
+        factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
+        genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineMedium, title = type.titleLarge, body = type.bodyLarge, label = type.labelLarge,
@@ -183,7 +195,7 @@ private val Card = Color(0xFF1E2230)
 private fun Poster(item: MediaItem, args: ShowArgs, modifier: Modifier = Modifier, height: Int = 480) {
     Box(modifier.clip(RoundedCornerShape(10.dp)).background(Card), contentAlignment = Alignment.Center) {
         Text(item.name, color = Color(0xB3FFFFFF), fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
-        AsyncImage(args.repository.imageUrl(item, ImageKind.PRIMARY, height), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        AsyncImage(args.repository.imageUrl(item, ImageKind.PRIMARY, height), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
     }
 }
 
@@ -195,7 +207,7 @@ private fun Details(item: MediaItem, args: ShowArgs, modifier: Modifier = Modifi
         Text(args.titleOf(item), style = MaterialTheme.typography.headlineSmall, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
         item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
         ItemMetaLine(item)
-        if (prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item)) item.overview?.let {
+        dev.nitrate.tv.ui.partners.plotOf(item)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -369,10 +381,11 @@ private fun Rolodex(args: ShowArgs, modifier: Modifier) {
                     // A card's index tab and typed details.
                     Text(item.name.take(1).uppercase(), color = Color(0xFFB0412E), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text(args.titleOf(item), color = Color(0xFF1C1A16), fontSize = 24.sp, fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(item.productionYear?.toString(), item.officialRating, item.runtimeMs?.let { "${it / 60_000} min" }).joinToString("  ·  "),
+                    // The facts line as What's shown has it (every screen's).
+                    Text(dev.nitrate.tv.ui.components.factsOf(item).joinToString("  ·  "),
                         color = Color(0xFF4A453C), fontSize = 15.sp, fontFamily = FontFamily.Monospace)
                     val prefs = LocalDisplayPrefs.current
-                    if (prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item)) item.overview?.let {
+                    dev.nitrate.tv.ui.partners.plotOf(item)?.let {
                         Text(it, color = Color(0xFF3A362E), fontSize = 15.sp, fontFamily = FontFamily.Serif, maxLines = 5, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -734,7 +747,7 @@ private fun WallOfArt(args: ShowArgs, modifier: Modifier) {
                 ) {
                     Box(Modifier.fillMaxSize().background(Card)) {
                         Text(item.name, color = Color(0x99FFFFFF), modifier = Modifier.align(Alignment.Center).padding(8.dp), maxLines = 2)
-                        AsyncImage(args.repository.imageUrl(item, ImageKind.THUMB, 360) ?: args.repository.backdropUrl(item, 720), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        AsyncImage(args.repository.imageUrl(item, ImageKind.THUMB, 360) ?: args.repository.backdropUrl(item, 720), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
                         if (isFocused) {
                             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color(0xD9000000))))
                             Text(args.titleOf(item), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

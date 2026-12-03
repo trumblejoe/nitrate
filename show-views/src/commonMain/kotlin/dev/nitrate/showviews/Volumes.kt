@@ -64,6 +64,7 @@ import kotlin.math.sign
 private val Paper = Color(0xFFFBF6EC)
 private val PaperEdge = Color(0xFFE9DFCC)
 private val Ink = Color(0xFF221E18)
+/** A book's pages: the story, its facts and cast, and more like it (left out when What's shown turns it off). */
 private const val PAGES = 3
 
 /**
@@ -99,8 +100,10 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
         index.intValue = next
         return true
     }
+    // More like this is a page only when What's shown has it.
+    val pages = if (source.similar) PAGES else PAGES - 1
     fun turnTo(p: Int): Boolean {
-        if (p !in 0 until PAGES || p == page) return p == page
+        if (p !in 0 until pages || p == page) return p == page
         turnFrom = page
         page = p
         return true
@@ -110,7 +113,7 @@ internal fun Volumes(source: ShowSource, style: ShowStyle, host: ShowHost, modif
             Modifier.weight(1f).fillMaxHeight().clipToBounds()
                 .background(Brush.linearGradient(listOf(Color(0xFFF2EBDD), Color(0xFFD9CCB3)), start = Offset.Zero, end = Offset(1600f, 1100f)))
                 .onFocusChanged { focused = it.hasFocus }
-                .showInput(current?.let { source.titleOf(it) + ", page ${page + 1} of $PAGES" }, false, host.focus, host.repeats) { k ->
+                .showInput(current?.let { source.titleOf(it) + ", page ${page + 1} of $pages" }, false, host.focus, host.repeats) { k ->
                     when (k) {
                         ShowKey.RIGHT -> book(1)
                         ShowKey.LEFT -> book(-1)
@@ -288,7 +291,7 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
         when (page) {
             0 -> {
                 BasicText(source.titleOf(item), style = style.display.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                BasicText(facts(item), style = style.label.copy(color = Ink.copy(alpha = 0.65f), fontFamily = FontFamily.Monospace))
+                BasicText(source.factsOf(item), style = style.label.copy(color = Ink.copy(alpha = 0.65f), fontFamily = FontFamily.Monospace))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.copy(alpha = 0.2f)))
                 source.overviewOf(item)?.let { BasicText(it, style = style.body.copy(color = Ink.copy(alpha = 0.88f), fontFamily = serif), overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                     ?: Box(Modifier.weight(1f))
@@ -296,15 +299,16 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
             1 -> {
                 val full by produceState<MediaItem?>(null, item.id) { value = runCatching { source.server.getItem(item.id) }.getOrNull() }
                 val it = full ?: item
-                BasicText("Facts & cast", style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
+                BasicText(if (source.cast) "Facts & cast" else "Facts", style = style.title.copy(color = Ink, fontFamily = serif, fontWeight = FontWeight.Bold))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.copy(alpha = 0.2f)))
                 fun line(label: String, value: String?) = value?.takeIf { v -> v.isNotBlank() }?.let { label to it }
                 val crew = it.people.filter { p -> p.type == "Director" }.joinToString(", ") { p -> p.name }
                 val writers = it.people.filter { p -> p.type == "Writer" }.joinToString(", ") { p -> p.name }
                 val cast = it.people.filter { p -> p.type == "Actor" || p.type == null }.take(6).joinToString("\n") { p -> p.name + (p.role?.let { r -> " — $r" } ?: "") }
                 listOfNotNull(
-                    line("Genres", it.genres.joinToString(", ")), line("Studio", it.studios.take(2).joinToString(", ")),
-                    line("Directed by", crew), line("Written by", writers), line("Cast", cast),
+                    // Genres and people only as What's shown has them.
+                    line("Genres", it.genres.joinToString(", ").takeIf { source.genres }), line("Studio", it.studios.take(2).joinToString(", ")),
+                    line("Directed by", crew.takeIf { source.cast }), line("Written by", writers.takeIf { source.cast }), line("Cast", cast.takeIf { source.cast }),
                 ).forEach { (label, value) ->
                     BasicText(label.uppercase(), style = style.label.copy(color = Ink.copy(alpha = 0.5f)))
                     BasicText(value, style = style.body.copy(color = Ink, fontFamily = serif), maxLines = 6, overflow = TextOverflow.Ellipsis)
@@ -320,12 +324,12 @@ private fun RightPage(item: MediaItem, page: Int, source: ShowSource, style: Sho
                     like == null -> BasicText("…", style = style.body.copy(color = Ink.copy(alpha = 0.4f)))
                     like!!.isEmpty() -> BasicText("Nothing the server thinks is close.", style = style.body.copy(color = Ink.copy(alpha = 0.6f), fontFamily = serif))
                     else -> like!!.forEach { o ->
-                        BasicText(o.name + (o.productionYear?.let { y -> "  ($y)" } ?: ""), style = style.body.copy(color = Ink, fontFamily = serif), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        BasicText(o.name + (source.yearOf(o)?.let { y -> "  ($y)" } ?: ""), style = style.body.copy(color = Ink, fontFamily = serif), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Box(Modifier.weight(1f))
             }
         }
-        BasicText("— ${page + 1} of $PAGES —", style = style.label.copy(color = Ink.copy(alpha = 0.45f), fontFamily = serif), modifier = Modifier.align(Alignment.CenterHorizontally))
+        BasicText("— ${page + 1} of ${if (source.similar) PAGES else PAGES - 1} —", style = style.label.copy(color = Ink.copy(alpha = 0.45f), fontFamily = serif), modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }

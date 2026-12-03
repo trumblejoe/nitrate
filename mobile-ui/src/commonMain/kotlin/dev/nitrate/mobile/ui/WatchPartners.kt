@@ -96,9 +96,14 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     }
 }
 
+/** [item]'s story where it's shown at all: What's shown's Plot overviews on and nothing held back for spoilers; else null. */
+@Composable
+fun plotOf(item: MediaItem): String? =
+    item.overview?.takeIf { LocalDisplayPrefs.current.overview && !descriptionHidden(item) }
+
 /** Blurs a picture of [item] when it's shown spoiler-safe ([spoilerSafe]). */
 fun androidx.compose.ui.Modifier.spoilerBlur(item: MediaItem): androidx.compose.ui.Modifier =
-    if (item.spoiler) this.then(androidx.compose.ui.Modifier.blur(16.dp)) else this
+    if (item.spoiler) this.then(androidx.compose.ui.Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp)) else this
 
 /** One item as screens show it (see the list form). */
 @Composable

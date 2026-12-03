@@ -1087,6 +1087,18 @@ class TvScreenshotTest {
         }
     }
 
+    /** The Composition view writes about titles as What's shown has it: Year and Community rating off, neither shows. */
+    @Test fun compositionFollowsWhatsShown() = shoot("tv-library-view-composition-whats-shown", setup = { c ->
+        c.displaySettings.savePrefs("user-1", rowsLibrary.copy(year = false, communityRating = false))
+        c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
+        c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+    }, act = {
+        press("down")
+        settle(1_200)
+        check(shows("PG-13")) { "the facts line should still show what's on" }
+        check(!shows("★") && !shows("1980")) { "no rating or year with them off in What's shown" }
+    }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
+
     /** Past the small row's end, ▶ turns to the next page (the last five titles), the first place chosen. */
     @Test fun libraryCompositionNextPage() = showViewShot(dev.nitrate.core.pages.BrowseView.COMPOSITION, downs = 1, rights = 6, name = "composition-page-2")
     /** Panes: two flown through, the third on the glass in front. */

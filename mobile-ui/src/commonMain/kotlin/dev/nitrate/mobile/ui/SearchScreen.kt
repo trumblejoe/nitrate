@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.yearOf
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -235,7 +236,7 @@ private fun PosterResults(title: String, items: List<MediaItem>, actions: AppAct
             items(items, key = { it.id }) { item ->
                 val key = "search-${item.id}"
                 MediaCard(item, actions.server.cardImage(item, shape), shape, onClick = { open(item, key) }, width = if (shape == CardShape.WIDE) 200.dp else if (shape == CardShape.SQUARE) 132.dp else 116.dp,
-                    title = item.name, subtitle = resultSubtitle(item), sharedKey = key)
+                    title = item.name, subtitle = resultSubtitle(item, LocalDisplayPrefs.current), sharedKey = key)
             }
         }
     }
@@ -265,10 +266,10 @@ fun PersonBubble(person: Person, actions: AppActions, onClick: () -> Unit) {
 }
 
 /** Under a card: the year, or for music and books who made it. */
-private fun resultSubtitle(item: MediaItem): String? = when (item.kind) {
-    dev.nitrate.core.model.ItemKind.MUSIC_ALBUM, dev.nitrate.core.model.ItemKind.AUDIOBOOK -> item.albumArtist ?: item.artists.firstOrNull() ?: item.productionYear?.toString()
+private fun resultSubtitle(item: MediaItem, prefs: dev.nitrate.core.pages.DisplayPrefs): String? = when (item.kind) {
+    dev.nitrate.core.model.ItemKind.MUSIC_ALBUM, dev.nitrate.core.model.ItemKind.AUDIOBOOK -> item.albumArtist ?: item.artists.firstOrNull() ?: prefs.yearOf(item)
     dev.nitrate.core.model.ItemKind.MUSIC_ARTIST, dev.nitrate.core.model.ItemKind.PLAYLIST, dev.nitrate.core.model.ItemKind.TV_CHANNEL -> null
-    else -> item.productionYear?.toString()
+    else -> prefs.yearOf(item)
 }
 
 /** A song found: its number on the album, its name and length; tap plays it. */
@@ -282,10 +283,12 @@ private fun SongResult(song: MediaItem, actions: AppActions, onClick: () -> Unit
 }
 
 @Composable
-private fun EpisodeResult(ep: MediaItem, actions: AppActions, onClick: () -> Unit) {
+private fun EpisodeResult(found: MediaItem, actions: AppActions, onClick: () -> Unit) {
+    // Spoiler-safe as every screen shows episodes: an unseen one "Episode 5", its still blurred.
+    val ep = spoilerSafe(found)
     Row(Modifier.fillMaxWidth().pressable(onClick).padding(horizontal = ScreenPadding, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(132.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-            actions.server.cardImage(ep, CardShape.WIDE, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+            actions.server.cardImage(ep, CardShape.WIDE, 240)?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(ep)) }
         }
         Column(Modifier.padding(start = 12.dp)) {
             Text(ep.seriesName.orEmpty(), style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1)
@@ -331,7 +334,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
                 else -> items(list.size, key = { list[it].id }) { i ->
                     val item = list[i]
                     MediaCard(item, actions.server.cardImage(item, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(item, "person-${item.id}") },
-                        title = item.name, subtitle = item.productionYear?.toString(), sharedKey = "person-${item.id}")
+                        title = item.name, subtitle = LocalDisplayPrefs.current.yearOf(item), sharedKey = "person-${item.id}")
                 }
             }
         }

@@ -355,7 +355,7 @@ private fun SectionLabel(text: String) {
 private fun StillCard(picture: String?, blur: Boolean, title: String, line: String?, current: Boolean, onClick: () -> Unit) {
     Column(Modifier.width(168.dp).clip(RoundedCornerShape(12.dp)).pressable(onClick)) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))) {
-            picture?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (blur) Modifier.blur(16.dp) else Modifier)) }
+            picture?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (blur) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier)) }
             if (current) Text(
                 "Now", color = contentOn(accentColor()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(accentColor()).padding(horizontal = 6.dp, vertical = 2.dp),

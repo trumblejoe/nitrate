@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.yearOf
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -124,6 +125,8 @@ fun browseViewModel(
 fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable () -> Unit)? = null, vm: BrowseViewModel = browseViewModel(actions, library)) {
     val prefs = LocalDisplayPrefs.current
     val state by vm.state.collectAsStateWithLifecycle()
+    // The titles as every part of the page shows them: spoiler-safe (an unseen episode "Episode 5", blurred).
+    val safeItems = spoilerSafe(state.items)
     val genres by vm.genres.collectAsStateWithLifecycle()
     val libraryFilters by vm.filters.collectAsStateWithLifecycle()
     val options = state.options
@@ -234,7 +237,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                 state.loading -> withTop { GridPlaceholder(minWidth = if (artwork) 240.dp else if (square) 140.dp else 110.dp, aspect = if (artwork) 16f / 9f else if (square) 1f else 2f / 3f) }
                 state.items.isEmpty() -> withTop { EmptyResults(options) { update { it.clearFilters() } } }
                 // Vortex, Volumes, Collage: drawn by :show-views, filling the page under the bar.
-                options.view.shared -> withTop { SharedView(actions, options.view, state, vm::loadMore, ::tap, Modifier.fillMaxSize().padding(end = if (stops.isNotEmpty()) endPad else 0.dp), chosen) }
+                options.view.shared -> withTop { SharedView(actions, options.view, state.copy(items = safeItems), vm::loadMore, ::tap, Modifier.fillMaxSize().padding(end = if (stops.isNotEmpty()) endPad else 0.dp), chosen) }
                 options.view != BrowseView.LIST -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = if (artwork) 240.dp else if (square) 140.dp else 110.dp),
                     state = grid,
@@ -244,7 +247,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                     modifier = Modifier.fillMaxSize().then(if (pinned) Modifier.fadeUnderBar { grid.canScrollBackward } else Modifier),
                 ) {
                     if (!pinned) item(key = "top", span = { GridItemSpan(maxLineSpan) }, contentType = "top") { scrollingTop() }
-                    items(state.items, key = { it.id }) { item ->
+                    items(safeItems, key = { it.id }) { item ->
                         Box(if (item.id == jumpedTo) Modifier.border(2.dp, accentColor(), RoundedCornerShape(14.dp)) else Modifier) {
                             // Home's card: the same titles, marks and progress, and the same hold.
                             MediaCard(
@@ -254,8 +257,8 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                                 title = if (artwork) item.displayTitle else item.name,
                                 subtitle = when {
                                     square -> item.albumArtist
-                                    artwork -> listOfNotNull(item.episodeLabel ?: item.productionYear?.takeIf { prefs.year }?.toString(), timeLeft(item)).joinToString(" · ").ifEmpty { null }
-                                    else -> item.productionYear?.takeIf { prefs.year }?.toString()
+                                    artwork -> listOfNotNull(item.episodeLabel ?: prefs.yearOf(item), timeLeft(item)).joinToString(" · ").ifEmpty { null }
+                                    else -> prefs.yearOf(item)
                                 },
                                 onClick = { tap(item) },
                                 onLongClick = actions.cards?.takeIf { !selecting && it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -267,7 +270,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                 }
                 else -> LazyColumn(state = list, contentPadding = padding, verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize().then(if (pinned) Modifier.fadeUnderBar { list.canScrollBackward } else Modifier)) {
                     if (!pinned) item(key = "top", contentType = "top") { scrollingTop() }
-                    items(state.items, key = { it.id }) { item ->
+                    items(safeItems, key = { it.id }) { item ->
                         Box {
                             ListRow(actions, item, onClick = { tap(item) })
                             if (selecting) SelectMark(item.id in selected, Modifier.align(Alignment.TopEnd))
@@ -359,10 +362,10 @@ private fun ListRow(actions: AppActions, item: MediaItem, onClick: () -> Unit = 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            prefs.facts(item).takeIf { it.isNotEmpty() }?.let {
+            factsOf(item).takeIf { it.isNotEmpty() }?.let {
                 Text(it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (prefs.overview && !descriptionHidden(item)) item.overview?.let {
+            plotOf(item)?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.copyOnLongPress(it, onClick))
             }
         }
@@ -580,6 +583,8 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 fun ArtistsGrid(actions: AppActions, library: MediaItem) {
     val vm = viewModel(key = "artists-${library.id}") { dev.nitrate.android.viewmodel.PagedViewModel { start, limit -> actions.server.albumArtists(library.id, start, limit) } }
     val state by vm.state.collectAsStateWithLifecycle()
+    // The titles as every part of the page shows them: spoiler-safe (an unseen episode "Episode 5", blurred).
+    val safeItems = spoilerSafe(state.items)
     val grid = rememberLazyGridState()
     LaunchedEffect(grid) { snapshotFlow { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }.collect { if (it >= state.items.size - 20) vm.loadMore() } }
     when {
@@ -628,12 +633,20 @@ private val FADE = 28.dp
 @Composable
 internal fun SharedView(actions: AppActions, view: BrowseView, state: dev.nitrate.android.viewmodel.BrowseState, more: () -> Unit, open: (MediaItem) -> Unit, modifier: Modifier, chosen: androidx.compose.runtime.MutableIntState? = null) {
     val prefs = LocalDisplayPrefs.current
+    // The facts line builder with this device's clock format, for the view to call outside composition.
+    val factsLine = androidx.compose.runtime.rememberUpdatedState<(MediaItem) -> String> { item ->
+        val now = dev.nitrate.android.nowMs()
+        prefs.facts(item) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }.joinToString(" · ")
+    }
     val type = MaterialTheme.typography
     val source = dev.nitrate.showviews.ShowSource(
         items = state.items, server = actions.server, titleOf = { it.name },
-        overviewOf = @Composable { item: MediaItem -> item.overview?.takeIf { prefs.overview && !descriptionHidden(item) } },
+        overviewOf = @Composable { item: MediaItem -> plotOf(item) },
         onOpen = open, onPlay = { actions.play(it, false) }, onNeedMore = more,
         complete = state.complete, lines = prefs.collageLines, tv = false, chosen = chosen, composition = prefs.composition,
+        // What's written about a title, as What's shown has it.
+        factsOf = { item -> factsLine.value(item) }, yearOf = { prefs.yearOf(it) },
+        genres = prefs.genres, cast = prefs.cast, similar = prefs.similar,
     )
     val style = dev.nitrate.showviews.ShowStyle(
         display = type.headlineSmall, title = type.titleMedium, body = type.bodyMedium, label = type.labelMedium, accent = accentColor(),

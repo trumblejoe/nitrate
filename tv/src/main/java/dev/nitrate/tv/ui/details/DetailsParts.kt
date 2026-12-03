@@ -129,7 +129,9 @@ internal fun HistoryLine(item: MediaItem) {
 /** "Ends 22:42" for what Play starts, from where it was left. */
 @Composable
 internal fun FinishTime(target: MediaItem?) {
-    if (!LocalDisplayPrefs.current.shows(DetailsPart.FINISH)) return
+    // What's shown's End time, and the details page's own part.
+    val prefs = LocalDisplayPrefs.current
+    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
     val at = DetailsFacts.endsAtMs(target, System.currentTimeMillis()) ?: return
     Quiet("Ends " + android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at)))
 }
@@ -148,7 +150,7 @@ internal fun ChaptersRow(item: MediaItem, repository: MediaServer, onPlayFrom: (
                     Card(onClick = { onPlayFrom(item, chapter.startMs) }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
                             val url = chapter.imageTag?.let { repository.chapterImageUrl(item, i, 440) }
-                            if (url != null) AsyncImage(url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(20.dp) else Modifier))
+                            if (url != null) AsyncImage(url, contentDescription = name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
                             else Text("${i + 1}", style = MaterialTheme.typography.headlineSmall)
                         }
                     }

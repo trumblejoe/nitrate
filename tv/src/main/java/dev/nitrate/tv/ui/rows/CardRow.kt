@@ -107,7 +107,8 @@ fun CardRow(
                     onPlay = { actions.onPlay(item) },
                     onLongClick = { actions.onEditRow(row) },
                     titleOnFocus = display.titlesOnFocus,
-                    logoUrl = if (wide && display.logoCards) repository.logoUrl(item) else null,
+                    // Logos on the pictures only while What's shown has logos on.
+                    logoUrl = if (wide && display.logoCards && dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.logos) repository.logoUrl(item) else null,
                     modifier = Modifier.focusRequester(requesters[i]),
                 )
             }

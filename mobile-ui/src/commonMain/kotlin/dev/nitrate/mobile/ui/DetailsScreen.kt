@@ -153,7 +153,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             // An episode's own still (no backdrop to show instead) blurs while it would give something away.
-                            modifier = Modifier.fillMaxSize().sharedArtwork(artKey).then(if (headerStill) Modifier.blur(16.dp) else Modifier).fadeBottom(0.55f).graphicsLayer {
+                            modifier = Modifier.fillMaxSize().sharedArtwork(artKey).then(if (headerStill) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier).fadeBottom(0.55f).graphicsLayer {
                                 if (wide) return@graphicsLayer
                                 // Parallax: the picture scrolls at half speed and fades as it leaves.
                                 val scrolled = if (list.firstVisibleItemIndex == 0) list.firstVisibleItemScrollOffset.toFloat() else size.height
@@ -204,7 +204,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     // A season: its own facts line in place of the show's facts.
                     if (season != null) SeasonFactsLine(seasonEpisodes)
-                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { prefs.facts(item).forEach { GlassChip(it) } }
+                    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { factsOf(item).forEach { GlassChip(it) } }
                     if (item.genres.isNotEmpty() && prefs.genres && season == null) Text(item.genres.take(4).joinToString("  •  "), color = accentTextColor(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                     // The parts each user can turn off: a show's airing, network and progress; an episode's
                     // neighbours; a film's or episode's credits and history.
@@ -231,7 +231,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         )
                     }
                     if (!music) PlaySection(actions, item, playTarget)
-                    if (!music) FinishTime(if (item.kind == ItemKind.SERIES) playTarget else item.takeIf { it.isPlayable })
+                    // A show: when what Play starts would end (a film's or episode's end time is in its facts line).
+                    if (!music && item.kind == ItemKind.SERIES) FinishTime(playTarget)
                     if (item.versions.size > 1) VersionChooser(item)
                     // The tracks Play starts with, and a way to change them (a show's page: its next episode).
                     if (!music) (if (item.isPlayable) item else playTarget)?.let { TrackLine(actions, it, chat = actions.container.detailsChat(actions.groupOf(item))) }
@@ -594,7 +595,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
             ) {
                 val spoiler = spoilerStill(episode)
                 actions.server.cardImage(episode, CardShape.WIDE, 240)?.let {
-                    AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (spoiler) Modifier.blur(16.dp) else Modifier))
+                    AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (spoiler) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
                 }
                 // Play straight from the list (not an episode the library doesn't have).
                 if (episode.isPlayable) Box(
@@ -647,7 +648,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
             // The group's own mark for this episode (entered from a group), beside its title.
             if (marker != null && episode.isPlayable) GroupMarkToggle(actions, episode, marker, Modifier.padding(start = 8.dp))
         }
-        episode.overview?.takeIf { LocalDisplayPrefs.current.overview && !descriptionHidden(episode) }?.let {
+        plotOf(episode)?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 8.dp).copyOnLongPress(it) { actions.open(episode, "ep-${episode.id}") })
         }

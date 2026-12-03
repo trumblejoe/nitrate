@@ -247,7 +247,7 @@ fun DetailsScreen(
                         val ep = focusedEpisode?.takeIf { f -> state.episodes.any { it.id == f.id } }
                         val prefs = LocalDisplayPrefs.current
                         Text(
-                            ep?.overview?.takeIf { prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(ep) }.orEmpty(),
+                            ep?.let { dev.nitrate.tv.ui.partners.plotOf(it) }.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,

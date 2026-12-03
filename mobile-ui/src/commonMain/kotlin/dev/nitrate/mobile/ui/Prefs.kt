@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.pages.AccentMode
+import dev.nitrate.core.pages.facts
 import dev.nitrate.core.pages.DisplayPrefs
 import kotlinx.coroutines.flow.flowOf
 
@@ -41,3 +42,14 @@ val DisplayPrefs.tintFromArtwork: Boolean get() = accent == AccentMode.ARTWORK
 /** Easy mode's sizes: everything ×1.1, text ×1.15 on top. */
 private const val EASY_SCALE = 1.1f
 private const val EASY_TEXT = 1.15f
+
+/**
+ * The facts line about [item] as What's shown has it (core `DisplayPrefs.facts`): every screen's, the
+ * end time in this device's clock format; [ratings] false leaves both ratings out (a row's look).
+ */
+@Composable
+internal fun factsOf(item: dev.nitrate.core.model.MediaItem, ratings: Boolean = true): List<String> {
+    val prefs = LocalDisplayPrefs.current
+    val now = dev.nitrate.android.nowMs()
+    return prefs.facts(item, ratings) { left -> dev.nitrate.mobile.platform.formatTime(now + left) }
+}

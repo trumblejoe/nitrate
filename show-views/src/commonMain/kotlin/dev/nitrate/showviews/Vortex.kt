@@ -212,7 +212,7 @@ internal fun Vortex(source: ShowSource, style: ShowStyle, host: ShowHost, modifi
             } else if (current != null) {
                 // The chosen title's name, low and small, so you know where you are without peeling.
                 BasicText(
-                    source.titleOf(current) + "  ·  " + facts(current),
+                    listOf(source.titleOf(current), source.factsOf(current)).filter { it.isNotEmpty() }.joinToString("  ·  "),
                     style = style.title.copy(color = Color.White.copy(alpha = 0.85f)),
                     maxLines = 1,
                     modifier = Modifier.align(Alignment.TopStart).padding(start = 28.dp, top = 18.dp),

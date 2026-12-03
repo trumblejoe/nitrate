@@ -84,7 +84,7 @@ fun ArtCaption(
                 color = if (st.catchUp) Color(0xFFFFC94D) else Color(0xDDFFFFFF),
             )
         }
-        if (!compact && !minimal && showOverview && prefs.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item)) item.overview?.let {
+        if (!compact && !minimal && showOverview) dev.nitrate.tv.ui.partners.plotOf(item)?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = Color.White.copy(alpha = 0.8f), textAlign = textAlign, modifier = Modifier.padding(top = 2.dp))
         }

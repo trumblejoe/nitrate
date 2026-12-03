@@ -85,6 +85,11 @@ fun descriptionHidden(item: MediaItem): Boolean {
     return dev.nitrate.core.partners.Spoilers.description(LocalDisplayPrefs.current, item, progress, info, lockedNow(item))
 }
 
+/** [item]'s story where it's shown at all: What's shown's Plot overviews on and nothing held back for spoilers; else null. */
+@Composable
+fun plotOf(item: MediaItem): String? =
+    item.overview?.takeIf { LocalDisplayPrefs.current.overview && !descriptionHidden(item) }
+
 /**
  * [items] as every screen shows them (core `Spoilers.safe`): an episode that would give something
  * away named "Episode 5", without its description and blurred; a film's description held back. Rows,
@@ -102,7 +107,7 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
 }
 
 /** Blurs a picture of [item] when it's shown spoiler-safe ([spoilerSafe]); any picture of a title goes through this. */
-fun Modifier.spoilerBlur(item: MediaItem): Modifier = if (item.spoiler) this.then(Modifier.blur(24.dp)) else this
+fun Modifier.spoilerBlur(item: MediaItem): Modifier = if (item.spoiler) this.then(Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp)) else this
 
 /** One item as screens show it (see the list form). */
 @Composable

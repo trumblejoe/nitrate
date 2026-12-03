@@ -217,7 +217,7 @@ internal fun Corridor(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                 )
             } else if (current != null) {
                 BasicText(
-                    source.titleOf(current) + "  ·  " + facts(current),
+                    listOf(source.titleOf(current), source.factsOf(current)).filter { it.isNotEmpty() }.joinToString("  ·  "),
                     style = style.title.copy(color = Color.White.copy(alpha = 0.85f)), maxLines = 1,
                     modifier = Modifier.align(Alignment.BottomStart).padding(start = 28.dp, bottom = 16.dp),
                 )

@@ -23,20 +23,23 @@ import dev.nitrate.core.model.formatRuntime
 import java.util.Date
 
 
-/** Year, runtime, ratings and the clock time it would finish if started now. */
+/**
+ * The facts line about [item] as What's shown has it (core `DisplayPrefs.facts`): every TV screen's,
+ * the end time in the TV's clock format; [ratings] false leaves both ratings out (a row's look).
+ */
+@Composable
+fun factsOf(item: MediaItem, ratings: Boolean = true): List<String> {
+    val prefs = LocalDisplayPrefs.current
+    val format = DateFormat.getTimeFormat(LocalContext.current)
+    val now = System.currentTimeMillis()
+    return prefs.facts(item, ratings) { left -> format.format(Date(now + left)) }
+}
+
+/** Year, runtime, when it would end, ratings and quality labels, as many whole facts as fit. */
 @Composable
 fun ItemMetaLine(item: MediaItem, modifier: Modifier = Modifier, showRatings: Boolean = true) {
-    val context = LocalContext.current
-    // The user's display choices decide which facts appear; a row can also turn ratings off.
-    val prefs = LocalDisplayPrefs.current.let { if (showRatings) it else it.copy(communityRating = false, criticRating = false) }
-    val parts = prefs.facts(item).toMutableList()
-    // The finish time is its own switch (Display → Details pages → Finish time).
-    if (prefs.runtime && prefs.shows(dev.nitrate.core.details.DetailsPart.FINISH)) item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }?.let { runtime ->
-        val remainingMs = runtime - item.user.positionMs
-        val endsAt = Date(System.currentTimeMillis() + remainingMs)
-        val at = parts.indexOf(formatRuntime(runtime)) + 1
-        parts.add(at.coerceAtLeast(0), "Ends at ${DateFormat.getTimeFormat(context).format(endsAt)}")
-    }
+    // The user's display choices decide which facts appear (end time included); a row can also turn ratings off.
+    val parts = factsOf(item, ratings = showRatings)
     if (parts.isEmpty()) return
     val style = MaterialTheme.typography.titleSmall
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()

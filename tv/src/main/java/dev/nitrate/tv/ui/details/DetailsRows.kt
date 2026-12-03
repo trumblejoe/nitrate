@@ -206,7 +206,7 @@ internal fun EpisodeLine(
             ) {
                 if (imageUrl != null) AsyncImage(
                     imageUrl, contentDescription = null, contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(20.dp) else Modifier),
+                    modifier = Modifier.fillMaxSize().then(if (blurred) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                 )
                 if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(androidx.compose.ui.graphics.Color(0x99000000))) {
                     Box(Modifier.fillMaxWidth(progress).height(4.dp).background(MaterialTheme.colorScheme.primary))
@@ -233,11 +233,11 @@ internal fun EpisodeLine(
                 listOfNotNull(
                     dev.nitrate.core.model.AirDates.status(episode, now) ?: episode.runtimeMs?.let(::formatRuntime),
                     dev.nitrate.core.details.DetailsFacts.airDate(episode, now).takeIf { !episode.isMissing && prefs.shows(dev.nitrate.core.details.DetailsPart.AIR_DATES) },
-                    dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) },
+                    dev.nitrate.core.details.DetailsFacts.rating(episode).takeIf { prefs.shows(dev.nitrate.core.details.DetailsPart.EPISODE_RATINGS) && prefs.communityRating },
                 ).joinToString("  ·  ").ifBlank { null }?.let {
                     Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                episode.overview?.takeIf { it.isNotBlank() && prefs.overview && !hideText && !episode.spoiler }?.let {
+                dev.nitrate.tv.ui.partners.plotOf(episode)?.takeIf { it.isNotBlank() && !hideText && !episode.spoiler }?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }

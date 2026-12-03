@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.search
 
+import dev.nitrate.core.pages.yearOf
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -168,7 +169,7 @@ fun SearchScreen(
                                     item.kind == dev.nitrate.core.model.ItemKind.MUSIC_ALBUM || item.kind == dev.nitrate.core.model.ItemKind.AUDIOBOOK -> item.albumArtist ?: item.artists.firstOrNull()
                                     item.kind == dev.nitrate.core.model.ItemKind.AUDIO -> item.runtimeMs?.let { ms -> "${ms / 60_000}:${(ms / 1000 % 60).toString().padStart(2, '0')}" }
                                     item.kind == dev.nitrate.core.model.ItemKind.MUSIC_ARTIST || item.kind == dev.nitrate.core.model.ItemKind.PLAYLIST || item.kind == dev.nitrate.core.model.ItemKind.TV_CHANNEL -> null
-                                    else -> item.productionYear?.toString()
+                                    else -> dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.yearOf(item)
                                 },
                                 onClick = { onClick(item) },
                             )

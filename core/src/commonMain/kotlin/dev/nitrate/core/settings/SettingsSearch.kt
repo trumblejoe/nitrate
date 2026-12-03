@@ -152,6 +152,7 @@ object SettingsSearch {
         // What's shown
         SettingEntry("What's shown", SettingsPlace.DISPLAY_SHOWN, "ratings badges facts"),
         SettingEntry("Ratings", SettingsPlace.DISPLAY_SHOWN, "stars critic score age rating"),
+        SettingEntry("End time", SettingsPlace.DISPLAY_SHOWN, "ends at finish clock runtime"),
         SettingEntry("Descriptions", SettingsPlace.DISPLAY_SHOWN, "overview plot tagline"),
         SettingEntry("Cast", SettingsPlace.DISPLAY_SHOWN, "actors people crew"),
         SettingEntry("More like this", SettingsPlace.DISPLAY_SHOWN, "similar recommendations"),

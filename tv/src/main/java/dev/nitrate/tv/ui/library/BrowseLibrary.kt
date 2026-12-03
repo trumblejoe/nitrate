@@ -116,6 +116,8 @@ fun BrowseLibrary(
         if (viewKey == null) BrowseViewModel(repository, displaySettings, library) else BrowseViewModel(repository, displaySettings, library, viewKey, startWith)
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    // The titles as every part of the page shows them: spoiler-safe (an unseen episode "Episode 5", blurred).
+    val safeItems = dev.nitrate.tv.ui.partners.spoilerSafe(state.items)
     val genres by vm.genres.collectAsStateWithLifecycle()
     val libraryFilters by vm.filters.collectAsStateWithLifecycle()
     val options = state.options
@@ -329,7 +331,7 @@ fun BrowseLibrary(
                 state.items.isEmpty() -> Text(if (options.filterCount > 0) "Nothing matches these filters." else "Nothing here yet.", style = MaterialTheme.typography.titleMedium)
                 else -> {
                     val args = ShowArgs(
-                        state.items, repository, music,
+                        safeItems, repository, music,
                         titleOf = { item -> if (selecting) (if (item.id in selected) "✓ " else "○ ") + item.name else item.name },
                         onOpen = ::tap, onPlay = onPlay, onNeedMore = vm::loadMore,
                         // The Bouncing box fills itself by letter; every other view uses the page's jump bar.
@@ -350,7 +352,7 @@ fun BrowseLibrary(
     // The title in focus (else the one last focused, else the first): its picture behind the page and,
     // with Stationary title details, its details at the top, as on Home.
     val shownIndex = when { focusedIndex >= 0 -> focusedIndex; lastFocused >= 0 -> lastFocused; else -> 0 }
-    val shown = state.items.getOrNull(shownIndex)
+    val shown = safeItems.getOrNull(shownIndex)
     val backdropUrl = shown?.let { repository.backdropUrl(it) }
     dev.nitrate.tv.ui.effects.PageBackdropSlot(backdropUrl, clean = true)
     // The picture whole behind the details; darker under the posters so their words read.
@@ -419,7 +421,7 @@ fun BrowseLibrary(
                 Text(if (options.filterCount > 0) "Nothing matches these filters." else "Nothing here yet.", style = MaterialTheme.typography.titleMedium)
             }
             else -> items(state.items.size, key = { state.items[it].id }) { i ->
-                val item = state.items[i]
+                val item = safeItems.getOrNull(i) ?: state.items[i]
                 val focus = (if (i == jumpedTo) Modifier.focusRequester(jumpFocus) else Modifier)
                     .then(if (i == entryIndex) Modifier.focusRequester(gridEntry) else Modifier)
                     .then(if (i == 0) Modifier.focusRequester(firstTitle) else Modifier)
@@ -809,10 +811,10 @@ internal fun ListCard(repository: MediaServer, item: MediaItem, modifier: Modifi
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                prefs.facts(item).takeIf { it.isNotEmpty() }?.let {
+                dev.nitrate.tv.ui.components.factsOf(item).takeIf { it.isNotEmpty() }?.let {
                     Text(it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
-                if (prefs.overview) item.overview?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                dev.nitrate.tv.ui.partners.plotOf(item)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) }
                 if (prefs.watchedMarks && item.user.played) Text("Watched", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }

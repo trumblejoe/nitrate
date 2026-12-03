@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -43,9 +44,12 @@ import dev.nitrate.core.pages.BrowseView
 import dev.nitrate.core.pages.CollageLines
 
 /**
- * What a shared show view gets from its app: the titles loaded so far, the server (pictures, and the
- * extra facts Volumes and Collage ask for), how to name, open and play a title, and more on demand.
- * [overviewOf] is a title's story when the user's settings (and spoiler hiding) allow it, else null.
+ * What a shared show view gets from its app: the titles loaded so far (spoiler-safe: a title that
+ * would give something away named "Episode 5" and marked, its pictures blurred here), the server
+ * (pictures, and the extra facts Volumes and Collage ask for), how to name, open and play a title,
+ * and more on demand. What's written about a title is the app's, as What's shown has it: [factsOf]
+ * its facts line, [yearOf] its year, [overviewOf] its story (else null), and whether [genres], [cast]
+ * and [similar] titles are shown at all. A view never builds these itself.
  */
 class ShowSource(
     val items: List<MediaItem>,
@@ -65,6 +69,13 @@ class ShowSource(
     val chosen: MutableIntState? = null,
     /** The Composition view's pattern. */
     val composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
+    /** A title's facts line ("2021 · PG-13 · 1h 56m · ★ 7.8"), as What's shown has it; "" for none. */
+    val factsOf: (MediaItem) -> String = { "" },
+    /** A title's year as What's shown has it; null when years are off. */
+    val yearOf: (MediaItem) -> String? = { null },
+    val genres: Boolean = true,
+    val cast: Boolean = true,
+    val similar: Boolean = true,
 )
 
 /** The app's type and accent, so the views read like the rest of it. */
@@ -150,21 +161,16 @@ internal fun rememberChoice(source: ShowSource): MutableIntState {
     return index
 }
 
-/** "2021 · PG-13 · 1h 56m · ★ 7.8". */
-internal fun facts(item: MediaItem): String = listOfNotNull(
-    item.productionYear?.toString(),
-    item.officialRating,
-    item.runtimeMs?.let { ms -> val m = (ms / 60_000).toInt(); if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m" },
-    item.communityRating?.let { r -> "★ " + ((r * 10).toInt() / 10f).toString() },
-).joinToString(" · ")
 
 /** A title's poster (or a picture of [kind]), its name on a plain card until (or unless) it loads ([named]: a picture behind words named elsewhere goes without). */
 @Composable
 internal fun Picture(item: MediaItem, server: MediaServer, style: ShowStyle, modifier: Modifier, kind: ImageKind = ImageKind.PRIMARY, heightPx: Int = 600, corner: Int = 8, named: Boolean = true) {
+    // A title that would give something away: its picture blurred, the same strength as every screen's.
+    val blur = if (item.spoiler) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier
     Box(modifier.clip(RoundedCornerShape(corner.dp)).background(Color(0xFF2A2E3A)), contentAlignment = Alignment.Center) {
         if (named) BasicText(item.name, style = style.label.copy(color = Color(0xCCFFFFFF)), maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(8.dp))
         val url = if (kind == ImageKind.BACKDROP) server.backdropUrl(item, heightPx * 16 / 9) else server.imageUrl(item, kind, heightPx)
-        AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(blur))
     }
 }
 
@@ -192,7 +198,7 @@ internal fun PeelDetails(item: MediaItem, source: ShowSource, style: ShowStyle, 
     val ink = if (dark) Color.White else Color(0xFF1C1A16)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BasicText(source.titleOf(item), style = style.display.copy(color = ink), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        BasicText(facts(item), style = style.label.copy(color = ink.copy(alpha = 0.7f)))
+        source.factsOf(item).takeIf { it.isNotEmpty() }?.let { BasicText(it, style = style.label.copy(color = ink.copy(alpha = 0.7f))) }
         source.overviewOf(item)?.let { BasicText(it, style = style.body.copy(color = ink.copy(alpha = 0.85f)), maxLines = 6, overflow = TextOverflow.Ellipsis) }
         Box(Modifier.padding(top = 6.dp)) {
             PeelButtons(chosen, style, dark, onDetails = { source.onOpen(item) }, onPlay = { source.onPlay(item) })

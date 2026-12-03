@@ -516,6 +516,7 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayP
         Triple("Age rating", "PG-13, TV-14", Pair({ p -> p.officialRating }, { p, v -> p.copy(officialRating = v) })),
         Triple("Year", null, Pair({ p -> p.year }, { p, v -> p.copy(year = v) })),
         Triple("Runtime", "1h 56m", Pair({ p -> p.runtime }, { p, v -> p.copy(runtime = v) })),
+        Triple("End time", "Ends at 9:55 PM", Pair({ p -> p.endTime }, { p, v -> p.copy(endTime = v) })),
         Triple("Genres", "Drama • Mystery", Pair({ p -> p.genres }, { p, v -> p.copy(genres = v) })),
         Triple("Plot overviews", "On Home and details pages", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
         Triple("Taglines", "On details pages", Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),

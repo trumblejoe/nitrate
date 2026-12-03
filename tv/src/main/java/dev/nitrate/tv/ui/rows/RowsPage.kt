@@ -639,7 +639,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
         if (item == null) return@Column
         // Minimal: the title's logo in place of its name, when it has one.
         var logoFailed by remember(logoUrl) { mutableStateOf(false) }
-        if (logoUrl != null && !logoFailed) coil3.compose.AsyncImage(
+        if (logoUrl != null && LocalDisplayPrefs.current.logos && !logoFailed) coil3.compose.AsyncImage(
             model = logoUrl, contentDescription = item.displayTitle, onError = { logoFailed = true },
             alignment = Alignment.BottomStart, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
             modifier = Modifier.height(64.dp).fillMaxWidth(0.6f),
@@ -659,7 +659,7 @@ private fun FocusedSummary(item: MediaItem?, inTogetherRow: Boolean, size: dev.n
             )
         }
         // Compact and Minimal leave the description out, as a caption does.
-        item.overview?.takeIf { size == dev.nitrate.core.pages.CaptionSize.NORMAL && LocalDisplayPrefs.current.overview && !dev.nitrate.tv.ui.partners.descriptionHidden(item) }?.let {
+        dev.nitrate.tv.ui.partners.plotOf(item)?.takeIf { size == dev.nitrate.core.pages.CaptionSize.NORMAL }?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)

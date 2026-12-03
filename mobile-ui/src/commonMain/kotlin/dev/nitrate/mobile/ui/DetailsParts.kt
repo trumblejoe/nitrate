@@ -100,7 +100,9 @@ internal fun HistoryLine(item: MediaItem) {
 /** "Ends 22:42" for what Play starts, from where it was left. */
 @Composable
 internal fun FinishTime(target: MediaItem?) {
-    if (!LocalDisplayPrefs.current.shows(DetailsPart.FINISH)) return
+    // What's shown's End time, and the details page's own part.
+    val prefs = LocalDisplayPrefs.current
+    if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
     val at = DetailsFacts.endsAtMs(target, dev.nitrate.android.nowMs()) ?: return
     Quiet("Ends " + dev.nitrate.mobile.platform.formatTime(at))
 }
@@ -150,7 +152,7 @@ internal fun ChaptersRow(actions: AppActions, item: MediaItem) {
                 Column(Modifier.width(160.dp).pressable({ dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, chapter.startMs) })) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
                         val url = chapter.imageTag?.let { actions.server.chapterImageUrl(item, i, 320) }
-                        if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(16.dp) else Modifier))
+                        if (url != null) AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (hidden) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier))
                         else Text("${i + 1}", style = MaterialTheme.typography.titleLarge)
                     }
                     Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))

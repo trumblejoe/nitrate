@@ -113,7 +113,8 @@ internal fun TitleGrid(
     var focusedIndex by remember { mutableStateOf(-1) }
     // Kept with the page: Back from a title's details page comes back to it (GridReturn).
     var lastFocused by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(-1) }
-    val list = items.orEmpty()
+    // Spoiler-safe as every screen shows titles (an unseen episode "Episode 5", blurred).
+    val list = dev.nitrate.tv.ui.partners.spoilerSafe(items.orEmpty())
     val leading = 0
     // ▼ from the bar: into the grid at the title last used, else the first in sight.
     val gridEntry = remember { FocusRequester() }

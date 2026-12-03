@@ -137,7 +137,7 @@ internal fun Panes(source: ShowSource, style: ShowStyle, host: ShowHost, modifie
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         BasicText(source.titleOf(item), style = style.display.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        BasicText(facts(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)))
+                        BasicText(source.factsOf(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)))
                         source.overviewOf(item)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.88f)), maxLines = 3, overflow = TextOverflow.Ellipsis) }
                     }
                 }

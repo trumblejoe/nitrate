@@ -195,7 +195,7 @@ fun FilmStripRow(row: MediaRow, repository: MediaServer, actions: RowActions, si
         if (caption) row.items.getOrNull(gate)?.let { item ->
             Column(Modifier.padding(start = RowPadding, top = 4.dp)) {
                 Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val line = listOfNotNull(item.episodeLabel) + prefs.facts(item).take(4)
+                val line = listOfNotNull(item.episodeLabel) + dev.nitrate.tv.ui.components.factsOf(item).take(4)
                 if (line.isNotEmpty()) Text(line.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("OK for details  ·  ▶ to play", style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.padding(top = 4.dp))
             }
@@ -334,7 +334,7 @@ fun CressidaRow(row: MediaRow, repository: MediaServer, actions: RowActions, dis
                     )
                     Column(Modifier.align(Alignment.BottomEnd).padding(20.dp).fillMaxWidth(0.48f), horizontalAlignment = Alignment.End) {
                         item.episodeLabel?.let { Text(it, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold) }
-                        val facts = prefs.facts(item).take(3)
+                        val facts = dev.nitrate.tv.ui.components.factsOf(item).take(3)
                         if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), fontSize = 22.sp, maxLines = 1)
                     }
                 }

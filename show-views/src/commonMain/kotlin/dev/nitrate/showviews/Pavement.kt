@@ -208,7 +208,7 @@ internal fun Pavement(source: ShowSource, style: ShowStyle, host: ShowHost, modi
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 BasicText(source.titleOf(current), style = style.display.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(facts(current), style = style.label.copy(color = Sun))
+                BasicText(source.factsOf(current), style = style.label.copy(color = Sun))
                 source.overviewOf(current)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.88f)), maxLines = 5, overflow = TextOverflow.Ellipsis) }
                 BasicText(if (source.tv) "▶ on down the street · ◀ back · OK open" else "Drag to move on, tap to open", style = style.label.copy(color = Color.White.copy(alpha = 0.5f)))
             }

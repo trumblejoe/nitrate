@@ -19,6 +19,8 @@ data class DisplayPrefs(
     val officialRating: Boolean = true,
     val year: Boolean = true,
     val runtime: Boolean = true,
+    /** "Ends at 9:55 PM" after the runtime on facts lines and beside Play: when what's started now would finish. */
+    val endTime: Boolean = true,
     val genres: Boolean = true,
     val overview: Boolean = true,
     val tagline: Boolean = true,
@@ -345,22 +347,35 @@ enum class AccentMode(val label: String, val argb: Long?) {
     SKY("Sky", 0xFF5AB0FF),
 }
 
-/** Year, age rating, runtime, ratings and quality badges for [item], each only if shown. */
-fun DisplayPrefs.facts(item: MediaItem): List<String> = buildList {
-    if (year) {
-        val start = item.productionYear
-        if (item.kind == ItemKind.SERIES) {
-            start?.let { add(if (item.endYear != null && item.endYear != it) "$it–${item.endYear}" else "$it") }
-        } else {
-            start?.let { add(it.toString()) }
-        }
-    }
+/**
+ * The facts line about [item], every screen's (cards' captions, details pages, lists, show views,
+ * both apps): year, age rating, runtime, when it would end, ratings and quality labels, each only as
+ * What's shown has it. [ratings] false leaves both ratings out (a row's look can); [endsAt] formats
+ * the clock time something started now would end, given how long is left (the app's clock and
+ * format), null leaving the end time out.
+ */
+fun DisplayPrefs.facts(item: MediaItem, ratings: Boolean = true, endsAt: ((remainingMs: Long) -> String)? = null): List<String> = buildList {
+    yearOf(item)?.let { add(it) }
     if (officialRating) item.officialRating?.let { add(it) }
-    if (runtime) item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }?.let { add(formatRuntime(it)) }
-    if (communityRating) item.communityRating?.let { add("★ ${formatOneDecimal(it.toDouble())}") }
-    if (criticRating) item.criticRating?.let { add("${it.toInt()}% critics") }
+    val length = item.runtimeMs?.takeIf { item.kind != ItemKind.SERIES }
+    if (runtime) length?.let { add(formatRuntime(it)) }
+    if (endTime && endsAt != null) length?.let { add("Ends at " + endsAt((it - item.user.positionMs).coerceAtLeast(0))) }
+    if (ratings) ratingsOf(item).forEach { add(it) }
     if (qualityBadges) addAll(item.badges)
 }
+
+/** [item]'s year as What's shown has it: a show's run ("2021–2024"), else its year; null when years are off or unknown. */
+fun DisplayPrefs.yearOf(item: MediaItem): String? {
+    if (!year) return null
+    val start = item.productionYear ?: return null
+    return if (item.kind == ItemKind.SERIES && item.endYear != null && item.endYear != start) "$start–${item.endYear}" else "$start"
+}
+
+/** [item]'s ratings as What's shown has them: "★ 7.8" and "91% critics". */
+fun DisplayPrefs.ratingsOf(item: MediaItem): List<String> = listOfNotNull(
+    item.communityRating?.takeIf { communityRating }?.let { "★ ${formatOneDecimal(it.toDouble())}" },
+    item.criticRating?.takeIf { criticRating }?.let { "${it.toInt()}% critics" },
+)
 
 /** A label shown on artwork or a details page for picture and sound quality. */
 object QualityBadges {

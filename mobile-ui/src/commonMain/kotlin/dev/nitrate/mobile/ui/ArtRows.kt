@@ -142,7 +142,7 @@ fun FilmStripRow(row: MediaRow, actions: AppActions) {
         row.items.getOrNull(gate)?.let { item ->
             Column(Modifier.padding(horizontal = ScreenPadding).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                val line = listOfNotNull(item.episodeLabel) + prefs.facts(item).take(4)
+                val line = listOfNotNull(item.episodeLabel) + factsOf(item).take(4)
                 if (line.isNotEmpty()) Text(line.joinToString("  ·  "), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, maxLines = 1)
                 LocalCardLine.current(item)?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
@@ -269,7 +269,7 @@ fun CressidaCard(item: MediaItem, actions: AppActions, sharedKey: String, displa
         Column(Modifier.align(Alignment.BottomEnd).padding(18.dp).fillMaxWidth(0.5f), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item.episodeLabel?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge) }
             LocalCardLine.current(item)?.let { Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.End) }
-            val facts = prefs.facts(item).take(3)
+            val facts = factsOf(item).take(3)
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
             if (compact) {
                 Box(Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(accent).pressable({ actions.playOrOpen(item) }), Alignment.Center) {

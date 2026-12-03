@@ -19,6 +19,9 @@ import dev.nitrate.core.pages.DisplayPrefs
  * played then). [safe] makes the copy every screen shows, so no screen has to remember.
  */
 object Spoilers {
+    /** How strongly a hidden picture is blurred, in dp: the same on every card, page and view of both apps. */
+    const val BLUR_DP: Int = 24
+
     /**
      * Seen in one of the user's playlists (each playlist keeps its own record, apart from the user's own
      * Watched marks): set by the app at sign-in. For spoilers only: seen anywhere is seen.

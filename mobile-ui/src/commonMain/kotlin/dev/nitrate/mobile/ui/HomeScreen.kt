@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.yearOf
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.aspectRatio
 import dev.nitrate.core.model.ImageKind
@@ -293,7 +294,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             shape = CardShape.WIDE,
                             width = 272.dp,
                             title = item.displayTitle.takeIf { display.showTitles },
-                            subtitle = line(item) ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs()) ?: item.episodeLabel ?: item.productionYear?.toString(), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
+                            subtitle = line(item) ?: listOfNotNull(dev.nitrate.core.model.AirDates.status(item, dev.nitrate.android.nowMs()) ?: item.episodeLabel ?: LocalDisplayPrefs.current.yearOf(item), timeLeft(item)).joinToString(" · ").takeIf { display.showTitles },
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -309,7 +310,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             shape = CardShape.POSTER,
                             width = 128.dp,
                             title = item.name.takeIf { display.showTitles },
-                            subtitle = line(item) ?: item.productionYear?.toString().takeIf { display.showTitles },
+                            subtitle = line(item) ?: LocalDisplayPrefs.current.yearOf(item).takeIf { display.showTitles },
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
@@ -454,11 +455,11 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
             item.episodeLabel?.let { Text(it, color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleSmall) }
             LocalCardLine.current(item)?.let { Text(it, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             if (options.showDetails) {
-                val facts = prefs.facts(item).let { f -> if (options.showRatings) f else f.filterNot { it.startsWith("★") } }
+                val facts = factsOf(item, ratings = options.showRatings)
                 if (facts.isNotEmpty()) Text(facts.take(5).joinToString("  ·  "), color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (options.showOverview && prefs.overview && !descriptionHidden(item)) {
-                item.overview?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+            if (options.showOverview) {
+                plotOf(item)?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                 PillButton(if (item.kind == ItemKind.SERIES) "Watch" else if (item.user.positionMs > 0) "Resume" else "Play", Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })

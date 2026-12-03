@@ -269,7 +269,7 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
             ) {
                 val align = if (box.centred) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start
                 BasicText(source.titleOf(current), style = style.display.copy(color = Color.White, textAlign = align), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                BasicText(facts(current), style = style.label.copy(color = Color.White.copy(alpha = 0.8f), textAlign = align))
+                BasicText(source.factsOf(current), style = style.label.copy(color = Color.White.copy(alpha = 0.8f), textAlign = align))
                 source.overviewOf(current)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.85f), textAlign = align), maxLines = if (box.centred) 2 else 3, overflow = TextOverflow.Ellipsis) }
             }
         }
@@ -311,7 +311,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     BasicText(source.titleOf(item), style = style.display.copy(color = Color.White), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    BasicText(facts(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)))
+                    BasicText(source.factsOf(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)))
                     source.overviewOf(item)?.let { BasicText(it, style = style.body.copy(color = Color.White.copy(alpha = 0.88f)), maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
@@ -340,7 +340,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     BasicText(source.titleOf(item), style = style.title.copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    BasicText(facts(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1)
+                    BasicText(source.factsOf(item), style = style.label.copy(color = Color.White.copy(alpha = 0.8f)), maxLines = 1)
                 }
             }
             SlotKind.MEDIUM, SlotKind.SMALL -> Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -354,7 +354,7 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                 val words = if (medium) 1f else if (chosen) 1f else 0f
                 Column(Modifier.graphicsLayer { alpha = words }) {
                     BasicText(source.titleOf(item), style = (if (medium) style.title else style.label).copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (medium) item.productionYear?.let { BasicText(it.toString(), style = style.label.copy(color = Color.White.copy(alpha = 0.6f))) }
+                    if (medium) source.yearOf(item)?.let { BasicText(it, style = style.label.copy(color = Color.White.copy(alpha = 0.6f))) }
                 }
             }
         }

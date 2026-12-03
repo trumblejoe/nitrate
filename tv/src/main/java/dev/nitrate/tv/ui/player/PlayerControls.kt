@@ -193,7 +193,7 @@ internal fun TitleCardView(card: TitleCard, onClick: () -> Unit, modifier: Modif
                     val blur = dev.nitrate.tv.ui.partners.spoilerStill(card.item)
                     coil3.compose.AsyncImage(
                         card.imageUrl, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(20.dp) else Modifier),
+                        modifier = Modifier.matchParentSize().then(if (blur) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
                     )
                 }
                 if (card.now) {
