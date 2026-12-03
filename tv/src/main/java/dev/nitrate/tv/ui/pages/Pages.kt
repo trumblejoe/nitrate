@@ -240,11 +240,9 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         Triple("Quality labels (4K, HDR, Dolby Vision, Atmos)", { p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) }),
         Triple("Watched ticks", { p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) }),
         Triple("Unwatched counts", { p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) }),
-        Triple("Continue Watching and Next Up in one row (Home)", { p -> p.combineContinueNextUp }, { p, v -> p.copy(combineContinueNextUp = v) }),
         Triple("Logos", { p -> p.logos }, { p, v -> p.copy(logos = v) }),
         Triple("Cast & crew", { p -> p.cast }, { p, v -> p.copy(cast = v) }),
         Triple("More like this", { p -> p.similar }, { p, v -> p.copy(similar = v) }),
-        Triple("Group chat", { p -> p.chatOn }, { p, v -> p.copy(chatOn = v) }),
     )
     @Composable
     fun Toggle(label: String, detail: String?, on: Boolean, modifier: Modifier = Modifier, flip: () -> Unit) = ListItem(
@@ -518,6 +516,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 trailingContent = { Text("${prefs.cardTitles.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
+        // A Home layout choice (it was in What's shown).
+        item { Toggle("Continue Watching and Next Up in one row", "On Home", prefs.combineContinueNextUp) { update { it.copy(combineContinueNextUp = !it.combineContinueNextUp) } } }
                 item(key = "accent") {
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Accent colour", style = MaterialTheme.typography.titleMedium, )
@@ -655,6 +655,8 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 }
                 item { Toggle("Audio description", null, prefs.describedAudio) { update { it.copy(describedAudio = !it.describedAudio) } } }
                 item { Toggle("Theme music", null, prefs.themeMusic ?: true) { update { it.copy(themeMusic = !(it.themeMusic ?: true)) } } }
+                // The group's conversation in the player (it was in What's shown).
+                item { Toggle("Group chat", "A watch group's conversation in the player", prefs.chatOn) { update { it.copy(chatOn = !it.chatOn) } } }
                 item { Heading("All your devices", dev.nitrate.core.settings.SettingScope.EVERYWHERE) }
                 item { Toggle("Hide spoilers", null, prefs.hideSpoilers) { update { it.copy(hideSpoilers = !it.hideSpoilers) } } }
                 item { Heading("This TV", dev.nitrate.core.settings.SettingScope.DEVICE) }

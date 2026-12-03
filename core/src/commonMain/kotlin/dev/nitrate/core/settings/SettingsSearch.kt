@@ -176,7 +176,8 @@ object SettingsSearch {
         SettingEntry("Progress on cards", SettingsPlace.DISPLAY_SHOWN, "bar circle none progress"),
         SettingEntry("Watched marks", SettingsPlace.DISPLAY_SHOWN, "tick check played"),
         SettingEntry("Titles under cards", SettingsPlace.DISPLAY_SHOWN, "names labels"),
-        SettingEntry("Continue Watching and Next Up as one row", SettingsPlace.DISPLAY_SHOWN, "combine merge home rows"),
+        SettingEntry("Continue Watching and Next Up as one row", SettingsPlace.DISPLAY, "combine merge home rows"),
+        SettingEntry("Group chat", SettingsPlace.WATCHING, "chat watch group conversation messages player"),
         // While watching
         SettingEntry("While watching", SettingsPlace.WATCHING, "player"),
         SettingEntry("Before it plays", SettingsPlace.BEFORE_IT_PLAYS, "pre-rolls intros trailers cinema mode verses", T),

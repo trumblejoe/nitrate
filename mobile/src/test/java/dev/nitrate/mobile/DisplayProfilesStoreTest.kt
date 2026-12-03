@@ -66,6 +66,15 @@ class DisplayProfilesStoreTest {
     }
 
     @Test
+    fun followingMyOwnProgressOnAShowIsTheSameInEveryProfileAndDoesNotStartOne() = runBlocking {
+        val s = store()
+        s.savePrefs(user, DisplayPrefs(ownSpoilerShows = setOf("series-1")))
+        assertEquals("tv", s.activeProfile(user).first())
+        s.createProfile(user, "Bedroom", from = "phone")
+        assertEquals(setOf("series-1"), s.prefs(user).first().ownSpoilerShows)
+    }
+
+    @Test
     fun newProfileCopiesItsStartingPointAndDeletingFallsBack() = runBlocking {
         val s = store()
         val a = s.createProfile(user, "Lounge", from = "tv")

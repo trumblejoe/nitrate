@@ -244,21 +244,26 @@ class DisplaySettingsStore(
         removeRaw(userId, LAYOUT + PageKeys.custom(id))
     }
 
-    /** What to show about items (ratings, overviews, badges...); spoiler hiding is the same on every device. */
+    /**
+     * What to show about items (ratings, overviews, badges...). Spoiler hiding and the shows kept to the
+     * user's own spoiler rules ("follow my own progress") are the user's on every device and profile,
+     * kept apart from the display profile ([SharedPrefs]), as are the playlists marked for recaps.
+     */
     fun prefs(userId: String): Flow<DisplayPrefs> = store.data.map { prefs ->
         val own = prefs[resolve(prefs, userId, PREFS)]?.let { runCatching { DisplayPrefs.decode(json, it) }.getOrNull() } ?: DisplayPrefs()
         val shared = prefs[prefKey(userId, DisplayProfiles.SHARED)]?.let { runCatching { json.decodeFromString<SharedPrefs>(it) }.getOrNull() }
-        if (shared != null) own.copy(hideSpoilers = shared.hideSpoilers, recapPlaylists = shared.recapPlaylists) else own.copy(recapPlaylists = emptySet())
+        if (shared != null) own.copy(hideSpoilers = shared.hideSpoilers, recapPlaylists = shared.recapPlaylists, ownSpoilerShows = shared.ownSpoilerShows)
+        else own.copy(recapPlaylists = emptySet(), ownSpoilerShows = emptySet())
     }
 
     suspend fun savePrefs(userId: String, prefs: DisplayPrefs) {
         val before = prefs(userId).first()
-        if (before.hideSpoilers != prefs.hideSpoilers || before.recapPlaylists != prefs.recapPlaylists) {
-            saveRaw(userId, DisplayProfiles.SHARED, json.encodeToString(SharedPrefs(hideSpoilers = prefs.hideSpoilers, recapPlaylists = prefs.recapPlaylists)))
+        if (before.hideSpoilers != prefs.hideSpoilers || before.recapPlaylists != prefs.recapPlaylists || before.ownSpoilerShows != prefs.ownSpoilerShows) {
+            saveRaw(userId, DisplayProfiles.SHARED, json.encodeToString(SharedPrefs(hideSpoilers = prefs.hideSpoilers, recapPlaylists = prefs.recapPlaylists, ownSpoilerShows = prefs.ownSpoilerShows)))
         }
         // Only a change to the profile's own settings is saved to it (so turning spoilers on or
         // off, or marking a playlist, doesn't start a profile from a built-in one).
-        fun own(p: DisplayPrefs) = p.copy(hideSpoilers = false, recapPlaylists = emptySet())
+        fun own(p: DisplayPrefs) = p.copy(hideSpoilers = false, recapPlaylists = emptySet(), ownSpoilerShows = emptySet())
         if (own(before) != own(prefs)) saveRaw(userId, PREFS, json.encodeToString(own(prefs)))
     }
 
@@ -335,4 +340,4 @@ class DisplaySettingsStore(
 
 /** Display settings that are the same on every device, whatever its profile. */
 @kotlinx.serialization.Serializable
-internal data class SharedPrefs(val hideSpoilers: Boolean = false, val recapPlaylists: Set<String> = emptySet())
+internal data class SharedPrefs(val hideSpoilers: Boolean = false, val recapPlaylists: Set<String> = emptySet(), val ownSpoilerShows: Set<String> = emptySet())

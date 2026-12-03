@@ -447,6 +447,8 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
     item(key = "titles") {
         Choice("Titles under cards", prefs.cardTitles.label) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }
+    // A Home layout choice (it was in What's shown).
+    item(key = "combine") { Toggle("Continue and Next Up together", "One row on Home", prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
     item(key = "grid") {
         // A library's full list: tabs and bar pinned, or scrolling away with the posters.
         val grids = dev.nitrate.core.pages.GridLayout.entries
@@ -456,6 +458,8 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
 
 /** What Nitrate does around what you play (display profile settings). */
 internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
+    // The group's conversation in the player (it was in What's shown).
+    item(key = "group_chat") { Toggle("Group chat", "A watch group's conversation in the player", prefs.chatOn) { v -> update { it.copy(chatOn = v) } } }
     item(key = "credit_scenes") {
         Toggle(
             "Skip to scenes in the credits", null,
@@ -518,23 +522,21 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayP
         Triple("Runtime", "1h 56m", Pair({ p -> p.runtime }, { p, v -> p.copy(runtime = v) })),
         Triple("End time", "Ends at 9:55 PM", Pair({ p -> p.endTime }, { p, v -> p.copy(endTime = v) })),
         Triple("Genres", "Drama • Mystery", Pair({ p -> p.genres }, { p, v -> p.copy(genres = v) })),
-        Triple("Plot overviews", "On Home and details pages", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
+        Triple("Plot overviews", "Wherever a title's story is shown", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
         Triple("Taglines", "On details pages", Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),
         Triple("Quality labels", "4K, HDR, Dolby Vision, Atmos, 5.1", Pair({ p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) })),
         Triple("Watched ticks", "On cards and episodes", Pair({ p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) })),
         Triple("Unwatched counts", "On shows", Pair({ p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) })),
-        Triple("Continue and Next Up together", "One row on Home", Pair({ p -> p.combineContinueNextUp }, { p, v -> p.copy(combineContinueNextUp = v) })),
         Triple("Logos", "Title art instead of text", Pair({ p -> p.logos }, { p, v -> p.copy(logos = v) })),
         Triple("Cast & crew", "On details pages", Pair({ p -> p.cast }, { p, v -> p.copy(cast = v) })),
         Triple("More like this", "On details pages", Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
-        Triple("Group chat", null, Pair({ p -> p.chatOn }, { p, v -> p.copy(chatOn = v) })),
     )
     toggles.forEach { (label, detail, get) ->
         item(key = "pref-$label") { Toggle(label, detail, get.first(prefs)) { v -> update { get.second(it, v) } } }
     }
     item(key = "pref-progress") {
-        // A bar along the card, a small circle in its corner, or nothing.
-        Toggle("Progress on cards", prefs.progress.label, prefs.progress != dev.nitrate.core.pages.ProgressStyle.NONE) { _ ->
+        // A bar along the card, a small circle in its corner, or nothing: three choices, so a choice, not a switch.
+        Choice("Progress on cards", prefs.progress.label) {
             update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) }
         }
     }
