@@ -4,6 +4,7 @@ import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
+import dev.nitrate.core.model.showPictured
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -33,6 +34,8 @@ data class DisplayPrefs(
     val watchedMarks: Boolean = true,
     val unwatchedCounts: Boolean = true,
     val logos: Boolean = true,
+    /** An episode's card: its show's poster (its own picture only when the show has none), or its own picture. */
+    val episodePictures: EpisodePictures = EpisodePictures.SHOW,
     val cast: Boolean = true,
     val similar: Boolean = true,
     /** The details-page parts turned off (core `details/DetailsPart`); empty: all of them show. */
@@ -330,6 +333,14 @@ enum class PopupKey(val label: String) { LEFT("Left"), RIGHT("Right"), UP("Up") 
 
 @Serializable
 enum class CardTitles(val label: String) { BY_ROW("As each row is set"), ALWAYS("Always"), NEVER("Never") }
+
+/** What an episode's card shows. Saved by name: never rename one. */
+@Serializable
+enum class EpisodePictures(val label: String) { SHOW("The show's poster"), OWN("The episode's own picture") }
+
+/** [item] as its card pictures it: an episode by its show unless the episode's own picture is chosen. */
+fun DisplayPrefs.cardPicture(item: MediaItem): MediaItem =
+    if (episodePictures == EpisodePictures.SHOW) item.showPictured() else item
 
 /** Where the accent colour comes from. */
 @Serializable

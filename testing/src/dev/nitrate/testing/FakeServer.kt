@@ -53,6 +53,8 @@ class FakeServer : MediaServer {
         indexNumber = n, runtimeMs = 2_700_000, overview = if (longOverviews) LONG_EPISODE.replace("#", "$n") else "Something flickers in booth $n.", user = UserState(played = played),
         // A week apart from 3 Jan 2021, each with its own rating.
         premiereDateMs = 1_609_632_000_000L + ((season - 1) * 6 + n - 1) * 604_800_000L, communityRating = 7.4f + n * 0.2f,
+        // Its own still and its show's poster, as Jellyfin sends them.
+        images = dev.nitrate.core.model.ItemImages(primary = "still", seriesPrimary = "poster"),
     )
 
     /** A special that aired before season 2 (where viewing order puts it), already watched. */
@@ -210,6 +212,8 @@ class FakeServer : MediaServer {
 
     override fun imageUrl(item: MediaItem, kind: ImageKind, maxHeight: Int): String? = when {
         kind == ImageKind.BACKDROP -> backdropUrl(item)
+        // An episode pictured by its show (no picture of its own asked for): the show's poster, and no thumb (wide cards take the show's backdrop).
+        item.kind == ItemKind.EPISODE && item.images.primary == null && item.images.seriesPrimary != null -> if (kind == ImageKind.PRIMARY) art("${artKey(item)}-poster") else null
         item.kind == ItemKind.EPISODE -> art("episode-${(item.indexNumber ?: 1).coerceIn(1, 6)}")
         item.kind == ItemKind.LIBRARY -> art(if (item.collection == CollectionKind.MOVIES) "m2-backdrop" else "series-1-backdrop")
         else -> art("${artKey(item)}-poster")

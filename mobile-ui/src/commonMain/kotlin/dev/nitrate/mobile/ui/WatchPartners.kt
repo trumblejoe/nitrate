@@ -92,7 +92,7 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     val standings = LocalGroupStandings.current
     val progress = WatchPartners.spoilerProgress(LocalPartnerProgress.current, info)
     return androidx.compose.runtime.remember(items, prefs, info, standings, progress) {
-        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
+        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = dev.nitrate.mobile.platform.pictureBlurWorks) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
     }
 }
 

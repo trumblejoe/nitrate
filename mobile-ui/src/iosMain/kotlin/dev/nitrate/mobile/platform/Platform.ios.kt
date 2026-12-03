@@ -65,6 +65,8 @@ actual fun formatPattern(ms: Long, pattern: String): String = NSDateFormatter().
     setLocalizedDateFormatFromTemplate(pattern)
 }.stringFromDate(date(ms))
 
+actual val pictureBlurWorks: Boolean = true
+
 actual fun timeZoneOffsetMs(): Long = NSTimeZone.localTimeZone.secondsFromGMTForDate(NSDate()) * 1000L
 
 actual fun timeZoneOffsetMsAt(ms: Long): Long = NSTimeZone.localTimeZone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(ms / 1000.0)) * 1000L

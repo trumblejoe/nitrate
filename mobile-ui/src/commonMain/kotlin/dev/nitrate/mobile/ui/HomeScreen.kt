@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.aspectRatio
@@ -270,7 +271,8 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
     // Poster and Artwork rows: the next cards' pictures load before they scroll in (the other styles do their own).
     val cardState = rememberLazyListState()
     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) {
-        PrefetchAlongRow(cardState, row.items) { listOf(actions.server.rowCardImage(it, display)) }
+        val cardPrefs = LocalDisplayPrefs.current
+        PrefetchAlongRow(cardState, row.items) { listOf(actions.server.rowCardImage(cardPrefs.cardPicture(it), display)) }
     }
     // Every style says where the user stands on a shared title (the Watching together row's cards), not just Poster and Artwork.
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line) {
@@ -290,7 +292,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                         val key = "${row.key}-${item.id}"
                         MediaCard(
                             item = item,
-                            imageUrl = actions.server.cardImage(item, CardShape.WIDE),
+                            imageUrl = actions.server.cardImage(LocalDisplayPrefs.current.cardPicture(item), CardShape.WIDE),
                             shape = CardShape.WIDE,
                             width = 272.dp,
                             title = item.displayTitle.takeIf { display.showTitles },
@@ -306,7 +308,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                         val key = "${row.key}-${item.id}"
                         MediaCard(
                             item = item,
-                            imageUrl = actions.server.cardImage(item, CardShape.POSTER),
+                            imageUrl = actions.server.cardImage(LocalDisplayPrefs.current.cardPicture(item), CardShape.POSTER),
                             shape = CardShape.POSTER,
                             width = 128.dp,
                             title = item.name.takeIf { display.showTitles },

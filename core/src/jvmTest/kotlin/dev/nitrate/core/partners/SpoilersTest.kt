@@ -47,16 +47,16 @@ class SpoilersTest {
     }
 
     @Test fun theSafeCopyIsNamedByNumberWithoutItsDescription() {
-        val safe = Spoilers.safe(ep(5), on, emptyList(), null, noLock)
+        val safe = Spoilers.safe(ep(5), on, emptyList(), null, locked = noLock)
         assertTrue(safe.spoiler)
         assertEquals("Episode 5", safe.name)
         assertNull(safe.overview)
         assertEquals("S1:E5", safe.episodeLabel)
         // Seen: as it is.
-        assertEquals(ep(5, true), Spoilers.safe(ep(5, true), on, emptyList(), null, noLock))
+        assertEquals(ep(5, true), Spoilers.safe(ep(5, true), on, emptyList(), null, locked = noLock))
         // A film not seen: only its description held back (a poster isn't a spoiler).
         val film = MediaItem("f", "Heat", ItemKind.MOVIE, overview = "A heist.")
-        val safeFilm = Spoilers.safe(film, on, emptyList(), null, noLock)
+        val safeFilm = Spoilers.safe(film, on, emptyList(), null, locked = noLock)
         assertFalse(safeFilm.spoiler)
         assertEquals("Heat", safeFilm.name)
         assertNull(safeFilm.overview)
@@ -69,9 +69,9 @@ class SpoilersTest {
         assertTrue(Spoilers.description(on, show, emptyList(), null, false))
         assertTrue(Spoilers.description(on, season, emptyList(), null, false))
         assertFalse(Spoilers.description(on, season.copy(user = UserState(played = true)), emptyList(), null, false))
-        assertNull(Spoilers.safe(show, on, emptyList(), null, noLock).overview)
+        assertNull(Spoilers.safe(show, on, emptyList(), null, locked = noLock).overview)
         // Off: shown, and a show is never blurred or renamed.
         assertFalse(Spoilers.description(off, show, emptyList(), null, false))
-        assertEquals("The Bear", Spoilers.safe(show, on, emptyList(), null, noLock).name)
+        assertEquals("The Bear", Spoilers.safe(show, on, emptyList(), null, locked = noLock).name)
     }
 }

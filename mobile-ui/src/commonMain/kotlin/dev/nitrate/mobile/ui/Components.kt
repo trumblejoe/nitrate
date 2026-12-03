@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
 import dev.nitrate.core.pages.facts
 import androidx.compose.foundation.background
@@ -196,7 +197,7 @@ fun CardRow(row: MediaRow, style: RowStyle, server: MediaServer, onOpen: (MediaI
             items(row.items, key = { it.id }) { item ->
                 MediaCard(
                     item = item,
-                    imageUrl = server.cardImage(item, shape),
+                    imageUrl = server.cardImage(LocalDisplayPrefs.current.cardPicture(item), shape),
                     shape = shape,
                     width = width,
                     title = if (shape == CardShape.WIDE) item.displayTitle else null,

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.core.pages.cardPicture
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,7 +98,8 @@ fun CardRow(
             itemsIndexed(row.items, key = { i, it -> "$i:${it.id}" }) { i, item ->
                 MediaCard(
                     item = item,
-                    imageUrl = if (wide) wideImage(repository, item) else repository.imageUrl(item, ImageKind.PRIMARY, display.size.posterHeightDp * 2),
+                    // An episode by its show's poster unless What's shown asks for its own picture.
+                    imageUrl = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.cardPicture(item).let { pic -> if (wide) wideImage(repository, pic) else repository.imageUrl(pic, ImageKind.PRIMARY, display.size.posterHeightDp * 2) },
                     width = width,
                     aspectRatio = ratio,
                     title = if (display.showTitles) item.displayTitle else null,
@@ -185,7 +187,7 @@ fun ColumnCards(
         val item = row.items[i]
         MediaCard(
             item = item,
-            imageUrl = if (wideCard) wideImage(repository, item) else repository.imageUrl(item, ImageKind.PRIMARY, display.size.posterHeightDp * 2),
+            imageUrl = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.cardPicture(item).let { pic -> if (wideCard) wideImage(repository, pic) else repository.imageUrl(pic, ImageKind.PRIMARY, display.size.posterHeightDp * 2) },
             width = null,
             aspectRatio = if (wideCard) 16f / 9f else 2f / 3f,
             title = if (display.showTitles) item.displayTitle else null,

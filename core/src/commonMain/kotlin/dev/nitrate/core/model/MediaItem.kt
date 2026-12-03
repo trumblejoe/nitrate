@@ -221,6 +221,21 @@ data class Person(
 
 enum class ImageKind { PRIMARY, THUMB, BACKDROP, LOGO }
 
+/**
+ * An episode pictured by its show: the show's poster (and on wide cards the show's artwork) when the
+ * show has a poster; else the episode as it is, with its own picture. Anything else unchanged.
+ */
+fun MediaItem.showPictured(): MediaItem =
+    if (kind == ItemKind.EPISODE && seriesId != null && images.seriesPrimary != null) copy(images = images.copy(primary = null, thumb = null)) else this
+
+/**
+ * A spoiler where pictures can't be blurred (Android before 12): the show's picture, else none at all,
+ * never the episode's own.
+ */
+fun MediaItem.unblurredSpoiler(): MediaItem =
+    if (kind == ItemKind.EPISODE && seriesId != null && images.seriesPrimary != null) showPictured()
+    else copy(images = images.copy(primary = null, thumb = null, backdrops = emptyList()))
+
 /** A title's theme songs; [ownerId] is the item they belong to when that's not the title itself (its series). */
 data class ThemeMusicInfo(val songs: List<MediaItem>, val ownerId: String?) {
     fun inheritedFrom(itemId: String) = ownerId?.takeIf { it != itemId }

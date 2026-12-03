@@ -172,6 +172,7 @@ object SettingsSearch {
         SettingEntry("Watch history", SettingsPlace.DISPLAY_DETAILS, "play count last watched"),
         SettingEntry("Finish time", SettingsPlace.DISPLAY_DETAILS, "ends at end time"),
         SettingEntry("Logos", SettingsPlace.DISPLAY_SHOWN, "title art clearlogo"),
+        SettingEntry("Episode pictures", SettingsPlace.DISPLAY_SHOWN, "episode card poster show series screenshot still thumbnail image picture spoiler"),
         SettingEntry("Progress on cards", SettingsPlace.DISPLAY_SHOWN, "bar circle none progress"),
         SettingEntry("Watched marks", SettingsPlace.DISPLAY_SHOWN, "tick check played"),
         SettingEntry("Titles under cards", SettingsPlace.DISPLAY_SHOWN, "names labels"),

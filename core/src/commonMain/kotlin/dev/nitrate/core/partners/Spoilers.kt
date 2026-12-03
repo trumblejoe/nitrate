@@ -2,6 +2,7 @@ package dev.nitrate.core.partners
 
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.model.unblurredSpoiler
 import dev.nitrate.core.pages.DisplayPrefs
 
 /**
@@ -63,11 +64,16 @@ object Spoilers {
      * to be blurred; a film, season or show whose description would give something away, without it;
      * anything else as it is.
      */
-    fun safe(item: MediaItem, prefs: DisplayPrefs, progress: List<PartnerProgress>, info: PartnersInfo?, locked: (MediaItem) -> Boolean): MediaItem {
+    fun safe(
+        item: MediaItem, prefs: DisplayPrefs, progress: List<PartnerProgress>, info: PartnersInfo?,
+        /** Whether pictures can be blurred here: where they can't (Android before 12), a spoiler shows the show's picture or none. */
+        blurs: Boolean = true,
+        locked: (MediaItem) -> Boolean,
+    ): MediaItem {
         if (item.spoiler) return item
         val lock = locked(item)
         return when {
-            picture(prefs, item, progress, info, lock) -> item.copy(name = name(item), overview = null, spoiler = true)
+            picture(prefs, item, progress, info, lock) -> item.copy(name = name(item), overview = null, spoiler = true).let { if (blurs) it else it.unblurredSpoiler() }
             item.overview != null && description(prefs, item, progress, info, lock) -> item.copy(overview = null)
             else -> item
         }

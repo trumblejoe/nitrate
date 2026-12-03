@@ -102,7 +102,8 @@ fun spoilerSafe(items: List<MediaItem>): List<MediaItem> {
     val standings = dev.nitrate.tv.ui.components.LocalGroupStandings.current
     val progress = WatchPartners.spoilerProgress(LocalPartnerProgress.current, info)
     return androidx.compose.runtime.remember(items, prefs, info, standings, progress) {
-        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
+        // Blur needs Android 12; before it a spoiler shows the show's picture (or none), never its own.
+        items.map { i -> dev.nitrate.core.partners.Spoilers.safe(i, prefs, progress, info, blurs = android.os.Build.VERSION.SDK_INT >= 31) { dev.nitrate.core.partners.PartLock.of(it, info, standings) != null } }
     }
 }
 

@@ -535,6 +535,12 @@ internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayP
             update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) }
         }
     }
+    item(key = "pref-episode-pictures") {
+        // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
+        Choice("Episode pictures", prefs.episodePictures.label, detail = "On cards in rows") {
+            update { it.copy(episodePictures = dev.nitrate.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.nitrate.core.pages.EpisodePictures.entries.size]) }
+        }
+    }
 }
 
 @Composable

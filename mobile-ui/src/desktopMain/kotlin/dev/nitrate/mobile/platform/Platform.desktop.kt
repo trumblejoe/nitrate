@@ -33,6 +33,8 @@ actual fun formatDateTime(ms: Long): String = DateFormat.getDateTimeInstance(Dat
 
 actual fun formatPattern(ms: Long, pattern: String): String = java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).format(Date(ms))
 
+actual val pictureBlurWorks: Boolean = true
+
 actual fun timeZoneOffsetMs(): Long = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
 
 actual fun timeZoneOffsetMsAt(ms: Long): Long = java.util.TimeZone.getDefault().getOffset(ms).toLong()

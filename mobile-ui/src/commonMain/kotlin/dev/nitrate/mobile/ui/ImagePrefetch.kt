@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.pages.cardPicture
 import coil3.PlatformContext
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -80,6 +81,7 @@ fun PrefetchRows(
     val context = coil3.compose.LocalPlatformContext.current
     val window = dev.nitrate.mobile.platform.windowSizeDp()
     val portrait = window.height >= window.width
+    val prefs = LocalDisplayPrefs.current
     LaunchedEffect(state, rows, overrides, portrait) {
         val keys = rows.map { it.key }
         snapshotFlow { state.layoutInfo.visibleItemsInfo.lastOrNull { it.key in keys }?.key }
@@ -88,7 +90,7 @@ fun PrefetchRows(
                 val last = keys.indexOf(lastKey)
                 rows.drop(last + 1).take(rowsAhead).forEach { row ->
                     val display = overrides[row.key] ?: row.defaultDisplay
-                    ImagePrefetch.enqueue(context, row.items.take(perRow).map { server.rowCardImage(it, display, portrait) })
+                    ImagePrefetch.enqueue(context, row.items.take(perRow).map { server.rowCardImage(prefs.cardPicture(it), display, portrait) })
                 }
             }
     }

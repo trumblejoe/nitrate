@@ -583,6 +583,16 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                         trailingContent = { Text("${prefs.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     )
                 }
+                item {
+                    // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
+                    ListItem(
+                        selected = false,
+                        onClick = { update { it.copy(episodePictures = dev.nitrate.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.nitrate.core.pages.EpisodePictures.entries.size]) } },
+                        headlineContent = { Text("Episode pictures") },
+                        supportingContent = { Text("On cards in rows") },
+                        trailingContent = { Text("${prefs.episodePictures.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                    )
+                }
             }
             DisplayPage.DETAILS -> {
                 item {

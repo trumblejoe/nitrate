@@ -25,6 +25,9 @@ expect fun formatDateTime(ms: Long): String
 expect fun formatPattern(ms: Long, pattern: String): String
 
 /** The device's time zone's offset from UTC now, in milliseconds. */
+/** Whether pictures can be blurred (Android 12 and later, iOS, desktop): where not, a spoiler shows the show's picture or none. */
+expect val pictureBlurWorks: Boolean
+
 expect fun timeZoneOffsetMs(): Long
 
 /** The device's time zone's offset from UTC at the moment [ms] (summer time then, or not), in milliseconds. */
