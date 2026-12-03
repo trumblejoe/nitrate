@@ -1,6 +1,7 @@
 package dev.nitrate.mobile.ui
 
 import dev.nitrate.core.pages.yearOf
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -174,6 +175,11 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
         scope.launch {
             val index = vm.positionOfStop(stop) ?: return@launch
             if (options.view.shared) { chosen.intValue = index; return@launch }
+            // The titles up to it have just loaded: wait until the list shows them (it draws the
+            // spoiler-safe copy, made as the page recomposes), else the scroll stops at the old end.
+            kotlinx.coroutines.withTimeoutOrNull(2_000) {
+                snapshotFlow { if (options.view != BrowseView.LIST) grid.layoutInfo.totalItemsCount else list.layoutInfo.totalItemsCount }.first { it > index }
+            }
             if (options.view != BrowseView.LIST) grid.scrollToItem(index) else list.scrollToItem(index)
             jumpedTo = vm.state.value.items.getOrNull(index)?.id
         }
