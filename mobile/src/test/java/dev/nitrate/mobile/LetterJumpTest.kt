@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.nitrate.android.AppContainer
@@ -83,6 +84,35 @@ class LetterJumpTest {
     @Test fun tList() = jump("T", dev.nitrate.core.pages.BrowseView.LIST)
     @Test fun mGrid() = jump("M", dev.nitrate.core.pages.BrowseView.GRID)
     @Test fun sList() = jump("S", dev.nitrate.core.pages.BrowseView.LIST)
+
+    /**
+     * Composition's pages, swiped through a big library: each swipe turns a page, past what had loaded
+     * at first (a page jumps a whole page of titles, so more are asked for ahead of it; a swipe also
+     * used to keep the page it began on).
+     */
+    @Test fun compositionSwipesOnThroughPages() {
+        val container = AppContainer(compose.activity, "test", "0", serverOverride = server)
+        kotlinx.coroutines.runBlocking {
+            container.displaySettings.import("user-1", emptyMap())
+            container.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.COMPOSITION))
+        }
+        val library = MediaItem("lib-movies", "Movies", ItemKind.LIBRARY, collection = CollectionKind.MOVIES)
+        compose.setContent {
+            ProvideDisplayPrefs(container, "user-1") { NitrateTheme { Surface(color = MaterialTheme.colorScheme.background) {
+                BrowseLibrary(AppActions(container, rememberNavController(), play = { _, _ -> }), library)
+            } } }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        repeat(8) {
+            compose.onRoot().performTouchInput { swipeLeft(startX = centerX + 200f, endX = centerX - 200f, durationMillis = 300) }
+            repeat(4) { compose.mainClock.advanceTimeBy(300); compose.waitForIdle() }
+        }
+        val page = compose.onAllNodes(hasText("Page ", substring = true)).fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.firstOrNull()?.text }
+        check(page.any { it.startsWith("Page 9") }) { "eight swipes should reach page 9, showing $page" }
+    }
 
     /** The strip is on the drawn views too: T in Vortex brings T's first title to the front. */
     @Test fun tVortex() {

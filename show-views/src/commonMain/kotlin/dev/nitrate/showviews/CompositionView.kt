@@ -82,6 +82,9 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
             val current = items.getOrNull(index.intValue)
 
             fun onPage(p: Int) = (items.size - p * size).coerceIn(0, size)
+            // A page jumps a whole page of titles: ask for more while the next page isn't all loaded, so
+            // turning never stops at the end of what has loaded so far.
+            androidx.compose.runtime.LaunchedEffect(page, items.size) { if (!source.complete && (page + 2) * size > items.size) source.onNeedMore() }
             fun turn(to: Int, slot: Int): Boolean {
                 if (to < 0 || to * size >= items.size) return false
                 index.intValue = to * size + slot.coerceIn(0, onPage(to) - 1)
@@ -113,14 +116,16 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
                 Modifier.fillMaxSize()
                     .onFocusChanged { focused = it.hasFocus }
                     .showInput(current?.let { source.titleOf(it) }, false, host.focus, host.repeats, ::key)
-                    .pointerInput(items.size, size, page) {
+                    .pointerInput(items.size, size) {
                         var drag = 0f
                         detectHorizontalDragGestures(onDragEnd = { drag = 0f }) { change, amount ->
                             change.consume()
                             drag += amount
                             val turnPx = 80.dp.toPx()
-                            if (drag <= -turnPx) { turn(page + 1, 0); drag = 0f }
-                            if (drag >= turnPx) { turn(page - 1, 0); drag = 0f }
+                            // The page showing now (a swipe can outlive several), never the one it began on.
+                            val now = index.intValue / size
+                            if (drag <= -turnPx) { turn(now + 1, 0); drag = 0f }
+                            if (drag >= turnPx) { turn(now - 1, 0); drag = 0f }
                         }
                     }
                     .pointerInput(items.size, size, page, wPx, hPx, slots) {
