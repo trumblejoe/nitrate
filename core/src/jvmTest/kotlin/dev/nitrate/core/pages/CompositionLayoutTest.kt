@@ -119,7 +119,7 @@ class CompositionLayoutTest {
                 assertTrue(apart, "$aspect: $p overlaps $q")
             }
             // The details' corner is clear of the posters.
-            val box = c.details
+            val box = c.details!!
             c.slots.forEach { s -> assertTrue(s.x + s.w <= box.x + 1e-4f || s.y + s.h <= 0.7f, "$aspect: $s sits in the details' corner") }
         }
     }
@@ -142,5 +142,22 @@ class CompositionLayoutTest {
         // Wide: the poster inside the phi lines' centre column.
         val wide = CompositionLayout.carousel(Composition.PHI_GRID, 1.93f)!!.let { it.slots[it.chosen] }
         assertTrue(wide.x >= 0.382f && wide.x + wide.w <= 0.618f, "the poster sits between the phi lines: $wide")
+    }
+
+    @Test fun spiralWindsSquaresInwardEachSmallerByTheGoldenRatio() {
+        for (aspect in listOf(16f / 9f, 1.93f, 9f / 19f)) {
+            val c = CompositionLayout.carousel(Composition.SPIRAL, aspect)!!
+            assertEquals(0, c.chosen)
+            assertEquals(SlotKind.FEATURE, c.slots[0].kind)
+            // Squares on the screen, each smaller than the one before, by about the golden ratio.
+            c.slots.forEach { s -> assertEquals(s.w * aspect, s.h, 0.002f, "$aspect: $s is not square") }
+            c.slots.zipWithNext().take(3).forEach { (p, q) -> assertEquals(1.618f, (p.h + 0.01f) / (q.h + 0.01f), 0.12f, "$aspect: $p to $q") }
+            for (i in c.slots.indices) for (j in i + 1 until c.slots.size) {
+                val p = c.slots[i]; val q = c.slots[j]
+                val apart = p.x + p.w <= q.x + 1e-4f || q.x + q.w <= p.x + 1e-4f || p.y + p.h <= q.y + 1e-4f || q.y + q.h <= p.y + 1e-4f
+                assertTrue(apart, "$aspect: $p overlaps $q")
+            }
+            c.slots.forEach { s -> assertTrue(s.x >= 0f && s.y >= 0f && s.x + s.w <= 1.0001f && s.y + s.h <= 1.0001f, "off the page: $s") }
+        }
     }
 }

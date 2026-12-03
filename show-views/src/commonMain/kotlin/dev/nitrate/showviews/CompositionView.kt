@@ -254,8 +254,8 @@ private fun androidx.compose.foundation.layout.BoxScope.CarouselStage(
             }
         }
         // The chosen title's words in the pattern's box.
-        if (current != null) {
-            val box = carousel.details
+        val box = carousel.details
+        if (current != null && box != null) {
             Column(
                 Modifier.align(Alignment.BottomStart)
                     .offset { IntOffset((box.x * wPx).roundToInt(), -((1f - box.bottom) * hPx).roundToInt()) }
@@ -296,7 +296,8 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
     ) {
         when (slot.kind) {
             SlotKind.FEATURE -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10)
+                // Its name is written on it, so no stand-in name while the picture loads.
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = false)
                 Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xDD000000))), RoundedCornerShape(bottomStart = 10.dp, bottomEnd = 10.dp))
@@ -323,7 +324,8 @@ private fun Place(item: MediaItem, slot: Slot, wPx: Float, hPx: Float, shift: Fl
                 )
             }
             SlotKind.ARTWORK -> Box(Modifier.fillMaxSize().then(if (lit) Modifier.border(3.dp, style.accent, shape) else Modifier)) {
-                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10)
+                // A stand-in name only where there's room for it to read (not on the spiral's small squares).
+                Picture(item, source.server, style, Modifier.fillMaxSize(), kind = ImageKind.BACKDROP, heightPx = h.roundToInt().coerceIn(240, 1080), corner = 10, named = w > 240f * density.density && !chosen)
                 // The chosen one darkens at its foot for its name and facts.
                 if (chosen) Column(
                     Modifier.align(Alignment.BottomStart).fillMaxWidth()

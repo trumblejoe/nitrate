@@ -16,6 +16,7 @@ enum class Composition(val label: String, val note: String) {
     DIAGONAL_PHI("Diagonal phi", "The list along a diagonal, the chosen title largest where the diagonals cross; its picture above, its details below"),
     GOLDEN_TRIANGLE("Golden triangle", "A diagonal cuts the screen: the chosen title's picture above it, the list climbing it, the details in the corner below"),
     PHI_GRID("Phi grid", "The chosen title in the narrow centre column the phi lines leave, the two before and after it in the corners"),
+    SPIRAL("Fibonacci spiral", "Squares in the golden ratio: the chosen title fills the largest, the next ones wind inward, smaller each time"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -69,6 +70,7 @@ object CompositionLayout {
         Composition.DIAGONAL_PHI -> diagonalPhi(aspect)
         Composition.GOLDEN_TRIANGLE -> goldenTriangle(aspect)
         Composition.PHI_GRID -> phiGrid(aspect)
+        Composition.SPIRAL -> spiral(aspect)
         else -> null
     }
 
@@ -253,6 +255,39 @@ object CompositionLayout {
     }
 
     /**
+     * Fibonacci spiral: a golden rectangle as big as the page allows, centred, cut into squares the
+     * way the spiral winds (each square leaves a smaller golden rectangle, the next square cut from
+     * its next side round): the chosen title fills the largest square with its words on its artwork,
+     * the next titles the smaller ones in turn (the next two named). Wide pages start with the square
+     * on the left; tall ones with the square across the top.
+     */
+    private fun spiral(aspect: Float): Carousel {
+        val a = aspect.coerceAtLeast(0.1f)
+        val phi = 1.618034f
+        // In page units (a wide, 1 high): the golden rectangle, lying or standing as the page does.
+        var w: Float
+        var h: Float
+        if (a >= 1f) { h = minOf(1f, a / phi); w = h * phi } else { w = minOf(a, 1f / phi); h = w * phi }
+        var x = (a - w) / 2
+        var y = (1f - h) / 2
+        val gap = GAP * a
+        val kinds = listOf(SlotKind.FEATURE, SlotKind.PANEL, SlotKind.PANEL, SlotKind.ARTWORK, SlotKind.ARTWORK, SlotKind.ARTWORK)
+        var side = if (w >= h) 0 else 1
+        val slots = kinds.map { kind ->
+            val (sx, sy, size) = when (side) {
+                0 -> Triple(x, y, h).also { x += h; w -= h }
+                1 -> Triple(x, y, w).also { y += w; h -= w }
+                2 -> Triple(x + w - h, y, h).also { w -= h }
+                else -> Triple(x, y + h - w, w).also { h -= w }
+            }
+            side = (side + 1) % 4
+            val inset = minOf(gap / 2, size / 8)
+            Slot((sx + inset) / a, sy + inset, (size - 2 * inset) / a, size - 2 * inset, kind)
+        }
+        return Carousel(slots = slots, chosen = 0, picture = emptyList(), pictureAlpha = 0f, details = null)
+    }
+
+    /**
      * The place an arrow goes to from [from] among [slots]: the nearest whose centre lies well beyond
      * this one's that way (straight on counts for more than sideways), null when there's none (the
      * edge of the page).
@@ -297,7 +332,8 @@ data class Carousel(
     val chosen: Int,
     val picture: List<Pair<Float, Float>>,
     val pictureAlpha: Float,
-    val details: DetailsBox,
+    /** Null when the chosen title's place carries its words itself. */
+    val details: DetailsBox?,
 )
 
 /** Where the chosen title's words go on a carousel's page: [x] from the left, [w] wide, its foot at [bottom] (fractions of the page), [centred] or from the left. */
