@@ -385,21 +385,20 @@ fun BrowseLibrary(
             )
         }
     }
-    // A focused title comes whole into sight with a little room round it (not hard against the screen's edge).
-    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides remember(gap) { WholeInSight(gap) }) {
+    val aspect = if (options.view == BrowseView.LIST) null else if (music) 1f else if (options.view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
+    WholeRows(grid, prefs.tvCardSpacing.dp, columns, aspect, PagePadding) { spacing, gridSize, side ->
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         state = grid,
-        // Room round the edge, so a focused (grown) card isn't cut off.
-        contentPadding = PaddingValues(start = PagePadding, end = PagePadding, top = if (fixed) 10.dp else 0.dp, bottom = 48.dp),
+        // Room round the edge, so a focused (grown) card isn't cut off; the first row starts where rows line up.
+        contentPadding = PaddingValues(start = side, end = side, top = if (fixed) spacing else 0.dp, bottom = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
-        verticalArrangement = Arrangement.spacedBy((prefs.tvCardSpacing.dp + 4).dp),
-        modifier = Modifier.weight(1f).fillMaxWidth().then(if (fixed) Modifier.fadeTop(18.dp) { grid.canScrollBackward } else Modifier),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        modifier = gridSize,
     ) {
         // Scrolling: the tabs bar is the grid's first line, scrolling away with the posters (the
         // page's own edge, not the grid's padding).
-        if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(PagePadding)) { bar() } }
+        if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(side)) { bar() } }
         if (lettersOnTop) {
             item(key = "letters", span = { GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.focusProperties { up = sortButton }) { JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo) }
@@ -615,29 +614,112 @@ internal fun GridShade(fixed: Boolean) {
     )
 }
 
-/** Scrolls just enough to show what took focus whole, with [gap] px to spare above and below (when it fits). */
+/**
+ * A grid of titles shown in whole rows only: it moves a row at a time, rows lined up under its top with
+ * room for a focused card's growth, and it's as tall as the whole rows that fit, so no sliver of a row
+ * shows above or below ([RowsInSight]). A row's height is the whole title, its words under the picture
+ * included. When most of one more row would fit, the cards are made a little smaller so it does (the
+ * grid narrower, centred), rather than leave that space empty ([RowsInSight.fit]); never more than
+ * 15% smaller. [content] lays out the grid with the row spacing, the size to give it and its side padding.
+ */
+@Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal class WholeInSight(private val gap: Float) : androidx.compose.foundation.gestures.BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val room = if (size + 2 * gap <= containerSize) gap else 0f
-        return when {
-            offset - room < 0f -> offset - room
-            offset + size + room > containerSize -> offset + size + room - containerSize
-            else -> 0f
+internal fun androidx.compose.foundation.layout.ColumnScope.WholeRows(
+    grid: androidx.compose.foundation.lazy.grid.LazyGridState,
+    cardSpacing: Int,
+    columns: Int,
+    /** The cards' picture shape (width over height); null when the cards aren't pictures (the list). */
+    aspect: Float?,
+    side: androidx.compose.ui.unit.Dp,
+    content: @Composable (spacing: androidx.compose.ui.unit.Dp, gridSize: Modifier, side: androidx.compose.ui.unit.Dp) -> Unit,
+) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val spacing = (cardSpacing + 4).dp
+    val room = with(density) { spacing.toPx() }
+    val across = with(density) { cardSpacing.dp.toPx() }
+    // What a card has besides its picture (its words under it), measured: the same at any card size.
+    val measured by remember(grid, room) {
+        androidx.compose.runtime.derivedStateOf {
+            val cards = grid.layoutInfo.visibleItemsInfo.filter { it.key != "bar" && it.key != "letters" && it.span == 1 }
+            val tops = cards.map { it.offset.y }.distinct().sorted()
+            val tallest = cards.maxByOrNull { it.size.height } ?: return@derivedStateOf null
+            Triple(RowSize(tallest.size.height.toFloat(), if (tops.size > 1) (tops[1] - tops[0]).toFloat() else tallest.size.height + room), tallest.size.width.toFloat(), tallest)
+        }
+    }
+    val rowSize = measured?.first
+    val spec = remember(room) { RowsInSight(room) { measured?.first } }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val sidePx = with(density) { side.toPx() }
+            val inset = measured?.let { (r, width, _) ->
+                if (aspect == null) 0f else {
+                    val words = (r.height - width / aspect).coerceAtLeast(0f)
+                    RowsInSight.fit(constraints.maxWidth - 2 * sidePx, constraints.maxHeight.toFloat(), columns, across, room, aspect, words)
+                }
+            } ?: 0f
+            val whole = rowSize?.let { r -> with(density) { RowsInSight.height(constraints.maxHeight.toFloat(), r, room).toDp() } }
+            content(spacing, Modifier.fillMaxWidth().then(if (whole != null) Modifier.height(whole) else Modifier.fillMaxHeight()), side + with(density) { inset.toDp() })
         }
     }
 }
 
-/** Fades out what scrolls up under the details over its top [by] (rather than a hard edge). */
-internal fun Modifier.fadeTop(by: androidx.compose.ui.unit.Dp, scrolled: () -> Boolean = { true }) = graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        // Only once the grid has moved: the first row, and its focus frame, sit whole at the start.
-        if (scrolled()) {
-            val fade = (by.toPx() / size.height).coerceIn(0f, 1f)
-            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Transparent, fade to Color.Black), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+/** A grid row's height (the whole title, words included) and the distance from one row's top to the next's. */
+internal data class RowSize(val height: Float, val pitch: Float)
+
+/**
+ * Brings a focused title into sight a whole row at a time: going up, its row comes to the top with
+ * [room] above it (the row before it just out of sight); going down, far enough for its row and [room]
+ * below, and on to where a row's top lines up under the top, so the top never shows a sliver. With the
+ * grid [height] whole rows tall, the bottom never does either. Before rows are measured: just into sight.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+internal class RowsInSight(private val room: Float, private val rows: () -> RowSize?) : androidx.compose.foundation.gestures.BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val r = rows()
+        val height = maxOf(size, r?.height ?: 0f)
+        if (r == null || r.pitch <= 0f || height + 2 * room > containerSize) return when {
+            offset < 0f -> offset
+            offset + size > containerSize -> offset + size - containerSize
+            else -> 0f
+        }
+        return when {
+            offset < room -> offset - room
+            offset + height + room > containerSize -> {
+                val need = offset + height + room - containerSize
+                need + (offset - room - need).mod(r.pitch)
+            }
+            else -> 0f
         }
     }
+
+    companion object {
+        /**
+         * How much narrower (px each side) a grid [width] wide, [columns] across, must be for one more
+         * whole row to fit in [available] (cards [aspect] wide over high with [words] under them, rows
+         * [room] apart and room above and below): 0 when the rows fit already or most of a row wouldn't.
+         */
+        fun fit(width: Float, available: Float, columns: Int, across: Float, room: Float, aspect: Float, words: Float): Float {
+            if (columns < 1 || width <= 0f || available <= 0f) return 0f
+            val cardWidth = (width - (columns - 1) * across) / columns
+            val pitch = cardWidth / aspect + words + room
+            val rows = (available - room) / pitch
+            val whole = rows.toInt()
+            if (rows - whole < 0.5f) return 0f
+            val target = whole + 1
+            val cardHeight = (available - 2 * room - (target - 1) * room) / target - words - 1f
+            val narrower = cardHeight * aspect
+            if (narrower <= 0f || narrower < cardWidth * 0.85f) return 0f
+            return ((width - columns * narrower - (columns - 1) * across) / 2).coerceAtLeast(0f)
+        }
+
+        /** As many whole rows as fit in [available], with [room] above and below. */
+        fun height(available: Float, r: RowSize, room: Float): Float {
+            val gap = r.pitch - r.height
+            val count = ((available - 2 * room + gap) / r.pitch).toInt().coerceAtLeast(1)
+            return minOf(available, room + count * r.pitch - gap + room)
+        }
+    }
+}
 
 /** Lays [this] out [by] wider on each side than its slot: the tabs bar inside the padded grid, at the page's own edge. */
 internal fun Modifier.bleed(by: androidx.compose.ui.unit.Dp) = layout { measurable, constraints ->

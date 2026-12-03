@@ -156,22 +156,22 @@ internal fun TitleGrid(
                 val tall = prefs.tvCaptionSize == dev.nitrate.core.pages.CaptionSize.NORMAL
                 Box(Modifier.fillMaxWidth().height(if (tall) 156.dp else 112.dp).padding(start = PagePadding, end = PagePadding, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
                     if (shown != null) dev.nitrate.tv.ui.components.ArtCaption(
-                        shown, label = "$label · ${shownIndex + 1} / ${list.size}", end = false,
+                        shown, label = null, end = false,
                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shown),
                     )
                 }
             }
-            val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides remember(gap) { WholeInSight(gap) }) {
+            val aspect = if (view == BrowseView.LIST) null else if (music) 1f else if (view == BrowseView.ARTWORK) 16f / 9f else 2f / 3f
+            WholeRows(grid, prefs.tvCardSpacing.dp, columns, aspect, PagePadding) { spacing, gridSize, side ->
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = grid,
-                    contentPadding = PaddingValues(start = PagePadding, end = PagePadding, top = if (fixed) 10.dp else 0.dp, bottom = 48.dp),
+                    contentPadding = PaddingValues(start = side, end = side, top = if (fixed) spacing else 0.dp, bottom = 48.dp),
                     horizontalArrangement = Arrangement.spacedBy(prefs.tvCardSpacing.dp.dp),
-                    verticalArrangement = Arrangement.spacedBy((prefs.tvCardSpacing.dp + 4).dp),
-                    modifier = Modifier.weight(1f).fillMaxWidth().then(if (fixed) Modifier.fadeTop(18.dp) { grid.canScrollBackward } else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(spacing),
+                    modifier = gridSize,
                 ) {
-                    if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(PagePadding)) { wrappedBar() } }
+                    if (!fixed) item(key = "bar", span = { GridItemSpan(maxLineSpan) }) { Box(Modifier.bleed(side)) { wrappedBar() } }
                     when {
                         items == null -> item(span = { GridItemSpan(maxLineSpan) }) { dev.nitrate.tv.ui.components.GridPlaceholder() }
                         list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) { Text(empty, style = MaterialTheme.typography.titleMedium) }
