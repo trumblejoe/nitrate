@@ -73,7 +73,8 @@ val LocalLayoutPage = staticCompositionLocalOf<String?> { null }
 /** Where the Customize panel opens from: the page frame ([dev.nitrate.tv.ui.home.ThemedPage]) holds it. */
 val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
-enum class CustomizeSection(val label: String) { ROW("This row"), PAGE("This page") }
+/** The panel's tabs, by how far a change reaches: this row, this page, or every library and the display profile. */
+enum class CustomizeSection(val label: String) { ROW("This row"), PAGE("This page"), EVERYWHERE("Everywhere") }
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -214,6 +215,7 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                     when (section) {
                         CustomizeSection.ROW -> request.row?.title.orEmpty()
                         CustomizeSection.PAGE -> name
+                        CustomizeSection.EVERYWHERE -> "Every library, and your display profile"
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -230,9 +232,10 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                         )
                         CustomizeSection.PAGE -> {
                             // The tab's view first (its choice in use takes focus), then the rest of the page.
-                            if (view != null) viewItems(view, first, container)
+                            if (view != null) viewItems(view, first, container) { section = CustomizeSection.EVERYWHERE }
                             pageSection(container, owner, name, request.vm, if (view != null) FocusRequester() else first)
                         }
+                        CustomizeSection.EVERYWHERE -> everywhereSection(container, first, libraryViews = view != null)
                     }
                 }
             }
@@ -277,8 +280,8 @@ private fun LazyListScope.rowSection(
 
 /**
  * This page, by what's being changed: what's on it (rows, tabs), how it looks (theme, background,
- * tab style), how it's laid out (with "Use this layout on every page"), then What's shown, which
- * is every page's.
+ * tab style) and how it's laid out (with "Use this layout on every page"). What reaches further is
+ * in Everywhere ([everywhereSection]).
  */
 private fun LazyListScope.pageSection(container: AppContainer, owner: String, name: String, vm: RowsViewModel?, first: FocusRequester) {
     val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
@@ -337,32 +340,6 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         Heading("How it's laid out", if (own) "This page's own" else "Same as every page")
     }
     layoutItems(container, owner, null)
-    item { Heading("Every page") }
-    item {
-        val prefs = rememberStoredPrefs(container)
-        Column {
-            dev.nitrate.tv.ui.rows.ToggleItem("Which row this is", prefs.tvRowMarker) { on -> container.changePrefs { it.copy(tvRowMarker = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem("Clock", prefs.tvClock) { on -> container.changePrefs { it.copy(tvClock = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem("Caption box", prefs.tvCaptionBox) { on -> container.changePrefs { it.copy(tvCaptionBox = on) } }
-        }
-    }
-    item {
-        var shown by remember { mutableStateOf(false) }
-        ListItem(
-            selected = false, onClick = { shown = true },
-            headlineContent = { Text("What's shown") },
-            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-        )
-        if (shown) androidx.compose.ui.window.Dialog(
-            onDismissRequest = { shown = false },
-            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            androidx.compose.foundation.layout.Box(
-                Modifier.size(width = 820.dp, height = 600.dp)
-                    .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(8.dp),
-            ) { DisplaySettingsScreen(container, page = DisplayPage.SHOWN) }
-        }
-    }
 }
 
 /**
@@ -370,7 +347,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
  * show views, then how many across for a grid. Saved for that tab, shown behind the panel at once.
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester, container: AppContainer) {
+private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester, container: AppContainer, onEverywhere: () -> Unit) {
     item { Heading("View", choice.tab) }
     item {
         androidx.compose.foundation.layout.FlowRow(
@@ -384,31 +361,16 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             }
         }
     }
-    // Collage: what its hairlines join (one setting for every library's Collage).
-    if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE) item {
+    // Collage's lines and Composition's pattern are every library's: set in Everywhere, named here with the way there.
+    if (choice.rows != true && (choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE || choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION)) item {
         val prefs = rememberStoredPrefs(container)
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Lines join", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
-                    FilterChip(selected = prefs.collageLines == l, onClick = { container.changePrefs { it.copy(collageLines = l) } }) { Text(l.label) }
-                }
-            }
-            Text(prefs.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    // Composition: its pattern (one setting for every library's Composition view).
-    if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION) item {
-        val prefs = rememberStoredPrefs(container)
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                dev.nitrate.core.pages.Composition.entries.forEach { c ->
-                    FilterChip(selected = prefs.composition == c, onClick = { container.changePrefs { it.copy(composition = c) } }) { Text(c.label) }
-                }
-            }
-            Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        val collage = choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE
+        ListItem(
+            selected = false, onClick = onEverywhere,
+            headlineContent = { Text(if (collage) "Lines join" else "Pattern") },
+            supportingContent = { Text("Every library's ${choice.view.label}, in Everywhere") },
+            trailingContent = { Text("${if (collage) prefs.collageLines.label else prefs.composition.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        )
     }
     // The plain grids: how many titles across (kept per view).
     if (choice.rows != true && !choice.view.columnChoices.isEmpty()) item {
@@ -419,6 +381,76 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
                 if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text("Automatic") }
                 choice.view.columnChoices.forEach { n -> FilterChip(selected = n == choice.columns, onClick = { choice.onColumns(n) }) { Text("$n") } }
             }
+        }
+    }
+}
+
+/**
+ * Everywhere: what reaches past this page, each group headed by how far. Every library: Collage's
+ * lines and Composition's pattern (on a library's page). Your display profile: What's shown, and the
+ * marker, clock and caption box on every page.
+ */
+private fun LazyListScope.everywhereSection(container: AppContainer, first: FocusRequester, libraryViews: Boolean) {
+    if (libraryViews) {
+        item { Heading("Every library") }
+        item {
+            val prefs = rememberStoredPrefs(container)
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Composition's pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.nitrate.core.pages.Composition.entries.forEachIndexed { i, c ->
+                        FilterChip(
+                            selected = prefs.composition == c, onClick = { container.changePrefs { it.copy(composition = c) } },
+                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                        ) { Text(c.label) }
+                    }
+                }
+                Text(prefs.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            val prefs = rememberStoredPrefs(container)
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Collage's lines join", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
+                        FilterChip(selected = prefs.collageLines == l, onClick = { container.changePrefs { it.copy(collageLines = l) } }) { Text(l.label) }
+                    }
+                }
+                Text(prefs.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    item {
+        val user = container.server.userId
+        val profile by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
+        Heading("Your display profile", profile?.let { "“$it”" })
+    }
+    item {
+        var shown by remember { mutableStateOf(false) }
+        ListItem(
+            selected = false, onClick = { shown = true },
+            headlineContent = { Text("What's shown") },
+            supportingContent = { Text("What's written about titles everywhere: ratings, year, runtime, end time, plots, logos…") },
+            trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            modifier = if (!libraryViews) Modifier.focusRequester(first) else Modifier,
+        )
+        if (shown) androidx.compose.ui.window.Dialog(
+            onDismissRequest = { shown = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(width = 820.dp, height = 600.dp)
+                    .background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(8.dp),
+            ) { DisplaySettingsScreen(container, page = DisplayPage.SHOWN) }
+        }
+    }
+    item {
+        val prefs = rememberStoredPrefs(container)
+        Column {
+            dev.nitrate.tv.ui.rows.ToggleItem("Which row this is", prefs.tvRowMarker) { on -> container.changePrefs { it.copy(tvRowMarker = on) } }
+            dev.nitrate.tv.ui.rows.ToggleItem("Clock", prefs.tvClock) { on -> container.changePrefs { it.copy(tvClock = on) } }
+            dev.nitrate.tv.ui.rows.ToggleItem("Caption box", prefs.tvCaptionBox) { on -> container.changePrefs { it.copy(tvCaptionBox = on) } }
         }
     }
 }

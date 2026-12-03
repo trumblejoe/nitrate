@@ -1575,6 +1575,30 @@ class TvScreenshotTest {
         }
     }
 
+    /**
+     * Customize's Everywhere tab: what reaches past the page, headed by how far. On a library: Every
+     * library (Composition's pattern, Collage's lines), then Your display profile (What's shown, the
+     * row marker, clock and caption box), none of which is on This page any more.
+     */
+    @Test fun customizeEverywhere() = shoot("tv-customize-everywhere", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+        settle(800)
+        check(!shows("Your display profile") && !shows("Clock")) { "This page holds only this page's choices" }
+        repeat(6) { if (!focusedHasText("This page")) press("up") }
+        press("right")
+        settle(400)
+        check(focusedHasText("Everywhere")) { "the Everywhere tab is beside This page; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(shows("Every library") && shows("Composition's pattern") && shows("Collage's lines join")) { "a library's Everywhere starts with every library's view choices" }
+        repeat(12) { if (!shows("Clock")) { press("down"); settle(150) } }
+        check(shows("Your display profile") && shows("What's shown") && shows("Clock")) { "then the display profile's" }
+    }) { c ->
+        val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.COMPOSITION, columns = null, onRows = {}, onView = {}, onColumns = {})
+        WithMenu(c) {
+            dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) {}
+        }
+    }
+
     /** Customize on a library: Stationary title details turns its list's details off, for that library only. */
     @Test fun customizeLibraryList() {
         lateinit var container: AppContainer

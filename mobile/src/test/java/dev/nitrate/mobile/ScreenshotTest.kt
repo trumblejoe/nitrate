@@ -1239,11 +1239,25 @@ class ScreenshotTest {
         setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(phoneGridLayout = dev.nitrate.core.pages.GridLayout.SCROLLING)) },
     ) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
 
-    /** A library's All tab: the top bar's pencil opens Customize on the list, its View (Posters, Artwork, List) and Full list. */
+    /** A library's All tab: the top bar's pencil opens Customize on the list, its View (Posters, Artwork, List) on This page. */
     @Test fun libraryAllCustomize() {
         shoot("phone-library-all-customize", act = ::openListCustomize, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
         compose.onNodeWithText("View").assertExists()
+        check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "every library's choices are in Everywhere, not This page" }
+    }
+
+    /** Customize's Everywhere tab: every library's choices (Composition's pattern, Collage's lines, Full list), then the display profile's What's shown. */
+    @Test fun libraryAllCustomizeEverywhere() {
+        shoot("phone-library-all-customize-everywhere", act = {
+            openListCustomize()
+            compose.onNodeWithText("Everywhere").performClick()
+            settle(400)
+        }, wholeScreen = true) { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+        compose.onNodeWithText("Every library").assertExists()
+        compose.onNodeWithText("Composition's pattern").assertExists()
         compose.onNodeWithText("Full list").assertExists()
+        compose.onNodeWithText("Your display profile", substring = true).assertExists()
+        compose.onNodeWithText("What's shown", substring = true).assertExists()
     }
 
     /** Artwork picked in Customize: the All tab shows wide artwork at once, saved under the library's own key. */
