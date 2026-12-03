@@ -64,4 +64,25 @@ class CompositionLayoutTest {
         // A tall page: posters.
         assertTrue(CompositionLayout.slots(Composition.THIRDS, 9f / 19f).all { it.kind == SlotKind.SMALL })
     }
+
+    @Test fun dynamicSymmetryPutsPostersOnTheCrossingsWithoutOverlapping() {
+        for ((aspect, count) in listOf(16f / 9f to 9, 9f / 19f to 7)) {
+            val slots = CompositionLayout.slots(Composition.DYNAMIC_SYMMETRY, aspect)
+            assertEquals(count, slots.size)
+            assertEquals(SlotKind.MEDIUM, slots[0].kind)
+            assertEquals(0.5f, slots[0].cx, 0.001f)
+            for (i in slots.indices) for (j in i + 1 until slots.size) {
+                val p = slots[i]; val q = slots[j]
+                val apart = p.x + p.w <= q.x + 1e-4f || q.x + q.w <= p.x + 1e-4f || p.y + p.h <= q.y + 1e-4f || q.y + q.h <= p.y + 1e-4f
+                assertTrue(apart, "$aspect: $p overlaps $q")
+            }
+            slots.forEach { s -> assertTrue(s.x >= 0f && s.y >= 0f && s.x + s.w <= 1.0001f && s.y + s.h <= 1.0001f, "off the page: $s") }
+        }
+        // Wide: the first eye a fraction a²/(a²+1) of the way across and down.
+        val wide = CompositionLayout.slots(Composition.DYNAMIC_SYMMETRY, 16f / 9f)
+        val t = (16f / 9f) * (16f / 9f) / ((16f / 9f) * (16f / 9f) + 1f)
+        assertEquals(t, wide[1].cx, 0.001f)
+        // From the middle, every way leads somewhere.
+        Heading.entries.forEach { h -> assertTrue(CompositionLayout.move(wide, 0, h) != null, "nothing $h of the middle") }
+    }
 }

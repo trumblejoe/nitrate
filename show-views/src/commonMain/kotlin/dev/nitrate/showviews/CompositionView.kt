@@ -67,8 +67,9 @@ internal fun CompositionView(source: ShowSource, style: ShowStyle, host: ShowHos
             val footer = 30.dp
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { (maxHeight - footer).toPx() }.coerceAtLeast(1f)
-            val wide = wPx >= hPx
-            val slots = remember(source.composition, wide) { CompositionLayout.slots(source.composition, if (wide) 16f / 9f else 9f / 19f) }
+            // Laid out for the area's own shape (posters keep theirs), to two decimals so a pixel's change doesn't redo it.
+            val aspect = ((wPx / hPx) * 100).roundToInt() / 100f
+            val slots = remember(source.composition, aspect) { CompositionLayout.slots(source.composition, aspect) }
             val size = slots.size
             val page = index.intValue / size
             val pages = ceil(items.size / size.toFloat()).toInt().coerceAtLeast(1)

@@ -12,6 +12,7 @@ import kotlin.math.abs
 enum class Composition(val label: String, val note: String) {
     HIERARCHICAL("Hierarchical", "One large title, two medium, a row of small: sizes follow the sort"),
     THIRDS("Rule of thirds", "Nine titles three by three, each a third of the screen, the gaps on the thirds lines"),
+    DYNAMIC_SYMMETRY("Dynamic symmetry", "Posters where the diagonals cross: the largest in the middle, four at the crossings, smaller ones between"),
 }
 
 /** How big a place on a composed page is, which decides what it shows. */
@@ -48,6 +49,7 @@ object CompositionLayout {
     fun slots(composition: Composition, aspect: Float): List<Slot> = when (composition) {
         Composition.HIERARCHICAL -> hierarchical(aspect)
         Composition.THIRDS -> thirds(aspect)
+        Composition.DYNAMIC_SYMMETRY -> dynamicSymmetry(aspect)
     }
 
     /** How many titles a page of [composition] holds. */
@@ -109,8 +111,35 @@ object CompositionLayout {
     }
 
     /**
-     * The place an arrow goes to from [from] among [slots]: the nearest whose centre lies that way
-     * (straight on counts for more than sideways), null when there's none (the edge of the page).
+     * Posters where a rectangle's diagonals meet the lines square to them from the other corners (the
+     * "eyes", a fraction t = a² / (a² + 1) in from each side for a page a wide to 1 high): the largest
+     * in the middle, one at each eye, and smaller ones between (wide: halfway from the middle to each
+     * eye; tall: above and below the middle, where the eyes leave room).
+     */
+    private fun dynamicSymmetry(aspect: Float): List<Slot> {
+        val a = aspect.coerceAtLeast(0.1f)
+        val t = a * a / (a * a + 1f)
+        // A poster [h] high centred on (cx, cy), its place taller by room for its name under it, so the
+        // picture keeps a poster's shape.
+        fun poster(cx: Float, cy: Float, h: Float, kind: SlotKind): Slot {
+            val w = h * (2f / 3f) / a
+            val words = (if (kind == SlotKind.MEDIUM) 0.085f else 0.045f) * (if (a >= 1f) 1f else 0.55f)
+            val top = cy - h / 2
+            return Slot((cx - w / 2).coerceIn(0f, 1f - w), top.coerceIn(0f, 1f - h - words), w, h + words, kind)
+        }
+        val eyes = listOf(t to t, 1 - t to t, t to 1 - t, 1 - t to 1 - t)
+        return buildList {
+            add(poster(0.5f, 0.5f, if (a >= 1f) 0.46f else 0.3f, SlotKind.MEDIUM))
+            eyes.forEach { (x, y) -> add(poster(x, y, if (a >= 1f) 0.3f else 0.2f, SlotKind.SMALL)) }
+            if (a >= 1f) eyes.forEach { (x, y) -> add(poster((x + 0.5f) / 2, (y + 0.5f) / 2, 0.19f, SlotKind.SMALL)) }
+            else listOf(0.12f, 0.88f).forEach { y -> add(poster(0.5f, y, 0.16f, SlotKind.SMALL)) }
+        }
+    }
+
+    /**
+     * The place an arrow goes to from [from] among [slots]: the nearest whose centre lies well beyond
+     * this one's that way (straight on counts for more than sideways), null when there's none (the
+     * edge of the page).
      */
     fun move(slots: List<Slot>, from: Int, heading: Heading): Int? {
         val a = slots.getOrNull(from) ?: return null
@@ -125,14 +154,18 @@ object CompositionLayout {
                 Heading.DOWN -> dy to dx
                 Heading.UP -> -dy to dx
             }
-            // Only places that are that way: past the edge of this one, not merely a little over.
-            val past = when (heading) {
-                Heading.RIGHT -> b.x >= a.x + a.w - 1e-4f
-                Heading.LEFT -> b.x + b.w <= a.x + 1e-4f
-                Heading.DOWN -> b.y >= a.y + a.h - 1e-4f
-                Heading.UP -> b.y + b.h <= a.y + 1e-4f
+            // Only places really that way: their middle at least a quarter of this place's size beyond its
+            // middle, not merely a little over (a place wholly past this one's edge is too strict for loose
+            // patterns, where a tall poster in the middle has others beside it reaching above and below it).
+            val reach = if (heading == Heading.LEFT || heading == Heading.RIGHT) a.w / 4 else a.h / 4
+            // ...and reaching further that way than this one's edge (a poster below a wide one isn't "left" of it).
+            val further = when (heading) {
+                Heading.RIGHT -> b.x + b.w > a.x + a.w + 1e-4f
+                Heading.LEFT -> b.x < a.x - 1e-4f
+                Heading.DOWN -> b.y + b.h > a.y + a.h + 1e-4f
+                Heading.UP -> b.y < a.y - 1e-4f
             }
-            if (on <= 0f || !past) null else i to (on + 2.5f * abs(off))
+            if (on < reach || !further) null else i to (on + 2.5f * abs(off))
         }.minByOrNull { it.second }?.first
     }
 }
