@@ -151,5 +151,8 @@ namespace Nitrate.Companion.Logic
 
         /// <summary>Asks to watch together (<see cref="Partners.WatchAsks"/>).</summary>
         public const string WatchAsks = "watchasks.v1";
+
+        /// <summary>Movie nights (<see cref="Nights.MovieNights"/>).</summary>
+        public const string MovieNights = "movienights.v1";
     }
 }

@@ -8,6 +8,12 @@ namespace Nitrate.Companion.Partners;
 /// <summary>A connected app session, as the party announcements need it.</summary>
 public record LiveApp(string SessionId, Guid UserId, string? Client);
 
+/// <summary>A movie night's news to one of its accounts' apps, under <see cref="PartyPush.Header"/> with the kind <see cref="PartyPush.NightKind"/>.</summary>
+/// <param name="Kind">Always <see cref="PartyPush.NightKind"/>.</param>
+/// <param name="NightId">The night.</param>
+/// <param name="Event">asked, changed or ended.</param>
+public record NightMessage(string Kind, Guid NightId, string Event);
+
 /// <summary>What one member's apps are sent about a group's party (the text of a "Nitrate.Party" message).</summary>
 public record PartyMessage(string Kind, Guid GroupId, string SeriesName, IReadOnlyList<string> Others, string? ByName, bool ByMe, int Minutes, PartyView? Party);
 
@@ -71,18 +77,23 @@ public class PartyPush : IHostedService, IDisposable
     /// <summary>The kind of an ask to watch together's news.</summary>
     public const string AskKind = "ask";
 
+    /// <summary>The kind of a movie night's news: only its id and what happened (the app reads the night).</summary>
+    public const string NightKind = "night";
+
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = null };
     private readonly ISessionManager _sessions;
     private readonly PartnerHub _partners;
     private readonly Func<Guid, string?> _names;
     private readonly WatchSessions? _watchSessions;
     private readonly WatchAsks? _asks;
+    private readonly Nitrate.Companion.Nights.MovieNights? _nights;
     private Timer? _timer;
     private Timer? _sessionTimer;
 
     /// <summary>Initializes a new instance of the <see cref="PartyPush"/> class.</summary>
-    public PartyPush(ISessionManager sessions, PartnerHub partners, MediaBrowser.Controller.Library.IUserManager users, WatchSessions? watchSessions = null, WatchAsks? asks = null)
+    public PartyPush(ISessionManager sessions, PartnerHub partners, MediaBrowser.Controller.Library.IUserManager users, WatchSessions? watchSessions = null, WatchAsks? asks = null, Nitrate.Companion.Nights.MovieNights? nights = null)
     {
+        _nights = nights;
         _sessions = sessions;
         _watchSessions = watchSessions;
         _asks = asks;
@@ -246,6 +257,11 @@ public class PartyPush : IHostedService, IDisposable
             _asks.Announced += OnAskAnnounced;
         }
 
+        if (_nights is not null)
+        {
+            _nights.Announced += OnNightAnnounced;
+        }
+
         return Task.CompletedTask;
     }
 
@@ -264,6 +280,11 @@ public class PartyPush : IHostedService, IDisposable
         if (_asks is not null)
         {
             _asks.Announced -= OnAskAnnounced;
+        }
+
+        if (_nights is not null)
+        {
+            _nights.Announced -= OnNightAnnounced;
         }
 
         _sessionTimer?.Change(Timeout.Infinite, Timeout.Infinite);
@@ -316,6 +337,12 @@ public class PartyPush : IHostedService, IDisposable
             {
                 asks.Due();
             }
+
+            // Movie nights past their six hours end (their people are told).
+            if (_nights is { AnyOpen: true } nights)
+            {
+                nights.Due();
+            }
         }
         catch (Exception)
         {
@@ -328,6 +355,12 @@ public class PartyPush : IHostedService, IDisposable
         var asks = _asks!;
         _ = Task.Run(() => SendAsync(Targets(a, _partners.MembersOf(a.GroupId), Live()), member => MessageFor(a, member, _partners, asks, _names)));
     }
+
+    private void OnNightAnnounced(Nitrate.Companion.Nights.NightAnnouncement a) => _ = Task.Run(() =>
+        SendAsync(Targets(a.To.ToList(), Live()), _ => NightMessageFor(a)));
+
+    /// <summary>All a movie night's news says: its kind, the night and what happened (never who, never titles).</summary>
+    public static NightMessage NightMessageFor(Nitrate.Companion.Nights.NightAnnouncement a) => new(NightKind, a.NightId, a.Event);
 
     private void OnAnnounced(PartyAnnouncement a) => _ = Task.Run(() =>
         SendAsync(Targets(_partners.MembersOf(a.GroupId), Live()), member => MessageFor(a, member, _partners, _names)));

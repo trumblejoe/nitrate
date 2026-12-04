@@ -85,6 +85,8 @@ public class CompanionController : ControllerBase
         features.Add("sessions");
         // Asks to watch together (/Nitrate/Sessions/Asks): the group asked to start a session, now or a postpone step later; the first to take it hosts.
         features.Add("asks");
+        // Movie nights: "What should we watch?", votes from phones, and guests by a code.
+        features.Add("nights");
         // A session's gathering can be longer than the minute (SessionPost.GatherMinutes, a phone's remote).
         features.Add("longgather");
         // Groups' own resume points (PUT /Nitrate/Partners/Groups/{id}/Resume, GroupView.Resume).

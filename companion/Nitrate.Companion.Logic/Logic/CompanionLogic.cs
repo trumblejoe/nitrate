@@ -164,6 +164,7 @@ public sealed class CompanionLogic : ICompanionLogic
         Put(HandOver.GroupSessions, () => _services.GetRequiredService<Partners.PartnerHub>().ExportSessions());
         Put(HandOver.WatchSessions, () => _services.GetRequiredService<Partners.WatchSessions>().ExportState());
         Put(HandOver.WatchAsks, () => _services.GetRequiredService<Partners.WatchAsks>().ExportState());
+        Put(HandOver.MovieNights, () => _services.GetRequiredService<Nights.MovieNights>().ExportState());
         return state;
     }
 
@@ -203,5 +204,6 @@ public sealed class CompanionLogic : ICompanionLogic
         Take<List<Partners.GroupSessionState>>(HandOver.GroupSessions, s => _services.GetRequiredService<Partners.PartnerHub>().ImportSessions(s));
         Take<List<Partners.WatchSessionState>>(HandOver.WatchSessions, s => _services.GetRequiredService<Partners.WatchSessions>().ImportState(s));
         Take<List<Partners.WatchAskState>>(HandOver.WatchAsks, s => _services.GetRequiredService<Partners.WatchAsks>().ImportState(s));
+        Take<List<Nights.NightState>>(HandOver.MovieNights, s => _services.GetRequiredService<Nights.MovieNights>().ImportState(s));
     }
 }
