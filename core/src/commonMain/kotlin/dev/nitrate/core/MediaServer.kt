@@ -518,6 +518,23 @@ interface MediaServer {
      */
     suspend fun parentalRatings(): List<dev.nitrate.core.family.ParentalRatingInfo> = emptyList()
 
+    // Children's screen time on the Companion (feature "family"): limits set by admins, minutes from every device. Never a PIN.
+
+    /** [userId]'s children's profiles (null: the signed-in account's), display profile id → (name, limits). */
+    suspend fun familyLimits(userId: String? = null): Map<String, Pair<String, dev.nitrate.core.family.ChildLimits>> = unsupported()
+    /** Every account's children's profiles (admins). */
+    suspend fun familyChildren(): List<dev.nitrate.core.family.FamilyChild> = unsupported()
+    /** Makes [profileId] of [userId] a child's with [limits], or (null) not a child's any more (admins). */
+    suspend fun saveFamilyLimits(userId: String, profileId: String, name: String, limits: dev.nitrate.core.family.ChildLimits?): Unit = unsupported()
+    /** A child's [day] ("2026-12-04") so far, every device added up. */
+    suspend fun familyDay(userId: String?, profileId: String, day: String): dev.nitrate.core.family.FamilyDay = unsupported()
+    /** This device's total for a child's [day], and tonight's "One more" ([oneMoreMs] long) if taken here; answers the day's total. */
+    suspend fun reportFamilyDay(profileId: String, day: String, deviceId: String, watchedMs: Long, usedOneMore: Boolean, oneMoreMs: Long): dev.nitrate.core.family.FamilyDay = unsupported()
+    /** More time for a child's [day] ([minutes]; null: no limits until morning): the signed-in account's own, or [userId]'s for admins. */
+    suspend fun giveFamilyTime(userId: String?, profileId: String, day: String, minutes: Int?): dev.nitrate.core.family.FamilyDay = unsupported()
+    /** [userId]'s own display profiles, as their synced settings list them (admins). */
+    suspend fun displayProfilesOf(userId: String): List<dev.nitrate.core.pages.DisplayProfile> = unsupported()
+
     /** Moves an image of a kind that has several (backdrops) to [newIndex]; 0 is the main one. */
     suspend fun moveImage(itemId: String, type: ImageType, index: Int, newIndex: Int): Unit = unsupported()
     suspend fun downloadRemoteImage(itemId: String, type: ImageType, url: String): Unit = unsupported()

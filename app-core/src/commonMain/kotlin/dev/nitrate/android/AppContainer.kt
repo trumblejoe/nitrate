@@ -1638,7 +1638,26 @@ class AppContainer(
             activeKey = kotlinx.coroutines.flow.flow { emit(server.userId?.let { u -> "$u:" + displaySettings.activeProfile(u).first() }) },
             activeName = kotlinx.coroutines.flow.flow { emit(server.userId?.let { u -> displaySettings.activeProfileName(u).first() }) },
             scope = saveScope,
+            companion = { server.takeIf { companionOffers(FAMILY) } },
+            deviceId = { server.deviceId ?: platform.identity.deviceId },
         )
+    }
+
+    /** Whether children's limits are kept on the Companion (every device of the child's), not only here. */
+    fun familyOnServer(): Boolean = companionOffers(FAMILY)
+
+    /**
+     * Makes [profile] of [userId] a child's with [limits] (null: not a child's). With the Companion it's
+     * kept there for every device, and only an account that manages the server may change it; else on
+     * this device. Answers why it couldn't, or null when done.
+     */
+    suspend fun saveChildLimits(userId: String, profile: dev.nitrate.core.pages.DisplayProfile, limits: dev.nitrate.core.family.ChildLimits?): String? {
+        if (familyOnServer()) {
+            if (account.value?.isAdmin != true) return "Only an account that manages the server can change this."
+            runCatching { server.saveFamilyLimits(userId, profile.id, profile.name, limits) }.onFailure { return it.message ?: "Couldn't save it. Try again in a moment." }
+        }
+        childTime.setLimits(childKey(userId, profile.id), limits)
+        return null
     }
 
     /** The key a child's limits are kept under: "<userId>:<display profile id>". */
@@ -1873,6 +1892,8 @@ class AppContainer(
     }
 
     companion object {
+        /** The Companion keeps children's screen time (`/Nitrate/Family`). */
+        const val FAMILY = "family"
         /** Playlist records kept in settings were moved up to the Companion (per account, this device). */
         /** The Companion plugin feature that times requests on the server. */
         const val QUERY_TIMES_FEATURE = "querytimes"

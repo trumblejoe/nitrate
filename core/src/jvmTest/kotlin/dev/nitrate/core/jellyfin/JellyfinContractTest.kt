@@ -275,6 +275,9 @@ class JellyfinContractTest {
         assertEquals("en", client.metadataLanguages().single().code)
         assertEquals("United States", client.metadataCountries().single().name)
         assertEquals(listOf(dev.nitrate.core.family.ParentalRatingInfo("TV-14", 14), dev.nitrate.core.family.ParentalRatingInfo("PG", 10)), client.parentalRatings())
+        // Another account's display profiles (admins, for making one a child's): Jellyfin's own preferences, by userId.
+        assertEquals(emptyList<dev.nitrate.core.pages.DisplayProfile>(), client.displayProfilesOf(DASHED))
+        assertEquals(HEX, sent.last().url.parameters["userId"])
         client.scanAllLibraries()
         assertEquals(dev.nitrate.core.admin.TaskState.RUNNING, client.tasks().single().state)
         client.startTask("t1")

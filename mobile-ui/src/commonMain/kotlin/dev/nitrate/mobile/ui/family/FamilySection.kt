@@ -42,6 +42,8 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
     val children by container.childTime.allLimits.collectAsState(emptyMap())
     var editing by remember { mutableStateOf<dev.nitrate.core.pages.DisplayProfile?>(null) }
     var suggestEasy by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<String?>(null) }
+    val onServer = container.familyOnServer()
     val hasPin by family.hasParentPin.collectAsState(null)
     val lock by family.settings.collectAsState(TitleLockSettings())
     val unlocks by family.unlocks.collectAsState()
@@ -73,11 +75,14 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
                 }
             }
             Heading("Children's profiles")
+            // With the Companion: kept there for every one of the child's devices; set by accounts that manage the server.
+            if (onServer) Text("Every device of theirs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
             if (displayProfiles.isEmpty()) ListItem(headlineContent = { Text("Make a display profile for each child first") }, supportingContent = { Text("Settings → Display profile") })
             displayProfiles.forEach { p ->
                 val limits = userId?.let { children[container.childKey(it, p.id)] }
                 Line(p.name, limits?.let { "Child · " + dev.nitrate.core.family.ChildChoices.summary(it) } ?: "Grown-up") { editing = p }
             }
+            if (container.account.collectAsState().value?.isAdmin == true && onServer) OtherChildren(container)
             Heading("Parent PIN")
             Line("Change parent PIN", null) { setting = true }
             Line("Remove parent PIN", "Unlocks every title") { removing = true }
@@ -105,7 +110,7 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
         ChildLimitsDialog(p.name, children[key], onChange = { limits ->
             val wasChild = children[key] != null
             scope.launch {
-                container.childTime.setLimits(key, limits)
+                container.saveChildLimits(userId, p, limits)?.let { refused = it; return@launch }
                 // A child's profile in use here: easy mode suggested once, never turned on by itself.
                 if (!wasChild && limits != null && container.displaySettings.activeProfile(userId).first() == p.id &&
                     !container.displaySettings.prefs(userId).first().easyMode) suggestEasy = p.name
@@ -124,6 +129,9 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
             },
             dismissButton = { TextButton(onClick = { suggestEasy = null }) { Text("Not now") } },
         )
+    }
+    refused?.let { why ->
+        NitrateDialog(onDismissRequest = { refused = null }, title = { Text(why) }, confirmButton = { TextButton(onClick = { refused = null }) { Text("OK") } })
     }
     if (removing) NitrateDialog(
         onDismissRequest = { removing = false },
@@ -181,5 +189,103 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
+}
+
+/**
+ * Admins with the Companion: children's profiles on other accounts (a shared family account, a child's
+ * own), each day's minutes from every device, changing limits and giving more time from here; and
+ * making another account's display profile a child's.
+ */
+@Composable
+private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
+    val scope = rememberCoroutineScope()
+    val me = container.server.userId
+    var refresh by remember { mutableStateOf(0) }
+    var children by remember { mutableStateOf<List<dev.nitrate.core.family.FamilyChild>>(emptyList()) }
+    var days by remember { mutableStateOf<Map<String, dev.nitrate.core.family.FamilyDay>>(emptyMap()) }
+    var open by remember { mutableStateOf<dev.nitrate.core.family.FamilyChild?>(null) }
+    var editing by remember { mutableStateOf<dev.nitrate.core.family.FamilyChild?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var said by remember { mutableStateOf<String?>(null) }
+    fun dayOf(c: dev.nitrate.core.family.FamilyChild): String {
+        val now = dev.nitrate.android.nowMs()
+        return dev.nitrate.core.family.ChildDay.dayOf(now + dev.nitrate.mobile.platform.timeZoneOffsetMsAt(now), c.limits.wakeUp)
+    }
+    androidx.compose.runtime.LaunchedEffect(refresh) {
+        children = runCatching { container.server.familyChildren() }.getOrDefault(emptyList()).filter { it.userId != me }
+        days = children.associate { c -> (c.userId + c.profileId) to (runCatching { container.server.familyDay(c.userId, c.profileId, dayOf(c)) }.getOrNull() ?: dev.nitrate.core.family.FamilyDay(0, 0, false, false)) }
+    }
+    Heading("On other accounts")
+    children.forEach { c ->
+        val day = days[c.userId + c.profileId]
+        val watched = day?.let { " · " + dev.nitrate.core.family.ScreenTime.minutesLabel((it.watchedMs / 60_000).toInt()) + " today" }.orEmpty()
+        Line("${c.name} (${c.userName})", dev.nitrate.core.family.ChildChoices.summary(c.limits) + watched) { open = c }
+    }
+    Line("Add a child's profile", "From another account's display profiles") { adding = true }
+    open?.let { c ->
+        fun give(minutes: Int?) {
+            open = null
+            scope.launch {
+                said = runCatching { container.server.giveFamilyTime(c.userId, c.profileId, dayOf(c), minutes) }
+                    .fold({ "Given to ${c.name}." }, { it.message ?: "Couldn't give it. Try again in a moment." })
+                refresh++
+            }
+        }
+        NitrateDialog(
+            onDismissRequest = { open = null },
+            title = { Text(c.name) },
+            confirmButton = {
+                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                    TextButton(onClick = { give(15) }) { Text("Give 15 minutes") }
+                    TextButton(onClick = { give(30) }) { Text("Give 30 minutes") }
+                    TextButton(onClick = { give(null) }) { Text("No limits until morning") }
+                    TextButton(onClick = { editing = c; open = null }) { Text("Change limits") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { open = null }) { Text("Close") } },
+        )
+    }
+    editing?.let { c ->
+        ChildLimitsDialog(c.name, c.limits, onChange = { limits ->
+            scope.launch {
+                runCatching { container.server.saveFamilyLimits(c.userId, c.profileId, c.name, limits) }.onFailure { said = it.message }
+                editing = if (limits == null) null else c.copy(limits = limits)
+                refresh++
+            }
+        }, onDismiss = { editing = null })
+    }
+    if (adding) AddChild(container, onPicked = { user, profile ->
+        adding = false
+        scope.launch {
+            runCatching { container.server.saveFamilyLimits(user, profile.id, profile.name, dev.nitrate.core.family.ChildLimits()) }.onFailure { said = it.message }
+            refresh++
+        }
+    }, onDismiss = { adding = false })
+    said?.let { NitrateDialog(onDismissRequest = { said = null }, title = { Text(it) }, confirmButton = { TextButton(onClick = { said = null }) { Text("OK") } }) }
+}
+
+/** Picks an account, then one of its display profiles. */
+@Composable
+private fun AddChild(container: dev.nitrate.android.AppContainer, onPicked: (String, dev.nitrate.core.pages.DisplayProfile) -> Unit, onDismiss: () -> Unit) {
+    var user by remember { mutableStateOf<dev.nitrate.core.admin.UserAccount?>(null) }
+    val users by androidx.compose.runtime.produceState<List<dev.nitrate.core.admin.UserAccount>>(emptyList()) {
+        value = runCatching { container.server.users() }.getOrDefault(emptyList()).filter { it.id != container.server.userId }
+    }
+    val profiles by androidx.compose.runtime.produceState<List<dev.nitrate.core.pages.DisplayProfile>?>(null, user) {
+        value = user?.let { u -> runCatching { container.server.displayProfilesOf(u.id) }.getOrDefault(emptyList()) }
+    }
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(user?.let { "${it.name}'s display profiles" } ?: "Whose child?") },
+        text = {
+            Column {
+                val u = user
+                if (u == null) users.forEach { a -> Line(a.name, null) { user = a } }
+                else if (profiles?.isEmpty() == true) Text("${u.name} has no display profiles of their own yet. Make one on their device first.")
+                else profiles.orEmpty().forEach { p -> Line(p.name, null) { onPicked(u.id, p) } }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

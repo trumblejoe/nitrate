@@ -69,6 +69,8 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Playlists.PlaylistSittings>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Nitrate.Companion.Playlists.PlaylistSittings>());
         serviceCollection.AddHostedService<Nitrate.Companion.Diary.DiaryRecorder>();
+        // Children's screen time across their devices (limits, minutes, extra time; never a PIN).
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Family.FamilyHub(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Lines.LineIndex(
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "lines.db")));
         serviceCollection.AddSingleton(sp => new ChannelHub(

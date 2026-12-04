@@ -55,6 +55,8 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
     val children by container.childTime.allLimits.collectAsState(emptyMap())
     var editing by remember { mutableStateOf<dev.nitrate.core.pages.DisplayProfile?>(null) }
     var suggestEasy by remember { mutableStateOf<String?>(null) }
+    var refused by remember { mutableStateOf<String?>(null) }
+    val onServer = container.familyOnServer()
 
     // With a parent PIN, the page opens only with it.
     if (hasPin == null) return
@@ -98,6 +100,8 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
                 }
             }
             item { Text("Children's profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) }
+            // With the Companion: kept there for every one of the child's devices; set by accounts that manage the server.
+            if (onServer) item { Text("Every device of theirs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             if (displayProfiles.isEmpty()) item {
                 ListItem(selected = false, onClick = {}, enabled = false, headlineContent = { Text("Make a display profile for each child first") },
                     supportingContent = { Text("Settings → Display profile") })
@@ -136,7 +140,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
         ChildLimitsDialog(p.name, children[key], onChange = { limits ->
             val wasChild = children[key] != null
             scope.launch {
-                container.childTime.setLimits(key, limits)
+                container.saveChildLimits(userId, p, limits)?.let { refused = it; return@launch }
                 // A child's profile in use here: easy mode suggested once, never turned on by itself.
                 if (!wasChild && limits != null && container.displaySettings.activeProfile(userId).first() == p.id &&
                     !container.displaySettings.prefs(userId).first().easyMode) suggestEasy = p.name
@@ -154,6 +158,14 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             ListItem(selected = false, onClick = { suggestEasy = null }, headlineContent = { Text("Not now") })
         }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { yes.requestFocus() } }
+    }
+    refused?.let { why ->
+        val ok = remember { FocusRequester() }
+        TvDialog({ refused = null }) {
+            Text(why, style = MaterialTheme.typography.titleMedium)
+            ListItem(selected = false, onClick = { refused = null }, headlineContent = { Text("OK") }, modifier = Modifier.focusRequester(ok))
+        }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { ok.requestFocus() } }
     }
     if (removing) {
         val no = remember { FocusRequester() }

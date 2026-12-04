@@ -113,6 +113,14 @@ class ProfileStore(private val store: DataStore<Preferences>) {
         }
     }
 
+    /** The Companion's word on one account's children ([prefix] "<userId>:"): those entries replaced by [kept]. */
+    suspend fun replaceChildLimits(prefix: String, kept: Map<String, dev.nitrate.core.family.ChildLimits>) {
+        store.edit { prefs ->
+            val now = prefs[childKey]?.let { runCatching { json.decodeFromString<Map<String, dev.nitrate.core.family.ChildLimits>>(it) }.getOrNull() } ?: emptyMap()
+            prefs[childKey] = json.encodeToString(now.filterKeys { !it.startsWith(prefix) } + kept)
+        }
+    }
+
     val childDays: Flow<Map<String, dev.nitrate.core.family.ChildDay>> = store.data.map { prefs ->
         prefs[dayKey]?.let { runCatching { json.decodeFromString<Map<String, dev.nitrate.core.family.ChildDay>>(it) }.getOrNull() } ?: emptyMap()
     }

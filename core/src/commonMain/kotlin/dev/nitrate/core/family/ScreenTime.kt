@@ -197,3 +197,9 @@ object ChildChoices {
         limits.bedtime?.let { "bedtime " + ScreenTime.clockLabel(it) },
     ).joinToString(" · ").ifEmpty { "No limits" }
 }
+
+/** A child's profile kept on the Companion: whose account, which display profile, its name and limits. */
+data class FamilyChild(val userId: String, val userName: String, val profileId: String, val name: String, val limits: ChildLimits)
+
+/** A child's day on the Companion, every device's minutes added up. */
+data class FamilyDay(val watchedMs: Long, val extraMs: Long, val freeUntilMorning: Boolean, val usedOneMore: Boolean, val devices: Map<String, Long> = emptyMap())

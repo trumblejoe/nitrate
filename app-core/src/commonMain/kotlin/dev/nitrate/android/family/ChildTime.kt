@@ -37,6 +37,10 @@ class ChildTime(
     private val activeName: Flow<String?>,
     private val scope: CoroutineScope,
     private val clock: () -> Long = ::nowMs,
+    /** The Companion, when it keeps children's time (feature "family"): limits and every device's minutes. */
+    private val companion: () -> dev.nitrate.core.MediaServer? = { null },
+    /** This device's id, to report its own minutes under. */
+    private val deviceId: () -> String? = { null },
 ) {
     /** The device's time zone offset at a moment (ms), set by the app. */
     var zoneOffset: (Long) -> Long = { 0L }
@@ -89,7 +93,43 @@ class ChildTime(
         val key = activeKey.first() ?: return null
         val limits = profiles.childLimits.first()[key] ?: return null
         val today = today(limits, clock())
-        return Triple(key, limits, (profiles.childDays.first()[key] ?: ChildDay()).on(today))
+        return Triple(key, limits, withOthers(key, (profiles.childDays.first()[key] ?: ChildDay()).on(today)))
+    }
+
+    // With the Companion: the day as every device has it (this device's own minutes kept here, the others' from there).
+    private var shared: Triple<String, String, dev.nitrate.core.family.FamilyDay>? = null
+    private var reportedMs = 0L
+    private var lastSync = 0L
+
+    private fun withOthers(key: String, local: ChildDay): ChildDay {
+        val (k, day, total) = shared ?: return local
+        if (k != key || day != local.day) return local
+        val others = (total.watchedMs - reportedMs).coerceAtLeast(0)
+        return local.copy(
+            watchedMs = local.watchedMs + others,
+            extraMs = maxOf(local.extraMs, total.extraMs),
+            freeUntilMorning = local.freeUntilMorning || total.freeUntilMorning,
+            usedOneMore = local.usedOneMore || total.usedOneMore,
+        )
+    }
+
+    /** About once a minute: the account's children's limits from the Companion, and this device's minutes to it. */
+    private suspend fun sync(now: Long, force: Boolean = false) {
+        val server = companion() ?: return
+        if (!force && now - lastSync < SYNC_MS) return
+        lastSync = now
+        val key = activeKey.first()
+        val user = key?.substringBefore(':') ?: return
+        runCatching { server.familyLimits() }.onSuccess { kept ->
+            profiles.replaceChildLimits("$user:", kept.mapKeys { "$user:${it.key}" }.mapValues { it.value.second })
+        }
+        val limits = profiles.childLimits.first()[key] ?: run { shared = null; return }
+        val local = (profiles.childDays.first()[key] ?: ChildDay()).on(today(limits, now))
+        val device = deviceId() ?: return
+        runCatching { server.reportFamilyDay(key.substringAfter(':'), local.day, device, local.watchedMs, local.usedOneMore, 0) }.onSuccess {
+            shared = Triple(key, local.day, it)
+            reportedMs = local.watchedMs
+        }
     }
 
     private fun statusOf(limits: ChildLimits, day: ChildDay, now: Long): TimeStatus {
@@ -102,6 +142,7 @@ class ChildTime(
         val now = clock()
         val elapsed = if (lastTick == 0L) 0L else (now - lastTick).coerceIn(0, TICK_MS * 4)
         lastTick = now
+        sync(now)
         val (key, limits, dayNow) = current() ?: run { stateFlow.value = null; stopping = null; return }
         val player = remote.active
         val playing = player?.nowPlaying()
@@ -178,7 +219,11 @@ class ChildTime(
     fun takeOneMore(ask: Ask) {
         scope.launch {
             val s = ask.state
-            profiles.updateChildDay(s.key, s.day.day) { it.copy(usedOneMore = true, extraMs = it.extraMs + (ask.oneMore?.runtimeMs ?: 0L)) }
+            val more = ask.oneMore?.runtimeMs ?: 0L
+            profiles.updateChildDay(s.key, s.day.day) { it.copy(usedOneMore = true, extraMs = it.extraMs + more) }
+            // Every device hears it was taken tonight.
+            companion()?.let { server -> deviceId()?.let { d -> runCatching { server.reportFamilyDay(s.key.substringAfter(':'), s.day.day, d, 0, true, more) } } }
+            sync(clock(), force = true)
             ask.answer.complete(true)
         }
     }
@@ -187,9 +232,13 @@ class ChildTime(
     fun give(ask: Ask, more: More) {
         scope.launch {
             val s = ask.state
+            val extra = more.minutes?.let { it * 60_000L + overdueMs(s) }
             profiles.updateChildDay(s.key, s.day.day) { d ->
-                if (more.minutes == null) d.copy(freeUntilMorning = true) else d.copy(extraMs = d.extraMs + more.minutes * 60_000L + overdueMs(s))
+                if (extra == null) d.copy(freeUntilMorning = true) else d.copy(extraMs = d.extraMs + extra)
             }
+            // Counted on every device of the child's (the PIN itself stays here).
+            companion()?.let { server -> runCatching { server.giveFamilyTime(null, s.key.substringAfter(':'), s.day.day, extra?.let { ((it + 59_999) / 60_000).toInt() }) } }
+            sync(clock(), force = true)
             remote.active?.quieter(1f)
             stopping = null
             pauseStarted = null
@@ -234,6 +283,8 @@ class ChildTime(
 
     companion object {
         const val TICK_MS = 5_000L
+        /** Limits and minutes to and from the Companion. */
+        const val SYNC_MS = 60_000L
         /** Minutes watched are saved about once a minute (and whenever playback stops). */
         const val SAVE_MS = 60_000L
         /** A long film's wind-down before it pauses. */

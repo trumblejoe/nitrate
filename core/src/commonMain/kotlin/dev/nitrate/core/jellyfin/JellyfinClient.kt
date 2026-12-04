@@ -1874,6 +1874,21 @@ class JellyfinClient(
     override suspend fun metadataCountries() = admin.metadataCountries()
     override suspend fun parentalRatings(): List<dev.nitrate.core.family.ParentalRatingInfo> =
         parentalRatingsOf(get("Localization", "ParentalRatings").bodyAsText())
+
+    private val familyApi = JellyfinFamily(this)
+    override suspend fun familyLimits(userId: String?) = familyApi.limits(userId)
+    override suspend fun familyChildren() = familyApi.children()
+    override suspend fun saveFamilyLimits(userId: String, profileId: String, name: String, limits: dev.nitrate.core.family.ChildLimits?) = familyApi.save(userId, profileId, name, limits)
+    override suspend fun familyDay(userId: String?, profileId: String, day: String) = familyApi.day(userId, profileId, day)
+    override suspend fun reportFamilyDay(profileId: String, day: String, deviceId: String, watchedMs: Long, usedOneMore: Boolean, oneMoreMs: Long) =
+        familyApi.report(profileId, day, deviceId, watchedMs, usedOneMore, oneMoreMs)
+    override suspend fun giveFamilyTime(userId: String?, profileId: String, day: String, minutes: Int?) = familyApi.give(userId, profileId, day, minutes)
+    override suspend fun displayProfilesOf(userId: String): List<dev.nitrate.core.pages.DisplayProfile> {
+        val prefs = get("DisplayPreferences", "nitrate-display", query = mapOf("client" to PREFS_CLIENT, "userId" to userId.replace("-", ""))).decode<JsonObject>()
+        val custom = prefs["CustomPrefs"] as? JsonObject ?: return emptyList()
+        val list = (custom[dev.nitrate.core.pages.DisplayProfiles.PROFILES] as? JsonPrimitive)?.content ?: return emptyList()
+        return dev.nitrate.core.pages.DisplayProfiles.profilesOf(mapOf(dev.nitrate.core.pages.DisplayProfiles.PROFILES to list))
+    }
     override suspend fun imageProviders(itemId: String) = admin.imageProviders(itemId)
     override suspend fun moveImage(itemId: String, type: ImageType, index: Int, newIndex: Int) = admin.moveImage(itemId, type, index, newIndex)
     override suspend fun applyMatch(itemId: String, match: RemoteMatch, replaceImages: Boolean) = admin.applyMatch(itemId, match, replaceImages)
