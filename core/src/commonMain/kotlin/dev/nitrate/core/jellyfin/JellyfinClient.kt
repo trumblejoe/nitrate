@@ -3224,8 +3224,14 @@ internal fun itemQueryParams(q: ItemQuery): Map<String, Any?> {
         "filters" to filters.joinToString(",").ifEmpty { null },
         "isHd" to (if (q.resolution == ResolutionFilter.HD) true else null),
         "is4K" to (if (q.resolution == ResolutionFilter.UHD) true else null),
+        // One order per sort field: Jellyfin 12.4 answers 400 when there are more orders than fields (a
+        // random order has no SortName after it), which left every Random row and the movie night's deal empty.
         "sortBy" to if (q.sort == QuerySort.RANDOM) sort else "$sort,SortName",
-        "sortOrder" to if (q.descending) "Descending,Ascending" else "Ascending,Ascending",
+        "sortOrder" to when {
+            q.sort == QuerySort.RANDOM -> if (q.descending) "Descending" else "Ascending"
+            q.descending -> "Descending,Ascending"
+            else -> "Ascending,Ascending"
+        },
         "limit" to q.limit,
         // SortName lets A–Z jumps check where each letter really starts.
         "fields" to "Overview,PrimaryImageAspectRatio,Genres,SortName,DateCreated,CustomRating",

@@ -1455,4 +1455,33 @@ class JellyfinLiveTest {
             runCatching { a.forgetHouseholdDevice(a.userId!!, "nitrate-rx-living-room") }
         }
     }
+
+    /**
+     * "What should we watch?" on a real server: the deal finds titles (a Random query once sent two sort
+     * orders for one field, which 12.4 refuses, so every deal came back empty) and, with the Companion,
+     * a night takes the picks, narrows (no one else here keeps everything) and counts a vote.
+     */
+    @Test
+    fun `a movie night deals from a real library`() = runBlocking {
+        assumeTrue("Set JELLYFIN_URL to run", url != null)
+        val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
+        client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
+        // The fixture's films are unwatched; its episodes may have been played by other live tests.
+        val candidates = dev.nitrate.core.nights.NightCandidates.gather(client, null, emptyMap(), setOf(client.userId!!))
+        assertTrue("candidates from the library", candidates.isNotEmpty())
+        val picks = dev.nitrate.core.nights.Deal.deal(candidates, dev.nitrate.core.nights.NightTime.ALL_NIGHT, dev.nitrate.core.nights.Mood.ANYTHING)
+        assertTrue("dealt: $picks", picks.isNotEmpty())
+        if (System.getenv("NITRATE_COMPANION") == null) return@runBlocking
+        val night = client.startNight(dev.nitrate.core.nights.GuestRules())
+        try {
+            assertTrue("the host has the guests' code", night.code != null && client.nightGuestUrl(night.code!!)!!.endsWith("/Nitrate/Night/${night.code}"))
+            assertEquals(candidates.map { it.first.id }.distinct(), client.narrowNight(night.id, candidates.map { it.first.id }))
+            val withPicks = client.setNightPicks(night.id, picks.map { it.id })
+            assertEquals(picks.map { it.id }, withPicks.picks.map { it.itemId })
+            assertEquals(1, client.voteInNight(night.id, picks.first().id).tally[picks.first().id])
+            assertTrue(client.movieNights().any { it.id == night.id && it.isHost })
+        } finally {
+            client.endNight(night.id)
+        }
+    }
 }
