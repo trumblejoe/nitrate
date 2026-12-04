@@ -219,8 +219,8 @@ fun BrowseLibrary(
         val all = BrowseView.entries
         val next = all[(all.indexOf(options.view) + by).mod(all.size)]
         if (!options.view.isShow && lastFocused >= 0) chosen.intValue = lastFocused
+        // No note: the bar's view button names the view now showing.
         vm.update { it.copy(view = next) }
-        note = "View: ${next.label}  ·  ${all.indexOf(next) + 1} of ${all.size}  ·  ⏪ ⏩" to System.nanoTime()
         scope.launch {
             kotlinx.coroutines.delay(150)
             if (next.isShow) {

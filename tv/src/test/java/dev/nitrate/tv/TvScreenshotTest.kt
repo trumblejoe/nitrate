@@ -1007,7 +1007,7 @@ class TvScreenshotTest {
     /** Back from inside Vortex: onto the jump bar, at the chosen title's letter. */
     @Test fun libraryBackToJumpBar() = showViewShot(dev.nitrate.core.pages.BrowseView.VORTEX, then = listOf("back"), name = "vortex-jump-bar")
 
-    /** ⏩ in the grid: the next view (Artwork), at the same title, and a note saying so. */
+    /** ⏩ in the grid: the next view (Artwork), at the same title; the bar's view button names it, no note over the page. */
     @Test fun libraryFastForwardChangesView() = shoot("tv-library-ff-view", setup = { c ->
         c.displaySettings.savePrefs("user-1", rowsLibrary)
         c.displaySettings.saveLibraryTabs("user-1", "lib-movies", listOf(dev.nitrate.core.pages.LibraryTab("all", dev.nitrate.core.pages.LibraryTabKind.ALL)))
@@ -1016,7 +1016,8 @@ class TvScreenshotTest {
         press("right")
         press("ff")
         settle(500)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("View: Artwork", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "⏩ should say the new view" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("View: Artwork")).fetchSemanticsNodes().isNotEmpty()) { "the view button should name the new view" }
+        check(!shows(" of ${dev.nitrate.core.pages.BrowseView.entries.size}")) { "no note over the page saying the view" }
     }) { c -> WithMenu(c) { dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}) } }
 
     /** With filters on and many tabs, the tabs bar stays on one line: tabs and buttons never wrap. */
