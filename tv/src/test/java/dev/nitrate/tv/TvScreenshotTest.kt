@@ -4325,7 +4325,9 @@ class TvScreenshotTest {
     @Test fun movieNightQueue() = shoot("tv-movie-night-queue", setup = { c ->
         c.movieNights.showForTests(nightState().copy(night = hostedNight(), guestUrl = "http://192.168.1.20:8096/Nitrate/Night/k7Qm", libraries = mapOf("lib-movies" to "Movies")))
     }, act = {
-        compose.onNode(androidx.compose.ui.test.hasText("Tonight's queue (2)") and androidx.compose.ui.test.hasClickAction()).performClick()
+        // TV buttons act on the D-pad, not on a touch: pressed through their click action, as the other TV tests do.
+        compose.onNode(androidx.compose.ui.test.hasText("Tonight's queue (2)") and androidx.compose.ui.test.hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        settle(300)
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
         check(focusedHasText("Play")) { "the first title's Play is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Remove Priya")).fetchSemanticsNodes().isNotEmpty()) { "guests can be removed" }
