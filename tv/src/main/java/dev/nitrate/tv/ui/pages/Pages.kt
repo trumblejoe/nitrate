@@ -282,15 +282,27 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             // A named look for every page (each page's own layout dropped); the choices below fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(dev.nitrate.core.pages.PageLooks.defaults(prefs, dev.nitrate.core.pages.PageKeys.HOME))
                 ?.takeIf { prefs.pageLooks.isEmpty() && prefs.tvLibraryArrangement == null }
+            // A look for every page drops each page's own layout: asked first while any page has one.
+            var asking by remember { mutableStateOf<dev.nitrate.core.pages.LayoutPreset?>(null) }
+            val losses = dev.nitrate.core.pages.PageLooks.everyPageLosses(prefs)
             ListItem(
                 selected = false,
                 onClick = {
                     val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
-                    update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
+                    if (losses.first.isEmpty() && !losses.second) update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } else asking = next
                 },
                 headlineContent = { Text("Look") },
                 trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
+            asking?.let { next ->
+                ConfirmChange(
+                    "Use the ${next.label} look on every page?",
+                    listOf("Every page will be laid out the ${next.label} way.") + everyPageLossLines(container, losses),
+                    action = "Use it on every page",
+                    onConfirm = { update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } },
+                    onDismiss = { asking = null },
+                )
+            }
         }
         item {
             ListItem(

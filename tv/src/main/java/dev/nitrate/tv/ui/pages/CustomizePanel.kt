@@ -341,8 +341,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         }
     }
     item {
-        val own = PageLooks.hasOwn(rememberStoredPrefs(container), owner)
-        Heading("How it's laid out", if (own) "This page's own" else "Same as every page")
+        Heading("How it's laid out")
     }
     layoutItems(container, owner, null)
 }
@@ -447,8 +446,10 @@ private fun Heading(text: String, note: String? = null) {
 }
 
 /**
- * The page's layout: how its rows are laid out and captioned. Changes are this page's own; "Use on
- * every page" makes them every page's, and "Same as every page" drops the page's own.
+ * The page's layout: how its rows are laid out and captioned. It says first whether the page follows
+ * every page's layout or has its own (changing anything below gives it its own); at the end, two
+ * buttons that reach further, each asking first: make this every page's layout (other pages lose
+ * theirs), or go back to every page's (this page's own is removed).
  */
 internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, first: FocusRequester?) {
     item {
@@ -458,7 +459,17 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
         val own = PageLooks.hasOwn(prefs, owner)
         fun set(change: (PageLook) -> PageLook) = container.changePrefs { PageLooks.change(it, owner, change) }
         val arrangement = look.arrangement ?: PageArrangement.ROWS
+        var asking by remember { mutableStateOf<String?>(null) }
         Column {
+            // Where this page's layout comes from, before any of its choices.
+            // Words, not a stop: nothing to press here.
+            Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (own) "Its own layout" else "Follows every page's layout", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (own) "Changes here are this page's only" else "Changing anything below gives this page its own layout",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             // A named look sets everything below at once; the choices under it fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(look)
             ChoiceItem("Look", preset?.label ?: "Your own", first?.let { Modifier.focusRequester(it) } ?: Modifier) {
@@ -507,13 +518,29 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 ChoiceItem("Row position", (look.rowPlace ?: RowPlace.BOTTOM).label) { set { it.copy(rowPlace = (it.rowPlace ?: RowPlace.BOTTOM).cycleNext()) } }
                 ChoiceItem("Row length", (look.rowExtent ?: RowExtent.FULL).label) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
             }
-            ListItem(
-                selected = false, onClick = { container.changePrefs { PageLooks.useEverywhere(it, owner) } },
-                headlineContent = { Text("Use this layout on every page") },
+            // Changes that reach past this page's own choices: buttons, each asking first.
+            androidx.compose.foundation.layout.FlowRow(
+                Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text("Make this every page's layout…") }
+                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text("Go back to every page's layout…") }
+            }
+        }
+        when (asking) {
+            "every" -> ConfirmChange(
+                "Make this every page's layout?",
+                listOf("Every page will be laid out like this one.") + everyPageLossLines(container, PageLooks.everyPageLosses(prefs, owner)),
+                action = "Make it every page's",
+                onConfirm = { container.changePrefs { PageLooks.useEverywhere(it, owner) } },
+                onDismiss = { asking = null },
             )
-            if (own) ListItem(
-                selected = false, onClick = { container.changePrefs { PageLooks.reset(it, owner) } },
-                headlineContent = { Text("Same as every page") },
+            "back" -> ConfirmChange(
+                "Go back to every page's layout?",
+                listOf("This page's own layout is removed, and it's laid out like every other page."),
+                action = "Go back",
+                onConfirm = { container.changePrefs { PageLooks.reset(it, owner) } },
+                onDismiss = { asking = null },
             )
         }
     }

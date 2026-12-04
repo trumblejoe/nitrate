@@ -115,6 +115,16 @@ object PageLooks {
     }
 
     /** This page goes back to the layout every page uses. */
+    /** The pages (owner keys) with a layout of their own: what "every page" changes would take away. */
+    fun ownLayouts(prefs: DisplayPrefs): List<String> = prefs.pageLooks.filterValues { !it.isEmpty }.keys.toList()
+
+    /**
+     * What making [pageKey]'s layout every page's, or choosing a look for every page, would take away:
+     * the other pages' own layouts (keys), and whether "Library pages" stops having its own arrangement.
+     */
+    fun everyPageLosses(prefs: DisplayPrefs, pageKey: String? = null): Pair<List<String>, Boolean> =
+        ownLayouts(prefs).filter { pageKey == null || it != ownerOf(pageKey) } to (prefs.tvLibraryArrangement != null)
+
     fun reset(prefs: DisplayPrefs, pageKey: String): DisplayPrefs = prefs.copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
 
     /**

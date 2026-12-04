@@ -1679,6 +1679,50 @@ class TvScreenshotTest {
     }
 
     /**
+     * The page layout panel says where the page's layout comes from, and "Make this every page's
+     * layout…" asks first, naming the pages that lose theirs: Cancel (focused) changes nothing, the
+     * action makes every page match.
+     */
+    @Test fun customizeLayoutAsksBeforeEveryPage() {
+        lateinit var container: AppContainer
+        fun stored() = runBlocking { container.displaySettings.prefs("user-1").first() }
+        shoot("tv-customize-layout-confirm", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", rowsHome.copy(pageLooks = mapOf(
+                PageKeys.HOME to dev.nitrate.core.pages.PageLook(arrangement = dev.nitrate.core.pages.PageArrangement.STACKED),
+                PageKeys.library("lib-movies") to dev.nitrate.core.pages.PageLook(arrangement = dev.nitrate.core.pages.PageArrangement.FULL_ART),
+            )))
+        }, act = {
+            settle(800)
+            check(shows("Its own layout")) { "the panel says Home has its own layout" }
+            repeat(24) { if (!focusedHasText("Make this every page's layout")) { press("down"); settle(150) } }
+            check(focusedHasText("Make this every page's layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(600)
+            check(shows("Make this every page's layout?") && shows("These pages lose their own layout: Movies")) { "it asks first, naming the pages that lose theirs" }
+            check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
+            compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-customize-layout-confirm-dialog.png")
+            press("ok")
+            settle(600)
+            check(stored().pageLooks.size == 2) { "Cancel changes nothing: ${stored().pageLooks}" }
+            repeat(24) { if (!focusedHasText("Make this every page's layout")) { press("down"); settle(150) } }
+            press("ok")
+            settle(600)
+            press("right")
+            check(focusedHasText("Make it every page's")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
+            press("ok")
+            var s = stored()
+            repeat(30) { if (s.pageLooks.isNotEmpty()) { settle(200); s = stored() } }
+            check(s.pageLooks.isEmpty() && s.tvArrangement == dev.nitrate.core.pages.PageArrangement.STACKED) { "every page now has Home's layout: ${s.pageLooks}, ${s.tvArrangement}" }
+        }) { c ->
+            WithMenu(c) {
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
+            }
+        }
+    }
+
+    /**
      * Customize's Everywhere tab: Your display profile (What's shown, the row marker, clock and caption
      * box), none of which is on This page. Composition's pattern is this list's own, on This page
      * under the view.
