@@ -199,7 +199,17 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
     BackHandler(onBack = onBack)
     val queue = state.night?.queue.orEmpty()
     val guests = state.night?.guests.orEmpty()
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    var held by remember { mutableStateOf(false) }
+    // The page replaces the one whose button opened it: focus is asked over the first frames until
+    // the first Play (or Back, with nothing queued) has it, as the action corner's prompts do.
+    LaunchedEffect(Unit) {
+        for (wait in longArrayOf(0, 16, 50, 100, 200, 400)) {
+            if (wait > 0) kotlinx.coroutines.delay(wait)
+            if (held) return@LaunchedEffect
+            runCatching { first.requestFocus() }
+        }
+    }
+    val firstHolds = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) held = true }
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tonight's queue", style = MaterialTheme.typography.headlineMedium)
         if (queue.isEmpty()) Text("Nothing yet. Guests add titles from their phones.", style = MaterialTheme.typography.bodyLarge)
@@ -210,7 +220,7 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
                     Text(q.name, style = MaterialTheme.typography.titleMedium)
                     Text(q.line, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(onClick = { onPlay(q.itemId) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text("Play") }
+                Button(onClick = { onPlay(q.itemId) }, modifier = if (i == 0) firstHolds else Modifier) { Text("Play") }
                 OutlinedButton(onClick = { onRemove(q.itemId) }, modifier = Modifier.semantics { contentDescription = "Remove ${q.name}" }) { Text("Remove") }
             }
         }
@@ -220,7 +230,7 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
                 guests.forEach { g -> OutlinedButton(onClick = { onRemoveGuest(g.id) }, modifier = Modifier.semantics { contentDescription = "Remove guest ${g.name}" }) { Text("Remove ${g.name}") } }
             }
         }
-        OutlinedButton(onClick = onBack, modifier = if (queue.isEmpty()) Modifier.focusRequester(first) else Modifier) { Text("Back") }
+        OutlinedButton(onClick = onBack, modifier = if (queue.isEmpty()) firstHolds else Modifier) { Text("Back") }
     }
 }
 
