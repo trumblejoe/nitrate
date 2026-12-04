@@ -31,9 +31,6 @@ class PageLooksTest {
         val p = PageLooks.change(base, PageKeys.HOME) { it.copy(arrangement = PageArrangement.FULL_ART) }
         assertEquals(PageArrangement.FULL_ART, PageLooks.forPage(p, PageKeys.HOME).tvArrangement)
         assertEquals(PageArrangement.ROWS, PageLooks.forPage(p, PageKeys.library("x")).tvArrangement)
-        // The "Library pages" choice applies to libraries without their own layout.
-        val lib = base.copy(tvLibraryArrangement = PageArrangement.FULL_ART)
-        assertEquals(PageArrangement.FULL_ART, PageLooks.forPage(lib, PageKeys.library("x")).tvArrangement)
     }
 
     @Test fun useEverywhereMakesEveryPageMatch() {
@@ -54,7 +51,6 @@ class PageLooksTest {
         )
         // Full art saved under the old names still reads.
         assertEquals(PageArrangement.FULL_ART, old.tvArrangement)
-        assertEquals(PageArrangement.FULL_ART, old.tvLibraryArrangement)
         // Home's own "stacked" is gone: it falls back to Rows one at a time.
         val rows = json.decodeFromString(DisplayPrefs.serializer(), """{"tvHome":"ROWS","tvRowsStacked":true,"pageLooks":{"home":{"stacked":true,"captionSize":"MINIMAL"}}}""")
         assertEquals(PageArrangement.ROWS, PageLooks.forPage(rows, PageKeys.HOME).tvArrangement)

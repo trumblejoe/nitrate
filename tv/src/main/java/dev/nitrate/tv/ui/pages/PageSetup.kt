@@ -57,48 +57,44 @@ import kotlinx.coroutines.launch
 private val Padding = 58.dp
 
 /**
- * Settings → Display → Pages: where pages are arranged, rather than on the pages themselves. Home and
- * each library open the same setup ([SetupPage]): its theme, then its tabs and their rows. A row's look
- * stays a press away on the page (Fast-forward/Rewind, or holding OK).
+ * Settings → Display → Pages: every page with a look of its own to set (Home, each library, More
+ * from… pages), each saying how it's laid out and its theme. Each opens that page's Customize panel at
+ * This page (its sections, theme, background and layout): the same choices as on the page itself, not
+ * a second copy of them.
  */
 @Composable
-fun PageSetupScreen(container: AppContainer, onHome: () -> Unit, onLibrary: (MediaItem) -> Unit) {
+fun PageSetupScreen(container: AppContainer) {
     val first = remember { FocusRequester() }
-    val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
+    val prefs = rememberStoredPrefs(container)
     val libraries by produceState(emptyList<MediaItem>()) { value = runCatching { container.server.views() }.getOrDefault(emptyList()) }
     val shown = libraries.filter { it.collection != CollectionKind.LIVE_TV && it.collection != CollectionKind.PLAYLISTS }
-    fun themeOf(key: String) = (prefs.pageThemes[key] ?: PageTheme.NONE).label
-    var moreFrom by remember { mutableStateOf<String?>(null) }
+    fun summary(key: String) = listOf(
+        if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, key)) "Its own layout" else "Uses the Default Layout",
+        "Theme: " + (prefs.pageThemes[key] ?: PageTheme.NONE).label,
+    ).joinToString(" · ")
+    var customizing by remember { mutableStateOf<String?>(null) }
+    @Composable
+    fun PageLine(key: String, name: String, modifier: Modifier = Modifier) = ListItem(
+        selected = false, onClick = { customizing = key },
+        headlineContent = { Text(name) },
+        supportingContent = { Text(summary(key)) },
+        trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        modifier = modifier,
+    )
     LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
         item { SetupHeader("Pages", null) }
-        item {
-            ListItem(
-                selected = false, onClick = onHome,
-                headlineContent = { Text("Home") },
-                supportingContent = { Text("Theme: ${themeOf(PageKeys.HOME)}") },
-                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-                modifier = Modifier.focusRequester(first),
-            )
-        }
-        items(shown, key = { it.id }) { lib ->
-            ListItem(
-                selected = false, onClick = { onLibrary(lib) },
-                headlineContent = { Text(lib.name) },
-                supportingContent = { Text("Theme: ${themeOf(PageKeys.library(lib.id))}") },
-                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
+        item { PageLine(PageKeys.HOME, "Home", Modifier.focusRequester(first)) }
+        items(shown, key = { it.id }) { lib -> PageLine(PageKeys.library(lib.id), lib.name) }
         // The pages a title's studio, year or cast open: one look for them all.
-        item { Text("More from… pages", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp)) }
-        item { ThemeItem(prefs.pageThemes[PageKeys.MORE_FROM], null) { moreFrom = "theme" } }
-        item { BackgroundItem(prefs.pageBackdrops[PageKeys.MORE_FROM]) { moreFrom = "background" } }
-        item { LayoutItem(container, PageKeys.MORE_FROM) }
+        item { PageLine(PageKeys.MORE_FROM, "More from… pages") }
     }
-    when (moreFrom) {
-        "theme" -> ThemeChoice(container, PageKeys.MORE_FROM, "More from… pages") { moreFrom = null }
-        "background" -> BackgroundChoice(container, PageKeys.MORE_FROM, "More from… pages") { moreFrom = null }
+    customizing?.let { key ->
+        CustomizePanel(container, key, CustomizeRequest(null, null, CustomizeSection.PAGE), only = setOf(CustomizeSection.PAGE)) { customizing = null }
     }
-    LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { first.requestFocus() } }
+    // Onto Home as the page opens (the list places its lines a frame or two later: asked until it's there).
+    LaunchedEffect(Unit) {
+        repeat(20) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(50) }
+    }
 }
 
 /**
@@ -127,12 +123,10 @@ fun HomeSetupScreen(container: AppContainer) {
     var choosingBackground by remember { mutableStateOf(false) }
     if (choosingBackground) BackgroundChoice(container, PageKeys.HOME, "Home") { choosingBackground = false }
 
+    // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
     SetupPage("Home", first) {
-        item { ThemeItem(prefs.pageThemes[PageKeys.HOME], first) { choosingTheme = true } }
-        item { BackgroundItem(prefs.pageBackdrops[PageKeys.HOME]) { choosingBackground = true } }
-        item { LayoutItem(container, PageKeys.HOME) }
         item { TabsLabel() }
-        item { TabItem("Home", null, shown = null) { actingHome = true } }
+        item { TabItem("Home", null, shown = null, modifier = Modifier.focusRequester(first)) { actingHome = true } }
         items(pages, key = { it.id }) { page ->
             TabItem(page.title, "Your page", shown = page.pinned) { acting = page }
         }
@@ -209,10 +203,14 @@ private fun SetupHeader(title: String, intro: String?) {
 
 /** One page's setup: its name, then [content] (theme, tabs), the same for Home and every library. */
 @Composable
-private fun SetupPage(title: String, @Suppress("UNUSED_PARAMETER") first: FocusRequester, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun SetupPage(title: String, first: FocusRequester, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
         item { SetupHeader(title, null) }
         content()
+    }
+    // Focus onto the first section as the page opens (the list loads a moment later: asked until it's there).
+    LaunchedEffect(Unit) {
+        repeat(20) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(50) }
     }
 }
 
@@ -320,13 +318,12 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     var choosingBackground by remember { mutableStateOf(false) }
     if (choosingBackground) BackgroundChoice(container, PageKeys.library(libraryId), lib?.name ?: "Library") { choosingBackground = false }
 
+    // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
     SetupPage(lib?.name ?: "Library", first) {
-        item { ThemeItem(prefs.pageThemes[PageKeys.library(libraryId)], first) { choosingTheme = true } }
-        item { BackgroundItem(prefs.pageBackdrops[PageKeys.library(libraryId)]) { choosingBackground = true } }
-        item { LayoutItem(container, PageKeys.library(libraryId)) }
         item { TabsLabel() }
         items(tabs, key = { it.id }) { tab ->
-            TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label else null, shown = !tab.hidden) { acting = tab }
+            TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label else null, shown = !tab.hidden,
+                modifier = if (tab == tabs.firstOrNull()) Modifier.focusRequester(first) else Modifier) { acting = tab }
         }
         item { AddTabItem { adding = true } }
     }

@@ -83,8 +83,6 @@ data class DisplayPrefs(
      * that way come back as Rows one at a time.
      */
     @SerialName("tvHome") val tvArrangement: PageArrangement = PageArrangement.FULL_ART,
-    /** TV library pages' Recommended tab: like every page (null), or an arrangement of their own. */
-    @SerialName("tvLibraryLayout") val tvLibraryArrangement: PageArrangement? = null,
     /** Row, page and seasonal effects (TV). */
     val effects: dev.nitrate.core.effects.EffectsPrefs = dev.nitrate.core.effects.EffectsPrefs(),
     /** Each page's animated theme, by page key (Home, a library, a custom page). */

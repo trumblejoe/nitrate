@@ -53,7 +53,7 @@ internal fun rememberLayoutPages(container: AppContainer): List<Pair<String, Str
 
 /**
  * What a change to the Default Layout changes, in words: the pages using it (but [except], the page
- * it's saved from), and "Library pages" losing an arrangement of its own.
+ * it's saved from), and those keeping their own.
  */
 @Composable
 internal fun defaultLayoutLines(container: AppContainer, prefs: dev.nitrate.core.pages.DisplayPrefs, except: String? = null): List<String> {
@@ -64,6 +64,5 @@ internal fun defaultLayoutLines(container: AppContainer, prefs: dev.nitrate.core
     return buildList {
         if (using.isNotEmpty()) add("Pages using the Default Layout change too: " + names(using) + ".")
         if (keeping.isNotEmpty()) names(keeping).takeIf { it.isNotEmpty() }?.let { add("Pages with their own layout keep it: $it.") }
-        if (prefs.tvLibraryArrangement != null) add("Library pages stop having an arrangement of their own.")
     }
 }

@@ -279,30 +279,18 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             }
         }
         item {
-            // A named look for every page (each page's own layout dropped); the choices below fine-tune it.
+            // A named look for the Default Layout (the pages using it change, pages with their own keep
+            // it); the choices below fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(dev.nitrate.core.pages.PageLooks.defaults(prefs, dev.nitrate.core.pages.PageKeys.HOME))
-                ?.takeIf { prefs.tvLibraryArrangement == null }
-            // A look for the Default Layout (pages with their own keep it); asked first only while
-            // "Library pages" has an arrangement of its own, which it replaces.
-            var asking by remember { mutableStateOf<dev.nitrate.core.pages.LayoutPreset?>(null) }
             ListItem(
                 selected = false,
                 onClick = {
                     val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
-                    if (prefs.tvLibraryArrangement == null) update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } else asking = next
+                    update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) }
                 },
                 headlineContent = { Text("Look") },
                 trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
-            asking?.let { next ->
-                ConfirmChange(
-                    "Use the ${next.label} look as the Default Layout?",
-                    listOf("Pages using the Default Layout will be laid out the ${next.label} way.", "Library pages stop having an arrangement of their own."),
-                    action = "Use as Default Layout",
-                    onConfirm = { update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } },
-                    onDismiss = { asking = null },
-                )
-            }
         }
         item {
             ListItem(
@@ -408,17 +396,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             }
         }
         item {
-            // Like every page, or an arrangement of their own.
-            val layouts = listOf<dev.nitrate.core.pages.PageArrangement?>(null) + dev.nitrate.core.pages.PageArrangement.entries
-            val now = prefs.tvLibraryArrangement
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvLibraryArrangement = layouts[(layouts.indexOf(it.tvLibraryArrangement) + 1) % layouts.size]) } },
-                headlineContent = { Text("Library pages") },
-                trailingContent = { Text("${now?.label ?: "Same as the Default Layout"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
             val places = dev.nitrate.core.pages.LetterBarPlace.entries
             ListItem(
                 selected = false,
@@ -440,7 +417,17 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
             )
         }
         // The menu: its kind, side, fading, sections, black, and its stops (the same as Customize → Main menu).
+        item {
+            Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
+                Text("Main menu", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         menuSettingItems(prefs, ::update, onMenuStops)
+        item {
+            Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
+                Text("Pages and cards", style = MaterialTheme.typography.titleMedium)
+            }
+        }
         item {
             ListItem(
                 selected = false,

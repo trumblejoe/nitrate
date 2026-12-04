@@ -30,4 +30,3 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.
-- Customize Stage C (agreed): Settings → Display as a map (Everywhere and Main menu groups kept; each page in Pages opens that page's Customize tabs); remove the "Library pages" arrangement layer (libraries set to differ become their own page layouts).

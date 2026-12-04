@@ -187,7 +187,12 @@ fun CustomizeLayer(host: CustomizeHost, pageKey: String) {
  * and its layout (this page only, or every page). Back closes it.
  */
 @Composable
-fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeRequest, view: TabViewChoice? = null, onClose: () -> Unit) {
+fun CustomizePanel(
+    container: AppContainer, pageKey: String, request: CustomizeRequest, view: TabViewChoice? = null,
+    /** Only these tabs (Settings → Display → Pages shows a page's This page alone); null: every tab that applies. */
+    only: Set<CustomizeSection>? = null,
+    onClose: () -> Unit,
+) {
     val owner = PageLooks.ownerOf(pageKey)
     // Pages with sections (Home and its pinned pages, a library's tabs): what belongs to the one showing is This section.
     val hasSections = owner == PageKeys.HOME || owner.startsWith("library/")
@@ -196,7 +201,7 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
             CustomizeSection.ROW -> request.row != null && request.vm != null
             CustomizeSection.SECTION -> hasSections
             else -> true
-        }
+        } && (only == null || it in only)
     }
     // Asked for the page where the section showing has a view to choose: that section comes first.
     val asked = if (request.section == CustomizeSection.PAGE && hasSections && view != null) CustomizeSection.SECTION else request.section

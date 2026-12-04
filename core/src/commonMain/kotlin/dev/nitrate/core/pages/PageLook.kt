@@ -37,7 +37,7 @@ object PageLooks {
 
     /** Every page's layout as it stands, before this page's own choices. */
     fun defaults(prefs: DisplayPrefs, pageKey: String): PageLook = PageLook(
-        arrangement = if (pageKey.startsWith("library/")) prefs.tvLibraryArrangement ?: prefs.tvArrangement else prefs.tvArrangement,
+        arrangement = prefs.tvArrangement,
         captionCorner = prefs.tvCaptionCorner,
         captionSize = prefs.tvCaptionSize,
         rowPlace = prefs.tvRowPlace,
@@ -70,10 +70,7 @@ object PageLooks {
 
     /** [prefs] as a page with [pageKey] sees them: its layout in the tv fields every screen reads. */
     fun forPage(prefs: DisplayPrefs, pageKey: String?): DisplayPrefs {
-        if (pageKey == null || prefs.pageLooks[ownerOf(pageKey)] == null) {
-            // A library with no layout of its own still follows "Library pages" when that's set.
-            return if (pageKey?.startsWith("library/") == true && prefs.tvLibraryArrangement != null) prefs.copy(tvArrangement = prefs.tvLibraryArrangement) else prefs
-        }
+        if (pageKey == null || prefs.pageLooks[ownerOf(pageKey)] == null) return prefs
         val look = resolved(prefs, pageKey)
         return prefs.copy(
             tvArrangement = look.arrangement ?: prefs.tvArrangement,
@@ -120,8 +117,7 @@ object PageLooks {
 
     /**
      * [pageKey]'s layout becomes the Default Layout, and the page uses it from now on. Pages with a
-     * layout of their own keep it; "Library pages" stops having its own arrangement (so libraries using
-     * the Default Layout get this one too).
+     * layout of their own keep it.
      */
     fun saveAsDefault(prefs: DisplayPrefs, pageKey: String): DisplayPrefs =
         useEverywhere(prefs, pageKey).copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
@@ -136,7 +132,6 @@ object PageLooks {
         val look = resolved(prefs, pageKey)
         return prefs.copy(
             tvArrangement = look.arrangement ?: prefs.tvArrangement,
-            tvLibraryArrangement = null,
             tvCaptionCorner = look.captionCorner ?: prefs.tvCaptionCorner,
             tvCaptionSize = look.captionSize ?: prefs.tvCaptionSize,
             tvRowPlace = look.rowPlace ?: prefs.tvRowPlace,
@@ -189,7 +184,6 @@ fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): Displa
     val look = preset.look
     return prefs.copy(
         tvArrangement = look.arrangement!!,
-        tvLibraryArrangement = null,
         tvCaptionCorner = look.captionCorner!!,
         tvCaptionSize = look.captionSize!!,
         tvRowPlace = look.rowPlace!!,

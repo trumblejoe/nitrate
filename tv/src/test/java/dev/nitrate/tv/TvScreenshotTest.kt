@@ -483,13 +483,13 @@ class TvScreenshotTest {
     private fun libraryShot(name: String, prefs: dev.nitrate.core.pages.DisplayPrefs, check: () -> Unit) = prefsShot(name, prefs, check) { c ->
         WithMenu(c) {
             val p = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-            val fullArt = (p.tvLibraryArrangement ?: p.tvArrangement).fullArt
+            val fullArt = dev.nitrate.core.pages.PageLooks.forPage(p, PageKeys.library("lib-movies")).tvArrangement.fullArt
             dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-movies"), overlay = fullArt) { insets ->
                 dev.nitrate.tv.ui.library.LibraryScreen(c.server, c.displaySettings, "lib-movies", onOpen = {}, onPlay = {}, fullArt = fullArt, insets = insets)
             }
         }
     }
-    private val rowsLibrary = dev.nitrate.core.pages.DisplayPrefs(tvLibraryArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)
+    private val rowsLibrary = dev.nitrate.core.pages.DisplayPrefs(tvArrangement = dev.nitrate.core.pages.PageArrangement.ROWS)
 
     /** The Movies library in its menu frame (so the menu's Customize stop and the panel are there). */
     @Composable
@@ -929,10 +929,24 @@ class TvScreenshotTest {
     }
 
     /** Settings → Display → Pages → a library: its tabs, shown or not, and adding your own. */
-    @Test fun libraryTabsSetup() = shoot("tv-library-tabs-setup") { c -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(c, "lib-movies") }
+    /** A library's sections (opened from This page's Sections): only the sections, the first taking focus. */
+    @Test fun libraryTabsSetup() = shoot("tv-library-tabs-setup", act = {
+        settle(800)
+        check(!shows("Theme") && !shows("Layout")) { "theme and layout are beside it in This page, not repeated here" }
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the first section takes focus" }
+    }) { c -> dev.nitrate.tv.ui.pages.LibraryTabsScreen(c, "lib-movies") }
 
     /** Settings → Display → Pages. */
-    @Test fun pageSetup() = shoot("tv-page-setup") { c -> dev.nitrate.tv.ui.pages.PageSetupScreen(c, onHome = {}) {} }
+    /** Settings → Display → Pages: each page says how it's laid out and its theme, and opens its Customize panel at This page alone. */
+    @Test fun pageSetup() = shoot("tv-page-setup", act = {
+        settle(600)
+        check(shows("Uses the Default Layout")) { "each page says how it's laid out" }
+        check(focusedHasText("Home")) { "Home takes focus; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(800)
+        check(shows("This page") && !shows("Main menu") && !shows("Everywhere")) { "the page's Customize panel, This page only" }
+        check(shows("Sections") && shows("Theme") && shows("How it's laid out")) { "its sections, theme and layout" }
+    }) { c -> dev.nitrate.tv.ui.pages.PageSetupScreen(c) }
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
 
