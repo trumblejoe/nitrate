@@ -1679,9 +1679,9 @@ class TvScreenshotTest {
     }
 
     /**
-     * The page layout panel says where the page's layout comes from, and "Make this every page's
-     * layout…" asks first, naming the pages that lose theirs: Cancel (focused) changes nothing, the
-     * action makes every page match.
+     * The page layout panel says where the page's layout comes from, and "Save as Default Layout…" asks
+     * first, naming the pages using the Default Layout (they change too) and those keeping their own:
+     * Cancel (focused) changes nothing; saving makes it the Default Layout, Home uses it, Movies keeps its own.
      */
     @Test fun customizeLayoutAsksBeforeEveryPage() {
         lateinit var container: AppContainer
@@ -1695,25 +1695,25 @@ class TvScreenshotTest {
         }, act = {
             settle(800)
             check(shows("Its own layout")) { "the panel says Home has its own layout" }
-            repeat(24) { if (!focusedHasText("Make this every page's layout")) { press("down"); settle(150) } }
-            check(focusedHasText("Make this every page's layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
+            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
+            check(focusedHasText("Save as Default Layout")) { "the button is at the end of the layout; focused: ${focusedNodes()}" }
             press("ok")
             settle(600)
-            check(shows("Make this every page's layout?") && shows("These pages lose their own layout: Movies")) { "it asks first, naming the pages that lose theirs" }
+            check(shows("Save as Default Layout?") && shows("Pages using the Default Layout change too: Shows") && shows("Pages with their own layout keep it: Movies")) { "it asks first, naming the pages that change and those that keep theirs" }
             check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
             compose.onAllNodes(androidx.compose.ui.test.isRoot()).let { roots -> roots[roots.fetchSemanticsNodes().size - 1] }.captureRoboImage("build/outputs/roborazzi/tv-customize-layout-confirm-dialog.png")
             press("ok")
             settle(600)
             check(stored().pageLooks.size == 2) { "Cancel changes nothing: ${stored().pageLooks}" }
-            repeat(24) { if (!focusedHasText("Make this every page's layout")) { press("down"); settle(150) } }
+            repeat(24) { if (!focusedHasText("Save as Default Layout")) { press("down"); settle(150) } }
             press("ok")
             settle(600)
             press("right")
-            check(focusedHasText("Make it every page's")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
+            check(focusedHasText("Save as Default Layout")) { "the action is beside Cancel; focused: ${focusedNodes()}" }
             press("ok")
             var s = stored()
-            repeat(30) { if (s.pageLooks.isNotEmpty()) { settle(200); s = stored() } }
-            check(s.pageLooks.isEmpty() && s.tvArrangement == dev.nitrate.core.pages.PageArrangement.STACKED) { "every page now has Home's layout: ${s.pageLooks}, ${s.tvArrangement}" }
+            repeat(30) { if (s.pageLooks.size != 1) { settle(200); s = stored() } }
+            check(s.tvArrangement == dev.nitrate.core.pages.PageArrangement.STACKED && PageKeys.HOME !in s.pageLooks && PageKeys.library("lib-movies") in s.pageLooks) { "Home's layout is the Default Layout, Home uses it, Movies keeps its own: ${s.pageLooks}, ${s.tvArrangement}" }
         }) { c ->
             WithMenu(c) {
                 HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})

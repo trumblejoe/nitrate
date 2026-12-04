@@ -451,7 +451,7 @@ internal fun LayoutItem(container: AppContainer, pageKey: String) {
     ListItem(
         selected = false, onClick = { open = true },
         headlineContent = { Text("Layout") },
-        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own" else "Same as every page") },
+        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own" else "Uses the Default Layout") },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) {

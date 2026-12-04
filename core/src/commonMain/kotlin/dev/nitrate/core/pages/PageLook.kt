@@ -98,7 +98,7 @@ object PageLooks {
         val owner = ownerOf(pageKey)
         val base = defaults(prefs, owner)
         val next = change(resolved(prefs, owner))
-        // Keep only what differs from every page's layout.
+        // Keep only what differs from the Default Layout.
         val own = PageLook(
             arrangement = next.arrangement.takeIf { it != base.arrangement },
             captionCorner = next.captionCorner.takeIf { it != base.captionCorner },
@@ -115,15 +115,22 @@ object PageLooks {
     }
 
     /** This page goes back to the layout every page uses. */
-    /** The pages (owner keys) with a layout of their own: what "every page" changes would take away. */
+    /** The pages (owner keys) with a layout of their own. */
     fun ownLayouts(prefs: DisplayPrefs): List<String> = prefs.pageLooks.filterValues { !it.isEmpty }.keys.toList()
 
+    /** Of [pageKeys], those using the Default Layout (no layout of their own): what a change to it changes. */
+    fun usingDefault(prefs: DisplayPrefs, pageKeys: List<String>): List<String> {
+        val own = ownLayouts(prefs).toSet()
+        return pageKeys.filter { ownerOf(it) !in own }
+    }
+
     /**
-     * What making [pageKey]'s layout every page's, or choosing a look for every page, would take away:
-     * the other pages' own layouts (keys), and whether "Library pages" stops having its own arrangement.
+     * [pageKey]'s layout becomes the Default Layout, and the page uses it from now on. Pages with a
+     * layout of their own keep it; "Library pages" stops having its own arrangement (so libraries using
+     * the Default Layout get this one too).
      */
-    fun everyPageLosses(prefs: DisplayPrefs, pageKey: String? = null): Pair<List<String>, Boolean> =
-        ownLayouts(prefs).filter { pageKey == null || it != ownerOf(pageKey) } to (prefs.tvLibraryArrangement != null)
+    fun saveAsDefault(prefs: DisplayPrefs, pageKey: String): DisplayPrefs =
+        useEverywhere(prefs, pageKey).copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
 
     fun reset(prefs: DisplayPrefs, pageKey: String): DisplayPrefs = prefs.copy(pageLooks = prefs.pageLooks - ownerOf(pageKey))
 
@@ -184,7 +191,7 @@ enum class LayoutPreset(val label: String, val detail: String, val look: PageLoo
     }
 }
 
-/** Every page takes [preset], and no page keeps a layout of its own. */
+/** The Default Layout takes [preset]; pages with a layout of their own keep it. */
 fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): DisplayPrefs {
     val look = preset.look
     return prefs.copy(
@@ -198,11 +205,10 @@ fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): Displa
         tvFocusStyle = look.focusStyle!!,
         tvCardCorners = look.cardCorners!!,
         tvCardSpacing = look.cardSpacing!!,
-        pageLooks = emptyMap(),
     )
 }
 
-/** Just [pageKey]'s page takes [preset] (kept as what differs from every page's layout). */
+/** Just [pageKey]'s page takes [preset] (kept as what differs from the Default Layout). */
 fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, preset: LayoutPreset): DisplayPrefs =
     // A preset sets the rows' look; the page keeps its own choice of grid for its full list.
     change(prefs, pageKey) { preset.look.copy(gridDetails = it.gridDetails) }

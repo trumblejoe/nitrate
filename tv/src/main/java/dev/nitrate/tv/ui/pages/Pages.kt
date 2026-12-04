@@ -275,30 +275,30 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
         item {
             // Every page's layout; a page can have its own (Customize → Layout, or Pages below).
             Column(Modifier.padding(top = 14.dp, bottom = 2.dp)) {
-                Text("Layout for every page", style = MaterialTheme.typography.titleMedium)
+                Text("Default Layout", style = MaterialTheme.typography.titleMedium)
             }
         }
         item {
             // A named look for every page (each page's own layout dropped); the choices below fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(dev.nitrate.core.pages.PageLooks.defaults(prefs, dev.nitrate.core.pages.PageKeys.HOME))
-                ?.takeIf { prefs.pageLooks.isEmpty() && prefs.tvLibraryArrangement == null }
-            // A look for every page drops each page's own layout: asked first while any page has one.
+                ?.takeIf { prefs.tvLibraryArrangement == null }
+            // A look for the Default Layout (pages with their own keep it); asked first only while
+            // "Library pages" has an arrangement of its own, which it replaces.
             var asking by remember { mutableStateOf<dev.nitrate.core.pages.LayoutPreset?>(null) }
-            val losses = dev.nitrate.core.pages.PageLooks.everyPageLosses(prefs)
             ListItem(
                 selected = false,
                 onClick = {
                     val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
-                    if (losses.first.isEmpty() && !losses.second) update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } else asking = next
+                    if (prefs.tvLibraryArrangement == null) update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } else asking = next
                 },
                 headlineContent = { Text("Look") },
                 trailingContent = { Text("${preset?.label ?: "Your own"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             asking?.let { next ->
                 ConfirmChange(
-                    "Use the ${next.label} look on every page?",
-                    listOf("Every page will be laid out the ${next.label} way.") + everyPageLossLines(container, losses),
-                    action = "Use it on every page",
+                    "Use the ${next.label} look as the Default Layout?",
+                    listOf("Pages using the Default Layout will be laid out the ${next.label} way.", "Library pages stop having an arrangement of their own."),
+                    action = "Use as Default Layout",
                     onConfirm = { update { dev.nitrate.core.pages.PageLooks.applyEverywhere(it, next) } },
                     onDismiss = { asking = null },
                 )
@@ -415,7 +415,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvLibraryArrangement = layouts[(layouts.indexOf(it.tvLibraryArrangement) + 1) % layouts.size]) } },
                 headlineContent = { Text("Library pages") },
-                trailingContent = { Text("${now?.label ?: "Same as every page"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text("${now?.label ?: "Same as the Default Layout"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {

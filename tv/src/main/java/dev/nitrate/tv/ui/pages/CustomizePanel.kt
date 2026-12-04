@@ -446,10 +446,10 @@ private fun Heading(text: String, note: String? = null) {
 }
 
 /**
- * The page's layout: how its rows are laid out and captioned. It says first whether the page follows
- * every page's layout or has its own (changing anything below gives it its own); at the end, two
- * buttons that reach further, each asking first: make this every page's layout (other pages lose
- * theirs), or go back to every page's (this page's own is removed).
+ * The page's layout: how its rows are laid out and captioned. It says first whether the page uses the
+ * Default Layout or has its own (changing anything below gives it its own); at the end, two buttons
+ * that reach further, each asking first: Save as Default Layout (the pages using it change too, pages
+ * with their own keep it) and Reset to Default Layout (this page's own is removed).
  */
 internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, first: FocusRequester?) {
     item {
@@ -464,7 +464,7 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
             // Where this page's layout comes from, before any of its choices.
             // Words, not a stop: nothing to press here.
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (own) "Its own layout" else "Follows every page's layout", style = MaterialTheme.typography.titleMedium)
+                Text(if (own) "Its own layout" else "Uses the Default Layout", style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (own) "Changes here are this page's only" else "Changing anything below gives this page its own layout",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -519,26 +519,27 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 ChoiceItem("Row length", (look.rowExtent ?: RowExtent.FULL).label) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
             }
             // Changes that reach past this page's own choices: buttons, each asking first.
-            androidx.compose.foundation.layout.FlowRow(
+            // One under the other, so ▼ meets them in order.
+            Column(
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text("Make this every page's layout…") }
-                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text("Go back to every page's layout…") }
+                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text("Save as Default Layout…") }
+                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text("Reset to Default Layout…") }
             }
         }
         when (asking) {
             "every" -> ConfirmChange(
-                "Make this every page's layout?",
-                listOf("Every page will be laid out like this one.") + everyPageLossLines(container, PageLooks.everyPageLosses(prefs, owner)),
-                action = "Make it every page's",
-                onConfirm = { container.changePrefs { PageLooks.useEverywhere(it, owner) } },
+                "Save as Default Layout?",
+                listOf("This page's layout becomes the Default Layout, and this page uses it.") + defaultLayoutLines(container, prefs, except = owner),
+                action = "Save as Default Layout",
+                onConfirm = { container.changePrefs { PageLooks.saveAsDefault(it, owner) } },
                 onDismiss = { asking = null },
             )
             "back" -> ConfirmChange(
-                "Go back to every page's layout?",
-                listOf("This page's own layout is removed, and it's laid out like every other page."),
-                action = "Go back",
+                "Reset to Default Layout?",
+                listOf("This page's own layout is removed, and it uses the Default Layout."),
+                action = "Reset to Default Layout",
                 onConfirm = { container.changePrefs { PageLooks.reset(it, owner) } },
                 onDismiss = { asking = null },
             )

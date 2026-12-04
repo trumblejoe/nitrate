@@ -18,7 +18,7 @@ import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.android.AppContainer
 
 /**
- * Asks before a change that reaches past what's in front of you (every page's layout, a page's own
+ * Asks before a change that reaches past what's in front of you (the Default Layout, a page's own
  * layout removed): [title], what it does in [lines], then [action] and Cancel. Cancel takes focus, so
  * a stray OK changes nothing.
  */
@@ -37,21 +37,33 @@ internal fun ConfirmChange(title: String, lines: List<String>, action: String, o
     LaunchedEffect(Unit) { repeat(12) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { cancel.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(30) } }
 }
 
-/** What an "every page" change takes away, in words: the pages that lose their own layout, and Library pages' arrangement. */
+/** Every page that has a layout (Home, the libraries with pages of rows, your pages, More from… pages), by page key. */
 @Composable
-internal fun everyPageLossLines(container: AppContainer, losses: Pair<List<String>, Boolean>): List<String> {
+internal fun rememberLayoutPages(container: AppContainer): List<Pair<String, String>> {
     val libraries = dev.nitrate.tv.ui.home.rememberLibraries(container)
     val pages = rememberCustomPages(container)
-    fun name(key: String): String = when {
-        key == PageKeys.HOME -> "Home"
-        key == PageKeys.MORE_FROM -> "More from… pages"
-        key.startsWith("library/") -> libraries.firstOrNull { PageKeys.library(it.id) == key }?.name ?: "A library"
-        key.startsWith("custom/") -> pages.firstOrNull { PageKeys.custom(it.id) == key }?.title ?: "One of your pages"
-        else -> key
+    return androidx.compose.runtime.remember(libraries, pages) {
+        listOf(PageKeys.HOME to "Home") +
+            libraries.filter { it.collection != dev.nitrate.core.model.CollectionKind.LIVE_TV && it.collection != dev.nitrate.core.model.CollectionKind.PLAYLISTS }
+                .map { PageKeys.library(it.id) to it.name.orEmpty() } +
+            pages.map { PageKeys.custom(it.id) to it.title } +
+            (PageKeys.MORE_FROM to "More from… pages")
     }
-    val (own, library) = losses
+}
+
+/**
+ * What a change to the Default Layout changes, in words: the pages using it (but [except], the page
+ * it's saved from), and "Library pages" losing an arrangement of its own.
+ */
+@Composable
+internal fun defaultLayoutLines(container: AppContainer, prefs: dev.nitrate.core.pages.DisplayPrefs, except: String? = null): List<String> {
+    val pages = rememberLayoutPages(container)
+    val using = dev.nitrate.core.pages.PageLooks.usingDefault(prefs, pages.map { it.first }).filter { except == null || dev.nitrate.core.pages.PageLooks.ownerOf(it) != dev.nitrate.core.pages.PageLooks.ownerOf(except) }
+    val keeping = dev.nitrate.core.pages.PageLooks.ownLayouts(prefs).filter { except == null || it != dev.nitrate.core.pages.PageLooks.ownerOf(except) }
+    fun names(keys: List<String>) = keys.mapNotNull { k -> pages.firstOrNull { it.first == k }?.second }.joinToString(", ")
     return buildList {
-        if (own.isNotEmpty()) add("These pages lose their own layout: " + own.map(::name).sorted().joinToString(", ") + ".")
-        if (library) add("Library pages stop having an arrangement of their own.")
+        if (using.isNotEmpty()) add("Pages using the Default Layout change too: " + names(using) + ".")
+        if (keeping.isNotEmpty()) names(keeping).takeIf { it.isNotEmpty() }?.let { add("Pages with their own layout keep it: $it.") }
+        if (prefs.tvLibraryArrangement != null) add("Library pages stop having an arrangement of their own.")
     }
 }
