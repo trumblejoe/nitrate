@@ -203,7 +203,8 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
                     }
                 }
             }
-            // The household's channels, when the server has them and the plugin is on.
+            // "What should we watch?" (a movie night), then the household's channels, when the server has them and the plugin is on.
+            item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { MovieNightEntry(actions) }
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { ChannelsEntry(actions) }
             items(dev.nitrate.core.pages.LibraryOrder.shown(result.getOrThrow(), prefs.mobileLibraryOrder, prefs.mobileHiddenLibraries) { it.id }, key = { it.id }) { view ->
                 MediaCard(view, actions.server.cardImage(view, CardShape.WIDE), CardShape.WIDE, onClick = { actions.open(view) }, title = view.name, sharedKey = "lib-${view.id}")

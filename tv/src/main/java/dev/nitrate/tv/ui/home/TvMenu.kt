@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Favorite
@@ -157,6 +158,7 @@ object NavIcons {
     val settings = Icons.Filled.Settings
     val profile = Icons.Filled.AccountCircle
     val channels = Icons.Filled.DateRange
+    val tonight = Icons.Filled.ThumbUp
     val comics = Icons.Filled.Star
     val music = Icons.Filled.PlayArrow
     val more = Icons.Filled.MoreVert

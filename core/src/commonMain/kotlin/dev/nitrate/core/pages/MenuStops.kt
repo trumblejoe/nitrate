@@ -18,6 +18,9 @@ object MenuStops {
     const val TOGETHER = "together"
     const val CHANNELS = "channels"
 
+    /** "What should we watch?": a movie night (who's here, time, mood, three picks). */
+    const val TONIGHT = "tonight"
+
     /** Comic catalogs (OPDS, CLU): not in the menu until added in Menu stops. */
     const val COMICS = "comics"
     const val SETTINGS = "settings"
@@ -40,8 +43,8 @@ object MenuStops {
     fun shownIn(ids: List<String>, style: TvMenuStyle): List<String> =
         if (style.cornerStops) ids.filter { it !in IN_CORNER } else ids
 
-    /** The stops Easy mode keeps: Home, Search, the libraries (and their groups), Settings, switching user, and More. */
-    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
+    /** The stops Easy mode keeps: Home, Search, What should we watch?, the libraries (and their groups), Settings, switching user, and More. */
+    fun essential(id: String): Boolean = id in setOf(HOME, SEARCH, TONIGHT, SETTINGS, PROFILES, MORE) || id.startsWith("library:") || id.startsWith("group:")
 
     /**
      * What starts on the More page: the collections and playlists libraries ([isCollectionsOrPlaylists]
@@ -55,9 +58,9 @@ object MenuStops {
     /** Spots per ring on the dial. */
     const val SPOKES = 4
 
-    /** The menu before the user changes it: Search, Home, each library, pinned pages, then the rest. */
+    /** The menu before the user changes it: Search, Home, What should we watch?, each library, pinned pages, then the rest. */
     fun defaults(libraryIds: List<String>, pinnedPageIds: List<String>): List<String> =
-        listOf(SEARCH, HOME) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
+        listOf(SEARCH, HOME, TONIGHT) + libraryIds.map(::library) + pinnedPageIds.map(::page) + listOf(CHANNELS, PAGES, SETTINGS, PROFILES)
 
     /**
      * What to show: the saved slots (or [defaults]) without stops that no longer exist (a removed

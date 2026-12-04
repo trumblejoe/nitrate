@@ -1,0 +1,153 @@
+package dev.nitrate.core.nights
+
+import dev.nitrate.core.diary.DiaryEntry
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.partners.GroupTitle
+import dev.nitrate.core.partners.KeepUp
+import dev.nitrate.core.partners.PartnerProgress
+import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.core.writing.UserRef
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class MovieNightTest {
+    private val min = 60_000L
+
+    private fun film(id: String, minutes: Int, genres: List<String> = listOf("Drama"), rating: Float = 7f, tags: List<String> = emptyList()) =
+        MediaItem(id, "Film $id", ItemKind.MOVIE, runtimeMs = minutes * min, genres = genres, communityRating = rating, tags = tags)
+
+    private fun ep(id: String, show: String, s: Int, e: Int, minutes: Int = 30) =
+        MediaItem(id, "Episode $id", ItemKind.EPISODE, runtimeMs = minutes * min, seriesId = show, seriesName = "Show $show", seasonNumber = s, indexNumber = e)
+
+    private fun c(item: MediaItem, vararg more: MediaItem) = Candidate(listOf(item) + more)
+
+    @Test fun timeAllowsAboutItsLength() {
+        assertTrue(NightTime.TWO_HOURS.fits(130 * min))
+        assertFalse(NightTime.TWO_HOURS.fits(150 * min))
+        assertTrue(NightTime.ALL_NIGHT.fits(400 * min))
+    }
+
+    @Test fun moodGoesByGenresAndTags() {
+        assertTrue(Mood.SCARY.fits(film("a", 90, listOf("Horror"))))
+        assertFalse(Mood.LIGHT.fits(film("b", 90, listOf("Comedy", "Horror"))))
+        assertTrue(Mood.GRIPPING.fits(film("c", 90, emptyList(), tags = listOf("Heist"))))
+        assertTrue(Mood.LIGHT.fits(ep("e", "s", 1, 1), showGenres = listOf("Comedy")))
+        assertTrue(Mood.ANYTHING.fits(film("d", 90, emptyList())))
+    }
+
+    @Test fun dealsThreeThatFitTheTimeAndMood() {
+        val picks = Deal.deal(
+            listOf(c(film("long", 170)), c(film("a", 100)), c(film("b", 95)), c(film("horror", 90, listOf("Horror"))), c(film("c", 110))),
+            NightTime.TWO_HOURS, Mood.THOUGHTFUL,
+        )
+        assertEquals(setOf("a", "b", "c"), picks.map { it.id }.toSet())
+    }
+
+    @Test fun onePickPerTitleAndPerCollection() {
+        val picks = Deal.deal(
+            listOf(
+                c(ep("e1", "show", 1, 1)), c(ep("e5", "show", 1, 5)),
+                Candidate(listOf(film("alien2", 100)), collection = "Alien"), Candidate(listOf(film("alien3", 100)), collection = "Alien"),
+                c(film("x", 90)),
+            ),
+            NightTime.TWO_HOURS, Mood.ANYTHING,
+        )
+        assertEquals(3, picks.size)
+        assertEquals(1, picks.count { it.item.seriesId == "show" })
+        assertEquals(1, picks.count { it.id.startsWith("alien") })
+    }
+
+    @Test fun aShowPlaysAsManyPartsAsFit() {
+        val parts = (1..6).map { ep("e$it", "show", 1, it, 25) }
+        assertEquals(2, Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts.size)
+        assertEquals(NightTime.MOST_PARTS, Deal.fitted(Candidate(parts), NightTime.ALL_NIGHT)!!.parts.size)
+        assertNull(Deal.fitted(c(film("f", 100)), NightTime.HALF_HOUR))
+        val pick = Pick(Deal.fitted(Candidate(parts), NightTime.HOUR)!!.parts, "why")
+        assertEquals("then S1:E2", pick.then)
+    }
+
+    @Test fun theMostVotedQueuedTitleThatFitsComesFirst() {
+        val queue = listOf(
+            QueuedTitle("jaws", "Jaws", "Marco", ups = 5),
+            QueuedTitle("pad", "Paddington 2", "Priya", ups = 4, addedAtMs = 2),
+            QueuedTitle("gbh", "Grand Budapest", "Kim", ups = 4, addedAtMs = 1),
+        )
+        val library = mapOf("jaws" to film("jaws", 200), "pad" to film("pad", 103), "gbh" to film("gbh", 100))
+        val picks = Deal.deal(listOf(c(film("a", 100)), c(film("b", 100)), c(film("c", 100))), NightTime.TWO_HOURS, Mood.SCARY,
+            queue = queue, queued = { q -> library[q.id]?.let { Candidate(listOf(it)) } })
+        assertEquals("gbh", picks.first().id)
+        assertTrue(picks.first().fromQueue)
+        assertEquals("From tonight's queue, added by Kim", picks.first().why)
+        assertEquals(1, picks.size, "the queue's title isn't held to the mood; the others are")
+    }
+
+    @Test fun dealAgainPutsWhatWasDealtLast() {
+        val all = (1..5).map { c(film("f$it", 90, rating = 9f - it)) }
+        val first = Deal.deal(all, NightTime.TWO_HOURS, Mood.ANYTHING, seed = 1)
+        val again = Deal.deal(all, NightTime.TWO_HOURS, Mood.ANYTHING, dealtBefore = first.map { it.id }.toSet(), seed = 2)
+        assertEquals(3, again.size)
+        assertTrue(again.take(2).none { it in first }, "the two not dealt before come first")
+        assertTrue(again[2] in first, "then one from before, so it still deals three")
+    }
+
+    @Test fun reasonsAndTasteLeadTheOrder() {
+        val taste = Taste.of(listOf(diary("Comedy", 10), diary("Comedy", 9), diary("Horror", 2), diary("Horror", 1)))
+        assertTrue(taste.genres.getValue("comedy") > 0.7)
+        assertTrue(taste.genres.getValue("horror") < -0.7)
+        val picks = Deal.deal(
+            listOf(c(film("h", 90, listOf("Horror"))), c(film("com", 90, listOf("Comedy"))),
+                Candidate(listOf(film("b", 90)), because = "Arrival"), c(film("plain", 90)), c(film("plain2", 90))),
+            NightTime.TWO_HOURS, Mood.ANYTHING, taste,
+        )
+        assertEquals(listOf("com", "b"), picks.take(2).map { it.id })
+        assertEquals("Because you watched Arrival", picks[1].why)
+        assertFalse("h" in picks.map { it.id })
+    }
+
+    @Test fun oneVoteEachTheLatestCounting() {
+        val picks = listOf(Pick(listOf(film("a", 90)), ""), Pick(listOf(film("b", 90)), ""), Pick(listOf(film("c", 90)), ""))
+        val votes = mapOf("kim" to "b", "joe" to "a", "guest:priya" to "b", "tommy" to "gone")
+        assertEquals(mapOf("a" to 1, "b" to 2, "c" to 0), Votes.tally(picks, votes))
+        assertEquals("b", Votes.winner(picks, votes)!!.id)
+        val tied = mapOf("kim" to "b", "joe" to "c")
+        assertEquals("c", Votes.winner(picks, tied, focusedId = "c")!!.id)
+        assertEquals("b", Votes.winner(picks, tied, focusedId = "a")!!.id)
+        assertEquals("a", Votes.winner(picks, emptyMap())!!.id)
+        assertEquals("1 vote", Votes.words(1))
+    }
+
+    @Test fun aGroupsTitleIsDealtAtTheGroupsNextPartNeverPastItsLock() {
+        val order = listOf("e1", "e2", "e3", "e4")
+        val group = WatchGroup("g", "show", "The Bear", listOf(UserRef("tommy", "Tommy")), 0, ownRecord = setOf("e1", "e2", "e3"))
+        val keepUp = KeepUp("show", order, mine = setOf("e1"), progress = listOf(PartnerProgress("g", "tommy", "Tommy", setOf("e1", "e2"), "e2", "e3")),
+            own = mapOf("g" to setOf("e1", "e2", "e3")))
+        val title = GroupTitle("show", "The Bear")
+        assertEquals("e3", GroupPlace.next(group, title, keepUp), "Tommy hasn't watched e3 with the group")
+        assertNull(GroupPlace.next(group, title.copy(lockedFromId = "e3"), keepUp))
+        assertEquals("e3", GroupPlace.next(group, title.copy(lockedFromId = "e4"), keepUp))
+        val done = keepUp.copy(own = mapOf("g" to order.toSet()), progress = listOf(PartnerProgress("g", "tommy", "Tommy", order.toSet(), "e4", null)))
+        assertNull(GroupPlace.next(group, title, done))
+        assertTrue(GroupPlace.memberHere(group, setOf("tommy", "kim")))
+        assertFalse(GroupPlace.memberHere(group, setOf("kim")))
+        assertEquals(setOf("tommy", "joe"), GroupPlace.present(group, setOf("tommy", "kim"), "joe"))
+    }
+
+    @Test fun aGroupPickSaysWhoItsWith() {
+        val pick = Deal.deal(listOf(Candidate(listOf(ep("e3", "show", 1, 3)), groupId = "g", groupName = "Tommy")), NightTime.HOUR, Mood.ANYTHING).single()
+        assertEquals("g", pick.groupId)
+        assertEquals("Next with Tommy, who's here", pick.why)
+    }
+
+    @Test fun guestsVoteButHaveNoHistory() {
+        assertFalse(NightPerson("x", "Priya", NightPerson.Kind.GUEST).hasHistory)
+        assertTrue(NightPerson("x", "Priya", NightPerson.Kind.GUEST).votes)
+        assertFalse(NightPerson("t", "Tommy", NightPerson.Kind.WAITING).votes)
+    }
+
+    private fun diary(genre: String, rating: Int) =
+        DiaryEntry("d$genre$rating", "i$genre$rating", ItemKind.MOVIE, "x", null, null, null, null, 2020, 6_000_000, listOf(genre), 0, rating, null, false)
+}

@@ -193,6 +193,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onPage = { id -> nav.navigate(CustomPageRoute(id), fromHome) },
                 onPages = { nav.navigate(PagesRoute, fromHome) },
                 onChannels = if (channelsOn) ({ nav.navigate(ChannelsRoute, fromHome) }) else null,
+                onTonight = { nav.navigate(MovieNightRoute, fromHome) },
                 onComics = { nav.navigate(CatalogsRoute, fromHome) },
                 onSettings = { nav.navigate(SettingsHubRoute, fromHome) },
                 onProfiles = { nav.navigate(ProfilesRoute) },
@@ -576,6 +577,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     onPlayQueue = { ids -> nav.playQueue(ids) },
                     onEdit = { id -> nav.navigate(ChannelEditorRoute(id.orEmpty())) },
                 )
+            }
+        }
+        composable<MovieNightRoute> {
+            dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.TONIGHT, overlay = false) {
+                dev.nitrate.tv.ui.nights.MovieNightScreen(container, displayPrefs.easyMode, onPlay = { item -> gate.play(item) })
             }
         }
         composable<ChannelEditorRoute> { entry ->

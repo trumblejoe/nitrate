@@ -1,0 +1,95 @@
+package dev.nitrate.core.nights
+
+import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.pages.ItemQuery
+import dev.nitrate.core.pages.QuerySort
+import dev.nitrate.core.pages.WatchFilter
+import dev.nitrate.core.partners.KeepUp
+import dev.nitrate.core.partners.PartnersInfo
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+
+/**
+ * What a movie night may deal, from the host's own library and what Nitrate already knows, asked
+ * only when a deal is wanted and kept light (CLAUDE.md "Server load"): a random handful of films
+ * and shows the host hasn't watched, the host's Next Up, the next film of collections they've
+ * started, and each watch group's next part where someone else from the group is here.
+ * A title held by one of the host's groups is only ever dealt as that group's ([GroupPlace]).
+ */
+object NightCandidates {
+    const val FILMS = 60
+    const val SHOWS = 6
+    const val RECENT = 5
+
+    suspend fun gather(
+        server: MediaServer,
+        partners: PartnersInfo?,
+        standings: Map<String, KeepUp>,
+        here: Set<String>,
+        becauseOf: Map<String, String> = emptyMap(),
+    ): List<Candidate> = coroutineScope {
+        val groups = partners?.groups.orEmpty()
+        val groupTitles = groups.flatMap { g -> g.titles.map { it.id } }.toSet()
+        fun inAGroup(item: MediaItem) = (item.seriesId ?: item.id) in groupTitles || item.id in groupTitles
+
+        val films = async { runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.MOVIE), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = FILMS)) }.getOrDefault(emptyList()) }
+        val shows = async {
+            val series = runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.SERIES), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = SHOWS)) }.getOrDefault(emptyList())
+            series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres) } } }.awaitAll().filterNotNull()
+        }
+        val collections = async { collectionNext(server) }
+        val forGroups = async {
+            groups.filter { GroupPlace.memberHere(it, here) }.flatMap { g ->
+                g.titles.mapNotNull { t -> standings[t.id]?.let { k -> GroupPlace.next(g, t, k)?.let { id -> Triple(g to t.id, id, k) } } }
+            }.map { (gt, id, k) ->
+                val (g, titleId) = gt
+                async {
+                    runCatching { server.getItem(id) }.getOrNull()?.let { first ->
+                        val rest = k.order.drop(k.order.indexOf(id) + 1).take(NightTime.MOST_PARTS - 1)
+                        Candidate(listOf(first) + rest.mapNotNull { r -> runCatching { server.getItem(r) }.getOrNull() }, groupId = g.id, groupName = g.label, groupTitleId = titleId)
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        val fromCollections = collections.await()
+        val inCollections = fromCollections.map { it.first.id }.toSet()
+        val own = films.await().filterNot { inAGroup(it) || it.id in inCollections }.map { Candidate(listOf(it), because = becauseOf[it.id]) } +
+            shows.await() + fromCollections.filterNot { inAGroup(it.first) }
+        own.filterNot { it.first.user.played } + forGroups.await()
+    }
+
+    /** For a few films the host watched lately, the next film in each collection holding them that they haven't watched. */
+    private suspend fun collectionNext(server: MediaServer): List<Candidate> = coroutineScope {
+        val recent = runCatching { server.recentlyWatched(RECENT * 2) }.getOrDefault(emptyList()).filter { it.kind == ItemKind.MOVIE }.take(RECENT)
+        recent.map { film ->
+            async {
+                runCatching { server.collectionsOf(film.id) }.getOrDefault(emptyList()).mapNotNull { set ->
+                    val inOrder = runCatching { server.titleItems(set.id) }.getOrDefault(emptyList()).filter { it.kind == ItemKind.MOVIE }
+                    val at = inOrder.indexOfFirst { it.id == film.id }
+                    inOrder.drop(at + 1).firstOrNull { !it.user.played }?.takeIf { at >= 0 }?.let { Candidate(listOf(it), collection = set.name) }
+                }
+            }
+        }.awaitAll().flatten().distinctBy { it.first.id }
+    }
+
+    /**
+     * The picks of a show with only its first part known, filled out with the parts after it (one
+     * request per show dealt, never for shows not dealt), then fitted to [time] again.
+     */
+    suspend fun filledOut(server: MediaServer, picks: List<Pick>, time: NightTime): List<Pick> = coroutineScope {
+        picks.map { p ->
+            async {
+                val show = p.item.seriesId
+                if (p.parts.size > 1 || show == null || p.groupId != null) return@async p
+                val order = runCatching { server.titleItems(show) }.getOrDefault(emptyList())
+                val at = order.indexOfFirst { it.id == p.id }
+                if (at < 0) return@async p
+                val parts = (listOf(order[at]) + order.drop(at + 1).takeWhile { !it.user.played }).take(NightTime.MOST_PARTS)
+                Deal.fitted(Candidate(parts), time)?.let { p.copy(parts = it.parts) } ?: p
+            }
+        }.awaitAll()
+    }
+}

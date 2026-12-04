@@ -105,6 +105,8 @@ class MenuActions(
     val onPages: () -> Unit = {},
     /** Set when the household's channels are available (Companion plugin and the Channels plugin on). */
     val onChannels: (() -> Unit)? = null,
+    /** "What should we watch?" (a movie night), null where it can't open. */
+    val onTonight: (() -> Unit)? = null,
     val onComics: () -> Unit = {},
     val onSettings: () -> Unit = {},
     val onProfiles: () -> Unit = {},
@@ -239,6 +241,7 @@ fun menuCatalog(
     val list = buildList {
         add(NavEntry("Search", NavIcons.search, id = MenuStops.SEARCH, onClick = actions.onSearch))
         add(NavEntry("Home", NavIcons.home, id = MenuStops.HOME, onClick = actions.onHome))
+        actions.onTonight?.let { add(NavEntry("What should we watch?", NavIcons.tonight, id = MenuStops.TONIGHT, onClick = it)) }
         libraries.forEach { lib -> add(NavEntry(lib.name, NavIcons.library(lib), id = MenuStops.library(lib.id)) { actions.onLibrary(lib) }) }
         pages.forEach { p -> add(NavEntry(p.title, NavIcons.pages, id = MenuStops.page(p.id)) { actions.onPage(p.id) }) }
         playlists.forEach { (id, name) -> add(NavEntry(name, NavIcons.playlist, id = MenuStops.playlist(id)) { actions.onPlaylist(id) }) }

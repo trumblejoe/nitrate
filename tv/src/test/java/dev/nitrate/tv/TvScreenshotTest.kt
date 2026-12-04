@@ -4255,6 +4255,53 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.AskWhenDialog(dev.nitrate.core.partners.TogetherChoice.AskToWatch(episode, "g1", "Will"), null, onBack = {}, onWhen = {})
     }
 
+    private fun nightState(): dev.nitrate.android.nights.NightState {
+        val P = dev.nitrate.core.nights.NightPerson
+        return dev.nitrate.android.nights.NightState(
+            people = listOf(P("user-1", "Joe", P.Kind.HERE), P("user-2", "Will", P.Kind.HERE), P("user-5", "Tommy", P.Kind.HERE)),
+            here = setOf("user-1", "user-2"),
+        )
+    }
+
+    /** "What should we watch?": who's here (the user first, fixed), how long, the mood; focus on the first person. */
+    @Test fun movieNight() = shoot("tv-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
+        check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    /** Easy mode: no mood step. */
+    @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mood")).fetchSemanticsNodes().isEmpty()) { "no mood in easy mode" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = true, onPlay = {}) }
+
+    /**
+     * Tonight's three: a film, a group's next part (Group · Will, spoiler-safe: never the unwatched
+     * episode's name) and a film from the queue; focus on the first; the votes so far.
+     */
+    @Test fun movieNightPicks() = shoot("tv-movie-night-picks", setup = { c ->
+        c.refreshCompanionForTests()
+        val K = dev.nitrate.core.model.ItemKind
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
+        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", K.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
+        val ep5 = ep.copy(id = "s1e5", name = "Everything Changes", indexNumber = 5)
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
+        val Pick = dev.nitrate.core.nights.Pick
+        c.movieNights.showForTests(nightState().copy(
+            picks = listOf(
+                Pick(listOf(film), "Because you watched Interstellar"),
+                Pick(listOf(ep, ep5), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
+                Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+            ),
+            votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
+        ))
+    }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() } }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Group · Will")).fetchSemanticsNodes().isNotEmpty()) { "the group's part says Group" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
     @Test fun serverSettings() = shoot("tv-server-settings") { c -> dev.nitrate.tv.ui.settings.ServerSettingsScreen(c) }
 
     @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { c ->

@@ -1055,6 +1055,36 @@ class ScreenshotTest {
     }
 
     /** The watch diary. */
+    private fun nightState(): dev.nitrate.android.nights.NightState {
+        val P = dev.nitrate.core.nights.NightPerson
+        return dev.nitrate.android.nights.NightState(
+            people = listOf(P("user-1", "Joe", P.Kind.HERE), P("user-2", "Will", P.Kind.HERE), P("user-5", "Tommy", P.Kind.HERE)),
+            here = setOf("user-1", "user-2"),
+        )
+    }
+
+    /** "What should we watch?": who's here, how long, the mood, Deal. */
+    @Test fun movieNight() = shoot("phone-movie-night", setup = { c -> c.movieNights.showForTests(nightState()) }) { actions ->
+        dev.nitrate.mobile.ui.MovieNightScreen(actions)
+    }
+
+    /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */
+    @Test fun movieNightPicks() = shoot("phone-movie-night-picks", setup = { c ->
+        c.refreshCompanionForTests()
+        val K = dev.nitrate.core.model.ItemKind
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
+        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", K.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
+        val Pick = dev.nitrate.core.nights.Pick
+        c.movieNights.showForTests(nightState().copy(picks = listOf(
+            Pick(listOf(film), "Because you watched Interstellar"),
+            Pick(listOf(ep, ep.copy(id = "s1e5", indexNumber = 5)), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
+            Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+        )))
+    }, act = {
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
+    }) { actions -> dev.nitrate.mobile.ui.MovieNightScreen(actions) }
+
     @Test fun diary() = shoot("phone-diary") { actions -> dev.nitrate.mobile.ui.DiaryScreen(actions) }
 
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */

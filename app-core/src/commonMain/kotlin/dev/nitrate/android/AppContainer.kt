@@ -397,6 +397,17 @@ class AppContainer(
     /** Asks to watch together: the group asked to start a Group Watch Session, someone else hosting it. */
     val groupAsks by lazy { dev.nitrate.android.partners.GroupAsks(server, networkScope) }
 
+    /** This device's movie night ("What should we watch?"): who's here, time and mood, three picks and the votes. */
+    val movieNights by lazy {
+        dev.nitrate.android.nights.MovieNights(
+            server, networkScope,
+            partners = { partnersState.value },
+            standings = { standingsState.value },
+            host = { accountState.value?.let { it.id to it.name } },
+            diaryOn = { companion.value?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true },
+        )
+    }
+
     /** The server takes asks to watch together (Companion feature `asks`). */
     fun asksAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.partners.WatchAsk.FEATURE) == true
 
@@ -1750,6 +1761,7 @@ class AppContainer(
         if (syncPlay.inGroup) syncPlay.leave()
         groupSessions.clear()
         groupAsks.clear()
+        movieNights.end()
         remote.stop()
         // The music belongs to the account that's leaving (its reports, its library).
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { listening?.stop() }

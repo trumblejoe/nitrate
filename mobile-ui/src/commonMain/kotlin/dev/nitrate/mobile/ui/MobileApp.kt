@@ -105,6 +105,9 @@ import kotlinx.serialization.Serializable
 @Serializable data class SkipDetailRoute(val itemId: String)
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
+
+/** "What should we watch?": a movie night. */
+@Serializable object MovieNightRoute
 @Serializable object WatchPartnersRoute
 @Serializable data class ChannelEditorRoute(val channelId: String = "")
 @Serializable object ServerAddressesRoute
@@ -507,6 +510,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }
+            screen<MovieNightRoute> { MovieNightScreen(actions) }
             screen<CatalogsRoute> { CatalogsScreen(actions) }
             screen<CatalogFeedRoute> { entry -> entry.toRoute<CatalogFeedRoute>().let { CatalogFeedScreen(actions, it.catalogId, it.target) } }
             screen<CatalogBookRoute> { entry ->
