@@ -15,7 +15,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Photos and home videos: timeline, slideshow, photos as the screensaver.
 - Apple TV (tvOS) app from the shared code.
 - Trakt sync in the app, per person.
-- Copy measurements from the phone check's summary, to tune its thresholds.
 - Android film-motion measurement through the camera's high-speed mode.
 - The TV asking a phone to check when Nitrate isn't open on it (a notification through the Companion).
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).

@@ -1,5 +1,7 @@
 package dev.nitrate.core.playback
 
+import kotlin.math.pow
+import kotlin.math.roundToLong
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
@@ -65,6 +67,8 @@ data class PhoneSeen(
     val cadenceMs: List<Float>? = null,
     /** CADENCE: the camera's pictures a second. */
     val cameraFps: Float? = null,
+    /** SOUND: per tone (Hz), its loud and quiet levels ([PhoneWatch.toneLevels]), for tuning what counts as heard. */
+    val toneLevels: Map<Int, List<Float>>? = null,
     val note: String? = null,
 ) {
     companion object {
@@ -195,6 +199,49 @@ object PhoneWatch {
         // Digital silence (zeros) is a microphone not working, not a quiet room.
         if (longest.count { it.loudness > 1e-6f } < longest.size * 0.8) return Hearing(null, "The microphone gave no sound: is it allowed?")
         return if (!AvSync.heardSound(longest)) Hearing(false) else Hearing(null, "Heard sound, not the clip's tones")
+    }
+
+    /** Each tone's loud and quiet levels (90th and 20th of every hundred samples), as [hearsTone] compares them. */
+    fun toneLevels(tones: Map<Int, List<ToneSample>>): Map<Int, List<Float>>? =
+        tones.filterValues { it.size >= 20 }.mapValues { (_, t) ->
+            val sorted = t.map { it.level }.sorted()
+            listOf(sorted[(sorted.size * 9) / 10], sorted[sorted.size / 5])
+        }.ifEmpty { null }
+
+    /**
+     * Every clip's measurements in plain text (numbers only: no pictures or sound), to copy from the
+     * phone's summary so the thresholds can be tuned against real TVs, receivers and phones.
+     */
+    fun measurementsText(phone: String, tv: String?, seen: List<Pair<String, PhoneSeen>>, syncLines: List<String> = emptyList()): String = buildString {
+        appendLine("Nitrate phone check measurements")
+        appendLine("Phone: $phone" + (tv?.let { " · TV: $it" } ?: ""))
+        appendLine("Thresholds: HDR ${HDR_RATIO}x / SDR ${SDR_RATIO}x · tone ${TONE_FLOOR} and 4x the room")
+        for ((title, s) in seen) {
+            val parts = listOfNotNull(
+                s.heard?.let { "heard=$it" },
+                s.toneLevels?.entries?.joinToString(" ") { (hz, l) -> "${hz}Hz loud=${fmt(l[0])} quiet=${fmt(l[1])}" },
+                s.peakRatio?.let { "peakRatio=${fmt(it)}" },
+                "saturated".takeIf { s.saturated },
+                s.blackSteps?.let { steps -> "blackSteps=" + steps.joinToString(",") { fmt(it) } },
+                s.belowBlack?.let { "belowBlack=$it" },
+                s.noise?.let { "noise=${fmt(it)}" },
+                s.cameraFps?.let { "cameraFps=${fmt(it)}" },
+                s.cadenceMs?.let { ms -> "cadenceMs=" + ms.take(40).joinToString(",") { fmt(it) } },
+                s.note?.let { "note=\"$it\"" },
+            )
+            appendLine("${s.clipId} ($title, ${s.kind.name.lowercase()}): " + parts.joinToString(" · ").ifEmpty { "nothing measured" })
+        }
+        if (syncLines.isNotEmpty()) {
+            appendLine("Audio sync:")
+            syncLines.forEach { appendLine(it) }
+        }
+    }.trimEnd()
+
+    /** Three significant figures, so a quiet room's tiny levels don't read as 0. */
+    private fun fmt(f: Float): String {
+        if (f == 0f || !f.isFinite()) return f.toString()
+        val scale = 10.0.pow(2 - kotlin.math.floor(kotlin.math.log10(abs(f.toDouble()))))
+        return ((f * scale).roundToLong() / scale).toString()
     }
 
     /** A tone coming and going well above the room (at least twice: the clips name a speaker at a time). */
@@ -509,7 +556,7 @@ object PhoneWatch {
         tones: Map<Int, List<ToneSample>> = emptyMap(),
         cameraFps: Float? = null,
     ): PhoneSeen = when (kind) {
-        WatchKind.SOUND -> heard(tones).let { h -> PhoneSeen(clipId, kind, heard = h.heard, note = h.note) }
+        WatchKind.SOUND -> heard(tones).let { h -> PhoneSeen(clipId, kind, heard = h.heard, toneLevels = toneLevels(tones), note = h.note) }
         WatchKind.HDR_PEAKS -> peakRatio(frames).let { PhoneSeen(clipId, kind, peakRatio = it.ratio, saturated = it.saturated, note = it.note) }
         WatchKind.BLACK_STEPS -> blackSteps(frames).let { PhoneSeen(clipId, kind, blackSteps = it.levels, belowBlack = it.belowBlack, noise = it.noise, note = it.note) }
         WatchKind.CADENCE -> cadence(frames, cameraFps).let { PhoneSeen(clipId, kind, cadenceMs = it.intervalsMs.takeIf { l -> l.isNotEmpty() }, cameraFps = it.cameraFps, note = it.note) }

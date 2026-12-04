@@ -143,6 +143,40 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
 }
 
 /**
+ * The nav bar's Remote: straight to the remote when there's one device to control (a Chromecast
+ * being cast to counts), else which one; with none, how to get one going.
+ */
+@Composable
+fun RemotePicker(actions: AppActions, onDismiss: () -> Unit) {
+    val found = rememberRemoteDevices(actions)
+    val cast = dev.nitrate.mobile.platform.rememberCast()
+    val casting = cast?.state?.collectAsState()?.value?.connected
+    val devices = found?.getOrNull()
+    // One choice: no question.
+    androidx.compose.runtime.LaunchedEffect(devices, casting) {
+        when {
+            devices == null -> Unit
+            devices.isEmpty() && casting != null -> { onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }
+            devices.size == 1 && casting == null -> { onDismiss(); actions.nav.navigate(RemoteRoute(devices.single().id)) }
+        }
+    }
+    if (found == null) return
+    if (devices != null && ((devices.size == 1 && casting == null) || (devices.isEmpty() && casting != null))) return
+    ChoiceSheet(if (devices.isNullOrEmpty() && casting == null) "No TV found" else "Remote for…", onDismiss) { choice ->
+        when {
+            devices == null -> choice("Couldn't reach the server", "Try again in a moment") { }
+            devices.isEmpty() && casting == null -> choice("Open Nitrate on your TV", "Signed in to this account, it shows up here") { }
+            else -> {
+                if (casting != null) choice("Chromecast", "Casting now") { actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }
+                devices.forEach { d ->
+                    choice(RemoteDevices.name(d), d.nowPlaying?.let { "Playing ${it.displayTitle}" } ?: d.client) { actions.nav.navigate(RemoteRoute(d.id)) }
+                }
+            }
+        }
+    }
+}
+
+/**
  * While another of the user's devices plays something: what and where, with play/pause, and a
  * tap opens the remote. Sits above the navigation pill; nothing shows when nothing plays.
  */

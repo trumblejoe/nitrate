@@ -64,7 +64,10 @@ import dev.nitrate.core.writing.WritingPlugin
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
+    /** Not in the bar: Home's search box opens it. */
     SEARCH("Search", Icons.Default.Search),
+    /** Not a page: opens the TV remote (the device to control asked when there's more than one). */
+    REMOTE("Remote", NitrateIcons.Remote),
     LIBRARIES("Library", Icons.AutoMirrored.Filled.List),
     DOWNLOADS("Downloads", NitrateIcons.Download),
     WRITING("Writing", Icons.Default.Edit),
@@ -95,9 +98,17 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     val easy = LocalDisplayPrefs.current.easyMode
     val hasDownloads by actions.container.downloads.downloads.collectAsState(emptyList())
     val tabs = Tab.entries.filter { it != Tab.WRITING || enabled?.contains(WritingPlugin.id) ?: (tab == Tab.WRITING) }
-        // Easy mode: Home, Search, Library and Settings (Downloads only once there are some).
-        .filter { !easy || it in setOf(Tab.HOME, Tab.SEARCH, Tab.LIBRARIES, Tab.SETTINGS) || (it == Tab.DOWNLOADS && hasDownloads.isNotEmpty()) }
-    if (tab !in tabs) tab = Tab.HOME
+        // Easy mode: Home, Search, Remote, Library and Settings (Downloads only once there are some).
+        .filter { !easy || it in setOf(Tab.HOME, Tab.SEARCH, Tab.REMOTE, Tab.LIBRARIES, Tab.SETTINGS) || (it == Tab.DOWNLOADS && hasDownloads.isNotEmpty()) }
+    if (tab !in tabs || tab == Tab.REMOTE) tab = Tab.HOME
+    // The bar and rail: search lives on Home (its search box), and Remote opens the remote rather than a page.
+    val barTabs = tabs.filter { it != Tab.SEARCH }
+    var pickingRemote by remember { mutableStateOf(false) }
+    fun select(i: Int) {
+        val t = barTabs[i]
+        if (t == Tab.REMOTE) pickingRemote = true else tab = t
+    }
+    if (pickingRemote) RemotePicker(actions) { pickingRemote = false }
     // Back from another tab returns Home rather than leaving the app.
     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
 
@@ -113,7 +124,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     // Room above the nav pill for the bars over it: what's playing here, and on another device.
     androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)) {
     Row(Modifier.fillMaxSize()) {
-    if (rail) SideRail(tabs.map { NavTab(it.label, it.icon) }, tabs.indexOf(tab), onSelect = { tab = tabs[it] }, host = sectionHost)
+    if (rail) SideRail(barTabs.map { NavTab(it.label, it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost)
     Box(Modifier.weight(1f).fillMaxSize()) {
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
         when (tab) {
@@ -122,6 +133,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
             Tab.LIBRARIES -> LibrariesTab(actions, padded)
             Tab.DOWNLOADS -> DownloadsScreen(actions, padded)
             Tab.WRITING -> WritingScreen(actions, onBack = null, modifier = padded)
+            Tab.REMOTE -> Unit
             Tab.SETTINGS -> SettingsTab(actions, onSignedOut, padded)
         }
         // Something playing on your TV (or another device): what, with a tap to its remote.
@@ -131,9 +143,9 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         CastBar(actions, cast, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp)), onShown = { casting = it })
         PlayingElsewhereBar(actions, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)), onShown = { playingElsewhere = it })
         if (!rail) GlassNavBar(
-            tabs = tabs.map { NavTab(it.label, it.icon) },
-            selected = tabs.indexOf(tab),
-            onSelect = { tab = tabs[it] },
+            tabs = barTabs.map { NavTab(it.label, it.icon) },
+            selected = barTabs.indexOf(tab),
+            onSelect = ::select,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
     }

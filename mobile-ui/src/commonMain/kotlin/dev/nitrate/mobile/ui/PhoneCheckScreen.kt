@@ -249,6 +249,20 @@ fun PhoneCheckScreen(
                     if (s != null && ran.isNotEmpty()) {
                         Text("Summary", style = MaterialTheme.typography.titleLarge)
                         Results(s)
+                        // The numbers behind the answers (no pictures or sound), to send for tuning the check.
+                        val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
+                        OutlinedButton(onClick = {
+                            val text = dev.nitrate.core.playback.PhoneWatch.measurementsText(
+                                phone = container.platform.identity.deviceName,
+                                tv = chosen?.let { RemoteDevices.name(it) },
+                                seen = watch.results.map { it.clip.title to it.seen },
+                                syncLines = sync?.results.orEmpty().map { r ->
+                                    "${r.format}" + (r.output?.let { " ($it)" } ?: "") + ": " +
+                                        (r.measure?.let { m -> "sound ${m.soundLateMs} ms late, ${m.pairs} pairs, spread ${m.spreadMs} ms" } ?: r.why ?: "not measured")
+                                },
+                            )
+                            platformActions.copy(text, "Measurements")
+                        }) { Text("Copy measurements") }
                         Text("Again", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
                     }
                     if (list.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
