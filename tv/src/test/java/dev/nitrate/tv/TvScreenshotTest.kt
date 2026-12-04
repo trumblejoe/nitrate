@@ -1812,6 +1812,9 @@ class TvScreenshotTest {
         repeat(4) { if (!focusedHasText("Everywhere")) press("right") }
         settle(400)
         check(focusedHasText("Everywhere")) { "Everywhere is the last tab, after This page and Main menu; focused: ${focusedNodes()}" }
+        // The tabs slide sideways: Everywhere keeps its size (it was squeezed into a sliver) and is in sight.
+        val tab = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().first().boundsInRoot
+        check(tab.width > tab.height && tab.right <= 1920f) { "Everywhere is a whole, wide tab in sight: $tab" }
         press("ok")
         settle(600)
         check(!shows("Every library") && !shows("Composition's pattern")) { "nothing about a library's views is everywhere" }
