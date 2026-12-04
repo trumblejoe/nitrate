@@ -577,6 +577,29 @@ class TvScreenshotTest {
         }
     }
 
+    /** A Collections library (one list, no rows): the pop-up shows a random handful of its collections, kept as its list loaded. */
+    @Test fun collectionsLibraryPopupPreview() {
+        val boxSets = dev.nitrate.core.model.MediaItem("lib-boxsets", "Collections", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.BOX_SETS)
+        shoot("tv-collections-library-popup", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+            settle(1_200)
+            // Into the list (this page alone has no tabs to start on), then the menu.
+            press("down")
+            press("menu")
+            settle(800)
+            check(shows("In Collections".uppercase())) { "the pop-up shows a preview row of the library's collections" }
+        }) { c ->
+            val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + boxSets }
+            val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
+            val stop = dev.nitrate.core.pages.MenuStops.library("lib-boxsets")
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = stop, sections = sections)
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
+                dev.nitrate.tv.ui.home.MainMenu(stop, overlay = false) { _ ->
+                    dev.nitrate.tv.ui.library.BrowseLibrary(c.server, c.displaySettings, boxSets, header = {}, onOpen = {}, onPlay = {})
+                }
+            }
+        }
+    }
+
     /** A server's Playlists library: in the pop-up menu (under More), and its page takes focus when opened, so the remote can move on it. */
     @Test fun playlistsLibraryInPopupAndFocused() {
         val playlistsLib = dev.nitrate.core.model.MediaItem("lib-playlists", "Playlists", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS)

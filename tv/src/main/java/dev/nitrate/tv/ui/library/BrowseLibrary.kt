@@ -118,6 +118,17 @@ fun BrowseLibrary(
     val state by vm.state.collectAsStateWithLifecycle()
     // The titles as every part of the page shows them: spoiler-safe (an unseen episode "Episode 5", blurred).
     val safeItems = dev.nitrate.tv.ui.partners.spoilerSafe(state.items)
+    // The library's whole list (not a filtered or Unwatched one): a random handful kept on the device
+    // as it loads, for the menu's pop-up to show when the library's sections have nothing of their
+    // own (a Collections library, which is one list).
+    val keeper = dev.nitrate.tv.ui.pages.LocalTvContainer.current
+    LaunchedEffect(library.id, state.items.isNotEmpty(), viewKey == null && state.options.filterCount == 0) {
+        val cache = keeper?.dataCache ?: return@LaunchedEffect
+        if (viewKey != null || state.options.filterCount > 0 || state.items.isEmpty()) return@LaunchedEffect
+        val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
+        val row = dev.nitrate.core.rows.MediaRow(libraryListPreviewKey(library.id), library.name.orEmpty(), state.items.shuffled().take(LIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
+        runCatching { cache.write(account, libraryListPreviewKey(library.id), dev.nitrate.android.storage.CachedPage(listOf(row))) }
+    }
     val genres by vm.genres.collectAsStateWithLifecycle()
     val libraryFilters by vm.filters.collectAsStateWithLifecycle()
     val options = state.options
@@ -1053,3 +1064,9 @@ fun ArtistsGrid(repository: MediaServer, library: MediaItem, header: @Composable
         }
     }
 }
+
+/** How many of a library's titles are kept on the device for the menu's preview row. */
+internal const val LIST_PREVIEW_KEPT = 48
+
+/** Where a random handful of a library's whole list is kept on the device (the menu's preview row reads it). */
+fun libraryListPreviewKey(libraryId: String): String = "library-list/$libraryId"

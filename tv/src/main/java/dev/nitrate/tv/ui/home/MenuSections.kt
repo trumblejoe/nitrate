@@ -96,7 +96,17 @@ fun rememberMenuSections(
             }.toMap()
         }
     }
-    return remember(base, cached, libraries, playlistPreviews) {
+    // Each library's whole list as its page last kept a random handful of it: the preview row where its
+    // sections have nothing of their own (a Collections library is one list, no rows).
+    val listPreviews by produceState<Map<String, List<MediaItem>>>(emptyMap(), withSections, account, kept) {
+        value = withContext(Dispatchers.IO) {
+            withSections.mapNotNull { lib ->
+                val page = runCatching { container.dataCache.read(account, dev.nitrate.tv.ui.library.libraryListPreviewKey(lib.id)) }.getOrNull() ?: return@mapNotNull null
+                lib.id to page.builtIn.flatMap { it.items }.distinctBy { it.id }
+            }.toMap()
+        }
+    }
+    return remember(base, cached, libraries, playlistPreviews, listPreviews) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
@@ -108,6 +118,8 @@ fun rememberMenuSections(
             val previews = sections.associate { s -> s.id to titles(page(s)) }.filterValues { it.isNotEmpty() }
             // For sections with no rows of their own (All, Unwatched, Collections): the whole page's.
             val whole = sections.flatMap { s -> page(s).orEmpty() }.flatMap { it.items }.distinctBy { it.id }.take(PREVIEW_POOL)
+                // Nothing in rows (a Collections library, or a library whose list is all it shows): its list as last kept.
+                .ifEmpty { libraryId?.let { listPreviews[it] }.orEmpty() }
             val inProgress = sections.firstOrNull()?.let(::page)?.flatMap { it.items }?.filter { it.user.positionMs > 0 && !it.user.played }?.map { it.id }?.distinct()?.size ?: 0
             MenuStopInfo(
                 sections = sections,
