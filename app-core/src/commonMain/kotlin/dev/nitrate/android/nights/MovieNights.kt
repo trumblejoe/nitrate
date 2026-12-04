@@ -105,6 +105,8 @@ class MovieNights(
     private val host: () -> Pair<String, String>?,
     private val diaryOn: () -> Boolean,
     private val nightsOn: () -> Boolean = { false },
+    /** Leaves out what this device locks (its lock on grown-up titles): picks queued by guests or read by id skip the lists' own filter. */
+    private val shown: suspend (List<MediaItem>) -> List<MediaItem> = { it },
 ) {
     private val stateFlow = MutableStateFlow(NightState())
     val state: StateFlow<NightState> = stateFlow
@@ -202,7 +204,7 @@ class MovieNights(
                 queued = { q -> queued[q.id] },
                 dealtBefore = dealtBefore.toSet(), seed = round++,
             )
-            val picks = NightCandidates.filledOut(server, dealt, s.time)
+            val picks = NightCandidates.filledOut(server, dealt, s.time).let { all -> shown(all.map { it.item }).map { it.id }.toSet().let { keep -> all.filter { it.item.id in keep } } }
             dealtBefore += picks.map { it.id }
             val updated = night?.let { n -> runCatching { server.setNightPicks(n.id, picks.map { it.id }) }.getOrNull() } ?: night
             update {
@@ -332,7 +334,7 @@ class MovieNights(
         val n = runCatching { server.night(id) }.getOrNull() ?: return
         val before = joinedFlow.value
         val items = if (before != null && before.night.picks.map { it.itemId } == n.picks.map { it.itemId }) before.items
-        else n.picks.mapNotNull { p -> runCatching { server.getItem(p.itemId) }.getOrNull() }
+        else shown(n.picks.mapNotNull { p -> runCatching { server.getItem(p.itemId) }.getOrNull() })
         joinedFlow.value = JoinedNight(n, items)
     }
 

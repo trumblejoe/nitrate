@@ -406,6 +406,7 @@ class AppContainer(
             host = { accountState.value?.let { it.id to it.name } },
             diaryOn = { companion.value?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true },
             nightsOn = { nightsAvailable() },
+            shown = { family.shown(it) },
         )
     }
 
