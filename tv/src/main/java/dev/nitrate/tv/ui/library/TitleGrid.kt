@@ -104,9 +104,11 @@ internal fun TitleGrid(
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
     empty: String = "Nothing here yet.",
+    /** This section's "Stationary title details"; null: the Default Layout's. */
+    gridDetails: Boolean? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
-    val details = prefs.tvGridDetails
+    val details = gridDetails ?: prefs.tvGridDetails
     var columns by remember { androidx.compose.runtime.mutableIntStateOf(chosenColumns ?: view.defaultColumns(music)) }
     val grid = rememberLazyGridState()
     val scope = rememberCoroutineScope()

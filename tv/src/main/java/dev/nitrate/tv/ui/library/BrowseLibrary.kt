@@ -192,7 +192,7 @@ fun BrowseLibrary(
     // Fixed: the focused title's details held at the top (as on Home), the posters scrolling beneath.
     // Scrolling: the posters fill the page, the tabs bar scrolling away with them.
     // "Stationary title details": the focused title's details held at the top; off, the grid has the page.
-    val details = prefs.tvGridDetails
+    val details = options.gridDetails ?: prefs.tvGridDetails
     // The jump bar follows the sort (letters, decades, rating bands, how recently added); the Bouncing box keeps its own A–Z.
     val stops = remember(options.sort, options.descending) { dev.nitrate.core.pages.JumpBar.stops(options) }
     val letterPlace = if (stops.isNotEmpty() && options.view != BrowseView.BOUNCE) prefs.tvLetterBar.resolve(prefs.tvMenu) else null
@@ -263,6 +263,7 @@ fun BrowseLibrary(
             onColumns = { n -> vm.update { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
             composition = options.composition, lines = options.collageLines,
             onComposition = { c -> vm.update { it.copy(composition = c) } }, onLines = { l -> vm.update { it.copy(collageLines = l) } },
+            gridDetails = options.gridDetails, onGridDetails = { d -> vm.update { it.copy(gridDetails = d) } },
         ),
         refocus = sortButton,
     )

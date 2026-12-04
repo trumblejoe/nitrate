@@ -66,7 +66,8 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
             Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
             Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else "On every page", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
-                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This page") })
+                // A library's list (a section of the library) is This section; any other page, This page.
+                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(if (list != null) "This section" else "This page") })
                 NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Everywhere") })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -171,7 +172,8 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
             Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> "On every page" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
-                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("This page") })
+                // A library's rows are one of its sections: their page is This section there.
+                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (panel.libraryId != null) "This section" else "This page") })
                 NitrateTab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Everywhere") })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

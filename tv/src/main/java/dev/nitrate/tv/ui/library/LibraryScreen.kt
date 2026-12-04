@@ -307,6 +307,7 @@ private fun CollectionsGrid(
             onColumns = { n -> save { it.copy(columns = if (n == null) it.columns - it.view else it.columns + (it.view to n)) } },
             composition = options.composition, lines = options.collageLines,
             onComposition = { c -> save { it.copy(composition = c) } }, onLines = { l -> save { it.copy(collageLines = l) } },
+            gridDetails = options.gridDetails, onGridDetails = { d -> save { it.copy(gridDetails = d) } },
         ),
         refocus = tabFocus,
     )
@@ -330,6 +331,6 @@ private fun CollectionsGrid(
     TitleGrid(
         list, view, columns, repository, lib.name,
         bar = { Box(Modifier.fillMaxWidth()) { tabs() } },
-        upTo = null, onOpen = onOpen, onPlay = onPlay, empty = empty,
+        upTo = null, onOpen = onOpen, onPlay = onPlay, empty = empty, gridDetails = options.gridDetails,
     )
 }

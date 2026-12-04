@@ -5,11 +5,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LayoutPresetTest {
-    @Test fun `a look everywhere sets every page and drops pages' own`() {
+    @Test fun `a look for the Default Layout sets pages using it and leaves pages' own`() {
         val own = PageLooks.change(DisplayPrefs(), PageKeys.HOME) { it.copy(captionCorner = CaptionCorner.TOP_RIGHT) }
         val prefs = PageLooks.applyEverywhere(own, LayoutPreset.COMPACT)
-        assertEquals(emptyMap(), prefs.pageLooks)
-        assertEquals(LayoutPreset.COMPACT, LayoutPreset.matching(PageLooks.resolved(prefs, PageKeys.HOME)))
+        assertEquals(own.pageLooks, prefs.pageLooks, "Home keeps its own")
+        assertEquals(CaptionCorner.TOP_RIGHT, PageLooks.resolved(prefs, PageKeys.HOME).captionCorner)
         assertEquals(LayoutPreset.COMPACT, LayoutPreset.matching(PageLooks.resolved(prefs, PageKeys.library("lib1"))))
     }
 

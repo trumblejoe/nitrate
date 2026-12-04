@@ -23,8 +23,6 @@ data class PageLook(
     /** Cards' corners and the gap between them. */
     val cardCorners: CardCorners? = null,
     val cardSpacing: CardSpacing? = null,
-    /** A library's full list: the focused title's details held at the top ("Stationary title details"), or not. */
-    val gridDetails: Boolean? = null,
 ) {
     val isEmpty: Boolean get() = this == PageLook()
 }
@@ -48,7 +46,6 @@ object PageLooks {
         focusStyle = prefs.tvFocusStyle,
         cardCorners = prefs.tvCardCorners,
         cardSpacing = prefs.tvCardSpacing,
-        gridDetails = prefs.tvGridDetails,
     )
 
     /** The page's layout in full: its own choices over every page's. */
@@ -65,7 +62,6 @@ object PageLooks {
             focusStyle = own.focusStyle ?: base.focusStyle,
             cardCorners = own.cardCorners ?: base.cardCorners,
             cardSpacing = own.cardSpacing ?: base.cardSpacing,
-            gridDetails = own.gridDetails ?: base.gridDetails,
         )
     }
 
@@ -89,7 +85,6 @@ object PageLooks {
             tvFocusStyle = look.focusStyle ?: prefs.tvFocusStyle,
             tvCardCorners = look.cardCorners ?: prefs.tvCardCorners,
             tvCardSpacing = look.cardSpacing ?: prefs.tvCardSpacing,
-            tvGridDetails = look.gridDetails ?: prefs.tvGridDetails,
         )
     }
 
@@ -109,7 +104,6 @@ object PageLooks {
             focusStyle = next.focusStyle.takeIf { it != base.focusStyle },
             cardCorners = next.cardCorners.takeIf { it != base.cardCorners },
             cardSpacing = next.cardSpacing.takeIf { it != base.cardSpacing },
-            gridDetails = next.gridDetails.takeIf { it != base.gridDetails },
         )
         return prefs.copy(pageLooks = if (own.isEmpty) prefs.pageLooks - owner else prefs.pageLooks + (owner to own))
     }
@@ -151,7 +145,6 @@ object PageLooks {
             tvFocusStyle = look.focusStyle ?: prefs.tvFocusStyle,
             tvCardCorners = look.cardCorners ?: prefs.tvCardCorners,
             tvCardSpacing = look.cardSpacing ?: prefs.tvCardSpacing,
-            tvGridDetails = look.gridDetails ?: prefs.tvGridDetails,
             pageLooks = emptyMap(),
         )
     }
@@ -187,7 +180,7 @@ enum class LayoutPreset(val label: String, val detail: String, val look: PageLoo
 
     companion object {
         /** The preset a page's full layout is, if it's exactly one of them (else it's been fine-tuned). */
-        fun matching(look: PageLook): LayoutPreset? = entries.firstOrNull { it.look == look.copy(gridDetails = null) }
+        fun matching(look: PageLook): LayoutPreset? = entries.firstOrNull { it.look == look }
     }
 }
 
@@ -210,5 +203,4 @@ fun PageLooks.applyEverywhere(prefs: DisplayPrefs, preset: LayoutPreset): Displa
 
 /** Just [pageKey]'s page takes [preset] (kept as what differs from the Default Layout). */
 fun PageLooks.applyToPage(prefs: DisplayPrefs, pageKey: String, preset: LayoutPreset): DisplayPrefs =
-    // A preset sets the rows' look; the page keeps its own choice of grid for its full list.
-    change(prefs, pageKey) { preset.look.copy(gridDetails = it.gridDetails) }
+    change(prefs, pageKey) { preset.look }

@@ -93,6 +93,8 @@ data class BrowseOptions(
     val collageLines: CollageLines = CollageLines.GENRE,
     /** Phones, tablets, iPhone, iPad and desktop: the bar pinned or scrolling away with the posters (this list's own). */
     val gridLayout: GridLayout = GridLayout.FIXED,
+    /** TV, "Stationary title details" for this list; null: the Default Layout's ([DisplayPrefs.tvGridDetails]). */
+    val gridDetails: Boolean? = null,
 ) {
     /** How many columns [view] shows: the user's choice for it, else its own default. */
     fun columnsFor(view: BrowseView, music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
@@ -216,6 +218,8 @@ data class TabView(
     /** This tab's Composition pattern and Collage lines. */
     val composition: Composition = Composition.HIERARCHICAL,
     val collageLines: CollageLines = CollageLines.GENRE,
+    /** TV, "Stationary title details" for this tab's grid; null: the Default Layout's ([DisplayPrefs.tvGridDetails]). */
+    val gridDetails: Boolean? = null,
 ) {
     fun columnsFor(music: Boolean): Int = columns[view]?.takeIf { it in view.columnChoices } ?: view.defaultColumns(music)
 

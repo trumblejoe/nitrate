@@ -434,66 +434,13 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvGridDetails = !it.tvGridDetails) } },
                 headlineContent = { Text("Stationary title details") },
-                supportingContent = { Text(if (on) "The focused title's details stay at the top of library lists" else "Library lists' posters have the page, names under them") },
+                supportingContent = { Text((if (on) "The focused title's details stay at the top of library lists" else "Library lists' posters have the page, names under them") + " · a section can have its own in Customize") },
                 trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
             )
         }
-        // Four kinds of menu: the overlay (default), the side rail, the top bar and the dial.
-        // "Fade in" is a switch below (the old FADE style reads as the top bar with it on).
-        val now = if (prefs.tvMenu == TvMenuStyle.FADE) TvMenuStyle.TOP else prefs.tvMenu
-        item {
-            val kinds = listOf(TvMenuStyle.OVERLAY, TvMenuStyle.LEFT, TvMenuStyle.TOP, TvMenuStyle.RADIAL)
-            val kind = if (now == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else now
-            ListItem(
-                selected = false,
-                onClick = {
-                    update {
-                        val next = kinds[(kinds.indexOf(kind) + 1) % kinds.size]
-                        it.copy(tvMenu = next, tvMenuAutoHide = it.tvMenuAutoHide || it.tvMenu == TvMenuStyle.FADE)
-                    }
-                },
-                headlineContent = { Text("Menu") },
-                trailingContent = { Text("${menuKindName(kind)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-        if (now.rail) item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvMenu = if (it.tvMenu == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else TvMenuStyle.RIGHT) } },
-                headlineContent = { Text("Rail side") },
-                trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) "Right" else "Left"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-        // The overlay and the rail are hidden until called already; the dial only opens when asked.
-        if (now == TvMenuStyle.TOP) item {
-            val on = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = !on) } },
-                headlineContent = { Text("Fade in") },
-                trailingContent = { Switch(checked = on, onCheckedChange = null) },
-            )
-        }
-        // The pop-up shows the sections of whichever page is in focus anyway; the rail, bar and dial
-        // show the open page's, or every page's with this. Not in easy mode.
-        if (now != TvMenuStyle.OVERLAY && !prefs.easyMode) item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },
-                headlineContent = { Text("Show every library's sections") },
-                supportingContent = { Text(if (prefs.tvMenuShowAllSections) "Under every page in the menu" else "Only under the page you're on") },
-                trailingContent = { Switch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = { update { it.copy(tvMenuBlack = !it.tvMenuBlack) } },
-                headlineContent = { Text("Black menu") },
-                trailingContent = { Switch(checked = prefs.tvMenuBlack, onCheckedChange = null) },
-            )
-        }
+        // The menu: its kind, side, fading, sections, black, and its stops (the same as Customize → Main menu).
+        menuSettingItems(prefs, ::update, onMenuStops)
         item {
             ListItem(
                 selected = false,
@@ -509,14 +456,6 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 onClick = onEffects,
                 headlineContent = { Text("Effects") },
                 supportingContent = { Text(if (prefs.effects.on) "On" else "Off") },
-                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
-            )
-        }
-        item {
-            ListItem(
-                selected = false,
-                onClick = onMenuStops,
-                headlineContent = { Text("Menu stops") },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
@@ -740,4 +679,78 @@ internal fun menuKindName(style: TvMenuStyle): String = when (style) {
     TvMenuStyle.LEFT, TvMenuStyle.RIGHT -> "Side rail"
     TvMenuStyle.TOP, TvMenuStyle.FADE -> "Top bar"
     TvMenuStyle.RADIAL -> "Dial"
+}
+
+/**
+ * The main menu's settings: its kind (overlay, side rail, top bar, dial), the rail's side, fading in,
+ * every library's sections, a black menu, and Menu stops ([onMenuStops]). Settings → Display and
+ * Customize → Main menu both show these.
+ */
+internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
+    prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit, onMenuStops: () -> Unit, first: FocusRequester? = null,
+) {
+        // Four kinds of menu: the overlay (default), the side rail, the top bar and the dial.
+        // "Fade in" is a switch below (the old FADE style reads as the top bar with it on).
+        val now = if (prefs.tvMenu == TvMenuStyle.FADE) TvMenuStyle.TOP else prefs.tvMenu
+        item {
+            val kinds = listOf(TvMenuStyle.OVERLAY, TvMenuStyle.LEFT, TvMenuStyle.TOP, TvMenuStyle.RADIAL)
+            val kind = if (now == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else now
+            ListItem(
+                selected = false,
+                onClick = {
+                    update {
+                        val next = kinds[(kinds.indexOf(kind) + 1) % kinds.size]
+                        it.copy(tvMenu = next, tvMenuAutoHide = it.tvMenuAutoHide || it.tvMenu == TvMenuStyle.FADE)
+                    }
+                },
+                headlineContent = { Text("Menu") },
+                modifier = first?.let { Modifier.focusRequester(it) } ?: Modifier,
+                trailingContent = { Text("${menuKindName(kind)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            )
+        }
+        if (now.rail) item {
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvMenu = if (it.tvMenu == TvMenuStyle.RIGHT) TvMenuStyle.LEFT else TvMenuStyle.RIGHT) } },
+                headlineContent = { Text("Rail side") },
+                trailingContent = { Text("${if (now == TvMenuStyle.RIGHT) "Right" else "Left"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            )
+        }
+        // The overlay and the rail are hidden until called already; the dial only opens when asked.
+        if (now == TvMenuStyle.TOP) item {
+            val on = prefs.tvMenuAutoHide || prefs.tvMenu == TvMenuStyle.FADE
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvMenu = TvMenuStyle.TOP, tvMenuAutoHide = !on) } },
+                headlineContent = { Text("Fade in") },
+                trailingContent = { Switch(checked = on, onCheckedChange = null) },
+            )
+        }
+        // The pop-up shows the sections of whichever page is in focus anyway; the rail, bar and dial
+        // show the open page's, or every page's with this. Not in easy mode.
+        if (now != TvMenuStyle.OVERLAY && !prefs.easyMode) item {
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },
+                headlineContent = { Text("Show every library's sections") },
+                supportingContent = { Text(if (prefs.tvMenuShowAllSections) "Under every page in the menu" else "Only under the page you're on") },
+                trailingContent = { Switch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
+            )
+        }
+        item {
+            ListItem(
+                selected = false,
+                onClick = { update { it.copy(tvMenuBlack = !it.tvMenuBlack) } },
+                headlineContent = { Text("Black menu") },
+                trailingContent = { Switch(checked = prefs.tvMenuBlack, onCheckedChange = null) },
+            )
+        }
+        item {
+            ListItem(
+                selected = false,
+                onClick = onMenuStops,
+                headlineContent = { Text("Menu stops") },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+            )
+        }
 }

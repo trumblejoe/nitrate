@@ -125,7 +125,7 @@ data class DisplayPrefs(
     /**
      * A library's full list (All and the other list tabs) on TV, "Stationary title details": the focused
      * title's logo, facts and description held at the top above the grid; off, the grid has the page
-     * (two big rows of posters, the focused one's name under it). Per page through [PageLook.gridDetails].
+     * (two big rows of posters, the focused one's name under it). The Default Layout's; each section can have its own ([BrowseOptions.gridDetails], [TabView.gridDetails]).
      */
     val tvGridDetails: Boolean = true,
     /** Rows one at a time and full art: a slim marker saying which row this is ("3 / 9"). */

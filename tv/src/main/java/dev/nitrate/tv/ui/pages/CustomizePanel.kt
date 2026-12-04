@@ -74,7 +74,8 @@ val LocalLayoutPage = staticCompositionLocalOf<String?> { null }
 val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
 /** The panel's tabs, by how far a change reaches: this row, this page, or every library and the display profile. */
-enum class CustomizeSection(val label: String) { ROW("This row"), PAGE("This page"), EVERYWHERE("Everywhere") }
+/** How far a change in Customize reaches, nearest first. This section only on pages with sections (Home, libraries). */
+enum class CustomizeSection(val label: String) { ROW("This row"), SECTION("This section"), PAGE("This page"), MENU("Main menu"), EVERYWHERE("Everywhere") }
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -97,6 +98,9 @@ class TabViewChoice(
     val lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
     val onComposition: (dev.nitrate.core.pages.Composition) -> Unit = {},
     val onLines: (dev.nitrate.core.pages.CollageLines) -> Unit = {},
+    /** This list's "Stationary title details" (null: the Default Layout's); [onGridDetails] null where it has no grid of its own. */
+    val gridDetails: Boolean? = null,
+    val onGridDetails: ((Boolean?) -> Unit)? = null,
 )
 
 /**
@@ -185,8 +189,21 @@ fun CustomizeLayer(host: CustomizeHost, pageKey: String) {
 @Composable
 fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeRequest, view: TabViewChoice? = null, onClose: () -> Unit) {
     val owner = PageLooks.ownerOf(pageKey)
-    val sections = CustomizeSection.entries.filter { it != CustomizeSection.ROW || (request.row != null && request.vm != null) }
-    var section by remember { mutableStateOf(request.section.takeIf { it in sections } ?: CustomizeSection.PAGE) }
+    // Pages with sections (Home and its pinned pages, a library's tabs): what belongs to the one showing is This section.
+    val hasSections = owner == PageKeys.HOME || owner.startsWith("library/")
+    val sections = CustomizeSection.entries.filter {
+        when (it) {
+            CustomizeSection.ROW -> request.row != null && request.vm != null
+            CustomizeSection.SECTION -> hasSections
+            else -> true
+        }
+    }
+    // Asked for the page where the section showing has a view to choose: that section comes first.
+    val asked = if (request.section == CustomizeSection.PAGE && hasSections && view != null) CustomizeSection.SECTION else request.section
+    var section by remember { mutableStateOf(asked.takeIf { it in sections } ?: CustomizeSection.PAGE) }
+    // The section showing, by name, as the page tells the menu.
+    val sectionHost = dev.nitrate.tv.ui.home.LocalSectionHost.current
+    val sectionName = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label } ?: view?.tab
     val name by produceState(pageName(owner, null), owner) {
         val id = owner.removePrefix("library/").takeIf { owner.startsWith("library/") } ?: owner.removePrefix("custom/").takeIf { owner.startsWith("custom/") }
         if (id != null) value = pageName(owner, runCatching { container.server.getItem(id).name }.getOrNull())
@@ -200,6 +217,18 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
     val entries by (request.vm?.entries ?: emptyEntries).collectAsState()
     var renaming by remember { mutableStateOf(false) }
     var listFocused by remember { mutableStateOf(false) }
+    // Main menu: the stored settings it changes, and Menu stops opened over the panel.
+    val storedPrefs = rememberStoredPrefs(container)
+    var menuStops by remember { mutableStateOf(false) }
+    if (menuStops) androidx.compose.ui.window.Dialog(
+        onDismissRequest = { menuStops = false },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        // A fixed size: the stops page is a lazy list, which can't sit in an endlessly tall column.
+        Box(Modifier.size(width = 1000.dp, height = 640.dp).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp))) {
+            dev.nitrate.tv.ui.settings.MenuStopsScreen(container)
+        }
+    }
     val entry = request.row?.let { r -> entries.firstOrNull { it.rowKey == r.key } }
     if (renaming && entry != null && request.vm != null) NameDialog("Rename row", request.vm.titleOf(entry), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -219,7 +248,9 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                 Text(
                     when (section) {
                         CustomizeSection.ROW -> request.row?.title.orEmpty()
+                        CustomizeSection.SECTION -> listOfNotNull(name, sectionName).joinToString(" · ")
                         CustomizeSection.PAGE -> name
+                        CustomizeSection.MENU -> "On every page"
                         CustomizeSection.EVERYWHERE -> "On every page"
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -235,11 +266,9 @@ fun CustomizePanel(container: AppContainer, pageKey: String, request: CustomizeR
                             request.row, request.vm, (overrides[request.row.key] ?: request.row.defaultDisplay).normalized(), entry, first,
                             onRename = { renaming = true }, onClose = onClose,
                         )
-                        CustomizeSection.PAGE -> {
-                            // The tab's view first (its choice in use takes focus), then the rest of the page.
-                            if (view != null) viewItems(view, first)
-                            pageSection(container, owner, name, request.vm, if (view != null) FocusRequester() else first)
-                        }
+                        CustomizeSection.SECTION -> sectionSection(container, owner, name, sectionName, view, request.vm, first)
+                        CustomizeSection.PAGE -> pageSection(container, owner, name, request.vm.takeIf { !hasSections }, first)
+                        CustomizeSection.MENU -> menuSettingItems(storedPrefs, { change -> container.changePrefs(change) }, onMenuStops = { menuStops = true }, first = first)
                         CustomizeSection.EVERYWHERE -> everywhereSection(container, first)
                     }
                 }
@@ -347,6 +376,31 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
 }
 
 /**
+ * This section: the section showing's own choices. Its view (a tab with a view choice: the view,
+ * columns, pattern or lines, Stationary title details) and its rows (Edit rows), named for it.
+ */
+private fun LazyListScope.sectionSection(container: AppContainer, owner: String, name: String, sectionName: String?, view: TabViewChoice?, vm: RowsViewModel?, first: FocusRequester) {
+    if (view != null) viewItems(view, first)
+    val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
+    if (vm != null) {
+        item { Heading("What's on it") }
+        item {
+            var open by remember { mutableStateOf(false) }
+            ListItem(
+                selected = false, onClick = { open = true },
+                headlineContent = { Text("Edit rows") },
+                trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                modifier = if (view == null) Modifier.focusRequester(first) else Modifier,
+            )
+            if (open) dev.nitrate.tv.ui.rows.PageEditor(sectionName ?: name, vm, container.server, libraryId = libraryId, onDone = { open = false })
+        }
+    }
+    if (view == null && vm == null) item {
+        Text("Nothing to change for this section here: its page's choices are in This page.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+    }
+}
+
+/**
  * The tab's view, as its View button used to offer it: Rows (a tab of rows), the plain grids and the
  * show views, then how many across for a grid. Saved for that tab, shown behind the panel at once.
  */
@@ -383,6 +437,20 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             }
             Text(choice.lines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+    // The plain grids: the focused title's details held at the top, or not (this section's own, else the Default Layout's).
+    val details = choice.onGridDetails
+    if (choice.rows != true && !choice.view.isShow && details != null) item {
+        val default = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvGridDetails
+        val on = choice.gridDetails ?: default
+        ListItem(
+            selected = false,
+            onClick = { details(!on) },
+            headlineContent = { Text("Stationary title details") },
+            supportingContent = { Text((if (on) "The focused title's details stay at the top" else "The posters have the page, names under them") + if (choice.gridDetails == null) " · the Default Layout's" else "") },
+            trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
+            modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
+        )
     }
     // The plain grids: how many titles across (kept per view).
     if (choice.rows != true && !choice.view.columnChoices.isEmpty()) item {
@@ -496,18 +564,6 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 ChoiceItem("Card spacing", (look.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).label) {
                     set { it.copy(cardSpacing = (it.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).cycleNext()) }
                 }
-            }
-            // A library's full list (All and the other list tabs): the focused title's details held at the top, or not.
-            if (owner.startsWith("library/")) {
-                val on = look.gridDetails ?: true
-                ListItem(
-                    selected = false,
-                    onClick = { set { it.copy(gridDetails = !(it.gridDetails ?: true)) } },
-                    headlineContent = { Text("Stationary title details") },
-                    supportingContent = { Text(if (on) "The focused title's details stay at the top of the list" else "The posters have the page, names under them") },
-                    trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
-                    modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
-                )
             }
             if (arrangement == PageArrangement.FULL_ART) {
                 ChoiceItem("Up/Down", if (look.upDownAlong == true) "Along the row, then rows" else "Between rows") {

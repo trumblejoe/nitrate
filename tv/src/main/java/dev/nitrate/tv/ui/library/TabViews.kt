@@ -74,6 +74,7 @@ fun RowsOrTitles(
             onColumns = { n -> save(look.copy(columns = if (n == null) look.columns - look.view else look.columns + (look.view to n))) },
             composition = look.composition, lines = look.collageLines,
             onComposition = { save(look.copy(composition = it)) }, onLines = { save(look.copy(collageLines = it)) },
+            gridDetails = look.gridDetails, onGridDetails = { save(look.copy(gridDetails = it)) },
         ),
         refocus = upTo,
     )
@@ -82,7 +83,7 @@ fun RowsOrTitles(
     } else {
         // Spoiler-safe as the rows themselves show them.
         val items = dev.nitrate.tv.ui.partners.spoilerSafe(remember(rows) { rows.flatMap { it.items }.distinctBy { it.id } })
-        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, label = label, composition = look.composition, lines = look.collageLines)
+        TitlesInView(items, look.view, columns, repository, header, onOpen, onPlay, music, label = label, composition = look.composition, lines = look.collageLines, gridDetails = look.gridDetails)
     }
 }
 
@@ -106,6 +107,7 @@ internal fun TitlesInView(
     label: String = "",
     composition: dev.nitrate.core.pages.Composition = dev.nitrate.core.pages.Composition.HIERARCHICAL,
     lines: dev.nitrate.core.pages.CollageLines = dev.nitrate.core.pages.CollageLines.GENRE,
+    gridDetails: Boolean? = null,
 ) {
     if (view.isShow) {
         Column(Modifier.fillMaxSize().padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -128,6 +130,6 @@ internal fun TitlesInView(
     TitleGrid(
         items, view, columns, repository, label,
         bar = { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) { header() } },
-        upTo = upTo, onOpen = onOpen, onPlay = onPlay, music = music, empty = empty,
+        upTo = upTo, onOpen = onOpen, onPlay = onPlay, music = music, empty = empty, gridDetails = gridDetails,
     )
 }

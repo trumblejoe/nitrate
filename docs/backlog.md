@@ -30,5 +30,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.
-- Customize Stage B (agreed): Customize gets This section (view, columns, pattern and lines, the section's rows, Stationary title details moved here per section) and Main menu (style, rail side, fade in, black menu, sections in the menu, Menu stops; kept in Settings too) tabs; a library's sections list moves into This page.
 - Customize Stage C (agreed): Settings → Display as a map (Everywhere and Main menu groups kept; each page in Pages opens that page's Customize tabs); remove the "Library pages" arrangement layer (libraries set to differ become their own page layouts).

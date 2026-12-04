@@ -1735,10 +1735,14 @@ class TvScreenshotTest {
         check(shows("Pattern") && shows(dev.nitrate.core.pages.Composition.SPIRAL.label)) { "Composition's pattern sits under the view, for this list" }
         compose.onNode(androidx.compose.ui.test.hasText(dev.nitrate.core.pages.Composition.SPIRAL.label).and(androidx.compose.ui.test.hasClickAction())).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.runOnIdle { check(picked == dev.nitrate.core.pages.Composition.SPIRAL) { "choosing a pattern saves it for this list" } }
-        repeat(6) { if (!focusedHasText("This page")) press("up") }
-        press("right")
+        // Up to the tabs (it opened on This section, the list's view), then along them to Everywhere, the last.
+        check(shows("This section")) { "a library's page has This section" }
+        val tabs = listOf("This section", "This page", "Main menu", "Everywhere")
+        repeat(8) { if (tabs.none { focusedHasText(it) }) press("up") }
+        check(tabs.any { focusedHasText(it) }) { "up reaches the tabs; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasText("Everywhere")) press("right") }
         settle(400)
-        check(focusedHasText("Everywhere")) { "the Everywhere tab is beside This page; focused: ${focusedNodes()}" }
+        check(focusedHasText("Everywhere")) { "Everywhere is the last tab, after This page and Main menu; focused: ${focusedNodes()}" }
         press("ok")
         settle(600)
         check(!shows("Every library") && !shows("Composition's pattern")) { "nothing about a library's views is everywhere" }
@@ -1752,27 +1756,47 @@ class TvScreenshotTest {
     }
     }
 
-    /** Customize on a library: Stationary title details turns its list's details off, for that library only. */
+    /**
+     * Customize on a library's list: it opens on This section (the list's view), where Stationary title
+     * details is the section's own (the Default Layout's until changed); This page's layout no longer has it.
+     */
     @Test fun customizeLibraryList() {
-        lateinit var container: AppContainer
-        shoot("tv-customize-library-list", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
+        var saved: Boolean? = null
+        var details by androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+        shoot("tv-customize-library-list", setup = { c -> c.displaySettings.savePrefs("user-1", rowsLibrary) }, act = {
             settle(800)
+            check(shows("This section")) { "a page with sections has This section" }
             repeat(16) { if (!focusedHasText("Stationary title details")) { press("down"); settle(200) } }
-            check(focusedHasText("Stationary title details")) { "a library's layout choices should include Stationary title details" }
-            check(focusedHasText("On")) { "it should say it's on" }
+            check(focusedHasText("Stationary title details")) { "the section's choices include Stationary title details; focused: ${focusedNodes()}" }
+            check(focusedHasText("On") && focusedHasText("the Default Layout's")) { "it says it's on, as the Default Layout has it" }
+            press("ok")
+            settle(400)
+            check(saved == false) { "the section's own setting is saved off: $saved" }
+            check(focusedHasText("Off") && !focusedHasText("the Default Layout's")) { "it says it's off, the section's own" }
+        }) { c ->
+            val view = dev.nitrate.tv.ui.pages.TabViewChoice("All", rows = null, view = dev.nitrate.core.pages.BrowseView.GRID, columns = null, onRows = {}, onView = {}, onColumns = {},
+                gridDetails = details, onGridDetails = { saved = it; details = it })
+            WithMenu(c) {
+                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE), view = view) {}
+            }
+        }
+    }
+
+    /** Customize → Main menu: the menu's kind, side, black menu and Menu stops, the same as Settings → Display's. */
+    @Test fun customizeMainMenu() {
+        lateinit var container: AppContainer
+        shoot("tv-customize-main-menu", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
+            settle(800)
+            check(shows("Black menu") && shows("Menu stops")) { "the main menu's settings" }
+            repeat(8) { if (!focusedHasText("Black menu")) { press("down"); settle(150) } }
             press("ok")
             var stored = runBlocking { container.displaySettings.prefs("user-1").first() }
-            repeat(50) {
-                if (stored.pageLooks["library/lib-movies"]?.gridDetails == false) return@repeat
-                settle(200); Thread.sleep(50)
-                stored = runBlocking { container.displaySettings.prefs("user-1").first() }
-            }
-            check(stored.pageLooks["library/lib-movies"]?.gridDetails == false) { "the library should have the details off of its own: ${stored.pageLooks}" }
-            check(stored.tvGridDetails) { "every page's setting should be unchanged" }
-            check(focusedHasText("Off")) { "it should say it's off" }
+            repeat(30) { if (!stored.tvMenuBlack) { settle(200); stored = runBlocking { container.displaySettings.prefs("user-1").first() } } }
+            check(stored.tvMenuBlack) { "Black menu is saved from Customize" }
         }) { c ->
             WithMenu(c) {
-                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.library("lib-movies"), dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.PAGE)) {}
+                HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {})
+                dev.nitrate.tv.ui.pages.CustomizePanel(c, PageKeys.HOME, dev.nitrate.tv.ui.pages.CustomizeRequest(null, null, dev.nitrate.tv.ui.pages.CustomizeSection.MENU)) {}
             }
         }
     }
