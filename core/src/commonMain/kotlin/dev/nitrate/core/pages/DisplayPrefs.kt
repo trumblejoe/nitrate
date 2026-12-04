@@ -146,6 +146,12 @@ data class DisplayPrefs(
     val tvMenuGroups: List<MenuGroup> = emptyList(),
     /** Stops kept on the menu's "More" page, in order; null = the default list (`MenuStops.defaultMore`). */
     val tvMoreStops: List<String>? = null,
+    /**
+     * Stops the user hid (Menu stops, "Not shown"). A stop in none of the saved lists and not here is
+     * new since they were arranged (a library added, Playlists once there's a playlist) and goes where
+     * it would by default.
+     */
+    val tvHiddenStops: Set<String> = emptySet(),
     /** Group suggestions answered "Not now" (`MenuGroups.suggestionKey`), never offered again. */
     val tvGroupSuggestionsDismissed: Set<String> = emptySet(),
     /** Playlists pinned to Home as tabs (TV), id → name, in order. */

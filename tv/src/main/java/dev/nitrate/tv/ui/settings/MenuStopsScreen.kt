@@ -155,8 +155,9 @@ private fun StopsList(
     modifier: Modifier,
 ) {
     val available = catalog.available(prefs)
-    val arranged = MenuStops.linear(MenuStops.arrange(prefs.tvMenuStops, available, catalog.defaults))
-    val more = dev.nitrate.core.pages.MenuLayout.more(prefs.tvMoreStops, catalog.moreDefaults, available, prefs.tvMenuGroups)
+    // As the menu has them: stops new since it was arranged (a library added, Playlists) in their default places.
+    val arranged = catalog.arranged(prefs)
+    val more = catalog.moreArranged(prefs)
     // The overlay and the rail: Search, Settings and Switch user are in the profile corner, not offered here.
     val notShown = if (prefs.tvMenu.cornerStops) MenuStops.IN_CORNER else emptySet()
     val shown = MenuStops.shownIn(dev.nitrate.core.pages.MenuLayout.main(arranged, prefs.tvMenuGroups, more), prefs.tvMenu).filter { it != MenuStops.MORE }

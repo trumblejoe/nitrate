@@ -145,8 +145,15 @@ class MenuCatalog(
      * the rail, not Switch user, which is in the profile corner).
      */
     fun moreIds(prefs: DisplayPrefs): List<String> =
-        MenuLayout.more(prefs.tvMoreStops, moreDefaults, available(prefs), prefs.tvMenuGroups)
+        moreArranged(prefs)
             .filter { (!prefs.easyMode || MenuStops.essential(it)) && !(prefs.tvMenu.cornerStops && it in MenuStops.IN_CORNER) }
+
+    /** More's stops as arranged (new ones that belong there added at its end), before Easy mode and the corner take theirs. */
+    fun moreArranged(prefs: DisplayPrefs): List<String> =
+        MenuLayout.more(prefs.tvMoreStops?.let { it + unplaced(prefs).first }, moreDefaults, available(prefs), prefs.tvMenuGroups)
+
+    /** The menu as arranged, linear (new stops just before Settings): what Menu stops shows and moves. */
+    fun arranged(prefs: DisplayPrefs): List<String> = MenuStops.linear(MenuStops.arrange(savedMenu(prefs), available(prefs), defaults))
 
     /** The More page's stops as entries (groups with their members). */
     fun more(prefs: DisplayPrefs): List<NavEntry> = moreIds(prefs).mapNotNull { entry(it, prefs) }
@@ -162,7 +169,20 @@ class MenuCatalog(
 
     /** The menu's stops as the user arranged them (linear, as stop ids), groups standing for their members and More for what's in it. */
     fun stopIds(prefs: DisplayPrefs): List<String> =
-        MenuLayout.main(MenuStops.linear(MenuStops.arrange(prefs.tvMenuStops, available(prefs), defaults)), prefs.tvMenuGroups, moreIds(prefs))
+        MenuLayout.main(MenuStops.linear(MenuStops.arrange(savedMenu(prefs), available(prefs), defaults)), prefs.tvMenuGroups, moreIds(prefs))
+
+    /**
+     * Stops new since the menu was arranged (not in the saved menu or More, not hidden on purpose):
+     * those More would hold by default (Playlists, Collections…) first, the rest second.
+     */
+    fun unplaced(prefs: DisplayPrefs): Pair<List<String>, List<String>> =
+        MenuLayout.unplaced(prefs.tvMenuStops, prefs.tvMoreStops, defaults, moreDefaults, available(prefs), prefs.tvMenuGroups, prefs.tvHiddenStops) { it in moreDefaults }
+
+    /** The saved menu with its new stops put just before Settings (null: the defaults, which have them). */
+    fun savedMenu(prefs: DisplayPrefs): List<String?>? = prefs.tvMenuStops?.let { saved ->
+        val new = unplaced(prefs).second
+        if (new.isEmpty()) saved else saved.indexOf(MenuStops.SETTINGS).let { at -> if (at < 0) saved + new else saved.take(at) + new + saved.drop(at) }
+    }
 
     /**
      * The overlay's, rail's or bar's stops (Easy mode keeps only the essential ones; the overlay and

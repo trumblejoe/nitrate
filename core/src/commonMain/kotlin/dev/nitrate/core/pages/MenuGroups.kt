@@ -180,18 +180,38 @@ object MenuLayout {
         if (id in NEVER_MORE && place != StopPlace.MENU) return prefs
         val members = prefs.tvMenuGroups.firstOrNull { MenuStops.group(it.id) == id }?.stops.orEmpty()
         val withoutMore = more - id
+        // Hidden on purpose is remembered, so a stop new since the menu was arranged can be told from it.
+        val shownAgain = prefs.tvHiddenStops - id
         return when (place) {
-            StopPlace.MORE -> prefs.copy(tvMoreStops = withoutMore + id)
-            StopPlace.HIDDEN -> prefs.copy(tvMoreStops = withoutMore, tvMenuStops = arranged.filterNot { it == id || it in members })
+            StopPlace.MORE -> prefs.copy(tvMoreStops = withoutMore + id, tvHiddenStops = shownAgain)
+            StopPlace.HIDDEN -> prefs.copy(tvMoreStops = withoutMore, tvMenuStops = arranged.filterNot { it == id || it in members }, tvHiddenStops = prefs.tvHiddenStops + id)
             StopPlace.MENU -> {
                 val list = withGroups(arranged, prefs.tvMenuGroups)
                 if (id !in list && members.none { it in list }) {
                     val at = list.indexOf(MenuStops.SETTINGS)
                     if (at < 0) list += id else list.add(at, id)
                 }
-                prefs.copy(tvMoreStops = withoutMore, tvMenuStops = list)
+                prefs.copy(tvMoreStops = withoutMore, tvMenuStops = list, tvHiddenStops = shownAgain)
             }
         }
+    }
+
+    /**
+     * Stops that exist but neither the saved menu ([savedMenu], else [defaults]) nor More ([savedMore],
+     * else [moreDefaults]) mentions, and that weren't hidden on purpose: new since the menu was arranged
+     * (a library added, Playlists once there's a playlist). Each goes where it would by default: the
+     * first list those in [moreDefaults]' way (More), the second the rest (the menu).
+     */
+    fun unplaced(
+        savedMenu: List<String?>?, savedMore: List<String>?, defaults: List<String>, moreDefaults: List<String>,
+        available: Set<String>, groups: List<MenuGroup>, hidden: Set<String>,
+        /** Whether a stop belongs in More by default (Collections and Playlists libraries, Comics…). */
+        moreByDefault: (String) -> Boolean,
+    ): Pair<List<String>, List<String>> {
+        if (savedMenu == null && savedMore == null) return emptyList<String>() to emptyList()
+        val placed = (savedMenu?.filterNotNull() ?: defaults) + (savedMore ?: moreDefaults) + groups.flatMap { it.stops } + groups.map { MenuStops.group(it.id) }
+        val new = available.filter { it !in placed && it !in hidden && !it.startsWith("group:") }
+        return new.partition(moreByDefault)
     }
 
     /** Where [id] sits now. */

@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.library
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.focusGroup
 import dev.nitrate.android.viewmodel.LibraryGridViewModel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +128,13 @@ fun PlaylistsLibrary(
         }
     }
 
+    // Focus starts on the page (the first playlist, else View options), as on every TV page: with
+    // nothing focused the remote had nothing to move from. Asked again once the playlists arrive.
+    val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(state.items.isEmpty(), view.groupByTag) {
+        repeat(12) { if (runCatching { pageFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(40) }
+    }
+    Box(Modifier.fillMaxSize().focusRequester(pageFocus).focusGroup()) {
     if (view.groupByTag) {
         GroupedGrid(repository, view, groupByTag(state.items), header, onOpen, onPlay)
     } else {
@@ -144,6 +154,7 @@ fun PlaylistsLibrary(
             item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
             items(state.items, key = { it.id }) { PlaylistTile(it, repository, view, onOpen, onPlay) }
         }
+    }
     }
 
     if (showOptions) PlaylistViewOptions(view, save) { showOptions = false }
@@ -270,7 +281,9 @@ private fun PlaylistTile(
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Card(
             onClick = { onOpen(item) },
-            modifier = Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 1f).onPlayKey { onPlay(item) },
+            // A picture card: read out by its name (the words under it sit outside the card).
+            modifier = Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 1f).onPlayKey { onPlay(item) }
+                .semantics { contentDescription = item.spokenTitle },
         ) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
                 val ownWide = repository.imageUrl(item, ImageKind.THUMB, 400) ?: repository.backdropUrl(item)

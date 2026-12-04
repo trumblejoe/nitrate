@@ -577,6 +577,33 @@ class TvScreenshotTest {
         }
     }
 
+    /** A server's Playlists library: in the pop-up menu (under More), and its page takes focus when opened, so the remote can move on it. */
+    @Test fun playlistsLibraryInPopupAndFocused() {
+        val playlistsLib = dev.nitrate.core.model.MediaItem("lib-playlists", "Playlists", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.PLAYLISTS)
+        // The menu and More arranged before the server had a Playlists library (Jellyfin shows it once there's a playlist).
+        shoot("tv-playlists-library", setup = { c ->
+            c.displaySettings.savePrefs("user-1", rowsLibrary.copy(
+                tvMenuStops = listOf(dev.nitrate.core.pages.MenuStops.SEARCH, dev.nitrate.core.pages.MenuStops.HOME, dev.nitrate.core.pages.MenuStops.library("lib-movies"), dev.nitrate.core.pages.MenuStops.library("lib-shows"), dev.nitrate.core.pages.MenuStops.SETTINGS),
+                tvMoreStops = listOf(dev.nitrate.core.pages.MenuStops.COMICS),
+            ))
+        }, act = {
+            settle(1_000)
+            check(compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty()) { "the Playlists page should take focus when it opens" }
+            press("menu")
+            settle(800)
+            // The page's own heading says Playlists too: the menu's line makes a second.
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().size >= 2) { "the Playlists library should be in the pop-up menu (under More)" }
+        }) { c ->
+            val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + playlistsLib }
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"))
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
+                dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-playlists"), overlay = false) { insets ->
+                    dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, playlistsLib, onOpen = {}, onPlay = {})
+                }
+            }
+        }
+    }
+
     /**
      * A group in the pop-up: each of its pages on a line of its own with its sections beside it, so
      * any section of any page in the group is one press away (▲▼ between pages, ◀▶ along sections).
