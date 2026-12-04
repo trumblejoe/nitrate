@@ -54,6 +54,9 @@ class AssSubtitleView(context: Context) : View(context), Choreographer.FrameCall
     private var busy = false
     private var running = false
 
+    /** Whether libass has a picture up now (the playback test's sign that it drew the line). */
+    val showing: Boolean get() = front != null
+
     /** Shows [next] (null: none). Loading happens off the UI thread. */
     fun setTrack(next: AssTrack?) {
         if (next?.key == track?.key) return

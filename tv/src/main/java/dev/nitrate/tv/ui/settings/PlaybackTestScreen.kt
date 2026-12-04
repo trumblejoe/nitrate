@@ -50,6 +50,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.playback.DeviceProbe
+import dev.nitrate.android.playback.assSubtitles
 import dev.nitrate.tv.ui.player.findActivity
 import dev.nitrate.core.playback.ClipKind
 import dev.nitrate.core.playback.ClipResult
@@ -98,6 +99,12 @@ fun PlaybackTestScreen(
     val settingsNow = remember { java.util.concurrent.atomic.AtomicReference(dev.nitrate.core.playback.PlaybackSettings()) }
     // How the last clip's sound went out: untouched (bitstream) or decoded.
     var audioEncoding by remember { mutableStateOf<Int?>(null) }
+    // The decoded sound, channel by channel, for the 5.1 walks (ChannelPlacement).
+    val tap = remember { dev.nitrate.android.playback.ChannelLevelTap() }
+    // How a profile 7 file really opened (converted, base layer, as it is), as the extractor says.
+    val profile7Used = remember { java.util.concurrent.atomic.AtomicReference<dev.nitrate.core.playback.Profile7Playback?>(null) }
+    // The preview, for the subtitle kinds: whether a line really reached the screen.
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
     val player = remember {
         // Bundled clips from the app, the heavy one from the Companion (signed in, like playback).
         val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
@@ -105,6 +112,21 @@ fun PlaybackTestScreen(
         ExoPlayer.Builder(context)
             // Same fallback as real playback, so results match what playback would do.
             .setRenderersFactory(object : DefaultRenderersFactory(context) {
+                // Opus with more than two channels to Nitrate's FFmpeg first, as playback has it (MultichannelOpusRenderer).
+                override fun buildAudioRenderers(
+                    context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                    enableDecoderFallback: Boolean, audioSink: androidx.media3.exoplayer.audio.AudioSink, eventHandler: android.os.Handler,
+                    eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+                ) {
+                    super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                    out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
+                }
+
+                // The tap hears decoded sound unchanged on its way out.
+                override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
+                    androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(tap))
+                        .setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
+
                 override fun buildVideoRenderers(
                     context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
                     enableDecoderFallback: Boolean, eventHandler: android.os.Handler, eventListener: androidx.media3.exoplayer.video.VideoRendererEventListener,
@@ -121,7 +143,7 @@ fun PlaybackTestScreen(
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
                     androidx.media3.datasource.DefaultDataSource.Factory(context, http),
-                    dev.nitrate.android.playback.DolbyVisionProfile7({ profile7Way.get() }),
+                    dev.nitrate.android.playback.DolbyVisionProfile7({ profile7Way.get() }, onProfile7 = { profile7Used.set(it) }),
                 ),
             )
             .build()
@@ -149,6 +171,8 @@ fun PlaybackTestScreen(
     var profile7List by remember { mutableStateOf(PlaybackTest.profile7Clips(heavy = false, native = native)) }
     // A stretch of the library's hardest file of each format decoded only in software here (with the Companion).
     var libraryList by remember { mutableStateOf<List<TestClip>>(emptyList()) }
+    // The library's own HE-AAC and profile 7 files, when it has them (no free encoder makes either).
+    var ownFiles by remember { mutableStateOf<List<TestClip>>(emptyList()) }
     // A profile 7 clip that showed frames, looping in the preview while the user says whether there's a picture
     // (frames can be decoded and still be black, as a FEL film was on a MediaTek box).
     var asking by remember { mutableStateOf<TestClip?>(null) }
@@ -178,6 +202,63 @@ fun PlaybackTestScreen(
     // Picture & sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { store.beforeCheck(dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST.id, System.currentTimeMillis()) }
 
+    /** The library's own HE-AAC and profile 7 files (the Companion's format index), each played as real playback would here. */
+    suspend fun ownFilesNow(): List<TestClip> {
+        val s = server ?: return emptyList()
+        val heAac = runCatching { s.soundFiles(listOf(PlaybackTest.HE_AAC)) }.getOrDefault(emptyList()).firstOrNull { it.codec == PlaybackTest.HE_AAC }
+        val p7 = runCatching { s.heaviestFiles(listOf(PlaybackTest.PROFILE_7)) }.getOrDefault(emptyList()).firstOrNull { it.codec == PlaybackTest.PROFILE_7 }
+        val way = runCatching { dev.nitrate.core.playback.CapabilityRules.profile7(capabilities, store.current()) }.getOrDefault(dev.nitrate.core.playback.Profile7Playback.BASE_LAYER)
+        return listOfNotNull(heAac?.let(PlaybackTest::heAacSample), p7?.let { PlaybackTest.profile7Sample(it, way) })
+    }
+
+    /** Plays [clip] as the test does: its picture question for profile 7, its channels for a walk, its lines for subtitles. */
+    suspend fun playOne(clip: TestClip): ClipResult {
+        running = clip
+        decoder = null
+        audioEncoding = null
+        toneMapped.set(null)
+        profile7Used.set(null)
+        tap.clear()
+        clip.profile7?.let(profile7Way::set)
+        if (clip.kind == ClipKind.SUBTITLE) return player.runSubtitleClip(clip, context, playerView)
+        val uri = clip.fromServer?.let { id -> server?.checkClipUrl(id) }
+            ?: clip.fromLibrary?.let { id -> server?.videoFileUrl(id) } ?: clip.uri
+        var result = player.runClip(clip, uri) { decoder }.copy(toneMapped = toneMapped.get())
+        if (clip.kind == ClipKind.AUDIO && result.ok && audioEncoding in PCM_ENCODINGS) {
+            val channels = tap.channels.takeIf { it > 0 }
+            result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
+            if (clip.channels > 2) result = result.copy(detail = result.detail + "; " + dev.nitrate.core.playback.ChannelPlacement.words(result.placement, channels).replaceFirstChar { it.lowercase() })
+        }
+        if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
+            val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
+            answer = waiting
+            player.repeatMode = Player.REPEAT_MODE_ONE
+            player.seekTo(0)
+            player.play()
+            asking = clip
+            val said = try { waiting.await() } finally {
+                asking = null
+                answer = null
+                player.repeatMode = Player.REPEAT_MODE_OFF
+            }
+            result = sawPicture(result, said)
+            runCatching { stopFocus.requestFocus() }
+        }
+        // Your own profile 7 file: how it really played (shown without a Dolby Vision decoder, it was its base layer).
+        if (clip.fromLibrary != null && clip.profile7 != null) {
+            val way = if (result.outcome == Outcome.FALLBACK) dev.nitrate.core.playback.Profile7Playback.BASE_LAYER else profile7Used.get() ?: clip.profile7
+            result = result.copy(profile7 = way)
+        }
+        if (clip.kind == ClipKind.AUDIO && result.ok) audioEncoding?.let { passthrough[clip.key] = it !in PCM_ENCODINGS }
+        return result
+    }
+
+    fun checked(r: ClipResult) = dev.nitrate.core.playback.CheckedClip(
+        r.outcome, r.decoder, passthrough[r.clip.key], r.framesRendered, r.framesDropped, r.toneMapped,
+        channels = r.channels, placement = r.placement, drawer = r.drawer, profile7 = r.profile7,
+        detail = r.detail.takeIf { r.clip.kind == ClipKind.SUBTITLE || r.clip.channels > 2 || r.clip.fromLibrary != null },
+    )
+
     /** The whole test, or (an update added formats) only [only]'s clips, kept beside the earlier results. */
     fun runAll(only: Set<String>? = null) {
         job?.cancel()
@@ -186,22 +267,15 @@ fun PlaybackTestScreen(
             passthrough.clear()
             refresh = null
             if (only != null) {
-                for (clip in PlaybackTest.CLIPS.filter { it.key in only }) {
-                    running = clip
-                    decoder = null
-                    audioEncoding = null
-                    toneMapped.set(null)
-                    val result = player.runClip(clip, clip.uri) { decoder }.copy(toneMapped = toneMapped.get())
-                    results += result
-                    if (clip.kind == ClipKind.AUDIO && result.ok) audioEncoding?.let { passthrough[clip.asset] = it !in PCM_ENCODINGS }
-                }
+                // With them, the library's own HE-AAC and profile 7 files not tried here yet.
+                val kept = store.current().deviceCheck?.clips.orEmpty()
+                ownFiles = ownFilesNow().filter { it.key !in kept }
+                for (clip in PlaybackTest.CLIPS.filter { it.key in only } + ownFiles) results += playOne(clip)
                 running = null
                 player.stop()
                 store.update { s ->
                     val old = s.deviceCheck ?: return@update s
-                    s.copy(deviceCheck = old.copy(clips = old.clips + results.associate { r ->
-                        r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped, r.toneMapped)
-                    }))
+                    s.copy(deviceCheck = old.copy(clips = old.clips + results.associate { r -> r.clip.key to checked(r) }))
                 }
                 return@launch
             }
@@ -212,33 +286,8 @@ fun PlaybackTestScreen(
             // The library's hardest file of each format decoded only in software, and of hardware ones near their limits.
             libraryList = runCatching { server?.heaviestFiles(PlaybackTest.sampleCodecs(capabilities)).orEmpty() }.getOrDefault(emptyList())
                 .filter { PlaybackTest.worthSampling(capabilities, it) && server?.videoFileUrl(it.itemId) != null }.map(PlaybackTest::librarySample)
-            for (clip in PlaybackTest.CLIPS + libraryList + profile7List) {
-                running = clip
-                decoder = null
-                audioEncoding = null
-                toneMapped.set(null)
-                clip.profile7?.let(profile7Way::set)
-                val uri = clip.fromServer?.let { id -> server?.checkClipUrl(id) }
-                    ?: clip.fromLibrary?.let { id -> server?.videoFileUrl(id) } ?: clip.uri
-                var result = player.runClip(clip, uri) { decoder }.copy(toneMapped = toneMapped.get())
-                if (clip.profile7 != null && result.outcome != Outcome.FAILED) {
-                    val waiting = kotlinx.coroutines.CompletableDeferred<dev.nitrate.core.playback.Answer>()
-                    answer = waiting
-                    player.repeatMode = Player.REPEAT_MODE_ONE
-                    player.seekTo(0)
-                    player.play()
-                    asking = clip
-                    val said = try { waiting.await() } finally {
-                        asking = null
-                        answer = null
-                        player.repeatMode = Player.REPEAT_MODE_OFF
-                    }
-                    result = sawPicture(result, said)
-                    runCatching { stopFocus.requestFocus() }
-                }
-                results += result
-                if (clip.kind == ClipKind.AUDIO && result.ok) audioEncoding?.let { passthrough[clip.asset] = it !in PCM_ENCODINGS }
-            }
+            ownFiles = ownFilesNow()
+            for (clip in PlaybackTest.CLIPS + libraryList + ownFiles + profile7List) results += playOne(clip)
             running = null
             player.stop()
             // One real refresh-rate switch: how long it takes, and whether surround passthrough comes back.
@@ -252,7 +301,7 @@ fun PlaybackTestScreen(
                 s.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(
                     atMs = System.currentTimeMillis(),
                     model = capabilities.model,
-                    clips = results.associate { r -> r.clip.key to dev.nitrate.core.playback.CheckedClip(r.outcome, r.decoder, passthrough[r.clip.asset], r.framesRendered, r.framesDropped, r.toneMapped) },
+                    clips = results.associate { r -> r.clip.key to checked(r) },
                     refresh = refresh,
                     // What only the TV & receiver check and the sound timing check found stays.
                     seen = s.deviceCheck?.seen.orEmpty(),
@@ -370,6 +419,19 @@ fun PlaybackTestScreen(
             items(libraryList, key = { it.key }) { clip ->
                 ResultRow(clip, results.firstOrNull { it.clip == clip }, clip.claimed(capabilities), clip == running)
             }
+            // HE-AAC and Dolby Vision profile 7 have no free encoder, so they're tried on the library's own files, when it has some.
+            item(key = "own-files") {
+                Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Your own HE-AAC and profile 7 files", style = MaterialTheme.typography.titleMedium)
+                    Text("Tried when your library has them · needs the Nitrate Companion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    saved?.deviceCheck?.takeIf { ownFiles.isEmpty() }?.let { check ->
+                        PlaybackTest.LIBRARY_ONLY.mapNotNull { PlaybackTest.libraryOnly(check, it) }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+            }
+            items(ownFiles, key = { it.key }) { clip ->
+                ResultRow(clip, results.firstOrNull { it.clip == clip }, clip.claimed(capabilities), clip == running)
+            }
             // Profile 7: each kind both ways; what they find chooses how profile 7 plays here, by itself.
             item(key = "profile7") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -385,7 +447,7 @@ fun PlaybackTestScreen(
         Column(Modifier.width(420.dp).padding(start = 24.dp)) {
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 AndroidView(
-                    factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } },
+                    factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false }.also { playerView = it } },
                     modifier = Modifier.fillMaxSize(),
                 )
                 running?.let {
@@ -457,14 +519,14 @@ internal fun refreshText(r: dev.nitrate.core.playback.RefreshCheck): String {
 
 @Composable
 private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, active: Boolean) {
-    val mismatch = result != null && claimed != result.ok
+    val mismatch = result != null && claimed != result.ok && clip.kind != ClipKind.SUBTITLE
     ListItem(
         selected = active,
         onClick = {},
         headlineContent = { Text(clip.label) },
         supportingContent = {
             Column {
-                Text("TV reports: " + if (claimed) "supported" else "not supported", style = MaterialTheme.typography.bodySmall)
+                if (clip.kind != ClipKind.SUBTITLE) Text("TV reports: " + if (claimed) "supported" else "not supported", style = MaterialTheme.typography.bodySmall)
                 result?.let {
                     val decoderNote = it.decoder?.let { d -> " · $d" + if (it.softwareDecoder) " (software)" else "" }.orEmpty() +
                         when (it.toneMapped) { true -> " · tone-mapped to SDR here"; false -> " · not tone-mapped here"; null -> "" }
@@ -502,13 +564,17 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
 private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: () -> String?): ClipResult {
     stop()
     clearMediaItems()
+    // A library file's sound alone (its HE-AAC test) leaves its picture out, so only the sound is tried.
+    trackSelectionParameters = trackSelectionParameters.buildUpon()
+        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, clip.kind == ClipKind.AUDIO && clip.fromLibrary != null)
+        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
     setMediaItem(
         if (clip.fromLibrary == null) MediaItem.fromUri(uri) else MediaItem.Builder().setUri(uri)
-            // A stretch of a real film: from a third of the way in, for 20 seconds.
+            // A stretch of a real film: from a third of the way in, for 20 seconds (its sound alone, 15).
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(clip.startMs)
-                    .setEndPositionMs(clip.startMs + PlaybackTest.LIBRARY_SAMPLE_MS)
+                    .setEndPositionMs(clip.startMs + if (clip.kind == ClipKind.AUDIO) PlaybackTest.LIBRARY_SOUND_MS else PlaybackTest.LIBRARY_SAMPLE_MS)
                     .build(),
             ).build(),
     )
@@ -558,4 +624,64 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: 
         dvFallback -> ClipResult(clip, Outcome.FALLBACK, decoderName(), "No Dolby Vision decoder used; showed the HDR10 base layer", rendered, dropped)
         else -> ClipResult(clip, Outcome.PASSED, decoderName(), "Showed $rendered frames" + if (dropped > 0) ", dropped $dropped" else "", rendered, dropped)
     }
+}
+
+/**
+ * Plays the subtitle clip with [clip]'s kind chosen and looks at the screen every
+ * [SubtitleCheck.SAMPLE_MS]: Media3's cues reaching the preview's subtitle view (text, or pictures for
+ * PGS and VobSub), or for ASS libass's own layer showing a picture (fed the whole script, as playback
+ * feeds it the server's copy; Media3's view gets nothing then). Where libass isn't built in, ASS goes
+ * to Media3 as plain text, as in playback. Judged by [SubtitleCheck.judge].
+ */
+@OptIn(UnstableApi::class)
+private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.content.Context, view: PlayerView?): ClipResult {
+    val kind = clip.subtitle ?: return ClipResult(clip, Outcome.FAILED, null, "Not a subtitle clip")
+    if (view == null) return ClipResult(clip, Outcome.FAILED, null, "No preview to draw on")
+    val libass = kind == dev.nitrate.core.playback.SubtitleKind.ASS && dev.nitrate.android.playback.AssSubtitleView.isAvailable
+    stop()
+    clearMediaItems()
+    trackSelectionParameters = trackSelectionParameters.buildUpon().clearOverrides()
+        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, false).setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, libass).build()
+    setMediaItem(MediaItem.fromUri(clip.uri))
+    prepare()
+    // The clip's tracks, to choose this kind's by its name.
+    val tracks = withTimeoutOrNull(CLIP_TIMEOUT_MS) {
+        while (currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }) kotlinx.coroutines.delay(50)
+        currentTracks
+    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: "Didn't open")
+    val ass = view.assSubtitles()
+    if (libass) {
+        val script = context.assets.open("testclips/${PlaybackTest.SUBTITLE_CLIP.removeSuffix(".mkv")}.ass").use { it.readBytes() }
+        ass.player = this
+        ass.setTrack(dev.nitrate.android.playback.AssTrack("playback-test", script, emptyList()))
+    } else {
+        val group = tracks.groups.firstOrNull { g -> g.type == androidx.media3.common.C.TRACK_TYPE_TEXT && g.mediaTrackGroup.getFormat(0).label == kind.trackTitle }
+            ?: return ClipResult(clip, Outcome.FAILED, null, "Its track wasn't offered")
+        trackSelectionParameters = trackSelectionParameters.buildUpon()
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
+    }
+    seekTo(0)
+    play()
+    val samples = mutableListOf<dev.nitrate.core.playback.SubtitleCheck.Sample>()
+    withTimeoutOrNull(CLIP_TIMEOUT_MS) {
+        while (playbackState != Player.STATE_ENDED && playerError == null) {
+            if (isPlaying) {
+                val cues = currentCues.cues
+                val shown = view.subtitleView?.visibility == android.view.View.VISIBLE
+                samples += when {
+                    libass -> dev.nitrate.core.playback.SubtitleCheck.Sample(currentPosition, ass.showing, dev.nitrate.core.playback.SubtitleDrawer.LIBASS)
+                    else -> dev.nitrate.core.playback.SubtitleCheck.Sample(
+                        currentPosition, shown && cues.isNotEmpty(),
+                        if (cues.any { it.bitmap != null }) dev.nitrate.core.playback.SubtitleDrawer.PICTURES else dev.nitrate.core.playback.SubtitleDrawer.TEXT,
+                    )
+                }
+            }
+            kotlinx.coroutines.delay(dev.nitrate.core.playback.SubtitleCheck.SAMPLE_MS)
+        }
+    }
+    if (libass) ass.setTrack(null)
+    trackSelectionParameters = trackSelectionParameters.buildUpon().clearOverrides().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true).build()
+    playerError?.let { return ClipResult(clip, Outcome.FAILED, null, it.errorCodeName) }
+    val verdict = dev.nitrate.core.playback.SubtitleCheck.judge(kind, samples)
+    return ClipResult(clip, verdict.outcome, null, verdict.detail, drawer = verdict.drawer)
 }

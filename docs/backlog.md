@@ -8,6 +8,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Windows: the media overlay and media keys (`WindowsMediaControls`), picture in picture, Clearer dialogue / Night / upmix through mpv, refresh-rate matching, HDR passthrough, bitstreaming, hardware decoding, the MSI and ZIP.
 - Downloads: "Shows you're watching" picking the right next parts of a show, a playlist and a watch group's title; offline plays counting for the group or playlist they were started from.
 - Playback: the server keeping HDR when it converts; Nitrate's decoder before the server (VC-1 on the Fire TV); dropped-frame counts per decoder; the iPhone's decoder probe.
+- Playback test's new formats: the Opus and AAC 5.1 walks' channel tap (levels per slot on real decoders, incl. a device whose own Opus decoder misplaces the centre), the phone's Opus speaker walk heard through a receiver, AV1 and VP9 HDR10 clips on decoders with and without HDR, the subtitle check's timing on a slow box (each kind drawn by Media3, libass and VobSub at the expected moments; how many 100 ms looks a line needs), HE-AAC and Dolby Vision profile 7 on real library files (converted, base layer, failed), and "Server burns it in" per kind with a real conversion.
 
 ## Ideas offered, not yet chosen
 

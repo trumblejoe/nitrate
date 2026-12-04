@@ -3,7 +3,7 @@
 # (app/src/main/assets/channeltest). In each clip the speakers take turns, in layout order:
 # a spoken name then a pink-noise burst on that channel only (the subwoofer gets a 50 Hz tone),
 # every other channel silent. SEGMENT must match ChannelTest.SEGMENT_MS in the app.
-# Requires ffmpeg built with libflite, and python3 for the isolation check.
+# Requires ffmpeg built with libflite and libopus, and python3 for the isolation check.
 #
 # Formats are limited by what ffmpeg can encode correctly: its E-AC-3 and TrueHD encoders stop at
 # 5.1, so 7.1 is FLAC only (decoded to 8-channel PCM). ffmpeg's experimental DTS encoder leaks
@@ -65,6 +65,8 @@ cd "$OUT"
 "${FF[@]}" -i "$WORK/walk-stereo.wav" -c:a aac -b:a 128k stereo_aac.m4a
 # Tag as standard 5.1 so AAC uses channel configuration 6 rather than a custom channel map.
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -af "channelmap=channel_layout=5.1" -c:a aac -b:a 256k 51_aac.m4a
+# Opus 5.1: Nitrate decodes it itself (MultichannelOpusRenderer), since some devices put the centre in the front left.
+"${FF[@]}" -i "$WORK/walk-5.1(side).wav" -af "channelmap=channel_layout=5.1" -c:a libopus -b:a 256k 51_opus.mka
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -c:a ac3 -b:a 384k 51_ac3.mka
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -c:a eac3 -b:a 384k 51_eac3.mka
 "${FF[@]}" -i "$WORK/walk-5.1(side).wav" -c:a truehd -strict -2 51_truehd.mka

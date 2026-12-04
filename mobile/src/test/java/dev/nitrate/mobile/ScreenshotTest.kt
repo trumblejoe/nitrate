@@ -373,6 +373,27 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.DevicePlaysScreen(it, caps = it.container.capabilities.let { c -> c.copy(video = c.video + ("hevc" to hevc)) })
     }
 
+    /** What this device plays with the TV's playback test's subtitle results: VobSub wasn't drawn, so Server burns it in is offered. */
+    @Test fun devicePlaysSubtitles() = shoot("phone-device-plays-subtitles", setup = { c ->
+        val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
+            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.PGS }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, detail = "Drawn on time by Media3's picture drawing"),
+            clips.first { k -> k.subtitle == dev.nitrate.core.playback.SubtitleKind.VOBSUB }.key to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = "Never drawn"),
+        ))) }
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ VobSub (DVD pictures) subtitles"))
+        compose.onNodeWithText("Not drawn in the playback test").assertExists()
+        compose.onNodeWithText("Server burns it in").assertExists()
+    }) { dev.nitrate.mobile.ui.DevicePlaysScreen(it) }
+
+    /** Settings → Subtitles: the style, then "Server burns it in" for each kind. */
+    @Test fun subtitleSettingsBurnIn() = shoot("phone-subtitle-settings-burn-in", setup = { c ->
+        c.playbackSettings.update { it.copy(burnInSubtitles = setOf("vobsub")) }
+    }, act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("VobSub (DVD pictures)"))
+        compose.onNodeWithText("Server burns it in").assertExists()
+    }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+
     @Test fun householdDevices() = shoot("phone-household-devices") { dev.nitrate.mobile.ui.HouseholdDevicesScreen(it) }
 
     /** Library images overview: total space, per kind of picture and of title. */

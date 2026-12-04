@@ -83,6 +83,7 @@ public static class TestClipCatalog
         ("sync_pcm71.mkv", "Audio sync · PCM 7.1", TestClipKind.Sync, "pcm8", "Flashes and beeps for the phone to time."),
         ("sync_walk51.mkv", "Speaker walk · 5.1", TestClipKind.Sync, "walk6", "One beep per speaker in turn, for the phone to hear each play."),
         ("sync_walk71.mkv", "Speaker walk · 7.1", TestClipKind.Sync, "walk8", "One beep per speaker in turn, for the phone to hear each play."),
+        ("sync_walk51_opus.mkv", "Speaker walk · Opus 5.1", TestClipKind.Sync, "walk6:opus", "One beep per speaker in turn, in Opus (Nitrate decodes it), for the phone to hear each play."),
         ("sync_60.mkv", "Audio sync · 59.94 Hz", TestClipKind.Sync, "picture:60", "Flashes and beeps for the phone to time."),
         ("sync_50.mkv", "Audio sync · 50 Hz", TestClipKind.Sync, "picture:50", "Flashes and beeps for the phone to time."),
         ("sync_2160.mkv", "Audio sync · 4K", TestClipKind.Sync, "picture:2160", "Flashes and beeps for the phone to time."),

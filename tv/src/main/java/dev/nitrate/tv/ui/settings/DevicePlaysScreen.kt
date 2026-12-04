@@ -36,6 +36,8 @@ import kotlinx.coroutines.launch
 fun DevicePlaysScreen(
     container: AppContainer,
     onFormats: () -> Unit,
+    /** Settings → Subtitles, for a subtitle row ("Server burns it in" lives there). */
+    onSubtitles: () -> Unit = onFormats,
     /** What this device reports (tests give their own). */
     caps: dev.nitrate.core.playback.DeviceCapabilities = container.capabilities,
 ) {
@@ -73,7 +75,8 @@ fun DevicePlaysScreen(
                     selected = false,
                     onClick = {
                         val fix = r.fix
-                        if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) } else onFormats()
+                        if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) }
+                        else if (r.group == DevicePlays.Group.SUBTITLES) onSubtitles() else onFormats()
                     },
                     headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
                     supportingContent = {

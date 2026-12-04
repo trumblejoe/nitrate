@@ -107,6 +107,25 @@ public class OptimizationTests
         var sound = FormatIndex.SoundOf(G(7), streams, 72_000_000_000, watched: true);
         Assert.Equal(new[] { ("dts", "DTS-HD MA"), ("ac3", (string?)null) }, sound.Select(f => (f.Codec, f.Profile)));
         Assert.Equal(7_200_000L, sound[0].RunTimeMs);
+
+        // HE-AAC is also named on its own, for the apps' HE-AAC test on the library's own files.
+        var aac = FormatIndex.SoundOf(G(8), new[]
+        {
+            new MediaStream { Type = MediaStreamType.Audio, Codec = "aac", Profile = "LC", Channels = 2 },
+            new MediaStream { Type = MediaStreamType.Audio, Codec = "aac", Profile = "HE-AAC", Channels = 2 },
+        }, 72_000_000_000, watched: false);
+        Assert.Equal(new[] { ("aac", (string?)"LC"), (FormatIndex.HeAac, (string?)"HE-AAC") }, aac.Select(f => (f.Codec, f.Profile)));
+        Assert.DoesNotContain(FormatIndex.SoundOf(G(9), new[] { new MediaStream { Type = MediaStreamType.Audio, Codec = "aac", Profile = "LC" } }, 1, false), f => f.Codec == FormatIndex.HeAac);
+    }
+
+    [Fact]
+    public void AProfile7FileIsAlsoNamedOnItsOwn()
+    {
+        var loads = FormatIndex.LoadsOf(G(10), new[] { new MediaStream { Type = MediaStreamType.Video, Codec = "hevc", Width = 3840, Height = 2160, DvProfile = 7, BitDepth = 10 } }, 60_000_0000);
+        Assert.Equal(new[] { "hevc", FormatIndex.DolbyVision7 }, loads.Select(f => f.Codec));
+        var p8 = FormatIndex.LoadsOf(G(11), new[] { new MediaStream { Type = MediaStreamType.Video, Codec = "hevc", Width = 3840, Height = 2160, DvProfile = 8 } }, 60_000_0000);
+        Assert.Equal(new[] { "hevc" }, p8.Select(f => f.Codec));
+        Assert.Equal(new[] { (FormatIndex.DolbyVision7, G(10)) }, FormatIndex.Pick(loads.Concat(p8).Where(f => f.Codec == FormatIndex.DolbyVision7)).Select(f => (f.Codec, f.ItemId)));
     }
 
     [Fact]

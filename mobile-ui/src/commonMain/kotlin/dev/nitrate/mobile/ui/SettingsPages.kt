@@ -297,6 +297,13 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             SettingsPage.SUBTITLES -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
                 item { SubtitleStyleEditor(playback.subtitleStyle) { st -> updatePlayback { it.copy(subtitleStyle = st) } } }
+                // A kind this device doesn't draw: the server draws it into the picture (the TV's playback test offers it).
+                heading("Server burns it in")
+                items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
+                    Toggle(kind.label, null, kind.id in playback.burnInSubtitles) { on ->
+                        updatePlayback { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
+                    }
+                }
             }
             SettingsPage.DISPLAY -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }

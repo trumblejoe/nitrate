@@ -119,6 +119,7 @@ object SettingsSearch {
         SettingEntry("Subtitle edges", SettingsPlace.SUBTITLES, "outline drop shadow captions"),
         SettingEntry("Subtitle height from bottom", SettingsPlace.SUBTITLES, "position raise captions"),
         SettingEntry("Styled subtitles (ASS/SSA)", SettingsPlace.SUBTITLES, "anime fonts karaoke signs libass"),
+        SettingEntry("Server burns it in", SettingsPlace.SUBTITLES, "subtitles burn burned PGS VobSub DVD Blu-ray SRT WebVTT ASS not drawn missing"),
         // Display
         SettingEntry("Display", SettingsPlace.DISPLAY, "look appearance"),
         SettingEntry("Easy mode", SettingsPlace.DISPLAY, "simple bigger text accessibility elderly"),

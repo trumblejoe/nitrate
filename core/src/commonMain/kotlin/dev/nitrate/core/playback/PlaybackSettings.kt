@@ -98,6 +98,12 @@ data class PlaybackSettings(
     val useLearnedFailures: Boolean = true,
     /** How subtitles look on this device. */
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
+    /**
+     * Subtitle kinds ([SubtitleKind.id]) the server burns into the picture on this device rather than
+     * handing them over: a kind the playback test found isn't drawn here (Settings, Subtitles: "Server
+     * burns it in"). Per device, never synced.
+     */
+    val burnInSubtitles: Set<String> = emptySet(),
     /** Keep audio playing with the screen off or in another app (phones). */
     val backgroundAudio: Boolean = false,
     /** Swipe up and down on the video for brightness (left) and volume (right) (phones). */

@@ -107,6 +107,17 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(mapOf("Authorization" to repository.authorizationHeader()))
         ExoPlayer.Builder(context)
+            // Opus with more than two channels to Nitrate's FFmpeg first, as playback has it: its placement is what the Opus walk is for.
+            .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(context) {
+                override fun buildAudioRenderers(
+                    context: android.content.Context, extensionRendererMode: Int, mediaCodecSelector: androidx.media3.exoplayer.mediacodec.MediaCodecSelector,
+                    enableDecoderFallback: Boolean, audioSink: AudioSink, eventHandler: android.os.Handler,
+                    eventListener: androidx.media3.exoplayer.audio.AudioRendererEventListener, out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>,
+                ) {
+                    super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out)
+                    out.add(0, dev.nitrate.ffmpeg.MultichannelOpusRenderer(eventHandler, eventListener, audioSink))
+                }
+            })
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build().apply {
             repeatMode = Player.REPEAT_MODE_ONE

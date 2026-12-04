@@ -18,8 +18,8 @@ class DevicePlaysTest {
         assertEquals("Automatic", hevc.choiceLabel)
         assertEquals("direct play", hevc.result)
         assertEquals("shown as HDR10", row(rows, PlaybackSettings.hdrId("HDR10")).result)
-        // Groups in order: picture, HDR, sound.
-        assertEquals(DevicePlays.Group.entries, rows.map { it.group }.distinct())
+        // Groups in order: picture, HDR, sound (subtitles only once the playback test has drawn them).
+        assertEquals(listOf(DevicePlays.Group.PICTURE, DevicePlays.Group.HDR, DevicePlays.Group.SOUND), rows.map { it.group }.distinct())
     }
 
     @Test fun theTvShowingHdrAndroidDoesntReportOffersThisDevice() {

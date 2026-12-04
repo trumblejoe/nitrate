@@ -479,7 +479,13 @@ private fun LazyListScope.subtitlesPage(
                 update { it.copy(subtitleStyle = it.subtitleStyle.copy(styled = all[(styled.ordinal + 1) % all.size])) }
             }
         }
-
+        // A kind this TV doesn't draw (the playback test says, and offers it): the server draws it into the picture.
+        section("Server burns it in", "For a kind this TV doesn't draw · the playback test checks each")
+        items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
+            ToggleRow(kind.label, kind.id in settings.burnInSubtitles, null) { on ->
+                update { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
+            }
+        }
 }
 
 /** Where the settings on a page apply: this TV only, its display profile, or every device. */

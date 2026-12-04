@@ -1,6 +1,6 @@
 package dev.nitrate.core.playback
 
-enum class ClipKind { VIDEO, AUDIO }
+enum class ClipKind { VIDEO, AUDIO, SUBTITLE }
 
 /** A bundled test clip (see tools/generate-test-clips.sh). */
 data class TestClip(
@@ -31,14 +31,23 @@ data class TestClip(
     val fps: Int = 24,
     /** The profile it tests, in Jellyfin's name ("high 4:2:2"), when that's what it tests. */
     val profile: String? = null,
+    /** Sound: its channels, for a walk whose placement is checked ([ChannelPlacement]); 0: not a walk. */
+    val channels: Int = 0,
+    /** Subtitles: the kind whose track is chosen in the subtitle clip ([SubtitleCheck]). */
+    val subtitle: SubtitleKind? = null,
 ) {
     val uri get() = "asset:///testclips/$asset"
 
-    /** What its result is kept under: the file, and for profile 7 the way it was played. */
-    val key: String get() = asset + (profile7?.let { "#${it.name}" } ?: "")
+    /**
+     * What its result is kept under: the file, for profile 7 with the way it was played, for the
+     * subtitle clip with the kind; a library file by what it samples ("library:hevc:dv7").
+     */
+    val key: String get() = if (fromLibrary != null) asset else asset + (profile7?.let { "#${it.name}" } ?: "") + (subtitle?.let { "#${it.id}" } ?: "")
 
     /** Whether the device's reported capabilities say this clip should play. */
     fun claimed(caps: DeviceCapabilities): Boolean = when (kind) {
+        // Every Android player takes these: whether they're drawn is what the test finds out.
+        ClipKind.SUBTITLE -> true
         ClipKind.AUDIO -> caps.audio[codec]?.supported == true
         ClipKind.VIDEO -> if (profile7 != null) {
             val v = caps.video[codec]
@@ -108,6 +117,14 @@ data class ClipResult(
     val framesDropped: Int = 0,
     /** HDR on a screen without it: whether the decoder turned it into SDR when asked ([ToneMapping]); null when not asked. */
     val toneMapped: Boolean? = null,
+    /** Sound: the channels the decoder gave; null when not known. */
+    val channels: Int? = null,
+    /** A 5.1 walk: whether each speaker came out of its own channel ([ChannelPlacement]); null: not checked. */
+    val placement: Placement? = null,
+    /** Subtitles: what drew them. */
+    val drawer: SubtitleDrawer? = null,
+    /** Your own profile 7 file: how it was played. */
+    val profile7: Profile7Playback? = null,
 ) {
     val ok get() = outcome == Outcome.PASSED
     val softwareDecoder get() = decoder?.let { it.startsWith("c2.android.") || it.startsWith("OMX.google.") || it.startsWith("nitrate.ffmpeg.") || it.startsWith(DeviceCapabilities.SOFTWARE_VIDEO_DECODER) } == true
@@ -128,6 +145,8 @@ object PlaybackTest {
         TestClip("hevc_2160p_10bit.mp4", "HEVC 4K 10-bit", ClipKind.VIDEO, "hevc", 2160, tenBit = true),
         TestClip("hevc_2160p60.mp4", "HEVC 4K 60 fps", ClipKind.VIDEO, "hevc", 2160, level = 153, fps = 60),
         TestClip("hevc_2160p_hdr10.mp4", "HEVC 4K HDR10", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "HDR10"),
+        TestClip("av1_2160p_hdr10.mp4", "AV1 4K HDR10", ClipKind.VIDEO, "av1", 2160, tenBit = true, hdr = "HDR10"),
+        TestClip("vp9_2160p_hdr10.webm", "VP9 4K HDR10", ClipKind.VIDEO, "vp9", 2160, tenBit = true, hdr = "HDR10"),
         TestClip("dv_p81_2160p.mp4", "Dolby Vision 8.1 4K", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "DOVI", dolbyVisionProfile = 8),
         TestClip("dv_p5_2160p.mp4", "Dolby Vision 5 4K", ClipKind.VIDEO, "hevc", 2160, tenBit = true, hdr = "DOVI", dolbyVisionProfile = 5),
         TestClip("vp9_1080p.webm", "VP9 1080p", ClipKind.VIDEO, "vp9", 1080),
@@ -138,17 +157,80 @@ object PlaybackTest {
         TestClip("mpeg4_1080p.mp4", "MPEG-4 Part 2 1080p", ClipKind.VIDEO, "mpeg4", 1080),
         TestClip("h264_1080p_422.mp4", "H.264 1080p 4:2:2", ClipKind.VIDEO, "h264", 1080, profile = "high 4:2:2"),
         TestClip("aac_stereo.m4a", "AAC stereo", ClipKind.AUDIO, "aac"),
+        TestClip("aac_51.m4a", "AAC 5.1", ClipKind.AUDIO, "aac", channels = 6),
         TestClip("mp3_stereo.mp3", "MP3 stereo", ClipKind.AUDIO, "mp3"),
         TestClip("ac3_51.mka", "Dolby Digital 5.1", ClipKind.AUDIO, "ac3"),
         TestClip("eac3_51.mka", "Dolby Digital Plus 5.1", ClipKind.AUDIO, "eac3"),
         TestClip("dts_51.mka", "DTS 5.1", ClipKind.AUDIO, "dts"),
         TestClip("truehd_51.mka", "Dolby TrueHD 5.1", ClipKind.AUDIO, "truehd"),
         TestClip("opus_stereo.webm", "Opus stereo", ClipKind.AUDIO, "opus"),
+        // Decoded by Nitrate's FFmpeg on Android (MultichannelOpusRenderer): some devices put the centre in the front left.
+        TestClip("opus_51.mka", "Opus 5.1", ClipKind.AUDIO, "opus", channels = 6),
         TestClip("vorbis_stereo.ogg", "Vorbis stereo", ClipKind.AUDIO, "vorbis"),
         TestClip("flac_stereo.flac", "FLAC stereo", ClipKind.AUDIO, "flac"),
         TestClip("alac_stereo.m4a", "ALAC stereo", ClipKind.AUDIO, "alac"),
         TestClip("mp2_stereo.mka", "MP2 stereo", ClipKind.AUDIO, "mp2"),
+    ) + SubtitleKind.entries.map { kind ->
+        TestClip(SUBTITLE_CLIP, "${kind.label} subtitles", ClipKind.SUBTITLE, kind.formats.first(), subtitle = kind)
+    }
+
+    /** The subtitle clip: a track of each [SubtitleKind] over a grey picture. */
+    const val SUBTITLE_CLIP = "subtitles.mkv"
+
+    /** What the library's HE-AAC file and profile 7 file are asked for and kept under (the Companion's format index). */
+    const val HE_AAC = "aac:he-aac"
+    const val PROFILE_7 = "hevc:dv7"
+
+    /** The rest of what's tried on the library's own files when it has some: no free encoder makes them. */
+    val LIBRARY_ONLY = listOf(HE_AAC, PROFILE_7)
+
+    /** How long a library sound file plays. */
+    const val LIBRARY_SOUND_MS = 15_000L
+
+    /**
+     * A stretch of the library's own HE-AAC [file] (FFmpeg's free AAC encoder makes only AAC-LC, and
+     * libfdk_aac is non-free, so there's no clip): from a third of the way in, for [LIBRARY_SOUND_MS].
+     */
+    fun heAacSample(file: SoundFile): TestClip = TestClip(
+        asset = libraryKey(HE_AAC),
+        label = "Your HE-AAC file (${file.describe})",
+        kind = ClipKind.AUDIO,
+        codec = "aac",
+        profile = "HE-AAC",
+        fromLibrary = file.itemId,
+        startMs = if (file.runTimeMs > 3 * LIBRARY_SOUND_MS) (file.runTimeMs / 3 / 1000) * 1000 else 0,
     )
+
+    /**
+     * A stretch of the library's own Dolby Vision profile 7 [file] (dual layer, from UHD Blu-ray: no
+     * free encoder makes one with real disc metadata), played [way] as real playback would play it
+     * here ([CapabilityRules.profile7]); the result records how it really went
+     * ([ClipResult.profile7]: converted to 8.1, its base layer, or failed). Never claimed without a file.
+     */
+    fun profile7Sample(file: HeaviestFile, way: Profile7Playback): TestClip = librarySample(file).copy(
+        asset = libraryKey(PROFILE_7),
+        label = "Your Dolby Vision profile 7 file (${file.describe})",
+        codec = "hevc",
+        hdr = "DOVI",
+        tenBit = true,
+        dolbyVisionProfile = 7,
+        profile7 = way,
+    )
+
+    /** What the library's own HE-AAC or profile 7 file did here, in words; null if not tried. */
+    fun libraryOnly(check: DeviceCheck?, what: String): String? {
+        val r = check?.clips?.get(libraryKey(what)) ?: return null
+        val played = r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK
+        return when (what) {
+            PROFILE_7 -> when {
+                !played -> "Your profile 7 file didn't play here" + (r.profile7?.let { " ${it.label}" }.orEmpty())
+                r.profile7 == Profile7Playback.AS_PROFILE_8 -> "Your profile 7 file played as Dolby Vision, converted to profile 8.1"
+                r.profile7 == Profile7Playback.DOLBY_VISION -> "Your profile 7 file played as Dolby Vision profile 7"
+                else -> "Your profile 7 file played as its HDR10 base layer"
+            }
+            else -> if (played) "Your HE-AAC file played here" + (r.decoder?.let { " (${Decoders.describe(it)})" }.orEmpty()) else "Your HE-AAC file didn't play here"
+        }
+    }
 
     /** How long a stretch of a library file plays ([librarySample]). */
     const val LIBRARY_SAMPLE_MS = 20_000L
@@ -240,11 +322,21 @@ object PlaybackTest {
     fun suggestions(all: List<ClipResult>, caps: DeviceCapabilities, current: PlaybackSettings): List<Suggestion> {
         // Profile 7 clips aren't for settings: their results choose how profile 7 plays by themselves (Profile7Choice).
         // Level and frame-rate clips aren't about size or bit depth: What this device plays weighs them against the decoder's rating.
-        val results = all.filter { it.clip.profile7 == null && it.clip.fromLibrary == null && it.clip.level == null && it.clip.fps == 24 }
+        val results = all.filter { it.clip.profile7 == null && it.clip.fromLibrary == null && it.clip.level == null && it.clip.fps == 24 && it.clip.kind != ClipKind.SUBTITLE }
         val out = mutableListOf<Suggestion>()
 
+        // A subtitle kind that wasn't drawn: the server burns it into the picture here.
+        for (r in all.filter { it.clip.kind == ClipKind.SUBTITLE && !it.ok }) {
+            val kind = r.clip.subtitle ?: continue
+            if (kind.id in current.burnInSubtitles) continue
+            out += Suggestion("Have the server burn in ${kind.label} subtitles here: ${r.detail.replaceFirstChar { it.lowercase() }}") {
+                it.copy(burnInSubtitles = it.burnInSubtitles + kind.id)
+            }
+        }
+
         // The library's hardest file of a software-only format, too much for this device: the server converts that format here.
-        for (r in all.filter { it.clip.fromLibrary != null && !it.ok }) {
+        // (Its HE-AAC and profile 7 files only say what happened: no setting is narrower than the whole format.)
+        for (r in all.filter { it.clip.fromLibrary != null && it.clip.asset.removePrefix("library:") !in LIBRARY_ONLY && !it.ok }) {
             val codec = r.clip.codec
             if (current.overrides[codec] == Override.NEVER) continue
             // A hardware format whose hardest file (4K, near the decoder's limits) was too much: only above 1080p, not the whole format.
@@ -322,8 +414,12 @@ object PlaybackTest {
                 }
             }
 
-            // HDR clips that fail while an SDR clip of the same depth passes point at the HDR format.
+            // HDR clips that fail while an SDR clip of the same depth passes point at the HDR format, unless
+            // another codec showed that HDR here (AV1 HDR10 failing while HEVC HDR10 plays is about AV1:
+            // converting HDR10 for everything would cost the formats that show it; What this device plays says so).
             for (failed in codecResults.filter { it.clip.hdr != null && it.clip.hdr != "DOVI" && !it.ok }) {
+                val elsewhere = results.any { it.ok && it.clip.hdr == failed.clip.hdr && it.clip.codec != codec }
+                if (elsewhere) continue
                 val sdrTwin = sdr.any { it.ok && it.clip.tenBit == failed.clip.tenBit && it.clip.height >= failed.clip.height }
                 val id = PlaybackSettings.hdrId(failed.clip.hdr!!)
                 if (sdrTwin && current.overrides[id] != Override.NEVER) {
@@ -337,6 +433,16 @@ object PlaybackTest {
         for (result in results.filter { it.clip.kind == ClipKind.AUDIO }) {
             val codec = result.clip.codec
             val claimed = result.clip.claimed(caps)
+            // A 5.1 walk: wrong speakers are the decoder's doing; the server converting the format puts them right.
+            val misplaced = result.placement?.takeIf { !it.placed }
+            if (misplaced != null && current.overrides[codec] != Override.NEVER) {
+                out += Suggestion("Have the server convert ${codecLabel(codec)}: in ${result.clip.label}, ${misplaced.misplaced.joinToString("; ").replaceFirstChar { it.lowercase() }}") {
+                    it.copy(overrides = it.overrides + (codec to Override.NEVER))
+                }
+                continue
+            }
+            // 5.1 failing while the format's stereo clip plays isn't the whole format (the player's fixer converts that one file's sound).
+            if (result.clip.channels > 2 && results.any { it.ok && it.clip.kind == ClipKind.AUDIO && it.clip.codec == codec && it.clip.channels <= 2 }) continue
             when {
                 !result.ok && claimed && current.overrides[codec] != Override.NEVER ->
                     out += Suggestion("Have the server convert ${result.clip.label}: the TV reports it but it fails") {

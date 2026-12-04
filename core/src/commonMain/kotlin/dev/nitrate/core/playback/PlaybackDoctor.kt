@@ -52,6 +52,11 @@ sealed interface SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(overrides = s.overrides + (id to Override.ALWAYS))
     }
 
+    /** The server burns [kind]'s subtitles ([SubtitleKind.id]) into the picture here: the playback test found they aren't drawn. */
+    data class BurnInSubtitles(val kind: String) : SettingsChange {
+        override fun apply(s: PlaybackSettings) = s.copy(burnInSubtitles = s.burnInSubtitles + kind)
+    }
+
     /** Decode [codec] on this device instead of passing it through (it drifted from the picture). */
     data class DecodeHere(val codec: String) : SettingsChange {
         override fun apply(s: PlaybackSettings) = s.copy(decodeHere = s.decodeHere + codec)

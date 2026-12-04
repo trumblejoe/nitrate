@@ -3695,6 +3695,59 @@ class TvScreenshotTest {
         settle(300)
     }) { c -> dev.nitrate.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities.copy(hdr = emptySet())) }
 
+    /**
+     * What this device plays after the playback test's new formats: subtitles drawn or not (VobSub
+     * not drawn offers "Server burns it in"), Opus and AAC 5.1 with their speakers checked (AAC's
+     * centre misplaced offers Server converts), HDR10 per codec, and the library's own profile 7 file.
+     */
+    @Test fun devicePlaysNewFormats() = shoot("tv-device-plays-new-formats", setup = { c ->
+        val clips = dev.nitrate.core.playback.PlaybackTest.CLIPS
+        fun key(kind: dev.nitrate.core.playback.SubtitleKind) = clips.first { it.subtitle == kind }.key
+        val O = dev.nitrate.core.playback.Outcome.PASSED
+        c.playbackSettings.update { it.copy(deviceCheck = dev.nitrate.core.playback.DeviceCheck(1_700_000_000_000, c.capabilities.model, clips = mapOf(
+            key(dev.nitrate.core.playback.SubtitleKind.SRT) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.TEXT, detail = "Drawn on time by Media3's text drawing"),
+            key(dev.nitrate.core.playback.SubtitleKind.ASS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.LIBASS, detail = "Drawn on time by libass, styled"),
+            key(dev.nitrate.core.playback.SubtitleKind.PGS) to dev.nitrate.core.playback.CheckedClip(O, drawer = dev.nitrate.core.playback.SubtitleDrawer.PICTURES, detail = "Drawn on time by Media3's picture drawing"),
+            key(dev.nitrate.core.playback.SubtitleKind.VOBSUB) to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.FAILED, detail = "Never drawn"),
+            "opus_stereo.webm" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.opus.decoder"),
+            "opus_51.mka" to dev.nitrate.core.playback.CheckedClip(O, "ffmpeg6.1-opus", channels = 6, placement = dev.nitrate.core.playback.Placement(true)),
+            "aac_51.m4a" to dev.nitrate.core.playback.CheckedClip(O, "c2.android.aac.decoder", channels = 6, placement = dev.nitrate.core.playback.Placement(false, listOf("Center from Front left"))),
+            "hevc_2160p_hdr10.mp4" to dev.nitrate.core.playback.CheckedClip(O, "c2.vendor.hevc.decoder"),
+            "av1_2160p_hdr10.mp4" to dev.nitrate.core.playback.CheckedClip(O, "c2.vendor.av1.decoder"),
+            "library:hevc:dv7" to dev.nitrate.core.playback.CheckedClip(O, profile7 = dev.nitrate.core.playback.Profile7Playback.AS_PROFILE_8),
+        ))) }
+    }, act = {
+        check(shows("What this device plays")) { "the page's heading" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ VobSub (DVD pictures) subtitles"))
+        settle(300)
+        check(shows("Not drawn in the playback test")) { "the subtitle kind that wasn't drawn" }
+        check(shows("OK: Server burns it in")) { "burning it in offered" }
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ AAC"))
+        settle(300)
+        check(shows("In the playback test, center from Front left")) { "AAC 5.1's centre in the front left" }
+    }) { c -> dev.nitrate.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities) }
+
+    /** The playback test lists the new kinds: subtitles, and the library's own HE-AAC and profile 7 files (with the Companion). */
+    @Test fun playbackTestSubtitlesAndOwnFiles() = shoot("tv-playback-test-own-files", act = {
+        runCatching { compose.waitUntil(timeoutMillis = 5_000) { settle(100); focusedHasText("Start test") } }
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("subtitles.mkv#pgs")
+        settle(300)
+        check(shows("PGS (Blu-ray pictures) subtitles")) { "the subtitle kinds are listed" }
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("own-files")
+        settle(300)
+        check(shows("Your own HE-AAC and profile 7 files")) { "the library's own files have their section" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackTestScreen(c.playbackSettings, c.capabilities, c.server) }
+
+    /** Settings → Subtitles: "Server burns it in" for each kind, VobSub on (the playback test found it isn't drawn). */
+    @Test fun subtitleSettingsBurnIn() = shoot("tv-subtitle-settings-burn-in", setup = { c ->
+        c.playbackSettings.update { it.copy(burnInSubtitles = setOf("vobsub")) }
+    }, act = {
+        compose.onNode(androidx.compose.ui.test.hasScrollToKeyAction()).performScrollToKey("burn-vobsub")
+        settle(300)
+        check(shows("Server burns it in")) { "the section's heading" }
+        check(shows("VobSub (DVD pictures)")) { "each kind has its switch" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackSettingsScreen(c.playbackSettings, c.capabilities, dev.nitrate.tv.ui.settings.PlaybackPage.SUBTITLES) }
+
     /** Up Next on TV, one small strip: the next episode with its countdown (the show's picture: not seen yet), the next film in a collection without. */
     @Test fun upNext() = shoot("tv-up-next") { c ->
         androidx.compose.foundation.layout.Column(

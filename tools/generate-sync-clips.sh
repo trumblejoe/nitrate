@@ -15,7 +15,7 @@
 # layer) at 23.976. Profile 7's RPU is dovi_tool's own MEL test RPU (assets/tests/mel_orig.bin, MIT;
 # one frame) repeated for every frame, as tools/generate-dolby-vision-clips.sh does.
 #
-# Requires ffmpeg (libx264, libx265; its experimental DTS and TrueHD encoders), dovi_tool
+# Requires ffmpeg (libx264, libx265, libopus; its experimental DTS and TrueHD encoders), dovi_tool
 # (https://github.com/quietvoid/dovi_tool) and its sources (DOVI_TOOL_SRC=..., else cloned), and
 # mkvmerge (it writes the Dolby Vision configuration).
 set -euo pipefail
@@ -71,10 +71,15 @@ walk() { # layout start period
   echo "aevalsrc=exprs=${exprs[*]}:s=48000:d=$D:c=$1"
 }
 
-walk_clip() { # file layout
+walk_clip() { # file layout [early sound-codec-options...; FLAC on time by default]
   read -r rate first every lit start period <<<"$(timing 24)"
-  "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit")" -f lavfi -i "$(walk "$2" "$start" "$period")" -map 0:v -map 1:a \
-    -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" -c:a flac -shortest "$OUT/$1"
+  local early=${3:-0} sound=("${@:4}")
+  [[ ${#sound[@]} -gt 0 ]] || sound=(-c:a flac)
+  # A lossy codec's beeps come out a few ms late (its encoder delay): they're written that much early, as sound_clip does.
+  local at
+  at=$(awk -v s="$start" -v e="$early" 'BEGIN { printf "%.4f", s - e }')
+  "${FF[@]}" -f lavfi -i "$(picture "$rate" "$first" "$every" "$lit")" -f lavfi -i "$(walk "$2" "$at" "$period")" -map 0:v -map 1:a \
+    -c:v libx264 -preset veryslow -crf 30 -pix_fmt yuv420p -x264-params keyint="$every" "${sound[@]}" -shortest "$OUT/$1"
 }
 
 # A sound clip: SDR at 23.976, the sound in the given layout and codec.
@@ -148,6 +153,8 @@ want sync_pcm51.mkv && sound_clip sync_pcm51.mkv 5.1 0 -c:a flac
 want sync_pcm71.mkv && sound_clip sync_pcm71.mkv 7.1 0 -c:a flac
 want sync_walk51.mkv && walk_clip sync_walk51.mkv 5.1
 want sync_walk71.mkv && walk_clip sync_walk71.mkv 7.1
+# Opus 5.1, which Nitrate decodes itself on Android (MultichannelOpusRenderer).
+want sync_walk51_opus.mkv && walk_clip sync_walk51_opus.mkv 5.1 0.007 -c:a libopus -b:a 256k
 want sync_ac3.mkv && sound_clip sync_ac3.mkv 5.1 0.005 -c:a ac3 -b:a 448k
 want sync_eac3.mkv && sound_clip sync_eac3.mkv 5.1 0.005 -c:a eac3 -b:a 640k
 want sync_truehd.mkv && sound_clip sync_truehd.mkv 5.1 0 -c:a truehd -strict -2
@@ -187,7 +194,7 @@ assert abs(t - start) < 0.002, (t, start)
 print("  first flash at", t)
 ' "$2"
 }
-for f in sync_pcm sync_pcm51 sync_pcm71 sync_walk51 sync_walk71 sync_ac3 sync_eac3 sync_truehd sync_dts sync_2160 sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
+for f in sync_pcm sync_pcm51 sync_pcm71 sync_walk51 sync_walk71 sync_walk51_opus sync_ac3 sync_eac3 sync_truehd sync_dts sync_2160 sync_hdr10 sync_hdr10plus sync_hlg sync_dovi sync_dovi7; do want "$f.mkv" && check "$f.mkv" 3.003 2.002; done
 want sync_60.mkv && check sync_60.mkv 3.003 2.002
 want sync_50.mkv && check sync_50.mkv 3.0 2.0
 if want sync_dovi.mkv; then mkvinfo "$OUT/sync_dovi.mkv" 2>/dev/null | grep -i -m1 "dolby vision\|dvcC" || { echo "sync_dovi.mkv has no Dolby Vision configuration"; exit 1; }; fi

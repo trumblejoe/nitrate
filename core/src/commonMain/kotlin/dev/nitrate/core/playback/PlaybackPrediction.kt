@@ -283,7 +283,7 @@ object PlaybackPredictor {
 
     /** What the device check says about this kind of file. */
     private fun checked(check: DeviceCheck, video: MediaStream?, outCodec: String?, audioCodec: String?, sound: SoundRoute, fileRange: String?, film: Boolean = false, frameRateMatch: FrameRateMatch? = null): List<String> = buildList {
-        val clips = PlaybackTest.CLIPS.associateBy { it.asset }
+        val clips = PlaybackTest.CLIPS.associateBy { it.key }
         val codec = video?.codec?.lowercase() ?: outCodec
         if (codec != null) {
             val height = video?.height ?: 1080
@@ -303,7 +303,8 @@ object PlaybackPredictor {
         // How its sound kept time passed through (the sound timing check).
         audioCodec?.let { SoundTiming.quoted(check, it) }?.let { add(it) }
         if (audioCodec != null) {
-            check.clips.entries.firstOrNull { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }?.let { (asset, r) ->
+            // The format's plain clip before its 5.1 walk.
+            check.clips.entries.filter { (asset, _) -> clips[asset]?.let { it.kind == ClipKind.AUDIO && it.codec == audioCodec } == true }.minByOrNull { (asset, _) -> clips.getValue(asset).channels }?.let { (asset, r) ->
                 val label = clips.getValue(asset).label
                 add(when {
                     r.outcome != Outcome.PASSED -> "$label: ${r.outcome.label.lowercase()}"

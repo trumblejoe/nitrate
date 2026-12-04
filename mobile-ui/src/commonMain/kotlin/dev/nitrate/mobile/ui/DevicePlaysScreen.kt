@@ -63,7 +63,9 @@ fun DevicePlaysScreen(
             }
             items(inGroup, key = { it.id }) { r ->
                 ListItem(
-                    modifier = Modifier.clickable { if (r.fix == null) actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) },
+                    modifier = Modifier.clickable {
+                        if (r.fix == null) actions.nav.navigate(SettingsPageRoute((if (r.group == DevicePlays.Group.SUBTITLES) SettingsPage.SUBTITLES else SettingsPage.ADVANCED).name))
+                    },
                     headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
                     supportingContent = {
                         Column {

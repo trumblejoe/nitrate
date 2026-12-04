@@ -273,7 +273,7 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
 /** A clip's format in words: its picture, or its way out (the end's repeat as "… again"). */
 private fun formatLabel(format: String): String = when {
     AvSync.isRepeat(format) -> formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)) + " again"
-    AvSync.isWalk(format) -> "Speakers · " + if (format == "walk8") "7.1" else "5.1"
+    AvSync.isWalk(format) -> "Speakers · " + (if (format == AvSync.OPUS_WALK) "Opus " else "") + if (AvSync.walkChannels(format) == 8) "7.1" else "5.1"
     AvSync.isLibrary(format) -> AvSync.outputLabel(format.removePrefix(AvSync.LIBRARY_PREFIX)).removeSuffix(" untouched") + " · from your library"
     AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
     format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))

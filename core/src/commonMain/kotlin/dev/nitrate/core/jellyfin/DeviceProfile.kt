@@ -228,9 +228,11 @@ object JellyfinDeviceProfile {
         // Styled subtitles shown exactly: the server draws them into the picture (libass), fonts and all.
         // mpv draws styled subtitles exactly itself; the others may have the server draw them in.
         val exact = settings.subtitleStyle.styled == dev.nitrate.core.playback.StyledSubtitles.EXACT && caps.engine != dev.nitrate.core.playback.PlayerEngine.MPV
-        val subtitles = if (apple) appleSubtitles() else buildList {
+        // Kinds the playback test found aren't drawn here, and the user has the server burn in.
+        val burnIn = { format: String -> dev.nitrate.core.playback.SubtitleKind.ofFormat(format)?.id in settings.burnInSubtitles }
+        val subtitles = if (apple) appleSubtitles(burnIn) else buildList {
             for (format in listOf("srt", "subrip", "vtt", "webvtt", "ass", "ssa", "ttml")) {
-                if (exact && dev.nitrate.core.playback.isStyledSubtitle(format)) {
+                if (exact && dev.nitrate.core.playback.isStyledSubtitle(format) || burnIn(format)) {
                     add(SubtitleProfileDto(format, "Encode"))
                     continue
                 }
@@ -238,6 +240,10 @@ object JellyfinDeviceProfile {
                 add(SubtitleProfileDto(format, "Embed"))
             }
             for (format in listOf("pgssub", "dvdsub", "dvbsub")) {
+                if (burnIn(format)) {
+                    add(SubtitleProfileDto(format, "Encode"))
+                    continue
+                }
                 add(SubtitleProfileDto(format, "Embed"))
                 // While converting (the MPEG-TS stream can't carry picture subtitles), PGS as its own
                 // .sup file, drawn by the player's picture-subtitle layer, rather than burned into the
@@ -260,11 +266,11 @@ object JellyfinDeviceProfile {
 
     /**
      * AVPlayer shows subtitles only as WebVTT inside an HLS stream; anything else (styled ASS,
-     * PGS, VobSub) is drawn into the picture by the server.
+     * PGS, VobSub) is drawn into the picture by the server, as are the kinds the user has burned in.
      */
-    private fun appleSubtitles(): List<SubtitleProfileDto> = buildList {
+    private fun appleSubtitles(burnIn: (String) -> Boolean): List<SubtitleProfileDto> = buildList {
         for (format in listOf("srt", "subrip", "vtt", "webvtt", "ttml")) {
-            add(SubtitleProfileDto(format, "Hls"))
+            if (!burnIn(format)) add(SubtitleProfileDto(format, "Hls"))
             add(SubtitleProfileDto(format, "Encode"))
         }
         for (format in listOf("ass", "ssa", "pgssub", "dvdsub", "dvbsub")) add(SubtitleProfileDto(format, "Encode"))

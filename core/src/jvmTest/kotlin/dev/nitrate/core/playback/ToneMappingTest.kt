@@ -54,9 +54,12 @@ class ToneMappingTest {
     @Test fun checkupAsksAgainForHdrClipsPlayedBeforeTheRequest() {
         val all = PlaybackTest.CLIPS.map { it.key to null as Boolean? }.toTypedArray()
         val s = checked(*all)
-        assertEquals(listOf(hlg, hdr10).sorted(), Checkup.newPlaybackClips(s, sdrScreen).sorted())
+        // Every HDR clip that isn't Dolby Vision: HEVC's HDR10 and HLG, AV1's and VP9's HDR10.
+        val hdr = PlaybackTest.CLIPS.filter { it.hdr != null && it.dolbyVisionProfile == null }.map { it.key }
+        assertEquals(listOf(hlg, hdr10, "av1_2160p_hdr10.mp4", "vp9_2160p_hdr10.webm").sorted(), hdr.sorted())
+        assertEquals(hdr.sorted(), Checkup.newPlaybackClips(s, sdrScreen).sorted())
         // Once asked, nothing more; on an HDR screen, never.
-        val asked = checked(*all.map { (k, t) -> k to if (k == hdr10 || k == hlg) false else t }.toTypedArray())
+        val asked = checked(*all.map { (k, t) -> k to if (k in hdr) false else t }.toTypedArray())
         assertTrue(Checkup.newPlaybackClips(asked, sdrScreen).isEmpty())
         assertTrue(Checkup.newPlaybackClips(s, caps().copy(sdrRequest = true)).isEmpty())
     }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Regenerates the short clips used by the in-app playback test (tv/src/main/assets/testclips).
 # Each clip is ~2 seconds and encoded at high compression: they test decoding, not picture quality.
-# Requires ffmpeg with libx264, libx265, libvpx, libsvtav1, libopus, libmp3lame, libvorbis.
+# Requires ffmpeg with libx264, libx265, libvpx, libsvtav1, libopus, libmp3lame, libvorbis; python3
+# (standard library) and mkvmerge for the subtitle clip.
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")/.." && pwd)/tv/src/main/assets/testclips"
 mkdir -p "$OUT"
@@ -52,6 +53,62 @@ tone() { echo "sine=frequency=440:duration=$D"; }
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a alac alac_stereo.m4a
 # MPEG audio layer II, as TV recordings carry it.
 "${FF[@]}" -f lavfi -i "$(tone)" -ac 2 -c:a mp2 -b:a 192k mp2_stereo.mka
+
+# 5.1 walks: one channel at a time, in the order Android hands them to the sound output (front
+# left, front right, centre, subwoofer, surround left, surround right), each for half a second
+# (WALK_SLOT_MS in core ChannelPlacement), so the check can tell whether every speaker's turn came
+# out of its own channel. 660 Hz, the subwoofer 50 Hz (Opus and AAC keep only its low end).
+slot() { echo "if(between(t,$1+0.05,$1+0.45),0.5*sin(2*PI*$2*t),0)"; }
+WALK="aevalsrc=exprs='$(slot 0 660)|$(slot 0.5 660)|$(slot 1 660)|$(slot 1.5 50)|$(slot 2 660)|$(slot 2.5 660)':s=48000:d=3:channel_layout=5.1"
+# Opus 5.1: Nitrate decodes it itself on Android (MultichannelOpusRenderer) because some devices put the centre in the front left.
+"${FF[@]}" -f lavfi -i "$WALK" -c:a libopus -b:a 192k opus_51.mka
+# AAC 5.1 from FFmpeg's own encoder (LGPL; HE-AAC needs libfdk_aac, which is non-free, so HE-AAC is checked on the library's own files).
+"${FF[@]}" -f lavfi -i "$WALK" -c:a aac -b:a 256k aac_51.m4a
+
+# HDR10 in AV1 (with mastering display and light level metadata in the stream) and in VP9 (profile
+# 2: VP9 has no place for mastering metadata, so the colour tags only, as VP9 HDR10 files are).
+"${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libsvtav1 -pix_fmt yuv420p10le -crf 58 -preset 12 \
+  -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc \
+  -svtav1-params "verbosity=0:mastering-display=G(0.265,0.690)B(0.150,0.060)R(0.680,0.320)WP(0.3127,0.3290)L(1000,0.0001):content-light=1000,400" \
+  -an av1_2160p_hdr10.mp4
+"${FF[@]}" -f lavfi -i "$(src 3840x2160)" -c:v libvpx-vp9 -profile:v 2 -pix_fmt yuv420p10le -crf 55 -b:v 0 -deadline realtime -cpu-used 8 \
+  -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -an vp9_2160p_hdr10.webm
+
+# Subtitles: one clip, a track of each kind (SRT, WebVTT, ASS, PGS, VobSub), each with two cues at
+# the times core SubtitleCheck.CUES expects (0.5-1.5 s, 2-3 s). FFmpeg can't draw words into
+# picture subtitles, so tools/picture-subs.py writes PGS, and FFmpeg turns a second PGS stream into
+# VobSub (picture to picture). mkvmerge muxes the result: Media3 reads WebVTT in Matroska only under
+# mkvmerge's S_TEXT/WEBVTT (FFmpeg writes D_WEBVTT/SUBTITLES). Needs python3 and mkvmerge.
+SUBS="$(mktemp -d)"
+trap 'rm -rf "$SUBS"' EXIT
+python3 "$(dirname "$0")/picture-subs.py" "$SUBS/pgs.sup" 1280 720 500 1500 "PGS 1" 2000 3000 "PGS 2"
+python3 "$(dirname "$0")/picture-subs.py" "$SUBS/vobsub.sup" 1280 720 500 1500 "VOBSUB 1" 2000 3000 "VOBSUB 2"
+printf '1\n00:00:00,500 --> 00:00:01,500\nSRT 1\n\n2\n00:00:02,000 --> 00:00:03,000\nSRT 2\n' > "$SUBS/s.srt"
+printf 'WEBVTT\n\n00:00:00.500 --> 00:00:01.500\nWEBVTT 1\n\n00:00:02.000 --> 00:00:03.000\nWEBVTT 2\n' > "$SUBS/s.vtt"
+cat > "$SUBS/s.ass" <<'EOF'
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,sans-serif,64,&H0000FFFF,&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,3,0,2,40,40,60,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:01.50,Default,,0,0,0,,ASS 1
+Dialogue: 0,0:00:02.00,0:00:03.00,Default,,0,0,0,,{\an8}ASS 2
+EOF
+# -copyts keeps the cues' own times (FFmpeg otherwise starts each input at 0); -fix_sub_duration ends
+# each VobSub picture where its PGS clear comes (else it stays up until the next one).
+"${FF[@]}" -copyts -f lavfi -i "color=c=0x404040:size=1280x720:rate=24:duration=4" -i "$SUBS/s.srt" -i "$SUBS/s.ass" -i "$SUBS/pgs.sup" -fix_sub_duration -i "$SUBS/vobsub.sup" \
+  -map 0:v -map 1 -map 2 -map 3 -map 4 -c:v libx264 -crf 40 -pix_fmt yuv420p \
+  -c:s:0 srt -c:s:1 ass -c:s:2 copy -c:s:3 dvdsub "$SUBS/base.mkv"
+mkvmerge -q -o subtitles.mkv --track-name 1:SRT --track-name 2:ASS --track-name 3:PGS --track-name 4:VobSub "$SUBS/base.mkv" \
+  --track-name 0:WebVTT "$SUBS/s.vtt" --track-order 0:0,0:1,1:0,0:2,0:3,0:4
+# The ASS script beside it, as the server hands libass the whole script for a styled track.
+cp "$SUBS/s.ass" subtitles.ass
 
 ls -la "$OUT"
 du -sh "$OUT"

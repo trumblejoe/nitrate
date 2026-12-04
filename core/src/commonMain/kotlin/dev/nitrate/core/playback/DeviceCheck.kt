@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 data class DeviceCheck(
     val atMs: Long,
     val model: String,
-    /** By clip ([TestClip.asset]). */
+    /** By clip ([TestClip.key]). */
     val clips: Map<String, CheckedClip> = emptyMap(),
     /** A real refresh-rate switch, on a TV that offers one. */
     val refresh: RefreshCheck? = null,
@@ -33,6 +33,16 @@ data class CheckedClip(
     val dropped: Int = 0,
     /** An HDR clip on a screen without that HDR: whether the decoder gave SDR pictures when asked ([ToneMapping]); null when not asked. */
     val toneMapped: Boolean? = null,
+    /** Sound: the channels the decoder gave; null when not known or not sound. */
+    val channels: Int? = null,
+    /** A 5.1 walk: whether each speaker came out of its own channel; null when it couldn't be told ([ChannelPlacement]). */
+    val placement: Placement? = null,
+    /** Subtitles: what drew them, when they were drawn ([SubtitleCheck]). */
+    val drawer: SubtitleDrawer? = null,
+    /** Your own profile 7 file: the way it was played ([PlaybackTest.profile7Sample]). */
+    val profile7: Profile7Playback? = null,
+    /** What happened, in words, where the outcome alone doesn't say ("Drawn for 1 of 2 lines"). */
+    val detail: String? = null,
 )
 
 /**

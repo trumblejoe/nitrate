@@ -120,7 +120,8 @@ public class FormatIndex : IHostedService
         foreach (var item in List(user, null, new[] { BaseItemKind.Movie, BaseItemKind.Episode, BaseItemKind.Video }))
         {
             var (_, audio) = Of(item);
-            if (!audio.Any(wanted.Contains))
+            // "aac:he-aac" asks for one profile of a codec: the item's codec list says only "aac".
+            if (!audio.Any(a => wanted.Contains(a) || wanted.Any(w => w.StartsWith(a + ":", StringComparison.OrdinalIgnoreCase))))
             {
                 continue;
             }
@@ -152,13 +153,37 @@ public class FormatIndex : IHostedService
         .OrderBy(f => f.Codec, StringComparer.Ordinal)
         .ToList();
 
-    /// <summary>One file's sound streams, one per codec.</summary>
-    public static IReadOnlyList<SoundFile> SoundOf(Guid itemId, IEnumerable<MediaStream> streams, long? runTimeTicks, bool watched) => streams
-        .Where(s => s.Type == MediaStreamType.Audio && !string.IsNullOrEmpty(s.Codec))
-        .GroupBy(s => s.Codec!.ToLowerInvariant())
-        .Select(g => g.OrderByDescending(s => Rich(s.Profile)).ThenByDescending(s => s.Channels ?? 0).First())
-        .Select(s => new SoundFile(s.Codec!.ToLowerInvariant(), itemId, s.Profile, s.Channels, (runTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond, watched))
-        .ToList();
+    /// <summary>
+    /// One file's sound streams, one per codec; an HE-AAC stream also as "aac:he-aac" (the apps test
+    /// HE-AAC on the library's own files: FFmpeg's free AAC encoder can't make it).
+    /// </summary>
+    public static IReadOnlyList<SoundFile> SoundOf(Guid itemId, IEnumerable<MediaStream> streams, long? runTimeTicks, bool watched)
+    {
+        var audio = streams.Where(s => s.Type == MediaStreamType.Audio && !string.IsNullOrEmpty(s.Codec)).ToList();
+        var ms = (runTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var files = audio
+            .GroupBy(s => s.Codec!.ToLowerInvariant())
+            .Select(g => g.OrderByDescending(s => Rich(s.Profile)).ThenByDescending(s => s.Channels ?? 0).First())
+            .Select(s => new SoundFile(s.Codec!.ToLowerInvariant(), itemId, s.Profile, s.Channels, ms, watched))
+            .ToList();
+        var heAac = audio.Where(s => s.Codec!.Equals("aac", StringComparison.OrdinalIgnoreCase) && IsHeAac(s.Profile))
+            .OrderByDescending(s => s.Channels ?? 0).FirstOrDefault();
+        if (heAac != null)
+        {
+            files.Add(new SoundFile(HeAac, itemId, heAac.Profile, heAac.Channels, ms, watched));
+        }
+
+        return files;
+    }
+
+    /// <summary>What the apps ask for to get a file with HE-AAC sound.</summary>
+    public const string HeAac = "aac:he-aac";
+
+    /// <summary>What the apps ask for to get a file with dual-layer Dolby Vision (profile 7, from UHD Blu-ray).</summary>
+    public const string DolbyVision7 = "hevc:dv7";
+
+    private static bool IsHeAac(string? profile) => profile != null &&
+        (profile.Contains("HE-AAC", StringComparison.OrdinalIgnoreCase) || profile.Contains("HE AAC", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Files shorter than this aren't used (minutes are played from a third of the way in).</summary>
     public const long MinSoundRunTimeMs = 15 * 60_000;
@@ -173,11 +198,15 @@ public class FormatIndex : IHostedService
         .OrderBy(f => f.Codec, StringComparer.Ordinal)
         .ToList();
 
-    /// <summary>One file's video streams as decoding loads (only streams with a known size).</summary>
+    /// <summary>
+    /// One file's video streams as decoding loads (only streams with a known size); a Dolby Vision
+    /// profile 7 stream also as "hevc:dv7" (the apps test profile 7 on the library's own files: no
+    /// free encoder makes one with real disc metadata).
+    /// </summary>
     public static IReadOnlyList<HeaviestFile> LoadsOf(Guid itemId, IEnumerable<MediaStream> streams, long? runTimeTicks) => streams
         .Where(s => s.Type == MediaStreamType.Video && !string.IsNullOrEmpty(s.Codec) && s.Width > 0 && s.Height > 0)
-        .Select(s => new HeaviestFile(
-            s.Codec!.ToLowerInvariant(),
+        .SelectMany(s => s.DvProfile == 7 ? new[] { s.Codec!.ToLowerInvariant(), DolbyVision7 } : new[] { s.Codec!.ToLowerInvariant() }, (s, codec) => new HeaviestFile(
+            codec,
             itemId,
             s.Width!.Value,
             s.Height!.Value,

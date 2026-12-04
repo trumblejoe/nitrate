@@ -251,8 +251,11 @@ object Checkup {
         return if (new.isNotEmpty()) {
             // Clips played before, asked again only for HDR to SDR here, are named so.
             val again = new.count { it in dc.clips }
+            // Subtitle kinds are named apart from sound and picture formats.
+            val subtitles = new.count { k -> k !in dc.clips && PlaybackTest.CLIPS.any { it.key == k && it.subtitle != null } }
             val reasons = listOfNotNull(
-                (new.size - again).takeIf { it > 0 }?.let { count(it, "new format") },
+                (new.size - again - subtitles).takeIf { it > 0 }?.let { count(it, "new format") },
+                subtitles.takeIf { it > 0 }?.let { count(it, "subtitle kind") },
                 "HDR to SDR here".takeIf { again > 0 },
             )
             CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.NEW_PARTS, reasons, dc.atMs, new)

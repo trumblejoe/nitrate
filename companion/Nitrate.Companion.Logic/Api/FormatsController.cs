@@ -46,8 +46,9 @@ public class FormatsController : ControllerBase
 
     /// <summary>
     /// The hardest file to decode in each of [codecs] (comma-separated: "vc1,mpeg2video") that the
-    /// caller can see, for timing a device's software decoder on real files. Codecs the library
-    /// doesn't hold are left out.
+    /// caller can see, for timing a device's software decoder on real files. "hevc:dv7" asks for a
+    /// Dolby Vision profile 7 file (the apps' profile 7 test on the library's own files). Codecs the
+    /// library doesn't hold are left out.
     /// </summary>
     [HttpGet("Heaviest")]
     public ActionResult<IReadOnlyList<HeaviestFile>> Heaviest([FromQuery] string? codecs)
@@ -63,7 +64,8 @@ public class FormatsController : ControllerBase
 
     /// <summary>
     /// A file for each sound codec in [codecs] ("dts,truehd") that the caller can see, for the sound
-    /// timing check; one they've watched first. Codecs the library doesn't hold are left out.
+    /// timing check; one they've watched first. "aac:he-aac" asks for one with HE-AAC sound (the
+    /// apps' HE-AAC test on the library's own files). Codecs the library doesn't hold are left out.
     /// </summary>
     [HttpGet("Sound")]
     public ActionResult<IReadOnlyList<SoundFile>> Sound([FromQuery] string? codecs)

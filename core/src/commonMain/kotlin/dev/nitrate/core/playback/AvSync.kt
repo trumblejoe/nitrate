@@ -83,7 +83,7 @@ object AvSync {
      * first (stereo PCM is the reference), each way the sound can leave the TV, all SDR at 23.976;
      * then the picture clips (stereo PCM sound) at other rates and in HDR.
      */
-    val FORMATS = listOf("pcm", "pcm6", "pcm8", "walk6", "walk8", "dts", "truehd", "eac3", "ac3", "library:dtshd", "library:eac3joc", "picture:60", "picture:50", "picture:2160", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
+    val FORMATS = listOf("pcm", "pcm6", "pcm8", "walk6", "walk8", OPUS_WALK, "dts", "truehd", "eac3", "ac3", "library:dtshd", "library:eac3joc", "picture:60", "picture:50", "picture:2160", "picture:hdr10", "picture:hdr10plus", "picture:hlg", "picture:dovi", "picture:dovi7")
 
     /** The frame rate a clip plays at, for the TV to switch to as it does for a film. */
     fun fpsOf(format: String): Float = when (format) {
@@ -115,8 +115,19 @@ object AvSync {
     /** Whether a clip times the picture (its sound is the stereo reference's). */
     fun isPicture(format: String) = format.startsWith("picture:")
 
-    /** The speaker walk ("walk6", "walk8"): one beep per speaker in turn, for each to be heard, not timed. */
+    /** The speaker walk ("walk6", "walk8", [OPUS_WALK]): one beep per speaker in turn, for each to be heard, not timed. */
     fun isWalk(format: String) = format.startsWith("walk")
+
+    /**
+     * The 5.1 walk in Opus: Nitrate decodes Opus with more than two channels itself on Android
+     * (some devices' own decoder puts the centre in the front left), and the phone hears whether
+     * every speaker played. Which speaker a beep came from one microphone can't tell: the TV's
+     * playback test checks the decoded channels' places, and the Audio channel test lets you hear them.
+     */
+    const val OPUS_WALK = "walk6:opus"
+
+    /** A walk's channels ("walk8" → 8, [OPUS_WALK] → 6). */
+    fun walkChannels(format: String): Int = format.removePrefix("walk").takeWhile(Char::isDigit).toIntOrNull() ?: 6
 
     /**
      * A way out no clip can be made for, heard from a title in the library instead ("library:dtshd",
@@ -581,7 +592,7 @@ object AvSync {
             val timed = results.filter { it.measure != null && !isRepeat(it.format) }
             val nothingNew = if (repeat || isLibrary(format)) false else if (isWalk(format)) {
                 // The walk needs its channels to reach the receiver as they are.
-                answer.output != pcm(format.removePrefix("walk").toIntOrNull() ?: 6)
+                answer.output != pcm(walkChannels(format))
             } else if (isPicture(format)) {
                 // An HDR clip the screen can't show (it plays as ordinary picture: nothing new to time), a rate
                 // clip the TV played at a rate already timed (it didn't switch), or HDR or 4K already timed.
@@ -599,7 +610,7 @@ object AvSync {
             val heard = recording.await()
             results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone couldn't be used", answer.rate)
             else if (isLibrary(format)) Result(entry, answer.output, null, if (heardSound(heard.second)) HEARD_IT else HEARD_NOTHING, answer.rate)
-            else if (isWalk(format)) speakers(heard.first, heard.second, format.removePrefix("walk").toIntOrNull() ?: 6)
+            else if (isWalk(format)) speakers(heard.first, heard.second, walkChannels(format))
                 ?.let { Result(entry, answer.output, null, speakerSummary(it), answer.rate, speakers = it) }
                 ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else "Didn't see every flash: point the camera at the screen", answer.rate)
             else measure(heard.first, heard.second)?.let { Result(entry, answer.output, it, rate = answer.rate) }
