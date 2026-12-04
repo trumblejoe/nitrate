@@ -116,6 +116,15 @@ object ScreenTime {
         return (1f - (1f - DIM_TO) * t) to (1f - (1f - QUIETER_TO) * t)
     }
 
+    /** Home's corner on a child's profile: "35 min left today · Bedtime 7:30 PM" (either alone), or null when there's nothing to say. */
+    fun homeLabel(limits: ChildLimits, status: TimeStatus): String? {
+        if (status.stopped) return null
+        return listOfNotNull(
+            status.minutesLeft?.let { minutesLabel(it) + " left today" },
+            limits.bedtime?.takeIf { status.untilBedtime != null }?.let { "Bedtime " + clockLabel(it) },
+        ).joinToString(" · ").ifEmpty { null }
+    }
+
     /** "1 h 30", "35 min". */
     fun minutesLabel(minutes: Int): String = when {
         minutes >= 60 && minutes % 60 == 0 -> "${minutes / 60} h"

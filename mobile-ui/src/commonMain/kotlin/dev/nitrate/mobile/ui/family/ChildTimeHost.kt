@@ -42,17 +42,30 @@ import dev.nitrate.mobile.ui.PinDialog
  * and "Ask a grown-up" (the parent PIN, then more time). Place once, above everything.
  */
 @Composable
-fun ChildTimeHost(child: ChildTime, family: FamilyLock) {
+fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false) {
     LaunchedEffect(Unit) { child.zoneOffset = { dev.nitrate.mobile.platform.timeZoneOffsetMsAt(it) } }
     val state by child.state.collectAsState()
     val ask by child.asking.collectAsState()
     val s = state
     if (s != null && s.brightness < 1f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - s.brightness)))
+    if (s != null && onHome && !s.status.warn) HomeCorner(s)
     if (s != null && s.status.warn) WarnNote(s)
     if (s != null && s.goodnight && ask == null) Goodnight(s, onAsk = child::askGrownUp)
     ask?.let { AskGrownUp(child, family, it) }
     val leaving by child.leaving.collectAsState()
     if (leaving != null) PinDialog("Parent PIN", check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
+}
+
+/** On Home: the time left today and tonight's bedtime, at the top (nothing to tap). */
+@Composable
+fun HomeCorner(s: ChildTime.State) {
+    val label = ScreenTime.homeLabel(s.limits, s.status) ?: return
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp), contentAlignment = Alignment.TopEnd) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge, color = Color(0xFFF5B942),
+            modifier = Modifier.background(Color(0xCC1C2236), RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 6.dp),
+        )
+    }
 }
 
 @Composable

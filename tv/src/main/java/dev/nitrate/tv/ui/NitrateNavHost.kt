@@ -739,10 +739,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     }
     PlaybackGateDialog(gate)
     // A locked title asking for the parent PIN, from wherever it was started.
-    dev.nitrate.tv.ui.family.ParentUnlockHost(container.family)
+    dev.nitrate.tv.ui.family.ParentUnlockHost(container.family, container.remote, container.server.deviceId)
     // A child's profile: the note before bedtime, the wind-down, goodnight and "Ask a grown-up".
     LaunchedEffect(Unit) { container.childTime.zoneOffset = { java.util.TimeZone.getDefault().getOffset(it).toLong() } }
-    dev.nitrate.tv.ui.family.ChildTimeHost(container.childTime, container.family)
+    dev.nitrate.tv.ui.family.ChildTimeHost(
+        container.childTime, container.family,
+        onHome = backEntry?.destination?.hasRoute(HomeRoute::class) == true,
+    )
     // The first-run setup, once signed in; while it shows, the prompts it replaces wait.
     val setupActive by container.setup.active.collectAsState()
     val onHome = nav.currentBackStack.collectAsState().value.any { it.destination.hasRoute(HomeRoute::class) }

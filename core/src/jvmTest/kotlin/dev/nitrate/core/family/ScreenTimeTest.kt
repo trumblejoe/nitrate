@@ -110,4 +110,16 @@ class ScreenTimeTest {
         assertEquals("1 h 30 school days · bedtime 7:30 PM", ChildChoices.summary(limits))
         assertEquals("No limits", ChildChoices.summary(ChildLimits(schoolDayMinutes = null, bedtime = null)))
     }
+
+    @Test fun homesCornerSaysTimeLeftAndBedtime() {
+        val s = ScreenTime.status(limits, at(16), weekend = false, watchedMs = 55 * min, extraMs = 0)
+        assertEquals("35 min left today · Bedtime 7:30 PM", ScreenTime.homeLabel(limits, s))
+        val noAllowance = limits.copy(schoolDayMinutes = null)
+        assertEquals("Bedtime 7:30 PM", ScreenTime.homeLabel(noAllowance, ScreenTime.status(noAllowance, at(16), false, 0, 0)))
+        val free = ChildLimits(schoolDayMinutes = null, weekendMinutes = null, bedtime = null)
+        assertNull(ScreenTime.homeLabel(free, ScreenTime.status(free, at(16), false, 0, 0)))
+        // Given no limits until morning: nothing to count down.
+        assertNull(ScreenTime.homeLabel(limits, ScreenTime.status(limits, at(16), false, 0, 0, noLimitsUntilMorning = true)))
+        assertNull(ScreenTime.homeLabel(limits, ScreenTime.status(limits, at(20), false, 0, 0)))
+    }
 }

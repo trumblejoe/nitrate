@@ -4105,6 +4105,8 @@ class TvScreenshotTest {
 
     @Test fun familyWarn() = shoot("tv-family-warn") { dev.nitrate.tv.ui.family.WarnNote(childState(goodnight = false)) }
 
+    @Test fun familyHomeCorner() = shoot("tv-family-home-corner") { dev.nitrate.tv.ui.family.HomeCorner(childState(goodnight = false).copy(status = dev.nitrate.core.family.TimeStatus(35, 200, stopped = false, reason = dev.nitrate.core.family.StopReason.ALLOWANCE))) }
+
     @Test fun familyGoodnight() = shoot("tv-family-goodnight") { dev.nitrate.tv.ui.family.Goodnight(childState(goodnight = true), onAsk = {}) }
 
     @Test fun familyOneMore() = shoot("tv-family-one-more") { c ->

@@ -746,7 +746,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         // A locked title asking for the parent PIN, from wherever it was started.
         dev.nitrate.mobile.ui.family.ParentUnlockHost(container.family)
         // A child's profile: the note before bedtime, the wind-down, goodnight and "Ask a grown-up".
-        dev.nitrate.mobile.ui.family.ChildTimeHost(container.childTime, container.family)
+        dev.nitrate.mobile.ui.family.ChildTimeHost(container.childTime, container.family, onHome = currentEntry?.destination?.hasRoute(MainRoute::class) == true)
     }
 }
 

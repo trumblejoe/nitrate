@@ -49,12 +49,15 @@ object TitleLock {
 
     /** Seasons and episodes usually carry no rating of their own: they take their show's. */
     fun needsSeriesRating(item: MediaItem): Boolean =
-        item.officialRating.isNullOrBlank() && item.seriesId != null &&
+        ownRating(item) == null && item.seriesId != null &&
             (item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON)
+
+    /** An item's own rating: an admin's Custom rating first, else the official one. */
+    fun ownRating(item: MediaItem): String? = item.customRating?.takeIf { it.isNotBlank() } ?: item.officialRating?.takeIf { it.isNotBlank() }
 
     /** The rating that applies: the item's own, else (seasons and episodes) its show's. */
     fun ratingOf(item: MediaItem, seriesRating: String? = null): String? =
-        item.officialRating?.takeIf { it.isNotBlank() } ?: seriesRating?.takeIf { needsSeriesRating(item) && it.isNotBlank() }
+        ownRating(item) ?: seriesRating?.takeIf { needsSeriesRating(item) && it.isNotBlank() }
 
     /** The id an unlock of "just this title" is kept against: an episode or season unlocks its whole show. */
     fun titleId(item: MediaItem): String = item.seriesId ?: item.id

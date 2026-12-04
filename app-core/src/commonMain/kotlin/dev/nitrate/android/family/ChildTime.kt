@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A child's screen time and bedtime on this device, while their display profile is in use
@@ -79,7 +80,8 @@ class ChildTime(
 
     fun start() {
         if (job?.isActive == true) return
-        job = scope.launch {
+        // Off the main thread (reading and saving the day); only the player is asked on it.
+        job = scope.launch(kotlinx.coroutines.Dispatchers.Default) {
             while (isActive) {
                 runCatching { tick() }
                 delay(TICK_MS)
@@ -138,14 +140,18 @@ class ChildTime(
     }
 
     /** Every few seconds: count what played, and act on the time left. */
-    internal suspend fun tick() {
+    internal suspend fun tick() = ticking.withLock { tickNow() }
+
+    private val ticking = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun tickNow() {
         val now = clock()
         val elapsed = if (lastTick == 0L) 0L else (now - lastTick).coerceIn(0, TICK_MS * 4)
         lastTick = now
         sync(now)
         val (key, limits, dayNow) = current() ?: run { stateFlow.value = null; stopping = null; return }
         val player = remote.active
-        val playing = player?.nowPlaying()
+        val playing = player?.let { p -> onMain { p.nowPlaying() } }
         val counts = playing != null && playing.playing && countsAsVideo(playing.item)
         if (counts) unsavedMs += elapsed
         var day = dayNow
@@ -166,7 +172,7 @@ class ChildTime(
                 AtStop.FINISH -> {
                     val (dim, sound) = ScreenTime.windDown(limits, playing.remainingMs)
                     brightness = dim
-                    player.quieter(sound)
+                    onMain { player.quieter(sound) }
                 }
                 // A long film: wind down over a minute, then pause for tomorrow.
                 AtStop.PAUSE -> {
@@ -174,8 +180,10 @@ class ChildTime(
                     val left = (PAUSE_WIND_MS - (now - since)).coerceAtLeast(0)
                     val (dim, sound) = ScreenTime.windDown(limits, left * ScreenTime.WIND_DOWN_MS / PAUSE_WIND_MS)
                     brightness = dim
-                    player.quieter(sound)
-                    if (left == 0L && playing.playing) player.handleRemote("Pause", null)
+                    onMain {
+                        player.quieter(sound)
+                        if (left == 0L && playing.playing) player.handleRemote("Pause", null)
+                    }
                 }
             }
         } else {
@@ -186,6 +194,9 @@ class ChildTime(
     }
 
     private var pauseStarted: Long? = null
+
+    /** Players are asked and told only on the main thread. */
+    private suspend fun <T> onMain(block: () -> T): T = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { block() }
 
     private fun countsAsVideo(item: MediaItem) =
         item.mediaKind != MediaKind.AUDIO && item.kind !in setOf(ItemKind.AUDIO, ItemKind.AUDIOBOOK, ItemKind.MUSIC_ALBUM)
@@ -239,7 +250,7 @@ class ChildTime(
             // Counted on every device of the child's (the PIN itself stays here).
             companion()?.let { server -> runCatching { server.giveFamilyTime(null, s.key.substringAfter(':'), s.day.day, extra?.let { ((it + 59_999) / 60_000).toInt() }) } }
             sync(clock(), force = true)
-            remote.active?.quieter(1f)
+            onMain { remote.active?.quieter(1f) }
             stopping = null
             pauseStarted = null
             tick()

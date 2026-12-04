@@ -56,6 +56,7 @@ internal fun ItemDto.toMediaItem(): MediaItem {
         productionYear = productionYear,
         endYear = endDate?.take(4)?.toIntOrNull(),
         officialRating = officialRating,
+        customRating = customRating?.takeIf { it.isNotBlank() },
         communityRating = communityRating,
         criticRating = criticRating,
         runtimeMs = runTimeTicks?.ticksToMs(),

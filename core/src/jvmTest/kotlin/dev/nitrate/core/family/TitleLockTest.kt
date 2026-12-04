@@ -98,4 +98,13 @@ class TitleLockTest {
         assertFalse(TitleLock.isLocked(film("18"), above12, scale, all, now + TitleLock.EVERYTHING_MS - 1))
         assertTrue(TitleLock.isLocked(film("18"), above12, scale, all, now + TitleLock.EVERYTHING_MS))
     }
+
+    @Test fun anAdminsCustomRatingComesFirst() {
+        // Jellyfin's own parental controls go by an admin's Custom rating over the official one: so does the lock.
+        assertTrue(TitleLock.isLocked(film("PG").copy(customRating = "18"), above12, scale))
+        assertFalse(TitleLock.isLocked(film("R").copy(customRating = "PG"), above12, scale))
+        assertEquals("Rated 18", TitleLock.ratedLabel(film("PG").copy(customRating = "18")))
+        val show = episode().copy(customRating = " ")
+        assertTrue(TitleLock.needsSeriesRating(show))
+    }
 }

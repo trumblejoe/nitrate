@@ -52,14 +52,14 @@ class FamilyLock(private val profiles: ProfileStore, private val server: () -> M
         if (!TitleLock.needsSeriesRating(item)) return null
         val id = item.seriesId ?: return null
         mutex.withLock { if (id in seriesRatings) return seriesRatings[id] }
-        val rating = runCatching { server().getItem(id).officialRating }.getOrElse { return null }
+        val rating = runCatching { TitleLock.ownRating(server().getItem(id)) }.getOrElse { return null }
         mutex.withLock { seriesRatings[id] = rating }
         return rating
     }
 
     /** Remembers shows' ratings already known (a page that has the shows), sparing a lookup each. */
     suspend fun knowSeries(shows: List<MediaItem>) = mutex.withLock {
-        shows.forEach { s -> if (s.kind == dev.nitrate.core.model.ItemKind.SERIES) seriesRatings[s.id] = s.officialRating }
+        shows.forEach { s -> if (s.kind == dev.nitrate.core.model.ItemKind.SERIES) seriesRatings[s.id] = TitleLock.ownRating(s) }
     }
 
     /** Whether [item] needs the parent PIN on this device now. An extra is asked with its title's [ownerRating]. */
@@ -85,7 +85,7 @@ class FamilyLock(private val profiles: ProfileStore, private val server: () -> M
             items.filter { TitleLock.needsSeriesRating(it) && it.seriesId !in seriesRatings }.mapNotNull { it.seriesId }.distinct()
         }
         if (missing.isNotEmpty()) kotlinx.coroutines.coroutineScope {
-            val found = missing.map { id -> async { id to runCatching { server().getItem(id).officialRating }.getOrNull() } }.map { it.await() }
+            val found = missing.map { id -> async { id to runCatching { TitleLock.ownRating(server().getItem(id)) }.getOrNull() } }.map { it.await() }
             mutex.withLock { found.forEach { (id, rating) -> seriesRatings[id] = rating } }
         }
         val ratings = mutex.withLock { seriesRatings.toMap() }

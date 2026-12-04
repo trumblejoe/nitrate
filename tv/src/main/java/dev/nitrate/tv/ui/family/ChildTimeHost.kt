@@ -40,7 +40,7 @@ import dev.nitrate.tv.ui.profiles.PinPad
  * grown-up" (the parent PIN, then more time). Place once, above everything.
  */
 @Composable
-fun ChildTimeHost(child: ChildTime, family: FamilyLock) {
+fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false) {
     val state by child.state.collectAsState()
     val ask by child.asking.collectAsState()
     val s = state
@@ -48,11 +48,24 @@ fun ChildTimeHost(child: ChildTime, family: FamilyLock) {
     if (s != null && s.brightness < 1f) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - s.brightness)))
     }
+    if (s != null && onHome && !s.status.warn) HomeCorner(s)
     if (s != null && s.status.warn) WarnNote(s)
     if (s != null && s.goodnight && ask == null) Goodnight(s, onAsk = child::askGrownUp)
     ask?.let { AskGrownUp(child, family, it) }
     val leaving by child.leaving.collectAsState()
     if (leaving != null) PinPad("Parent PIN", check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
+}
+
+/** On Home: the time left today and tonight's bedtime, in the bottom corner (nothing to press). */
+@Composable
+internal fun HomeCorner(s: ChildTime.State) {
+    val label = ScreenTime.homeLabel(s.limits, s.status) ?: return
+    Box(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp), contentAlignment = Alignment.BottomEnd) {
+        Text(
+            label, style = MaterialTheme.typography.labelLarge, color = Color(0xFFF5B942),
+            modifier = Modifier.background(Color(0xCC1C2236), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
 }
 
 /** "Bedtime in 10 minutes": for ten seconds, each time it starts to apply. */

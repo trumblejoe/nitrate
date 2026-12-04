@@ -947,8 +947,10 @@ class JellyfinClient(
         path + params.entries.sortedBy { it.key.lowercase() }.joinToString("&", prefix = "?") { "${it.key.lowercase()}=${it.value}" }
 
     private fun listQuery(segments: Array<out String>, query: Map<String, Any?>): Map<String, Any?> =
-        if (segments.joinToString("/") in COUNTING_LISTS && query.keys.none { it.equals("enableTotalRecordCount", true) })
-            query + ("enableTotalRecordCount" to false) else query
+        withCustomRating(
+            if (segments.joinToString("/") in COUNTING_LISTS && query.keys.none { it.equals("enableTotalRecordCount", true) })
+                query + ("enableTotalRecordCount" to false) else query,
+        )
 
     /** What a list of titles is kept under: the account and the whole request. */
     private fun answerKey(segments: Array<out String>, query: Map<String, Any?>): String =
@@ -3172,6 +3174,15 @@ internal fun itemTypeName(kind: ItemKind): String? = when (kind) {
 }
 
 /** Jellyfin /Items parameters for a saved search. */
+/**
+ * A list that asks for fields also asks for an admin's Custom rating, which the lock on grown-up
+ * titles goes by first (`TitleLock.ownRating`): a few bytes, only for titles that have one.
+ */
+internal fun withCustomRating(query: Map<String, Any?>): Map<String, Any?> {
+    val fields = query["fields"]?.toString() ?: return query
+    return if (fields.split(',').any { it == "CustomRating" }) query else query + ("fields" to "$fields,CustomRating")
+}
+
 internal fun itemQueryParams(q: ItemQuery): Map<String, Any?> {
     val types = q.types.mapNotNull(::itemTypeName).ifEmpty { if (q.libraryId == null) listOf("Movie", "Series") else emptyList() }
     val sort = when (q.sort) {
@@ -3217,7 +3228,7 @@ internal fun itemQueryParams(q: ItemQuery): Map<String, Any?> {
         "sortOrder" to if (q.descending) "Descending,Ascending" else "Ascending,Ascending",
         "limit" to q.limit,
         // SortName lets A–Z jumps check where each letter really starts.
-        "fields" to "Overview,PrimaryImageAspectRatio,Genres,SortName,DateCreated",
+        "fields" to "Overview,PrimaryImageAspectRatio,Genres,SortName,DateCreated,CustomRating",
         "enableTotalRecordCount" to false,
     )
 }

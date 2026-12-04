@@ -275,6 +275,9 @@ class JellyfinContractTest {
         assertEquals("en", client.metadataLanguages().single().code)
         assertEquals("United States", client.metadataCountries().single().name)
         assertEquals(listOf(dev.nitrate.core.family.ParentalRatingInfo("TV-14", 14), dev.nitrate.core.family.ParentalRatingInfo("PG", 10)), client.parentalRatings())
+        // Lists that ask for fields ask for an admin's Custom rating too (the lock goes by it first).
+        assertEquals("Overview,CustomRating", dev.nitrate.core.jellyfin.withCustomRating(mapOf("fields" to "Overview"))["fields"])
+        assertEquals(mapOf("limit" to 5), dev.nitrate.core.jellyfin.withCustomRating(mapOf("limit" to 5)))
         // Another account's display profiles (admins, for making one a child's): Jellyfin's own preferences, by userId.
         assertEquals(emptyList<dev.nitrate.core.pages.DisplayProfile>(), client.displayProfilesOf(DASHED))
         assertEquals(HEX, sent.last().url.parameters["userId"])

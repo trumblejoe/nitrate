@@ -67,6 +67,8 @@ internal data class ItemDto(
     val productionYear: Int? = null,
     val endDate: String? = null,
     val officialRating: String? = null,
+    /** An admin's own rating for it, over the official one (asked for in lists as `CustomRating`). */
+    val customRating: String? = null,
     val communityRating: Float? = null,
     val criticRating: Float? = null,
     val runTimeTicks: Long? = null,

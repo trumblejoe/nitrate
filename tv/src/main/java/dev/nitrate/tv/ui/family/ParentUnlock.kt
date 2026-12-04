@@ -27,10 +27,13 @@ import dev.nitrate.tv.ui.profiles.PinPad
  * Place once, near the root: every play path and the player ask through it.
  */
 @Composable
-fun ParentUnlockHost(family: FamilyLock) {
+fun ParentUnlockHost(family: FamilyLock, remote: dev.nitrate.android.remote.RemoteControlHub? = null, deviceId: String? = null) {
     val ask by family.asking.collectAsState()
     val current = ask ?: return
     var pinOk by remember(current) { mutableStateOf(false) }
+    // A phone's remote says it's waiting for the PIN here (sent from a phone, say): its rating, never its name.
+    val prompt = remember(current) { deviceId?.let { dev.nitrate.core.remote.RemotePrompt.lockedOnTv("locked-${current.item.id}-${dev.nitrate.android.nowMs()}", it, current.label) } }
+    dev.nitrate.tv.ui.player.AskPhones(remote, prompt) {}
     if (!pinOk) {
         PinPad(
             title = "${current.label}. Parent PIN",

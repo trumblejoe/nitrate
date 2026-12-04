@@ -1292,6 +1292,8 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.family.ChildLimitsDialog("Mia", dev.nitrate.core.family.ChildLimits(), onChange = {}, onDismiss = {})
     }
 
+    @Test fun familyHomeCorner() = shoot("phone-family-home-corner") { dev.nitrate.mobile.ui.family.HomeCorner(childState(goodnight = false).copy(status = dev.nitrate.core.family.TimeStatus(35, 200, stopped = false, reason = dev.nitrate.core.family.StopReason.ALLOWANCE))) }
+
     @Test fun familyGoodnight() = shoot("phone-family-goodnight") { dev.nitrate.mobile.ui.family.Goodnight(childState(goodnight = true), onAsk = {}) }
 
     @Test fun familyWarn() = shoot("phone-family-warn") { dev.nitrate.mobile.ui.family.WarnNote(childState(goodnight = false)) }

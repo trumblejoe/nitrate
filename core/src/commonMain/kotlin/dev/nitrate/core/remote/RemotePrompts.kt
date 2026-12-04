@@ -26,7 +26,8 @@ data class RemotePrompt(
      * CHECK_WITH_PHONE: the TV's Checkup asks a phone to open "Check with your phone" for it (not a
      * question about what plays: the phone asks it over any page, and opening the page answers it).
      */
-    enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE, CHECK_WITH_PHONE }
+    /** LOCKED_ON_TV: a locked title waits for the parent PIN on the TV (no choices: the PIN never leaves the TV). */
+    enum class Kind { STILL_WATCHING, UP_NEXT, CREDIT_SCENE, CHECK_WITH_PHONE, LOCKED_ON_TV }
 
     @Serializable data class Choice(val id: String, val label: String)
 
@@ -48,6 +49,10 @@ data class RemotePrompt(
         fun isOurs(header: String?) = header == PROMPT || header == PROMPT_GONE || header == ANSWER || header == RemoteSessionStart.HEADER ||
             header == RemoteChatState.STATE || header == RemoteChatState.GONE || header == RemoteChatDo.HEADER ||
             header == RemoteSync.HEADER
+
+        /** The TV's question while a locked title waits for the parent PIN there: its rating only, never its name. */
+        fun lockedOnTv(id: String, deviceId: String, ratedLabel: String) =
+            RemotePrompt(id, Kind.LOCKED_ON_TV, deviceId, "Locked: $ratedLabel", "Enter the parent PIN on the TV.", emptyList())
 
         fun encode(p: RemotePrompt) = json.encodeToString(serializer(), p)
         fun decode(text: String): RemotePrompt? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()

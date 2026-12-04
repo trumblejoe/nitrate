@@ -21,6 +21,8 @@ data class MediaItem(
     /** Last year of a series that has ended. */
     val endYear: Int? = null,
     val officialRating: String? = null,
+    /** An admin's own rating (Jellyfin's Custom rating), which the lock on grown-up titles goes by first, as Jellyfin's own parental controls do. */
+    val customRating: String? = null,
     val communityRating: Float? = null,
     val criticRating: Float? = null,
     val runtimeMs: Long? = null,

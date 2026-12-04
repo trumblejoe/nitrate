@@ -147,7 +147,7 @@ class DownloadManager(
         if (unrated.isEmpty()) return 0
         // An episode keeps its show's age rating, so a device's lock on grown-up titles still holds offline.
         val showRatings = unrated.filter { dev.nitrate.core.family.TitleLock.needsSeriesRating(it) }.mapNotNull { it.seriesId }.distinct()
-            .associateWith { id -> runCatching { server.getItem(id).officialRating }.getOrNull() }
+            .associateWith { id -> runCatching { dev.nitrate.core.family.TitleLock.ownRating(server.getItem(id)) }.getOrNull() }
         val fresh = unrated.map { item -> item.seriesId?.let { showRatings[it] }?.takeIf { dev.nitrate.core.family.TitleLock.needsSeriesRating(item) }?.let { item.copy(officialRating = it) } ?: item }
         val created = now()
         store.update { data ->
