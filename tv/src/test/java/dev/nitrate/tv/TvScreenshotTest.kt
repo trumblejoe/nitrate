@@ -593,9 +593,12 @@ class TvScreenshotTest {
             settle(800)
             // The page's own heading says Playlists too: the menu's line makes a second.
             check(compose.onAllNodes(androidx.compose.ui.test.hasText("Playlists")).fetchSemanticsNodes().size >= 2) { "the Playlists library should be in the pop-up menu (under More)" }
+            // Its preview row: a few of the playlists its page showed, kept on the device as it loaded.
+            check(shows("In Playlists".uppercase())) { "the pop-up shows a preview row of playlists" }
         }) { c ->
             val libraries by androidx.compose.runtime.produceState(emptyList<dev.nitrate.core.model.MediaItem>()) { value = c.server.views() + playlistsLib }
-            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"))
+            val sections = dev.nitrate.tv.ui.home.rememberMenuSections(c, libraries, emptyList(), emptyMap())
+            val catalog = dev.nitrate.tv.ui.home.menuCatalog(libraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = dev.nitrate.core.pages.MenuStops.library("lib-playlists"), sections = sections)
             androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.home.LocalMenuCatalog provides catalog, dev.nitrate.tv.ui.pages.LocalTvContainer provides c) {
                 dev.nitrate.tv.ui.home.MainMenu(dev.nitrate.core.pages.MenuStops.library("lib-playlists"), overlay = false) { insets ->
                     dev.nitrate.tv.ui.library.PlaylistsLibrary(c.server, c.displaySettings, playlistsLib, onOpen = {}, onPlay = {})

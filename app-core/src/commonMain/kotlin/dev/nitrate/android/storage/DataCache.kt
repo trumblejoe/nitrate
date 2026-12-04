@@ -43,7 +43,7 @@ class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM
 
     private fun readText(f: Path): String? = if (fs.exists(f)) runCatching { fs.read(f) { readUtf8() } }.getOrNull() else null
 
-    private var writes = 0
+    private var writeCount = 0
 
     private fun writeText(f: Path, text: String) {
         runCatching {
@@ -54,7 +54,7 @@ class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM
             fs.atomicMove(tmp, f)
         }
         // Kept within [maxBytes]: checked on the first write of a run and every 50th after.
-        if (writes++ % PRUNE_EVERY == 0) prune()
+        if (writeCount++ % PRUNE_EVERY == 0) prune()
     }
 
     /**
@@ -90,7 +90,13 @@ class DataCache(cacheDir: String, private val fs: FileSystem = FileSystem.SYSTEM
 
     suspend fun <T> write(account: String, key: String, value: T, serializer: KSerializer<T>) = withContext(Dispatchers.IO) {
         writeText(file(account, key), json.encodeToString(serializer, value))
+        _kept.value = _kept.value + 1
     }
+
+    private val _kept = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
+    /** Counts writes, so readers of what's kept (the menu's previews) can read again once something new is. */
+    val kept: kotlinx.coroutines.flow.StateFlow<Long> = _kept
 
     /** Plain text under [key] (already per account), for the Jellyfin client's own remembered rows. */
     val text = object : dev.nitrate.core.cache.TextCache {

@@ -128,6 +128,16 @@ fun PlaylistsLibrary(
         }
     }
 
+    // Kept on the device as the page last showed them (as every page of rows is), so the menu's
+    // pop-up can show a few of them without asking the server.
+    val container = dev.nitrate.tv.ui.pages.LocalTvContainer.current
+    LaunchedEffect(state.items.take(PLAYLIST_PREVIEW_KEPT).map { it.id }) {
+        val cache = container?.dataCache ?: return@LaunchedEffect
+        if (state.items.isEmpty()) return@LaunchedEffect
+        val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
+        val row = dev.nitrate.core.rows.MediaRow(playlistsPreviewKey(library.id), library.name.orEmpty(), state.items.take(PLAYLIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
+        runCatching { cache.write(account, playlistsPreviewKey(library.id), dev.nitrate.android.storage.CachedPage(listOf(row))) }
+    }
     // Focus starts on the page (the first playlist, else View options), as on every TV page: with
     // nothing focused the remote had nothing to move from. Asked again once the playlists arrive.
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -389,3 +399,9 @@ private fun PlaylistViewOptions(view: PlaylistLibraryView, onChange: (PlaylistLi
         }
     }
 }
+
+/** How many playlists are kept on the device for the menu's preview row. */
+internal const val PLAYLIST_PREVIEW_KEPT = 24
+
+/** Where a Playlists library's playlists are kept on the device (the menu's preview row reads them). */
+fun playlistsPreviewKey(libraryId: String): String = "playlists-library/$libraryId"

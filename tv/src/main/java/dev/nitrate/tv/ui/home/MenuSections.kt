@@ -84,7 +84,19 @@ fun rememberMenuSections(
             }.toMap()
         }
     }
-    return remember(base, cached, libraries) {
+    // A Playlists library has no sections: its preview row is the playlists its page last showed.
+    val playlistLibs = remember(libraries) { libraries.filter { it.collection == dev.nitrate.core.model.CollectionKind.PLAYLISTS } }
+    // Read again whenever something new is kept (the Playlists page keeps its list as it loads).
+    val kept by container.dataCache.kept.collectAsState()
+    val playlistPreviews by produceState<Map<String, List<MediaItem>>>(emptyMap(), playlistLibs, account, kept) {
+        value = withContext(Dispatchers.IO) {
+            playlistLibs.mapNotNull { lib ->
+                val page = runCatching { container.dataCache.read(account, dev.nitrate.tv.ui.library.playlistsPreviewKey(lib.id)) }.getOrNull() ?: return@mapNotNull null
+                lib.id to page.builtIn.flatMap { it.items }.distinctBy { it.id }
+            }.toMap()
+        }
+    }
+    return remember(base, cached, libraries, playlistPreviews) {
         base.mapValues { (stop, v) ->
             val (libraryId, sections) = v
             val lib = libraries.firstOrNull { it.id == libraryId }
@@ -106,6 +118,13 @@ fun rememberMenuSections(
                 ).joinToString(" · ").ifEmpty { null },
                 details = details,
                 previews = if (whole.isEmpty()) previews else previews + (MenuStopInfo.PAGE_PREVIEW to whole),
+            )
+        } + playlistLibs.associate { lib ->
+            MenuStops.library(lib.id) to MenuStopInfo(
+                sections = emptyList(),
+                art = server.backdropUrl(lib) ?: server.imageUrl(lib),
+                readout = playlistPreviews[lib.id]?.size?.takeIf { it > 0 }?.let { n -> if (n == 1) "1 playlist" else if (n >= dev.nitrate.tv.ui.library.PLAYLIST_PREVIEW_KEPT) "$n+ playlists" else "$n playlists" },
+                previews = playlistPreviews[lib.id]?.takeIf { it.isNotEmpty() }?.let { mapOf(MenuStopInfo.PAGE_PREVIEW to it) }.orEmpty(),
             )
         }
     }
