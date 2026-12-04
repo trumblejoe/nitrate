@@ -9,6 +9,8 @@ import dev.nitrate.android.storage.PlaybackSettingsStore
 import dev.nitrate.android.storage.PluginStore
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.backup.BackupCloud
+import dev.nitrate.core.backup.SavedBackup
+import dev.nitrate.core.backup.SavedBackups
 import dev.nitrate.core.backup.BackupSummary
 import dev.nitrate.core.backup.DeviceBackup
 import dev.nitrate.core.backup.DeviceBackups
@@ -40,6 +42,8 @@ data class RestorePreview(
     val differences: List<Difference>,
     /** Hardware results come too (the backup is from the same model). */
     val sameModel: Boolean,
+    /** A saved backup's display settings, put into the profile this device uses on apply; null: none. */
+    val display: Map<String, String>? = null,
 )
 
 /**
@@ -131,6 +135,56 @@ class DeviceBackupManager(
         return RestorePreview(backup.summary, current, usable, diffs, same)
     }
 
+    /** The saved backups of every display profile this account has (grouping is the screen's: [SavedBackups.byDevice]). */
+    suspend fun savedBackups(): List<SavedBackup> {
+        val user = server.userId ?: return emptyList()
+        val ids = dev.nitrate.core.pages.DisplayProfiles.BUILT_IN.map { it.id } + display.profiles(user).first().map { it.id }
+        return cloud.saved(ids)
+    }
+
+    /** The display profile this device uses, and its name (saved backups are kept by it). */
+    suspend fun currentProfile(): Pair<String, String>? {
+        val user = server.userId ?: return null
+        return display.activeProfile(user).first() to display.activeProfileName(user).first()
+    }
+
+    /**
+     * Saves a backup by hand into the next free slot of this device's profile: the profile's display
+     * settings and this device's own. Fails, saving nothing, when the profile already has [SavedBackups.MAX].
+     */
+    suspend fun saveBackup(): Result<SavedBackup> = runCatching {
+        val user = server.userId ?: error("Not signed in")
+        val (profileId, profileName) = currentProfile() ?: error("Not signed in")
+        val taken = cloud.saved(listOf(profileId)).map { it.slot }
+        val slot = SavedBackups.freeSlot(taken) ?: error("This profile already has ${SavedBackups.MAX} saved backups: delete one first")
+        val backup = SavedBackup(
+            slot = slot, profileId = profileId, profileName = profileName, savedAtMs = dev.nitrate.android.nowMs(),
+            device = backupOfThisDevice(), display = display.profileEntries(user, profileId),
+        )
+        cloud.save(backup)
+        backup
+    }
+
+    /** Deletes a saved backup: the screens offer it only once the backup has been unlocked. */
+    suspend fun deleteSaved(backup: SavedBackup): Result<Unit> = runCatching { cloud.delete(backup) }
+
+    /**
+     * What restoring a saved backup would change here: this device's own settings as from any backup
+     * (hardware results only from the same model), and its display settings put into the profile this
+     * device uses (this device keeps its own profile: it doesn't switch to the saving one).
+     */
+    suspend fun preview(saved: SavedBackup): RestorePreview {
+        val base = preview(saved.device)
+        val next = base.next.copy(displayProfile = base.current.displayProfile)
+        val user = server.userId
+        val now = user?.let { u -> currentProfile()?.first?.let { display.profileEntries(u, it) } }.orEmpty()
+        val displayChanges = now != saved.display
+        val diffs = DeviceBackups.differences(base.current, next, pluginList().associate { it.id to it.name }, pluginList().associate { it.id to it.enabledByDefault },
+            (dev.nitrate.core.pages.DisplayProfiles.BUILT_IN + user?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }) +
+            listOfNotNull(Difference("Display", "Display settings", "This device's now", "${saved.profileName}'s, saved ${saved.name}").takeIf { displayChanges })
+        return base.copy(next = next, differences = diffs, display = saved.display.takeIf { displayChanges })
+    }
+
     /** Applies [preview] to this device, then backs the result up. */
     suspend fun apply(preview: RestorePreview) {
         playback.update { preview.next.playback }
@@ -139,6 +193,8 @@ class DeviceBackupManager(
         val user = server.userId
         val profile = preview.next.displayProfile
         if (user != null && profile != null && profile != preview.current.displayProfile) display.useProfile(user, profile)
+        // A saved backup's display settings, into the profile this device uses.
+        if (user != null && preview.display != null) display.restoreProfile(user, preview.display)
         finishOffer()
         push()
     }

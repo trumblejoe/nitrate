@@ -141,7 +141,11 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
     LaunchedEffect(Unit) { runCatching { apply.requestFocus() } }
 }
 
-/** Settings → Device backup: when this TV last backed up, back up now, restore from another device. */
+/**
+ * Settings → Device backup: when this TV last backed up, back up now, restore from another device; and
+ * saved backups (up to three per display profile, locked once saved, grouped by the device that saved
+ * them): Save a backup, and for each Restore… (differences first) or Unlock, then Delete… (asked first).
+ */
 @Composable
 fun DeviceBackupScreen(manager: DeviceBackupManager) {
     val scope = rememberCoroutineScope()
@@ -149,6 +153,21 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
     var status by remember { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf<List<BackupSummary>?>(null) }
     val first = remember { FocusRequester() }
+    // Saved backups: every profile's, read again after a save or a delete; this device's profile.
+    var refresh by remember { mutableStateOf(0) }
+    val savedBackups by androidx.compose.runtime.produceState<List<dev.nitrate.core.backup.SavedBackup>?>(null, refresh) { value = runCatching { manager.savedBackups() }.getOrNull() }
+    val profile by androidx.compose.runtime.produceState<Pair<String, String>?>(null, refresh) { value = manager.currentProfile() }
+    // Unlocked only while this page is open: leaving it locks them all again.
+    var unlocked by remember { mutableStateOf(emptySet<String>()) }
+    var acting by remember { mutableStateOf<dev.nitrate.core.backup.SavedBackup?>(null) }
+    var deleting by remember { mutableStateOf<dev.nitrate.core.backup.SavedBackup?>(null) }
+    var savedPreview by remember { mutableStateOf<RestorePreview?>(null) }
+    val actFirst = remember { FocusRequester() }
+    val deleteFocus = remember { FocusRequester() }
+    // After a delete the line focused is gone: focus goes back to Save a backup.
+    val saveFocus = remember { FocusRequester() }
+    var refocus by remember { mutableStateOf(false) }
+    LaunchedEffect(savedBackups, refocus) { if (refocus) { repeat(12) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { saveFocus.requestFocus() }.getOrDefault(false)) { refocus = false; return@LaunchedEffect } } } }
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 58.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -186,8 +205,91 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 modifier = Modifier.widthIn(max = 720.dp),
             )
         }
+        // Saved backups: up to three per display profile, saved by hand and kept locked.
+        item {
+            val mine = savedBackups.orEmpty().count { it.profileId == profile?.first }
+            Column(Modifier.padding(top = 24.dp, bottom = 4.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Saved backups", style = MaterialTheme.typography.titleLarge)
+                Text("Up to ${dev.nitrate.core.backup.SavedBackups.MAX} per display profile, kept locked on your server until you unlock and delete one.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                profile?.let { (_, name) -> Text("“$name” has $mine of ${dev.nitrate.core.backup.SavedBackups.MAX}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+            }
+        }
+        item {
+            val full = savedBackups.orEmpty().count { it.profileId == profile?.first } >= dev.nitrate.core.backup.SavedBackups.MAX
+            ListItem(
+                selected = false,
+                onClick = {
+                    if (full) { status = "“${profile?.second}” already has ${dev.nitrate.core.backup.SavedBackups.MAX}: unlock and delete one to save another"; return@ListItem }
+                    status = "Saving…"
+                    scope.launch { status = manager.saveBackup().fold({ "Saved ${it.name}" }, { "Couldn't save: ${it.message ?: "server unreachable"}" }); refresh++ }
+                },
+                headlineContent = { Text("Save a backup") },
+                supportingContent = { Text(if (full) "Full: unlock and delete one to save another" else "This TV's settings and its display profile's, locked once saved") },
+                modifier = Modifier.widthIn(max = 720.dp).focusRequester(saveFocus),
+            )
+        }
+        val groups = dev.nitrate.core.backup.SavedBackups.byDevice(savedBackups.orEmpty())
+        if (savedBackups != null && groups.isEmpty()) item {
+            Text("None saved yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp, top = 6.dp))
+        }
+        groups.forEach { (device, list) ->
+            item(key = "dev-" + device.deviceId) {
+                Text((if (device.deviceId == manager.deviceId) "This TV" else device.deviceName) + " · " + device.appLabel,
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
+            }
+            items(list, key = { it.profileId + "|" + it.slot }) { b ->
+                val open = (b.profileId + "|" + b.slot) in unlocked
+                ListItem(
+                    selected = false, onClick = { acting = b },
+                    headlineContent = { Text(b.name) },
+                    supportingContent = { Text("${b.profileName} · saved ${age(b.savedAtMs)} · ${if (open) "Unlocked" else "Locked"}") },
+                    modifier = Modifier.widthIn(max = 720.dp),
+                )
+            }
+        }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    savedPreview?.let { p ->
+        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); savedPreview = null; status = "Restored" } }, onBack = { savedPreview = null })
+    }
+    acting?.let { b ->
+        val key = b.profileId + "|" + b.slot
+        TvDialog({ acting = null }) {
+            Text(b.name, style = MaterialTheme.typography.headlineSmall)
+            Text("${b.profileName} · ${b.device.deviceName} · saved ${age(b.savedAtMs)} · ${if (key in unlocked) "unlocked" else "locked"}",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ListItem(
+                selected = false,
+                onClick = { scope.launch { savedPreview = runCatching { manager.preview(b) }.getOrNull(); if (savedPreview == null) status = "Couldn't read that backup"; acting = null } },
+                headlineContent = { Text("Restore…") },
+                supportingContent = { Text("Shows what would change first") },
+                modifier = Modifier.focusRequester(actFirst),
+            )
+            if (key !in unlocked) ListItem(
+                selected = false, onClick = { unlocked = unlocked + key },
+                headlineContent = { Text("Unlock") },
+                supportingContent = { Text("Lets it be deleted; it locks again when you leave this page") },
+            ) else ListItem(
+                selected = false, onClick = { deleting = b; acting = null },
+                headlineContent = { Text("Delete…") },
+                modifier = Modifier.focusRequester(deleteFocus),
+            )
+        }
+        // Unlock is replaced by Delete: focus goes with it rather than being left nowhere.
+        if (key in unlocked) LaunchedEffect(key) { repeat(12) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { deleteFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
+        // The dialog's window comes up a frame or two later: asked until it's there.
+        LaunchedEffect(b) { repeat(12) { kotlinx.coroutines.android.awaitFrame(); if (runCatching { actFirst.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(30) } }
+    }
+    deleting?.let { b ->
+        dev.nitrate.tv.ui.pages.ConfirmChange(
+            "Delete ${b.name}?",
+            listOf("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It can't be brought back."),
+            action = "Delete",
+            onConfirm = { scope.launch { status = manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Couldn't delete: ${it.message ?: "server unreachable"}" }); refresh++; refocus = true } },
+            onDismiss = { deleting = null },
+        )
+    }
     choosing?.let { list ->
         RestoreChooser(
             title = "Restore from…", intro = null, backups = list, manager = manager, dismissLabel = "Cancel",

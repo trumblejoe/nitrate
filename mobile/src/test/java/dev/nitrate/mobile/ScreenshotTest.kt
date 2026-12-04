@@ -1497,6 +1497,24 @@ class ScreenshotTest {
         check(saved.collageLines == dev.nitrate.core.pages.CollageLines.DIRECTOR) { "the lines picked are saved for this list, was ${saved.collageLines}" }
     }
 
+    /** Settings → Device backup → Saved backups: Save files "1_<date>" under This device, locked; Unlock turns into Delete, which asks first. */
+    @Test fun savedBackups() {
+        shoot("phone-saved-backups", act = {
+            settle(800)
+            compose.onNodeWithText("Save").performScrollTo().performClick()
+            compose.waitForIdle(); settle(1_200); compose.waitForIdle()
+            compose.onNodeWithText("This device · Phone or tablet").assertExists()
+            compose.onNodeWithText("Locked", substring = true).assertExists()
+            compose.onNodeWithText("Unlock").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Delete").performScrollTo().performClick()
+            compose.waitForIdle(); settle(400)
+        }, wholeScreen = true) { a -> androidx.compose.foundation.lazy.LazyColumn { item { dev.nitrate.mobile.ui.DeviceBackupSection(a.container.backups) } } }
+        compose.onNodeWithText("can't be brought back", substring = true).assertExists()
+        val saved = kotlinx.coroutines.runBlocking { shot!!.backups.savedBackups() }
+        check(saved.size == 1 && saved[0].slot == 1) { "one saved backup in slot 1: $saved" }
+    }
+
     /** Corridor, Panes and Pavement on the phone (held upright). */
     @Test fun browseCorridor() = shoot("phone-browse-corridor", setup = { c ->
         c.displaySettings.saveView("user-1", "browse/lib-movies", dev.nitrate.core.pages.BrowseOptions(view = dev.nitrate.core.pages.BrowseView.CORRIDOR))

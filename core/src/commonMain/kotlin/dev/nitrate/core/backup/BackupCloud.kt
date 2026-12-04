@@ -26,6 +26,24 @@ class BackupCloud(private val server: MediaServer) {
         server.saveCustomPrefs(index + (backup.deviceId to json.encodeToString(BackupSummary.serializer(), backup.summary)), DeviceBackups.INDEX_PREFS)
     }
 
+    /** [profileIds]' saved backups (each profile's in its own entry, by slot). */
+    suspend fun saved(profileIds: Collection<String>): List<SavedBackup> = profileIds.flatMap { id ->
+        server.loadCustomPrefs(SavedBackups.prefsId(id)).values.mapNotNull { runCatching { json.decodeFromString<SavedBackup>(it) }.getOrNull() }
+    }
+
+    /** Keeps [backup] in its profile's slot (re-reading the profile's entry so its other slots stay). */
+    suspend fun save(backup: SavedBackup) {
+        val id = SavedBackups.prefsId(backup.profileId)
+        val now = server.loadCustomPrefs(id)
+        server.saveCustomPrefs(now + (backup.slot.toString() to json.encodeToString(SavedBackup.serializer(), backup)), id)
+    }
+
+    /** Removes a saved backup (the app only offers this once it's unlocked). */
+    suspend fun delete(backup: SavedBackup) {
+        val id = SavedBackups.prefsId(backup.profileId)
+        server.saveCustomPrefs(server.loadCustomPrefs(id) - backup.slot.toString(), id)
+    }
+
     /**
      * Before a reinstalled device starts backing up again, keeps its old backup as a separate
      * "(earlier)" entry, so the new defaults don't replace settings the user may still want.

@@ -929,6 +929,61 @@ class TvScreenshotTest {
     }
 
     /** Settings → Display → Pages → a library: its tabs, shown or not, and adding your own. */
+    /**
+     * Settings → Device backup → Saved backups: Save a backup files it under this TV and its display
+     * profile as "1_<date>", locked; opening it offers Restore… and Unlock; unlocked, Delete… asks
+     * first (Cancel focused) and removes it from the server.
+     */
+    @Test fun savedBackups() {
+        lateinit var container: AppContainer
+        shoot("tv-saved-backups", setup = { c -> container = c }, act = {
+            settle(800)
+            repeat(6) { if (!focusedHasText("Save a backup")) { press("down"); settle(150) } }
+            check(focusedHasText("Save a backup")) { "Save a backup is on the page; focused: ${focusedNodes()}" }
+            press("ok")
+            var saved = runBlocking { container.backups.savedBackups() }
+            repeat(30) { if (saved.isEmpty()) { settle(200); saved = runBlocking { container.backups.savedBackups() } } }
+            check(saved.size == 1 && saved[0].slot == 1 && saved[0].locked) { "one backup saved, slot 1, locked: $saved" }
+            settle(600)
+            check(shows(saved[0].name) && shows("This TV") && shows("Locked")) { "listed under This TV, by its name, locked" }
+            repeat(6) { if (!focusedHasText(saved[0].name)) { press("down"); settle(150) } }
+            press("ok")
+            settle(600)
+            check(shows("Restore…") && shows("Unlock") && !shows("Delete…")) { "Restore and Unlock; no Delete while locked" }
+            check(focusedHasText("Restore")) { "Restore takes focus; focused: ${focusedNodes()}" }
+            press("down")
+            check(focusedHasText("Unlock")) { "Unlock below it; focused: ${focusedNodes()}" }
+            press("ok")
+            settle(400)
+            check(shows("Delete…")) { "unlocked, Delete shows" }
+            press("ok")
+            settle(600)
+            check(focusedHasText("Cancel") && shows("It can't be brought back")) { "deleting asks first, Cancel focused" }
+            press("right")
+            press("ok")
+            repeat(30) { if (saved.isNotEmpty()) { settle(200); saved = runBlocking { container.backups.savedBackups() } } }
+            check(saved.isEmpty()) { "deleted from the server: $saved" }
+        }) { c -> dev.nitrate.tv.ui.settings.DeviceBackupScreen(c.backups) }
+    }
+
+    /** Restoring a saved backup lists "Display settings" among the differences and puts its display settings back into this device's profile. */
+    @Test fun savedBackupRestoresDisplay() {
+        lateinit var container: AppContainer
+        shoot("tv-saved-backup-restore", setup = { c ->
+            container = c
+            c.displaySettings.savePrefs("user-1", rowsHome.copy(tvClock = true))
+        }, act = {
+            val backups = container.backups
+            val saved = runBlocking { backups.saveBackup().getOrThrow() }
+            runBlocking { container.displaySettings.savePrefs("user-1", rowsHome.copy(tvClock = false)) }
+            val preview = runBlocking { backups.preview(saved) }
+            check(preview.differences.any { it.setting == "Display settings" }) { "the display settings show as a difference: ${preview.differences}" }
+            runBlocking { backups.apply(preview) }
+            val now = runBlocking { container.displaySettings.prefs("user-1").first() }
+            check(now.tvClock) { "the clock is back on, as saved" }
+        }) { c -> dev.nitrate.tv.ui.settings.DeviceBackupScreen(c.backups) }
+    }
+
     /** A library's sections (opened from This page's Sections): only the sections, the first taking focus. */
     @Test fun libraryTabsSetup() = shoot("tv-library-tabs-setup", act = {
         settle(800)

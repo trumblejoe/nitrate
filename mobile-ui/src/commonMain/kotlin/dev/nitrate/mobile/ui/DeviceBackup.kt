@@ -207,6 +207,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
             modifier = Modifier.clickable { status = null; pickers.open() },
             headlineContent = { Text("Import from a file") },
         )
+        SavedBackupsSection(manager, onStatus = { status = it })
     }
     choosing?.let { list ->
         RestoreChooser(
@@ -216,5 +217,71 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
     }
     filePreview?.let { p ->
         DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); filePreview = null; status = "Restored" } }, onBack = { filePreview = null })
+    }
+}
+
+/**
+ * Saved backups: up to three per display profile, saved by hand and kept locked on the server; listed
+ * by the device that saved them. Each: Restore (differences first), or Unlock, then Delete (asked
+ * first). Unlocked only while this page is open.
+ */
+@Composable
+private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var refresh by remember { mutableStateOf(0) }
+    val saved by androidx.compose.runtime.produceState<List<dev.nitrate.core.backup.SavedBackup>?>(null, refresh) { value = runCatching { manager.savedBackups() }.getOrNull() }
+    val profile by androidx.compose.runtime.produceState<Pair<String, String>?>(null, refresh) { value = manager.currentProfile() }
+    var unlocked by remember { mutableStateOf(emptySet<String>()) }
+    var deleting by remember { mutableStateOf<dev.nitrate.core.backup.SavedBackup?>(null) }
+    var preview by remember { mutableStateOf<RestorePreview?>(null) }
+    val max = dev.nitrate.core.backup.SavedBackups.MAX
+    val mine = saved.orEmpty().count { it.profileId == profile?.first }
+    Column(Modifier.padding(top = 16.dp)) {
+        Text("Saved backups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
+        Text("Up to $max per display profile, kept locked on your server until you unlock and delete one." + (profile?.let { " “${it.second}” has $mine of $max." } ?: ""),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        ListItem(
+            headlineContent = { Text("Save a backup") },
+            supportingContent = { Text(if (mine >= max) "Full: unlock and delete one to save another" else "This device's settings and its display profile's") },
+            trailingContent = {
+                OutlinedButton(enabled = profile != null && mine < max, onClick = {
+                    onStatus("Saving…")
+                    scope.launch { onStatus(manager.saveBackup().fold({ "Saved ${it.name}" }, { "Couldn't save: ${it.message ?: "server unreachable"}" })); refresh++ }
+                }) { Text("Save") }
+            },
+        )
+        val groups = dev.nitrate.core.backup.SavedBackups.byDevice(saved.orEmpty())
+        if (saved != null && groups.isEmpty()) Text("None saved yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        groups.forEach { (device, list) ->
+            Text((if (device.deviceId == manager.deviceId) "This device" else device.deviceName) + " · " + device.appLabel,
+                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
+            list.forEach { b ->
+                val key = b.profileId + "|" + b.slot
+                val open = key in unlocked
+                ListItem(
+                    headlineContent = { Text(b.name) },
+                    supportingContent = { Text("${b.profileName} · saved ${backupAge(b.savedAtMs)} · ${if (open) "Unlocked" else "Locked"}") },
+                    trailingContent = {
+                        androidx.compose.foundation.layout.Row {
+                            TextButton(onClick = { scope.launch { preview = runCatching { manager.preview(b) }.getOrNull(); if (preview == null) onStatus("Couldn't read that backup") } }) { Text("Restore") }
+                            if (open) TextButton(onClick = { deleting = b }) { Text("Delete") }
+                            else TextButton(onClick = { unlocked = unlocked + key }) { Text("Unlock") }
+                        }
+                    },
+                )
+            }
+        }
+    }
+    preview?.let { p ->
+        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onStatus("Restored") } }, onBack = { preview = null })
+    }
+    deleting?.let { b ->
+        NitrateDialog(
+            onDismissRequest = { deleting = null },
+            title = { Text("Delete ${b.name}?") },
+            text = { Text("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It can't be brought back.") },
+            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Couldn't delete: ${it.message ?: "server unreachable"}" })); refresh++ } }) { Text("Delete") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+        )
     }
 }

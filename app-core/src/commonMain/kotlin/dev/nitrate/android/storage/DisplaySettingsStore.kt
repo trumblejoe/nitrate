@@ -311,6 +311,27 @@ class DisplaySettingsStore(
         store.edit { it[stringPreferencesKey("base_$userId")] = json.encodeToString(base) }
     }
 
+    /** [profileId]'s own settings, names without the profile's prefix: a saved backup's display part. */
+    suspend fun profileEntries(userId: String, profileId: String): Map<String, String> {
+        val prefix = DisplayProfiles.prefix(profileId)
+        return entries(store.data.first(), userId).filterKeys { it.startsWith(prefix) }.mapKeys { it.key.removePrefix(prefix) }
+    }
+
+    /**
+     * Replaces the settings of the profile this device uses with [profile] (a saved backup's display
+     * part); on a built-in profile, a new one named after this device takes them (built-ins never change).
+     * Shared settings (custom pages, languages…) are left as they are.
+     */
+    suspend fun restoreProfile(userId: String, profile: Map<String, String>) {
+        store.edit { prefs ->
+            val id = writableProfile(prefs, userId, PREFS)
+            val prefix = DisplayProfiles.prefix(id)
+            entries(prefs, userId).keys.filter { it.startsWith(prefix) }.forEach { prefs.remove(prefKey(userId, it)) }
+            profile.filterKeys { !DisplayProfiles.isShared(it) }.forEach { (name, raw) -> prefs[prefKey(userId, prefix + name)] = raw }
+        }
+        onChanged(userId)
+    }
+
     /** All of a user's entries, name to JSON. */
     suspend fun export(userId: String): Map<String, String> = entries(store.data.first(), userId)
 
