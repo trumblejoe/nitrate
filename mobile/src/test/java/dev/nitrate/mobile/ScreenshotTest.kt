@@ -1241,6 +1241,25 @@ class ScreenshotTest {
 
     @Test fun libraryTab() = shoot("phone-library-tab") { MainScreen(it, onSignedOut = {}, startOnLibrary = true) }
 
+    /** The Library page's own order (Shows before Movies) and the Arrange sheet that sets it, with a library hidden. */
+    @Test fun libraryArrange() = shoot(
+        "phone-library-arrange",
+        setup = { c -> c.displaySettings.savePrefs("user-1", DisplayPrefs(mobileLibraryOrder = listOf("lib-shows", "lib-movies"))) },
+        act = {
+            val shows = compose.onNodeWithText("Shows").fetchSemanticsNode().boundsInRoot
+            val movies = compose.onNodeWithText("Movies").fetchSemanticsNode().boundsInRoot
+            check(shows.top < movies.top || (shows.top == movies.top && shows.left < movies.left)) { "Shows comes first: $shows / $movies" }
+            compose.onNodeWithText("Arrange").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Show Movies").performClick()
+            compose.waitForIdle()
+            settle(600)
+            val left = compose.onAllNodesWithText("Movies").fetchSemanticsNodes()
+            check(left.size == 1) { "Movies is hidden from the page, still listed in the sheet: ${left.map { it.boundsInRoot to it.config }}" }
+        },
+        wholeScreen = true,
+    ) { MainScreen(it, onSignedOut = {}, startOnLibrary = true) }
+
     @Test fun libraryRecommended() = shoot("phone-library-movies") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
 
     /** A library's All tab with Home's look: tinted background, pill tabs, the compact bar; Fixed grid keeps them at the top. */

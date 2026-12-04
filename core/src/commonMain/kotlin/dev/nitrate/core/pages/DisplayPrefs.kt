@@ -152,6 +152,10 @@ data class DisplayPrefs(
     val tvHiddenStops: Set<String> = emptySet(),
     /** Group suggestions answered "Not now" (`MenuGroups.suggestionKey`), never offered again. */
     val tvGroupSuggestionsDismissed: Set<String> = emptySet(),
+    /** Phones and tablets: the Library page's own order of libraries (ids), apart from the TV menu's; null: the server's ([LibraryOrder]). */
+    val mobileLibraryOrder: List<String>? = null,
+    /** Phones and tablets: libraries left off the Library page (ids), shown again from its Arrange sheet. */
+    val mobileHiddenLibraries: Set<String> = emptySet(),
     /** Playlists pinned to Home as tabs (TV), id → name, in order. */
     val homePlaylists: Map<String, String> = emptyMap(),
     /** Playlists added to the menu as stops `playlist:<id>` (TV), id → name. */

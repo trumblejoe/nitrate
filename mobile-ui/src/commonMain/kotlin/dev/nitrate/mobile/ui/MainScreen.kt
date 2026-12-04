@@ -179,7 +179,10 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
         if (fresh.isSuccess || value == null) value = fresh
     }
     val result = views
-    val easy = LocalDisplayPrefs.current.easyMode
+    val prefs = LocalDisplayPrefs.current
+    val easy = prefs.easyMode
+    var arranging by remember { mutableStateOf(false) }
+    if (arranging) result?.getOrNull()?.let { ArrangeLibrariesSheet(actions, it, prefs) { arranging = false } }
     when {
         result == null -> Loading(modifier)
         result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: "Couldn't load libraries", modifier = modifier)
@@ -193,12 +196,16 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                    Text("Library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        // The page's own order and hidden libraries (the TV menu keeps its own).
+                        androidx.compose.material3.TextButton(onClick = { arranging = true }) { Text("Arrange", color = accentTextColor()) }
+                    }
                 }
             }
             // The household's channels, when the server has them and the plugin is on.
             item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { ChannelsEntry(actions) }
-            items(result.getOrThrow(), key = { it.id }) { view ->
+            items(dev.nitrate.core.pages.LibraryOrder.shown(result.getOrThrow(), prefs.mobileLibraryOrder, prefs.mobileHiddenLibraries) { it.id }, key = { it.id }) { view ->
                 MediaCard(view, actions.server.cardImage(view, CardShape.WIDE), CardShape.WIDE, onClick = { actions.open(view) }, title = view.name, sharedKey = "lib-${view.id}")
             }
             // Comics from other servers (OPDS, CLU), after the libraries.
