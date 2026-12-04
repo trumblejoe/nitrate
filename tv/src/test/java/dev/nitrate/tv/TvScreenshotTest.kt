@@ -4256,9 +4256,8 @@ class TvScreenshotTest {
     }
 
     private fun nightState(): dev.nitrate.android.nights.NightState {
-        val P = dev.nitrate.core.nights.NightPerson
         return dev.nitrate.android.nights.NightState(
-            people = listOf(P("user-1", "Joe", P.Kind.HERE), P("user-2", "Will", P.Kind.HERE), P("user-5", "Tommy", P.Kind.HERE)),
+            people = listOf(dev.nitrate.core.nights.NightPerson("user-1", "Joe", dev.nitrate.core.nights.NightPerson.Kind.HERE), dev.nitrate.core.nights.NightPerson("user-2", "Will", dev.nitrate.core.nights.NightPerson.Kind.HERE), dev.nitrate.core.nights.NightPerson("user-5", "Tommy", dev.nitrate.core.nights.NightPerson.Kind.HERE)),
             here = setOf("user-1", "user-2"),
         )
     }
@@ -4281,17 +4280,15 @@ class TvScreenshotTest {
      */
     @Test fun movieNightPicks() = shoot("tv-movie-night-picks", setup = { c ->
         c.refreshCompanionForTests()
-        val K = dev.nitrate.core.model.ItemKind
-        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
-        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", K.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
+        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
         val ep5 = ep.copy(id = "s1e5", name = "Everything Changes", indexNumber = 5)
-        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
-        val Pick = dev.nitrate.core.nights.Pick
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
         c.movieNights.showForTests(nightState().copy(
             picks = listOf(
-                Pick(listOf(film), "Because you watched Interstellar"),
-                Pick(listOf(ep, ep5), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
-                Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+                dev.nitrate.core.nights.Pick(listOf(film), "Because you watched Interstellar"),
+                dev.nitrate.core.nights.Pick(listOf(ep, ep5), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
+                dev.nitrate.core.nights.Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
             ),
             votes = mapOf("user-1" to "m1", "user-2" to "s1e4"),
         ))

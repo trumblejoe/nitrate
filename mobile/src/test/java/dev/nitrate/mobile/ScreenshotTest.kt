@@ -1056,9 +1056,8 @@ class ScreenshotTest {
 
     /** The watch diary. */
     private fun nightState(): dev.nitrate.android.nights.NightState {
-        val P = dev.nitrate.core.nights.NightPerson
         return dev.nitrate.android.nights.NightState(
-            people = listOf(P("user-1", "Joe", P.Kind.HERE), P("user-2", "Will", P.Kind.HERE), P("user-5", "Tommy", P.Kind.HERE)),
+            people = listOf(dev.nitrate.core.nights.NightPerson("user-1", "Joe", dev.nitrate.core.nights.NightPerson.Kind.HERE), dev.nitrate.core.nights.NightPerson("user-2", "Will", dev.nitrate.core.nights.NightPerson.Kind.HERE), dev.nitrate.core.nights.NightPerson("user-5", "Tommy", dev.nitrate.core.nights.NightPerson.Kind.HERE)),
             here = setOf("user-1", "user-2"),
         )
     }
@@ -1071,15 +1070,13 @@ class ScreenshotTest {
     /** Tonight's three: a film, a group's next part (Group · Will, never its unwatched name), a film from the queue. */
     @Test fun movieNightPicks() = shoot("phone-movie-night-picks", setup = { c ->
         c.refreshCompanionForTests()
-        val K = dev.nitrate.core.model.ItemKind
-        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
-        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", K.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
-        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
-        val Pick = dev.nitrate.core.nights.Pick
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L, officialRating = "PG-13")
+        val ep = dev.nitrate.core.model.MediaItem("s1e4", "The Secret Door", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1", seriesName = "The Night Reel", seasonNumber = 1, indexNumber = 4, runtimeMs = 34 * 60_000L)
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L, officialRating = "PG")
         c.movieNights.showForTests(nightState().copy(picks = listOf(
-            Pick(listOf(film), "Because you watched Interstellar"),
-            Pick(listOf(ep, ep.copy(id = "s1e5", indexNumber = 5)), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
-            Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
+            dev.nitrate.core.nights.Pick(listOf(film), "Because you watched Interstellar"),
+            dev.nitrate.core.nights.Pick(listOf(ep, ep.copy(id = "s1e5", indexNumber = 5)), "Next with Will, who's here", groupId = "g1", groupTitleId = "series-1"),
+            dev.nitrate.core.nights.Pick(listOf(queued), "From tonight's queue, added by Priya", fromQueue = true),
         )))
     }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
@@ -1106,9 +1103,8 @@ class ScreenshotTest {
 
     /** A phone in someone's movie night: tonight's three with their votes, the user's own marked, Vote on the others. */
     @Test fun joinedNight() = shoot("phone-joined-night", setup = { c ->
-        val K = dev.nitrate.core.model.ItemKind
-        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L)
-        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L)
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L)
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", dev.nitrate.core.model.ItemKind.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L)
         val night = dev.nitrate.core.nights.ServerNight("n1", "Joe", isHost = false, joined = true,
             picks = listOf(dev.nitrate.core.nights.NightVoteCount("m1", 2), dev.nitrate.core.nights.NightVoteCount("m2", 1)), myVote = "m1")
         c.movieNights.joinedForTests(dev.nitrate.android.nights.JoinedNight(night, listOf(film, queued)))
