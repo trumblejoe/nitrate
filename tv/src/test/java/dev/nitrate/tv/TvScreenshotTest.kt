@@ -4080,6 +4080,38 @@ class TvScreenshotTest {
 
     @Test fun pinPad() = shoot("tv-pin-pad") { dev.nitrate.tv.ui.profiles.PinPad("Enter Sam's PIN", check = { false }, onDone = {}, onDismiss = {}) }
 
+    // Family: the parent PIN, locked titles and a child's limits.
+    private fun childState(goodnight: Boolean) = dev.nitrate.android.family.ChildTime.State(
+        "user-1:kids", "Mia", dev.nitrate.core.family.ChildLimits(), dev.nitrate.core.family.ChildDay("2026-12-04", watchedMs = 55 * 60_000L),
+        if (goodnight) dev.nitrate.core.family.TimeStatus(35, 0, stopped = true, reason = dev.nitrate.core.family.StopReason.BEDTIME)
+        else dev.nitrate.core.family.TimeStatus(35, 8, stopped = false, reason = dev.nitrate.core.family.StopReason.BEDTIME),
+        goodnight = goodnight, brightness = 1f,
+    )
+
+    @Test fun familyNoPin() = shoot("tv-family-no-pin", { c -> c.family.setParentPin(null) }) { c -> dev.nitrate.tv.ui.family.FamilyScreen(c, onBack = {}) }
+
+    @Test fun family() = shoot("tv-family", { c ->
+        c.family.setParentPin("2468")
+        c.family.setSettings(dev.nitrate.core.family.TitleLockSettings(aboveAge = 12))
+        c.displaySettings.createProfile("user-1", "Mia", "tv")
+        c.displaySettings.profiles("user-1").first().first().let { c.childTime.setLimits("user-1:" + it.id, dev.nitrate.core.family.ChildLimits()) }
+    }) { c -> dev.nitrate.tv.ui.family.FamilyScreen(c, onBack = {}, startOpen = true) }
+
+    @Test fun familyChildLimits() = shoot("tv-family-child-limits") {
+        dev.nitrate.tv.ui.family.ChildLimitsDialog("Mia", dev.nitrate.core.family.ChildLimits(), onChange = {}, onDismiss = {})
+    }
+
+    @Test fun familyParentUnlock() = shoot("tv-family-unlock-choice") { dev.nitrate.tv.ui.family.UnlockChoice(onChoose = {}) }
+
+    @Test fun familyWarn() = shoot("tv-family-warn") { dev.nitrate.tv.ui.family.WarnNote(childState(goodnight = false)) }
+
+    @Test fun familyGoodnight() = shoot("tv-family-goodnight") { dev.nitrate.tv.ui.family.Goodnight(childState(goodnight = true), onAsk = {}) }
+
+    @Test fun familyOneMore() = shoot("tv-family-one-more") { c ->
+        val episode = dev.nitrate.core.model.MediaItem("e6", "Rock pools", dev.nitrate.core.model.ItemKind.EPISODE, seriesName = "Pebble Bay", seasonNumber = 1, indexNumber = 6, runtimeMs = 11 * 60_000L)
+        dev.nitrate.tv.ui.family.AskGrownUp(c.childTime, c.family, dev.nitrate.android.family.ChildTime.Ask(childState(goodnight = true), episode))
+    }
+
     private val moviesLibrary = dev.nitrate.core.model.MediaItem("lib-movies", "Movies", dev.nitrate.core.model.ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.MOVIES)
 
     @Test fun browse() = shoot("tv-browse") { c ->

@@ -143,8 +143,12 @@ class DownloadManager(
         val user = server.userId ?: return 0
         val url = server.serverUrl ?: return 0
         val existing = mine(store.data.value).map { it.itemId }.toSet()
-        val fresh = items.filter { it.isPlayable && it.id !in existing }.distinctBy { it.id }
-        if (fresh.isEmpty()) return 0
+        val unrated = items.filter { it.isPlayable && it.id !in existing }.distinctBy { it.id }
+        if (unrated.isEmpty()) return 0
+        // An episode keeps its show's age rating, so a device's lock on grown-up titles still holds offline.
+        val showRatings = unrated.filter { dev.nitrate.core.family.TitleLock.needsSeriesRating(it) }.mapNotNull { it.seriesId }.distinct()
+            .associateWith { id -> runCatching { server.getItem(id).officialRating }.getOrNull() }
+        val fresh = unrated.map { item -> item.seriesId?.let { showRatings[it] }?.takeIf { dev.nitrate.core.family.TitleLock.needsSeriesRating(item) }?.let { item.copy(officialRating = it) } ?: item }
         val created = now()
         store.update { data ->
             data.copy(records = data.records + fresh.mapIndexed { i, item ->

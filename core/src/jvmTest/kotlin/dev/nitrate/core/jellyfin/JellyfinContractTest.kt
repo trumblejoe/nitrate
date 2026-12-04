@@ -74,6 +74,7 @@ class JellyfinContractTest {
             path.endsWith("/Library/VirtualFolders") -> """[{"Name":"Films","CollectionType":"movies","ItemId":"$HEX","LibraryOptions":{"PreferredMetadataLanguage":"en","MetadataCountryCode":"US","SaveLocalMetadata":false,"MetadataSavers":[],"AutomaticRefreshIntervalDays":0,"TypeOptions":[{"Type":"Movie","MetadataFetchers":["TheMovieDb"],"MetadataFetcherOrder":["TheMovieDb","The Open Movie Database"],"ImageFetchers":["TheMovieDb"],"ImageFetcherOrder":["TheMovieDb"],"ImageOptions":[{"Type":"Backdrop","Limit":3,"MinWidth":1280}]}],"EnableRealtimeMonitor":true}}]"""
             path.endsWith("/Libraries/AvailableOptions") -> """{"MetadataSavers":[{"Name":"Nfo","DefaultEnabled":false}],"TypeOptions":[{"Type":"Movie","MetadataFetchers":[{"Name":"TheMovieDb","DefaultEnabled":true},{"Name":"The Open Movie Database","DefaultEnabled":true}],"ImageFetchers":[{"Name":"TheMovieDb","DefaultEnabled":true},{"Name":"Fanart","DefaultEnabled":false}]}]}"""
             path.endsWith("/Localization/Cultures") -> """[{"Name":"English","DisplayName":"English","TwoLetterISOLanguageName":"en","ThreeLetterISOLanguageName":"eng"}]"""
+            path.endsWith("/Localization/ParentalRatings") -> """[{"Name":"TV-14","Value":14,"RatingScore":{"score":14,"subScore":null}},{"Name":"PG","Value":10}]"""
             path.endsWith("/Localization/Countries") -> """[{"Name":"US","DisplayName":"United States","TwoLetterISORegionName":"US","ThreeLetterISORegionName":"USA"}]"""
             path.endsWith("/Images") -> """[{"ImageType":"Primary","ImageTag":"t","Width":1000,"Height":1500},{"ImageType":"Backdrop","ImageIndex":1,"ImageTag":"b","Width":1920,"Height":1080}]"""
             path.endsWith("/RemoteImages") -> """{"Images":[{"Url":"http://x/a.jpg","ProviderName":"TheMovieDb","Width":1000,"Height":1500,"Language":"en","CommunityRating":7.5}],"TotalRecordCount":1}"""
@@ -273,6 +274,7 @@ class JellyfinContractTest {
         assertTrue("\"Nfo\"" in savedOptions && "\"de\"" in savedOptions && "\"MinWidth\":1280" in savedOptions && "EnableRealtimeMonitor" in savedOptions)
         assertEquals("en", client.metadataLanguages().single().code)
         assertEquals("United States", client.metadataCountries().single().name)
+        assertEquals(listOf(dev.nitrate.core.family.ParentalRatingInfo("TV-14", 14), dev.nitrate.core.family.ParentalRatingInfo("PG", 10)), client.parentalRatings())
         client.scanAllLibraries()
         assertEquals(dev.nitrate.core.admin.TaskState.RUNNING, client.tasks().single().state)
         client.startTask("t1")

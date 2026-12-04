@@ -88,7 +88,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
         items(mine, key = { "mine:" + it.id }) { p ->
             ListItem(
                 selected = p.id == active,
-                onClick = { scope.launch { store.useProfile(user, p.id); status = "This TV now uses ${p.name}" } },
+                onClick = { container.childTime.leave { scope.launch { store.useProfile(user, p.id); status = "This TV now uses ${p.name}" } } },
                 headlineContent = { Text(p.name) },
                 supportingContent = if (p.id == active) { { Text("✓ This TV") } } else null,
                 modifier = Modifier.widthIn(max = 760.dp).then(if (p.id == mine.first().id) Modifier.focusRequester(first) else Modifier),
@@ -117,7 +117,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
 
     naming?.let { (from, suggested) ->
         NameDialog("Name the new profile", suggested, onDismiss = { naming = null }) { name ->
-            scope.launch { store.createProfile(user, name, from); naming = null; status = "This TV now uses $name" }
+            container.childTime.leave { scope.launch { store.createProfile(user, name, from); naming = null; status = "This TV now uses $name" } }
         }
     }
     renaming?.let { p ->

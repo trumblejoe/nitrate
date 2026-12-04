@@ -238,3 +238,19 @@ internal fun UserDataDto?.toUserState() = UserState(
     lastPlayedMs = this?.lastPlayedDate?.let { runCatching { kotlin.time.Instant.parse(it).toEpochMilliseconds() }.getOrNull() },
     playCount = this?.playCount ?: 0,
 )
+
+/**
+ * The server's ratings and their ages. Jellyfin 10.10 and later give a `RatingScore` (its `score` is
+ * the age; written in camelCase even in PascalCase answers), older ones only `Value`.
+ */
+internal fun parentalRatingsOf(body: String): List<dev.nitrate.core.family.ParentalRatingInfo> {
+    val array = kotlinx.serialization.json.Json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray ?: return emptyList()
+    fun kotlinx.serialization.json.JsonObject.any(vararg keys: String) = keys.firstNotNullOfOrNull { this[it] }
+    fun kotlinx.serialization.json.JsonElement?.int() = (this as? kotlinx.serialization.json.JsonPrimitive)?.content?.toIntOrNull()
+    return array.mapNotNull { e ->
+        val o = e as? kotlinx.serialization.json.JsonObject ?: return@mapNotNull null
+        val name = (o.any("Name", "name") as? kotlinx.serialization.json.JsonPrimitive)?.content?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val score = (o.any("RatingScore", "ratingScore") as? kotlinx.serialization.json.JsonObject)?.any("score", "Score").int()
+        dev.nitrate.core.family.ParentalRatingInfo(name, score ?: o.any("Value", "value").int())
+    }
+}

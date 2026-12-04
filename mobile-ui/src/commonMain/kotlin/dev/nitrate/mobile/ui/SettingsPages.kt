@@ -342,6 +342,10 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             SettingsPage.BACKUP -> {
                 item { DeviceBackupSection(c.backups) }
             }
+            SettingsPage.FAMILY -> {
+                item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
+                item { dev.nitrate.mobile.ui.family.FamilySection(c, onLeave = { actions.nav.popBackStack() }) }
+            }
             SettingsPage.REMOTE -> item { RemoteTargets(actions) }
             SettingsPage.UPDATES -> {
                 item { UpdatesSection(c.updater) }

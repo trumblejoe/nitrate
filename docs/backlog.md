@@ -12,6 +12,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Movie night: the TV's QR code scanned from a sofa (size, distance, the address the TV uses reaching guests' phones on the home Wi-Fi), and the guest page in phone browsers (Safari, Chrome; posters loading without signing in, the base path, the 8-second refresh).
 - Movie night: "asked" and "changed" news reaching phones in time (join prompt, votes appearing on the TV), several accounts on one TV counting their own history (device tokens), and a group's pick counting as Group for the members here.
 - Movie night: the deal's feel on a real library (moods from Jellyfin's genres and tags, time fit with episodes, Deal again variety, Because you watched tags), and the TV screens' focus and look (not compiled or shot in the cloud session that built them: no Android SDK there).
+- Family, locked titles: the PIN pad over a remote Play from another app and over SyncPlay on a TV; "Everything for 2 hours" locking again when the TV sleeps (Android TV's own sleep, Fire TV's screensaver); Google TV's channels and Play Next dropping a title once it's locked; a new-episode notification for a locked show never coming.
+- Family, bedtime: the wind-down's dimming over the player and video surfaces (HDR, tunneled playback) and the sound fading on each player (ExoPlayer volume with passthrough to a receiver may not fade: bitstreamed sound has no volume), a long film pausing at bedtime on each platform, the goodnight screen against the TV's own sleep timer and the phone's lock screen, minutes counted while the app is in the background on a phone (picture in picture).
 
 ## Ideas offered, not yet chosen
 

@@ -73,7 +73,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
     }
     naming?.let { (from, suggested) ->
         NameDialog("Name the new profile", suggested, onDismiss = { naming = null }) { n ->
-            scope.launch { store.createProfile(user, n, from); naming = null; onDismiss() }
+            actions.container.childTime.leave { scope.launch { store.createProfile(user, n, from); naming = null; onDismiss() } }
         }
         return
     }
@@ -90,7 +90,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
                 items(mine, key = { "mine:" + it.id }) { p ->
                     var menu by remember { mutableStateOf(false) }
                     ListItem(
-                        modifier = Modifier.clickable { scope.launch { store.useProfile(user, p.id); onDismiss() } },
+                        modifier = Modifier.clickable { actions.container.childTime.leave { scope.launch { store.useProfile(user, p.id); onDismiss() } } },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = { if (p.id == active) Icon(Icons.Default.Check, "Used here", tint = accentColor()) },
                         headlineContent = { Text(p.name) },

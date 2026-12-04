@@ -455,6 +455,16 @@ class DesktopPlayerSession(
         }
     }
 
+    override fun nowPlaying(): dev.nitrate.android.remote.NowPlaying? {
+        val item = _item.value ?: return null
+        return dev.nitrate.android.remote.NowPlaying(item, !_paused.value, _positionMs.value, _durationMs.value)
+    }
+
+    /** The wind-down: lower than the chosen volume, which comes back with the next title. */
+    override fun quieter(fraction: Float) {
+        player.setVolume((_volume.value * fraction.coerceIn(0f, 1f)).toInt())
+    }
+
     override fun handleRemote(command: String, seekMs: Long?) {
         when (command) {
             "Pause", "Stop" -> pause()

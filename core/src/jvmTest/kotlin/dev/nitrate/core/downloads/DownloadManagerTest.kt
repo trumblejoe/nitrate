@@ -116,6 +116,15 @@ class DownloadManagerTest {
     private fun record() = runBlocking { manager.downloads.first().single() }
 
     @Test
+    fun `an episode keeps its show's age rating for the lock offline`() = runBlocking {
+        signIn()
+        val show = USER_DASHED.replace("0123", "5555")
+        itemJson = """{"Id":"${show.replace("-", "")}","Name":"Show","Type":"Series","OfficialRating":"TV-MA"}"""
+        manager.enqueue(listOf(movie.copy(kind = ItemKind.EPISODE, seriesId = show)), DownloadQuality.ORIGINAL, hevc = false)
+        assertEquals("TV-MA", record().item.officialRating)
+    }
+
+    @Test
     fun `original download keeps embedded subtitles and saves external ones beside it`() = runBlocking {
         signIn()
         assertEquals(1, manager.enqueue(listOf(movie), DownloadQuality.ORIGINAL, hevc = false))

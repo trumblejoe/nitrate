@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.profiles
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,7 +132,7 @@ fun ProfilesScreen(
     LaunchedEffect(list.size) { runCatching { first.requestFocus() } }
 
     unlocking?.let { account ->
-        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null })
+        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
     }
     managing?.let { account ->
         ManageProfile(container, account, hasPin = account.key in locked, onChanged = { managing = null; refresh++ }, onDismiss = { managing = null })
@@ -170,7 +171,7 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
     // Changing or removing a PIN needs the current one first.
     var step by remember { mutableStateOf(if (hasPin) "verify" else "menu") }
     when (step) {
-        "verify" -> PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss)
+        "verify" -> PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = container.profiles.tryAgainAt)
         "new" -> PinPad("New PIN for ${account.userName}", confirm = true, check = { true }, onDone = { pin ->
             scope.launch { container.profiles.setPin(account.key, pin); onChanged() }
         }, onDismiss = onDismiss)
@@ -209,7 +210,11 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
  * [confirm], it's a new PIN entered twice.
  */
 @Composable
-fun PinPad(title: String, check: suspend (String) -> Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit, confirm: Boolean = false) {
+fun PinPad(
+    title: String, check: suspend (String) -> Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit, confirm: Boolean = false,
+    /** When the pad may be tried again after wrong tries (`ProfileStore.tryAgainAt`), to say how long to wait. */
+    tryAgainAt: kotlinx.coroutines.flow.Flow<Long>? = null,
+) {
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var again by remember { mutableStateOf<String?>(null) }
@@ -229,7 +234,11 @@ fun PinPad(title: String, check: suspend (String) -> Boolean, onDone: (String) -
             }
             return
         }
-        scope.launch { if (check(pin)) onDone(pin) else { error = "Wrong PIN"; pin = "" } }
+        scope.launch { if (check(pin)) onDone(pin) else {
+                val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Wrong PIN"
+                pin = ""
+            } }
     }
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -284,7 +293,7 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
     val others = accounts?.filter { it.key != container.server.currentAccountKey }
     val manyServers = accounts.orEmpty().map { it.serverUrl }.distinct().size > 1
     unlocking?.let { account ->
-        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null })
+        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
         return
     }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 520) {

@@ -105,7 +105,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             nav.navigate(NowPlayingRoute) { launchSingleTop = true }
         } else nav.playQueue((if (shuffle) items.drop(start).shuffled() else items.drop(start)).map { it.id })
     }
-    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown) { item, fromStart, startMs ->
+    val gate = rememberPlaybackGate(container.plugins, container::playStartMs, container::playTurnedDown, unlock = { container.mayPlay(it) }) { item, fromStart, startMs ->
         scope.launch {
             // A book opens in the reader, from wherever Play was pressed.
             if (item.kind == dev.nitrate.core.model.ItemKind.BOOK) nav.navigate(ComicRoute(item.id))
@@ -209,10 +209,13 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     } else libraries.firstOrNull { dev.nitrate.core.pages.MenuStops.library(it.id) == stop }?.let { nav.navigate(LibraryRoute(it.id), fromHome) }
                 },
                 onSignOut = {
-                    scope.launch {
-                        container.signOut()
-                        val next: Any = if (container.server.savedAccounts().isNotEmpty()) ProfilesRoute else ConnectRoute
-                        nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                    // On a child's profile, the parent PIN first.
+                    container.childTime.leave {
+                        scope.launch {
+                            container.signOut()
+                            val next: Any = if (container.server.savedAccounts().isNotEmpty()) ProfilesRoute else ConnectRoute
+                            nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                        }
                     }
                 },
             ),
@@ -270,12 +273,17 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
     ) {
         composable<ProfilesRoute> {
-            dev.nitrate.tv.ui.profiles.ProfilesScreen(
-                container,
-                onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
-                onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
-                onAdd = { nav.navigate(ConnectRoute) },
-            )
+            // Opened from inside the app on a child's profile: the parent PIN first (not at startup's "Who's watching?").
+            val inside = remember { nav.previousBackStackEntry != null }
+            val screen: @Composable () -> Unit = {
+                dev.nitrate.tv.ui.profiles.ProfilesScreen(
+                    container,
+                    onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
+                    onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
+                    onAdd = { nav.navigate(ConnectRoute) },
+                )
+            }
+            if (inside) dev.nitrate.tv.ui.family.ParentOnlyOnChild(container, onRefused = { nav.popBackStack() }, content = screen) else screen()
         }
         composable<ConnectRoute> {
             ConnectScreen(
@@ -310,16 +318,21 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 onOpenPage = { id -> nav.navigate(CustomPageRoute(id)) },
                 playlistPage = { id, header -> playlistPage(id, header, null) { savePrefs { p -> p.copy(homePlaylists = p.homePlaylists - id, menuPlaylists = p.menuPlaylists - id) } } },
                 onSignOut = {
-                    scope.launch {
-                        container.signOut()
-                        val next: Any = if (container.server.savedAccounts().isNotEmpty()) ProfilesRoute else ConnectRoute
-                        nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                    // On a child's profile, the parent PIN first.
+                    container.childTime.leave {
+                        scope.launch {
+                            container.signOut()
+                            val next: Any = if (container.server.savedAccounts().isNotEmpty()) ProfilesRoute else ConnectRoute
+                            nav.navigate(next) { popUpTo(0) { inclusive = true } }
+                        }
                     }
                 },
             )
             }
         }
         composable<DetailsRoute> { entry ->
+            // A locked title's page asks for the parent PIN first (it can be opened from a link or notification).
+            dev.nitrate.tv.ui.family.UnlockedOnly(container.family, entry.toRoute<DetailsRoute>().itemId, load = { container.server.getItem(it) }, onRefused = { nav.popBackStack() }, quick = true) {
             // Theme music while on details pages (on by default on TV).
             val themeOn = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.themeMusic ?: true
             val themeId = entry.toRoute<DetailsRoute>().itemId
@@ -355,6 +368,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 watchPartners = partnersOn,
                 chat = container.detailsChat(viewing),
             )
+            }
             }
         }
         composable<ComicRoute> { entry ->
@@ -448,7 +462,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             dev.nitrate.tv.ui.settings.DiaryScreen(container.server, groups)
         }
         composable<ServerSettingsRoute> { dev.nitrate.tv.ui.settings.ServerSettingsScreen(container) }
-        composable<DisplayProfilesRoute> { dev.nitrate.tv.ui.settings.DisplayProfilesScreen(container) }
+        composable<DisplayProfilesRoute> {
+            dev.nitrate.tv.ui.family.ParentOnlyOnChild(container, onRefused = { nav.popBackStack() }) { dev.nitrate.tv.ui.settings.DisplayProfilesScreen(container) }
+        }
+        composable<FamilyRoute> { dev.nitrate.tv.ui.family.FamilyScreen(container, onBack = { nav.popBackStack() }) }
         composable<DeviceBackupRoute> { dev.nitrate.tv.ui.settings.DeviceBackupScreen(container.backups) }
         composable<ServerAddressesRoute> {
             dev.nitrate.tv.ui.settings.ServersScreen(
@@ -648,6 +665,14 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             // Leaving the player: what was watched with partners counts for them too.
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { container.afterWatching() } }
             val route = entry.toRoute<PlayerRoute>()
+            // The player's own check (test plays aside): queues, Up Next, Play on and SyncPlay all arrive here.
+            dev.nitrate.tv.ui.family.UnlockedOnly(
+                container.family, route.itemId,
+                load = { id -> container.server.getItem(id) },
+                onRefused = { nav.popBackStack() },
+                check = !route.test,
+                allow = { id -> container.mayPlayId(id) { container.server.getItem(it) } },
+            ) {
             PlayerScreen(
                 repository = container.server,
                 playbackSettings = container.playbackSettings,
@@ -700,16 +725,24 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     }
                 },
             )
+            }
         }
     }
     }
-    if (quickSwitch) dev.nitrate.tv.ui.profiles.QuickSwitchDialog(
-        container,
-        onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
-        onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
-        onDismiss = { quickSwitch = false },
-    )
+    if (quickSwitch) dev.nitrate.tv.ui.family.ParentOnlyOnChild(container, onRefused = { quickSwitch = false }) {
+        dev.nitrate.tv.ui.profiles.QuickSwitchDialog(
+            container,
+            onOpened = { nav.navigate(HomeRoute) { popUpTo(0) { inclusive = true } } },
+            onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
+            onDismiss = { quickSwitch = false },
+        )
+    }
     PlaybackGateDialog(gate)
+    // A locked title asking for the parent PIN, from wherever it was started.
+    dev.nitrate.tv.ui.family.ParentUnlockHost(container.family)
+    // A child's profile: the note before bedtime, the wind-down, goodnight and "Ask a grown-up".
+    LaunchedEffect(Unit) { container.childTime.zoneOffset = { java.util.TimeZone.getDefault().getOffset(it).toLong() } }
+    dev.nitrate.tv.ui.family.ChildTimeHost(container.childTime, container.family)
     // The first-run setup, once signed in; while it shows, the prompts it replaces wait.
     val setupActive by container.setup.active.collectAsState()
     val onHome = nav.currentBackStack.collectAsState().value.any { it.destination.hasRoute(HomeRoute::class) }
@@ -796,7 +829,8 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
     // Leaving the app closes the screensaver, so coming back never finds it on (it used to come on
     // while the app was in the background and still be showing on return).
     val appVisible by dev.nitrate.tv.ui.ambient.TvIdle.visible.collectAsState()
-    LaunchedEffect(appVisible) { if (!appVisible) ambient = null }
+    // The device asleep or the app left: whatever was unlocked locks again.
+    LaunchedEffect(appVisible) { if (!appVisible) { ambient = null; container.family.relock() } }
     LaunchedEffect(ambientMinutes, watching, signedInNow, appVisible) {
         if (!signedInNow || ambientMinutes == 0 || watching || !appVisible) return@LaunchedEffect
         while (true) {
@@ -807,6 +841,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             // Still nothing pressed while Home's rows were fetched.
             if (slides.isNotEmpty() && dev.nitrate.tv.ui.ambient.TvIdle.visible.value && dev.nitrate.core.ambient.Ambient.due(dev.nitrate.tv.ui.ambient.TvIdle.idleMs(), ambientMinutes, watching)) {
                 container.themeMusic.onAppHidden()
+                container.family.relock()
                 ambient = slides
             }
         }

@@ -78,6 +78,7 @@ PATHS = [
     "/Libraries/AvailableOptions",
     "/Localization/Cultures",
     "/Localization/Countries",
+    "/Localization/ParentalRatings",
     "/Library/Refresh",
     "/ScheduledTasks",
     "/ScheduledTasks/Running/{taskId}",

@@ -2271,6 +2271,15 @@ class PlaybackSession(
     }
 
     /** Carries out a playback command sent from another app (pause, seek, next...). */
+    override fun nowPlaying(): dev.nitrate.android.remote.NowPlaying? {
+        val item = _item.value ?: return null
+        return dev.nitrate.android.remote.NowPlaying(item, exo.isPlaying, exo.currentPosition, exo.duration.takeIf { it > 0 } ?: 0)
+    }
+
+    override fun quieter(fraction: Float) {
+        exo.volume = fraction.coerceIn(0f, 1f)
+    }
+
     override fun handleRemote(command: String, seekMs: Long?) {
         when (command) {
             "Pause" -> player.pause()

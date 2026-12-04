@@ -1273,6 +1273,34 @@ class ScreenshotTest {
         }
     }
 
+    // Family: the parent PIN, locked titles and a child's limits.
+    private fun childState(goodnight: Boolean) = dev.nitrate.android.family.ChildTime.State(
+        "user-1:kids", "Mia", dev.nitrate.core.family.ChildLimits(), dev.nitrate.core.family.ChildDay("2026-12-04", watchedMs = 55 * 60_000L),
+        if (goodnight) dev.nitrate.core.family.TimeStatus(35, 0, stopped = true, reason = dev.nitrate.core.family.StopReason.BEDTIME)
+        else dev.nitrate.core.family.TimeStatus(35, 8, stopped = false, reason = dev.nitrate.core.family.StopReason.BEDTIME),
+        goodnight = goodnight, brightness = 1f,
+    )
+
+    @Test fun family() = shoot("phone-family", setup = { c ->
+        c.family.setParentPin("2468")
+        c.family.setSettings(dev.nitrate.core.family.TitleLockSettings(aboveAge = 12))
+        c.displaySettings.createProfile("user-1", "Mia", "phone")
+        c.displaySettings.profiles("user-1").first().first().let { c.childTime.setLimits("user-1:" + it.id, dev.nitrate.core.family.ChildLimits()) }
+    }) { androidx.compose.foundation.layout.Column { dev.nitrate.mobile.ui.family.FamilySection(it.container, onLeave = {}, startOpen = true) } }
+
+    @Test fun familyChildLimits() = shoot("phone-family-child-limits", wholeScreen = true) {
+        dev.nitrate.mobile.ui.family.ChildLimitsDialog("Mia", dev.nitrate.core.family.ChildLimits(), onChange = {}, onDismiss = {})
+    }
+
+    @Test fun familyGoodnight() = shoot("phone-family-goodnight") { dev.nitrate.mobile.ui.family.Goodnight(childState(goodnight = true), onAsk = {}) }
+
+    @Test fun familyWarn() = shoot("phone-family-warn") { dev.nitrate.mobile.ui.family.WarnNote(childState(goodnight = false)) }
+
+    @Test fun familyOneMore() = shoot("phone-family-one-more", wholeScreen = true) { a ->
+        val episode = dev.nitrate.core.model.MediaItem("e6", "Rock pools", dev.nitrate.core.model.ItemKind.EPISODE, seriesName = "Pebble Bay", seasonNumber = 1, indexNumber = 6, runtimeMs = 11 * 60_000L)
+        dev.nitrate.mobile.ui.family.AskGrownUp(a.container.childTime, a.container.family, dev.nitrate.android.family.ChildTime.Ask(childState(goodnight = true), episode))
+    }
+
     @Test fun profiles() = shoot("phone-profiles", setup = { c -> c.profiles.setPin("home|kids", null); c.profiles.setPin("home|sam", "1234") }) {
         dev.nitrate.mobile.ui.ProfilesScreen(it, onOpened = {}, onSignInAgain = {}, onAdd = {})
     }

@@ -897,6 +897,14 @@ class JellyfinClient(
      * (or is asking right now), else from the server. Shared answers are put down in the query
      * log too, so the analyzer can show what sharing saved.
      */
+    /**
+     * Titles this device hides (its lock on grown-up titles, set by the app: `FamilyLock.shown`),
+     * taken out of every list after the shared answers, so unlocking shows them at the next look.
+     */
+    var hidden: (suspend (List<MediaItem>) -> List<MediaItem>)? = null
+
+    private suspend fun List<MediaItem>.shown(): List<MediaItem> = hidden?.invoke(this) ?: this
+
     internal suspend fun items(vararg segments: String, query: Map<String, Any?>, kind: dev.nitrate.core.cache.AnswerKind? = null): List<MediaItem> {
         // A list read here never shows a total, so the server needn't count every match (a
         // second query over the whole filter); only where Jellyfin takes the switch.
@@ -904,7 +912,7 @@ class JellyfinClient(
         val query = listQuery(segments, query)
         return shared(kind ?: answerKind(segments), segments, query) {
             get(*segments, query = query).decode<QueryResultDto<ItemDto>>().items.map { it.toMediaItem() }
-        }
+        }.shown()
     }
 
     /**
@@ -1406,7 +1414,7 @@ class JellyfinClient(
                 "enableTotalRecordCount" to (startIndex == 0),
             ),
         ).decode<QueryResultDto<ItemDto>>()
-        return result.items.map { it.toMediaItem() } to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
+        return result.items.map { it.toMediaItem() }.shown() to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
     }
 
     override suspend fun getItem(id: String): MediaItem {
@@ -1864,6 +1872,8 @@ class JellyfinClient(
     override suspend fun saveLibraryMetadataSettings(settings: dev.nitrate.core.admin.LibraryMetadataSettings) = admin.saveLibraryMetadataSettings(settings)
     override suspend fun metadataLanguages() = admin.metadataLanguages()
     override suspend fun metadataCountries() = admin.metadataCountries()
+    override suspend fun parentalRatings(): List<dev.nitrate.core.family.ParentalRatingInfo> =
+        parentalRatingsOf(get("Localization", "ParentalRatings").bodyAsText())
     override suspend fun imageProviders(itemId: String) = admin.imageProviders(itemId)
     override suspend fun moveImage(itemId: String, type: ImageType, index: Int, newIndex: Int) = admin.moveImage(itemId, type, index, newIndex)
     override suspend fun applyMatch(itemId: String, match: RemoteMatch, replaceImages: Boolean) = admin.applyMatch(itemId, match, replaceImages)
@@ -2644,7 +2654,7 @@ class JellyfinClient(
         val hints = shared(dev.nitrate.core.cache.AnswerKind.SEARCH, arrayOf("Search", "Hints"), hintQuery) {
             get("Search", "Hints", query = hintQuery).decode<SearchHintResultDto>().searchHints
         }
-        val items = hints.filter { it.type != "Person" }.mapNotNull { h ->
+        val hinted = hints.filter { it.type != "Person" }.mapNotNull { h ->
             val id = h.id ?: h.itemId ?: return@mapNotNull null
             MediaItem(
                 id = normalizeId(id),
@@ -2656,6 +2666,11 @@ class JellyfinClient(
                 indexNumber = h.indexNumber,
                 images = ItemImages(primary = h.primaryImageTag, thumb = h.thumbImageTag, backdrops = listOfNotNull(h.backdropImageTag?.takeIf { h.backdropImageItemId == null })),
             )
+        }
+        // Hints carry no age rating: with titles hidden here, only those the full lookup still shows.
+        val items = if (hidden == null || hinted.isEmpty()) hinted else {
+            val kept = cardsFor(hinted.map { it.id }).map { it.id }.toSet()
+            hinted.filter { it.id in kept || it.kind == ItemKind.PLAYLIST }
         }
         val people = hints.filter { it.type == "Person" }.mapNotNull { h -> (h.id ?: h.itemId)?.let { Person(normalizeId(it), h.name.orEmpty(), null, h.primaryImageTag) } }
         return SearchResults(

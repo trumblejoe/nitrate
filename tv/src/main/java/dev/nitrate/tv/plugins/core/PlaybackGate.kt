@@ -43,6 +43,8 @@ class PlaybackGate(
     private val groupStart: (dev.nitrate.core.partners.PlayOrigin?, MediaItem) -> Long? = { _, _ -> null },
     /** A play turned down or that couldn't start (`AppContainer.playTurnedDown`). */
     private val turnedDown: (MediaItem) -> Unit = {},
+    /** The lock on grown-up titles, asked before any guard (`FamilyLock.mayPlay`): false leaves it unplayed. */
+    private val unlock: suspend (MediaItem) -> Boolean = { true },
 ) {
     internal var pending by mutableStateOf<Pair<GuardDecision.Ask, CompletableDeferred<GuardAction>>?>(null)
         private set
@@ -63,6 +65,8 @@ class PlaybackGate(
             val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(item)) {
                 dev.nitrate.core.playback.PlayTargets.episodeFor(registry.host.server, item) ?: run { checking = false; return@launch }
             } else item
+            // Locked here: the parent PIN first, before any guard asks anything.
+            if (!runCatching { unlock(item) }.getOrDefault(false)) { checking = false; turnedDown(item); return@launch }
             val action = try {
                 registry.checkBeforePlay(item, from) { ask ->
                     val answer = CompletableDeferred<GuardAction>()
@@ -112,10 +116,11 @@ fun rememberPlaybackGate(
     registry: PluginRegistry,
     groupStart: (dev.nitrate.core.partners.PlayOrigin?, MediaItem) -> Long? = { _, _ -> null },
     turnedDown: (MediaItem) -> Unit = {},
+    unlock: suspend (MediaItem) -> Boolean = { true },
     start: (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown) }
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */

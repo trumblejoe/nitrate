@@ -512,6 +512,12 @@ interface MediaServer {
     suspend fun metadataLanguages(): List<dev.nitrate.core.admin.MetadataPlace> = emptyList()
     suspend fun metadataCountries(): List<dev.nitrate.core.admin.MetadataPlace> = emptyList()
 
+    /**
+     * The age ratings the server knows and the age each stands for (`/Localization/ParentalRatings`),
+     * for putting ratings on one scale (core `family/RatingScale`). Empty where the server can't say.
+     */
+    suspend fun parentalRatings(): List<dev.nitrate.core.family.ParentalRatingInfo> = emptyList()
+
     /** Moves an image of a kind that has several (backdrops) to [newIndex]; 0 is the main one. */
     suspend fun moveImage(itemId: String, type: ImageType, index: Int, newIndex: Int): Unit = unsupported()
     suspend fun downloadRemoteImage(itemId: String, type: ImageType, url: String): Unit = unsupported()

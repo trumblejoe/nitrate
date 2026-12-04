@@ -344,7 +344,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
 
         // Telling another device to play (Play on…, the remote): the same guards, asked on the phone first.
         suspend fun checkedForSending(item: dev.nitrate.core.model.MediaItem): dev.nitrate.core.model.MediaItem? =
-            container.plugins.checkBeforeSending(item, { ask ->
+            // Locked on this device: the parent PIN here first (the TV asks for its own as well).
+            if (!container.mayPlay(item)) null else container.plugins.checkBeforeSending(item, { ask ->
                 val answer = CompletableDeferred<GuardAction>()
                 pending = ask to answer
                 answer.await().also { pending = null }
@@ -359,6 +360,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     val item = if (dev.nitrate.core.playback.PlayTargets.needsEpisode(picked)) {
                         dev.nitrate.core.playback.PlayTargets.episodeFor(container.server, picked) ?: return@launch
                     } else picked
+                    // Locked on this device: the parent PIN first, before any guard asks anything.
+                    if (!container.mayPlay(item)) { container.playTurnedDown(item); return@launch }
                     // Choosing for a TV from its remote: it goes there (the guards asked here, as for Play on…).
                     ChooseForTv.target.value?.takeIf { item.kind != dev.nitrate.core.model.ItemKind.BOOK }?.let { t ->
                         // A Group Watch Session to start: the TV hosts it (its own guards and the group's schedule checked there).
@@ -446,6 +449,9 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             popExitTransition = { fadeOut(tween(250)) + scaleOut(tween(300), targetScale = 0.97f) },
         ) {
             screen<ProfilesRoute> {
+                // Opened from inside the app on a child's profile: the parent PIN first (not at startup's "Who's watching?").
+                val inside = remember { nav.previousBackStackEntry != null }
+                val profilesScreen: @Composable () -> Unit = {
                 ProfilesScreen(
                     actions,
                     onOpened = {
@@ -455,6 +461,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     onSignInAgain = { a -> nav.navigate(LoginRoute(a.serverUrl, a.serverName)) },
                     onAdd = { nav.navigate(ConnectRoute) },
                 )
+                }
+                if (inside) dev.nitrate.mobile.ui.family.ParentOnlyOnChild(container, onRefused = { nav.popBackStack() }, content = profilesScreen) else profilesScreen()
             }
             screen<ConnectRoute> { ConnectScreen(actions) { url, name -> nav.navigate(LoginRoute(url, name)) } }
             screen<LoginRoute> { entry ->
@@ -484,6 +492,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<LibraryRoute> { entry -> LibraryScreen(actions, entry.toRoute<LibraryRoute>().libraryId) }
             screen<DetailsRoute> { entry ->
                 val route = entry.toRoute<DetailsRoute>()
+                // A locked title's page asks for the parent PIN first (it can be opened from a link or notification).
+                dev.nitrate.mobile.ui.family.UnlockedOnly(actions.container.family, route.itemId, load = { actions.container.server.getItem(it) }, onRefused = { nav.popBackStack() }, quick = true) {
                 // Theme music while on details pages (off by default on phones).
                 val themeOn = LocalDisplayPrefs.current.themeMusic ?: false
                 androidx.compose.runtime.DisposableEffect(route.itemId, themeOn) {
@@ -491,6 +501,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     onDispose { actions.container.themeMusic.hide(route.itemId) }
                 }
                 DetailsScreen(actions, route.itemId, route.seasonId, route.artKey, group = route.group, playlist = route.playlist)
+                }
             }
             screen<PlaylistRoute> { entry -> entry.toRoute<PlaylistRoute>().let { r -> PlaylistScreen(actions, r.playlistId, group = r.group, at = r.at) } }
             screen<ManageItemRoute> { entry -> entry.toRoute<ManageItemRoute>().let { ManageItemScreen(actions, it.itemId, it.images, if (it.run) actions.container.imageFixRun else emptyList()) } }
@@ -557,6 +568,24 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                 }
                 // Leaving the player: what was watched with partners counts for them too.
                 androidx.compose.runtime.DisposableEffect(Unit) { onDispose { actions.container.afterWatching() } }
+                // The player's own check (test plays aside): queues, Up Next, Play on, SyncPlay and downloads all arrive here.
+                dev.nitrate.mobile.ui.family.UnlockedOnly(
+                    actions.container.family, route.itemId,
+                    load = { id ->
+                        actions.container.downloads.find(id)?.item?.takeIf { route.local }
+                            ?: runCatching { actions.container.server.getItem(id) }.getOrNull()
+                            ?: actions.container.downloads.find(id)?.item
+                    },
+                    onRefused = { nav.popBackStack() },
+                    check = !route.test,
+                    allow = { id ->
+                        actions.container.mayPlayId(id) { i ->
+                            actions.container.downloads.find(i)?.item?.takeIf { route.local }
+                                ?: runCatching { actions.container.server.getItem(i) }.getOrNull()
+                                ?: actions.container.downloads.find(i)?.item
+                        }
+                    },
+                ) {
                 PlayerScreen(
                     actions = actions,
                     itemId = route.itemId,
@@ -576,6 +605,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                     },
                     testPlay = if (route.test) { result -> appScope.launch { actions.container.saveTestPlay(result) } } else null,
                 )
+                }
             }
         }
         }
@@ -713,6 +743,10 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         LaunchedEffect(Unit) { container.updater.checkIfDue() }
 
         pending?.let { (ask, answer) -> GuardDialog(ask) { answer.complete(it) } }
+        // A locked title asking for the parent PIN, from wherever it was started.
+        dev.nitrate.mobile.ui.family.ParentUnlockHost(container.family)
+        // A child's profile: the note before bedtime, the wind-down, goodnight and "Ask a grown-up".
+        dev.nitrate.mobile.ui.family.ChildTimeHost(container.childTime, container.family)
     }
 }
 

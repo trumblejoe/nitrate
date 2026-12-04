@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -160,6 +161,7 @@ fun ProfilesScreen(
             title = "Enter ${account.userName}'s PIN",
             check = { pin -> c.profiles.check(account.key, pin) },
             onDone = { unlocking = null; open(account) },
+            tryAgainAt = c.profiles.tryAgainAt,
             onDismiss = { unlocking = null },
         )
     }
@@ -202,7 +204,7 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
     var step by remember { mutableStateOf(if (hasPin) "verify" else "menu") }
     var then by remember { mutableStateOf("") }
     when (step) {
-        "verify" -> PinDialog("Enter ${account.userName}'s PIN", check = { c.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss)
+        "verify" -> PinDialog("Enter ${account.userName}'s PIN", check = { c.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = c.profiles.tryAgainAt)
         "new" -> PinDialog("New PIN for ${account.userName}", confirm = true, check = { true }, onDone = { pin ->
             scope.launch { c.profiles.setPin(account.key, pin); onChanged() }
         }, onDismiss = onDismiss)
@@ -242,7 +244,11 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
  * it's a new PIN typed twice.
  */
 @Composable
-fun PinDialog(title: String, check: suspend (String) -> Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit, confirm: Boolean = false) {
+fun PinDialog(
+    title: String, check: suspend (String) -> Boolean, onDone: (String) -> Unit, onDismiss: () -> Unit, confirm: Boolean = false,
+    /** When the pad may be tried again after wrong tries (`ProfileStore.tryAgainAt`), to say how long to wait. */
+    tryAgainAt: kotlinx.coroutines.flow.Flow<Long>? = null,
+) {
     val scope = rememberCoroutineScope()
     var pin by remember { mutableStateOf("") }
     var again by remember { mutableStateOf<String?>(null) }
@@ -262,7 +268,11 @@ fun PinDialog(title: String, check: suspend (String) -> Boolean, onDone: (String
             return
         }
         scope.launch {
-            if (check(pin)) onDone(pin) else { error = "Wrong PIN"; pin = "" }
+            if (check(pin)) onDone(pin) else {
+                val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Wrong PIN"
+                pin = ""
+            }
         }
     }
     NitrateDialog(

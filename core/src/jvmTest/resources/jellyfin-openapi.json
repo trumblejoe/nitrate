@@ -2020,7 +2020,6 @@
    },
    "EndPointInfo": {
     "additionalProperties": false,
-    "description": "Class EndPointInfo.",
     "properties": {
      "IsInNetwork": {
       "type": "boolean"
@@ -4171,6 +4170,43 @@
      "PlaylistItemId": {
       "format": "uuid",
       "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "ParentalRating": {
+    "additionalProperties": false,
+    "properties": {
+     "Name": {
+      "type": "string"
+     },
+     "RatingScore": {
+      "allOf": [
+       {
+        "$ref": "#/components/schemas/ParentalRatingScore"
+       }
+      ],
+      "nullable": true
+     },
+     "Value": {
+      "format": "int32",
+      "nullable": true,
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "ParentalRatingScore": {
+    "additionalProperties": false,
+    "properties": {
+     "score": {
+      "format": "int32",
+      "type": "integer"
+     },
+     "subScore": {
+      "format": "int32",
+      "nullable": true,
+      "type": "integer"
      }
     },
     "type": "object"
@@ -16972,6 +17008,75 @@
     ]
    }
   },
+  "/Localization/ParentalRatings": {
+   "get": {
+    "operationId": "GetParentalRatings",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ParentalRating"
+         },
+         "type": "array"
+        }
+       },
+       "application/json; profile=\"CamelCase\"": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ParentalRating"
+         },
+         "type": "array"
+        }
+       },
+       "application/json; profile=\"PascalCase\"": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ParentalRating"
+         },
+         "type": "array"
+        }
+       }
+      }
+     },
+     "401": {},
+     "403": {},
+     "503": {
+      "content": {
+       "text/html": {}
+      },
+      "headers": {
+       "Message": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "text",
+         "type": "string"
+        }
+       },
+       "Retry-After": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "int32",
+         "type": "integer"
+        }
+       }
+      }
+     }
+    },
+    "security": [
+     {
+      "CustomAuthentication": [
+       "FirstTimeSetupOrDefault",
+       "DefaultAuthorization"
+      ]
+     }
+    ],
+    "tags": [
+     "Localization"
+    ]
+   }
+  },
   "/MediaSegments/{itemId}": {
    "get": {
     "operationId": "GetItemSegments",
@@ -21779,8 +21884,54 @@
       }
      },
      "401": {},
-     "403": {}
+     "403": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       },
+       "application/json; profile=\"CamelCase\"": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       },
+       "application/json; profile=\"PascalCase\"": {
+        "schema": {
+         "$ref": "#/components/schemas/ProblemDetails"
+        }
+       }
+      }
+     },
+     "503": {
+      "content": {
+       "text/html": {}
+      },
+      "headers": {
+       "Message": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "text",
+         "type": "string"
+        }
+       },
+       "Retry-After": {
+        "allowEmptyValue": true,
+        "schema": {
+         "format": "int32",
+         "type": "integer"
+        }
+       }
+      }
+     }
     },
+    "security": [
+     {
+      "CustomAuthentication": [
+       "DefaultAuthorization"
+      ]
+     }
+    ],
     "tags": [
      "System"
     ]

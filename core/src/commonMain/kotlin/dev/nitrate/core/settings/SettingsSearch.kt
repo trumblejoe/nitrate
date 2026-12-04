@@ -20,6 +20,7 @@ enum class SettingsPlace(val path: String) {
     BEFORE_IT_PLAYS("While watching › Before it plays"),
     NOTIFICATIONS("Notifications"),
     PROFILES("Account › Switch user"),
+    FAMILY("Account › Family"),
     SERVERS("Account › Servers"),
     SERVER_SETTINGS("Account › Server-side settings"),
     BACKUP("Account › Device backup"),
@@ -197,6 +198,8 @@ object SettingsSearch {
         SettingEntry("Group Watch Session reminders", SettingsPlace.NOTIFICATIONS, "notify watch group party session together postpone tonight", P),
         // Account & servers
         SettingEntry("Switch user", SettingsPlace.PROFILES, "account profile pin who's watching users"),
+        SettingEntry("Locked titles", SettingsPlace.FAMILY, "parental lock age rating mature grown-up adult kids children child pg-13 rated hide"),
+        SettingEntry("Parent PIN", SettingsPlace.FAMILY, "parental pin family kids children unlock grown-up"),
         SettingEntry("Servers", SettingsPlace.SERVERS, "address url vpn local remote primary connection"),
         SettingEntry("Server-side settings", SettingsPlace.SERVER_SETTINGS, "languages audio language subtitle language permissions jellyfin account", T),
         SettingEntry("Device backup", SettingsPlace.BACKUP, "restore copy settings another device"),

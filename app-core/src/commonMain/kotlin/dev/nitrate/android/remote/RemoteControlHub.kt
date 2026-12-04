@@ -20,6 +20,17 @@ interface RemotePlayer {
     /** A playstate command from the server ("Pause", "Seek" with [seekMs]…). */
     fun handleRemote(command: String, seekMs: Long?)
     fun selectTrack(kind: StreamKind, index: Int)
+
+    /** What's playing here and how far in, for a child's screen time and bedtime; null when nothing is. */
+    fun nowPlaying(): NowPlaying? = null
+
+    /** The bedtime wind-down: the sound at [fraction] of what it was (1: as it was). */
+    fun quieter(fraction: Float) {}
+}
+
+/** The title on screen in a player, [playing] (not paused), at [positionMs] of [durationMs] (0: not known yet). */
+data class NowPlaying(val item: dev.nitrate.core.model.MediaItem, val playing: Boolean, val positionMs: Long, val durationMs: Long) {
+    val remainingMs: Long get() = if (durationMs > 0) (durationMs - positionMs).coerceAtLeast(0) else Long.MAX_VALUE
 }
 
 /**

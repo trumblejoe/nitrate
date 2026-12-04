@@ -83,6 +83,7 @@ enum class SettingsPage(val title: String) {
     WATCHING("While watching"),
     NOTIFICATIONS("Notifications"),
     BACKUP("Device backup"),
+    FAMILY("Family"),
     REMOTE("Control a device"),
     UPDATES("Updates"),
     PLUGINS("Plugins"),
@@ -148,18 +149,19 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
                 trailingContent = {
                     // Easy mode asks first.
                     var asking by remember { mutableStateOf(false) }
-                    OutlinedButton(onClick = { if (easy) asking = true else scope.launch { c.signOut(); onSignedOut() } }) { Text("Sign out") }
+                    OutlinedButton(onClick = { if (easy) asking = true else c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text("Sign out") }
                     if (asking) NitrateDialog(
                         onDismissRequest = { asking = false },
                         title = { Text("Sign out?") },
                         text = { Text("You'll need your password to sign in again.") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; scope.launch { c.signOut(); onSignedOut() } }) { Text("Sign out") } },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text("Sign out") } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text("Cancel") } },
                     )
                 },
             )
         }
         item { Link("Switch account", null) { actions.nav.navigate(ProfilesRoute) } }
+        item { Link("Family", "Parent PIN · locked titles") { open(SettingsPage.FAMILY) } }
         item { Link("Servers", null) { actions.nav.navigate(ServerAddressesRoute) } }
         item { ServerSettingsRow(actions) }
         item { QuickConnectRow(actions) }
@@ -225,6 +227,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.UPDATES -> page(SettingsPage.UPDATES)
         dev.nitrate.core.settings.SettingsPlace.PLUGINS -> page(SettingsPage.PLUGINS)
         dev.nitrate.core.settings.SettingsPlace.PROFILES -> actions.nav.navigate(ProfilesRoute)
+        dev.nitrate.core.settings.SettingsPlace.FAMILY -> page(SettingsPage.FAMILY)
         dev.nitrate.core.settings.SettingsPlace.SERVERS -> actions.nav.navigate(ServerAddressesRoute)
         dev.nitrate.core.settings.SettingsPlace.STATS -> actions.nav.navigate(StatsRoute)
         dev.nitrate.core.settings.SettingsPlace.TRIPS -> actions.nav.navigate(TripsRoute)

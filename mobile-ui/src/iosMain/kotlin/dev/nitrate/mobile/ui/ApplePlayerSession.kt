@@ -31,6 +31,7 @@ import platform.AVFoundation.duration
 import platform.AVFoundation.pause
 import platform.AVFoundation.play
 import platform.AVFoundation.rate
+import platform.AVFoundation.volume
 import platform.AVFoundation.replaceCurrentItemWithPlayerItem
 import platform.AVFoundation.seekToTime
 import platform.AVFoundation.timeControlStatus
@@ -446,6 +447,16 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             if (download != null) return@launch
             runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Couldn't change the track: ${it.message}" }
         }
+    }
+
+    override fun nowPlaying(): dev.nitrate.android.remote.NowPlaying? {
+        val item = _item.value ?: return null
+        return dev.nitrate.android.remote.NowPlaying(item, !paused(), currentMs(), _durationMs.value)
+    }
+
+    override fun quieter(fraction: Float) {
+        val f = fraction.coerceIn(0f, 1f)
+        if (usingMpv) mpv?.setProperty("volume", (f * 100).toInt().toString()) else player.volume = f
     }
 
     override fun handleRemote(command: String, seekMs: Long?) {

@@ -1619,6 +1619,48 @@ class AppContainer(
     /** PIN locks and "who's watching" for the accounts saved here. */
     val profiles by lazy { ProfileStore(platform.stores.profiles) }
 
+    /** The lock on grown-up titles on this device (Settings → Family): every play path and screen asks it. */
+    val family by lazy {
+        dev.nitrate.android.family.FamilyLock(profiles, { server }).also { f ->
+            // Every list leaves out what's locked here; locking or unlocking reloads the pages.
+            (server as? dev.nitrate.core.jellyfin.JellyfinClient)?.hidden = f::shown
+            saveScope.launch {
+                kotlinx.coroutines.flow.combine(f.settings, f.unlocks) { a, b -> a to b }.drop(1).collect { pagesChanged() }
+            }
+            saveScope.launch { f.settings.collect { f.onState.value = it.on } }
+        }
+    }
+
+    /** A child's screen time and bedtime on this device, while their display profile is in use (Settings → Family). */
+    val childTime by lazy {
+        dev.nitrate.android.family.ChildTime(
+            profiles, remote,
+            activeKey = kotlinx.coroutines.flow.flow { emit(server.userId?.let { u -> "$u:" + displaySettings.activeProfile(u).first() }) },
+            activeName = kotlinx.coroutines.flow.flow { emit(server.userId?.let { u -> displaySettings.activeProfileName(u).first() }) },
+            scope = saveScope,
+        )
+    }
+
+    /** The key a child's limits are kept under: "<userId>:<display profile id>". */
+    fun childKey(userId: String, profileId: String) = "$userId:$profileId"
+
+    /** Whether [item] may start here: the lock on grown-up titles, then a child's time. Every play path asks this. */
+    suspend fun mayPlay(item: dev.nitrate.core.model.MediaItem): Boolean = family.mayPlay(item) && childTime.mayStart(item)
+
+    /** The player's own check as it loads [itemId] ([load] gives the item): the title lock, then a child's time. */
+    suspend fun mayPlayId(itemId: String, load: suspend (String) -> dev.nitrate.core.model.MediaItem?): Boolean {
+        if (!family.mayPlayId(itemId, load)) return false
+        if (childTime.state.value == null && !childTime.childActive()) return true
+        val item = runCatching { load(itemId) }.getOrNull() ?: return true
+        return childTime.mayStart(item)
+    }
+
+    init {
+        // From the start (widgets, channels and notifications read lists without any screen open).
+        family
+        childTime.start()
+    }
+
     /** After signing in or switching account: settings, account details and the live connection. */
     suspend fun onSignedIn() {
         settingsSync.pull()
@@ -1771,6 +1813,7 @@ class AppContainer(
         remote.stop()
         // The music belongs to the account that's leaving (its reports, its library).
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { listening?.stop() }
+        family.forgetServer()
         accountState.value = null
         chatOnlyGroup.value = null
         companionState.value = null; companionCheckedAt = 0L; companionRetry?.cancel()

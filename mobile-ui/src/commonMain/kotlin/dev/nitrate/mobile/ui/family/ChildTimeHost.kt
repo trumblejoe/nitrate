@@ -1,0 +1,123 @@
+package dev.nitrate.mobile.ui.family
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.nitrate.android.family.ChildTime
+import dev.nitrate.android.family.FamilyLock
+import dev.nitrate.core.family.ScreenTime
+import dev.nitrate.core.family.StopReason
+import dev.nitrate.mobile.ui.NitrateDialog
+import dev.nitrate.mobile.ui.PinDialog
+
+/**
+ * A child's profile on this phone or tablet (`ChildTime`): the note ten minutes before, the
+ * wind-down's dimming, "That's all for tonight" (with "One more" when allowed), the goodnight screen
+ * and "Ask a grown-up" (the parent PIN, then more time). Place once, above everything.
+ */
+@Composable
+fun ChildTimeHost(child: ChildTime, family: FamilyLock) {
+    LaunchedEffect(Unit) { child.zoneOffset = { dev.nitrate.mobile.platform.timeZoneOffsetMsAt(it) } }
+    val state by child.state.collectAsState()
+    val ask by child.asking.collectAsState()
+    val s = state
+    if (s != null && s.brightness < 1f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - s.brightness)))
+    if (s != null && s.status.warn) WarnNote(s)
+    if (s != null && s.goodnight && ask == null) Goodnight(s, onAsk = child::askGrownUp)
+    ask?.let { AskGrownUp(child, family, it) }
+    val leaving by child.leaving.collectAsState()
+    if (leaving != null) PinDialog("Parent PIN", check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
+}
+
+@Composable
+fun WarnNote(s: ChildTime.State) {
+    var shown by remember(s.key, s.day.day, s.status.reason) { mutableStateOf(true) }
+    LaunchedEffect(shown) { if (shown) { kotlinx.coroutines.delay(10_000); shown = false } }
+    if (!shown) return
+    val minutes = s.status.minutesToStop ?: return
+    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 420.dp).background(Color(0xEE1C2236), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(if (s.status.reason == StopReason.BEDTIME) "Bedtime in $minutes minutes" else "$minutes minutes left today",
+                style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("This is the last one.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C0D6))
+        }
+    }
+}
+
+@Composable
+fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
+    dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) {}
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF1D2547), Color(0xFF070912)))).safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(24.dp)) {
+            Canvas(Modifier.size(80.dp)) {
+                drawCircle(Color(0xFFF5B942))
+                drawCircle(Color(0xFF141B37), radius = size.minDimension * 0.44f, center = Offset(size.width * 0.68f, size.height * 0.38f))
+            }
+            val bedtime = s.status.reason == StopReason.BEDTIME
+            Text(if (bedtime) "Goodnight, ${s.name}" else "That's all for today, ${s.name}", style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
+            Text(if (bedtime) "See you in the morning at ${ScreenTime.clockLabel(s.limits.wakeUp)}." else "See you tomorrow.",
+                style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C0D6), textAlign = TextAlign.Center)
+            Button(onClick = onAsk, modifier = Modifier.padding(top = 16.dp)) { Text("Ask a grown-up") }
+        }
+    }
+}
+
+@Composable
+fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask) {
+    var step by remember(ask) { mutableStateOf("ask") }
+    val bedtime = ask.state.status.reason == StopReason.BEDTIME
+    when (step) {
+        "ask" -> NitrateDialog(
+            onDismissRequest = { child.decline(ask) },
+            title = { Text(if (bedtime) "That's all for tonight" else "That's all for today") },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    ask.oneMore?.let { more ->
+                        TextButton(onClick = { child.takeOneMore(ask) }) {
+                            Text("One more: ${more.spokenTitle}" + (more.runtimeMs?.let { " (${ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))})" } ?: ""))
+                        }
+                    }
+                    TextButton(onClick = { step = "pin" }) { Text("Ask a grown-up") }
+                    TextButton(onClick = { child.decline(ask) }) { Text("Goodnight") }
+                }
+            },
+        )
+        "pin" -> PinDialog("Parent PIN", check = family::checkParent, onDone = { step = "more" }, onDismiss = { step = "ask" }, tryAgainAt = family.tryAgainAt)
+        else -> NitrateDialog(
+            onDismissRequest = { child.decline(ask) },
+            title = { Text("More time for ${ask.state.name}") },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    ChildTime.More.entries.forEach { more -> TextButton(onClick = { child.give(ask, more) }) { Text(more.label) } }
+                }
+            },
+            dismissButton = { TextButton(onClick = { child.decline(ask) }) { Text("Cancel") } },
+        )
+    }
+}

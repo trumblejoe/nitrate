@@ -80,13 +80,14 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
         dev.nitrate.core.partners.WatchPartnersPlugin.ID in enabledIds
         val easy = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
         var askSignOut by remember { mutableStateOf(false) }
-        val signOut: () -> Unit = {
+        // On a child's profile, the parent PIN first.
+        val signOut: () -> Unit = { container.childTime.leave {
             scope.launch {
                 container.signOut()
                 val next: Any = if (container.server.savedAccounts().isNotEmpty()) ProfilesRoute else ConnectRoute
                 nav.navigate(next) { popUpTo(0) { inclusive = true } }
             }
-        }
+        } }
         var reportMessage by remember { mutableStateOf<String?>(null) }
         // The Checkup's count, from what's kept here (no server question for it).
         val checkupDue by androidx.compose.runtime.produceState<Int?>(null) {
@@ -109,6 +110,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 )),
                 dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Switch user", "Users · PINs") { nav.navigate(ProfilesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Family", "Parent PIN · locked titles") { nav.navigate(FamilyRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Servers", "Local · VPN · remote") { nav.navigate(ServerAddressesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Server-side settings", "Languages · subtitles · permissions") { nav.navigate(ServerSettingsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Display profile") { nav.navigate(DisplayProfilesRoute) },
@@ -190,6 +192,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.WATCHING -> nav.navigate(WhileWatchingRoute)
                     dev.nitrate.core.settings.SettingsPlace.BEFORE_IT_PLAYS -> nav.navigate(PrerollSettingsRoute)
                     dev.nitrate.core.settings.SettingsPlace.PROFILES -> nav.navigate(ProfilesRoute)
+                    dev.nitrate.core.settings.SettingsPlace.FAMILY -> nav.navigate(FamilyRoute)
                     dev.nitrate.core.settings.SettingsPlace.SERVERS -> nav.navigate(ServerAddressesRoute)
                     dev.nitrate.core.settings.SettingsPlace.SERVER_SETTINGS -> nav.navigate(ServerSettingsRoute)
                     dev.nitrate.core.settings.SettingsPlace.BACKUP -> nav.navigate(DeviceBackupRoute)
