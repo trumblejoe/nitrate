@@ -873,6 +873,52 @@ interface MediaServer {
     /** The asker calls it off. */
     suspend fun cancelAsk(askId: String): Unit = unsupported()
 
+    // Movie nights (Companion feature `nights`, docs/features/partners.md "Movie night").
+    /** The nights the user hosts, is in, or is asked to join. */
+    suspend fun movieNights(): List<dev.nitrate.core.nights.ServerNight> = emptyList()
+
+    /** Starts a night on this device (ending any other of the user's), with what guests may add. */
+    suspend fun startNight(rules: dev.nitrate.core.nights.GuestRules?): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    suspend fun night(id: String): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** The host: who's here of the accounts signed in on this device (others are left out without a word). */
+    suspend fun nightHere(id: String, userIds: List<String>): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** The host: asks people from their watch groups to join from their phones. */
+    suspend fun nightAsk(id: String, userIds: List<String>): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** Someone asked: join (the night as they now see it) or not (null). */
+    suspend fun answerNight(id: String, join: Boolean): dev.nitrate.core.nights.ServerNight? = unsupported()
+
+    suspend fun leaveNight(id: String): Unit = unsupported()
+
+    /** The host: of [itemIds], those nobody else in the night has watched and everyone in it can open. */
+    suspend fun narrowNight(id: String, itemIds: List<String>): List<String> = unsupported()
+
+    /** The host: tonight's three (votes start again). */
+    suspend fun setNightPicks(id: String, itemIds: List<String>): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    suspend fun voteInNight(id: String, itemId: String): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    suspend fun addToNight(id: String, itemId: String): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    suspend fun upInNight(id: String, itemId: String, up: Boolean): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** The host: takes [itemId] out of tonight's queue. */
+    suspend fun removeFromNight(id: String, itemId: String): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** The host: removes a guest, with what they added and their votes. */
+    suspend fun removeNightGuest(id: String, guestId: String): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    suspend fun setGuestRules(id: String, rules: dev.nitrate.core.nights.GuestRules): dev.nitrate.core.nights.ServerNight = unsupported()
+
+    /** The host ends it for everyone. */
+    suspend fun endNight(id: String): Unit = unsupported()
+
+    /** The guests' page for [code] on this server (what the TV's QR code holds), or null without a server. */
+    fun nightGuestUrl(code: String): String? = null
+
     /** Starts a Group Watch Session of [groupId] on [itemId] (or joins the group's live one); the group's open apps are told at once. */
     suspend fun startWatchSession(groupId: String, itemId: String, startMs: Long = 0): dev.nitrate.core.partners.SessionJoin = unsupported()
 

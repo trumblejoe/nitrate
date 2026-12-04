@@ -9,6 +9,9 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Downloads: "Shows you're watching" picking the right next parts of a show, a playlist and a watch group's title; offline plays counting for the group or playlist they were started from.
 - Playback: the server keeping HDR when it converts; Nitrate's decoder before the server (VC-1 on the Fire TV); dropped-frame counts per decoder; the iPhone's decoder probe.
 - Playback test's new formats: the Opus and AAC 5.1 walks' channel tap (levels per slot on real decoders, incl. a device whose own Opus decoder misplaces the centre), the phone's Opus speaker walk heard through a receiver, AV1 and VP9 HDR10 clips on decoders with and without HDR, the subtitle check's timing on a slow box (each kind drawn by Media3, libass and VobSub at the expected moments; how many 100 ms looks a line needs), HE-AAC and Dolby Vision profile 7 on real library files (converted, base layer, failed), and "Server burns it in" per kind with a real conversion.
+- Movie night: the TV's QR code scanned from a sofa (size, distance, the address the TV uses reaching guests' phones on the home Wi-Fi), and the guest page in phone browsers (Safari, Chrome; posters loading without signing in, the base path, the 8-second refresh).
+- Movie night: "asked" and "changed" news reaching phones in time (join prompt, votes appearing on the TV), several accounts on one TV counting their own history (device tokens), and a group's pick counting as Group for the members here.
+- Movie night: the deal's feel on a real library (moods from Jellyfin's genres and tags, time fit with episodes, Deal again variety, Because you watched tags), and the TV screens' focus and look (not compiled or shot in the cloud session that built them: no Android SDK there).
 
 ## Ideas offered, not yet chosen
 
@@ -21,6 +24,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV sections as one switcher at the page's top corner ("Films / Recommended", ◀▶ to step, OK for a list) instead of in the menu (direction B of the sections redesign).
 - TV sections as menu stops of their own ("Films · All"), libraries made groups automatically (direction C of the sections redesign).
 - In-task tabs (phone Live TV, Manage item, Server admin, the writing story tabs, the page editor's row builder) looked at with the same eye as page sections.
+- Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 
 ## Windows, not done yet
 

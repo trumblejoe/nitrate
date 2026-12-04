@@ -405,8 +405,12 @@ class AppContainer(
             standings = { standingsState.value },
             host = { accountState.value?.let { it.id to it.name } },
             diaryOn = { companion.value?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true },
+            nightsOn = { nightsAvailable() },
         )
     }
+
+    /** Movie nights on the Companion (votes from phones, guests by a QR code). */
+    fun nightsAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.nights.ServerNight.FEATURE) == true
 
     /** The server takes asks to watch together (Companion feature `asks`). */
     fun asksAvailable(): Boolean = companion.value?.features?.contains(dev.nitrate.core.partners.WatchAsk.FEATURE) == true
@@ -526,6 +530,7 @@ class AppContainer(
             followParties()
             // Asks sent while the app was closed are asked now.
             if (asksAvailable()) groupAsks.refresh()
+            if (nightsAvailable()) movieNights.refreshAsks()
         }
         chat
     }
@@ -653,6 +658,7 @@ class AppContainer(
         networkScope.launch { remote.scheduleNews.collect { scheduleAsks.heard(it) } }
         networkScope.launch { remote.sessionNews.collect { groupSessions.heard(it) } }
         networkScope.launch { remote.askNews.collect { groupAsks.heard(it) } }
+        networkScope.launch { remote.nightNews.collect { movieNights.heard(it) } }
         // A new invite: the card shows on Home, and the device notifies at once (not at its next 15-minute look).
         networkScope.launch {
             remote.inviteNews.collect {

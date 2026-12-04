@@ -108,6 +108,9 @@ import kotlinx.serialization.Serializable
 
 /** "What should we watch?": a movie night. */
 @Serializable object MovieNightRoute
+
+/** A movie night this user joined from their phone: vote on tonight's three. */
+@Serializable object JoinedNightRoute
 @Serializable object WatchPartnersRoute
 @Serializable data class ChannelEditorRoute(val channelId: String = "")
 @Serializable object ServerAddressesRoute
@@ -511,6 +514,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }
             screen<MovieNightRoute> { MovieNightScreen(actions) }
+            screen<JoinedNightRoute> { JoinedNightScreen(actions) }
             screen<CatalogsRoute> { CatalogsScreen(actions) }
             screen<CatalogFeedRoute> { entry -> entry.toRoute<CatalogFeedRoute>().let { CatalogFeedScreen(actions, it.catalogId, it.target) } }
             screen<CatalogBookRoute> { entry ->
@@ -697,6 +701,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             SessionJoinPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
             // Asks to watch together: someone's ask ("Start it" hosts it here), a later one's reminder, how one's own went.
             WatchAskPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
+            MovieNightAskPrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
             // Schedule changes someone in a group asked for (Yes/No), and how they went; waits while the player is open.
             ScheduleChangePrompt(actions, inPlayer = currentEntry?.destination?.hasRoute(PlayerRoute::class) == true)
             // "Also count it for Suzy, where it's next too?": once the player has closed.

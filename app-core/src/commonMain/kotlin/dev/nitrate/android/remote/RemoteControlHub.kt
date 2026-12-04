@@ -65,6 +65,7 @@ class RemoteControlHub(
                         if (dev.nitrate.core.jellyfin.isInviteNews(text)) { _inviteNews.tryEmit(Unit); return@collect }
                         // Schedule changes, Group Watch Sessions and asks to watch together come the same way, told apart by their kind.
                         dev.nitrate.core.partners.AskNews.decode(text)?.let { _askNews.tryEmit(it) }
+                            ?: dev.nitrate.core.nights.NightNews.decode(text)?.let { _nightNews.tryEmit(it) }
                             ?: dev.nitrate.core.partners.SessionNews.decode(text)?.let { _sessionNews.tryEmit(it) }
                             ?: dev.nitrate.core.partners.ScheduleNews.decode(text)?.let { _scheduleNews.tryEmit(it) }
                             ?: dev.nitrate.core.partners.PartyNews.decode(text)?.let { _partyNews.tryEmit(it) }
@@ -106,6 +107,11 @@ class RemoteControlHub(
 
     /** What the Companion tells this app about asks to watch together in the user's groups, as it happens. */
     val askNews: SharedFlow<dev.nitrate.core.partners.AskNews> = _askNews
+
+    private val _nightNews = MutableSharedFlow<dev.nitrate.core.nights.NightNews>(extraBufferCapacity = 16)
+
+    /** Movie night news (Companion `nights`): which night and what happened; the app reads the night. */
+    val nightNews: SharedFlow<dev.nitrate.core.nights.NightNews> = _nightNews
 
     private val _scheduleNews = MutableSharedFlow<dev.nitrate.core.partners.ScheduleNews>(extraBufferCapacity = 16)
 

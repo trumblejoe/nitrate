@@ -4302,6 +4302,38 @@ class TvScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Play the winner")).fetchSemanticsNodes().isNotEmpty()) { "votes in: Play the winner" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
+    private fun hostedNight() = dev.nitrate.core.nights.ServerNight(
+        "n1", "Joe", isHost = true, joined = true,
+        here = listOf(dev.nitrate.core.nights.NightMember("user-1", "Joe"), dev.nitrate.core.nights.NightMember("user-2", "Will")),
+        guests = listOf(dev.nitrate.core.nights.NightMember("g1", "Priya"), dev.nitrate.core.nights.NightMember("g2", "Marco")),
+        queue = listOf(
+            dev.nitrate.core.nights.NightQueued("m2", "Paddington 2", "Movie", 2017, 103 * 60_000L, "Priya", ups = 4),
+            dev.nitrate.core.nights.NightQueued("m3", "The Grand Budapest Hotel", "Movie", 2014, 100 * 60_000L, "Will", ups = 3),
+        ),
+        code = "k7QmXr2pLs9dWv4nTb8yHc1e",
+        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies", "lib-shows"), "PG-13"),
+    )
+
+    /** With the Companion: the guests' QR code beside the choices (not focusable), the rules in words, Guest rules and the queue as buttons. */
+    @Test fun movieNightGuests() = shoot("tv-movie-night-guests", setup = { c ->
+        c.movieNights.showForTests(nightState().copy(night = hostedNight(), guestUrl = "http://192.168.1.20:8096/Nitrate/Night/k7QmXr2pLs9dWv4nTb8yHc1e",
+            libraries = mapOf("lib-movies" to "Movies", "lib-shows" to "Shows")))
+    }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
+        check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Adding from Movies, Shows · up to PG-13 · 2 guests of 12")).fetchSemanticsNodes().isNotEmpty()) { "the rules in words" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
+    /** Tonight's queue: most-voted first, Play focused on the first, Remove each, the guests each removable. */
+    @Test fun movieNightQueue() = shoot("tv-movie-night-queue", setup = { c ->
+        c.movieNights.showForTests(nightState().copy(night = hostedNight(), guestUrl = "http://192.168.1.20:8096/Nitrate/Night/k7Qm", libraries = mapOf("lib-movies" to "Movies")))
+    }, act = {
+        compose.onNode(androidx.compose.ui.test.hasText("Tonight's queue (2)") and androidx.compose.ui.test.hasClickAction()).performClick()
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Play") } }
+        check(focusedHasText("Play")) { "the first title's Play is focused; focused: ${focusedNodes()}" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Remove Priya")).fetchSemanticsNodes().isNotEmpty()) { "guests can be removed" }
+    }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
+
     @Test fun serverSettings() = shoot("tv-server-settings") { c -> dev.nitrate.tv.ui.settings.ServerSettingsScreen(c) }
 
     @Test fun watchPartners() = shoot("tv-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { c ->

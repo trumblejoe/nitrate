@@ -1,14 +1,20 @@
 package dev.nitrate.android.nights
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.CollectionKind
+import dev.nitrate.core.model.ItemKind
+import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.nights.Candidate
 import dev.nitrate.core.nights.Deal
 import dev.nitrate.core.nights.GroupPlace
+import dev.nitrate.core.nights.GuestRules
 import dev.nitrate.core.nights.Mood
 import dev.nitrate.core.nights.NightCandidates
+import dev.nitrate.core.nights.NightNews
 import dev.nitrate.core.nights.NightPerson
 import dev.nitrate.core.nights.NightTime
 import dev.nitrate.core.nights.Pick
+import dev.nitrate.core.nights.ServerNight
 import dev.nitrate.core.nights.Taste
 import dev.nitrate.core.nights.Votes
 import dev.nitrate.core.partners.KeepUp
@@ -16,29 +22,57 @@ import dev.nitrate.core.partners.PartnersInfo
 import dev.nitrate.core.partners.TogetherChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /** Everything a movie night's screens show, on TV and phone alike. */
 data class NightState(
-    /** The host first, then the people from the host's watch groups. */
+    /** The host first, then the other accounts on this device, then the people from the host's watch groups. */
     val people: List<NightPerson> = emptyList(),
     /** Who's ticked as here (account ids; the host always is). */
     val here: Set<String> = emptySet(),
+    /** The accounts signed in on this device (ticking them counts their history, with the Companion). */
+    val onDevice: Set<String> = emptySet(),
     val time: NightTime = NightTime.TWO_HOURS,
     val mood: Mood = Mood.ANYTHING,
     val picks: List<Pick> = emptyList(),
     val dealing: Boolean = false,
-    /** Voter id → the pick they chose (one vote each, the latest counting). */
+    /** This device's votes, without the Companion (voter id → pick); with it the votes are [night]'s. */
     val votes: Map<String, String> = emptyMap(),
     /** "Nothing fits": said where the picks would be. */
     val note: String? = null,
+    /** The night on the Companion (feature `nights`): votes from phones, guests and tonight's queue. */
+    val night: ServerNight? = null,
+    /** The guests' page (the QR code), host only. */
+    val guestUrl: String? = null,
+    /** The libraries guests may be allowed to add from (id → name). */
+    val libraries: Map<String, String> = emptyMap(),
+    val error: String? = null,
 ) {
     val dealt get() = picks.isNotEmpty()
-    fun tally(): Map<String, Int> = Votes.tally(picks, votes)
-    /** "1 of 3 have voted". */
-    val voted: String get() = "${votes.keys.count { v -> people.any { it.id == v && it.id in here } }} of ${here.size} have voted"
+
+    /** Pick id → votes: the Companion's when there's a night, else this device's. */
+    fun tally(): Map<String, Int> = night?.tally ?: Votes.tally(picks, votes)
+
+    val anyVotes: Boolean get() = tally().values.any { it > 0 }
+
+    /** "3 of 5 have voted" (accounts here and guests). */
+    val voted: String get() {
+        val n = night ?: return "${votes.size} of ${here.size} have voted"
+        return "${n.votes} of ${n.here.size + n.guests.size} have voted"
+    }
+
+    /** The winner by the votes; a tie goes to [focusedId] when it's among the leaders. */
+    fun winner(focusedId: String?): Pick? {
+        if (picks.isEmpty()) return null
+        val t = tally()
+        val top = picks.maxOf { t[it.id] ?: 0 }
+        val leaders = picks.filter { (t[it.id] ?: 0) == top }
+        return leaders.firstOrNull { it.id == focusedId } ?: leaders.first()
+    }
 }
 
 /** How the winner plays: in the room with a group (counts as Group), or the host's own (Individual). */
@@ -48,12 +82,20 @@ sealed interface NightPlay {
     data class InTheRoom(override val pick: Pick, val choice: TogetherChoice.InTheRoom) : NightPlay
 }
 
+/** A night this user joined from their phone, with its three as items (asked once per deal). */
+data class JoinedNight(val night: ServerNight, val items: List<MediaItem>)
+
 /**
- * This device's movie night ("What should we watch?", docs/features/partners.md "Movie night"):
- * who's here (the host and anyone from their watch groups, ticked as in the room, the same honest
- * choice as "We're in the same room"), the time and mood, the three [Pick]s and the votes. Nothing
- * is asked of the server until Deal; what was gathered is kept for the night and asked again only
- * when who's here changes. Cleared on switching or signing out ([end]).
+ * This device's movie night ("What should we watch?", docs/features/partners.md "Movie night").
+ * Without the Companion's `nights`: the host and the people of their watch groups, ticked as in the
+ * room (as "We're in the same room"), the picks dealt from the host's own history. With it, a night
+ * on the server: accounts signed in on this device count as here with their own history; people from
+ * the host's watch groups are asked on their phones and count once they say yes; guests join by the
+ * QR code; the deal is narrowed to what nobody here has seen and everyone here can open; votes come
+ * from everyone's phones; the guests' queue takes a place in the deal. Nothing is asked of the server
+ * until the page opens or Deal is pressed; news of the night comes over the server's own connection.
+ * A phone asked to join sees the question ([asking]) and, once in, the night to vote in ([joined]).
+ * Cleared on switching or signing out ([end]).
  */
 class MovieNights(
     private val server: MediaServer,
@@ -62,67 +104,142 @@ class MovieNights(
     private val standings: () -> Map<String, KeepUp>,
     private val host: () -> Pair<String, String>?,
     private val diaryOn: () -> Boolean,
+    private val nightsOn: () -> Boolean = { false },
 ) {
     private val stateFlow = MutableStateFlow(NightState())
     val state: StateFlow<NightState> = stateFlow
+
+    private val askingFlow = MutableStateFlow<ServerNight?>(null)
+
+    /** Someone's night this user is asked to join (a phone shows the question). */
+    val asking: StateFlow<ServerNight?> = askingFlow
+
+    private val joinedFlow = MutableStateFlow<JoinedNight?>(null)
+
+    /** The night this user joined from their phone (someone else hosts it): its three to vote on. */
+    val joined: StateFlow<JoinedNight?> = joinedFlow
 
     private var gathered: Pair<Set<String>, List<Candidate>>? = null
     private var taste: Taste? = null
     private val dealtBefore = mutableSetOf<String>()
     private var round = 0
     private var job: Job? = null
+    private val answered = mutableSetOf<String>()
 
-    /** Opens the night: the host and the people of their watch groups, nobody else ticked yet. */
+    /** Opens the night: who's here (the host ticked), and with the Companion a night on the server for votes and guests. */
     fun open() {
         // A night already open here carries on (coming back to the page keeps who, time, mood and picks).
         if (stateFlow.value.people.isNotEmpty()) return
         val (id, name) = host() ?: return
-        val others = partners()?.groups.orEmpty().flatMap { it.others }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
+        val groupPeople = partners()?.groups.orEmpty().flatMap { it.others }.distinctBy { it.id }.sortedBy { it.name.lowercase() }
         stateFlow.value = NightState(
-            people = listOf(NightPerson(id, name, NightPerson.Kind.HERE)) + others.map { NightPerson(it.id, it.name, NightPerson.Kind.HERE) },
+            people = listOf(NightPerson(id, name, NightPerson.Kind.HERE)) + groupPeople.map { NightPerson(it.id, it.name, NightPerson.Kind.HERE) },
             here = setOf(id),
         )
+        scope.launch {
+            // The other accounts signed in on this device (same server), between the host and the groups' people.
+            val url = server.serverUrl
+            val mine = runCatching { server.savedAccounts() }.getOrDefault(emptyList())
+                .filter { it.serverUrl == url && it.userId != id }.distinctBy { it.userId }
+            if (mine.isNotEmpty()) update { s ->
+                val device = mine.map { NightPerson(it.userId, it.userName, NightPerson.Kind.HERE) }
+                s.copy(people = s.people.take(1) + device + s.people.drop(1).filter { p -> device.none { it.id == p.id } }, onDevice = device.map { it.id }.toSet())
+            }
+            if (!nightsOn()) return@launch
+            val libraries = runCatching { server.views() }.getOrDefault(emptyList())
+                .filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.TV_SHOWS }
+            update { it.copy(libraries = libraries.associate { l -> l.id to l.name }) }
+            runCatching { server.startNight(GuestRules(libraries.map { it.id })) }
+                .onSuccess { n -> update { it.copy(night = n, guestUrl = n.code?.let(server::nightGuestUrl)) } }
+                .onFailure { e -> update { it.copy(error = e.message) } }
+        }
     }
 
+    /**
+     * Ticks [personId] in or out. With the Companion: an account on this device counts at once (its
+     * own history), someone from the host's watch groups is asked on their phone and counts once they
+     * say yes; without it, ticking says they're in the room.
+     */
     fun toggle(personId: String) {
         val s = stateFlow.value
         if (personId == host()?.first) return
-        stateFlow.value = s.copy(here = if (personId in s.here) s.here - personId else s.here + personId)
+        val on = personId !in s.here
+        val night = s.night
+        if (night == null) {
+            stateFlow.value = s.copy(here = if (on) s.here + personId else s.here - personId)
+            return
+        }
+        if (personId in s.onDevice) {
+            val here = if (on) s.here + personId else s.here - personId
+            stateFlow.value = s.copy(here = here)
+            serverSays { server.nightHere(night.id, (here intersect s.onDevice).toList()) }
+        } else if (on && s.people.firstOrNull { it.id == personId }?.kind != NightPerson.Kind.WAITING) {
+            stateFlow.value = s.copy(people = s.people.map { if (it.id == personId) it.copy(kind = NightPerson.Kind.WAITING) else it })
+            serverSays { server.nightAsk(night.id, listOf(personId)) }
+        }
     }
 
-    fun setTime(time: NightTime) { stateFlow.value = stateFlow.value.copy(time = time) }
-    fun setMood(mood: Mood) { stateFlow.value = stateFlow.value.copy(mood = mood) }
+    fun setTime(time: NightTime) = update { it.copy(time = time) }
+    fun setMood(mood: Mood) = update { it.copy(mood = mood) }
 
     /** Deals three (Deal again: the ones just dealt go last). */
     fun deal() {
         if (job?.isActive == true) return
         val s = stateFlow.value
-        stateFlow.value = s.copy(dealing = true, note = null)
+        stateFlow.value = s.copy(dealing = true, note = null, error = null)
         job = scope.launch {
             val candidates = gathered?.takeIf { it.first == s.here }?.second
                 ?: NightCandidates.gather(server, partners(), standings(), s.here).also { gathered = s.here to it }
+            val night = stateFlow.value.night
+            // With others here on the Companion: only what nobody else here has seen and everyone here can open.
+            val narrowed = if (night != null && night.here.size > 1) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }) }.getOrNull()?.toSet() else null
+            val pool = narrowed?.let { keep -> candidates.filter { it.first.id in keep } } ?: candidates
             val t = taste ?: ((if (diaryOn()) runCatching { Taste.of(server.diary()) }.getOrNull() else null) ?: Taste()).also { taste = it }
-            val dealt = Deal.deal(candidates, s.time, s.mood, t, dealtBefore = dealtBefore.toSet(), seed = round++)
+            val queued = queuedCandidates(night)
+            val dealt = Deal.deal(
+                pool, s.time, s.mood, t,
+                queue = night?.queue.orEmpty().mapIndexed { i, q -> q.asQueued(i) },
+                queued = { q -> queued[q.id] },
+                dealtBefore = dealtBefore.toSet(), seed = round++,
+            )
             val picks = NightCandidates.filledOut(server, dealt, s.time)
             dealtBefore += picks.map { it.id }
-            stateFlow.value = stateFlow.value.copy(
-                picks = picks, dealing = false, votes = emptyMap(),
-                note = if (picks.isEmpty()) "Nothing here fits ${s.time.label.lowercase()}${if (s.mood != Mood.ANYTHING) " and ${s.mood.label.lowercase()}" else ""}. Try more time or another mood." else null,
-            )
+            val updated = night?.let { n -> runCatching { server.setNightPicks(n.id, picks.map { it.id }) }.getOrNull() } ?: night
+            update {
+                it.copy(
+                    picks = picks, dealing = false, votes = emptyMap(), night = updated,
+                    note = if (picks.isEmpty()) "Nothing here fits ${s.time.label.lowercase()}${if (s.mood != Mood.ANYTHING) " and ${s.mood.label.lowercase()}" else ""}. Try more time or another mood." else null,
+                )
+            }
         }
     }
 
-    /** Back to who, time and mood (the picks put away). */
-    fun change() { stateFlow.value = stateFlow.value.copy(picks = emptyList(), votes = emptyMap(), note = null) }
+    /** The queue's top titles as the deal can play them: a film itself, a show its next part (a few requests, only when dealing). */
+    private suspend fun queuedCandidates(night: ServerNight?): Map<String, Candidate> = kotlinx.coroutines.coroutineScope {
+        night?.queue.orEmpty().sortedByDescending { it.ups }.take(5).map { q ->
+            async {
+                runCatching {
+                    val item = server.getItem(q.itemId)
+                    val first = if (item.kind == ItemKind.SERIES) server.nextUpFor(item.id) else item
+                    first?.let { q.itemId to Candidate(listOf(it), showGenres = item.genres) }
+                }.getOrNull()
+            }
+        }.awaitAll().filterNotNull().toMap()
+    }
 
-    /** [voter]'s vote (one each, changeable until it plays). */
+    /** Back to who, time and mood (the picks put away). */
+    fun change() = update { it.copy(picks = emptyList(), votes = emptyMap(), note = null) }
+
+    /** [voter]'s vote (one each, changeable until it plays): this device's own, or the host's on the Companion. */
     fun vote(voter: String, pickId: String) {
         val s = stateFlow.value
         if (s.picks.none { it.id == pickId }) return
-        stateFlow.value = s.copy(votes = s.votes + (voter to pickId))
+        val night = s.night
+        if (night != null) serverSays { server.voteInNight(night.id, pickId) }
+        else stateFlow.value = s.copy(votes = s.votes + (voter to pickId))
     }
 
-    fun winner(focusedId: String? = null): Pick? = stateFlow.value.let { Votes.winner(it.picks, it.votes, focusedId) }
+    fun winner(focusedId: String? = null): Pick? = stateFlow.value.winner(focusedId)
 
     /**
      * How [pick] plays: a group's part with members here counts in the group for them ("We're in the
@@ -136,16 +253,131 @@ class MovieNights(
         return NightPlay.InTheRoom(pick, TogetherChoice.InTheRoom(groupId, pick.groupTitleId ?: pick.item.seriesId ?: pick.id, pick.item, present.toList()))
     }
 
+    // ---- Guests and tonight's queue (host) ----
+
+    /** The host's guest rules: libraries, highest rating, and whether guests may join now. */
+    fun setRules(rules: GuestRules) {
+        val night = stateFlow.value.night ?: return
+        serverSays { server.setGuestRules(night.id, rules) }
+    }
+
+    fun removeQueued(itemId: String) {
+        val night = stateFlow.value.night ?: return
+        serverSays { server.removeFromNight(night.id, itemId) }
+    }
+
+    fun removeGuest(guestId: String) {
+        val night = stateFlow.value.night ?: return
+        serverSays { server.removeNightGuest(night.id, guestId) }
+    }
+
+    /** A queued title as it plays: a film itself, a show its next part. */
+    suspend fun playable(itemId: String): MediaItem? = runCatching {
+        val item = server.getItem(itemId)
+        if (item.kind == ItemKind.SERIES) server.nextUpFor(item.id) else item
+    }.getOrNull()
+
+    // ---- News, and phones asked to join ----
+
+    /** A night's news from the Companion. */
+    fun heard(news: NightNews) {
+        val mine = stateFlow.value.night
+        when {
+            mine?.id == news.nightId && news.event != NightNews.ENDED -> refresh()
+            news.event == NightNews.ASKED -> scope.launch {
+                if (news.nightId in answered) return@launch
+                runCatching { server.night(news.nightId) }.onSuccess { n -> if (!n.joined) askingFlow.value = n }
+            }
+            news.event == NightNews.ENDED -> {
+                if (askingFlow.value?.id == news.nightId) askingFlow.value = null
+                if (joinedFlow.value?.night?.id == news.nightId) joinedFlow.value = null
+            }
+            joinedFlow.value?.night?.id == news.nightId -> scope.launch { loadJoined(news.nightId) }
+        }
+    }
+
+    /** Reads the nights again (the app came back): an unanswered ask is asked, a joined night refreshed. */
+    fun refreshAsks() {
+        if (!nightsOn()) return
+        scope.launch {
+            val all = runCatching { server.movieNights() }.getOrNull() ?: return@launch
+            if (askingFlow.value == null) askingFlow.value = all.firstOrNull { !it.joined && !it.isHost && it.id !in answered }
+            all.firstOrNull { it.joined && !it.isHost }?.let { loadJoined(it.id) }
+        }
+    }
+
+    /** Join (and vote from here) or not tonight. An error, if any. */
+    suspend fun answer(night: ServerNight, join: Boolean): String? {
+        answered += night.id
+        askingFlow.value = null
+        return runCatching { server.answerNight(night.id, join) }
+            .onSuccess { n -> if (n != null) loadJoined(n.id) }
+            .exceptionOrNull()?.let { it.message ?: "Couldn't answer" }
+    }
+
+    /** A vote from a phone in someone else's night. */
+    fun voteJoined(pickId: String) {
+        val j = joinedFlow.value ?: return
+        scope.launch { runCatching { server.voteInNight(j.night.id, pickId) }.onSuccess { n -> joinedFlow.value = j.copy(night = n) } }
+    }
+
+    /** Leaves someone else's night. */
+    fun leaveJoined() {
+        val j = joinedFlow.value ?: return
+        joinedFlow.value = null
+        scope.launch { runCatching { server.leaveNight(j.night.id) } }
+    }
+
+    private suspend fun loadJoined(id: String) {
+        val n = runCatching { server.night(id) }.getOrNull() ?: return
+        val before = joinedFlow.value
+        val items = if (before != null && before.night.picks.map { it.itemId } == n.picks.map { it.itemId }) before.items
+        else n.picks.mapNotNull { p -> runCatching { server.getItem(p.itemId) }.getOrNull() }
+        joinedFlow.value = JoinedNight(n, items)
+    }
+
+    private fun refresh() {
+        val night = stateFlow.value.night ?: return
+        serverSays { server.night(night.id) }
+    }
+
+    /** Runs a call on the night and takes the night it answers with (who's here, votes, guests, queue). */
+    private fun serverSays(call: suspend () -> ServerNight) {
+        scope.launch {
+            runCatching { call() }
+                .onSuccess { n -> update { s -> s.copy(night = n, people = withKinds(s.people, n), here = s.here + n.here.map { it.id }, error = null) } }
+                .onFailure { e -> update { it.copy(error = e.message) } }
+        }
+    }
+
+    /** People asked show as waiting until they're in the night ([ServerNight.here]). */
+    private fun withKinds(people: List<NightPerson>, n: ServerNight): List<NightPerson> = people.map { p ->
+        if (p.kind == NightPerson.Kind.WAITING && n.here.any { it.id == p.id }) p.copy(kind = NightPerson.Kind.JOINED) else p
+    }
+
+    private fun update(f: (NightState) -> NightState) { stateFlow.value = f(stateFlow.value) }
+
     /** Screenshot tests: shows [s] as if it had been chosen and dealt. */
     fun showForTests(s: NightState) { stateFlow.value = s }
 
-    /** Ends the night here (switching or signing out too): nothing about it is kept. */
+    /** Screenshot tests: a phone that joined someone's night. */
+    fun joinedForTests(j: JoinedNight?) { joinedFlow.value = j }
+
+    /** Screenshot tests: a phone asked to join someone's night. */
+    fun askingForTests(n: ServerNight?) { askingFlow.value = n }
+
+    /** Ends the night here (switching or signing out too; the host's ends on the Companion for everyone): nothing about it is kept. */
     fun end() {
         job?.cancel()
+        val night = stateFlow.value.night
+        if (night != null && night.isHost) scope.launch { runCatching { server.endNight(night.id) } }
         gathered = null
         taste = null
         dealtBefore.clear()
         round = 0
+        answered.clear()
+        askingFlow.value = null
+        joinedFlow.value = null
         stateFlow.value = NightState()
     }
 }

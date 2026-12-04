@@ -1085,6 +1085,35 @@ class ScreenshotTest {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("The Secret Door", substring = true)).fetchSemanticsNodes().isEmpty()) { "no unwatched episode's name" }
     }) { actions -> dev.nitrate.mobile.ui.MovieNightScreen(actions) }
 
+    private fun hostedNight() = dev.nitrate.core.nights.ServerNight(
+        "n1", "Joe", isHost = true, joined = true,
+        here = listOf(dev.nitrate.core.nights.NightMember("user-1", "Joe")),
+        guests = listOf(dev.nitrate.core.nights.NightMember("g1", "Priya")),
+        queue = listOf(dev.nitrate.core.nights.NightQueued("m2", "Paddington 2", "Movie", 2017, 103 * 60_000L, "Priya", ups = 4)),
+        code = "k7QmXr2pLs9dWv4nTb8yHc1e",
+        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies"), "PG-13"),
+    )
+
+    /** The host on a phone with the Companion: the guests' link (Copy), the rules, Guest rules, tonight's queue and its guests. */
+    @Test fun movieNightGuests() = shoot("phone-movie-night-guests", setup = { c ->
+        c.movieNights.showForTests(nightState().copy(night = hostedNight(), guestUrl = "http://192.168.1.20:8096/Nitrate/Night/k7QmXr2pLs9dWv4nTb8yHc1e", libraries = mapOf("lib-movies" to "Movies")))
+    }) { actions -> dev.nitrate.mobile.ui.MovieNightScreen(actions) }
+
+    /** Asked to join someone's movie night: Join and vote, or Not tonight. */
+    @Test fun movieNightAsk() = shoot("phone-movie-night-ask", setup = { c ->
+        c.movieNights.askingForTests(dev.nitrate.core.nights.ServerNight("n1", "Joe", isHost = false, joined = false))
+    }, wholeScreen = true) { actions -> dev.nitrate.mobile.ui.MovieNightAskPrompt(actions, inPlayer = false) }
+
+    /** A phone in someone's movie night: tonight's three with their votes, the user's own marked, Vote on the others. */
+    @Test fun joinedNight() = shoot("phone-joined-night", setup = { c ->
+        val K = dev.nitrate.core.model.ItemKind
+        val film = dev.nitrate.core.model.MediaItem("m1", "Arrival", K.MOVIE, productionYear = 2016, runtimeMs = 116 * 60_000L)
+        val queued = dev.nitrate.core.model.MediaItem("m2", "Paddington 2", K.MOVIE, productionYear = 2017, runtimeMs = 103 * 60_000L)
+        val night = dev.nitrate.core.nights.ServerNight("n1", "Joe", isHost = false, joined = true,
+            picks = listOf(dev.nitrate.core.nights.NightVoteCount("m1", 2), dev.nitrate.core.nights.NightVoteCount("m2", 1)), myVote = "m1")
+        c.movieNights.joinedForTests(dev.nitrate.android.nights.JoinedNight(night, listOf(film, queued)))
+    }) { actions -> dev.nitrate.mobile.ui.JoinedNightScreen(actions) }
+
     @Test fun diary() = shoot("phone-diary") { actions -> dev.nitrate.mobile.ui.DiaryScreen(actions) }
 
     /** A video playlist's page: how much is watched, Continue from where it was left, the entry you're up to marked NEXT. */

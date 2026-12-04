@@ -32,3 +32,5 @@ Words in the accent on a details page (track labels, "Plot hidden · Show", the 
 
 Details pages' descriptions (`DetailsScreen` `about`): on a phone, after the actions (four lines, tap for the rest); on a two-column window (tablet), at the top of the right column above the rows, so the left column fits. Long-pressing copies it.
 - The nav pill (and the tablet's rail): Home, Remote, Library, Downloads, Writing (with the plugin), Settings. Search is reached from Home's search box (`Tab.SEARCH`, not in the bar). Remote isn't a page: it opens the remote at once when there's one device to control (a Chromecast being cast to counts), else asks which (`RemotePicker`), and with none says to open Nitrate on the TV.
+- Movie night: the Library tab's first entry ("What should we watch?", or "Movie night with Joe" once joined someone's), `MovieNightScreen` (host: choices, picks, the guests' link and queue), `JoinedNightScreen` (voting from a phone in someone else's night), `MovieNightAskPrompt` (asked to join; waits while the player is open). Docs: partners.md "Movie night".
+
