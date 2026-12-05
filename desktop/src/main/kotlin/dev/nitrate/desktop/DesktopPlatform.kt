@@ -181,7 +181,7 @@ data class DesktopVersion(val name: String, val code: Int, val channel: dev.nitr
             DesktopVersion::class.java.getResourceAsStream("/dev/nitrate/desktop/version.properties")?.use { p.load(it) }
             val channel = when (p.getProperty("channel")) {
                 "stable" -> dev.nitrate.core.update.UpdateChannel.STABLE
-                "dev" -> dev.nitrate.core.update.UpdateChannel.DEV
+                "beta", "dev" -> dev.nitrate.core.update.UpdateChannel.BETA
                 else -> dev.nitrate.core.update.UpdateChannel.NONE
             }
             return DesktopVersion(p.getProperty("name") ?: "0.1.0", p.getProperty("code")?.toIntOrNull() ?: 1, channel)

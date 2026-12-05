@@ -1,28 +1,30 @@
 name: Release
 
-# Builds signed APKs for the phone/tablet and TV apps and publishes them as a GitHub release.
-#  - Push a tag like v0.2.0 for a release.
-#  - Or run it from the Actions tab ("Run workflow") for a dev build from any branch,
-#    published as a pre-release named dev-<run number>, which every dev install is offered.
-#  - "Test build" (input `test`): the same build, named 0.0.0-test.<run number>, kept as a draft
-#    release test-<run number>,
-#    seen only by the repository's owner on GitHub. The apps' updaters read the public release
-#    list, which has no drafts, so no device is offered it; the Companion's plugin repository and
-#    the iOS build are left alone. Install it by hand on the device being tried.
+# Builds every app (phone/tablet and TV APKs, Windows, iPhone/iPad, the Companion) and publishes
+# them as a GitHub release, only when the owner says, as one of two kinds:
+#  - stable: tag v0.1.<run>, the release marked Latest; what every install gets.
+#  - beta:   tag v0.1.<run>-beta, a GitHub pre-release; only installs with "Get beta updates" on
+#            (Settings → Updates) get it, to try fixes before everyone does.
+# Run it from the Actions tab ("Run workflow", choose stable or beta) or:
+#   gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[channel]=beta'
+# A pushed tag v<version> (v<version>-beta for a beta) is a release named by it.
+# Both kinds are built the same way with the same key and app ids, and version codes are 1000 + the
+# run number, so turning betas on or off never needs a reinstall.
 # Signed with the release key from repository secrets (NITRATE_KEYSTORE_BASE64,
 # NITRATE_KEYSTORE_PASSWORD, NITRATE_KEY_ALIAS; see README, "Releases"). Without them, builds are
-# signed with the public dev key in signing/ and published as "Nitrate Dev" pre-releases under
-# their own app IDs.
+# signed with the public dev key in signing/ under their own app ids (….dev; on Windows the
+# "Nitrate Dev" product), stable and beta alike.
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      test:
-        description: "Test build: a draft release only you see; no device is offered it"
-        type: boolean
-        default: false
+      channel:
+        description: "beta: only installs that get beta updates; stable: everyone"
+        type: choice
+        options: [beta, stable]
+        default: beta
 
 permissions:
   contents: write
@@ -40,7 +42,7 @@ jobs:
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       name: ${{ steps.version.outputs.name }}
-      draft: ${{ steps.version.outputs.draft }}
+      channel: ${{ steps.version.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -130,33 +132,24 @@ jobs:
         id: version
         env:
           DEV_KEY: ${{ steps.signing.outputs.dev }}
-          TEST: ${{ inputs.test == true }}
+          CHANNEL: ${{ inputs.channel || 'beta' }}
         run: |
-          draft=false
-          if [ "$TEST" = "true" ]; then
-            # A test build: named as one (Settings, reports and file names say "test"), numbered and
-            # updated as a dev build (the next release installs over it), kept as a draft.
-            tag="test-$GITHUB_RUN_NUMBER"
-            name="0.0.0-test.$GITHUB_RUN_NUMBER"
-            prerelease=true
-            draft=true
-          elif [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$DEV_KEY" != "true" ]; then
-            tag="$GITHUB_REF_NAME"
-            name="${tag#v}"
-            prerelease=false
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            # A pushed tag names the release: v1.2.0 stable, v1.2.0-beta a beta.
+            tag="$GITHUB_REF_NAME"; name="${tag#v}"
+            case "$name" in *-beta*) channel=beta ;; *) channel=stable ;; esac
           else
-            # A tag pushed without the release key still only makes a dev build.
-            tag="dev-$GITHUB_RUN_NUMBER"
-            name="0.0.0-dev.$GITHUB_RUN_NUMBER"
-            prerelease=true
+            channel="$CHANNEL"
+            name="0.1.$GITHUB_RUN_NUMBER"
+            [ "$channel" = "beta" ] && name="$name-beta"
+            tag="v$name"
           fi
           # Run numbers only go up, so every build installs over the last one.
           echo "NITRATE_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "NITRATE_VERSION_NAME=$name" >> "$GITHUB_ENV"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
-          echo "draft=$draft" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
 
       # The release itself is built at once, side by side with Build's tests (not after them).
       - name: Build
@@ -269,8 +262,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           NAME: ${{ steps.version.outputs.name }}
-          PRERELEASE: ${{ steps.version.outputs.prerelease }}
-          DRAFT: ${{ steps.version.outputs.draft }}
+          CHANNEL: ${{ steps.version.outputs.channel }}
           DEV_KEY: ${{ steps.signing.outputs.dev }}
         run: |
           mkdir dist
@@ -279,9 +271,13 @@ jobs:
           cp companion.zip "dist/nitrate-companion-$COMPANION_VERSION.zip"
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/nitrate-companion-logic-$COMPANION_VERSION.zip"; fi
           (cd dist && sha256sum *.apk > SHA256SUMS)
-          # Commits since the previous build of the same kind; the apps show these when offering the update.
-          if [ "$PRERELEASE" = "true" ]; then match='dev-*'; else match='v*'; fi
-          previous=$(git describe --tags --abbrev=0 --match "$match" HEAD^ 2>/dev/null || true)
+          # Commits since the previous release of the same kind (a beta: since any release); the apps
+          # show these when offering the update.
+          if [ "$CHANNEL" = "stable" ]; then
+            previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-beta*' HEAD^ 2>/dev/null || true)
+          else
+            previous=$(git describe --tags --abbrev=0 --match 'v*' --match 'dev-*' HEAD^ 2>/dev/null || true)
+          fi
           if [ -n "$previous" ]; then range="$previous..HEAD"; else range="-8"; fi
           changes=$(git log $range --no-merges --format='- %s' | head -12)
           notes="Phone/tablet: nitrate-mobile-$NAME.apk · Android TV: nitrate-tv-$NAME.apk · iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): nitrate-ios-$NAME.ipa, added a little later · Windows (unsigned; Windows may ask before running it): nitrate-desktop-$NAME.msi to install, or nitrate-desktop-$NAME.zip to unzip and run, added a little later · Jellyfin server plugin: nitrate-companion-$COMPANION_VERSION.zip
@@ -291,30 +287,15 @@ jobs:
 
           Built from ${GITHUB_SHA::7} on ${GITHUB_REF_NAME}.
           <!-- nitrate-version-code: $NITRATE_VERSION_CODE -->"
-          title="Nitrate $NAME"
+          if [ "$CHANNEL" = "stable" ]; then title="Nitrate $NAME"; else title="Nitrate Beta $NAME"; fi
           if [ "$DEV_KEY" = "true" ]; then
-            title="Nitrate Dev $NAME"
             notes="$notes
 
-          Signed with the public dev key: installs as a separate app (dev.nitrate.app.dev / dev.nitrate.tv.dev) and updates from later dev builds."
-          fi
-          if [ "$DRAFT" = "true" ]; then
-            title="Test build $NAME"
-            notes="A test build, kept as a draft: no device is offered it. Install it by hand where it's being tried; the next release installs over it.
-
-          $notes"
+          Signed with the public dev key: installs as its own app (dev.nitrate.app.dev / dev.nitrate.tv.dev) and updates from later builds (betas too where Settings → Updates → Get beta updates is on)."
           fi
           flags=(--title "$title" --notes "$notes" --target "$GITHUB_SHA")
-          if [ "$DRAFT" = "true" ]; then
-            flags+=(--draft --prerelease)
-          elif [ "$PRERELEASE" = "true" ]; then
-            flags+=(--prerelease)
-          else
-            flags+=(--generate-notes)
-          fi
+          if [ "$CHANNEL" = "stable" ]; then flags+=(--latest --generate-notes); else flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" dist/* "${flags[@]}"
-          # A test build stops here: the plugin repository lists only releases every server can download.
-          if [ "$DRAFT" = "true" ]; then exit 0; fi
 
           # The plugin repository Jellyfin reads (Dashboard -> Plugins -> Repositories): a manifest
           # kept on the fixed "companion-repo" release, listing each changed plugin build.
@@ -343,8 +324,6 @@ jobs:
   # exists; it adds the .ipa when ready, and a newer release cancels an older iOS build.
   ios-start:
     needs: release
-    # Not for a test build (a draft): the iOS build publishes to the release and rewrites its checksums.
-    if: needs.release.outputs.draft != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -377,18 +356,21 @@ jobs:
         id: version
         shell: bash
         env:
-          # The same rule as the release job: a tag makes a release only with the release key.
+          CHANNEL: ${{ inputs.channel || 'beta' }}
+          # The same rule as the Android apps: without the release key, the "Nitrate Dev" product.
           HAS_KEY: ${{ secrets.NITRATE_KEYSTORE_BASE64 != '' && secrets.NITRATE_KEYSTORE_PASSWORD != '' && secrets.NITRATE_KEY_ALIAS != '' }}
-          TEST: ${{ inputs.test == true }}
         run: |
-          if [ "$TEST" = "true" ]; then
-            # A test build: named as one, on the dev channel (it updates to the next dev release).
-            name="0.0.0-test.$GITHUB_RUN_NUMBER"; channel=dev
-          elif [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$HAS_KEY" = "true" ]; then
-            name="${GITHUB_REF_NAME#v}"; channel=stable
+          # The same names as the release job's Version step.
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            name="${GITHUB_REF_NAME#v}"
+            case "$name" in *-beta*) channel=beta ;; *) channel=stable ;; esac
           else
-            name="0.0.0-dev.$GITHUB_RUN_NUMBER"; channel=dev
+            channel="$CHANNEL"
+            name="0.1.$GITHUB_RUN_NUMBER"
+            [ "$channel" = "beta" ] && name="$name-beta"
           fi
+          if [ "$HAS_KEY" = "true" ]; then product=release; else product=dev; fi
+          echo "NITRATE_DESKTOP_PRODUCT=$product" >> "$GITHUB_ENV"
           {
             echo "NITRATE_VERSION_NAME=$name"
             echo "NITRATE_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))"

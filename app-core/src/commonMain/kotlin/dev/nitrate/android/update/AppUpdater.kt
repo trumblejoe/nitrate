@@ -24,7 +24,15 @@ sealed interface UpdateState {
 /** Keeps the app up to date from the project's releases, where the platform allows it. */
 interface AppUpdater {
     val state: StateFlow<UpdateState>
-    val channel: UpdateChannel
+
+    /** Stable or beta for this install (Settings → Updates → Get beta updates; by default [builtFor]). */
+    val channel: StateFlow<UpdateChannel>
+
+    /** The channel this build came from ([UpdateChannel.NONE]: a local build, which never updates). */
+    val builtFor: UpdateChannel
+
+    /** Takes betas or not from now on (kept on this device), and looks for an update at once. */
+    fun setChannel(channel: UpdateChannel)
     val versionName: String
     val autoCheck: StateFlow<Boolean>
     fun setAutoCheck(on: Boolean)
@@ -41,7 +49,9 @@ interface AppUpdater {
 /** For builds that don't update themselves (iOS sideloads are updated by reinstalling). */
 class NoUpdates(override val versionName: String) : AppUpdater {
     override val state: StateFlow<UpdateState> = MutableStateFlow(UpdateState.Idle)
-    override val channel = UpdateChannel.NONE
+    override val channel: StateFlow<UpdateChannel> = MutableStateFlow(UpdateChannel.NONE)
+    override val builtFor = UpdateChannel.NONE
+    override fun setChannel(channel: UpdateChannel) = Unit
     override val autoCheck: StateFlow<Boolean> = MutableStateFlow(false)
     override fun setAutoCheck(on: Boolean) = Unit
     override fun checkIfDue() = Unit

@@ -99,7 +99,7 @@ fun main() {
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides LoggingWindowErrors) {
         Window(
             onCloseRequest = ::exitApplication,
-            title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.DEV) "Nitrate Dev" else "Nitrate",
+            title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.BETA) "Nitrate Beta" else "Nitrate",
             icon = painterResource("nitrate-icon.png"),
             state = state,
             onPreviewKeyEvent = { windowShortcut(it) },

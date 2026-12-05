@@ -19,32 +19,42 @@ data class AppRelease(
     val sumsUrl: String?,
     /** What's new, as plain lines. */
     val notes: List<String>,
+    /** Beta (a GitHub pre-release) or stable. */
+    val channel: UpdateChannel = if (prerelease) UpdateChannel.BETA else UpdateChannel.STABLE,
 )
 
-/** Which builds this install should update to. */
-enum class UpdateChannel {
-    /** Dev-key builds (app id ending .dev): dev pre-releases. */
-    DEV,
-
-    /** Release-key builds: full releases only. */
-    STABLE,
+/**
+ * Stable or beta, as most apps outside the stores do it: a release is a beta when GitHub marks it
+ * a pre-release (tags `v0.1.152` stable, `v0.1.153-beta` beta; the older `dev-<run>` builds were all
+ * pre-releases), and each install chooses in Settings → Updates whether it takes betas ("Get beta
+ * updates", by default as its own build). A beta install takes whichever is newer, beta or stable.
+ * Both are built with the same key and app ids and version codes rise with every build, so turning
+ * betas off waits for the next stable release newer than this build (none is ever installed backwards).
+ */
+enum class UpdateChannel(val label: String) {
+    STABLE("Stable"),
+    BETA("Beta"),
 
     /** Local debug builds: never updated from releases. */
-    NONE;
+    NONE("Local build");
 
     companion object {
-        fun forAppId(appId: String) = when {
-            appId.endsWith(".debug") -> NONE
-            appId.endsWith(".dev") -> DEV
+        /** The channel a build came from: its version name says (`0.1.153-beta`; the older `0.0.0-dev.147`); debug builds none. */
+        fun builtFor(appId: String, versionName: String): UpdateChannel = when {
+            appId.endsWith(".debug") || versionName.isBlank() -> NONE
+            versionName.contains("-beta") || versionName.contains("-dev.") || versionName.contains("-test.") -> BETA
             else -> STABLE
         }
+
+        /** A stored choice by its name, or null. */
+        fun named(name: String?): UpdateChannel? = listOf(STABLE, BETA).firstOrNull { it.name == name }
     }
 }
 
 /**
  * Reads GitHub's release list. Releases name each app's APK "nitrate-<app>-<version>.apk" and
- * carry their version code in a hidden note ("nitrate-version-code: 1012"); dev releases are
- * tagged dev-<run>, which also gives the code (1000 + run) for older ones.
+ * carry their version code in a hidden note ("nitrate-version-code: 1012"); the older dev builds,
+ * tagged dev-<run>, also give it by their tag (1000 + run).
  */
 object Releases {
     const val REPO = "trumblejoe/nitrate"
@@ -85,11 +95,11 @@ object Releases {
         }.sortedByDescending { it.versionCode }
     }
 
-    /** The release to update to, if any is newer than [currentCode] on [channel]. */
+    /** The release to update to, newer than [currentCode]: the newest stable one, or with [UpdateChannel.BETA] the newest of all. */
     fun newest(releases: List<AppRelease>, currentCode: Int, channel: UpdateChannel): AppRelease? = when (channel) {
         UpdateChannel.NONE -> null
-        UpdateChannel.DEV -> releases.filter { it.prerelease }.maxByOrNull { it.versionCode }
-        UpdateChannel.STABLE -> releases.filter { !it.prerelease }.maxByOrNull { it.versionCode }
+        UpdateChannel.BETA -> releases.maxByOrNull { it.versionCode }
+        UpdateChannel.STABLE -> releases.filter { it.channel == UpdateChannel.STABLE }.maxByOrNull { it.versionCode }
     }?.takeIf { it.versionCode > currentCode }
 
     fun versionCode(tag: String, notes: String): Int? =

@@ -19,8 +19,8 @@ import java.security.MessageDigest
 
 /**
  * Keeps the desktop app up to date from the project's GitHub releases, like Android's updater:
- * finds a newer build on this build's channel (release builds: full releases; dev builds: dev
- * pre-releases; local builds: never), downloads `nitrate-desktop-<name>.msi`, checks it against
+ * finds a newer build on the chosen channel ([setChannel]; by default the one this build came from;
+ * local builds: never), downloads `nitrate-desktop-<name>.msi`, checks it against
  * the release's SHA256SUMS and runs Windows' installer (which upgrades this install and asks
  * before anything changes), then closes so the files can be replaced. A portable copy (the ZIP)
  * can't replace itself: it opens the release's page to download the new ZIP.
@@ -37,7 +37,11 @@ class DesktopUpdater(
     private val prefs = FileKeyValues(prefsFile)
     private val _state = MutableStateFlow<UpdateState>(UpdateState.Idle)
     override val state: StateFlow<UpdateState> = _state
-    override val channel: UpdateChannel = version.channel
+    override val builtFor: UpdateChannel = version.channel
+    private val _channel = MutableStateFlow(
+        if (builtFor == UpdateChannel.NONE) UpdateChannel.NONE else UpdateChannel.named(prefs.get(KEY_CHANNEL)) ?: builtFor,
+    )
+    override val channel: StateFlow<UpdateChannel> = _channel
     override val versionName: String = version.name
 
     private val _autoCheck = MutableStateFlow(prefs.get(KEY_AUTO) != "false")
@@ -53,14 +57,24 @@ class DesktopUpdater(
         _autoCheck.value = on
     }
 
+    override fun setChannel(channel: UpdateChannel) {
+        if (builtFor == UpdateChannel.NONE || channel == UpdateChannel.NONE || channel == _channel.value) return
+        prefs.put(KEY_CHANNEL, channel.name)
+        prefs.put(KEY_SKIPPED, "")
+        _channel.value = channel
+        if (_state.value !is UpdateState.Downloading && _state.value !is UpdateState.Installing) _state.value = UpdateState.Idle
+        check()
+    }
+
     override fun checkIfDue() {
-        if (!_autoCheck.value || channel == UpdateChannel.NONE) return
+        if (!_autoCheck.value || _channel.value == UpdateChannel.NONE) return
         val last = prefs.get(KEY_LAST)?.toLongOrNull() ?: 0
         if (System.currentTimeMillis() - last < CHECK_EVERY_MS) return
         check(quiet = true)
     }
 
     override fun check(quiet: Boolean) {
+        val channel = _channel.value
         if (channel == UpdateChannel.NONE) {
             _state.value = UpdateState.Failed("This is a development build; it doesn't update from releases.")
             return
@@ -173,6 +187,7 @@ class DesktopUpdater(
         private const val KEY_AUTO = "auto_check"
         private const val KEY_LAST = "last_check"
         private const val KEY_SKIPPED = "skipped_tag"
+        private const val KEY_CHANNEL = "channel"
         private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
 
         private fun open(url: String): HttpURLConnection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {

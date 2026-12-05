@@ -20,7 +20,9 @@ kotlin {
 val versionName: String = System.getenv("NITRATE_VERSION_NAME") ?: "0.1.0"
 val versionCode: String = System.getenv("NITRATE_VERSION_CODE") ?: "1"
 val channel: String = System.getenv("NITRATE_DESKTOP_CHANNEL") ?: "none"
-val devBuild = channel == "dev"
+// The Windows product: "Nitrate Dev" (its own install and upgrade id) while builds are signed with
+// the public dev key, stable and beta alike, so turning betas on or off upgrades the same install.
+val devBuild = (System.getenv("NITRATE_DESKTOP_PRODUCT") ?: if (channel == "dev") "dev" else "release") == "dev"
 
 // The version and update channel, read by the app at run time.
 val versionFile = tasks.register("desktopVersion") {
@@ -73,8 +75,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi)
             packageName = if (devBuild) "Nitrate Dev" else "Nitrate"
-            // MSI versions are three numbers (the first at most 255): a release's own, a dev build's run number.
-            packageVersion = Regex("""^\d+\.\d+\.\d+$""").find(versionName)?.value ?: "0.0.${versionCode.toInt() % 65_536}"
+            // MSI versions are three numbers (the first at most 255): a release's own (a beta's without
+            // "-beta", so stable and beta upgrade each other in order), else the build's run number.
+            packageVersion = Regex("""^\d+\.\d+\.\d+""").find(versionName)?.value ?: "0.0.${versionCode.toInt() % 65_536}"
             description = "Jellyfin client"
             vendor = "Nitrate"
             copyright = "Nitrate contributors"

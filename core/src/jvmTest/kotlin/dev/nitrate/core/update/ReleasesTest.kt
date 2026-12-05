@@ -15,26 +15,32 @@ class ReleasesTest {
         release("dev-11", true, apps = listOf("tv")),
         release("v0.3.0", false, "<!-- nitrate-version-code: 1010 -->"),
         release("dev-9", true),
+        release("v0.1.8", false, "<!-- nitrate-version-code: 1008 -->"),
+        release("companion-repo", false, apps = emptyList()),
     ).joinToString(",") + "]"
 
     @Test
     fun `picks the newest build for this app and channel`() {
         val phone = Releases.parse(list, "mobile")
-        assertEquals(listOf("dev-12", "v0.3.0", "dev-9"), phone.map { it.tag })
-        assertEquals(listOf("Cressida ink colours", "Auto-update"), phone.first().notes)
-        assertEquals("dev-12", Releases.newest(phone, 1009, UpdateChannel.DEV)?.tag)
-        assertNull(Releases.newest(phone, 1012, UpdateChannel.DEV))
+        assertEquals(listOf("dev-12", "v0.3.0", "dev-9", "v0.1.8"), phone.map { it.tag })
+        assertEquals(listOf("Cressida ink colours", "Auto-update"), phone.first { it.tag == "dev-12" }.notes)
+        // Beta takes the newest of all; stable only full releases.
+        assertEquals("dev-12", Releases.newest(phone, 1009, UpdateChannel.BETA)?.tag)
+        assertNull(Releases.newest(phone, 1012, UpdateChannel.BETA))
         assertEquals("v0.3.0", Releases.newest(phone, 1003, UpdateChannel.STABLE)?.tag)
+        // Betas off on a newer beta build: nothing until a stable release newer than it.
+        assertNull(Releases.newest(phone, 1012, UpdateChannel.STABLE))
         assertNull(Releases.newest(phone, 1, UpdateChannel.NONE))
         // The TV app sees dev-11, which has no phone build.
         assertEquals(1011, Releases.parse(list, "tv").first { it.tag == "dev-11" }.versionCode)
     }
 
     @Test
-    fun `channels follow the app id and checksums are read from SHA256SUMS`() {
-        assertEquals(UpdateChannel.DEV, UpdateChannel.forAppId("dev.nitrate.app.dev"))
-        assertEquals(UpdateChannel.NONE, UpdateChannel.forAppId("dev.nitrate.tv.debug"))
-        assertEquals(UpdateChannel.STABLE, UpdateChannel.forAppId("dev.nitrate.app"))
+    fun `a build knows its channel, and checksums are read from SHA256SUMS`() {
+        assertEquals(UpdateChannel.BETA, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.0.0-dev.147"))
+        assertEquals(UpdateChannel.BETA, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.153-beta"))
+        assertEquals(UpdateChannel.STABLE, UpdateChannel.builtFor("dev.nitrate.app.dev", "0.1.152"))
+        assertEquals(UpdateChannel.NONE, UpdateChannel.builtFor("dev.nitrate.tv.debug", "0.1.0"))
         val sums = "abc123  nitrate-mobile-0.0.0-dev.12.apk\nDEF456 *nitrate-tv-0.0.0-dev.12.apk\n"
         assertEquals("abc123", Releases.checksum(sums, "nitrate-mobile-0.0.0-dev.12.apk"))
         assertEquals("def456", Releases.checksum(sums, "nitrate-tv-0.0.0-dev.12.apk"))

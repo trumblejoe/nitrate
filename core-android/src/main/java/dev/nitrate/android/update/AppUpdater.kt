@@ -25,7 +25,7 @@ import java.security.MessageDigest
 
 /**
  * Keeps the app up to date from the project's GitHub releases: finds a newer build for this app
- * and channel ([UpdateChannel.forAppId]), downloads it, checks it against the release's
+ * and the chosen channel ([setChannel]; by default the one this build came from), downloads it, checks it against the release's
  * SHA256SUMS, and hands it to Android's installer (which always asks the user to confirm).
  */
 class AndroidUpdater(private val context: Context, private val app: String) : AppUpdater {
@@ -35,12 +35,24 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
     override val state: StateFlow<UpdateState> = _state
 
     val appId: String = context.packageName
-    override val channel: UpdateChannel = UpdateChannel.forAppId(appId)
     val versionCode: Int = runCatching {
         val info = context.packageManager.getPackageInfo(appId, 0)
         if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
     }.getOrDefault(0)
     override val versionName: String = runCatching { context.packageManager.getPackageInfo(appId, 0).versionName }.getOrNull().orEmpty()
+    override val builtFor: UpdateChannel = UpdateChannel.builtFor(appId, versionName)
+    private val _channel = MutableStateFlow(
+        if (builtFor == UpdateChannel.NONE) UpdateChannel.NONE else UpdateChannel.named(prefs.getString(KEY_CHANNEL, null)) ?: builtFor,
+    )
+    override val channel: StateFlow<UpdateChannel> = _channel
+
+    override fun setChannel(channel: UpdateChannel) {
+        if (builtFor == UpdateChannel.NONE || channel == UpdateChannel.NONE || channel == _channel.value) return
+        prefs.edit().putString(KEY_CHANNEL, channel.name).remove(KEY_SKIPPED).apply()
+        _channel.value = channel
+        if (_state.value !is UpdateState.Downloading && _state.value !is UpdateState.Installing) _state.value = UpdateState.Idle
+        check()
+    }
 
     private val _autoCheck = MutableStateFlow(prefs.getBoolean(KEY_AUTO, true))
 
@@ -54,13 +66,14 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
 
     /** On app start: checks if automatic checks are on and the last one was a while ago. */
     override fun checkIfDue() {
-        if (!_autoCheck.value || channel == UpdateChannel.NONE) return
+        if (!_autoCheck.value || _channel.value == UpdateChannel.NONE) return
         if (System.currentTimeMillis() - prefs.getLong(KEY_LAST, 0) < CHECK_EVERY_MS) return
         check(quiet = true)
     }
 
     /** Looks now. [quiet] leaves the state Idle (not "up to date") when there's nothing new. */
     override fun check(quiet: Boolean) {
+        val channel = _channel.value
         if (channel == UpdateChannel.NONE) {
             _state.value = UpdateState.Failed("This is a development build; it doesn't update from releases.")
             return
@@ -211,6 +224,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
         private const val KEY_AUTO = "auto_check"
         private const val KEY_LAST = "last_check"
         private const val KEY_SKIPPED = "skipped_tag"
+        private const val KEY_CHANNEL = "channel"
         private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
 
         /** Set by the app container so the receiver can report back. */

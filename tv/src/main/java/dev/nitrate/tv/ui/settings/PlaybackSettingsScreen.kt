@@ -569,6 +569,14 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
             },
             modifier,
         ) { updater.check() }
+        val channel by updater.channel.collectAsState()
+        if (channel != dev.nitrate.core.update.UpdateChannel.NONE) {
+            ToggleRow(
+                "Get beta updates", channel == dev.nitrate.core.update.UpdateChannel.BETA,
+                "Fixes to try before everyone gets them" + if (updater.builtFor == dev.nitrate.core.update.UpdateChannel.BETA) ". Off: the next stable release newer than this beta" else "",
+                onToggle = { on -> updater.setChannel(if (on) dev.nitrate.core.update.UpdateChannel.BETA else dev.nitrate.core.update.UpdateChannel.STABLE) },
+            )
+        }
         ToggleRow("Check automatically", auto, "When Nitrate opens", onToggle = updater::setAutoCheck)
     }
 }

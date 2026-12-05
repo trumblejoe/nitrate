@@ -740,6 +740,7 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
 internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
     val state by updater.state.collectAsState()
     val auto by updater.autoCheck.collectAsState()
+    val channel by updater.channel.collectAsState()
     Column {
         ListItem(
             headlineContent = { Text("Nitrate ${updater.versionName}") },
@@ -751,11 +752,7 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
                         is dev.nitrate.android.update.UpdateState.Available -> "${s.release.title} is available"
                         is dev.nitrate.android.update.UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
                         is dev.nitrate.android.update.UpdateState.Installing -> "Installing…"
-                        else -> when (updater.channel) {
-                            dev.nitrate.core.update.UpdateChannel.DEV -> "Dev builds"
-                            dev.nitrate.core.update.UpdateChannel.STABLE -> "Releases"
-                            dev.nitrate.core.update.UpdateChannel.NONE -> "Local build; doesn't update"
-                        }
+                        else -> if (channel == dev.nitrate.core.update.UpdateChannel.NONE) "Local build; doesn't update" else if (channel == dev.nitrate.core.update.UpdateChannel.BETA) "Stable and beta updates" else "Stable updates"
                     },
                 )
             },
@@ -763,9 +760,18 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
                 OutlinedButton(onClick = { updater.check() }, enabled = state !is dev.nitrate.android.update.UpdateState.Checking) { Text("Check now") }
             },
         )
+        if (channel != dev.nitrate.core.update.UpdateChannel.NONE) {
+            Toggle("Get beta updates", betaNote(updater.builtFor), channel == dev.nitrate.core.update.UpdateChannel.BETA) { on ->
+                updater.setChannel(if (on) dev.nitrate.core.update.UpdateChannel.BETA else dev.nitrate.core.update.UpdateChannel.STABLE)
+            }
+        }
         Toggle("Check automatically", null, auto, updater::setAutoCheck)
     }
 }
+
+/** Under "Get beta updates": what it means, and that turning it off on a beta build waits for the next stable one. */
+internal fun betaNote(builtFor: dev.nitrate.core.update.UpdateChannel): String =
+    "Fixes to try before everyone gets them" + if (builtFor == dev.nitrate.core.update.UpdateChannel.BETA) ". Off: the next stable release newer than this beta" else ""
 
 /** Admins: the server's Nitrate Companion plugin, checked now and finished with a server restart. */
 @Composable
