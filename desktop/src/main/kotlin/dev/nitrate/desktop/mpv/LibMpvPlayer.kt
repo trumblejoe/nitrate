@@ -264,10 +264,28 @@ class LibMpvPlayer(
     private val buffers = arrayOfNulls<org.jetbrains.skia.Bitmap>(3)
     private var nextBuffer = 0
 
+    /**
+     * Bitmaps of an earlier size, with when they were put aside: the screen may still be drawing one
+     * (closing it then freed its pixels under Skia: a crash in skiko), so each is closed only once
+     * [RETIRE_MS] have passed and it isn't the one shown.
+     */
+    private val retired = ArrayDeque<Pair<org.jetbrains.skia.Bitmap, Long>>()
+    @Volatile private var shownBitmap: org.jetbrains.skia.Bitmap? = null
+
+    private fun closeRetired() {
+        val now = System.currentTimeMillis()
+        while (retired.isNotEmpty() && now - retired.first().second > RETIRE_MS) {
+            val (b, _) = retired.removeFirst()
+            // Still on screen (no frame of the new size yet): another wait.
+            if (b === shownBitmap) retired.addLast(b to now) else b.close()
+        }
+    }
+
     private fun drawLoop() {
         while (!released) {
             frames.tryAcquire(250, TimeUnit.MILLISECONDS)
             frames.drainPermits()
+            closeRetired()
             val r = renderer ?: continue
             val w = targetWidth
             val h = targetHeight
@@ -280,6 +298,7 @@ class LibMpvPlayer(
             if (result >= 0) {
                 framesDrawn++
                 bitmap.notifyPixelsChanged()
+                shownBitmap = bitmap
                 shown.value = bitmap.asComposeImageBitmap()
             }
         }
@@ -291,7 +310,7 @@ class LibMpvPlayer(
         nextBuffer = (nextBuffer + 1) % buffers.size
         val existing = buffers[i]
         if (existing != null && existing.width == w && existing.height == h) return existing
-        existing?.close()
+        existing?.let { retired.addLast(it to System.currentTimeMillis()) }
         return org.jetbrains.skia.Bitmap().also { b ->
             b.allocPixels(org.jetbrains.skia.ImageInfo(w, h, org.jetbrains.skia.ColorType.RGB_888X, org.jetbrains.skia.ColorAlphaType.OPAQUE))
             buffers[i] = b
@@ -338,6 +357,9 @@ class LibMpvPlayer(
     }
 
     internal companion object {
+        /** How long a bitmap of an earlier size is kept before it's closed (the screen is long past it by then). */
+        const val RETIRE_MS = 2_000L
+
         /** Observed properties: reply id to name and format. */
         val PROPERTIES = mapOf(
             1L to ("time-pos" to MpvFormat.DOUBLE),
