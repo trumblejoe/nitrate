@@ -40,17 +40,30 @@ public sealed class HttpLogicSource : ILogicSource
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
     private readonly string? _listUrl;
+    private readonly Func<bool> _beta;
 
     /// <summary>Initializes a new instance of the <see cref="HttpLogicSource"/> class.</summary>
-    public HttpLogicSource(string? listUrl) => _listUrl = listUrl;
+    /// <param name="listUrl">The stable logic list (<c>logic.json</c>), set when the plugin is built.</param>
+    /// <param name="beta">Whether the server takes beta logic too (the plugin's "Get beta updates").</param>
+    public HttpLogicSource(string? listUrl, Func<bool>? beta = null)
+    {
+        _listUrl = listUrl;
+        _beta = beta ?? (() => false);
+    }
 
     /// <inheritdoc />
     public bool Configured => !string.IsNullOrEmpty(_listUrl);
 
+    /// <summary>The list to read: <paramref name="listUrl"/>, or with <paramref name="beta"/> the beta list beside it (stable and beta logic).</summary>
+    public static string? ListFor(string? listUrl, bool beta) =>
+        beta && listUrl is not null && listUrl.EndsWith("/logic.json", StringComparison.Ordinal)
+            ? listUrl[..^"logic.json".Length] + "logic-beta.json"
+            : listUrl;
+
     /// <inheritdoc />
     public async Task<IReadOnlyList<LogicListing>> ListAsync(CancellationToken cancellationToken)
     {
-        var json = await Http.GetStringAsync(_listUrl, cancellationToken).ConfigureAwait(false);
+        var json = await Http.GetStringAsync(ListFor(_listUrl, _beta()), cancellationToken).ConfigureAwait(false);
         return JsonSerializer.Deserialize<LogicList>(json)?.Packages ?? [];
     }
 

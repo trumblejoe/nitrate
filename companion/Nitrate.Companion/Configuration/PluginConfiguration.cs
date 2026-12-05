@@ -20,6 +20,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the hour (0–23, server time) from which such a restart may happen, for two hours.</summary>
     public int RestartHour { get; set; } = 4;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether the plugin's logic follows beta releases too
+    /// (<c>logic-beta.json</c>, which lists stable and beta logic) rather than stable ones only;
+    /// for a server where server-side fixes are being tried. The plugin itself updates from stable
+    /// releases only.
+    /// </summary>
+    public bool BetaUpdates { get; set; }
+
     /// <summary>Gets or sets a value indicating whether each user's watches are kept in a diary.</summary>
     public bool EnableDiary { get; set; } = true;
 

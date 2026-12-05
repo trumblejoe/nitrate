@@ -298,25 +298,38 @@ jobs:
           gh release create "$TAG" dist/* "${flags[@]}"
 
           # The plugin repository Jellyfin reads (Dashboard -> Plugins -> Repositories): a manifest
-          # kept on the fixed "companion-repo" release, listing each changed plugin build.
+          # kept on the fixed "companion-repo" release, listing each changed plugin build. Stable
+          # releases only: the plugin itself never follows betas.
           repo_tag=companion-repo
           gh release view "$repo_tag" >/dev/null 2>&1 || gh release create "$repo_tag" --title "Nitrate Companion plugin repository" \
             --notes "Add https://github.com/$GITHUB_REPOSITORY/releases/download/$repo_tag/manifest.json in Jellyfin: Dashboard -> Plugins -> Repositories." --latest=false
-          gh release download "$repo_tag" --pattern manifest.json --dir repo 2>/dev/null || mkdir -p repo
-          # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
-          # its packaging changed; logic-only changes go to the logic list below and need no restart.
-          source_hash="$(git rev-parse HEAD:companion/Nitrate.Companion)-$(git rev-parse HEAD:tools/companion-manifest.py)"
-          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-$COMPANION_VERSION.zip"
-          added=$(python3 tools/companion-manifest.py add repo/manifest.json "$COMPANION_VERSION" "12.4.0.0" companion.zip "$url" "$source_hash" "Built with $title")
-          if [ "$added" = "added" ]; then gh release upload "$repo_tag" repo/manifest.json --clobber; fi
-          # The logic list the shell checks (logic.json beside manifest.json): each signed logic build
-          # whose sources changed.
+          mkdir -p repo
+          if [ "$CHANNEL" = "stable" ]; then
+            gh release download "$repo_tag" --pattern manifest.json --dir repo 2>/dev/null || true
+            # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
+            # its packaging changed; logic-only changes go to the logic lists below and need no restart.
+            source_hash="$(git rev-parse HEAD:companion/Nitrate.Companion)-$(git rev-parse HEAD:tools/companion-manifest.py)"
+            url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-$COMPANION_VERSION.zip"
+            added=$(python3 tools/companion-manifest.py add repo/manifest.json "$COMPANION_VERSION" "12.4.0.0" companion.zip "$url" "$source_hash" "Built with $title")
+            if [ "$added" = "added" ]; then gh release upload "$repo_tag" repo/manifest.json --clobber; fi
+          fi
+          # The logic lists the plugin checks, beside manifest.json: logic.json (stable releases) for
+          # every server, logic-beta.json (stable and beta) for servers with "Get beta updates" on;
+          # each signed logic build whose sources changed.
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then
-            gh release download "$repo_tag" --pattern logic.json --dir repo 2>/dev/null || true
             logic_hash="$(git rev-parse HEAD:companion/Nitrate.Companion.Logic)-$(git rev-parse HEAD:companion/Nitrate.Companion/Hosting)"
             logic_url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-logic-$COMPANION_VERSION.zip"
-            logic_added=$(python3 tools/companion-manifest.py logic-add repo/logic.json companion-logic.zip companion-logic.sig "$logic_url" "$logic_hash")
-            if [ "$logic_added" = "added" ]; then gh release upload "$repo_tag" repo/logic.json --clobber; fi
+            lists="logic-beta.json"
+            if [ "$CHANNEL" = "stable" ]; then lists="logic.json logic-beta.json"; fi
+            for list in $lists; do
+              gh release download "$repo_tag" --pattern "$list" --dir repo 2>/dev/null || true
+              # A first beta list starts from the stable one, so beta servers have everything stable has.
+              if [ "$list" = "logic-beta.json" ] && [ ! -f repo/logic-beta.json ]; then
+                gh release download "$repo_tag" --pattern logic.json --output repo/logic-beta.json 2>/dev/null || true
+              fi
+              logic_added=$(python3 tools/companion-manifest.py logic-add "repo/$list" companion-logic.zip companion-logic.sig "$logic_url" "$logic_hash")
+              if [ "$logic_added" = "added" ]; then gh release upload "$repo_tag" "repo/$list" --clobber; fi
+            done
           fi
 
   # The iPhone/iPad app is its own workflow (ios-release.yml): its Mac build takes 30+ minutes, and

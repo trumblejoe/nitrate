@@ -30,7 +30,7 @@ public class ServiceRegistrator : IPluginServiceRegistrator
         // One updater: the hosted loop, and the one the dashboard and apps ask (Updates/UpdatesController).
         serviceCollection.AddSingleton(sp => new Updates.LogicUpdater(
             sp.GetRequiredService<LogicHost>(),
-            new Updates.HttpLogicSource(LogicSignature.ManifestUrl),
+            new Updates.HttpLogicSource(LogicSignature.ManifestUrl, () => Plugin.Instance?.Configuration.BetaUpdates == true),
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Updates")));
         serviceCollection.AddSingleton<Updates.SelfUpdater>();
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Updates.SelfUpdater>());

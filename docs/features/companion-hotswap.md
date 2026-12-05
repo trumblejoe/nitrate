@@ -174,3 +174,4 @@ been through it.
 - A new package that fails to load or start: the old logic carries on (or is started again), the
   version is remembered as bad, and the status says what happened.
 - A restart loads the last good package straight away.
+- Beta logic: the plugin's "Get beta updates" (`BetaUpdates`, off by default) makes it read `logic-beta.json` beside `logic.json` (`HttpLogicSource.ListFor`): every stable and beta logic build, where `logic.json` has stable ones only. The plugin itself (the shell, `manifest.json`) updates from stable releases only, so beta logic needing a newer shell waits for it as any logic does.

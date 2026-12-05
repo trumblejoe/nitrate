@@ -13,6 +13,16 @@ public sealed class LogicUpdaterTests : IDisposable
     public void Dispose() => _dir.Dispose();
 
     [Fact]
+    public void BetaServersReadTheBetaListBesideTheStableOne()
+    {
+        const string Stable = "https://github.com/o/r/releases/download/companion-repo/logic.json";
+        Assert.Equal(Stable, HttpLogicSource.ListFor(Stable, beta: false));
+        Assert.Equal("https://github.com/o/r/releases/download/companion-repo/logic-beta.json", HttpLogicSource.ListFor(Stable, beta: true));
+        Assert.Null(HttpLogicSource.ListFor(null, beta: true));
+        Assert.Equal("https://example/other.json", HttpLogicSource.ListFor("https://example/other.json", beta: true));
+    }
+
+    [Fact]
     public void SignaturesAreCheckedAgainstTheKey()
     {
         using var key = HostingKit.NewKey();
