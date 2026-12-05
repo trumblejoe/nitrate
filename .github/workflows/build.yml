@@ -75,6 +75,13 @@ jobs:
             mobile/build/outputs/roborazzi/*.png
             tv/build/outputs/roborazzi/*.png
             desktop/build/outputs/desktop/*.png
+      # When tests fail, their results with each failure's message (the log shows only the line).
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results
+          path: "**/build/test-results/**/*.xml"
+          retention-days: 7
 
   # The Nitrate Companion server plugin (C#, for Jellyfin's own .NET version).
   companion:

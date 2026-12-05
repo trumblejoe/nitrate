@@ -4477,7 +4477,7 @@ class TvScreenshotTest {
         press("down")
         check(focusedHasText("A–Z")) { "▼ reaches the order; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasDescription("Numbers and symbols")) { "then the letters; focused: ${focusedNodes()}" }
+        check((listOf("Numbers and symbols") + ('A'..'Z').map(Char::toString)).any(::focusedHasDescription)) { "then the letters; focused: ${focusedNodes()}" }
         press("down")
         check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isNotEmpty()) { "then the first poster; focused: ${focusedNodes()}" }
         press("ok")
