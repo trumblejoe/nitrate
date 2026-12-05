@@ -77,9 +77,10 @@ fun main() {
     }
     // How the window is drawn (More → This PC), unless something above already chose.
     if (System.getProperty("skiko.renderApi") == null) playerSettings.values.value.windowDrawing.renderApi?.let { System.setProperty("skiko.renderApi", it) }
-    // Popups and dialogs as windows of their own, so the player's controls can sit over mpv's video
-    // when it's a native window inside Compose's: see docs/features/windows.md.
-    if (playerSettings.values.value.output == dev.nitrate.mobile.ui.VideoOutput.WINDOW) System.setProperty("compose.layers.type", "WINDOW")
+    // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
+    // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
+    // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's
+    // drawing of those windows on 1.12, and sized them 1×1 on 1.13).
     registerMpv()
     // Windows' own look for the file dialogs.
     runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
@@ -145,14 +146,7 @@ private fun registerMpv() {
 }
 
 /** Window-wide keys: F11 full screen, Esc leaves it first (then goes back, as Compose handles). */
-private fun windowShortcut(event: KeyEvent): Boolean {
-    if (event.type != KeyEventType.KeyDown) return false
-    return when {
-        event.key == Key.F11 -> { DesktopWindow.toggleFullscreen(); true }
-        event.key == Key.Escape && DesktopWindow.fullscreen.value -> { DesktopWindow.fullscreen.value = false; true }
-        else -> false
-    }
-}
+private fun windowShortcut(event: KeyEvent): Boolean = DesktopWindow.shortcut(event)
 
 @Composable
 private fun FollowFullscreen(state: WindowState) {

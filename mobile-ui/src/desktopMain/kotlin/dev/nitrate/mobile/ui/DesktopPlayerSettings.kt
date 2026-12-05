@@ -106,23 +106,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         @Synchronized
         fun shared(dataDir: String): DesktopPlayerSettings = opened.getOrPut(dataDir) { DesktopPlayerSettings(File(dataDir, "player.properties")) }
 
-        /**
-         * Whether this run can show the own-window picture: its controls sit over mpv's window only
-         * when popups are windows of their own, which `main()` decides once at start
-         * (`compose.layers.type=WINDOW`, set when the picture was own-window then).
-         */
-        val ownWindowThisRun: Boolean get() = System.getProperty("compose.layers.type") == "WINDOW"
-
-        /** The picture this run plays with: the chosen one, except own-window when this run can't show its controls ([ownWindowThisRun]). */
-        fun outputThisRun(chosen: VideoOutput): VideoOutput =
-            if (chosen == VideoOutput.WINDOW && !ownWindowThisRun) VideoOutput.SOFTWARE else chosen
-
-        /** Starts Nitrate again (the installed app; null when it can't, as when run from Gradle), then this one closes. */
-        fun restart(): Boolean {
-            val exe = System.getProperty("jpackage.app-path") ?: return false
-            return runCatching { ProcessBuilder(exe).start() }.isSuccess.also { if (it) kotlin.system.exitProcess(0) }
-        }
-
         /** Windows embeds mpv's window; elsewhere Nitrate draws the frames (no native window handle to share reliably). */
         fun defaultOutput(): VideoOutput =
             if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) VideoOutput.WINDOW else VideoOutput.SOFTWARE

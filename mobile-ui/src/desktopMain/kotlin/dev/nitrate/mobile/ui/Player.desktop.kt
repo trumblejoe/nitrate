@@ -71,8 +71,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.StreamKind
@@ -124,8 +122,7 @@ actual fun PlayerScreen(
         val s = settings.values.value
         val player = factory(
             MpvConfig(
-                // Own-window only where this run can show its controls over it (chosen since start: the next start).
-                output = DesktopPlayerSettings.outputThisRun(s.output),
+                output = s.output,
                 hardwareDecoding = s.hardwareDecoding,
                 spdif = if (soundMode != null && soundMode != dev.nitrate.core.playback.SoundMode.NORMAL) "" else dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = s.volume,
@@ -138,7 +135,7 @@ actual fun PlayerScreen(
         // Written as it starts, removed when the player closes cleanly: if the app dies while playing,
         // the next start offers to switch off the risky parts (LastRunOffer).
         val s = settings.values.value
-        PlayingMarker.started(PlayingMarker.Note(title = "", output = DesktopPlayerSettings.outputThisRun(s.output), mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
+        PlayingMarker.started(PlayingMarker.Note(title = "", output = s.output, mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
         if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
         session.setVolume(settings.values.value.volume)
         container.remote.active = session
@@ -531,17 +528,89 @@ private fun handleKey(e: KeyEvent, session: DesktopPlayerSession, pressed: () ->
 }
 
 /**
- * Where the controls go: over mpv's native window they need a window of their own (a popup, which
- * Compose makes a separate window with `compose.layers.type=WINDOW`); over frames Nitrate draws
- * itself they're simply on top.
+ * Where the controls go: over frames Nitrate draws itself they're simply on top; over mpv's own
+ * window (a native window inside Nitrate's, which nothing drawn in Nitrate's window can cover)
+ * they go in [PlayerOverlayWindow].
  */
 @Composable
 private fun OverlayHost(native: Boolean, content: @Composable () -> Unit) {
-    if (native) {
-        Popup(properties = PopupProperties(focusable = true, dismissOnBackPress = false, dismissOnClickOutside = false)) {
-            Box(Modifier.fillMaxSize()) { content() }
+    val owner = DesktopWindow.frame
+    if (native && owner != null) PlayerOverlayWindow(owner, content) else content()
+}
+
+/**
+ * The player's controls over mpv's own window: one see-through, undecorated window Nitrate makes,
+ * owned by the main window (so it stays above it, hides when it's minimised and has no taskbar
+ * entry of its own), placed over the main window's content and following it as it moves, resizes,
+ * goes full screen or picture in picture. Made once as the player opens and closed with it; the
+ * controls' own menus and dialogs are drawn inside it, so no other window comes and goes. (Every
+ * popup as a window of its own, `compose.layers.type=WINDOW`, crashed in Compose's drawing of
+ * those windows on 1.12 and sized them 1×1 on 1.13.) Keys reach the player here; the main window's
+ * own (F11, Escape) are taken here too, and focus comes back here when the main window is activated.
+ */
+@Composable
+fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.DialogWindow(
+        visible = true,
+        onPreviewKeyEvent = { DesktopWindow.shortcut(it) },
+        onKeyEvent = { false },
+        create = {
+            androidx.compose.ui.awt.ComposeDialog(owner, java.awt.Dialog.ModalityType.MODELESS).apply {
+                isUndecorated = true
+                // Clear where nothing is drawn, so the video shows through (Windows' per-pixel transparency).
+                runCatching { isTransparent = true }
+                isResizable = false
+                type = java.awt.Window.Type.UTILITY
+                title = "Nitrate player"
+                placeOver(owner)
+            }
+        },
+        dispose = { it.dispose() },
+    ) {
+        val dialog = window
+        androidx.compose.runtime.DisposableEffect(owner, dialog) {
+            val place = { dialog.placeOver(owner) }
+            val follow = object : java.awt.event.ComponentAdapter() {
+                override fun componentMoved(e: java.awt.event.ComponentEvent) = place()
+                override fun componentResized(e: java.awt.event.ComponentEvent) = place()
+                override fun componentShown(e: java.awt.event.ComponentEvent) = place()
+            }
+            val states = java.awt.event.WindowStateListener { place() }
+            // The main window brought forward (taskbar, Alt+Tab): the controls take the keys again.
+            val focus = object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(e: java.awt.event.WindowEvent) {
+                    if (dialog.isShowing) java.awt.EventQueue.invokeLater { dialog.toFront(); dialog.requestFocus() }
+                }
+            }
+            val onTop = java.beans.PropertyChangeListener { dialog.isAlwaysOnTop = owner.isAlwaysOnTop }
+            val pane = (owner as? javax.swing.RootPaneContainer)?.contentPane
+            owner.addComponentListener(follow)
+            pane?.addComponentListener(follow)
+            owner.addWindowStateListener(states)
+            owner.addWindowFocusListener(focus)
+            owner.addPropertyChangeListener("alwaysOnTop", onTop)
+            dialog.isAlwaysOnTop = owner.isAlwaysOnTop
+            place()
+            onDispose {
+                owner.removeComponentListener(follow)
+                pane?.removeComponentListener(follow)
+                owner.removeWindowStateListener(states)
+                owner.removeWindowFocusListener(focus)
+                owner.removePropertyChangeListener("alwaysOnTop", onTop)
+                // Back to the main window, which has the keys again once the player has gone.
+                owner.toFront()
+            }
         }
-    } else content()
+        Box(Modifier.fillMaxSize()) { content() }
+    }
+}
+
+/** Over [owner]'s content (where the player is), in screen coordinates; nothing while it isn't on screen. */
+private fun java.awt.Window.placeOver(owner: java.awt.Window) {
+    if (!owner.isShowing) return
+    val area: java.awt.Component = (owner as? javax.swing.RootPaneContainer)?.contentPane ?: owner
+    val at = area.locationOnScreen
+    setBounds(at.x, at.y, area.width, area.height)
 }
 
 /** Back, the title, the group button and the player's menus. */

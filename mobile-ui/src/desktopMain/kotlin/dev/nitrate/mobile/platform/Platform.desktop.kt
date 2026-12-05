@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.platform
 
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import dev.nitrate.android.writing.asTransferDocs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
@@ -106,6 +108,19 @@ object DesktopWindow {
 
     /** Full screen (F11, or F and double-click in the player); the window follows it. */
     val fullscreen = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /**
+     * The window's own keys, wherever focus is (the main window, or the player's overlay window
+     * over mpv's): F11 full screen, Escape out of it.
+     */
+    fun shortcut(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+        if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return false
+        return when {
+            event.key == androidx.compose.ui.input.key.Key.F11 -> { toggleFullscreen(); true }
+            event.key == androidx.compose.ui.input.key.Key.Escape && fullscreen.value -> { fullscreen.value = false; true }
+            else -> false
+        }
+    }
 
     fun toggleFullscreen() {
         // From picture in picture, back to the size it was first.
