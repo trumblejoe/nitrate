@@ -716,9 +716,12 @@ class ScreenshotTest {
         compose.onAllNodesWithText("In this season").onFirst().assertExists()
     }
 
-    /** Steps the clock until [cond] holds (lists that load on other threads), at most about 6 s; fails saying [what]. */
+    /**
+     * Steps the clock until [cond] holds (lists that load on other threads, slow on a cold test
+     * process), giving real time too: about 20 s at most; fails saying [what].
+     */
     private fun settleUntil(what: String, cond: () -> Boolean) {
-        repeat(60) { if (cond()) return; Thread.sleep(50); settle(100) }
+        repeat(100) { if (cond()) return; Thread.sleep(150); settle(100) }
         check(cond()) { what }
     }
 

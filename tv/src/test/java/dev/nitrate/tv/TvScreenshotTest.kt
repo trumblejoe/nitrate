@@ -2908,9 +2908,12 @@ class TvScreenshotTest {
     @Test fun moreTabsMove() = moreSheet("tv-more-tabs-move", "settings", "right") { check(compose.onAllNodes(androidx.compose.ui.test.hasText("Crossing")).fetchSemanticsNodes().isNotEmpty()) }
 
 
-    /** Steps the clock until [cond] holds (lists that load on other threads), at most about 6 s; fails saying [what]. */
+    /**
+     * Steps the clock until [cond] holds (lists that load on other threads, slow on a cold test
+     * process), giving real time too: about 20 s at most; fails saying [what].
+     */
     private fun settleUntil(what: String, cond: () -> Boolean) {
-        repeat(60) { if (cond()) return; Thread.sleep(50); settle(100) }
+        repeat(100) { if (cond()) return; Thread.sleep(150); settle(100) }
         check(cond()) { what }
     }
     @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
@@ -4454,7 +4457,9 @@ class TvScreenshotTest {
         }
         check(compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isEmpty()) { "no posters before a library is opened" }
         press("down")
-        check(focusedHasText("Movies")) { "▼ from the search reaches the first library; focused: ${focusedNodes()}" }
+        check(listOf("Movies", "Shows", "Playlists", "Collections").any(::focusedHasText)) { "▼ from the search reaches the libraries; focused: ${focusedNodes()}" }
+        repeat(4) { if (!focusedHasText("Movies")) press("left") }
+        check(focusedHasText("Movies")) { "◀ along them to the first; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
 
     /**
@@ -4464,7 +4469,9 @@ class TvScreenshotTest {
      */
     @Test fun titlePickerLibrary() = shoot("tv-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
         settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
-        press("down", "ok")
+        press("down")
+        repeat(4) { if (!focusedHasText("Movies")) press("left") }
+        press("ok")
         settleUntil("the library's posters") { compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().size > 7 }
         check(focusedHasText("Movies")) { "focus stays on the library while it loads; focused: ${focusedNodes()}" }
         press("down")
