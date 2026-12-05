@@ -721,6 +721,7 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
     var recentOpen by remember { mutableStateOf(false) }
     var recentClosed by remember { mutableStateOf(0) }
     val recentButton = remember { FocusRequester() }
+    var recentButtonFocused by remember { mutableStateOf(false) }
 
     TvTextField(query, { query = it }, "Find a show, film, playlist or collection", modifier = field.width(620.dp))
     if (picked.isNotEmpty()) Text("Picked: " + WatchPartners.names(picked), color = MaterialTheme.colorScheme.primary)
@@ -733,7 +734,7 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
             places.forEach { p ->
                 FilterChip(place?.id == p.id, { if (place?.id != p.id) { place = p; letter = null } }) { Text(p.name) }
             }
-            OutlinedButton(onClick = { recentOpen = true }, modifier = Modifier.focusRequester(recentButton)) { Text("Recently watched") }
+            OutlinedButton(onClick = { recentOpen = true }, modifier = Modifier.focusRequester(recentButton).onFocusChanged { recentButtonFocused = it.isFocused }) { Text("Recently watched") }
         }
         val open = place
         if (open == null) {
@@ -755,10 +756,15 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
         }
     }
     if (recentOpen) RecentlyWatchedPanel(container, isPicked, onToggle) { recentOpen = false; recentClosed++ }
-    // Back from the panel: focus back on its button.
+    // Back from the panel: focus back on its button, asked until it has it (the picker's window
+    // takes focus back a moment after the panel's closes).
     LaunchedEffect(recentClosed) {
         if (recentClosed == 0) return@LaunchedEffect
-        repeat(20) { delay(60); if (runCatching { recentButton.requestFocus() }.isSuccess) return@LaunchedEffect }
+        repeat(30) {
+            delay(60)
+            if (recentButtonFocused) return@LaunchedEffect
+            runCatching { recentButton.requestFocus() }
+        }
     }
 }
 
@@ -864,15 +870,27 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
     val shows by produceState<List<MediaItem>?>(null) { value = container.togetherShows("") }
     val first = remember { FocusRequester() }
     val done = remember { FocusRequester() }
+    var firstFocused by remember { mutableStateOf(false) }
+    var inside by remember { mutableStateOf(false) }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 480) {
         val scroll = androidx.compose.foundation.rememberScrollState()
-        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll)
+                .onFocusChanged { inside = it.hasFocus }
+                // Back as a key too (as the picker's own panel does), so one press always closes it.
+                .onKeyEvent { e ->
+                    if (e.key != androidx.compose.ui.input.key.Key.Back && e.key != androidx.compose.ui.input.key.Key.Escape) return@onKeyEvent false
+                    if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) onDismiss()
+                    true
+                },
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text("Recently watched", style = MaterialTheme.typography.headlineSmall)
             if (!easy) Text("Pick as many as you like", color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 shows!!.isEmpty() -> Text("Nothing watched lately.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first))
+                else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first).onFocusChanged { firstFocused = it.hasFocus })
             }
             // Room around it so its focused (larger) look isn't cut off.
             Box(Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
@@ -880,10 +898,15 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
             }
         }
     }
-    // Focus on the first poster once they're in; Done until then (never nowhere).
+    // Focus on the first poster once they're in; Done until then (never nowhere). Asked until it
+    // has it: the panel's window takes focus a moment after it opens.
     LaunchedEffect(shows) {
-        val target = if (shows.isNullOrEmpty()) done else first
-        repeat(20) { delay(60); if (runCatching { target.requestFocus() }.isSuccess) return@LaunchedEffect }
+        val posters = !shows.isNullOrEmpty()
+        repeat(30) {
+            delay(60)
+            if (if (posters) firstFocused else inside) return@LaunchedEffect
+            runCatching { (if (posters) first else done).requestFocus() }
+        }
     }
 }
 

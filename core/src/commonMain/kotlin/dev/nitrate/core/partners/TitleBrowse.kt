@@ -80,19 +80,26 @@ object TitleBrowse {
     }
 
     /**
-     * What's loaded of a place's list: the titles shown (locked ones already left out), where the
-     * next page starts on the server ([next], counting the left-out ones), and the server's [total]
-     * (from the first page). [more] while the server has titles not yet asked for.
+     * What's loaded of a place's list: the titles shown (the server leaves out titles locked on this
+     * device, so a page can come back shorter than asked), where the next page starts on the server
+     * ([next]: pages are counted as asked), and the server's [total] (from the first page). [more]
+     * while the server has titles not yet asked for.
      */
     data class Pages(val items: List<MediaItem> = emptyList(), val next: Int = 0, val total: Int? = null) {
         val more: Boolean get() = total == null || next < total
 
-        /** With the next page added: the server gave [received] titles, [page] of them once locked ones were left out. */
-        fun plus(page: List<MediaItem>, received: Int, total: Int?): Pages = Pages(
-            items = (items + page).distinctBy { it.id },
-            next = next + received,
-            // A short page means the end, whatever the count said.
-            total = if (received < PAGE) next + received else (total ?: this.total),
-        )
+        /**
+         * With the next page added: [page] is what came back for [asked] titles, [total] the server's
+         * count where it gave one; without a count, a short page is the end.
+         */
+        fun plus(page: List<MediaItem>, asked: Int, total: Int?): Pages {
+            val count = total ?: this.total
+            val next = next + asked
+            return Pages(
+                items = (items + page).distinctBy { it.id },
+                next = next,
+                total = count ?: if (page.size < asked) next else null,
+            )
+        }
     }
 }

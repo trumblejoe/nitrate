@@ -884,10 +884,9 @@ class AppContainer(
      * lately, or anything in the library matching [query].
      */
     suspend fun togetherShows(query: String): List<dev.nitrate.core.model.MediaItem> = runCatching {
-        family.shown(
-            if (query.isBlank()) server.recentlyWatched(20)
-            else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40),
-        )
+        // Titles locked on this device are already left out by the server's lists (`FamilyLock.shown`).
+        if (query.isBlank()) server.recentlyWatched(20)
+        else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
     }.getOrDefault(emptyList())
 
     /**
@@ -901,8 +900,9 @@ class AppContainer(
     }
 
     /**
-     * [pages] with the next page of [place]'s titles in [order] (from [letter] on), titles locked on
-     * this device left out; when the server can't answer, the list ends where it is.
+     * [pages] with the next page of [place]'s titles in [order] (from [letter] on); titles locked on
+     * this device are left out by the server's `queryPage`. When the server can't answer, the list
+     * ends where it is.
      */
     suspend fun togetherPage(
         place: dev.nitrate.core.partners.TitleBrowse.Place,
@@ -912,7 +912,7 @@ class AppContainer(
     ): dev.nitrate.core.partners.TitleBrowse.Pages = runCatching {
         val (items, total) = server.queryPage(dev.nitrate.core.partners.TitleBrowse.query(place, order, letter), pages.next, dev.nitrate.core.partners.TitleBrowse.PAGE)
         // Only the first page carries the server's count.
-        pages.plus(family.shown(items), items.size, total.takeIf { pages.next == 0 })
+        pages.plus(items, dev.nitrate.core.partners.TitleBrowse.PAGE, total.takeIf { pages.next == 0 })
     }.getOrElse { pages.copy(total = pages.next) }
 
     /**

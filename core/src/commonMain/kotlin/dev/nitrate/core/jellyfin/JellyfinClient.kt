@@ -2298,7 +2298,8 @@ class JellyfinClient(
         if (query.filtersCodecs) return codecFilteredPage(query, startIndex, limit)
         val params = itemQueryParams(query) + mapOf("startIndex" to startIndex, "limit" to limit, "enableTotalRecordCount" to (startIndex == 0), "userId" to userId)
         val result = get("Items", query = params).decode<QueryResultDto<ItemDto>>()
-        return result.items.map { it.toMediaItem() } to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
+        // Locked titles left out here as in every other list (the total is still the server's).
+        return result.items.map { it.toMediaItem() }.shown() to pageTotal(startIndex, limit, result.items.size, result.totalRecordCount)
     }
 
     /**

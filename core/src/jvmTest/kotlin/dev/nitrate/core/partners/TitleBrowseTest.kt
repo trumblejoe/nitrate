@@ -66,21 +66,25 @@ class TitleBrowseTest {
         assertEquals(listOf(ItemKind.SERIES), added.types)
     }
 
-    @Test fun pagesCountWhatTheServerGaveEvenWhenLockedTitlesAreLeftOut() {
+    @Test fun pagesAreCountedAsAskedSoLockedTitlesLeftOutDontShiftTheNext() {
         fun items(from: Int, n: Int) = (from until from + n).map { MediaItem("t$it", "T$it", ItemKind.MOVIE) }
         var p = TitleBrowse.Pages()
         assertTrue("nothing asked yet", p.more)
-        // A full page, two of it locked here: the next page still starts after all 28.
-        p = p.plus(items(0, 26), received = TitleBrowse.PAGE, total = 60)
+        // A page with two of it locked here: the next page still starts after all 28 asked.
+        p = p.plus(items(0, 26), asked = TitleBrowse.PAGE, total = 60)
         assertEquals(26, p.items.size)
         assertEquals(28, p.next)
-        assertTrue(p.more)
-        p = p.plus(items(28, 28), received = TitleBrowse.PAGE, total = null)
+        assertTrue("a short page isn't the end while the count says more", p.more)
+        p = p.plus(items(28, 28), asked = TitleBrowse.PAGE, total = null)
         assertEquals(60, p.total)
         assertTrue(p.more)
-        // A short page is the end, whatever the count said.
-        p = p.plus(items(56, 3), received = 3, total = null)
+        p = p.plus(items(56, 4), asked = TitleBrowse.PAGE, total = null)
+        assertFalse("past the count", p.more)
+    }
+
+    @Test fun withoutACountAShortPageIsTheEnd() {
+        val p = TitleBrowse.Pages().plus(listOf(MediaItem("a", "A", ItemKind.MOVIE)), asked = TitleBrowse.PAGE, total = null)
         assertFalse(p.more)
-        assertEquals(59, p.next)
+        assertTrue(TitleBrowse.Pages().plus(List(TitleBrowse.PAGE) { MediaItem("t$it", "T", ItemKind.MOVIE) }, TitleBrowse.PAGE, null).more)
     }
 }
