@@ -550,7 +550,7 @@ private fun OverlayHost(native: Boolean, content: @Composable () -> Unit) {
  */
 @Composable
 fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.DialogWindow(
+    androidx.compose.ui.awt.SwingDialog(
         visible = true,
         onPreviewKeyEvent = { DesktopWindow.shortcut(it) },
         onKeyEvent = { false },

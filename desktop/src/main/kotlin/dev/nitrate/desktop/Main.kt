@@ -67,8 +67,8 @@ fun main() {
     dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
     dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     val playerSettings = dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(DesktopApp.platform.filesDir)
-    // In the log (and so in every report): how this run shows video and draws its window.
-    println("Nitrate: picture ${playerSettings.values.value.output.label}, window drawn by " + (System.getProperty("skiko.renderApi") ?: "the graphics card"))
+    // In the log (and so in every report): how this run shows video (and, once the window is up, how it draws).
+    println("Nitrate: picture ${playerSettings.values.value.output.label}")
     // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
     // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
     // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's
@@ -90,6 +90,9 @@ fun main() {
         ) {
             remember(window) {
                 DesktopWindow.frame = window
+                // What Compose actually draws with (Direct3D on Windows, unless it had to fall back).
+                println("Nitrate: window drawn with ${window.renderApi}")
+                window.onRenderApiChanged { println("Nitrate: window now drawn with ${window.renderApi}") }
                 window.minimumSize = java.awt.Dimension(480, 560)
                 // Windows' media overlay and the keyboard's media keys reach the player (none elsewhere).
                 dev.nitrate.mobile.ui.DesktopMediaControls.system = WindowsMediaControls.create { DesktopWindow.frame }
