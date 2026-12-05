@@ -47,3 +47,4 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV: a Reports list for admins (the phone's Settings → Admin → Reports), reading the Companion's `/Nitrate/Reports`.
 - Try on a real Windows PC: a report's "This PC" (PowerShell's graphics driver, displays, sound devices) and "Windows' records" (event log entries, `Report.wer` files) after a real crash, and safe mode after two failed starts.
 - Offer a memory dump after a native crash on Windows (WER `LocalDumps` for Nitrate.exe), saved for the person to send by hand, never sent automatically (too big and too personal).
+- Try on the PC whose popups crashed in skiko: Processor only and OpenGL window drawing with the player's own-window mode (popups as windows of their own: do they still show over the video, with their see-through edges?), and whether Compose Multiplatform's next release fixes Direct3D there.

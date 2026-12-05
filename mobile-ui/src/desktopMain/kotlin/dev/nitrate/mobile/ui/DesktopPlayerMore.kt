@@ -114,6 +114,13 @@ fun DesktopPlayerMore(
                         FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text("Media overlay") })
                     }
                 }
+                Text("Window drawing", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WindowDrawing.entries.forEach { d ->
+                        FilterChip(selected = values.windowDrawing == d, onClick = { settings.update { it.copy(windowDrawing = d) } }, label = { Text(d.label) })
+                    }
+                }
+                Text(values.windowDrawing.detail + " · from the next start", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TextButton(onClick = { info = true }) { Text("Media info") }
             }
         },

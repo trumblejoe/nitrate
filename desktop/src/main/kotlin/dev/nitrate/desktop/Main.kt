@@ -75,6 +75,18 @@ fun main() {
         System.setProperty("skiko.renderApi", "SOFTWARE")
         playerSettings.forThisRun(dev.nitrate.mobile.ui.StartGuard::safeValues)
     }
+    // How the window is drawn (More → This PC): after a run that died in Skia's drawing, the
+    // processor only for this run (DrawingCrashNotice offers to keep it); else the chosen way.
+    val drawing = playerSettings.values.value.windowDrawing
+    when {
+        System.getProperty("skiko.renderApi") != null -> {}
+        dev.nitrate.mobile.ui.DrawingCrash.report != null && drawing != dev.nitrate.mobile.ui.WindowDrawing.PROCESSOR -> {
+            println("Nitrate: the last run died drawing (${dev.nitrate.mobile.ui.DrawingCrash.report}): the processor draws this run")
+            System.setProperty("skiko.renderApi", "SOFTWARE")
+        }
+        else -> drawing.renderApi?.let { System.setProperty("skiko.renderApi", it) }
+    }
+    if (dev.nitrate.mobile.ui.DrawingCrash.report != null && drawing == dev.nitrate.mobile.ui.WindowDrawing.PROCESSOR) dev.nitrate.mobile.ui.DrawingCrash.report = null
     // Popups and dialogs as windows of their own, so the player's controls can sit over mpv's video
     // when it's a native window inside Compose's: see docs/features/windows.md.
     if (playerSettings.values.value.output == dev.nitrate.mobile.ui.VideoOutput.WINDOW) System.setProperty("compose.layers.type", "WINDOW")
@@ -237,6 +249,7 @@ fun DesktopContent(
             dev.nitrate.mobile.ui.LastRunOffer(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
             // Started safely after failed starts: said once, with a report to send.
             dev.nitrate.mobile.ui.SafeModeNotice(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
+            dev.nitrate.mobile.ui.DrawingCrashNotice(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
         }
         // A phone's audio sync check playing its clips here, over everything while it runs.
         dev.nitrate.mobile.ui.DesktopSyncHost(container)

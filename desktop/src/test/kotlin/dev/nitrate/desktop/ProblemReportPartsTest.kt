@@ -1,6 +1,7 @@
 package dev.nitrate.desktop
 
 import dev.nitrate.mobile.ui.DesktopPlayerSettings
+import dev.nitrate.mobile.ui.DrawingCrash
 import dev.nitrate.mobile.ui.StartGuard
 import dev.nitrate.mobile.ui.VideoOutput
 import java.io.File
@@ -14,7 +15,7 @@ import kotlin.test.assertTrue
 class ProblemReportPartsTest {
     private val dir: File = Files.createTempDirectory("nitrate-report").toFile()
 
-    @AfterTest fun cleanUp() { StartGuard.folder = null; StartGuard.safe.value = false; dir.deleteRecursively() }
+    @AfterTest fun cleanUp() { DrawingCrash.report = null; StartGuard.folder = null; StartGuard.safe.value = false; dir.deleteRecursively() }
 
     private val wer = """
         Version=1
@@ -70,5 +71,31 @@ class ProblemReportPartsTest {
         assertEquals(VideoOutput.SOFTWARE, safe.output)
         assertFalse(safe.hardwareDecoding)
         assertFalse(safe.mediaOverlay)
+    }
+
+    private fun hsErr(frame: String) = """
+        #
+        # A fatal error has been detected by the Java Runtime Environment:
+        #
+        #  EXCEPTION_ACCESS_VIOLATION (0xc0000005) at pc=0x00007ffb1234c72b, pid=4242, tid=9876
+        #
+        # JRE version: OpenJDK Runtime Environment (21.0.5+11)
+        # Problematic frame:
+        # $frame
+        #
+    """.trimIndent()
+
+    @Test fun aCrashInSkiasDrawingIsKnown() {
+        assertTrue(DrawingCrash.inDrawing(hsErr("C  [skiko-windows-x64.dll+0x4c72b]")))
+        assertFalse(DrawingCrash.inDrawing(hsErr("C  [libmpv-2.dll+0x1234]")))
+        assertFalse(DrawingCrash.inDrawing("no report here"))
+    }
+
+    @Test fun gatheringACrashReportFromDrawingSaysSo() {
+        val logs = File(dir, "logs").apply { mkdirs() }
+        val start = File(dir, "start").apply { mkdirs() }
+        File(start, "hs_err_pid4242.log").writeText(hsErr("C  [skiko-windows-x64.dll+0x4c72b]"))
+        DesktopLog.gatherCrashReports(logs, dir, listOf(start))
+        assertEquals("hs_err_pid4242.log", DrawingCrash.report)
     }
 }

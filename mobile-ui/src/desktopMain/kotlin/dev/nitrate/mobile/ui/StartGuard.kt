@@ -110,3 +110,57 @@ fun SafeModeNotice(container: AppContainer, settings: DesktopPlayerSettings) {
         },
     )
 }
+
+/**
+ * The last run died in Skia's drawing (the Java runtime's crash report names skiko as the
+ * problematic frame: the graphics driver failing under Compose, often as a popup opens). Then this
+ * run draws with the processor only (`main()`, for this run, as safe mode does) and
+ * [DrawingCrashNotice] offers to keep that, or try OpenGL, from the next start.
+ */
+object DrawingCrash {
+    /** The crash report naming skiko, set by `:desktop` at start; null when the last run didn't die drawing. */
+    @Volatile var report: String? = null
+
+    /** Whether a crash report's text says it died in Skia's drawing ("# Problematic frame:" then "# C  [skiko-…]"). */
+    fun inDrawing(head: String): Boolean {
+        val lines = head.lines()
+        val i = lines.indexOfFirst { it.contains("Problematic frame") }
+        return i >= 0 && lines.drop(i).take(3).any { Regex("(?i)skiko").containsMatchIn(it) }
+    }
+}
+
+/** Said once after a run that died drawing: this run uses the processor; keep that, try OpenGL, or go back. */
+@Composable
+fun DrawingCrashNotice(container: AppContainer, settings: DesktopPlayerSettings) {
+    val report = DrawingCrash.report ?: return
+    var shown by remember { mutableStateOf(true) }
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) {
+        SendReportDialog(
+            container, crash = true, onDismiss = { reporting = false },
+            extra = listOf(dev.nitrate.core.diagnostics.ReportPart("Drawing", "Nitrate closed in Skia's drawing ($report): this run draws with the processor only.", keepEnd = false)),
+        )
+        return
+    }
+    if (!shown) return
+    NitrateDialog(
+        onDismissRequest = { shown = false },
+        title = { Text("Nitrate closed while drawing its window") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("This PC's graphics card failed under Nitrate's drawing. This time the window is drawn by the processor only.")
+                Text("Keep it that way, or try the graphics card through OpenGL, from the next start. Each can be changed in the player's More → This PC.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { settings.update { it.copy(windowDrawing = WindowDrawing.PROCESSOR) }; shown = false }) { Text("Keep processor only") }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = { settings.update { it.copy(windowDrawing = WindowDrawing.OPENGL) }; shown = false }) { Text("Try OpenGL") }
+                TextButton(onClick = { reporting = true }) { Text("Send report") }
+                TextButton(onClick = { shown = false }) { Text("Not now") }
+            }
+        },
+    )
+}
