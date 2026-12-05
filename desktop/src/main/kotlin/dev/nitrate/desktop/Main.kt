@@ -75,8 +75,12 @@ fun main() {
         System.setProperty("skiko.renderApi", "SOFTWARE")
         playerSettings.forThisRun(dev.nitrate.mobile.ui.StartGuard::safeValues)
     }
-    // How the window is drawn (More → This PC), unless something above already chose.
-    if (System.getProperty("skiko.renderApi") == null) playerSettings.values.value.windowDrawing.renderApi?.let { System.setProperty("skiko.renderApi", it) }
+    // In the log (and so in every report): how this run shows video and draws its window.
+    println("Nitrate: picture ${playerSettings.values.value.output.label}, window drawn by " + when (System.getProperty("skiko.renderApi")) {
+        "SOFTWARE" -> "the processor (safe mode)"
+        null -> "the graphics card"
+        else -> System.getProperty("skiko.renderApi")
+    })
     // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
     // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
     // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's

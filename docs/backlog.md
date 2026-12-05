@@ -47,7 +47,6 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - TV: a Reports list for admins (the phone's Settings → Admin → Reports), reading the Companion's `/Nitrate/Reports`.
 - Try on a real Windows PC: a report's "This PC" (PowerShell's graphics driver, displays, sound devices) and "Windows' records" (event log entries, `Report.wer` files) after a real crash, and safe mode after two failed starts.
 - Offer a memory dump after a native crash on Windows (WER `LocalDumps` for Nitrate.exe), saved for the person to send by hand, never sent automatically (too big and too personal).
-- Try on the PC whose popups crashed in skiko: Processor only and OpenGL window drawing with the player's own-window mode (popups as windows of their own: do they still show over the video, with their see-through edges?), and whether Compose Multiplatform's next release fixes Direct3D there.
 - Release key: add NITRATE_KEYSTORE_* secrets so stable and beta are signed privately under the plain app ids and the "Nitrate" Windows product (one reinstall from the .dev apps and "Nitrate Dev", then betas switch on and off as now).
 - A beta Companion apart from the stable one (a second plugin repository), so betas don't reach the household's server; today every release updates `companion-repo`.
 - Try on the 4-screen AMD PC: the own-window player's overlay window (controls showing, following moves, full screen, picture in picture and other screens, keys and focus after Alt+Tab, no crash on Play).

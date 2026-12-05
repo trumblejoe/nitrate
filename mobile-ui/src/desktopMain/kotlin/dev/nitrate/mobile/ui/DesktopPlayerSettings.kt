@@ -15,17 +15,6 @@ enum class VideoOutput(val label: String, val detail: String) {
 }
 
 /**
- * How Compose draws Nitrate's window (Skia's `skiko.renderApi`, read once at start): the graphics
- * card through Windows' Direct3D (the default), the graphics card through OpenGL, or the processor
- * alone. A PC whose graphics driver crashes in Skia's drawing ([DrawingCrash]) can leave the card out.
- */
-enum class WindowDrawing(val label: String, val detail: String, val renderApi: String?) {
-    GRAPHICS_CARD("Graphics card", "Direct3D on Windows: the fastest", null),
-    OPENGL("OpenGL", "The graphics card another way, for drivers that crash with Direct3D", "OPENGL"),
-    PROCESSOR("Processor only", "Never the graphics card: steady on any PC, a little slower", "SOFTWARE"),
-}
-
-/**
  * The desktop player's own choices, kept on this PC only (playback settings are per device and
  * never synced): which codecs go to a receiver untouched (off by default), how the picture is
  * shown, and hardware decoding. A small properties file in the app's data folder.
@@ -41,8 +30,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         val volume: Int = 100,
         /** What's playing in Windows' media overlay, and the keyboard's media keys reaching the player. */
         val mediaOverlay: Boolean = true,
-        /** How the window is drawn, from the next start. */
-        val windowDrawing: WindowDrawing = WindowDrawing.GRAPHICS_CARD,
     )
 
     /** What's saved; [values] is it with this run's own changes ([forThisRun]) on top. */
@@ -80,7 +67,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
                 setProperty("hwdec", v.hardwareDecoding.toString())
                 setProperty("volume", v.volume.toString())
                 setProperty("mediaOverlay", v.mediaOverlay.toString())
-                setProperty("windowDrawing", v.windowDrawing.name)
             }.let { p -> file.outputStream().use { p.store(it, "Nitrate desktop player (this PC only)") } }
         }
     }
@@ -95,7 +81,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
             hardwareDecoding = p.getProperty("hwdec")?.toBooleanStrictOrNull() ?: d.hardwareDecoding,
             volume = p.getProperty("volume")?.toIntOrNull()?.coerceIn(0, 130) ?: d.volume,
             mediaOverlay = p.getProperty("mediaOverlay")?.toBooleanStrictOrNull() ?: d.mediaOverlay,
-            windowDrawing = p.getProperty("windowDrawing")?.let { n -> WindowDrawing.entries.firstOrNull { it.name == n } } ?: d.windowDrawing,
         )
     }
 
