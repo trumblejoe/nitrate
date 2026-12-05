@@ -107,6 +107,13 @@ fun DesktopPlayerMore(
                     }
                 }
                 Text(values.output.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // Own-window needs popups as windows of their own, decided as Nitrate starts.
+                if (DesktopPlayerSettings.outputThisRun(values.output) != values.output) {
+                    Text("In its own window takes over when Nitrate starts again; until then the video is drawn by Nitrate.", style = MaterialTheme.typography.bodySmall)
+                    if (System.getProperty("jpackage.app-path") != null) TextButton(onClick = { DesktopPlayerSettings.restart() }) { Text("Restart Nitrate now") }
+                } else if (values.output == VideoOutput.SOFTWARE && DesktopPlayerSettings.ownWindowThisRun) {
+                    Text("Drawn by Nitrate from the next video; menus stay windows of their own until Nitrate starts again.", style = MaterialTheme.typography.bodySmall)
+                }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = values.hardwareDecoding, onClick = { settings.update { it.copy(hardwareDecoding = !it.hardwareDecoding) } }, label = { Text("Hardware decoding") })
                     // Windows' media overlay (and the keyboard's media keys); from the next video.
