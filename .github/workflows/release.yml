@@ -322,13 +322,16 @@ jobs:
             lists="logic-beta.json"
             if [ "$CHANNEL" = "stable" ]; then lists="logic.json logic-beta.json"; fi
             for list in $lists; do
+              first=false
               gh release download "$repo_tag" --pattern "$list" --dir repo 2>/dev/null || true
               # A first beta list starts from the stable one, so beta servers have everything stable has.
               if [ "$list" = "logic-beta.json" ] && [ ! -f repo/logic-beta.json ]; then
                 gh release download "$repo_tag" --pattern logic.json --output repo/logic-beta.json 2>/dev/null || true
+                first=true
               fi
               logic_added=$(python3 tools/companion-manifest.py logic-add "repo/$list" companion-logic.zip companion-logic.sig "$logic_url" "$logic_hash")
-              if [ "$logic_added" = "added" ]; then gh release upload "$repo_tag" "repo/$list" --clobber; fi
+              # Uploaded when it changed, and the first time even when its newest is the same build.
+              if [ "$logic_added" = "added" ] || [ "$first" = "true" ]; then gh release upload "$repo_tag" "repo/$list" --clobber; fi
             done
           fi
 
