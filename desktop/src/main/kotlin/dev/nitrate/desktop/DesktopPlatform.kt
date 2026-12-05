@@ -160,6 +160,10 @@ class DesktopPlatform(
 
     override fun appLog(): dev.nitrate.android.AppLog = DesktopLog.files(folders.logs)
 
+    override fun reportParts(): List<dev.nitrate.core.diagnostics.ReportPart> = WindowsReport.parts() + DesktopLog.reportParts(folders.logs)
+
+    override fun homeFolder(): String? = System.getProperty("user.home")
+
     override fun timestamp(): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())
 
     private companion object {

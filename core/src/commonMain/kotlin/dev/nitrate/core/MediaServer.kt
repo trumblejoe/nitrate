@@ -628,6 +628,18 @@ interface MediaServer {
     /** When an admin last asked this device to run its checks (ms), if ever. */
     suspend fun checkupAsked(): Long? = null
 
+    /** Files a problem report for the household's admins (Companion feature `reports`): the number it's kept under. */
+    suspend fun sendProblemReport(post: dev.nitrate.core.diagnostics.ProblemReportPost): String = unsupported()
+
+    /** The kept problem reports, newest first (admins). */
+    suspend fun problemReports(): List<dev.nitrate.core.diagnostics.ProblemReportSummary> = unsupported()
+
+    /** One kept problem report whole, marked read (admins). */
+    suspend fun problemReport(number: String): dev.nitrate.core.diagnostics.FiledReport = unsupported()
+
+    /** Forgets one kept problem report (admins). */
+    suspend fun forgetProblemReport(number: String): Unit = unsupported()
+
     /** The Companion plugin's TV and receiver check clips (empty without the plugin). */
     suspend fun checkClips(): List<dev.nitrate.core.playback.CheckClip> = emptyList()
 

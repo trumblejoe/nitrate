@@ -190,6 +190,7 @@ class DesktopPlayerSession(
                 matchRefresh(p)
                 player.load(media(p, start, headers = emptyMap()))
                 _plan.value = p
+                PlayingMarker.described(dev.nitrate.core.diagnostics.PlayedFile.describe(p))
                 _ended.value = false
                 // Skip Intro and the credits from the server when it answers (offline: none).
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
@@ -233,6 +234,7 @@ class DesktopPlayerSession(
             if (start != 0) setAudioDelay(start)
         }
         _plan.value = p
+        PlayingMarker.described(dev.nitrate.core.diagnostics.PlayedFile.describe(p))
         _ended.value = false
         _error.value = null
         if (reported) {

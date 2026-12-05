@@ -991,6 +991,81 @@ class AppContainer(
         server.sendClientLog("Nitrate closed unexpectedly\n\n" + (lastCrash() ?: error("Nothing to send")))
     }
 
+    /**
+     * A problem report for the household's admin, gathered from what this device keeps: the
+     * person's words ([note]), what [extra] the caller knows (the desktop's "closed while playing"
+     * note), the last crash, this device's own logs and details ([AppPlatform.reportParts]), its
+     * playback report and its last playback's log. [crash]: sent because the app closed on its own
+     * ([crashAtMs] when it did). Read off the main thread; nothing leaves the device until
+     * [sendProblemReport].
+     */
+    suspend fun problemReport(
+        note: String,
+        crash: Boolean,
+        crashAtMs: Long? = null,
+        crashedAt: String? = null,
+        extra: List<dev.nitrate.core.diagnostics.ReportPart> = emptyList(),
+    ): dev.nitrate.core.diagnostics.ProblemReport {
+        // Taken here, on the caller's (main) thread, where the screens are measured.
+        val screens = screenDrawing.lines()
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val parts = buildList {
+                addAll(extra)
+                lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Nitrate closed unexpectedly", it, keepEnd = false)) }
+                addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Couldn't read: ${it.message}")) })
+                runCatching { playbackReport(null, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Playback report", it, keepEnd = false)) }
+                runCatching { dev.nitrate.android.files.File("${platform.filesDir}/$LAST_PLAYBACK_FILE").takeIf { it.exists() }?.readText()?.substringAfter('\n') }
+                    .getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("The last playback", it, keepEnd = false)) }
+            }
+            dev.nitrate.core.diagnostics.ProblemReport(
+                number = dev.nitrate.core.diagnostics.ProblemReport.number(),
+                app = "Nitrate ${updater.versionName} (${platform.appKind})",
+                device = platform.identity.deviceName,
+                atMs = nowMs(),
+                sentAt = platform.timestamp(),
+                crash = crash,
+                crashAtMs = crashAtMs,
+                crashedAt = crashedAt,
+                note = note,
+                parts = parts,
+            )
+        }
+    }
+
+    /** [report] as it would be sent, for "See what's sent". */
+    fun problemReportText(report: dev.nitrate.core.diagnostics.ProblemReport): String =
+        report.render(if (reportsKept()) dev.nitrate.core.diagnostics.ProblemReport.COMPANION_CHARS else dev.nitrate.core.diagnostics.ProblemReport.CLIENT_LOG_CHARS, platform.homeFolder())
+
+    /** Whether the server keeps reports for its admins (Companion feature `reports`), else they go into its logs. */
+    fun reportsKept(): Boolean = companionState.value?.features?.contains(dev.nitrate.core.diagnostics.ProblemReport.FEATURE) == true
+
+    /**
+     * Sends [report] to the user's own server, never anywhere else: into the admins' Reports list
+     * when the Companion keeps them, else into Jellyfin's own logs (Dashboard → Logs). The last
+     * crash note is forgotten once it's sent. Where it went, in words.
+     */
+    suspend fun sendProblemReport(report: dev.nitrate.core.diagnostics.ProblemReport): Result<SentReport> = runCatching {
+        val home = platform.homeFolder()
+        val kept = if (reportsKept()) runCatching {
+            server.sendProblemReport(
+                dev.nitrate.core.diagnostics.ProblemReportPost(
+                    number = report.number, deviceId = platform.identity.deviceId, deviceName = report.device, app = report.app,
+                    crash = report.crash, crashAt = report.crashAtMs, note = report.note,
+                    text = report.render(dev.nitrate.core.diagnostics.ProblemReport.COMPANION_CHARS, home),
+                ),
+            )
+        }.getOrNull() else null
+        val sent = if (kept != null) SentReport(kept, "your server's Reports list (Settings → Tools → Reports)")
+        else try {
+            SentReport(report.number, "your server's logs as ${server.sendClientLog(report.render(dev.nitrate.core.diagnostics.ProblemReport.CLIENT_LOG_CHARS, home))} (Jellyfin Dashboard → Logs)")
+        } catch (e: Exception) {
+            if (e.message.orEmpty().contains("403")) error("Your server doesn't take app logs: Jellyfin Dashboard → General → Allow client log upload")
+            throw e
+        }
+        clearLastCrash()
+        sent
+    }
+
     /** Forgets [lastCrash] (after it's been copied or put away). */
     fun clearLastCrash() { runCatching { dev.nitrate.android.files.File("${platform.filesDir}/last-crash.txt").delete() } }
 
@@ -1939,3 +2014,6 @@ private const val LIBRARY_SETTLE_MS = 1_700L
 
 /** The last playback's log on the device (`AppContainer.keepPlaybackLog`). */
 private const val LAST_PLAYBACK_FILE = "last-playback.txt"
+
+/** A problem report sent: the [number] to quote, and [where] it's kept, in words. */
+data class SentReport(val number: String, val where: String)

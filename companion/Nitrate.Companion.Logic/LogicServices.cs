@@ -147,6 +147,11 @@ public static class LogicServices
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Devices.DeviceHub(
             new Nitrate.Companion.Storage.DbDeviceReportStorage(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "devices.json")),
             sp.GetRequiredService<TimeProvider>()));
+        // Problem reports from the household's devices, with the server's own log lines from those minutes.
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Reports.ReportHub(
+            sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
+            sp.GetRequiredService<TimeProvider>(),
+            (from, to, address, user) => Nitrate.Companion.Reports.ServerLogWindow.Read(sp.GetRequiredService<IApplicationPaths>().LogDirectoryPath, from, to, address, user)));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Together.InviteHub(sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.SmartCollections.SmartCollectionStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),

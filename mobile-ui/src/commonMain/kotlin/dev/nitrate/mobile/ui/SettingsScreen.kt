@@ -192,6 +192,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
             item { Link("Household devices", null) { actions.nav.navigate(HouseholdDevicesRoute) } }
+            if (companion?.features?.contains(dev.nitrate.core.diagnostics.ProblemReport.FEATURE) == true) item { ReportsLink(actions) }
             item { Link("Library health", "Missing art, duplicates, gaps") { actions.nav.navigate(LibraryHealthRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) item {
                 Link("Library images overview", null) { actions.nav.navigate(ImagesOverviewRoute) }
@@ -207,8 +208,18 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link("Plugins", null) { open(SettingsPage.PLUGINS) } }
         item { Link("Open-source licences", null) { actions.nav.navigate(LicensesRoute) } }
         // Where the app keeps its own log (the desktop): for a bug report after a crash.
+        item { SendReportRow(c) }
         c.platform.appLog()?.let { log -> item { AppLogRows(log) } }
     }
+}
+
+/** Settings → Tools → Reports (admins): the household's problem reports, with how many are new. */
+@Composable
+private fun ReportsLink(actions: AppActions) {
+    val fresh by androidx.compose.runtime.produceState<Int?>(null) {
+        value = runCatching { actions.server.problemReports().count { !it.read } }.getOrNull()
+    }
+    Link("Reports", fresh?.let { if (it == 0) "Problem reports from the household's devices" else "$it new" }) { actions.nav.navigate(ReportsRoute) }
 }
 
 /** The app's log (the desktop's): its folder opened in the file browser, or its recent text copied for a bug report. */

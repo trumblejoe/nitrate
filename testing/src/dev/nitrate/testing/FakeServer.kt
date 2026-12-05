@@ -607,6 +607,28 @@ class FakeServer : MediaServer {
         return dev.nitrate.core.recap.Recaps.forSeries(series, eps, next, dev.nitrate.core.pages.DisplayPrefs(recapAfterDays = 14), now)!!
     }
     override suspend fun sendDeviceSummary(summary: dev.nitrate.core.playback.DeviceSummary) = Unit
+
+    /** Client logs sent (Jellyfin Dashboard → Logs), newest last. */
+    val clientLogs = mutableListOf<String>()
+    override suspend fun sendClientLog(text: String): String { clientLogs += text; return "upload_nitrate_${clientLogs.size}.log" }
+
+    /** Problem reports kept (Companion `reports`), newest last. */
+    val problemReportsKept = mutableListOf<dev.nitrate.core.diagnostics.FiledReport>()
+    override suspend fun sendProblemReport(post: dev.nitrate.core.diagnostics.ProblemReportPost): String {
+        problemReportsKept += dev.nitrate.core.diagnostics.FiledReport(
+            dev.nitrate.core.diagnostics.ProblemReportSummary(post.number, "Joe", post.deviceName, post.app, System.currentTimeMillis(), post.crash, post.note),
+            post.text,
+            "[2026-12-05 07:35:28.991 -05:00] [WRN] WS \"192.168.0.105\" error receiving data: The remote party closed the WebSocket connection without completing the close handshake.",
+        )
+        return post.number
+    }
+    override suspend fun problemReports() = problemReportsKept.map { it.summary }.reversed()
+    override suspend fun problemReport(number: String): dev.nitrate.core.diagnostics.FiledReport {
+        val i = problemReportsKept.indexOfFirst { it.summary.number == number }.takeIf { it >= 0 } ?: error("No report $number")
+        problemReportsKept[i] = problemReportsKept[i].copy(summary = problemReportsKept[i].summary.copy(read = true))
+        return problemReportsKept[i]
+    }
+    override suspend fun forgetProblemReport(number: String) { problemReportsKept.removeAll { it.summary.number == number } }
     override suspend fun forgetHouseholdDevice(userId: String, deviceId: String) = Unit
     override suspend fun imageOverview(ask: dev.nitrate.core.admin.ImageOverviewAsk): dev.nitrate.core.admin.ImageOverview {
         val p = dev.nitrate.core.admin.ImageType.PRIMARY

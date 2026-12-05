@@ -126,6 +126,38 @@ class AndroidPlatform(context: Context, clientName: String, version: String) : A
     }
 
     override fun timestamp(): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())
+
+    /**
+     * A problem report's parts from Android: the device (maker, model, Android version, build,
+     * memory) and the last of Android's own log for this app only (an app reads its own lines;
+     * the decoders' and the player's errors are there).
+     */
+    override fun reportParts(): List<dev.nitrate.core.diagnostics.ReportPart> = buildList {
+        val memory = runCatching {
+            val info = android.app.ActivityManager.MemoryInfo()
+            appContext.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(info)
+            "${info.totalMem / (1024 * 1024)} MB, ${info.availMem / (1024 * 1024)} MB free" + if (info.lowMemory) " (low)" else ""
+        }.getOrDefault("?")
+        add(dev.nitrate.core.diagnostics.ReportPart(
+            "This device",
+            listOf(
+                "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (${android.os.Build.DEVICE})",
+                "Android: ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}), security patch ${android.os.Build.VERSION.SECURITY_PATCH}",
+                "Build: ${systemBuild()}",
+                "Chip: ${android.os.Build.HARDWARE}" + (if (android.os.Build.VERSION.SDK_INT >= 31) ", ${android.os.Build.SOC_MANUFACTURER} ${android.os.Build.SOC_MODEL}" else ""),
+                "Memory: $memory",
+                "Kind: ${deviceKind.name.lowercase()}",
+            ).joinToString("\n"),
+            keepEnd = false,
+        ))
+        runCatching {
+            val process = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "4000", "--pid", android.os.Process.myPid().toString())
+                .redirectErrorStream(true).start()
+            val text = process.inputStream.bufferedReader().use { it.readText() }
+            process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)
+            text
+        }.getOrNull()?.takeIf { it.isNotBlank() }?.let { add(dev.nitrate.core.diagnostics.ReportPart("Android's log for Nitrate", it)) }
+    }
 }
 
 /** The container for an Android app ([clientName] and [version] show in the server's device list). */

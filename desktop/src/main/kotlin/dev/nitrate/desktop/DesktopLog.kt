@@ -136,6 +136,21 @@ object DesktopLog {
         }.getOrDefault(false)
     }
 
+    /**
+     * The logs as a problem report's parts: this run's and the last run's (Nitrate's and the
+     * player's), and the opening of the newest crash report the runtime wrote. Each keeps its end
+     * when the report has to be trimmed, except the crash report, whose opening says what failed.
+     */
+    fun reportParts(logs: File): List<dev.nitrate.core.diagnostics.ReportPart> = buildList {
+        listOf(APP_LOG to "Nitrate's log (this run)", APP_LOG_PREVIOUS to "Nitrate's log (the run before)", MPV_LOG to "The player's log (this run)", MPV_LOG_PREVIOUS to "The player's log (the run before)")
+            .forEach { (name, heading) ->
+                File(logs, name).takeIf { it.isFile && it.length() > 0 }?.let { add(dev.nitrate.core.diagnostics.ReportPart(heading, tail(it, 4_000_000))) }
+            }
+        logs.listFiles { f -> f.name.startsWith("hs_err_pid") }.orEmpty().maxByOrNull { it.lastModified() }?.let { f ->
+            add(dev.nitrate.core.diagnostics.ReportPart("Java's crash report (${f.name})", f.useLines { it.take(400).joinToString("\n") }, keepEnd = false))
+        }
+    }
+
     /** The end of [file], at most [max] characters (the start of a long log matters less than how it ended). */
     internal fun tail(file: File, max: Int): String {
         val text = runCatching { file.readText() }.getOrDefault("")

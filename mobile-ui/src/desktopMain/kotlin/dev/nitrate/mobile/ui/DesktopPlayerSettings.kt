@@ -37,6 +37,9 @@ class DesktopPlayerSettings private constructor(private val file: File) {
 
     val bitstream: Set<String> get() = _values.value.bitstream
 
+    /** Changes the values for this run only, saving nothing (safe mode, [StartGuard]). */
+    fun forThisRun(change: (Values) -> Values) { _values.value = change(_values.value) }
+
     fun update(change: (Values) -> Values) {
         val v = change(_values.value)
         _values.value = v

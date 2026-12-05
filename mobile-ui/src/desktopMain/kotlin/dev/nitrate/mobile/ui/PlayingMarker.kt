@@ -7,6 +7,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.dp
 import dev.nitrate.android.AppContainer
@@ -34,7 +35,26 @@ object PlayingMarker {
         val mediaOverlay: Boolean,
         val refreshSwitched: Boolean = false,
         val at: String = "",
+        /** The file as it played ([dev.nitrate.core.diagnostics.PlayedFile]), once known. */
+        val format: String = "",
     ) {
+        /** When playback started, if [at] reads. */
+        fun atMs(): Long? = runCatching { java.time.LocalDateTime.parse(at).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull()
+
+        /** This note as a problem report's part. */
+        fun reportPart() = dev.nitrate.core.diagnostics.ReportPart(
+            "Closed while playing",
+            buildString {
+                appendLine("Playing: ${title.ifBlank { "(not known yet)" }}")
+                if (format.isNotBlank()) appendLine("File: $format")
+                appendLine("Video: " + if (output == VideoOutput.WINDOW) "mpv's own window (HDR out)" else "drawn by Nitrate")
+                appendLine("Windows' media overlay: " + if (mediaOverlay) "on" else "off")
+                if (refreshSwitched) appendLine("The display's refresh rate was switched for it")
+                if (at.isNotBlank()) appendLine("Started: ${at.replace('T', ' ')}")
+            }.trim(),
+            keepEnd = false,
+        )
+
         /** What switching to the safer way would change, in words, in order; empty when it's already that way. */
         fun risky(): List<String> = buildList {
             if (mediaOverlay) add("Windows' media overlay: off (the keyboard's media keys stop reaching the player)")
@@ -59,6 +79,7 @@ object PlayingMarker {
                 mediaOverlay = p.getProperty("mediaOverlay") == "true",
                 refreshSwitched = p.getProperty("refreshSwitched") == "true",
                 at = p.getProperty("at").orEmpty(),
+                format = p.getProperty("format").orEmpty(),
             )
         }.getOrNull()
         f.delete()
@@ -68,6 +89,9 @@ object PlayingMarker {
 
     /** Playback is starting with [note]'s parts on. */
     fun started(note: Note) = write(note)
+
+    /** How the file plays, once it's known (in the report). */
+    fun described(format: String) = change("format", format)
 
     /** The display was switched for this film (refresh-rate matching). */
     fun refreshSwitched() = change("refreshSwitched", "true")
@@ -125,6 +149,12 @@ fun LastRunOffer(container: AppContainer, settings: DesktopPlayerSettings) {
     val log = container.platform.appLog()
     val risky = n.risky()
     fun close() { PlayingMarker.lastRun.value = null }
+    var reporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // What was playing and how, the logs, this PC and Windows' records, to the user's own server.
+    if (reporting) {
+        SendReportDialog(container, crash = true, crashAtMs = n.atMs(), crashedAt = n.at.replace('T', ' ').ifBlank { null }, extra = listOf(n.reportPart()), onDismiss = { reporting = false })
+        return
+    }
     NitrateDialog(
         onDismissRequest = ::close,
         title = { Text("Nitrate closed while playing") },
@@ -152,6 +182,7 @@ fun LastRunOffer(container: AppContainer, settings: DesktopPlayerSettings) {
         },
         dismissButton = {
             androidx.compose.foundation.layout.Row {
+                TextButton(onClick = { reporting = true }) { Text("Send report") }
                 if (log != null) TextButton(onClick = { log.openFolder() }) { Text("Open log folder") }
                 if (risky.isNotEmpty()) TextButton(onClick = ::close) { Text("Keep as it is") }
             }

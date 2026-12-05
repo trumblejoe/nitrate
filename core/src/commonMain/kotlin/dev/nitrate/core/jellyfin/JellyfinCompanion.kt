@@ -265,6 +265,28 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         client.http.post(client.url("Nitrate", "Devices", userId, deviceId, "Checkup")) { with(client) { auth() } }
     }
 
+    /** Files a problem report (`POST /Nitrate/Reports`): the number it's kept under. */
+    suspend fun sendProblemReport(post: dev.nitrate.core.diagnostics.ProblemReportPost): String {
+        val text = client.http.post(client.url("Nitrate", "Reports")) {
+            with(client) { auth() }
+            contentType(ContentType.Application.Json)
+            setBody(ProblemReportPostDto(post.number, post.deviceId, post.deviceName, post.app, post.crash, post.crashAt, post.note, post.text))
+        }.bodyAsText()
+        return JellyfinJson.decodeFromString<ProblemReportNumberDto>(text).number.ifBlank { post.number }
+    }
+
+    suspend fun problemReports(): List<dev.nitrate.core.diagnostics.ProblemReportSummary> =
+        JellyfinJson.decodeFromString<List<ProblemReportSummaryDto>>(client.get("Nitrate", "Reports").bodyAsText()).map { it.toModel() }
+
+    suspend fun problemReport(number: String): dev.nitrate.core.diagnostics.FiledReport {
+        val r = JellyfinJson.decodeFromString<FiledReportDto>(client.get("Nitrate", "Reports", number).bodyAsText())
+        return dev.nitrate.core.diagnostics.FiledReport(r.summary.toModel(), r.text, r.serverLines)
+    }
+
+    suspend fun forgetProblemReport(number: String) {
+        client.http.delete(client.url("Nitrate", "Reports", number)) { with(client) { auth() } }
+    }
+
     suspend fun checkupAsked(deviceId: String): Long? {
         val response = client.get("Nitrate", "Devices", "Checkup", query = mapOf("deviceId" to deviceId))
         if (response.status.value != 200) return null
@@ -588,6 +610,38 @@ internal data class HouseholdReportDto(
 
 @Serializable
 internal data class CheckupAskDto(val askedAt: Long = 0)
+
+@Serializable
+internal data class ProblemReportPostDto(
+    val number: String,
+    val deviceId: String,
+    val deviceName: String,
+    val app: String,
+    val crash: Boolean,
+    val crashAt: Long? = null,
+    val note: String = "",
+    val text: String,
+)
+
+@Serializable
+internal data class ProblemReportNumberDto(val number: String = "")
+
+@Serializable
+internal data class ProblemReportSummaryDto(
+    val number: String = "",
+    val userName: String = "",
+    val deviceName: String = "",
+    val app: String = "",
+    val at: Long = 0,
+    val crash: Boolean = false,
+    val note: String = "",
+    val read: Boolean = false,
+) {
+    fun toModel() = dev.nitrate.core.diagnostics.ProblemReportSummary(number, userName, deviceName, app, at, crash, note, read)
+}
+
+@Serializable
+internal data class FiledReportDto(val summary: ProblemReportSummaryDto = ProblemReportSummaryDto(), val text: String = "", val serverLines: String = "")
 
 @Serializable
 internal data class CatalogInfoDto(val id: String = "", val name: String = "", val url: String = "", val kind: String = "OPDS")

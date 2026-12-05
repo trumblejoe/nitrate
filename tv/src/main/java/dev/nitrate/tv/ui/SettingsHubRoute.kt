@@ -95,6 +95,10 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
         }
         // Only after Nitrate closed on an error: what went wrong (kept on this TV), to save in the server's logs.
         var crashKept by remember { mutableStateOf(container.lastCrash() != null) }
+        // Send a report: the panel gathers it, says what's sent and gives the number.
+        var reporting by remember { mutableStateOf(false) }
+        var reportingCrash by remember { mutableStateOf(false) }
+        if (reporting) dev.nitrate.tv.ui.settings.SendReportPanel(container, crash = reportingCrash, onDismiss = { reporting = false; crashKept = container.lastCrash() != null })
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOfNotNull(
                 companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
@@ -150,15 +154,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                         }
                     },
                 ) + (if (crashKept) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Nitrate closed unexpectedly", "Send to your server's logs") {
-                        reportMessage = "Sending…"
-                        scope.launch {
-                            reportMessage = container.sendLastCrash().fold(
-                                { name -> container.clearLastCrash(); crashKept = false; "What went wrong is saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                { e -> "Couldn't send it: ${e.message ?: e::class.simpleName}" },
-                            )
-                        }
-                    },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Nitrate closed unexpectedly", "Send a report to your server") { reporting = true; reportingCrash = true },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Household devices") { nav.navigate(HouseholdDevicesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Library health", "Missing art · duplicates · gaps") { nav.navigate(LibraryHealthRoute) },
@@ -173,6 +169,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink("Updates", "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Plugins") { nav.navigate(PluginsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Open-source licences") { nav.navigate(LicensesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Send a report to your server", "Logs and this TV's details, for your server's admin") { reporting = true; reportingCrash = false },
                 )),
             ),
             message = reportMessage,

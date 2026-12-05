@@ -67,6 +67,14 @@ fun main() {
     dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
     dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     val playerSettings = dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(DesktopApp.platform.filesDir)
+    // Two starts in a row died before settling: this one is safe (no graphics card for the window,
+    // the player's safer settings for this run only); SafeModeNotice says so and offers a report.
+    dev.nitrate.mobile.ui.StartGuard.folder = folders.logs
+    if (dev.nitrate.mobile.ui.StartGuard.begin()) {
+        println("Nitrate: safe mode (the last starts didn't last)")
+        System.setProperty("skiko.renderApi", "SOFTWARE")
+        playerSettings.forThisRun(dev.nitrate.mobile.ui.StartGuard::safeValues)
+    }
     // Popups and dialogs as windows of their own, so the player's controls can sit over mpv's video
     // when it's a native window inside Compose's: see docs/features/windows.md.
     if (playerSettings.values.value.output == dev.nitrate.mobile.ui.VideoOutput.WINDOW) System.setProperty("compose.layers.type", "WINDOW")
@@ -227,6 +235,8 @@ fun DesktopContent(
             MobileApp(container, openItem)
             // The last run died while playing: offered once, to play the safer way.
             dev.nitrate.mobile.ui.LastRunOffer(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
+            // Started safely after failed starts: said once, with a report to send.
+            dev.nitrate.mobile.ui.SafeModeNotice(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
         }
         // A phone's audio sync check playing its clips here, over everything while it runs.
         dev.nitrate.mobile.ui.DesktopSyncHost(container)

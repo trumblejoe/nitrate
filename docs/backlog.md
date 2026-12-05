@@ -43,3 +43,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.
+- iOS problem reports: MetricKit's crash and hang diagnostics (`MXDiagnosticPayload`) added to Send report, as Android adds logcat.
+- TV: a Reports list for admins (the phone's Settings → Admin → Reports), reading the Companion's `/Nitrate/Reports`.
+- Try on a real Windows PC: a report's "This PC" (PowerShell's graphics driver, displays, sound devices) and "Windows' records" (event log entries, `Report.wer` files) after a real crash, and safe mode after two failed starts.
+- Offer a memory dump after a native crash on Windows (WER `LocalDumps` for Nitrate.exe), saved for the person to send by hand, never sent automatically (too big and too personal).

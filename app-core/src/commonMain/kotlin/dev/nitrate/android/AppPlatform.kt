@@ -99,6 +99,16 @@ interface AppPlatform {
 
     /** The app's own log files where it keeps them (the desktop); Settings → About offers them. Null elsewhere. */
     fun appLog(): AppLog? = null
+
+    /**
+     * What this device adds to a problem report ([AppContainer.problemReport]): its own logs, what
+     * it runs on (the PC's graphics card and driver, Windows' version, displays) and the system's own
+     * records of the app closing. Read when a report is made, off the main thread; may take seconds.
+     */
+    fun reportParts(): List<dev.nitrate.core.diagnostics.ReportPart> = emptyList()
+
+    /** The user's own folder, shortened to `%USERPROFILE%` in reports; null where paths don't show it. */
+    fun homeFolder(): String? = null
 }
 
 /**

@@ -199,13 +199,13 @@ internal fun LastCrashRow(actions: AppActions) {
     var crash by remember { mutableStateOf(actions.container.lastCrash()) }
     val text = crash ?: return
     var open by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
+    var sending by remember { mutableStateOf(false) }
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    // Sent with everything else a report holds; the note is forgotten once it's on the server.
+    if (sending) SendReportDialog(actions.container, crash = true, onDismiss = { sending = false; crash = actions.container.lastCrash() })
     ListItem(
         modifier = Modifier.clickable { open = true },
         headlineContent = { Text("Nitrate closed unexpectedly") },
-        supportingContent = message?.let { { Text(it) } },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) NitrateDialog(
@@ -219,15 +219,7 @@ internal fun LastCrashRow(actions: AppActions) {
         confirmButton = {
             androidx.compose.foundation.layout.Row {
                 TextButton(onClick = { platform.copy(text, "Nitrate crash") }) { Text("Copy") }
-                TextButton(onClick = {
-                    message = "Sending…"; open = false
-                    scope.launch {
-                        message = actions.container.sendLastCrash().fold(
-                            { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                            { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
-                        )
-                    }
-                }) { Text("Save in server logs") }
+                TextButton(onClick = { open = false; sending = true }) { Text("Send report") }
             }
         },
         dismissButton = { TextButton(onClick = { actions.container.clearLastCrash(); crash = null; open = false }) { Text("Forget") } },

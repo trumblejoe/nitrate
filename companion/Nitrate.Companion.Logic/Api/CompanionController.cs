@@ -59,6 +59,8 @@ public class CompanionController : ControllerBase
         // Children's screen time across their devices (GET/PUT /Nitrate/Family/Limits, /Day, /Give).
         features.Add("family");
         features.Add("devices");
+        // Problem reports for admins, with the server's log from those minutes (POST/GET /Nitrate/Reports).
+        features.Add("reports");
         // What the server's conversion of the caller's own playback does with each part (GET /Nitrate/Playback/Conversion).
         features.Add("conversion");
         // How the server converts, for everyone (GET /Nitrate/Playback/Encoders).

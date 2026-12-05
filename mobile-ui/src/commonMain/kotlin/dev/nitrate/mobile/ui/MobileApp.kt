@@ -76,6 +76,7 @@ import kotlinx.serialization.Serializable
 @Serializable object ServerAdminRoute
 @Serializable object LibraryHealthRoute
 @Serializable object HouseholdDevicesRoute
+@Serializable object ReportsRoute
 @Serializable object GuideRoute
 @Serializable object PlaybackOverviewRoute
 
@@ -523,6 +524,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             screen<ServerAdminRoute> { ServerAdminScreen(actions) }
             screen<LibraryHealthRoute> { LibraryHealthScreen(actions) }
             screen<HouseholdDevicesRoute> { HouseholdDevicesScreen(actions) }
+            screen<ReportsRoute> { ReportsScreen(actions.container) }
             screen<CheckupRoute> { CheckupScreen(actions) }
             screen<DevicePlaysRoute> { DevicePlaysScreen(actions) }
             screen<GuideRoute> { GuideScreen(admin = actions.container.account.collectAsState().value?.isAdmin == true) }
