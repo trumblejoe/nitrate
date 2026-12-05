@@ -60,29 +60,26 @@ fun SendReportDialog(
     val scope = rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     LaunchedEffect(Unit) { report = container.problemReport(note = "", crash = crash, crashAtMs = crashAtMs, crashedAt = crashedAt, extra = extra) }
+    // Rendered when it's asked for (with the words written so far), not again on every keystroke.
+    val shown = remember(report, showing) { report?.takeIf { showing }?.let { container.problemReportText(it.copy(note = note)) } }
     val done = sent
-    if (done != null) {
-        NitrateDialog(
-            onDismissRequest = onDismiss,
-            title = { Text(if (done.isSuccess) "Sent · report ${done.getOrNull()?.number}" else "Not sent") },
-            text = {
-                Text(
-                    done.fold(
-                        { "It's in ${it.where}. Tell your server's admin the number." },
-                        { e -> e.message ?: "The server didn't take it." },
-                    ),
-                )
-            },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
-            dismissButton = done.exceptionOrNull()?.let { { TextButton(onClick = { sent = null }) { Text("Try again") } } },
-        )
-        return
-    }
+    // One dialog from start to finish: on the desktop each dialog is a window of its own, so the
+    // result is shown in this one rather than closing it and opening another.
     NitrateDialog(
         onDismissRequest = { if (!sending) onDismiss() },
-        title = { Text("Send a report to your server") },
+        title = {
+            Text(
+                when {
+                    done == null -> "Send a report to your server"
+                    done.isSuccess -> "Sent · report ${done.getOrNull()?.number}"
+                    else -> "Not sent"
+                },
+            )
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (done != null) {
+                Text(done.fold({ "It's in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server didn't take it." }))
+            } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Logs and this device's details, for your server's admin. Sign-ins and passwords are taken out.")
                 OutlinedTextField(
                     note, { note = it },
@@ -90,12 +87,9 @@ fun SendReportDialog(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
-                val r = report
                 when {
-                    r == null -> Text("Gathering…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    showing -> Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                        Text(container.problemReportText(r.copy(note = note)), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
+                    report == null -> Text("Gathering…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    shown != null -> ReportLines(shown, Modifier.heightIn(max = 320.dp))
                     else -> Text(
                         "See what's sent",
                         color = MaterialTheme.colorScheme.primary,
@@ -105,7 +99,8 @@ fun SendReportDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            if (done != null) TextButton(onClick = onDismiss) { Text("OK") }
+            else TextButton(
                 enabled = report != null && !sending,
                 onClick = {
                     val r = report ?: return@TextButton
@@ -119,12 +114,32 @@ fun SendReportDialog(
         },
         dismissButton = {
             Row {
-                report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text("Copy") } }
-                TextButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") }
+                when {
+                    done != null -> if (done.isFailure) TextButton(onClick = { sent = null }) { Text("Try again") }
+                    else -> {
+                        report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text("Copy") } }
+                        TextButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") }
+                    }
+                }
             }
         },
     )
 }
+
+/**
+ * A report's text to read on screen: a list of its lines, so only the lines in view are laid out
+ * and drawn (one Text holding a whole report, hundreds of thousands of characters, crashed the
+ * desktop's drawing), each line cut at [LINE_CHARS].
+ */
+@Composable
+internal fun ReportLines(text: String, modifier: Modifier = Modifier) {
+    val lines = remember(text) { text.lines().map { if (it.length > LINE_CHARS) it.take(LINE_CHARS) + "…" else it } }
+    LazyColumn(modifier.fillMaxWidth()) {
+        items(lines.size) { i -> Text(lines[i], style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+    }
+}
+
+private const val LINE_CHARS = 2_000
 
 /** Settings → About: "Send a report to your server", for any problem (a crash offers it by itself). */
 @Composable
@@ -179,14 +194,12 @@ fun ReportsScreen(container: AppContainer) {
         }
     }
     open?.let { r ->
-        val whole = r.text + if (r.serverLines.isNotBlank()) "\n\n===== The server's log from those minutes =====\n" + r.serverLines else ""
+        val whole = remember(r) { r.text + if (r.serverLines.isNotBlank()) "\n\n===== The server's log from those minutes =====\n" + r.serverLines else "" }
         NitrateDialog(
             onDismissRequest = { open = null },
             title = { Text("Report ${r.summary.number}") },
             text = {
-                Column(Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
-                    Text(whole, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                }
+                ReportLines(whole, Modifier.heightIn(max = 480.dp))
             },
             confirmButton = { TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text("Copy") } },
             dismissButton = {
