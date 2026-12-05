@@ -4,7 +4,8 @@ name: Release
 #  - Push a tag like v0.2.0 for a release.
 #  - Or run it from the Actions tab ("Run workflow") for a dev build from any branch,
 #    published as a pre-release named dev-<run number>, which every dev install is offered.
-#  - "Test build" (input `test`): the same build kept as a draft release named test-<run number>,
+#  - "Test build" (input `test`): the same build, named 0.0.0-test.<run number>, kept as a draft
+#    release test-<run number>,
 #    seen only by the repository's owner on GitHub. The apps' updaters read the public release
 #    list, which has no drafts, so no device is offered it; the Companion's plugin repository and
 #    the iOS build are left alone. Install it by hand on the device being tried.
@@ -133,9 +134,10 @@ jobs:
         run: |
           draft=false
           if [ "$TEST" = "true" ]; then
-            # A test build: the dev build's version (later releases install over it), kept as a draft.
+            # A test build: named as one (Settings, reports and file names say "test"), numbered and
+            # updated as a dev build (the next release installs over it), kept as a draft.
             tag="test-$GITHUB_RUN_NUMBER"
-            name="0.0.0-dev.$GITHUB_RUN_NUMBER"
+            name="0.0.0-test.$GITHUB_RUN_NUMBER"
             prerelease=true
             draft=true
           elif [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$DEV_KEY" != "true" ]; then
@@ -377,8 +379,12 @@ jobs:
         env:
           # The same rule as the release job: a tag makes a release only with the release key.
           HAS_KEY: ${{ secrets.NITRATE_KEYSTORE_BASE64 != '' && secrets.NITRATE_KEYSTORE_PASSWORD != '' && secrets.NITRATE_KEY_ALIAS != '' }}
+          TEST: ${{ inputs.test == true }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$HAS_KEY" = "true" ]; then
+          if [ "$TEST" = "true" ]; then
+            # A test build: named as one, on the dev channel (it updates to the next dev release).
+            name="0.0.0-test.$GITHUB_RUN_NUMBER"; channel=dev
+          elif [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$HAS_KEY" = "true" ]; then
             name="${GITHUB_REF_NAME#v}"; channel=stable
           else
             name="0.0.0-dev.$GITHUB_RUN_NUMBER"; channel=dev
