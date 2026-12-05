@@ -37,6 +37,23 @@ interface AppUpdater {
     val autoCheck: StateFlow<Boolean>
     fun setAutoCheck(on: Boolean)
 
+    /**
+     * Install updates by themselves (Settings → Updates; on by default): an update found by the
+     * automatic check is downloaded quietly and installed at a moment that interrupts nothing
+     * ([backgrounded] on Android, [closing] on Windows), without asking, where [canInstallQuietly].
+     */
+    val autoInstall: StateFlow<Boolean>
+    fun setAutoInstall(on: Boolean)
+
+    /** Whether this install can be updated without questions (Android 12+ once Nitrate installed itself; Windows' installed copy). */
+    val canInstallQuietly: Boolean get() = false
+
+    /** Android: the app went to the background with nothing playing: installs a quietly downloaded update. */
+    fun backgrounded() {}
+
+    /** Windows: Nitrate is closing: installs a quietly downloaded update as it goes. */
+    fun closing() {}
+
     /** Checks if it's been a while, when checking automatically. */
     fun checkIfDue()
     fun check(quiet: Boolean = false)
@@ -54,6 +71,8 @@ class NoUpdates(override val versionName: String) : AppUpdater {
     override fun setChannel(channel: UpdateChannel) = Unit
     override val autoCheck: StateFlow<Boolean> = MutableStateFlow(false)
     override fun setAutoCheck(on: Boolean) = Unit
+    override val autoInstall: StateFlow<Boolean> = MutableStateFlow(false)
+    override fun setAutoInstall(on: Boolean) = Unit
     override fun checkIfDue() = Unit
     override fun check(quiet: Boolean) = Unit
     override fun skip(release: AppRelease) = Unit

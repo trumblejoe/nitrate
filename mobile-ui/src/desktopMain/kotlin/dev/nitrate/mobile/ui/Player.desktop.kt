@@ -106,6 +106,11 @@ actual fun PlayerScreen(
     clipEndMs: Long?,
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)?,
 ) {
+    // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        actions.container.playersOpen.value++
+        onDispose { actions.container.playersOpen.value-- }
+    }
     val factory = DesktopMpv.factory
     if (factory == null) {
         NoPlayer(onExit)

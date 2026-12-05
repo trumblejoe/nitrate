@@ -52,6 +52,57 @@ class DesktopUpdater(
 
     private val windows = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)
 
+    private val _autoInstall = MutableStateFlow(prefs.get(KEY_AUTO_INSTALL) != "false")
+    override val autoInstall: StateFlow<Boolean> = _autoInstall
+
+    override fun setAutoInstall(on: Boolean) {
+        prefs.put(KEY_AUTO_INSTALL, on.toString())
+        _autoInstall.value = on
+    }
+
+    /** The installed copy on Windows (a per-user MSI: Windows' installer runs without an administrator's yes). */
+    override val canInstallQuietly: Boolean get() = windows && !portable && appDir != null
+
+    /** An installer downloaded and checked in the background, run as Nitrate closes ([closing]). */
+    @Volatile private var prepared: Pair<AppRelease, File>? = null
+    @Volatile private var preparing = false
+
+    private fun prepare(release: AppRelease) {
+        if (preparing || prepared?.first?.tag == release.tag) return
+        preparing = true
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { download(release, shown = false) } }.onSuccess { prepared = release to it }
+            preparing = false
+        }
+    }
+
+    /** Closing with an update ready: Windows' installer runs with only its progress bar, and Nitrate isn't reopened. */
+    override fun closing() {
+        val (_, msi) = prepared ?: return
+        if (!_autoInstall.value || !canInstallQuietly || !msi.isFile) return
+        runCatching { runInstaller(msi, reopen = false) }
+    }
+
+    /**
+     * Windows' installer with only its progress bar (`/passive`: no questions; this install's
+     * upgrade code replaces it once Nitrate has closed), then Nitrate again when [reopen], from a
+     * small script beside the download so it runs after Nitrate has gone.
+     */
+    private fun runInstaller(msi: File, reopen: Boolean) {
+        val exe = System.getProperty("jpackage.app-path")
+        val script = File(downloadDir, "install-update.cmd")
+        script.writeText(
+            buildString {
+                appendLine("@echo off")
+                // A moment for Nitrate to finish closing, so none of its files are in use.
+                appendLine("timeout /t 3 /nobreak >nul")
+                appendLine("start \"\" /wait msiexec /i \"${msi.absolutePath}\" /passive /norestart")
+                if (reopen && exe != null) appendLine("start \"\" \"$exe\"")
+            }.replace("\n", "\r\n"),
+        )
+        ProcessBuilder("cmd", "/c", script.absolutePath).start()
+    }
+
     override fun setAutoCheck(on: Boolean) {
         prefs.put(KEY_AUTO, on.toString())
         _autoCheck.value = on
@@ -89,6 +140,8 @@ class DesktopUpdater(
                 _state.value = when {
                     newest == null -> if (quiet) UpdateState.Idle else UpdateState.UpToDate
                     quiet && prefs.get(KEY_SKIPPED) == newest.tag -> UpdateState.Idle
+                    // Installed as Nitrate closes: nothing to ask.
+                    quiet && _autoInstall.value && canInstallQuietly -> { prepare(newest); UpdateState.Idle }
                     else -> UpdateState.Available(newest)
                 }
             }.onFailure { e ->
@@ -122,8 +175,9 @@ class DesktopUpdater(
             runCatching {
                 val msi = withContext(Dispatchers.IO) { download(release) }
                 _state.value = UpdateState.Installing(release)
-                // Windows' installer upgrades this install (same upgrade code) once Nitrate has closed.
-                withContext(Dispatchers.IO) { ProcessBuilder("msiexec", "/i", msi.absolutePath).start() }
+                // Windows' installer upgrades this install (same upgrade code) once Nitrate has closed,
+                // asking nothing, and opens Nitrate again.
+                withContext(Dispatchers.IO) { runInstaller(msi, reopen = true) }
                 kotlinx.coroutines.delay(500)
                 kotlin.system.exitProcess(0)
             }.onFailure { e -> _state.value = UpdateState.Failed("Update failed: ${e.message ?: e.javaClass.simpleName}", release) }
@@ -140,7 +194,8 @@ class DesktopUpdater(
         }
     }
 
-    private fun download(release: AppRelease): File {
+    /** Downloads [release] and checks it against the release's checksums; [shown]: progress in [state]. */
+    private fun download(release: AppRelease, shown: Boolean = true): File {
         downloadDir.mkdirs()
         downloadDir.listFiles()?.forEach { it.delete() }
         val file = File(downloadDir, release.apkName)
@@ -158,7 +213,7 @@ class DesktopUpdater(
                     out.write(buffer, 0, n)
                     digest.update(buffer, 0, n)
                     read += n
-                    if (total != null) {
+                    if (shown && total != null) {
                         val p = read.toFloat() / total
                         if (p - lastShown > 0.01f) {
                             lastShown = p
@@ -188,6 +243,7 @@ class DesktopUpdater(
         private const val KEY_LAST = "last_check"
         private const val KEY_SKIPPED = "skipped_tag"
         private const val KEY_CHANNEL = "channel"
+        private const val KEY_AUTO_INSTALL = "auto_install"
         private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
 
         private fun open(url: String): HttpURLConnection = (URI(url).toURL().openConnection() as HttpURLConnection).apply {

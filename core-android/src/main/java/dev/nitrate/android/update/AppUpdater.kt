@@ -64,6 +64,51 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
         _autoCheck.value = on
     }
 
+    private val _autoInstall = MutableStateFlow(prefs.getBoolean(KEY_AUTO_INSTALL, true))
+    override val autoInstall: StateFlow<Boolean> = _autoInstall
+
+    override fun setAutoInstall(on: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_INSTALL, on).apply()
+        _autoInstall.value = on
+    }
+
+    /**
+     * Android installs with no questions only from Android 12, and only for the app that installed
+     * the one there now: true once Nitrate has updated itself (the first install, from a browser or
+     * file manager, makes the first update ask).
+     */
+    override val canInstallQuietly: Boolean
+        get() {
+            if (Build.VERSION.SDK_INT < 31 || !context.packageManager.canRequestPackageInstalls()) return false
+            return runCatching { context.packageManager.getInstallSourceInfo(appId).installingPackageName == appId }.getOrDefault(false)
+        }
+
+    /** An update downloaded and checked in the background, waiting for [backgrounded]. */
+    @Volatile private var prepared: Pair<AppRelease, File>? = null
+    @Volatile private var preparing = false
+
+    private fun prepare(release: AppRelease) {
+        if (preparing || prepared?.first?.tag == release.tag) return
+        preparing = true
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { download(release, shown = false) } }
+                .onSuccess { prepared = release to it }
+                // Quietly: the next check tries again; a person can still update from Settings.
+            preparing = false
+        }
+    }
+
+    override fun backgrounded() {
+        val (release, apk) = prepared ?: return
+        if (!_autoInstall.value || !canInstallQuietly || !apk.isFile) return
+        prepared = null
+        _state.value = UpdateState.Installing(release)
+        scope.launch {
+            runCatching { withContext(Dispatchers.IO) { commit(apk) } }
+                .onFailure { _state.value = UpdateState.Idle }
+        }
+    }
+
     /** On app start: checks if automatic checks are on and the last one was a while ago. */
     override fun checkIfDue() {
         if (!_autoCheck.value || _channel.value == UpdateChannel.NONE) return
@@ -89,6 +134,8 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
                     newest == null -> if (quiet) UpdateState.Idle else UpdateState.UpToDate
                     // An update the user put off stays quiet until something newer comes.
                     quiet && prefs.getString(KEY_SKIPPED, null) == newest.tag -> UpdateState.Idle
+                    // Installed by itself when the app next goes to the background: nothing to ask.
+                    quiet && _autoInstall.value && canInstallQuietly -> { prepare(newest); UpdateState.Idle }
                     else -> UpdateState.Available(newest)
                 }
             }.onFailure { e ->
@@ -137,7 +184,8 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
         }
     }
 
-    private fun download(release: AppRelease): File {
+    /** Downloads [release] and checks it against the release's checksums; [shown]: progress in [state]. */
+    private fun download(release: AppRelease, shown: Boolean = true): File {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, release.apkName)
@@ -155,7 +203,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
                     out.write(buffer, 0, n)
                     digest.update(buffer, 0, n)
                     read += n
-                    if (total != null) {
+                    if (shown && total != null) {
                         val p = read.toFloat() / total
                         if (p - lastShown > 0.01f) {
                             lastShown = p
@@ -225,6 +273,7 @@ class AndroidUpdater(private val context: Context, private val app: String) : Ap
         private const val KEY_LAST = "last_check"
         private const val KEY_SKIPPED = "skipped_tag"
         private const val KEY_CHANNEL = "channel"
+        private const val KEY_AUTO_INSTALL = "auto_install"
         private const val CHECK_EVERY_MS = 6 * 60 * 60_000L
 
         /** Set by the app container so the receiver can report back. */

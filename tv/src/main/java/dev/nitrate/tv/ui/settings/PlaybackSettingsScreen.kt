@@ -578,6 +578,15 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
             )
         }
         ToggleRow("Check automatically", auto, "When Nitrate opens", onToggle = updater::setAutoCheck)
+        val autoInstall by updater.autoInstall.collectAsState()
+        if (auto && updater.channel.collectAsState().value != dev.nitrate.core.update.UpdateChannel.NONE) {
+            ToggleRow(
+                "Install updates automatically", autoInstall,
+                if (updater.canInstallQuietly) "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
+                else "This TV asks once: after Nitrate has updated itself one time (Android 12 and later), the next ones need nothing",
+                onToggle = updater::setAutoInstall,
+            )
+        }
     }
 }
 

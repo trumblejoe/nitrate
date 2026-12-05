@@ -120,6 +120,11 @@ actual fun PlayerScreen(
     clipEndMs: Long?,
     testPlay: ((dev.nitrate.core.playback.TestPlayResult) -> Unit)?,
 ) {
+    // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        actions.container.playersOpen.value++
+        onDispose { actions.container.playersOpen.value-- }
+    }
     val context = LocalContext.current
     val downloads = actions.container.downloads
     var upNext by remember { mutableStateOf<MediaItem?>(null) }

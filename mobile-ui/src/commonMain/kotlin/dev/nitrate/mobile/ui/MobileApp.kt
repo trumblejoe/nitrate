@@ -758,6 +758,10 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         }
         FirstRunSetupHost(container)
         LaunchedEffect(Unit) { container.updater.checkIfDue() }
+        // Back in the app: look again if it's been a while. Gone to the background with nothing
+        // playing: an update downloaded quietly installs then (Android; the PC installs as it closes).
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { container.updater.checkIfDue() }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (!container.busyPlaying()) container.updater.backgrounded() }
 
         pending?.let { (ask, answer) -> GuardDialog(ask) { answer.complete(it) } }
         // A locked title asking for the parent PIN, from wherever it was started.

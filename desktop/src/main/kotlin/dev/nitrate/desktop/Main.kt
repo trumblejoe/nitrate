@@ -98,7 +98,8 @@ fun main() {
         // An error in the window's drawing or input: logged, said, then the app closes (rather than vanishing).
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides LoggingWindowErrors) {
         Window(
-            onCloseRequest = ::exitApplication,
+            // A quietly downloaded update installs as Nitrate closes (Settings → Updates).
+            onCloseRequest = { DesktopApp.container.updater.closing(); exitApplication() },
             title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.BETA) "Nitrate Beta" else "Nitrate",
             icon = painterResource("nitrate-icon.png"),
             state = state,

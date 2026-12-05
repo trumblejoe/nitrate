@@ -3095,7 +3095,7 @@ class TvScreenshotTest {
     }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("0.1.0.72 waiting for a restart", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "The waiting update should show" }
         // Down past the app's own rows and "Check for updates now" to the restart, then OK.
-        repeat(6) { if (!focusedHasText("Restart the server now")) press("down") }
+        repeat(10) { if (!focusedHasText("Restart the server now")) press("down") }
         check(focusedHasText("Restart the server now")) { "The restart line should be reachable with the D-pad" }
         press("ok")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Restart the server now?")).fetchSemanticsNodes().isNotEmpty()) { "Restart should ask first" }

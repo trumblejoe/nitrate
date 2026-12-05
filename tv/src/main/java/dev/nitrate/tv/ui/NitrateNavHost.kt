@@ -664,6 +664,11 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
             }
             // Leaving the player: what was watched with partners counts for them too.
             androidx.compose.runtime.DisposableEffect(Unit) { onDispose { container.afterWatching() } }
+            // Counted while it's open, so an update never installs under it (AppContainer.busyPlaying).
+            androidx.compose.runtime.DisposableEffect(Unit) {
+                container.playersOpen.value++
+                onDispose { container.playersOpen.value-- }
+            }
             val route = entry.toRoute<PlayerRoute>()
             // The player's own check (test plays aside): queues, Up Next, Play on and SyncPlay all arrive here.
             dev.nitrate.tv.ui.family.UnlockedOnly(
@@ -784,6 +789,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         if (!inPlayer) dev.nitrate.tv.ui.partners.CountingPrompt(container)
     }
     LaunchedEffect(Unit) { container.updater.checkIfDue() }
+    // Back in the app: look again if it's been a while. Gone to the background with nothing playing
+    // (music included): an update downloaded quietly installs then.
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) { container.updater.checkIfDue() }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { if (!container.busyPlaying()) container.updater.backgrounded() }
     // The Checkup's mark on Settings, worked out again whenever this device's playback settings change
     // (a check finished, a new TV or receiver noted).
     LaunchedEffect(Unit) {

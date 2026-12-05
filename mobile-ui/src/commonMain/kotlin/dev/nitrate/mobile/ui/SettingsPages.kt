@@ -348,7 +348,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
             }
             SettingsPage.REMOTE -> item { RemoteTargets(actions) }
             SettingsPage.UPDATES -> {
-                item { UpdatesSection(c.updater) }
+                item { UpdatesSection(c.updater, desktop = c.platform.appKind == "desktop") }
                 item { CompanionUpdatesSection(c) }
             }
             SettingsPage.PLUGINS -> {
@@ -737,7 +737,7 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
 }
 
 @Composable
-internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
+internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater, desktop: Boolean = false) {
     val state by updater.state.collectAsState()
     val auto by updater.autoCheck.collectAsState()
     val channel by updater.channel.collectAsState()
@@ -766,7 +766,19 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater) {
             }
         }
         Toggle("Check automatically", null, auto, updater::setAutoCheck)
+        val autoInstall by updater.autoInstall.collectAsState()
+        if (channel != dev.nitrate.core.update.UpdateChannel.NONE && auto) {
+            Toggle("Install updates automatically", installNote(updater.canInstallQuietly, desktop), autoInstall, updater::setAutoInstall)
+        }
     }
+}
+
+/** Under "Install updates automatically": when it happens here, or why this device still asks. */
+internal fun installNote(quietly: Boolean, desktop: Boolean): String = when {
+    !quietly && desktop -> "Only the installed copy updates itself; this one opens the download page"
+    !quietly -> "This device asks once: after Nitrate has updated itself one time (Android 12 and later), the next ones need nothing"
+    desktop -> "Downloaded quietly, installed as you close Nitrate"
+    else -> "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
 }
 
 /** Under "Get beta updates": what it means, and that turning it off on a beta build waits for the next stable one. */

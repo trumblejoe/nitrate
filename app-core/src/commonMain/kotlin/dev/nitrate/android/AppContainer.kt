@@ -68,13 +68,14 @@ class AppContainer(
     val bookmarks: dev.nitrate.core.music.BookmarkStore by lazy { displaySettings.bookmarks { server.userId } }
 
     /** The listening player (music): lives as long as the app, so browsing never stops it. */
-    val listening: dev.nitrate.core.music.Listening? by lazy {
+    private val listeningLazy = lazy {
         platform.listening(server, playbackSettings, object : dev.nitrate.core.music.ListenDownloads {
             override fun file(itemId: String) = downloads.find(itemId)?.let(downloads::videoPath)
             override suspend fun played(itemId: String, positionMs: Long, durationMs: Long, ended: Boolean) =
                 downloads.recordPlayback(itemId, positionMs, durationMs, ended)
         })
     }
+    val listening: dev.nitrate.core.music.Listening? by listeningLazy
 
     /** Probed once: decoder lists don't change while the app runs. */
     val capabilities: DeviceCapabilities by lazy { platform.probeCapabilities() }
@@ -1065,6 +1066,12 @@ class AppContainer(
         clearLastCrash()
         sent
     }
+
+    /** Players open now (each player screen counts itself while it's showing). */
+    val playersOpen = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    /** Whether something is playing (a player open, or music and audiobooks): updates wait for it. */
+    fun busyPlaying(): Boolean = playersOpen.value > 0 || (listeningLazy.isInitialized() && listening?.state?.value?.playing == true)
 
     /** Forgets [lastCrash] (after it's been copied or put away). */
     fun clearLastCrash() { runCatching { dev.nitrate.android.files.File("${platform.filesDir}/last-crash.txt").delete() } }
