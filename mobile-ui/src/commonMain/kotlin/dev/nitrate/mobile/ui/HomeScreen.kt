@@ -184,8 +184,8 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                 ) {
                     // The rail has the wordmark on a wide window.
                     if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit Home", tint = Color.White) }
-                    IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
+                    IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit Home", tint = onPage()) }
+                    IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = onPage()) }
                 }
             }
         }
@@ -212,7 +212,7 @@ private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, m
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = Color.White) }
+            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = onPage()) }
         }
     }
 }
@@ -221,7 +221,7 @@ private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, m
 @Composable
 fun Wordmark(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Text("NITRATE", color = Color.White, fontWeight = FontWeight.Black, letterSpacing = 4.sp, style = MaterialTheme.typography.titleMedium)
+        Text("NITRATE", color = onPage(), fontWeight = FontWeight.Black, letterSpacing = 4.sp, style = MaterialTheme.typography.titleMedium)
         Box(Modifier.padding(start = 4.dp).size(6.dp).clip(CircleShape).background(accentColor()))
     }
 }
@@ -230,8 +230,8 @@ fun Wordmark(modifier: Modifier = Modifier) {
 @Composable
 fun PillButton(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector?, primary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = accentColor()
-    val bg = if (primary) accent else Color.White.copy(alpha = 0.14f)
-    val fg = if (primary) contentOn(accent) else Color.White
+    val bg = if (primary) accent else pageWash(0.14f)
+    val fg = if (primary) contentOn(accent) else onPage()
     Row(
         modifier.clip(RoundedCornerShape(28.dp)).background(bg).pressable(onClick).padding(horizontal = 22.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -300,6 +300,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
+                            onPlay = actions.cardPlay(item),
                         )
                     }
                 }
@@ -316,6 +317,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
                             sharedKey = key,
                             onClick = { actions.open(item, key) },
                             onLongClick = cards?.takeIf { it.shares(item) }?.let { c -> { c.hold(item) } },
+                            onPlay = actions.cardPlay(item),
                         )
                     }
                 }
@@ -411,7 +413,8 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
     LaunchedEffect(pager.currentPage, row.items, portrait) {
         ImagePrefetch.enqueue(context, row.items.drop(pager.currentPage + 1).take(2).flatMap { listOf(server.fullShowcaseImage(it, portrait), server.logoUrl(it)) })
     }
-    Box(Modifier.fillMaxWidth().height(window.height)) {
+    // Over the pictures: the dark look whatever the app's (its words and buttons sit on the artwork's fade).
+    AlwaysDark { Box(Modifier.fillMaxWidth().height(window.height)) {
         androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize(), key = { "$it:${row.items[it].id}" }) { page ->
             FullShowcasePage(row.items[page], "${row.key}-${row.items[page].id}", display, actions, portrait)
         }
@@ -427,7 +430,7 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
             style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f),
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = ScreenPadding, bottom = 104.dp),
         )
-    }
+    } }
 }
 
 @Composable

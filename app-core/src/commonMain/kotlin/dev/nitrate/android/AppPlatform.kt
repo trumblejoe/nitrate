@@ -96,6 +96,24 @@ interface AppPlatform {
 
     /** Opens EPUB books in the platform's own book reader; null where the app shows its own. */
     fun epubReader(): dev.nitrate.android.comics.EpubReaderHost? = null
+
+    /** The app's own log files where it keeps them (the desktop); Settings → About offers them. Null elsewhere. */
+    fun appLog(): AppLog? = null
+}
+
+/**
+ * The app's own log, kept on the device only (never sent anywhere by itself): where its folder is,
+ * the recent text for a bug report, and opening the folder in the system's file browser.
+ */
+interface AppLog {
+    /** The folder's path, as the user would type it. */
+    val folder: String
+
+    /** The recent log (this run's, the one before, the player's), for copying into a bug report. */
+    fun text(): String
+
+    /** Opens [folder] in the system's file browser; false where it can't. */
+    fun openFolder(): Boolean
 }
 
 /** What a player contributes to a playback report. */

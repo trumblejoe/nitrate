@@ -206,6 +206,18 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link("Updates", "Nitrate ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
         item { Link("Plugins", null) { open(SettingsPage.PLUGINS) } }
         item { Link("Open-source licences", null) { actions.nav.navigate(LicensesRoute) } }
+        // Where the app keeps its own log (the desktop): for a bug report after a crash.
+        c.platform.appLog()?.let { log -> item { AppLogRows(log) } }
+    }
+}
+
+/** The app's log (the desktop's): its folder opened in the file browser, or its recent text copied for a bug report. */
+@Composable
+private fun AppLogRows(log: dev.nitrate.android.AppLog) {
+    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    androidx.compose.foundation.layout.Column {
+        Link("Open log folder", log.folder) { if (!log.openFolder()) platform.toast("Couldn't open ${log.folder}") }
+        Link("Copy log", "This run's, the one before and the player's, for a bug report") { platform.copy(log.text(), "Nitrate log") }
     }
 }
 

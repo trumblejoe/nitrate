@@ -29,6 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -78,8 +84,13 @@ fun MediaCard(
     subtitle: String? = null,
     /** Lets the artwork morph into the page this card opens. */
     sharedKey: String? = null,
-    /** Holding the card (the "Watching together" row's choices). */
+    /** Holding the card, or a mouse's right-click (the "Watching together" row's choices, a library's menu). */
     onLongClick: (() -> Unit)? = null,
+    /**
+     * Play, for a mouse: a round button over the picture while the pointer is over the card (never
+     * on touch, where a tap opens the card), and a "Play" action for screen readers. [AppActions.cardPlay].
+     */
+    onPlay: (() -> Unit)? = null,
 ) {
     val prefs = LocalDisplayPrefs.current
     // Titles follow the row unless the user always or never wants them.
@@ -89,7 +100,14 @@ fun MediaCard(
         dev.nitrate.core.pages.CardTitles.BY_ROW -> title
     }
     val shownSubtitle = subtitle.takeIf { prefs.cardTitles != dev.nitrate.core.pages.CardTitles.NEVER }
-    Column(modifier.then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth()).pressable(onClick, onLongClick = onLongClick)) {
+    val hover = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    Column(
+        modifier.then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+            .hoverable(hover, enabled = onPlay != null)
+            .then(if (onPlay != null) Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Play") { onPlay(); true }) } else Modifier)
+            .pressable(onClick, onLongClick = onLongClick),
+    ) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -139,6 +157,7 @@ fun MediaCard(
                     )
                 }
             }
+            if (onPlay != null) HoverPlay(hovered, item, onPlay, Modifier.align(Alignment.Center), size = if (shape == CardShape.POSTER && (width ?: 200.dp) < 110.dp) 40.dp else 52.dp)
             // The marks, side by side at the top right so none sits on another: the user's own (the
             // check, or a show's unwatched count) and, for a title watched with a group, the people
             // mark at the end. A group's card (Watching together) has only the people mark.

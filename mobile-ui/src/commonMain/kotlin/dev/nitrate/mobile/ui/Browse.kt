@@ -268,6 +268,7 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
                                 },
                                 onClick = { tap(item) },
                                 onLongClick = actions.cards?.takeIf { !selecting && it.shares(item) }?.let { c -> { c.hold(item) } },
+                                onPlay = if (selecting) null else actions.cardPlay(item),
                             )
                             if (selecting) SelectMark(item.id in selected, Modifier.align(Alignment.TopEnd).padding(6.dp))
                         }
@@ -346,11 +347,11 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
 @Composable
 private fun BarPill(label: String, onClick: () -> Unit, active: Boolean = false, trailing: androidx.compose.ui.graphics.vector.ImageVector? = null, state: String? = null) {
     val accent = accentColor()
-    val fg = if (active) accent else Color.White
+    val fg = if (active) accentTextColor() else onPage()
     Row(
         Modifier.clip(RoundedCornerShape(16.dp))
-            .background(if (active) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.10f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(16.dp))
+            .background(if (active) accent.copy(alpha = 0.22f) else pageWash(0.10f))
+            .border(1.dp, pageWash(0.10f), RoundedCornerShape(16.dp))
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
             .then(if (state != null) Modifier.semantics { stateDescription = state } else Modifier)
             .heightIn(min = 32.dp)

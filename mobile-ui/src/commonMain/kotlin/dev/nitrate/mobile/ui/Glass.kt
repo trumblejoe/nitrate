@@ -45,10 +45,11 @@ private val GlassBody = Color(0xFFCDC8D6)
 
 /**
  * What's inside glass draws on it, not over it: Material's own surface colour (list rows, chips'
- * resting fill) is clear there, everything else as the app's theme has it.
+ * resting fill) is clear there, everything else as the app's dark theme has it. Glass is dark in
+ * light mode too, so its words and controls always take the dark scheme's colours.
  */
 @Composable
-private fun OnGlass(content: @Composable () -> Unit) {
+private fun OnGlass(content: @Composable () -> Unit) = AlwaysDark {
     val scheme = MaterialTheme.colorScheme
     MaterialTheme(colorScheme = scheme.copy(surface = Color.Transparent), typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) { content() }
 }

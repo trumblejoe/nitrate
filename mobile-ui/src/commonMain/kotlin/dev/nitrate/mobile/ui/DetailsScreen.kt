@@ -288,6 +288,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                     onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
                                     title = s.name.ifBlank { "Season ${s.indexNumber}" },
                                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).ifEmpty { null },
+                                    onPlay = actions.cardPlay(s),
                                 )
                             }
                         }
@@ -353,6 +354,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 MediaCard(
                                     f, server.cardImage(f, CardShape.POSTER), CardShape.POSTER, onClick = { if (f.id != item.id) actions.open(f, key) }, width = 116.dp, sharedKey = key,
                                     title = f.name, subtitle = if (f.id == item.id) "This one" else f.productionYear?.toString(),
+                                    onPlay = actions.cardPlay(f),
                                 )
                             }
                         }
@@ -457,7 +459,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                             items(state.contents, key = { it.id }) { m ->
                                 val key = "contents-${item.id}-${m.id}"
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    MediaCard(m, server.cardImage(m, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(m, key) }, width = 116.dp, sharedKey = key)
+                                    MediaCard(m, server.cardImage(m, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(m, key) }, width = 116.dp, sharedKey = key, onPlay = actions.cardPlay(m))
                                     if (removing) androidx.compose.material3.TextButton(onClick = { vm.removeFromCollection(m) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
                                 }
                             }
@@ -488,7 +490,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.similar, key = { it.id }) { s ->
                                 val key = "similar-${item.id}-${s.id}"
-                                MediaCard(s, server.cardImage(s, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(s, key) }, width = 116.dp, sharedKey = key)
+                                MediaCard(s, server.cardImage(s, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(s, key) }, width = 116.dp, sharedKey = key, onPlay = actions.cardPlay(s))
                             }
                         }
                     }

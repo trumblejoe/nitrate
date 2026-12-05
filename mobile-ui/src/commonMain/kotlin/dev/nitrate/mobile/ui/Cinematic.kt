@@ -52,6 +52,12 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -147,7 +153,47 @@ fun Modifier.pressable(onClick: () -> Unit, role: Role = Role.Button, onLongClic
     return scaled.combinedClickable(
         interactionSource = source, indication = null, role = role, onClick = onClick,
         onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); onLongClick() },
-    )
+    ).secondaryClick(onLongClick)
+}
+
+/**
+ * A mouse's right-click does what a long press does (a desktop's or a tablet's mouse); touch is
+ * untouched. Inside the click handling, so the right button's press never counts as a tap.
+ */
+fun Modifier.secondaryClick(onClick: () -> Unit): Modifier = pointerInput(onClick) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == androidx.compose.ui.input.pointer.PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                event.changes.forEach { it.consume() }
+                onClick()
+            }
+        }
+    }
+}
+
+/**
+ * A round Play over a card's picture, shown while a mouse pointer is over the card ([hovered]);
+ * never on touch, where a tap opens the card as before. Read out as "Play <title>".
+ */
+@Composable
+fun HoverPlay(hovered: Boolean, item: dev.nitrate.core.model.MediaItem, onPlay: () -> Unit, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 52.dp) {
+    androidx.compose.animation.AnimatedVisibility(
+        hovered, modifier,
+        enter = androidx.compose.animation.fadeIn(tween(120)) + androidx.compose.animation.scaleIn(tween(120), initialScale = 0.85f),
+        exit = androidx.compose.animation.fadeOut(tween(120)),
+    ) {
+        val accent = accentColor()
+        Box(
+            Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(accent)
+                .border(2.dp, Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape)
+                .clickable(role = Role.Button, onClickLabel = "Play") { onPlay() }
+                .semantics { contentDescription = "Play ${item.spokenTitle}" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Default.PlayArrow, null, tint = contentOn(accent), modifier = Modifier.size(size * 0.58f))
+        }
+    }
 }
 
 /** A card's press: [onClick], and holding it offers the "Watching together" choices when [actions] carries them. */
@@ -172,7 +218,7 @@ fun GlassNavBar(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, modi
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .clip(RoundedCornerShape(32.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.82f))
-            .border(1.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(32.dp))
+            .border(1.dp, pageWash(0.09f), RoundedCornerShape(32.dp))
             .padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -215,9 +261,9 @@ fun GlassChip(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = Color.White,
-        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.14f))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+        color = onPage(),
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).background(pageWash(0.14f))
+            .border(1.dp, pageWash(0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
@@ -227,11 +273,11 @@ fun RoundAction(icon: ImageVector, label: String, onClick: () -> Unit, active: B
     val accent = accentColor()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp).pressable(onClick)) {
         Box(
-            Modifier.size(48.dp).clip(CircleShape).background(if (active) accent.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.10f))
-                .border(1.dp, if (active) accent.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.12f), CircleShape),
+            Modifier.size(48.dp).clip(CircleShape).background(if (active) accent.copy(alpha = 0.28f) else pageWash(0.10f))
+                .border(1.dp, if (active) accent.copy(alpha = 0.6f) else pageWash(0.12f), CircleShape),
             Alignment.Center,
         ) {
-            if (content != null) content() else Icon(icon, label, tint = if (active) accent else Color.White)
+            if (content != null) content() else Icon(icon, label, tint = if (active) accentTextColor() else onPage())
         }
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
     }

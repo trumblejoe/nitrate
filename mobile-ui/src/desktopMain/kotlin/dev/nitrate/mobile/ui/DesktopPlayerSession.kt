@@ -159,6 +159,7 @@ class DesktopPlayerSession(
             runCatching {
                 val item = server.getItem(itemId)
                 _item.value = item
+                PlayingMarker.titled(item.spokenTitle)
                 val start = startMs ?: if (fromStart) 0L else item.user.positionMs
                 tracks = runCatching { container.trackSetup(item) }.getOrNull()
                 play(itemId, start, tracks?.audioIndex, tracks?.subtitleIndex)
@@ -183,6 +184,7 @@ class DesktopPlayerSession(
                 download = record
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
+                PlayingMarker.titled(record.item.spokenTitle)
                 val p = downloads.playbackPlan(record) ?: error("This download's file is missing.")
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 matchRefresh(p)
@@ -328,7 +330,7 @@ class DesktopPlayerSession(
     private suspend fun matchRefresh(p: PlaybackPlan) {
         val fps = p.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.VIDEO }?.frameRate
         val match = runCatching { container.playbackSettings.current().frameRateMatch }.getOrNull() ?: return
-        kotlinx.coroutines.withContext(Dispatchers.IO) { refresh.match(fps, match) }?.let(::showNotice)
+        kotlinx.coroutines.withContext(Dispatchers.IO) { refresh.match(fps, match) }?.let { PlayingMarker.refreshSwitched(); showNotice(it) }
     }
 
     private fun showNotice(message: String) {

@@ -109,6 +109,10 @@ fun DesktopPlayerMore(
                 Text(values.output.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = values.hardwareDecoding, onClick = { settings.update { it.copy(hardwareDecoding = !it.hardwareDecoding) } }, label = { Text("Hardware decoding") })
+                    // Windows' media overlay (and the keyboard's media keys); from the next video.
+                    if (DesktopMediaControls.system != null) {
+                        FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text("Media overlay") })
+                    }
                 }
                 TextButton(onClick = { info = true }) { Text("Media info") }
             }

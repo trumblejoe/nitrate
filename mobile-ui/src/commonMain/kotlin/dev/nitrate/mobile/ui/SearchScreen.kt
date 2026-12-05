@@ -202,7 +202,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
     val accent = accentColor()
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .border(1.dp, if (query.isNotEmpty()) accent.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
+            .border(1.dp, if (query.isNotEmpty()) accent.copy(alpha = 0.5f) else pageWash(0.08f), RoundedCornerShape(18.dp))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -236,7 +236,7 @@ private fun PosterResults(title: String, items: List<MediaItem>, actions: AppAct
             items(items, key = { it.id }) { item ->
                 val key = "search-${item.id}"
                 MediaCard(item, actions.server.cardImage(item, shape), shape, onClick = { open(item, key) }, width = if (shape == CardShape.WIDE) 200.dp else if (shape == CardShape.SQUARE) 132.dp else 116.dp,
-                    title = item.name, subtitle = resultSubtitle(item, LocalDisplayPrefs.current), sharedKey = key)
+                    title = item.name, subtitle = resultSubtitle(item, LocalDisplayPrefs.current), sharedKey = key, onPlay = actions.cardPlay(item))
             }
         }
     }
@@ -334,7 +334,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
                 else -> items(list.size, key = { list[it].id }) { i ->
                     val item = list[i]
                     MediaCard(item, actions.server.cardImage(item, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(item, "person-${item.id}") },
-                        title = item.name, subtitle = LocalDisplayPrefs.current.yearOf(item), sharedKey = "person-${item.id}")
+                        title = item.name, subtitle = LocalDisplayPrefs.current.yearOf(item), sharedKey = "person-${item.id}", onPlay = actions.cardPlay(item))
                 }
             }
         }

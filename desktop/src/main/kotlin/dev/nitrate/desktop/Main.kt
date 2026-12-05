@@ -58,7 +58,14 @@ object DesktopApp {
     val container: AppContainer by lazy { AppContainer(platform, clientName = "Nitrate", version = version.name) }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    // The log first, so everything after (and any crash) is in it: %LOCALAPPDATA%\Nitrate\logs on Windows.
+    val folders = DesktopApp.platform.folders
+    DesktopLog.start(folders.logs, folders.data, DesktopApp.version.name)
+    // Did the last run die while playing? Then the window offers to play the safer way (LastRunOffer).
+    dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
+    dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     val playerSettings = dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(DesktopApp.platform.filesDir)
     // Popups and dialogs as windows of their own, so the player's controls can sit over mpv's video
     // when it's a native window inside Compose's: see docs/features/windows.md.
@@ -68,6 +75,8 @@ fun main() {
     runCatching { javax.swing.UIManager.setLookAndFeel(javax.swing.UIManager.getSystemLookAndFeelClassName()) }
     application {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp))
+        // An error in the window's drawing or input: logged, said, then the app closes (rather than vanishing).
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides LoggingWindowErrors) {
         Window(
             onCloseRequest = ::exitApplication,
             title = if (DesktopApp.version.channel == dev.nitrate.core.update.UpdateChannel.DEV) "Nitrate Dev" else "Nitrate",
@@ -83,9 +92,31 @@ fun main() {
             }
             FollowFullscreen(state)
             FollowPip(state, window)
-            DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir) { mouseBack(window) }
+            DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir, onMouseBack = { mouseBack(window) })
             LaunchedEffect(Unit) { DesktopApp.downloads.resume() }
         }
+        }
+    }
+}
+
+/**
+ * Compose's window hands errors it couldn't handle here: written to the log and `last-crash.txt`
+ * (Settings → Tools shows it next time), then a plain message saying where, and the app closes.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+private object LoggingWindowErrors : androidx.compose.ui.window.WindowExceptionHandlerFactory {
+    override fun exceptionHandler(window: java.awt.Window) = androidx.compose.ui.window.WindowExceptionHandler { error ->
+        DesktopLog.uncaught(Thread.currentThread(), error, DesktopApp.platform.folders.data, DesktopApp.version.name)
+        runCatching {
+            javax.swing.JOptionPane.showMessageDialog(
+                window,
+                "Nitrate ran into a problem and has to close.\n\nWhat happened is saved in ${DesktopApp.platform.folders.logs.absolutePath} " +
+                    "and shows in Settings → Tools next time.",
+                "Nitrate",
+                javax.swing.JOptionPane.ERROR_MESSAGE,
+            )
+        }
+        kotlin.system.exitProcess(1)
     }
 }
 
@@ -96,7 +127,7 @@ private fun registerMpv() {
     when (val lib = dev.nitrate.desktop.mpv.LibMpvLoader.load()) {
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded -> dev.nitrate.mobile.ui.DesktopMpv.factory = { config ->
             val api = dev.nitrate.desktop.mpv.JnaMpvApi.create(lib) ?: error("libmpv couldn't start a player")
-            dev.nitrate.desktop.mpv.LibMpvPlayer(api, config, windowId = { com.sun.jna.Native.getComponentID(it) })
+            dev.nitrate.desktop.mpv.LibMpvPlayer(api, config, windowId = { com.sun.jna.Native.getComponentID(it) }, logFile = DesktopLog.mpvLog())
         }
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Missing -> dev.nitrate.mobile.ui.DesktopMpv.missing = lib.reason
     }
@@ -174,7 +205,14 @@ private fun mouseBack(window: java.awt.Window) {
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-fun DesktopContent(container: AppContainer, openItem: MutableStateFlow<String?>, cacheDir: String, onMouseBack: () -> Unit = {}) {
+fun DesktopContent(
+    container: AppContainer,
+    openItem: MutableStateFlow<String?>,
+    cacheDir: String,
+    /** Dark whatever Windows' own setting is, as video apps on a PC are (tests pass false for the light look). */
+    dark: Boolean = true,
+    onMouseBack: () -> Unit = {},
+) {
     setSingletonImageLoaderFactory { context ->
         ImageLoader.Builder(context)
             .components { add(KtorNetworkFetcherFactory()) }
@@ -185,7 +223,11 @@ fun DesktopContent(container: AppContainer, openItem: MutableStateFlow<String?>,
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { DesktopToasts.messages.collect { snackbar.showSnackbar(it) } }
     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }) {
-        MobileApp(container, openItem)
+        androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides dark) {
+            MobileApp(container, openItem)
+            // The last run died while playing: offered once, to play the safer way.
+            dev.nitrate.mobile.ui.LastRunOffer(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
+        }
         // A phone's audio sync check playing its clips here, over everything while it runs.
         dev.nitrate.mobile.ui.DesktopSyncHost(container)
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))

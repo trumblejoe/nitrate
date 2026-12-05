@@ -85,14 +85,14 @@ fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifie
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 name, style = if (large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
-                fontWeight = if (large) FontWeight.Black else FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (large) FontWeight.Black else FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (onClick != null) Icon(Icons.Default.KeyboardArrowDown, null, tint = Color.White, modifier = Modifier.padding(start = 2.dp).size(26.dp))
+            if (onClick != null) Icon(Icons.Default.KeyboardArrowDown, null, tint = onPage(), modifier = Modifier.padding(start = 2.dp).size(26.dp))
         }
         if (section != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp), modifier = Modifier.padding(top = 1.dp)) {
             Box(Modifier.width(3.dp).height(13.dp).background(accent, RoundedCornerShape(2.dp)))
-            Text(section.uppercase(), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.68f), maxLines = 1)
+            Text(section.uppercase(), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold, color = onPage().copy(alpha = 0.68f), maxLines = 1)
         }
     }
 }
@@ -146,7 +146,7 @@ fun SectionColumn(sections: List<PageSection>, current: String?, onChoose: (Stri
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(s.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) accent else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(s.label, style = MaterialTheme.typography.titleSmall, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, color = if (on) accentTextColor() else onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (on) Box(Modifier.size(6.dp).background(accent, CircleShape))
             }
         }
@@ -223,7 +223,7 @@ fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: 
             modifier = Modifier.fillMaxSize(),
         ) {
             items(list, key = { it.id }) { item ->
-                MediaCard(item = item, imageUrl = actions.server.cardImage(item, shape), shape = shape, title = item.name, onClick = { actions.open(item) })
+                MediaCard(item = item, imageUrl = actions.server.cardImage(item, shape), shape = shape, title = item.name, onClick = { actions.open(item) }, onPlay = actions.cardPlay(item))
             }
         }
     }
@@ -333,6 +333,9 @@ fun ReportSections(sections: List<PageSection>, current: String?, onSelect: (Str
 @Composable
 fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: SectionHost, modifier: Modifier = Modifier) {
     val accent = accentColor()
+    // The theme's own colours (light or dark), never fixed white: the rail is a panel of the page.
+    val words = MaterialTheme.colorScheme.onSurface
+    val chosen = accentTextColor()
     Column(
         modifier.width(240.dp).fillMaxHeight()
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.88f))
@@ -348,9 +351,9 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
                     .selectable(selected = on, role = Role.Tab, onClick = { onSelect(i) }).padding(horizontal = 14.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(tab.icon, null, tint = if (on) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                Icon(tab.icon, null, tint = if (on) chosen else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
                 Spacer(Modifier.width(12.dp))
-                Text(tab.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (on) accent else Color.White)
+                Text(tab.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = if (on) chosen else words)
             }
             if (on && host.sections.size > 1) host.sections.forEach { s ->
                 val here = s.id == host.current
@@ -361,7 +364,7 @@ fun SideRail(tabs: List<NavTab>, selected: Int, onSelect: (Int) -> Unit, host: S
                             .selectable(selected = here, role = Role.Tab, onClick = { host.onSelect(s.id) }).padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(s.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, color = if (here) accent else Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(s.label, style = MaterialTheme.typography.bodyMedium, fontWeight = if (here) FontWeight.Bold else FontWeight.Normal, color = if (here) chosen else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (here) Box(Modifier.size(6.dp).background(accent, CircleShape))
                     }
                 }

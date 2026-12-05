@@ -28,6 +28,8 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         val hardwareDecoding: Boolean = true,
         /** Volume 0–130 (mpv's scale), kept between plays. */
         val volume: Int = 100,
+        /** What's playing in Windows' media overlay, and the keyboard's media keys reaching the player. */
+        val mediaOverlay: Boolean = true,
     )
 
     private val _values = MutableStateFlow(load())
@@ -45,6 +47,7 @@ class DesktopPlayerSettings private constructor(private val file: File) {
                 setProperty("output", v.output.name)
                 setProperty("hwdec", v.hardwareDecoding.toString())
                 setProperty("volume", v.volume.toString())
+                setProperty("mediaOverlay", v.mediaOverlay.toString())
             }.let { p -> file.outputStream().use { p.store(it, "Nitrate desktop player (this PC only)") } }
         }
     }
@@ -58,6 +61,7 @@ class DesktopPlayerSettings private constructor(private val file: File) {
             output = p.getProperty("output")?.let { n -> VideoOutput.entries.firstOrNull { it.name == n } } ?: d.output,
             hardwareDecoding = p.getProperty("hwdec")?.toBooleanStrictOrNull() ?: d.hardwareDecoding,
             volume = p.getProperty("volume")?.toIntOrNull()?.coerceIn(0, 130) ?: d.volume,
+            mediaOverlay = p.getProperty("mediaOverlay")?.toBooleanStrictOrNull() ?: d.mediaOverlay,
         )
     }
 

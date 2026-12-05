@@ -8,6 +8,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import dev.nitrate.mobile.ui.pressable
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.graphics.toAwtImage
@@ -19,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 /**
  * The desktop window as people first see it, against [FakeServer]: Home, then Settings (two panes
@@ -57,6 +66,99 @@ class DesktopWindowTest {
         save("desktop-home")
         assertTrue(onAllNodes(settingsTab).fetchSemanticsNodes().isNotEmpty(), "the Settings tab is there")
         assertSpeaks("desktop-home")
+    }
+
+    /**
+     * How far apart the darkest and lightest parts of [text]'s first place on screen are (0–1): words
+     * that read have a wide spread; white on cream (the light rail's old bug) a narrow one.
+     */
+    private fun androidx.compose.ui.test.ComposeUiTest.contrastOf(text: String): Float {
+        val node = onAllNodes(hasText(text)).fetchSemanticsNodes().first()
+        val image = onRoot().captureToImage().toAwtImage()
+        val b = node.boundsInRoot
+        var min = 1f
+        var max = 0f
+        for (x in b.left.toInt().coerceAtLeast(0) until b.right.toInt().coerceAtMost(image.width)) {
+            for (y in b.top.toInt().coerceAtLeast(0) until b.bottom.toInt().coerceAtMost(image.height)) {
+                val rgb = image.getRGB(x, y)
+                val l = (0.2126f * ((rgb shr 16) and 255) + 0.7152f * ((rgb shr 8) and 255) + 0.0722f * (rgb and 255)) / 255f
+                if (l < min) min = l
+                if (l > max) max = l
+            }
+        }
+        return max - min
+    }
+
+    /** The desktop is dark by default; light (a phone or tablet set to light) reads as well: the rail's words stand out in both. */
+    @Test
+    fun theRailReadsInDarkAndLight() {
+        for (dark in listOf(true, false)) runDesktopComposeUiTest(1280, 800) {
+            val c = container()
+            setContent { DesktopContent(c, MutableStateFlow(null), c.platform.cacheDir, dark = dark) }
+            waitUntil(timeoutMillis = 15_000) { onAllNodes(hasText("Settings")).fetchSemanticsNodes().isNotEmpty() }
+            waitForIdle()
+            val name = if (dark) "desktop-home" else "desktop-home-light"
+            save(name)
+            assertSpeaks(name)
+            val spread = contrastOf("Settings")
+            assertTrue(spread > 0.45f, "$name: the rail's \"Settings\" stands out from its panel (spread $spread)")
+        }
+    }
+
+    /**
+     * A mouse: the pointer over a card shows Play, and Play is the app's `actions.play` (in the app,
+     * the guarded path: family checks, play guards, a show's episode through PlayTargets).
+     */
+    @Test
+    fun aCardPlaysFromTheMouse() = runDesktopComposeUiTest(1280, 800) {
+        val c = container()
+        val played = mutableListOf<dev.nitrate.core.model.MediaItem>()
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides true, dev.nitrate.mobile.ui.LocalAppContainer provides c) {
+                dev.nitrate.mobile.ui.ProvideDisplayPrefs(c, "user-1") {
+                    dev.nitrate.mobile.ui.NitrateTheme {
+                        androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.background) {
+                            val actions = dev.nitrate.mobile.ui.AppActions(c, androidx.navigation.compose.rememberNavController(), play = { item, _ -> played += item })
+                            dev.nitrate.mobile.ui.MainScreen(actions, onSignedOut = {})
+                        }
+                    }
+                }
+            }
+        }
+        val playable = androidx.compose.ui.test.SemanticsMatcher("has a Play action") { n ->
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "Play" }
+        }
+        waitUntil(timeoutMillis = 15_000) { onAllNodes(playable).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        assertTrue(onAllNodes(hasContentDescription("Play ", substring = true)).fetchSemanticsNodes().isEmpty(), "no Play until the pointer's there")
+        onAllNodes(playable).onFirst().performMouseInput { moveTo(center) }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Play ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        save("desktop-card-hover-play")
+        assertSpeaks("desktop-card-hover-play")
+        val label = onAllNodes(hasContentDescription("Play ", substring = true)).fetchSemanticsNodes().first()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].first()
+        onAllNodes(hasContentDescription("Play ", substring = true)).onFirst().performClick()
+        waitUntil(timeoutMillis = 5_000) { played.isNotEmpty() }
+        assertEquals("Play " + played.single().spokenTitle, label)
+    }
+
+    /** A right-click does what holding does; a left click still taps, and the right never counts as a tap. */
+    @Test
+    fun rightClickIsTheLongPress() = runDesktopComposeUiTest(400, 300) {
+        var taps = 0
+        var holds = 0
+        setContent {
+            androidx.compose.foundation.layout.Box(
+                androidx.compose.ui.Modifier.size(200.dp).testTag("card")
+                    .pressable({ taps++ }, onLongClick = { holds++ }),
+            )
+        }
+        onNodeWithTag("card").performMouseInput { rightClick(center) }
+        waitForIdle()
+        assertTrue(holds == 1 && taps == 0, "right-click: holds $holds, taps $taps")
+        onNodeWithTag("card").performMouseInput { click(center) }
+        waitForIdle()
+        assertTrue(holds == 1 && taps == 1, "left click: holds $holds, taps $taps")
     }
 
     @Test

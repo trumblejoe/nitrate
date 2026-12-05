@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** Warm amber accent, like light through nitrate film. Follows the system's light/dark setting. */
 private val Dark = darkColorScheme(
@@ -64,9 +65,16 @@ private val Light = lightColorScheme(
     inversePrimary = Color(0xFFE8A33D),
 )
 
-/** Follows the system's light/dark setting, with the user's accent and true-black choices. */
+/**
+ * Light or dark for the whole app: null follows the system (phones and tablets), true is always
+ * dark (the desktop, as video apps on a PC are: artwork reads best on dark, and a bright page glares
+ * in a dim room), false always light (tests of the light look).
+ */
+val LocalForcedDark = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }
+
+/** Follows the system's light/dark setting (unless [LocalForcedDark] says), with the user's accent and true-black choices. */
 @Composable
-fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(dark = isSystemInDarkTheme(), content = content)
+fun NitrateTheme(content: @Composable () -> Unit) = NitrateTheme(dark = LocalForcedDark.current ?: isSystemInDarkTheme(), content = content)
 
 /**
  * Dark whatever the system says: pages drawn over artwork (details), whose words sit on the
@@ -87,5 +95,18 @@ private fun NitrateTheme(dark: Boolean, content: @Composable () -> Unit) {
     if (prefs.trueBlack && dark) {
         scheme = scheme.copy(background = Color.Black, surface = Color.Black, surfaceContainer = Color(0xFF0E0E10), surfaceContainerHigh = Color(0xFF17171A))
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    // Words with no colour of their own follow the scheme too (dark pages inside a light app, and back).
+    MaterialTheme(colorScheme = scheme) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides scheme.onSurface, content = content) }
 }
+
+/**
+ * Words and icons on the page itself (not over a picture, a dark fade or glass): white on a dark
+ * page as always, the theme's ink on a light one, so light mode (a phone or tablet set to light)
+ * reads. Over pictures, keep white.
+ */
+@Composable
+fun onPage(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else MaterialTheme.colorScheme.onBackground
+
+/** The faint fill or edge of glassy buttons and chips on the page: white on dark, ink on light. */
+@Composable
+fun pageWash(alpha: Float): Color = onPage().copy(alpha = alpha)

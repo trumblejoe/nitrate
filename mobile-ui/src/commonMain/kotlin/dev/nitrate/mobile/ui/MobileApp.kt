@@ -143,6 +143,9 @@ inline fun <reified T : Any> NavGraphBuilder.screen(noinline content: @Composabl
 }
 
 /** Shared by every screen: the container, navigation, and play-with-plugin-checks. */
+/** What a card's Play (for a mouse) plays: videos, and shows and seasons through their episode. */
+private val CARD_PLAY_KINDS = setOf(ItemKind.MOVIE, ItemKind.EPISODE, ItemKind.VIDEO, ItemKind.MUSIC_VIDEO, ItemKind.SERIES, ItemKind.SEASON)
+
 class AppActions(
     val container: AppContainer,
     val nav: NavController,
@@ -222,6 +225,18 @@ class AppActions(
             // Opened from a playlist: its plays stay sittings of that playlist.
             else -> nav.navigate(DetailsRoute(item.id, artKey = artKey, group = group, playlist = tag(item).playlistId))
         }
+    }
+
+    /**
+     * Play on a card, for a mouse (the button shown while the pointer is over it): the same guarded
+     * [play] as everywhere, a show or season its episode (core `PlayTargets`, in the guarded path).
+     * Null where a card has nothing to play (people, libraries, an episode not there yet) or taps
+     * of its own (a Watching together card, a "Continue your playlists" card).
+     */
+    fun cardPlay(item: MediaItem): (() -> Unit)? {
+        if (item.playlistCard || cards?.shares(item) == true || item.isMissing) return null
+        if (item.kind !in CARD_PLAY_KINDS) return null
+        return { play(item, false) }
     }
 
     /** Plays a movie or episode (resuming), a show's next episode, or opens anything else. */

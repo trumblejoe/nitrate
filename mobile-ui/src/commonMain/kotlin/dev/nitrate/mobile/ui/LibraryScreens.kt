@@ -166,9 +166,9 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White) }
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = onPage()) }
                 SectionTitle(lib?.name ?: "", section?.label?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
-                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, "Customize this page", tint = androidx.compose.ui.graphics.Color.White) }
+                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, "Customize this page", tint = onPage()) }
             }
             if (choosing && section != null) SectionSheet(
                 lib?.name ?: "", sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }), onDismiss = { choosing = false },
@@ -241,8 +241,8 @@ fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable androidx.
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = androidx.compose.ui.graphics.Color.White) }
-        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = onPage()) }
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         actions()
     }
 }
@@ -304,6 +304,7 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
                 title = item.name,
                 subtitle = if (playlists) item.user.unplayedCount?.let { if (it == 0) "All watched" else "$it unwatched" } else item.productionYear?.toString(),
                 onClick = { actions.open(item) },
+                onPlay = actions.cardPlay(item),
             )
         }
     }
@@ -453,7 +454,9 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     modifier = Modifier.combinedClickable(
                         enabled = !editing,
                         onLongClick = if (!audio && video) ({ menuFor = item }) else null,
-                    ) { if (!audio && video) playFrom(item) else actions.playQueue(list.drop(index).map { it.id }) },
+                    ) { if (!audio && video) playFrom(item) else actions.playQueue(list.drop(index).map { it.id }) }
+                        // A mouse's right-click offers the same as the long press.
+                        .then(if (!editing && !audio && video) Modifier.secondaryClick { menuFor = item } else Modifier),
                     leadingContent = {
                         Box(Modifier.height(48.dp).aspectRatio(if (audio) 1f else 16f / 9f).clip(RoundedCornerShape(6.dp))) {
                             if (thumb != null) AsyncImage(thumb, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))

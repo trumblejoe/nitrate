@@ -29,6 +29,8 @@ class DesktopFolders(
     val cache: File,
     /** Downloaded videos: the user's Videos (Movies on macOS) folder, in Nitrate. */
     val downloads: File,
+    /** The app's and the player's logs: Windows %LOCALAPPDATA%\Nitrate\logs, macOS ~/Library/Logs/Nitrate, Linux beside the cache. */
+    val logs: File = File(cache, "logs"),
 ) {
     companion object {
         /** The system's own places; NITRATE_HOME puts everything in one folder instead (tests, portable use). */
@@ -36,18 +38,20 @@ class DesktopFolders(
             val home = File(System.getProperty("user.home"))
             env("NITRATE_HOME")?.takeIf { it.isNotBlank() }?.let { root ->
                 val r = File(root)
-                return DesktopFolders(File(r, "data"), File(r, "cache"), File(r, "downloads"))
+                return DesktopFolders(File(r, "data"), File(r, "cache"), File(r, "downloads"), File(r, "logs"))
             }
             return when {
                 os.startsWith("Windows", ignoreCase = true) -> DesktopFolders(
                     data = File(env("APPDATA") ?: "$home\\AppData\\Roaming", "Nitrate"),
                     cache = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\cache"),
                     downloads = File(home, "Videos\\Nitrate"),
+                    logs = File(env("LOCALAPPDATA") ?: "$home\\AppData\\Local", "Nitrate\\logs"),
                 )
                 os.startsWith("Mac", ignoreCase = true) -> DesktopFolders(
                     data = File(home, "Library/Application Support/Nitrate"),
                     cache = File(home, "Library/Caches/Nitrate"),
                     downloads = File(home, "Movies/Nitrate"),
+                    logs = File(home, "Library/Logs/Nitrate"),
                 )
                 else -> DesktopFolders(
                     data = File(env("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: "$home/.local/share", "nitrate"),
@@ -153,6 +157,8 @@ class DesktopPlatform(
 
     // OkHttp re-resolves on each request; the server address is re-picked when the app opens.
     override fun watchNetwork(onChange: () -> Unit) = Unit
+
+    override fun appLog(): dev.nitrate.android.AppLog = DesktopLog.files(folders.logs)
 
     override fun timestamp(): String = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z", java.util.Locale.US).format(java.util.Date())
 

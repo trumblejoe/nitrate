@@ -99,6 +99,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.performMouseInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1515,6 +1516,61 @@ class ScreenshotTest {
         }) { MainScreen(it, onSignedOut = {}) }
         compose.onNodeWithText("Kids").assertExists()
         compose.onNodeWithText("Settings").assertExists()
+    }
+
+    // ---- Light mode: a phone or tablet set to light (the desktop is always dark). Words on the page take the
+    // theme's ink, never fixed white; glass sheets and dialogs stay dark; pictures keep their dark fades. ----
+
+    /** The tablet rail in light mode: its words dark on its pale panel (they were white on cream). */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi")
+    fun tabletRailLight() {
+        shoot("tablet-rail-light", setup = { c ->
+            c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids", pinned = true)))
+        }) { MainScreen(it, onSignedOut = {}) }
+        compose.onNodeWithText("Kids").assertExists()
+        compose.onNodeWithText("Settings").assertExists()
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
+    fun homeLight() = shoot("phone-home-light") { MainScreen(it) {} }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
+    fun libraryLight() = shoot("phone-library-movies-light") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies") }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi")
+    fun tabletLibraryLight() = shoot("tablet-library-light") { dev.nitrate.mobile.ui.LibraryScreen(it, "lib-movies", startSection = "all") }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
+    fun searchLight() = shoot("phone-search-light") { SearchScreen(it, initialQuery = "re", autoFocus = false) }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-notnight-xhdpi")
+    fun tabletSettingsLight() = shoot("tablet-settings-light") { SettingsTab(it, onSignedOut = {}) }
+
+    /** A sheet in light mode is the same dark glass, its words light. */
+    @Test @Config(qualifiers = "w411dp-h891dp-notnight-xxhdpi")
+    fun sheetLight() = shoot("phone-sheet-light", wholeScreen = true) {
+        dev.nitrate.mobile.ui.SectionSheet(
+            "Films", listOf(dev.nitrate.core.pages.PageSection("all", "All"), dev.nitrate.core.pages.PageSection("recommended", "Recommended")),
+            current = "all", onChoose = {}, onEdit = {}, onDismiss = {},
+        )
+    }
+
+    /**
+     * A mouse on a tablet: the pointer over a card shows its Play (read out "Play <title>"); touch
+     * never shows it. The card says "Play" to screen readers whatever the pointer does.
+     */
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-night-xhdpi")
+    fun tabletCardHoverPlay() {
+        val playable = androidx.compose.ui.test.SemanticsMatcher("has a Play action") { n ->
+            n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsActions.CustomActions) { null }.orEmpty().any { it.label == "Play" }
+        }
+        shoot("tablet-card-hover-play", act = {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Play ", substring = true)).assertCountEquals(0)
+            compose.onAllNodes(playable).onFirst().performMouseInput { moveTo(center) }
+            compose.waitForIdle()
+            settle(400)
+        }) { MainScreen(it, onSignedOut = {}) }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Play ", substring = true)).onFirst().assertExists()
     }
 
     /**

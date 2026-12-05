@@ -6,6 +6,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 - Check with your phone: thresholds (HDR peak ratio, tone heard, film-motion steps) need real measurements; Android phones at 60 fps answer film motion "Not sure".
 - Windows: the media overlay and media keys (`WindowsMediaControls`), picture in picture, Clearer dialogue / Night / upmix through mpv, refresh-rate matching, HDR passthrough, bitstreaming, hardware decoding, the MSI and ZIP.
+- Windows crash on playing (first real PC): find the cause from the owner's `hs_err_pid*.log` (in %LOCALAPPDATA%\Nitrate\logs once the app has started again, else %LOCALAPPDATA%\Nitrate or %TEMP%), Windows version and graphics card; suspects in order: `WindowsMediaControls` (the JNA COM calls), the WINDOW output (mpv's window with `compose.layers.type=WINDOW`), `WindowsDisplayModes`, libmpv loading. Then confirm on that PC: the log folder fills (nitrate.log, mpv.log), "Nitrate closed while playing" offers the safer way after a crash, and plays with it.
+- Windows/tablets with a mouse: the card's Play on hover and right-click menus with a real mouse and touchpad (and a touch screen PC never showing the hover Play); the dark look on a real monitor.
 - Downloads: "Shows you're watching" picking the right next parts of a show, a playlist and a watch group's title; offline plays counting for the group or playlist they were started from.
 - Playback: the server keeping HDR when it converts; Nitrate's decoder before the server (VC-1 on the Fire TV); dropped-frame counts per decoder; the iPhone's decoder probe.
 - Playback test's new formats: the Opus and AAC 5.1 walks' channel tap (levels per slot on real decoders, incl. a device whose own Opus decoder misplaces the centre), the phone's Opus speaker walk heard through a receiver, AV1 and VP9 HDR10 clips on decoders with and without HDR, the subtitle check's timing on a slow box (each kind drawn by Media3, libass and VobSub at the expected moments; how many 100 ms looks a line needs), HE-AAC and Dolby Vision profile 7 on real library files (converted, base layer, failed), and "Server burns it in" per kind with a real conversion.
@@ -34,6 +36,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 ## Windows, not done yet
 
 - Code signing, the Microsoft Store (MSIX), Windows on ARM, tray notifications, Cast, following another device's playback in the media overlay, Readium for EPUBs.
+- An Appearance choice (Dark / Follow Windows / Light) for those who want the desktop light; it's always dark for now (the light look works, phones and tablets follow the system).
+- A right-click menu for every card (Play from the start, Mark watched, Add to a list, Go to the show), as the TV's details More has; today a right-click opens only what a long press already opens (Watching together cards, playlist entries).
 
 ## Housekeeping
 

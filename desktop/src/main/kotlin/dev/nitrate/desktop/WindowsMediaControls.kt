@@ -114,8 +114,12 @@ class WindowsMediaControls private constructor(private val hwnd: () -> Pointer?)
 
         private val qi = object : QueryInterface {
             override fun invoke(self: Pointer, riid: Pointer, out: Pointer): Int {
-                // Standard marshalling would need more than this object has; everything else asked of it is itself.
-                if (riid.getByteArray(0, 16).contentEquals(guid(IID_IMARSHAL).getByteArray(0, 16))) {
+                // Only what this tiny object really is: IUnknown, the button-pressed delegate, and agile
+                // (callable from any thread, so Windows needn't marshal it). Anything else (IInspectable,
+                // IMarshal, weak references) is refused: answering "yes" would let Windows call methods
+                // past the end of its four-entry table, a native crash.
+                val asked = riid.getByteArray(0, 16)
+                if (ANSWERED.none { it.contentEquals(asked) }) {
                     out.setPointer(0, Pointer.NULL)
                     return E_NOINTERFACE
                 }
@@ -168,7 +172,13 @@ class WindowsMediaControls private constructor(private val hwnd: () -> Pointer?)
         private const val CLASS_ID = "Windows.Media.SystemMediaTransportControls"
         private const val IID_INTEROP = "ddb0472d-c911-4a1f-86d9-dc3d71a95f5a"
         private const val IID_SMTC = "99fa3ff4-1742-42a6-902e-087d41f965ec"
-        private const val IID_IMARSHAL = "00000003-0000-0000-c000-000000000046"
+        private const val IID_IUNKNOWN = "00000000-0000-0000-c000-000000000046"
+        private const val IID_IAGILE = "94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"
+        // TypedEventHandler<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs> (windows.media.h).
+        private const val IID_BUTTON_HANDLER = "0557e996-7b23-5bae-aa81-ea0d671143a4"
+
+        /** The interfaces the button handler answers QueryInterface for. */
+        private val ANSWERED: List<ByteArray> by lazy { listOf(IID_IUNKNOWN, IID_IAGILE, IID_BUTTON_HANDLER).map { guid(it).getByteArray(0, 16) } }
 
         // IUnknown 0–2, IInspectable 3–5; each interface's own methods from 6.
         private const val RELEASE = 2

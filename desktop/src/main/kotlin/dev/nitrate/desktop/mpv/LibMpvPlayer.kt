@@ -39,6 +39,8 @@ class LibMpvPlayer(
     /** The native window handle of a displayable AWT component (JNA's Native.getComponentID). */
     private val windowId: (java.awt.Component) -> Long,
     private val windows: Boolean = System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true),
+    /** mpv's own detailed log (its log-file option), for finding out why a playback failed or crashed; null keeps none. */
+    private val logFile: String? = null,
 ) : MpvPlayer {
     private val _state = MutableStateFlow(MpvState())
     override val state: StateFlow<MpvState> = _state
@@ -76,6 +78,8 @@ class LibMpvPlayer(
         add("volume-max" to "130")
         add("volume" to config.volume.coerceIn(0, 130).toString())
         add("msg-level" to "all=warn")
+        // mpv's own log, in full, in the app's log folder (overwritten by each player; the last run's kept as mpv-previous.log).
+        logFile?.let { add("log-file" to it) }
         if (windows) add("ao" to "wasapi")
         // Bitstreaming to a receiver: off unless chosen; TrueHD and DTS-HD need WASAPI to itself.
         if (config.spdif.isNotEmpty()) {
