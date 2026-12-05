@@ -1,9 +1,5 @@
 package dev.nitrate.desktop
 
-import dev.nitrate.mobile.ui.DesktopPlayerSettings
-import dev.nitrate.mobile.ui.DrawingCrash
-import dev.nitrate.mobile.ui.StartGuard
-import dev.nitrate.mobile.ui.VideoOutput
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -15,7 +11,7 @@ import kotlin.test.assertTrue
 class ProblemReportPartsTest {
     private val dir: File = Files.createTempDirectory("nitrate-report").toFile()
 
-    @AfterTest fun cleanUp() { DrawingCrash.report = null; StartGuard.folder = null; StartGuard.safe.value = false; dir.deleteRecursively() }
+    @AfterTest fun cleanUp() { dir.deleteRecursively() }
 
     private val wer = """
         Version=1
@@ -54,25 +50,6 @@ class ProblemReportPartsTest {
         assertEquals(emptyList(), WindowsReport.werReports(null, now))
     }
 
-    @Test fun twoStartsThatDiedMakeTheNextOneSafe() {
-        StartGuard.folder = dir
-        assertFalse(StartGuard.begin()) // died
-        assertFalse(StartGuard.begin()) // died
-        assertTrue(StartGuard.begin())
-        assertTrue(StartGuard.safe.value)
-        StartGuard.settled()
-        assertFalse(StartGuard.begin())
-        StartGuard.settled()
-        assertFalse(StartGuard.begin())
-    }
-
-    @Test fun aSafeStartsPlayerSettings() {
-        val safe = StartGuard.safeValues(DesktopPlayerSettings.Values())
-        assertEquals(VideoOutput.SOFTWARE, safe.output)
-        assertFalse(safe.hardwareDecoding)
-        assertFalse(safe.mediaOverlay)
-    }
-
     private fun hsErr(frame: String) = """
         #
         # A fatal error has been detected by the Java Runtime Environment:
@@ -84,20 +61,6 @@ class ProblemReportPartsTest {
         # $frame
         #
     """.trimIndent()
-
-    @Test fun aCrashInSkiasDrawingIsKnown() {
-        assertTrue(DrawingCrash.inDrawing(hsErr("C  [skiko-windows-x64.dll+0x4c72b]")))
-        assertFalse(DrawingCrash.inDrawing(hsErr("C  [libmpv-2.dll+0x1234]")))
-        assertFalse(DrawingCrash.inDrawing("no report here"))
-    }
-
-    @Test fun gatheringACrashReportFromDrawingSaysSo() {
-        val logs = File(dir, "logs").apply { mkdirs() }
-        val start = File(dir, "start").apply { mkdirs() }
-        File(start, "hs_err_pid4242.log").writeText(hsErr("C  [skiko-windows-x64.dll+0x4c72b]"))
-        DesktopLog.gatherCrashReports(logs, dir, listOf(start))
-        assertEquals("hs_err_pid4242.log", DrawingCrash.report)
-    }
 
     @Test fun aCrashReportIsCutBeforeItsRegisters() {
         val text = hsErr("C  [skiko-windows-x64.dll+0x4c72b]") + "\nJava frames:\nJ 1 org.jetbrains.skia.PictureRecorder.finishRecordingAsPicture()\n\nRegisters:\nRAX=0x1\n[MachCode]\n"
@@ -112,17 +75,4 @@ class ProblemReportPartsTest {
         assertEquals("Windows: Microsoft Windows 11 Pro\nGraphics: AMD Radeon(TM) Graphics", WindowsReport.withoutClixml(out))
     }
 
-    @Test fun aChangeForThisRunIsNeverSaved() {
-        val settings = DesktopPlayerSettings.shared(File(dir, "run-only").absolutePath)
-        settings.update { it.copy(output = VideoOutput.WINDOW) }
-        settings.forThisRun { it.copy(output = VideoOutput.SOFTWARE) }
-        settings.update { it.copy(volume = 42) }
-        assertEquals(VideoOutput.SOFTWARE, settings.values.value.output)
-        val saved = java.util.Properties().apply { File(dir, "run-only/player.properties").inputStream().use(::load) }
-        assertEquals("WINDOW", saved.getProperty("output"))
-        assertEquals("42", saved.getProperty("volume"))
-        // The person's own choice wins this run too.
-        settings.update { it.copy(output = VideoOutput.WINDOW) }
-        assertEquals(VideoOutput.WINDOW, settings.values.value.output)
-    }
 }

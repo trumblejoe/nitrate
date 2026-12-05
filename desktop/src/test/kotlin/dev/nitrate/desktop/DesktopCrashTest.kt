@@ -21,7 +21,7 @@ import dev.nitrate.mobile.ui.DesktopMpv
 import dev.nitrate.mobile.ui.DesktopPlayer
 import dev.nitrate.mobile.ui.DesktopPlayerSession
 import dev.nitrate.mobile.ui.DesktopPlayerSettings
-import dev.nitrate.mobile.ui.LastRunOffer
+import dev.nitrate.mobile.ui.LastRunNotice
 import dev.nitrate.mobile.ui.MediaShown
 import dev.nitrate.mobile.ui.NitrateTheme
 import dev.nitrate.mobile.ui.PlayerScreen
@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 /**
  * When the app dies: its log (the app's output, errors nothing caught, the runtime's crash reports
  * gathered from where Windows' runtime leaves them), the marker that says it died while playing,
- * and the offer at the next start to play the safer way.
+ * and the notice at the next start (a report to send; nothing switched).
  */
 @OptIn(ExperimentalTestApi::class)
 class DesktopCrashTest {
@@ -145,13 +145,13 @@ class DesktopCrashTest {
         assertEquals("The Night Reel, season 2, episode 5", note.title)
         assertEquals(VideoOutput.WINDOW, note.output)
         assertTrue(note.mediaOverlay && note.refreshSwitched)
-        assertEquals(3, note.risky().size)
+        val part = note.reportPart().text
+        assertTrue("mpv's own window" in part && "media overlay: on" in part && "refresh rate was switched" in part, part)
         assertNull(PlayingMarker.takeLast(), "read once")
 
         PlayingMarker.started(PlayingMarker.Note("Film", VideoOutput.SOFTWARE, mediaOverlay = false))
         PlayingMarker.stopped()
         assertNull(PlayingMarker.takeLast())
-        assertEquals(emptyList(), PlayingMarker.Note("Film", VideoOutput.SOFTWARE, mediaOverlay = false).risky())
     }
 
     @Test
@@ -202,36 +202,20 @@ class DesktopCrashTest {
     }
 
     @Test
-    fun `after dying while playing, the next start offers the safer way and says what it switched`() = runDesktopComposeUiTest(1280, 800) {
+    fun `after dying while playing, the next start says so, offers a report and changes nothing`() = runDesktopComposeUiTest(1280, 800) {
         val c = container()
         val settings = DesktopPlayerSettings.shared(c.platform.filesDir)
         settings.update { it.copy(output = VideoOutput.WINDOW, mediaOverlay = true) }
-        kotlinx.coroutines.runBlocking { c.playbackSettings.update { it.copy(frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.ALWAYS) } }
         PlayingMarker.lastRun.value = PlayingMarker.Note("Nitrate", VideoOutput.WINDOW, mediaOverlay = true, refreshSwitched = true)
-        setContent { NitrateTheme { LastRunOffer(c, settings) } }
+        setContent { NitrateTheme { LastRunNotice(c) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nitrate closed while playing")).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(onAllNodes(hasText("Windows' media overlay", substring = true)).fetchSemanticsNodes().isNotEmpty())
-        assertTrue(onAllNodes(hasText("Video drawn by Nitrate", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodes(hasText("Nothing has been changed", substring = true)).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodes(hasText("Send report")).fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodes(hasText("Open log folder")).fetchSemanticsNodes().isNotEmpty())
-        save("desktop-last-run-offer")
+        save("desktop-last-run-notice")
         val silent = dev.nitrate.testing.A11y.silent(this)
         check(silent.isEmpty()) { "a screen reader would say nothing for:\n" + silent.joinToString("\n") }
-        onAllNodes(hasText("Play the safer way"))[0].performClick()
-        waitUntil(timeoutMillis = 5_000) { PlayingMarker.lastRun.value == null }
-        assertFalse(settings.values.value.mediaOverlay)
-        assertEquals(VideoOutput.SOFTWARE, settings.values.value.output)
-        assertEquals(dev.nitrate.core.playback.FrameRateMatch.SEAMLESS, kotlinx.coroutines.runBlocking { c.playbackSettings.current().frameRateMatch })
-    }
-
-    @Test
-    fun `nothing is changed when the user keeps it as it is`() = runDesktopComposeUiTest(1280, 800) {
-        val c = container()
-        val settings = DesktopPlayerSettings.shared(c.platform.filesDir)
-        settings.update { it.copy(output = VideoOutput.WINDOW, mediaOverlay = true) }
-        PlayingMarker.lastRun.value = PlayingMarker.Note("Nitrate", VideoOutput.WINDOW, mediaOverlay = true)
-        setContent { NitrateTheme { LastRunOffer(c, settings) } }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Keep as it is")).fetchSemanticsNodes().isNotEmpty() }
-        onAllNodes(hasText("Keep as it is"))[0].performClick()
+        onAllNodes(hasText("Not now"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { PlayingMarker.lastRun.value == null }
         assertTrue(settings.values.value.mediaOverlay)
         assertEquals(VideoOutput.WINDOW, settings.values.value.output)

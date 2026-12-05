@@ -20,7 +20,7 @@ import java.util.Properties
  * Whether the app's last run ended while something was playing: a small file written as playback
  * starts and removed when the player closes cleanly. If it's still there at the next start, the
  * run died mid-play (a crash in the player's native parts, or an error nothing caught), and
- * [LastRunOffer] offers to switch off the parts most likely to blame, saying what each was.
+ * [LastRunNotice] says so and offers a report: what played and how goes into it. Nothing is switched.
  */
 object PlayingMarker {
     /** The log folder, set by `:desktop` at start; null (tests, nothing set) keeps no marker. */
@@ -28,7 +28,7 @@ object PlayingMarker {
 
     private const val FILE = "playing.properties"
 
-    /** What was on while it played: the parts the offer can switch off. */
+    /** What was on while it played. */
     data class Note(
         val title: String,
         val output: VideoOutput,
@@ -54,13 +54,6 @@ object PlayingMarker {
             }.trim(),
             keepEnd = false,
         )
-
-        /** What switching to the safer way would change, in words, in order; empty when it's already that way. */
-        fun risky(): List<String> = buildList {
-            if (mediaOverlay) add("Windows' media overlay: off (the keyboard's media keys stop reaching the player)")
-            if (output == VideoOutput.WINDOW) add("Video drawn by Nitrate instead of in a window of its own (no HDR out)")
-            if (refreshSwitched) add("Refresh-rate switching: only when seamless (Windows' display stays as it is)")
-        }
     }
 
     /** The last run's note when it died while playing, until the offer's answered (read once at start, [takeLast]). */
@@ -126,33 +119,23 @@ object PlayingMarker {
             }.let { p -> f.outputStream().use { p.store(it, "Nitrate: playing (removed when the player closes cleanly)") } }
         }
     }
-
-    /** Switches off what [note] names: the media overlay, mpv's own window, display switching. What was switched, in words. */
-    suspend fun playSafely(note: Note, settings: DesktopPlayerSettings, container: AppContainer?): List<String> {
-        val switched = note.risky()
-        settings.update { it.copy(mediaOverlay = false, output = VideoOutput.SOFTWARE) }
-        if (note.refreshSwitched) container?.playbackSettings?.update { it.copy(frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS) }
-        return switched
-    }
 }
 
 /**
  * Shown once at start when the last run died while playing ([PlayingMarker.lastRun]): what was
- * playing, the parts that would be switched off to play the safer way, and the log folder (the
- * crash report for a bug report is there). Nothing changes unless the user says so.
+ * playing, and a report to send (what played and how, the logs, this PC and Windows' records, to
+ * the user's own server) or the log folder to open. Nothing is changed: the next play is the same,
+ * so the crash can be seen again and fixed rather than worked around.
  */
 @Composable
-fun LastRunOffer(container: AppContainer, settings: DesktopPlayerSettings) {
+fun LastRunNotice(container: AppContainer) {
     val note by PlayingMarker.lastRun.collectAsState()
     val n = note ?: return
-    val scope = rememberCoroutineScope()
     val log = container.platform.appLog()
-    val risky = n.risky()
     fun close() { PlayingMarker.lastRun.value = null }
     var reporting by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // What was playing and how, the logs, this PC and Windows' records, to the user's own server.
     if (reporting) {
-        SendReportDialog(container, crash = true, crashAtMs = n.atMs(), crashedAt = n.at.replace('T', ' ').ifBlank { null }, extra = listOf(n.reportPart()), onDismiss = { reporting = false })
+        SendReportDialog(container, crash = true, crashAtMs = n.atMs(), crashedAt = n.at.replace('T', ' ').ifBlank { null }, extra = listOf(n.reportPart()), onDismiss = { reporting = false; close() })
         return
     }
     NitrateDialog(
@@ -161,30 +144,15 @@ fun LastRunOffer(container: AppContainer, settings: DesktopPlayerSettings) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (n.title.isNotBlank()) "Last time it closed while ${n.title} was playing." else "Last time it closed while something was playing.")
-                if (risky.isEmpty()) Text("It already plays the safer way. What happened is in the log folder.")
-                else {
-                    Text("Play the safer way from now on? This switches:")
-                    risky.forEach { Text("· $it") }
-                    Text("Each can be switched back in the player's More → This PC.")
-                }
+                Text("Nothing has been changed. A report with what was playing, the logs and this PC's details helps find the cause.")
                 if (log != null) Text("The crash report is in ${log.folder}")
             }
         },
-        confirmButton = {
-            if (risky.isNotEmpty()) TextButton(onClick = {
-                scope.launch {
-                    val switched = PlayingMarker.playSafely(n, settings, container)
-                    dev.nitrate.mobile.platform.DesktopToasts.show("Switched: " + switched.joinToString("; ") { it.substringBefore(" (") })
-                    close()
-                }
-            }) { Text("Play the safer way") }
-            else TextButton(onClick = ::close) { Text("OK") }
-        },
+        confirmButton = { TextButton(onClick = { reporting = true }) { Text("Send report") } },
         dismissButton = {
             androidx.compose.foundation.layout.Row {
-                TextButton(onClick = { reporting = true }) { Text("Send report") }
                 if (log != null) TextButton(onClick = { log.openFolder() }) { Text("Open log folder") }
-                if (risky.isNotEmpty()) TextButton(onClick = ::close) { Text("Keep as it is") }
+                TextButton(onClick = ::close) { Text("Not now") }
             }
         },
     )

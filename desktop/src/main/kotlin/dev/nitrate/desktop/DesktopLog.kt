@@ -90,7 +90,6 @@ object DesktopLog {
         fresh.forEach { it.copyTo(File(logs, it.name), overwrite = false) }
         val newest = fresh.lastOrNull() ?: return emptyList()
         val head = newest.useLines { lines -> lines.take(CRASH_HEAD_LINES).joinToString("\n") }
-        if (dev.nitrate.mobile.ui.DrawingCrash.inDrawing(head)) dev.nitrate.mobile.ui.DrawingCrash.report = newest.name
         val note = File(dataDir, LAST_CRASH)
         if (!note.exists()) {
             note.writeText(("Nitrate's player or the Java runtime crashed (${newest.name}, copied to ${logs.absolutePath})\n\n$head").take(MAX_CRASH_CHARS))

@@ -133,7 +133,7 @@ actual fun PlayerScreen(
     }
     DisposableEffect(session) {
         // Written as it starts, removed when the player closes cleanly: if the app dies while playing,
-        // the next start offers to switch off the risky parts (LastRunOffer).
+        // the next start says so and offers a report (LastRunNotice).
         val s = settings.values.value
         PlayingMarker.started(PlayingMarker.Note(title = "", output = s.output, mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
         if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
@@ -237,7 +237,7 @@ fun DesktopPlayer(
     }
 
     // Windows' media overlay and the keyboard's media keys: what's playing, and its buttons (not for recap clips or test plays).
-    // Off in More → This PC (or after the app closed while playing, if the user chose the safer way).
+    // Off in More → This PC.
     val overlayOn = settings.values.collectAsState().value.mediaOverlay
     if (clipEndMs == null && !testPlay && overlayOn) {
         val nextUp = upNext

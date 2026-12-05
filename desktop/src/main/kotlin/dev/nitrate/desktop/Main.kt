@@ -63,24 +63,12 @@ fun main() {
     // The log first, so everything after (and any crash) is in it: %LOCALAPPDATA%\Nitrate\logs on Windows.
     val folders = DesktopApp.platform.folders
     DesktopLog.start(folders.logs, folders.data, DesktopApp.version.name)
-    // Did the last run die while playing? Then the window offers to play the safer way (LastRunOffer).
+    // Did the last run die while playing? Then the window says so and offers a report (LastRunNotice).
     dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
     dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     val playerSettings = dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(DesktopApp.platform.filesDir)
-    // Two starts in a row died before settling: this one is safe (no graphics card for the window,
-    // the player's safer settings for this run only); SafeModeNotice says so and offers a report.
-    dev.nitrate.mobile.ui.StartGuard.folder = folders.logs
-    if (dev.nitrate.mobile.ui.StartGuard.begin()) {
-        println("Nitrate: safe mode (the last starts didn't last)")
-        System.setProperty("skiko.renderApi", "SOFTWARE")
-        playerSettings.forThisRun(dev.nitrate.mobile.ui.StartGuard::safeValues)
-    }
     // In the log (and so in every report): how this run shows video and draws its window.
-    println("Nitrate: picture ${playerSettings.values.value.output.label}, window drawn by " + when (System.getProperty("skiko.renderApi")) {
-        "SOFTWARE" -> "the processor (safe mode)"
-        null -> "the graphics card"
-        else -> System.getProperty("skiko.renderApi")
-    })
+    println("Nitrate: picture ${playerSettings.values.value.output.label}, window drawn by " + (System.getProperty("skiko.renderApi") ?: "the graphics card"))
     // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
     // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
     // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's
@@ -234,11 +222,9 @@ fun DesktopContent(
     Box(Modifier.fillMaxSize().onPointerEvent(PointerEventType.Press) { e -> if (e.button == PointerButton.Back) onMouseBack() }) {
         androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.mobile.ui.LocalForcedDark provides dark) {
             MobileApp(container, openItem)
-            // The last run died while playing: offered once, to play the safer way.
-            dev.nitrate.mobile.ui.LastRunOffer(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
+            // The last run died while playing: said once, with a report to send.
+            dev.nitrate.mobile.ui.LastRunNotice(container)
             // Started safely after failed starts: said once, with a report to send.
-            dev.nitrate.mobile.ui.SafeModeNotice(container, dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(container.platform.filesDir))
-            dev.nitrate.mobile.ui.DrawingCrashNotice(container)
         }
         // A phone's audio sync check playing its clips here, over everything while it runs.
         dev.nitrate.mobile.ui.DesktopSyncHost(container)
