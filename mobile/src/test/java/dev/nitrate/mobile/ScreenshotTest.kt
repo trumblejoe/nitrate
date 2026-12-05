@@ -489,10 +489,39 @@ class ScreenshotTest {
 
     @Test fun watchPartners() = shoot("phone-watch-partners", setup = { c -> c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WatchPartnersScreen(it) }
 
-    /** The guided setup's first step: titles picked from what was watched lately, Next, and Cancel (Back on the first page). */
+    /** The guided setup's first step: the search, Browse's libraries and Recently watched (nothing loaded yet), a title picked, Next, and Cancel. */
     @Test fun groupSetupWhat() = shoot("phone-group-setup-what", setup = { c -> c.refreshCompanionForTests() }) { actions ->
         dev.nitrate.mobile.ui.GroupSetupPages(actions, dev.nitrate.core.partners.GroupSetup(titles = listOf(dev.nitrate.core.partners.GroupTitle("series-1", "The Night Reel")))) {}
     }
+
+    /** The title picker with a library opened: A–Z and Recently added, the letters, its posters (one picked). */
+    @Test fun titlePickerLibrary() = shoot("phone-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Movies")).performClick()
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the library's posters" }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).performClick()
+        settle(400)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: Arclight")).fetchSemanticsNodes().isNotEmpty()) { "a tap picks it" }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
+
+    /** Recently watched as a sheet over the picker: posters, two picked, the sheet still open. */
+    @Test fun titlePickerRecent() = shoot("phone-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, wholeScreen = true, act = {
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Recently watched")).performClick()
+        settle(800)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("The Night Reel", substring = true)).performClick()
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Nitrate, 2023", substring = true)).performClick()
+        settle(400)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Pick as many as you like")).fetchSemanticsNodes().isNotEmpty()) { "the sheet stays open" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel and Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "both picked" }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
+
+    /** Typing a name shows what's found as posters in place of Browse. */
+    @Test fun titlePickerSearch() = shoot("phone-title-picker-search", setup = { c -> c.refreshCompanionForTests() }, act = {
+        compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Nitrate")
+        settle(1_000)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Found")).fetchSemanticsNodes().isNotEmpty()) { "found" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Recently watched")).fetchSemanticsNodes().isEmpty()) { "Browse gives way to what's found" }
+    }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
 
     /** Who: several people ticked (and names typed), all invited into one group. */
     @Test fun groupSetupWho() = shoot("phone-group-setup-who", setup = { c -> c.refreshCompanionForTests() }) { actions ->

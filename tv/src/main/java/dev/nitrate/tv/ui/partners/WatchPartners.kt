@@ -1,6 +1,14 @@
 package dev.nitrate.tv.ui.partners
 
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.widthIn
@@ -664,28 +672,218 @@ fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true
 }
 
 /**
- * Picks one or more titles (shows, films, playlists, collections): watched lately, or found by
- * name. The whole line toggles each; what's picked shows above the list.
+ * Picks one or more titles (shows, films, playlists, collections): found by name in the search box,
+ * or browsed (core `partners/TitleBrowse`): the user's libraries in their menu's order, Playlists and
+ * Collections; one opened shows its posters A–Z (a letter jumps there) or Recently added, more
+ * loading as focus reaches the last row. "Recently watched" opens its own side panel over the
+ * picker. A poster toggles its title; what's picked shows above. Nothing loads until opened. Easy
+ * mode: no order, letters or hints.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit, field: Modifier = Modifier) {
+    val prefs = LocalDisplayPrefs.current
+    val easy = prefs.easyMode
     var query by remember { mutableStateOf("") }
-    val shows by produceState(emptyList<MediaItem>(), query) {
-        delay(if (query.isBlank()) 0 else 350)
+    val found by produceState(emptyList<MediaItem>(), query) {
+        if (query.isBlank()) { value = emptyList(); return@produceState }
+        delay(350)
         value = container.togetherShows(query)
     }
+    val places by produceState(emptyList<dev.nitrate.core.partners.TitleBrowse.Place>(), prefs.tvMenuStops, prefs.tvMoreStops, prefs.tvHiddenStops) {
+        value = container.togetherPlaces(prefs)
+    }
+    var place by remember { mutableStateOf<dev.nitrate.core.partners.TitleBrowse.Place?>(null) }
+    var order by remember { mutableStateOf(dev.nitrate.core.partners.TitleBrowse.Order.NAME) }
+    var letter by remember { mutableStateOf<String?>(null) }
+    var pages by remember { mutableStateOf(dev.nitrate.core.partners.TitleBrowse.Pages()) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // The first page of what's opened; a later answer for something no longer open is dropped.
+    LaunchedEffect(place, order, letter) {
+        pages = dev.nitrate.core.partners.TitleBrowse.Pages()
+        val p = place ?: return@LaunchedEffect
+        loading = true
+        pages = container.togetherPage(p, order, letter, pages)
+        loading = false
+    }
+    fun more() {
+        val p = place ?: return
+        if (loading || !pages.more) return
+        val key = Triple(p, order, letter)
+        loading = true
+        scope.launch {
+            val next = container.togetherPage(p, order, letter, pages)
+            if (key == Triple(place, order, letter)) pages = next
+            loading = false
+        }
+    }
+    var recentOpen by remember { mutableStateOf(false) }
+    var recentClosed by remember { mutableStateOf(0) }
+    val recentButton = remember { FocusRequester() }
+
     TvTextField(query, { query = it }, "Find a show, film, playlist or collection", modifier = field.width(620.dp))
     if (picked.isNotEmpty()) Text("Picked: " + WatchPartners.names(picked), color = MaterialTheme.colorScheme.primary)
-    Text(if (query.isBlank()) "Watched lately" else "Found", style = MaterialTheme.typography.titleSmall)
-    if (shows.isEmpty()) Text(if (query.isBlank()) "Type a name." else "Nothing found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    shows.forEach { s ->
-        androidx.tv.material3.ListItem(
-            selected = isPicked(s.id),
-            onClick = { onToggle(s) },
-            headlineContent = { Text(listOfNotNull(s.name, s.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(s)).joinToString(" · ")) },
-            trailingContent = { androidx.tv.material3.Switch(checked = isPicked(s.id), onCheckedChange = null) },
-            modifier = Modifier.width(760.dp),
-        )
+    if (query.isNotBlank()) {
+        Text("Found", style = MaterialTheme.typography.titleSmall)
+        if (found.isEmpty()) Text("Nothing found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PosterPicks(container, spoilerSafe(found), 7, isPicked, onToggle)
+    } else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            places.forEach { p ->
+                FilterChip(place?.id == p.id, { if (place?.id != p.id) { place = p; letter = null } }) { Text(p.name) }
+            }
+            OutlinedButton(onClick = { recentOpen = true }, modifier = Modifier.focusRequester(recentButton)) { Text("Recently watched") }
+        }
+        val open = place
+        if (open == null) {
+            if (!easy) Text("Choose a library.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (!easy) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.nitrate.core.partners.TitleBrowse.Order.entries.forEach { o ->
+                        FilterChip(order == o, { if (order != o) { order = o; letter = null } }) { Text(o.label) }
+                    }
+                }
+                if (order == dev.nitrate.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
+            }
+            PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more)
+            when {
+                loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.items.isEmpty() -> Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (recentOpen) RecentlyWatchedPanel(container, isPicked, onToggle) { recentOpen = false; recentClosed++ }
+    // Back from the panel: focus back on its button.
+    LaunchedEffect(recentClosed) {
+        if (recentClosed == 0) return@LaunchedEffect
+        repeat(20) { delay(60); if (runCatching { recentButton.requestFocus() }.isSuccess) return@LaunchedEffect }
+    }
+}
+
+/** A–Z on one line: each letter a stop (the one jumped to marked), "#" back to the start. */
+@Composable
+private fun LetterJump(current: String, onJump: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        dev.nitrate.core.partners.TitleBrowse.LETTERS.forEach { l ->
+            val on = l == current
+            androidx.tv.material3.Surface(
+                onClick = { onJump(l) },
+                modifier = Modifier.width(26.dp).semantics {
+                    contentDescription = if (l == "#") "Numbers and symbols" else l
+                    selected = on
+                },
+                shape = androidx.tv.material3.ClickableSurfaceDefaults.shape(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)),
+                colors = androidx.tv.material3.ClickableSurfaceDefaults.colors(
+                    containerColor = if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f) else androidx.compose.ui.graphics.Color.Transparent,
+                    contentColor = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    focusedContainerColor = MaterialTheme.colorScheme.onSurface,
+                    focusedContentColor = MaterialTheme.colorScheme.surface,
+                ),
+                scale = androidx.tv.material3.ClickableSurfaceDefaults.scale(focusedScale = 1.15f),
+            ) {
+                Text(l, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * Titles as a grid of posters, [columns] across: OK toggles one; a picked one has an outline and a
+ * tick, and says "Picked". [onLastRow] when focus reaches the last row (to load more); [first] on the
+ * first poster.
+ */
+@Composable
+private fun PosterPicks(
+    container: AppContainer, items: List<MediaItem>, columns: Int, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit,
+    onLastRow: () -> Unit = {}, first: Modifier = Modifier,
+) {
+    val rows = items.chunked(columns)
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        rows.forEachIndexed { r, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                row.forEachIndexed { c, item ->
+                    PosterPick(
+                        container, item, isPicked(item.id), { onToggle(item) },
+                        (if (r == 0 && c == 0) first else Modifier).weight(1f),
+                        onFocus = { if (r == rows.lastIndex) onLastRow() },
+                    )
+                }
+                repeat(columns - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterPick(container: AppContainer, item: MediaItem, on: Boolean, onClick: () -> Unit, modifier: Modifier, onFocus: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.primary
+    val spoken = listOfNotNull(item.name, item.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(item)).joinToString(", ")
+    Column(modifier) {
+        androidx.tv.material3.Card(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .onFocusChanged { if (it.isFocused) onFocus() }
+                .semantics {
+                    contentDescription = spoken
+                    selected = on
+                    stateDescription = if (on) "Picked" else "Not picked"
+                },
+            scale = androidx.tv.material3.CardDefaults.scale(focusedScale = 1.06f),
+            border = androidx.tv.material3.CardDefaults.border(
+                focusedBorder = androidx.tv.material3.Border(androidx.compose.foundation.BorderStroke(3.dp, androidx.compose.ui.graphics.Color.White)),
+            ),
+        ) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) {
+                val url = container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 360)
+                if (url != null) coil3.compose.AsyncImage(url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize().spoilerBlur(item))
+                else Text(item.name, Modifier.align(Alignment.Center).padding(6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                if (on) {
+                    Box(Modifier.matchParentSize().border(3.dp, accent, MaterialTheme.shapes.medium))
+                    Box(
+                        Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
+                            .background(accent, androidx.compose.foundation.shape.CircleShape)
+                            .border(1.5.dp, androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) { Text("✓", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelMedium) }
+                }
+            }
+        }
+        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/**
+ * "Recently watched": a side panel over the picker with what was watched lately as posters, each
+ * toggling its title; it stays open for several picks, and Back (or Done) closes it.
+ */
+@Composable
+private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit, onDismiss: () -> Unit) {
+    val easy = LocalDisplayPrefs.current.easyMode
+    val shows by produceState<List<MediaItem>?>(null) { value = container.togetherShows("") }
+    val first = remember { FocusRequester() }
+    val done = remember { FocusRequester() }
+    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 480) {
+        val scroll = androidx.compose.foundation.rememberScrollState()
+        Column(Modifier.fillMaxSize().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Recently watched", style = MaterialTheme.typography.headlineSmall)
+            if (!easy) Text("Pick as many as you like", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when {
+                shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                shows!!.isEmpty() -> Text("Nothing watched lately.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first))
+            }
+            // Room around it so its focused (larger) look isn't cut off.
+            Box(Modifier.padding(vertical = 8.dp, horizontal = 4.dp)) {
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text("Done") }
+            }
+        }
+    }
+    // Focus on the first poster once they're in; Done until then (never nowhere).
+    LaunchedEffect(shows) {
+        val target = if (shows.isNullOrEmpty()) done else first
+        repeat(20) { delay(60); if (runCatching { target.requestFocus() }.isSuccess) return@LaunchedEffect }
     }
 }
 

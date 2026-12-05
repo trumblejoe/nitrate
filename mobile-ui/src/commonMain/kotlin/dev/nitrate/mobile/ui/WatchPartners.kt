@@ -1,6 +1,16 @@
 package dev.nitrate.mobile.ui
 
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.blur
@@ -695,28 +705,175 @@ fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true
 }
 
 /**
- * Picks one or more titles (shows, films, playlists, collections): watched lately, or found by
- * name. The whole line toggles each; what's picked shows above the list.
+ * Picks one or more titles (shows, films, playlists, collections): found by name in the search box,
+ * or browsed (core `partners/TitleBrowse`): the user's libraries in the Library page's order,
+ * Playlists and Collections; one opened shows its posters A–Z (a letter jumps there) or Recently
+ * added, more loading as the last row scrolls into view. "Recently watched" opens a sheet. A
+ * poster toggles its title; what's picked shows above. Nothing loads until opened. Easy mode: no
+ * order, letters or hints.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List<String>, onToggle: (MediaItem) -> Unit) {
+    val container = actions.container
+    val prefs = LocalDisplayPrefs.current
+    val easy = prefs.easyMode
     var query by remember { mutableStateOf("") }
-    val shows by produceState(emptyList<MediaItem>(), query) {
-        kotlinx.coroutines.delay(if (query.isBlank()) 0 else 350)
-        value = actions.container.togetherShows(query)
+    val found by produceState(emptyList<MediaItem>(), query) {
+        if (query.isBlank()) { value = emptyList(); return@produceState }
+        kotlinx.coroutines.delay(350)
+        value = container.togetherShows(query)
     }
+    val places by produceState(emptyList<dev.nitrate.core.partners.TitleBrowse.Place>(), prefs.mobileLibraryOrder, prefs.mobileHiddenLibraries) {
+        value = container.togetherPlaces(prefs)
+    }
+    var place by remember { mutableStateOf<dev.nitrate.core.partners.TitleBrowse.Place?>(null) }
+    var order by remember { mutableStateOf(dev.nitrate.core.partners.TitleBrowse.Order.NAME) }
+    var letter by remember { mutableStateOf<String?>(null) }
+    var pages by remember { mutableStateOf(dev.nitrate.core.partners.TitleBrowse.Pages()) }
+    var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // The first page of what's opened; a later answer for something no longer open is dropped.
+    LaunchedEffect(place, order, letter) {
+        pages = dev.nitrate.core.partners.TitleBrowse.Pages()
+        val p = place ?: return@LaunchedEffect
+        loading = true
+        pages = container.togetherPage(p, order, letter, pages)
+        loading = false
+    }
+    fun more() {
+        val p = place ?: return
+        if (loading || !pages.more) return
+        val key = Triple(p, order, letter)
+        loading = true
+        scope.launch {
+            val next = container.togetherPage(p, order, letter, pages)
+            if (key == Triple(place, order, letter)) pages = next
+            loading = false
+        }
+    }
+    var recentOpen by remember { mutableStateOf(false) }
+
     OutlinedTextField(query, { query = it }, label = { Text("Find a show, film, playlist or collection") }, singleLine = true, modifier = Modifier.fillMaxWidth())
     if (picked.isNotEmpty()) Text("Picked: " + WatchPartners.names(picked), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
-    Text(if (query.isBlank()) "Watched lately" else "Found", style = MaterialTheme.typography.labelLarge)
-    if (shows.isEmpty()) Text(if (query.isBlank()) "Type a name." else "Nothing found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    shows.forEach { s ->
-        val on = isPicked(s.id)
-        Row(
-            Modifier.fillMaxWidth().toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { onToggle(s) }.padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    if (query.isNotBlank()) {
+        Text("Found", style = MaterialTheme.typography.labelLarge)
+        if (found.isEmpty()) Text("Nothing found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        PosterPicks(actions, spoilerSafe(found), isPicked, onToggle)
+    } else {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            places.forEach { p ->
+                FilterChip(place?.id == p.id, { if (place?.id != p.id) { place = p; letter = null } }, label = { Text(p.name) })
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (place != null && !easy) Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                dev.nitrate.core.partners.TitleBrowse.Order.entries.forEach { o ->
+                    FilterChip(order == o, { if (order != o) { order = o; letter = null } }, label = { Text(o.label) })
+                }
+            } else Spacer(Modifier.weight(1f))
+            androidx.compose.material3.FilledTonalButton(onClick = { recentOpen = true }) { Text("Recently watched") }
+        }
+        if (place == null) {
+            if (!easy) Text("Choose a library.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            if (!easy && order == dev.nitrate.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
+            PosterPicks(actions, spoilerSafe(pages.items), isPicked, onToggle, onLastRowSeen = ::more)
+            when {
+                loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.items.isEmpty() -> Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (recentOpen) RecentlyWatchedSheet(actions, isPicked, onToggle) { recentOpen = false }
+}
+
+/** A–Z on one scrolling line: each letter jumps there (the one jumped to marked), "#" back to the start. */
+@Composable
+private fun LetterJump(current: String, onJump: (String) -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        dev.nitrate.core.partners.TitleBrowse.LETTERS.forEach { l ->
+            val on = l == current
+            Box(
+                Modifier.size(width = 32.dp, height = 36.dp)
+                    .background(if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { onJump(l) }
+                    .semantics { contentDescription = if (l == "#") "Numbers and symbols" else l; selected = on },
+                contentAlignment = Alignment.Center,
+            ) { Text(l, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+/**
+ * Titles as a grid of posters, three across: a tap toggles one; a picked one has an outline and a
+ * tick, and says "Picked". [onLastRowSeen] when the last row scrolls into view (to load more).
+ */
+@Composable
+private fun PosterPicks(actions: AppActions, items: List<MediaItem>, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit, onLastRowSeen: () -> Unit = {}) {
+    val rows = items.chunked(3)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        rows.forEachIndexed { r, row ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().then(
+                    if (r == rows.lastIndex) Modifier.onGloballyPositioned { if (it.boundsInWindow().height > 0f) onLastRowSeen() } else Modifier,
+                ),
+            ) {
+                row.forEach { item -> PosterPick(actions, item, isPicked(item.id), { onToggle(item) }, Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterPick(actions: AppActions, item: MediaItem, on: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val accent = MaterialTheme.colorScheme.primary
+    val spoken = listOfNotNull(item.name, item.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(item)).joinToString(", ")
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+    Column(modifier.toggleable(on, role = androidx.compose.ui.semantics.Role.Checkbox) { onClick() }.semantics { contentDescription = spoken }) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(shape).background(MaterialTheme.colorScheme.surfaceVariant)
+                .then(if (on) Modifier.border(3.dp, accent, shape) else Modifier.border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.06f), shape)),
         ) {
-            Text(listOfNotNull(s.name, s.productionYear?.toString(), dev.nitrate.core.partners.TogetherRow.kindLabel(s)).joinToString(" · "), modifier = Modifier.weight(1f))
-            androidx.compose.material3.Checkbox(on, onCheckedChange = null)
+            val url = actions.container.server.imageUrl(item, dev.nitrate.core.model.ImageKind.PRIMARY, 480)
+            if (url != null) coil3.compose.AsyncImage(
+                url, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().then(if (spoilerStill(item)) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier),
+            ) else Text(item.name, Modifier.align(Alignment.Center).padding(6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 3)
+            if (on) Box(
+                Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp)
+                    .background(accent, androidx.compose.foundation.shape.CircleShape)
+                    .border(1.5.dp, androidx.compose.ui.graphics.Color.White, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.Check, null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp)) }
+        }
+        Text(item.name, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** "Recently watched" as a sheet over the picker: what was watched lately as posters, each toggling its title; it stays open for several picks. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun RecentlyWatchedSheet(actions: AppActions, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit, onDismiss: () -> Unit) {
+    NitrateSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        RecentlyWatchedPicks(actions, isPicked, onToggle)
+    }
+}
+
+/** [RecentlyWatchedSheet]'s contents (also shot on their own in the screenshot tests). */
+@Composable
+fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onToggle: (MediaItem) -> Unit) {
+    val easy = LocalDisplayPrefs.current.easyMode
+    val shows by produceState<List<MediaItem>?>(null) { value = actions.container.togetherShows("") }
+    Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Recently watched", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (!easy) Text("Pick as many as you like", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        when {
+            shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            shows!!.isEmpty() -> Text("Nothing watched lately.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> PosterPicks(actions, spoilerSafe(shows!!), isPicked, onToggle)
         }
     }
 }
@@ -813,26 +970,40 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
     }
 }
 
-/** "Add a title to the group": pick one or more, then they're added (any member may). */
+/**
+ * "Add a title to the group": pick one or more, then they're added (any member may). Full screen,
+ * like the guided setup, for the picker's posters.
+ */
 @Composable
 fun AddTitlesDialog(actions: AppActions, group: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = dev.nitrate.mobile.platform.fullScreenDialog()) {
+        AddTitlesPage(actions, group, onDismiss)
+    }
+}
+
+/** [AddTitlesDialog]'s page (also shot on its own in the screenshot tests). */
+@Composable
+fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGroup, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var picked by remember { mutableStateOf(emptyList<MediaItem>()) }
     var error by remember { mutableStateOf<String?>(null) }
-    NitrateDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Add to ${group.titleNames}") },
-        text = {
-            Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
-                    if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
-                }
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) { onDismiss() }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
+            Text("Add to ${group.titleNames}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+        }
+        Column(Modifier.weight(1f).fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
+                if (!group.holds(s.id)) picked = if (picked.any { it.id == s.id }) picked.filter { it.id != s.id } else picked + s
             }
-        },
-        confirmButton = { TextButton(onClick = { scope.launch { val e = actions.container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+            Button(onClick = { scope.launch { val e = actions.container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text("Add") }
+        }
+    }
 }
 
 /**

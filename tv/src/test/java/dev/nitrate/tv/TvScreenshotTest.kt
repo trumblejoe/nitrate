@@ -3,6 +3,7 @@ package dev.nitrate.tv
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertCountEquals
@@ -4402,15 +4403,28 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.ScheduleAskDialog((c.server as dev.nitrate.testing.FakeServer).sampleSchedulePrompt(), onLater = {}, onAnswer = {})
     }
 
-    /** The guided setup: step 1 picks titles (focus in the search); Next goes on to Who, focus on the first person; Back steps back with the picks kept. */
+    /**
+     * The guided setup: step 1 picks titles (focus in the search), two from the Recently watched panel
+     * (several picks while it stays open; Back closes it, focus back on its button); Next goes on to
+     * Who, focus on the first person; Back steps back with the picks kept.
+     */
     @Test fun groupSetupBack() = shoot("tv-group-setup-what", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 1 of 5 · What to watch")).fetchSemanticsNodes().isNotEmpty()) { "the first step" }
         fun click(text: String) {
             compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText(text, substring = true)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
             settle(600)
         }
-        click("The Night Reel")
-        click("Nitrate · 2023")
+        fun clickPoster(description: String) {
+            compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasContentDescription(description, substring = true)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+            settle(600)
+        }
+        click("Recently watched")
+        clickPoster("The Night Reel")
+        clickPoster("Nitrate, 2023")
+        press("back")
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().size == 1) { "Back closes the panel only" }
+        check(focusedHasText("Recently watched")) { "focus back on the button; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel and Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "both picked" }
         click("Next")
         settle(600)
@@ -4420,6 +4434,68 @@ class TvScreenshotTest {
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Step 1 of 5 · What to watch")).fetchSemanticsNodes().isNotEmpty()) { "Back steps back one page" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel and Nitrate")).fetchSemanticsNodes().isNotEmpty()) { "the picks are kept" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
+    /**
+     * The picker's Browse: the libraries (shows and films), Playlists and Collections and the Recently
+     * watched button, nothing loaded until one is opened; ▼ from the search reaches them.
+     */
+    @Test fun titlePickerBrowse() = shoot("tv-title-picker-browse", setup = { c -> c.refreshCompanionForTests() }, act = {
+        listOf("Movies", "Shows", "Playlists", "Collections", "Recently watched", "Choose a library.").forEach { t ->
+            check(compose.onAllNodes(androidx.compose.ui.test.hasText(t)).fetchSemanticsNodes().isNotEmpty()) { "shows $t" }
+        }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isEmpty()) { "no posters before a library is opened" }
+        press("down")
+        check(focusedHasText("Movies")) { "▼ from the search reaches the first library; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
+    /**
+     * A library opened by D-pad: A–Z and Recently added, the letters, its posters; ▼ reaches the first
+     * poster, OK picks it, and ▲ climbs back through the letters and the order to the libraries and
+     * the search box.
+     */
+    @Test fun titlePickerLibrary() = shoot("tv-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
+        press("down", "ok")
+        settle(800)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().size > 7) { "the library's posters" }
+        check(focusedHasText("Movies")) { "focus stays on the library while it loads; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasText("A–Z")) { "▼ reaches the order; focused: ${focusedNodes()}" }
+        press("down")
+        check(focusedHasDescription("Numbers and symbols")) { "then the letters; focused: ${focusedNodes()}" }
+        press("down")
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasStateDescription("Not picked")).fetchSemanticsNodes().isNotEmpty()) { "then the first poster; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: Arclight")).fetchSemanticsNodes().isNotEmpty()) { "OK picks it" }
+        press("up", "up", "up")
+        check(focusedHasText("Movies")) { "▲ back to the libraries; focused: ${focusedNodes()}" }
+        press("up")
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() || focusedHasText("Find a show")) { "and the search box; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
+    /** Recently watched as a side panel over the picker: focus on its first poster, OK picks (the panel stays open). */
+    @Test fun titlePickerRecent() = shoot("tv-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, act = {
+        press("down")
+        repeat(6) { if (!focusedHasText("Recently watched")) press("right") }
+        check(focusedHasText("Recently watched")) { "the button is reachable; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(600)
+        check(compose.onAllNodes(androidx.compose.ui.test.isFocused() and androidx.compose.ui.test.hasContentDescription("The Night Reel", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "focus on the panel's first poster; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+        check(compose.onAllNodes(androidx.compose.ui.test.isDialog()).fetchSemanticsNodes().size == 2) { "the panel stays open" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: The Night Reel")).fetchSemanticsNodes().isNotEmpty()) { "picked" }
+    }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
+
+    /** Typing in the search shows what's found as posters in place of Browse. */
+    @Test fun titlePickerSearch() = shoot("tv-title-picker-search", setup = { c -> c.refreshCompanionForTests() }, act = {
+        press("ok")
+        settle(400)
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onFirst().performTextReplacement("Nitrate")
+        settle(1_000)
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Found")).fetchSemanticsNodes().isNotEmpty()) { "found" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Recently watched")).fetchSemanticsNodes().isEmpty()) { "Browse gives way to what's found" }
     }) { c -> dev.nitrate.tv.ui.partners.GroupSetupDialog(c) {} }
 
     /** The last step: the Together switch (focused) with what on means, what's chosen, and Send. */

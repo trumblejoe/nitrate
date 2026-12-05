@@ -884,9 +884,36 @@ class AppContainer(
      * lately, or anything in the library matching [query].
      */
     suspend fun togetherShows(query: String): List<dev.nitrate.core.model.MediaItem> = runCatching {
-        if (query.isBlank()) server.recentlyWatched(20)
-        else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40)
+        family.shown(
+            if (query.isBlank()) server.recentlyWatched(20)
+            else server.findTitles(query, dev.nitrate.core.partners.TogetherRow.KINDS, 40),
+        )
     }.getOrDefault(emptyList())
+
+    /**
+     * The title picker's places to browse (core `partners/TitleBrowse`): from the library list kept on
+     * the device (asked for once when there's none yet), in this device's order without hidden ones.
+     */
+    suspend fun togetherPlaces(prefs: dev.nitrate.core.pages.DisplayPrefs): List<dev.nitrate.core.partners.TitleBrowse.Place> {
+        val libraries = runCatching { libraryCache.cached(server).ifEmpty { libraryCache.refresh(server) } }.getOrDefault(emptyList())
+        val (order, hidden) = dev.nitrate.core.partners.TitleBrowse.libraryOrder(prefs, tv = deviceKind == dev.nitrate.core.pages.DeviceKind.TV)
+        return dev.nitrate.core.partners.TitleBrowse.places(libraries, order, hidden)
+    }
+
+    /**
+     * [pages] with the next page of [place]'s titles in [order] (from [letter] on), titles locked on
+     * this device left out; when the server can't answer, the list ends where it is.
+     */
+    suspend fun togetherPage(
+        place: dev.nitrate.core.partners.TitleBrowse.Place,
+        order: dev.nitrate.core.partners.TitleBrowse.Order,
+        letter: String?,
+        pages: dev.nitrate.core.partners.TitleBrowse.Pages,
+    ): dev.nitrate.core.partners.TitleBrowse.Pages = runCatching {
+        val (items, total) = server.queryPage(dev.nitrate.core.partners.TitleBrowse.query(place, order, letter), pages.next, dev.nitrate.core.partners.TitleBrowse.PAGE)
+        // Only the first page carries the server's count.
+        pages.plus(family.shown(items), items.size, total.takeIf { pages.next == 0 })
+    }.getOrElse { pages.copy(total = pages.next) }
 
     /**
      * "Start a Group Watch Session": a Group Watch Session of the group on the part (or the group's live
