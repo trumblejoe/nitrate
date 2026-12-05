@@ -496,9 +496,9 @@ class ScreenshotTest {
 
     /** The title picker with a library opened: A–Z and Recently added, the letters, its posters (one picked). */
     @Test fun titlePickerLibrary() = shoot("phone-title-picker-library", setup = { c -> c.refreshCompanionForTests() }, act = {
+        settleUntil("the libraries") { compose.onAllNodes(androidx.compose.ui.test.hasText("Movies")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Movies")).performClick()
-        settle(800)
-        check(compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the library's posters" }
+        settleUntil("the library's posters") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Arclight", substring = true)).performClick()
         settle(400)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Picked: Arclight")).fetchSemanticsNodes().isNotEmpty()) { "a tap picks it" }
@@ -507,7 +507,7 @@ class ScreenshotTest {
     /** Recently watched as a sheet over the picker: posters, two picked, the sheet still open. */
     @Test fun titlePickerRecent() = shoot("phone-title-picker-recent", setup = { c -> c.refreshCompanionForTests() }, wholeScreen = true, act = {
         compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Recently watched")).performClick()
-        settle(800)
+        settleUntil("the sheet's posters") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Nitrate, 2023", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(androidx.compose.ui.test.hasContentDescription("The Night Reel", substring = true)).performClick()
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Nitrate, 2023", substring = true)).performClick()
         settle(400)
@@ -518,7 +518,7 @@ class ScreenshotTest {
     /** Typing a name shows what's found as posters in place of Browse. */
     @Test fun titlePickerSearch() = shoot("phone-title-picker-search", setup = { c -> c.refreshCompanionForTests() }, act = {
         compose.onNode(androidx.compose.ui.test.hasSetTextAction()).performTextInput("Nitrate")
-        settle(1_000)
+        settleUntil("found") { compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Nitrate, 2023", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Found")).fetchSemanticsNodes().isNotEmpty()) { "found" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Recently watched")).fetchSemanticsNodes().isEmpty()) { "Browse gives way to what's found" }
     }) { actions -> dev.nitrate.mobile.ui.GroupSetupPages(actions) {} }
@@ -714,6 +714,12 @@ class ScreenshotTest {
         shoot("phone-episode") { DetailsScreen(it, "s1e2", null) }
         scrollTo("seasons")
         compose.onAllNodesWithText("In this season").onFirst().assertExists()
+    }
+
+    /** Steps the clock until [cond] holds (lists that load on other threads), at most about 6 s; fails saying [what]. */
+    private fun settleUntil(what: String, cond: () -> Boolean) {
+        repeat(60) { if (cond()) return; Thread.sleep(50); settle(100) }
+        check(cond()) { what }
     }
 
     /**
