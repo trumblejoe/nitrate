@@ -93,12 +93,21 @@ object WindowsReport {
         val reader = Thread { runCatching { process.inputStream.bufferedReader().forEachLine { out.appendLine(it) } } }.apply { isDaemon = true; start() }
         if (!process.waitFor(15, TimeUnit.SECONDS)) process.destroyForcibly()
         reader.join(1_000)
-        synchronized(out) { out.toString() }
+        synchronized(out) { withoutClixml(out.toString()) }
     }.getOrNull()
+
+    /**
+     * PowerShell's own progress records ("#< CLIXML" then `<Objs …>`, "Preparing modules for first
+     * use") that it writes to the output when it isn't a console: taken out, leaving what the script said.
+     */
+    internal fun withoutClixml(text: String): String =
+        text.replace("#< CLIXML", "").replace(Regex("""<Objs Version=.*?</Objs>""", RegexOption.DOT_MATCHES_ALL), "")
+            .lines().filter { it.isNotBlank() }.joinToString("\n")
 
     // No computer or user names: the graphics card, driver, Windows build, displays and sound devices only.
     private val DETAILS_SCRIPT = """
         ${'$'}ErrorActionPreference = 'SilentlyContinue'
+        ${'$'}ProgressPreference = 'SilentlyContinue'
         ${'$'}os = Get-CimInstance Win32_OperatingSystem
         "Windows: ${'$'}(${'$'}os.Caption) ${'$'}(${'$'}os.Version), ${'$'}(${'$'}os.OSArchitecture)"
         ${'$'}nt = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
@@ -121,6 +130,7 @@ object WindowsReport {
     // Application Error (1000), Windows Error Reporting (1001), hangs (1002) about Nitrate or Java, newest first.
     private val EVENTS_SCRIPT = """
         ${'$'}ErrorActionPreference = 'SilentlyContinue'
+        ${'$'}ProgressPreference = 'SilentlyContinue'
         Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1001, 1002; StartTime = (Get-Date).AddDays(-14) } -MaxEvents 500 |
           Where-Object { ${'$'}_.Message -match '(?i)nitrate|java' } | Select-Object -First 6 | ForEach-Object {
             "---- Event log: ${'$'}(${'$'}_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss')) ${'$'}(${'$'}_.ProviderName) (event ${'$'}(${'$'}_.Id))"

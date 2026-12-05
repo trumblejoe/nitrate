@@ -45,17 +45,33 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         val windowDrawing: WindowDrawing = WindowDrawing.GRAPHICS_CARD,
     )
 
-    private val _values = MutableStateFlow(load())
+    /** What's saved; [values] is it with this run's own changes ([forThisRun]) on top. */
+    private var saved = load()
+    private var thisRun: (Values) -> Values = { it }
+    private val _values = MutableStateFlow(saved)
     val values: StateFlow<Values> = _values
 
     val bitstream: Set<String> get() = _values.value.bitstream
 
-    /** Changes the values for this run only, saving nothing (safe mode, [StartGuard]). */
-    fun forThisRun(change: (Values) -> Values) { _values.value = change(_values.value) }
+    /** Changes the values for this run only, saving nothing (safe mode, [StartGuard], [DrawingCrash]); kept on top of later [update]s. */
+    @Synchronized
+    fun forThisRun(change: (Values) -> Values) {
+        val before = thisRun
+        thisRun = { change(before(it)) }
+        _values.value = thisRun(saved)
+    }
 
+    /**
+     * Changes and saves the values. A change made for this run only ([forThisRun]) is never saved
+     * by it, and the person's own change wins over it this run too (it goes on top of it).
+     */
+    @Synchronized
     fun update(change: (Values) -> Values) {
-        val v = change(_values.value)
-        _values.value = v
+        val v = change(saved)
+        saved = v
+        val before = thisRun
+        thisRun = { change(before(it)) }
+        _values.value = thisRun(v)
         runCatching {
             file.parentFile?.mkdirs()
             Properties().apply {

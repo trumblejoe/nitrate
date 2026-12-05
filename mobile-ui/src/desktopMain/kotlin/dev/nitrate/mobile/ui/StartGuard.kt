@@ -113,9 +113,11 @@ fun SafeModeNotice(container: AppContainer, settings: DesktopPlayerSettings) {
 
 /**
  * The last run died in Skia's drawing (the Java runtime's crash report names skiko as the
- * problematic frame: the graphics driver failing under Compose, often as a popup opens). Then this
- * run draws with the processor only (`main()`, for this run, as safe mode does) and
- * [DrawingCrashNotice] offers to keep that, or try OpenGL, from the next start.
+ * problematic frame). Nothing is changed for it: the next start runs exactly as before, so a
+ * crash can be tried again under the same conditions, and [DrawingCrashNotice] says what happened
+ * and offers a report. (Seen on a PC with the player's own-window picture, where every popup is a
+ * window of its own: Compose's drawing of those popup windows read a null pointer as Play was
+ * pressed; see docs/features/windows.md.)
  */
 object DrawingCrash {
     /** The crash report naming skiko, set by `:desktop` at start; null when the last run didn't die drawing. */
@@ -129,16 +131,16 @@ object DrawingCrash {
     }
 }
 
-/** Said once after a run that died drawing: this run uses the processor; keep that, try OpenGL, or go back. */
+/** Said once after a run that died drawing: what happened, and a report to send. Nothing is switched. */
 @Composable
-fun DrawingCrashNotice(container: AppContainer, settings: DesktopPlayerSettings) {
+fun DrawingCrashNotice(container: AppContainer) {
     val report = DrawingCrash.report ?: return
     var shown by remember { mutableStateOf(true) }
     var reporting by remember { mutableStateOf(false) }
     if (reporting) {
         SendReportDialog(
-            container, crash = true, onDismiss = { reporting = false },
-            extra = listOf(dev.nitrate.core.diagnostics.ReportPart("Drawing", "Nitrate closed in Skia's drawing ($report): this run draws with the processor only.", keepEnd = false)),
+            container, crash = true, onDismiss = { reporting = false; shown = false },
+            extra = listOf(dev.nitrate.core.diagnostics.ReportPart("Drawing", "Nitrate closed in Skia's drawing ($report). Nothing was changed for the next start.", keepEnd = false)),
         )
         return
     }
@@ -146,21 +148,8 @@ fun DrawingCrashNotice(container: AppContainer, settings: DesktopPlayerSettings)
     NitrateDialog(
         onDismissRequest = { shown = false },
         title = { Text("Nitrate closed while drawing its window") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("This PC's graphics card failed under Nitrate's drawing. This time the window is drawn by the processor only.")
-                Text("Keep it that way, or try the graphics card through OpenGL, from the next start. Each can be changed in the player's More → This PC.")
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { settings.update { it.copy(windowDrawing = WindowDrawing.PROCESSOR) }; shown = false }) { Text("Keep processor only") }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { settings.update { it.copy(windowDrawing = WindowDrawing.OPENGL) }; shown = false }) { Text("Try OpenGL") }
-                TextButton(onClick = { reporting = true }) { Text("Send report") }
-                TextButton(onClick = { shown = false }) { Text("Not now") }
-            }
-        },
+        text = { Text("Nothing has been changed: it runs as before. A report with the crash and this PC's details helps find the cause.") },
+        confirmButton = { TextButton(onClick = { reporting = true }) { Text("Send report") } },
+        dismissButton = { TextButton(onClick = { shown = false }) { Text("Not now") } },
     )
 }

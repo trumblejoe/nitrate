@@ -148,9 +148,17 @@ object DesktopLog {
                 File(logs, name).takeIf { it.isFile && it.length() > 0 }?.let { add(dev.nitrate.core.diagnostics.ReportPart(heading, tail(it, 4_000_000))) }
             }
         logs.listFiles { f -> f.name.startsWith("hs_err_pid") }.orEmpty().maxByOrNull { it.lastModified() }?.let { f ->
-            add(dev.nitrate.core.diagnostics.ReportPart("Java's crash report (${f.name})", f.useLines { it.take(400).joinToString("\n") }, keepEnd = false))
+            add(dev.nitrate.core.diagnostics.ReportPart("Java's crash report (${f.name})", f.useLines { crashSummary(it) }, keepEnd = false))
         }
     }
+
+    /**
+     * A crash report's useful opening: what failed, where (the problematic frame), on which thread
+     * and the Java frames that led there, up to the registers (after them come memory dumps and
+     * machine code no reader needs); at most [CRASH_SUMMARY_LINES] lines.
+     */
+    internal fun crashSummary(lines: Sequence<String>): String =
+        lines.takeWhile { !it.startsWith("Registers:") }.take(CRASH_SUMMARY_LINES).joinToString("\n").trimEnd()
 
     /** The end of [file], at most [max] characters (the start of a long log matters less than how it ended). */
     internal fun tail(file: File, max: Int): String {
@@ -169,6 +177,7 @@ object DesktopLog {
     private const val LAST_CRASH = "last-crash.txt"
     private const val MAX_CRASH_CHARS = 20_000
     private const val CRASH_HEAD_LINES = 60
+    private const val CRASH_SUMMARY_LINES = 150
 
     /** Writes to both: where output went before (a console, if any) and the log file. */
     private class Tee(private val first: OutputStream, private val second: OutputStream) : OutputStream() {
