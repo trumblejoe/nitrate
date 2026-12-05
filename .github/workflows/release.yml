@@ -40,120 +40,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
-      name: ${{ steps.version.outputs.name }}
-      channel: ${{ steps.version.outputs.channel }}
+      tag: ${{ steps.setup.outputs.tag }}
+      name: ${{ steps.setup.outputs.name }}
+      channel: ${{ steps.setup.outputs.channel }}
     steps:
       - uses: actions/checkout@v4
         with:
           # History and tags, for the "What's new" list since the last build.
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: ./.github/actions/android-release-setup
+        id: setup
         with:
-          distribution: temurin
-          java-version: 21
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: "platforms;android-37.2 ndk;27.0.12077973 cmake;3.22.1"
-      - uses: gradle/actions/setup-gradle@v4
+          channel: ${{ inputs.channel || 'beta' }}
+          keystore-base64: ${{ secrets.NITRATE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.NITRATE_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.NITRATE_KEY_ALIAS }}
 
-      # FFmpeg for the audio decoder (LGPL, audio-only; see ffmpeg-decoder/README.md). Built once
-      # and cached until tools/build-ffmpeg.sh changes.
-      - name: FFmpeg cache
-        id: ffmpeg
-        uses: actions/cache@v4
-        with:
-          path: ffmpeg-decoder/src/main/jni/ffmpeg
-          key: ffmpeg-${{ hashFiles('tools/build-ffmpeg.sh') }}
-      - name: Build FFmpeg
-        if: steps.ffmpeg.outputs.cache-hit != 'true'
-        run: |
-          # meson and ninja build dav1d (AV1) before FFmpeg.
-          pip install meson ninja
-          tools/build-ffmpeg.sh "$ANDROID_HOME/ndk/27.0.12077973"
-      - name: Check FFmpeg
-        run: test -f ffmpeg-decoder/src/main/jni/ffmpeg/android-libs/arm64-v8a/libavcodec.a
-      # libass for styled subtitles (ISC, with FreeType, HarfBuzz and FriBidi; see
-      # ass-renderer/README.md). Built once and cached until tools/build-libass.sh changes.
-      - name: libass cache
-        id: libass
-        uses: actions/cache@v4
-        with:
-          path: ass-renderer/src/main/jni/libass/android-libs
-          key: libass-${{ hashFiles('tools/build-libass.sh') }}
-      - name: Build libass
-        if: steps.libass.outputs.cache-hit != 'true'
-        run: |
-          pip install meson ninja
-          tools/build-libass.sh "$ANDROID_HOME/ndk/27.0.12077973"
-      - name: Check libass
-        run: test -f ass-renderer/src/main/jni/libass/android-libs/arm64-v8a/lib/libass.a
-      # libdovi (Rust, MIT) for Dolby Vision profile 7 as 8.1; see dovi-converter/README.md.
-      # Built once and cached until tools/build-libdovi.sh changes.
-      - name: libdovi cache
-        id: libdovi
-        uses: actions/cache@v4
-        with:
-          path: dovi-converter/src/main/jni/libdovi/android-libs
-          key: libdovi-${{ hashFiles('tools/build-libdovi.sh') }}
-      - name: Build libdovi
-        if: steps.libdovi.outputs.cache-hit != 'true'
-        run: tools/build-libdovi.sh "$ANDROID_HOME/ndk/27.0.12077973"
-      - name: Check libdovi
-        run: test -f dovi-converter/src/main/jni/libdovi/android-libs/arm64-v8a/libdovi.a
-
-      - name: Signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.NITRATE_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.NITRATE_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.NITRATE_KEY_ALIAS }}
-        id: signing
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nitrate-release.jks"
-            {
-              echo "NITRATE_KEYSTORE_FILE=$RUNNER_TEMP/nitrate-release.jks"
-              echo "NITRATE_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-              echo "NITRATE_KEY_ALIAS=$KEY_ALIAS"
-            } >> "$GITHUB_ENV"
-            echo "dev=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::No release key in secrets: signing with the public dev key (signing/README.md)."
-            {
-              echo "NITRATE_KEYSTORE_FILE=$GITHUB_WORKSPACE/signing/dev.jks"
-              echo "NITRATE_KEYSTORE_PASSWORD=nitrate-dev"
-              echo "NITRATE_KEY_ALIAS=nitrate-dev"
-              echo "NITRATE_APP_ID_SUFFIX=.dev"
-            } >> "$GITHUB_ENV"
-            echo "dev=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Version
-        id: version
-        env:
-          DEV_KEY: ${{ steps.signing.outputs.dev }}
-          CHANNEL: ${{ inputs.channel || 'beta' }}
-        run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
-            # A pushed tag names the release: v1.2.0 stable, v1.2.0-beta a beta.
-            tag="$GITHUB_REF_NAME"; name="${tag#v}"
-            case "$name" in *-beta*) channel=beta ;; *) channel=stable ;; esac
-          else
-            channel="$CHANNEL"
-            name="0.1.$GITHUB_RUN_NUMBER"
-            [ "$channel" = "beta" ] && name="$name-beta"
-            tag="v$name"
-          fi
-          # Run numbers only go up, so every build installs over the last one.
-          echo "NITRATE_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
-          echo "NITRATE_VERSION_NAME=$name" >> "$GITHUB_ENV"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "channel=$channel" >> "$GITHUB_OUTPUT"
-
-      # The release itself is built at once, side by side with Build's tests (not after them).
+      # The release itself is built at once, side by side with Build's tests (not after them): the
+      # phone app here, the TV app at the same time in the android-tv job.
       - name: Build
-        run: ./gradlew assembleRelease --console=plain
+        run: ./gradlew :mobile:assembleRelease --console=plain
 
       # Build (build.yml) tests every push to main. Its results are read once the release is built
       # (by then Build has usually finished; otherwise this waits, up to 30 minutes): when its
@@ -257,17 +163,37 @@ jobs:
           TESTED: ${{ steps.tested.outputs.companion }}
           COMPANION_LOGIC_SIGNING_KEY: ${{ secrets.COMPANION_LOGIC_SIGNING_KEY }}
 
+      # The TV app, built side by side in the android-tv job: waited for here (it usually finishes
+      # first), and nothing is released if it failed.
+      - name: Wait for the TV app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 120); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" -q '.jobs[] | select(.name == "android-tv") | "\(.status) \(.conclusion)"' | head -1)
+            case "$s" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::The TV app's build didn't finish ($s): not releasing."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::The TV app's build didn't finish in 30 minutes: not releasing."; exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-apk
+          path: tv-apk
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
-          NAME: ${{ steps.version.outputs.name }}
-          CHANNEL: ${{ steps.version.outputs.channel }}
-          DEV_KEY: ${{ steps.signing.outputs.dev }}
+          TAG: ${{ steps.setup.outputs.tag }}
+          NAME: ${{ steps.setup.outputs.name }}
+          CHANNEL: ${{ steps.setup.outputs.channel }}
+          DEV_KEY: ${{ steps.setup.outputs.dev }}
         run: |
           mkdir dist
           cp mobile/build/outputs/apk/release/mobile-release.apk "dist/nitrate-mobile-$NAME.apk"
-          cp tv/build/outputs/apk/release/tv-release.apk "dist/nitrate-tv-$NAME.apk"
+          cp tv-apk/tv-release.apk "dist/nitrate-tv-$NAME.apk"
           cp companion.zip "dist/nitrate-companion-$COMPANION_VERSION.zip"
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/nitrate-companion-logic-$COMPANION_VERSION.zip"; fi
           (cd dist && sha256sum *.apk > SHA256SUMS)
@@ -334,6 +260,27 @@ jobs:
               if [ "$logic_added" = "added" ] || [ "$first" = "true" ]; then gh release upload "$repo_tag" "repo/$list" --clobber; fi
             done
           fi
+
+  # The TV app, built at the same time as the phone app (each takes most of a release's time,
+  # chiefly R8), with the same setup; the release job waits for it and publishes it.
+  android-tv:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/android-release-setup
+        with:
+          channel: ${{ inputs.channel || 'beta' }}
+          keystore-base64: ${{ secrets.NITRATE_KEYSTORE_BASE64 }}
+          keystore-password: ${{ secrets.NITRATE_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.NITRATE_KEY_ALIAS }}
+      - name: Build
+        run: ./gradlew :tv:assembleRelease --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-apk
+          path: tv/build/outputs/apk/release/tv-release.apk
+          retention-days: 3
 
   # The iPhone/iPad app is its own workflow (ios-release.yml): its Mac build takes 30+ minutes, and
   # here it held up every later release (releases queue one at a time). Started once the release
@@ -444,6 +391,26 @@ jobs:
         with:
           name: windows-desktop
           path: dist
+      # The TV app, built side by side in the android-tv job: waited for here (it usually finishes
+      # first), and nothing is released if it failed.
+      - name: Wait for the TV app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 120); do
+            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" -q '.jobs[] | select(.name == "android-tv") | "\(.status) \(.conclusion)"' | head -1)
+            case "$s" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::The TV app's build didn't finish ($s): not releasing."; exit 1 ;;
+            esac
+            sleep 15
+          done
+          echo "::error::The TV app's build didn't finish in 30 minutes: not releasing."; exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-apk
+          path: tv-apk
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
