@@ -27,7 +27,7 @@ coroutines = "1.11.0"
 robolectric = "4.17"
 ktor = "3.6.1"
 roborazzi = "1.78.0"
-compose-multiplatform = "1.12.2"
+compose-multiplatform = "1.13.0"
 jb-navigation = "2.10.0"
 jb-lifecycle = "2.11.0"
 
