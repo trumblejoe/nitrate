@@ -45,7 +45,9 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Housekeeping
 
-- Translation-ready text: move the existing on-screen text into the strings files (phone, iPhone and Windows `composeResources`, TV `res/values`), app by app; then core's messages into whole-sentence templates read through the strings files, and the Companion's messages to the apps into codes the apps translate (its own pages into a translation file). The starting ways of watching page is done on both apps.
+- Translation-ready text, what's left after the screens moved into strings files: the TV menu's labels (`MenuCatalog.menuCatalog`, needs a `Context` through its three callers) and `spotName()`; the phone's Settings page titles (`SettingsPage.title`, read by `SettingsPages.kt`); `CheckWatcher`'s live camera and microphone words; the Festivus quotes (`effects/Scenes.kt`, drawn without a context); `DesktopRefresh`'s notice and `DesktopMpv.missing`; Android `RemoteFollow`'s "On %s"; `WritingUi`'s panel names; core's messages into whole-sentence templates, and the Companion's messages to the apps into codes the apps translate.
+- Translation traps found in the move: Images overview's Find missing checks the progress text starts with "Sending" (needs a state, not words); `MusicDownloadButton` glues "album"/"playlist" into its sentence (needs one string per kind); WatchPartners' monthly row is two strings around a control.
+- Counts still worded as before at 1, kept word for word in the move: TV "%1$d saves", "unwatched", "watched", "selected", "more to go", "Warning: %1$d disagree"; phone "1 scenes", "1 downloads", "1 songs", "Every 1 days"; and "For each of the 1 title:" reads oddly. Give each a proper singular.
 
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.

@@ -2891,6 +2891,7 @@ class TvScreenshotTest {
     private val sampleChapters = listOf("Opening", "The letter", "Night train", "Crossing", "The reel", "Morning", "Credits")
         .mapIndexed { i, n -> dev.nitrate.core.model.Chapter(i * 400_000L, n) }
 
+    @androidx.compose.runtime.Composable
     private fun sampleChoices(sound: dev.nitrate.core.playback.SoundMode = dev.nitrate.core.playback.SoundMode.NIGHT, audioDelay: Int = 100) = dev.nitrate.tv.ui.player.PlayerChoices(
         speed = 1f, onSpeed = {},
         sound = sound, defaultSound = dev.nitrate.core.playback.SoundMode.CLEARER_DIALOGUE, onSound = {}, onSoundAsDefault = {},

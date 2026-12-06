@@ -11,17 +11,17 @@ import org.robolectric.annotation.Config
 
 /**
  * Every string and plural in the TV's strings files loads and formats with its placeholders
- * (a `%1$d` given a number, a `%1$s` text), so no screen fails on a bad entry when someone opens it.
+ * (a `%1$d` given a whole number, a `%1$.1f` a decimal, a `%1$s` text), so no screen fails on a bad entry when someone opens it.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class StringsLoadTest {
-    private val placeholder = Regex("%(\\d+)\\$([sd])")
+    private val placeholder = Regex("%(\\d+)\\$[-#+ 0,(]*\\d*(?:\\.\\d+)?([sdf])")
 
     private fun argsFor(raw: String): Array<Any> {
         val found = placeholder.findAll(raw).associate { it.groupValues[1].toInt() to it.groupValues[2] }
         val count = found.keys.maxOrNull() ?: 0
-        return Array(count) { i -> if (found[i + 1] == "d") 2 else "x" }
+        return Array(count) { i -> when (found[i + 1]) { "d" -> 2; "f" -> 2.5; else -> "x" } }
     }
 
     @Test fun everyStringLoadsAndFormats() {
