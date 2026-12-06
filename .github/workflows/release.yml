@@ -63,35 +63,51 @@ jobs:
       - name: Which apps
         id: apps
         env:
+          GH_TOKEN: ${{ github.token }}
           CHANNEL: ${{ inputs.channel || 'beta' }}
           EVERYTHING: ${{ inputs.everything == true }}
         run: |
           channel="$CHANNEL"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then case "$GITHUB_REF_NAME" in *-beta*) channel=beta ;; *) channel=stable ;; esac; fi
+          # Each app against the last release that carries its own file (a stable release: the last
+          # stable one; a beta: any), so an app a release left out, or whose build failed, comes
+          # with the next one.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            -q '.[] | select(.draft | not) | "\(.tag_name) \(.prerelease) \([.assets[].name] | join(","))"' > releases.txt
+          result=""; names=""
+          for pair in "mobile .apk Phone/tablet" "tv .apk TV" "desktop .msi Windows" "ios .ipa iPhone/iPad"; do
+            set -- $pair; app=$1; ext=$2; label=$3
+            base=""
+            while read -r tag pre assets; do
+              if [ "$channel" = "stable" ] && [ "$pre" = "true" ]; then continue; fi
+              case ",$assets," in *",nitrate-$app-"*"$ext,"*) ;; *) continue ;; esac
+              git rev-parse -q --verify "refs/tags/$tag" >/dev/null || continue
+              base="$tag"; break
+            done < releases.txt
+            if [ "$EVERYTHING" = "true" ] || [ "$GITHUB_REF_TYPE" = "tag" ] || [ -z "$base" ]; then
+              needed=true; why="${base:+every app asked for}${base:-no earlier release with it}"
+            else
+              needed=$(python3 tools/changed-apps.py $(git diff --name-only "$base" HEAD) | grep "^$app=" | cut -d= -f2)
+              why="since $base"
+            fi
+            echo "$app: $needed ($why)"
+            result="$result$app=$needed"$'\n'
+            if [ "$needed" = "true" ]; then names="${names:+$names, }$label"; fi
+          done
+          printf '%s' "$result" >> "$GITHUB_OUTPUT"
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          # The Companion: against the previous release of the same kind (servers take it by its sources' hash).
           if [ "$channel" = "stable" ]; then
             previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-beta*' HEAD^ 2>/dev/null || true)
           else
             previous=$(git describe --tags --abbrev=0 --match 'v*' --match 'dev-*' HEAD^ 2>/dev/null || true)
           fi
-          if [ "$EVERYTHING" = "true" ] || [ "$GITHUB_REF_TYPE" = "tag" ] || [ -z "$previous" ]; then
-            echo "Every app (everything: $EVERYTHING, tag: $GITHUB_REF_TYPE, previous release: ${previous:-none})"
-            result=$(python3 tools/changed-apps.py build.gradle.kts)
-            companion=true
-          else
-            files=$(git diff --name-only "$previous" HEAD)
-            result=$(python3 tools/changed-apps.py $files)
-            companion=$(printf '%s\n' "$files" | grep -q '^companion/\|^tools/companion-manifest.py' && echo true || echo false)
-            echo "Since $previous:"; printf '%s\n' "$result"
+          companion=true
+          if [ -n "$previous" ] && [ "$EVERYTHING" != "true" ]; then
+            git diff --name-only "$previous" HEAD | grep -q '^companion/\|^tools/companion-manifest.py' || companion=false
           fi
-          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
-          names=""
-          for pair in "mobile Phone/tablet" "tv TV" "desktop Windows" "ios iPhone/iPad"; do
-            set -- $pair
-            if printf '%s\n' "$result" | grep -qx "$1=true"; then names="${names:+$names, }$2"; fi
-          done
-          echo "names=$names" >> "$GITHUB_OUTPUT"
           if [ -z "$names" ] && [ "$companion" != "true" ]; then
-            echo "::error::Nothing changed for any app or the Companion since $previous: nothing to release (run with \"everything\" to release them all anyway)."
+            echo "::error::Nothing changed for any app or the Companion: nothing to release (run with \"everything\" to release them all anyway)."
             exit 1
           fi
           echo "::notice::This release carries: ${names:-the Companion only}"
@@ -474,26 +490,6 @@ jobs:
         with:
           name: windows-desktop
           path: dist
-      # The TV app, built side by side in the android-tv job: waited for here (it usually finishes
-      # first), and nothing is released if it failed.
-      - name: Wait for the TV app
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in $(seq 1 120); do
-            s=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" -q '.jobs[] | select(.name == "android-tv") | "\(.status) \(.conclusion)"' | head -1)
-            case "$s" in
-              "completed success") exit 0 ;;
-              completed*) echo "::error::The TV app's build didn't finish ($s): not releasing."; exit 1 ;;
-            esac
-            sleep 15
-          done
-          echo "::error::The TV app's build didn't finish in 30 minutes: not releasing."; exit 1
-      - uses: actions/download-artifact@v4
-        with:
-          name: tv-apk
-          path: tv-apk
-
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
