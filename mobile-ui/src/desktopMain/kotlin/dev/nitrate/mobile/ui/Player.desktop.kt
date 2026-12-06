@@ -215,6 +215,10 @@ fun DesktopPlayer(
     var controls by remember { mutableStateOf(true) }
     var dragging by remember { mutableStateOf(false) }
     fun touch() { controls = true; shownAt = dev.nitrate.android.nowMs() }
+    // Where the mouse last was: Windows sends "moved" for a pointer that hasn't (as a window over
+    // mpv's redraws, or another window shows), which kept the controls up for good; only a real
+    // move counts.
+    var mouseAt by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
     LaunchedEffect(controls, shownAt, paused, panel, dragging) {
         if (!controls || paused || panel != null || dragging) return@LaunchedEffect
         kotlinx.coroutines.delay(HIDE_AFTER_MS)
@@ -350,7 +354,10 @@ fun DesktopPlayer(
                     .background(Color.Black.copy(alpha = 0.004f))
                     .focusRequester(focus).focusable()
                     .onPreviewKeyEvent { keys.value(it) }
-                    .onPointerEvent(PointerEventType.Move) { touch() }
+                    .onPointerEvent(PointerEventType.Move) { e ->
+                        val at = e.changes.firstOrNull()?.position
+                        if (at != null && at != mouseAt) { mouseAt = at; touch() }
+                    }
                     .pointerHoverIcon(if (controls) PointerIcon.Default else HiddenCursor)
                     .pointerInput(session) {
                         detectTapGestures(

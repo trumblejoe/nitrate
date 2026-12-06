@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.navigation.compose.rememberNavController
@@ -113,6 +114,33 @@ class DesktopPlayerTest {
     private fun SemanticsNodeInteractionsProvider.save(name: String) {
         val out = File("build/outputs/desktop").apply { mkdirs() }
         javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name.png"))
+    }
+
+    @Test
+    fun `the controls fade though the same mouse position keeps being reported, and come back on a real move`() = runDesktopComposeUiTest(1280, 720) {
+        val c = container(PlayingServer())
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        setContent {
+            NitrateTheme {
+                val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+            }
+        }
+        fun up() = onAllNodes(hasContentDescription("Pause")).fetchSemanticsNodes().isNotEmpty()
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && up() }
+        val still = androidx.compose.ui.geometry.Offset(400f, 300f)
+        onNodeWithTag("player").performMouseInput { moveTo(still) }
+        // Windows reports "moved" to the same spot while a window over mpv's redraws: not a move.
+        repeat(16) {
+            onNodeWithTag("player").performMouseInput { moveTo(still) }
+            mainClock.advanceTimeBy(250)
+        }
+        waitUntil(timeoutMillis = 10_000) { !up() }
+        onNodeWithTag("player").performMouseInput { moveTo(androidx.compose.ui.geometry.Offset(500f, 360f)) }
+        waitUntil(timeoutMillis = 5_000) { up() }
+        session.release()
     }
 
     @Test
