@@ -8,6 +8,10 @@ name: Release
 # Run it from the Actions tab ("Run workflow", choose stable or beta) or:
 #   gh api -X POST repos/<owner>/<repo>/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[channel]=beta'
 # A pushed tag v<version> (v<version>-beta for a beta) is a release named by it.
+# Only the apps that changed since the previous release of the same kind (a beta: since any
+# release) are built and attached (the plan job, tools/changed-apps.py): each app's updater only
+# sees releases carrying its own file, so a release of PC fixes offers the TV nothing. Shared code
+# counts for every app; the input "everything" builds them all.
 # Both kinds are built the same way with the same key and app ids, and version codes are 1000 + the
 # run number, so turning betas on or off never needs a reinstall.
 # Signed with the release key from repository secrets (NITRATE_KEYSTORE_BASE64,
@@ -25,6 +29,10 @@ on:
         type: choice
         options: [beta, stable]
         default: beta
+      everything:
+        description: "Build every app, changed or not"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -36,7 +44,60 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Which apps this release carries: those built from anything that changed since the previous
+  # release of the same kind (tools/changed-apps.py; every app with "everything", a pushed tag, or
+  # no earlier release). Nothing changed for any app or the Companion: nothing is released.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      mobile: ${{ steps.apps.outputs.mobile }}
+      tv: ${{ steps.apps.outputs.tv }}
+      desktop: ${{ steps.apps.outputs.desktop }}
+      ios: ${{ steps.apps.outputs.ios }}
+      names: ${{ steps.apps.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which apps
+        id: apps
+        env:
+          CHANNEL: ${{ inputs.channel || 'beta' }}
+          EVERYTHING: ${{ inputs.everything == true }}
+        run: |
+          channel="$CHANNEL"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then case "$GITHUB_REF_NAME" in *-beta*) channel=beta ;; *) channel=stable ;; esac; fi
+          if [ "$channel" = "stable" ]; then
+            previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-beta*' HEAD^ 2>/dev/null || true)
+          else
+            previous=$(git describe --tags --abbrev=0 --match 'v*' --match 'dev-*' HEAD^ 2>/dev/null || true)
+          fi
+          if [ "$EVERYTHING" = "true" ] || [ "$GITHUB_REF_TYPE" = "tag" ] || [ -z "$previous" ]; then
+            echo "Every app (everything: $EVERYTHING, tag: $GITHUB_REF_TYPE, previous release: ${previous:-none})"
+            result=$(python3 tools/changed-apps.py build.gradle.kts)
+            companion=true
+          else
+            files=$(git diff --name-only "$previous" HEAD)
+            result=$(python3 tools/changed-apps.py $files)
+            companion=$(printf '%s\n' "$files" | grep -q '^companion/\|^tools/companion-manifest.py' && echo true || echo false)
+            echo "Since $previous:"; printf '%s\n' "$result"
+          fi
+          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+          names=""
+          for pair in "mobile Phone/tablet" "tv TV" "desktop Windows" "ios iPhone/iPad"; do
+            set -- $pair
+            if printf '%s\n' "$result" | grep -qx "$1=true"; then names="${names:+$names, }$2"; fi
+          done
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+          if [ -z "$names" ] && [ "$companion" != "true" ]; then
+            echo "::error::Nothing changed for any app or the Companion since $previous: nothing to release (run with \"everything\" to release them all anyway)."
+            exit 1
+          fi
+          echo "::notice::This release carries: ${names:-the Companion only}"
+
   release:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -59,6 +120,7 @@ jobs:
       # The release itself is built at once, side by side with Build's tests (not after them): the
       # phone app here, the TV app at the same time in the android-tv job.
       - name: Build
+        if: needs.plan.outputs.mobile == 'true'
         run: ./gradlew :mobile:assembleRelease --console=plain
 
       # Build (build.yml) tests every push to main. Its results are read once the release is built
@@ -166,6 +228,7 @@ jobs:
       # The TV app, built side by side in the android-tv job: waited for here (it usually finishes
       # first), and nothing is released if it failed.
       - name: Wait for the TV app
+        if: needs.plan.outputs.tv == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -179,6 +242,7 @@ jobs:
           done
           echo "::error::The TV app's build didn't finish in 30 minutes: not releasing."; exit 1
       - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.tv == 'true'
         with:
           name: tv-apk
           path: tv-apk
@@ -190,13 +254,19 @@ jobs:
           NAME: ${{ steps.setup.outputs.name }}
           CHANNEL: ${{ steps.setup.outputs.channel }}
           DEV_KEY: ${{ steps.setup.outputs.dev }}
+          MOBILE: ${{ needs.plan.outputs.mobile }}
+          TV: ${{ needs.plan.outputs.tv }}
+          DESKTOP: ${{ needs.plan.outputs.desktop }}
+          IOS: ${{ needs.plan.outputs.ios }}
+          APPS: ${{ needs.plan.outputs.names }}
         run: |
           mkdir dist
-          cp mobile/build/outputs/apk/release/mobile-release.apk "dist/nitrate-mobile-$NAME.apk"
-          cp tv-apk/tv-release.apk "dist/nitrate-tv-$NAME.apk"
+          # Only the apps this release carries (the plan job); the others stay on their last release.
+          if [ "$MOBILE" = "true" ]; then cp mobile/build/outputs/apk/release/mobile-release.apk "dist/nitrate-mobile-$NAME.apk"; fi
+          if [ "$TV" = "true" ]; then cp tv-apk/tv-release.apk "dist/nitrate-tv-$NAME.apk"; fi
           cp companion.zip "dist/nitrate-companion-$COMPANION_VERSION.zip"
           if [ "$COMPANION_LOGIC_SIGNED" = "true" ]; then cp companion-logic.zip "dist/nitrate-companion-logic-$COMPANION_VERSION.zip"; fi
-          (cd dist && sha256sum *.apk > SHA256SUMS)
+          if ls dist/*.apk >/dev/null 2>&1; then (cd dist && sha256sum *.apk > SHA256SUMS); fi
           # Commits since the previous release of the same kind (a beta: since any release); the apps
           # show these when offering the update.
           if [ "$CHANNEL" = "stable" ]; then
@@ -206,7 +276,15 @@ jobs:
           fi
           if [ -n "$previous" ]; then range="$previous..HEAD"; else range="-8"; fi
           changes=$(git log $range --no-merges --format='- %s' | head -12)
-          notes="Phone/tablet: nitrate-mobile-$NAME.apk · Android TV: nitrate-tv-$NAME.apk · iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): nitrate-ios-$NAME.ipa, added a little later · Windows (unsigned; Windows may ask before running it): nitrate-desktop-$NAME.msi to install, or nitrate-desktop-$NAME.zip to unzip and run, added a little later · Jellyfin server plugin: nitrate-companion-$COMPANION_VERSION.zip
+          files=""
+          if [ "$MOBILE" = "true" ]; then files="${files:+$files · }Phone/tablet: nitrate-mobile-$NAME.apk"; fi
+          if [ "$TV" = "true" ]; then files="${files:+$files · }Android TV: nitrate-tv-$NAME.apk"; fi
+          if [ "$IOS" = "true" ]; then files="${files:+$files · }iPhone/iPad (unsigned, sideload with AltStore, SideStore or Sideloadly): nitrate-ios-$NAME.ipa, added a little later"; fi
+          if [ "$DESKTOP" = "true" ]; then files="${files:+$files · }Windows (unsigned; Windows may ask before running it): nitrate-desktop-$NAME.msi to install, or nitrate-desktop-$NAME.zip to unzip and run, added a little later"; fi
+          files="${files:+$files · }Jellyfin server plugin: nitrate-companion-$COMPANION_VERSION.zip"
+          notes="For: ${APPS:-the Companion only} (the other apps had no changes and stay on their last release).
+
+          $files
 
           What's new:
           $changes
@@ -264,6 +342,8 @@ jobs:
   # The TV app, built at the same time as the phone app (each takes most of a release's time,
   # chiefly R8), with the same setup; the release job waits for it and publishes it.
   android-tv:
+    needs: plan
+    if: needs.plan.outputs.tv == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -286,7 +366,8 @@ jobs:
   # here it held up every later release (releases queue one at a time). Started once the release
   # exists; it adds the .ipa when ready, and a newer release cancels an older iOS build.
   ios-start:
-    needs: release
+    needs: [plan, release]
+    if: needs.plan.outputs.ios == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -306,6 +387,8 @@ jobs:
   # MSI installer and a portable ZIP with their own Java runtime, built at the same time as the
   # Android apps; windows-publish adds them (and their checksums) once the release exists.
   windows:
+    needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
