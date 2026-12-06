@@ -62,6 +62,9 @@ import dev.nitrate.tv.ui.rows.rowLookItems
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 /** The app's container, for screens deep in a page that save settings (the Customize panel). */
 val LocalTvContainer = staticCompositionLocalOf<AppContainer?> { null }
@@ -77,7 +80,7 @@ val LocalCustomizeHost = staticCompositionLocalOf<CustomizeHost?> { null }
 
 /** The panel's tabs, by how far a change reaches: this row, this page, or every library and the display profile. */
 /** How far a change in Customize reaches, nearest first. This section only on pages with sections (Home, libraries). */
-enum class CustomizeSection(val label: String) { ROW("This row"), SECTION("This section"), PAGE("This page"), MENU("Main menu"), EVERYWHERE("Everywhere") }
+enum class CustomizeSection(val label: Int) { ROW(R.string.customize_panel_tab_row), SECTION(R.string.customize_panel_tab_section), PAGE(R.string.customize_panel_tab_page), MENU(R.string.customize_panel_tab_menu), EVERYWHERE(R.string.customize_panel_tab_everywhere) }
 
 /**
  * The view of the tab showing (a library's All, Unwatched, Collections, Genres, Studios, Decades or
@@ -211,9 +214,10 @@ fun CustomizePanel(
     // The section showing, by name, as the page tells the menu.
     val sectionHost = dev.nitrate.tv.ui.home.LocalSectionHost.current
     val sectionName = sectionHost?.let { h -> h.sections.firstOrNull { it.id == h.current }?.label } ?: view?.tab
-    val name by produceState(pageName(owner, null), owner) {
+    val context = LocalContext.current
+    val name by produceState(pageName(context, owner, null), owner) {
         val id = owner.removePrefix("library/").takeIf { owner.startsWith("library/") } ?: owner.removePrefix("custom/").takeIf { owner.startsWith("custom/") }
-        if (id != null) value = pageName(owner, runCatching { container.server.getItem(id).name }.getOrNull())
+        if (id != null) value = pageName(context, owner, runCatching { container.server.getItem(id).name }.getOrNull())
     }
     val first = remember { FocusRequester() }
     val chips = remember { CustomizeSection.entries.associateWith { FocusRequester() } }
@@ -237,7 +241,7 @@ fun CustomizePanel(
         }
     }
     val entry = request.row?.let { r -> entries.firstOrNull { it.rowKey == r.key } }
-    if (renaming && entry != null && request.vm != null) NameDialog("Rename row", request.vm.titleOf(entry), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
+    if (renaming && entry != null && request.vm != null) NameDialog(stringResource(R.string.customize_panel_rename_row), request.vm.titleOf(entry), onDismiss = { renaming = false }) { request.vm.rename(entry.id, it); renaming = false }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         // The page stays in full view beside the panel: no dimming.
         (LocalView.current.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
@@ -251,14 +255,14 @@ fun CustomizePanel(
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.97f)).padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Customize", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.customize_panel_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
                     when (section) {
                         CustomizeSection.ROW -> request.row?.title.orEmpty()
                         CustomizeSection.SECTION -> listOfNotNull(name, sectionName).joinToString(" · ")
                         CustomizeSection.PAGE -> name
-                        CustomizeSection.MENU -> "On every page"
-                        CustomizeSection.EVERYWHERE -> "On every page"
+                        CustomizeSection.MENU -> stringResource(R.string.customize_panel_every_page)
+                        CustomizeSection.EVERYWHERE -> stringResource(R.string.customize_panel_every_page)
                     },
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -266,7 +270,7 @@ fun CustomizePanel(
                 // sight) rather than squeezing the last into a sliver.
                 Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     sections.forEach { s ->
-                        FilterChip(selected = s == section, onClick = { section = s }, modifier = Modifier.focusRequester(chips.getValue(s))) { Text(s.label) }
+                        FilterChip(selected = s == section, onClick = { section = s }, modifier = Modifier.focusRequester(chips.getValue(s))) { Text(stringResource(s.label)) }
                     }
                 }
                 LazyColumn(Modifier.weight(1f).onFocusChanged { listFocused = it.hasFocus }) {
@@ -297,10 +301,10 @@ fun CustomizePanel(
     }
 }
 
-private fun pageName(owner: String, name: String?): String = when {
-    owner == PageKeys.HOME -> "Home"
-    owner == PageKeys.MORE_FROM -> "More from… pages"
-    else -> name ?: "This page"
+private fun pageName(context: android.content.Context, owner: String, name: String?): String = when {
+    owner == PageKeys.HOME -> context.getString(R.string.customize_panel_page_home)
+    owner == PageKeys.MORE_FROM -> context.getString(R.string.customize_panel_page_more_from)
+    else -> name ?: context.getString(R.string.customize_panel_this_page)
 }
 
 /** This row: its look (live on the row beside the panel), then where it sits, its name, and hiding it. */
@@ -315,10 +319,10 @@ private fun LazyListScope.rowSection(
 ) {
     rowLookItems(row, display, { vm.save(row, it) }, first)
     if (entry == null) return
-    item { ListItem(selected = false, onClick = { vm.move(entry.id, -1) }, headlineContent = { Text("Move up") }) }
-    item { ListItem(selected = false, onClick = { vm.move(entry.id, 1) }, headlineContent = { Text("Move down") }) }
-    item { ListItem(selected = false, onClick = onRename, headlineContent = { Text("Rename") }, trailingContent = { Text("${vm.titleOf(entry)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) }) }
-    item { ListItem(selected = false, onClick = { vm.setHidden(entry.id, true); onClose() }, headlineContent = { Text("Hide this row") }) }
+    item { ListItem(selected = false, onClick = { vm.move(entry.id, -1) }, headlineContent = { Text(stringResource(R.string.customize_panel_move_up)) }) }
+    item { ListItem(selected = false, onClick = { vm.move(entry.id, 1) }, headlineContent = { Text(stringResource(R.string.customize_panel_move_down)) }) }
+    item { ListItem(selected = false, onClick = onRename, headlineContent = { Text(stringResource(R.string.customize_panel_rename)) }, trailingContent = { Text("${vm.titleOf(entry)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) }) }
+    item { ListItem(selected = false, onClick = { vm.setHidden(entry.id, true); onClose() }, headlineContent = { Text(stringResource(R.string.customize_panel_hide_row)) }) }
 }
 
 /**
@@ -331,19 +335,19 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
     val hasRows = vm != null && owner != PageKeys.MORE_FROM
     val hasTabs = owner == PageKeys.HOME || libraryId != null
     // More from… pages are one row: nothing on them to arrange.
-    if (hasRows || hasTabs) item { Heading("What it shows") }
+    if (hasRows || hasTabs) item { Heading(stringResource(R.string.customize_panel_what_it_shows)) }
     item {
         var open by remember { mutableStateOf<String?>(null) }
         Column {
             if (hasRows) ListItem(
                 selected = false, onClick = { open = "rows" },
-                headlineContent = { Text("Edit rows") },
+                headlineContent = { Text(stringResource(R.string.customize_panel_edit_rows)) },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.focusRequester(first),
             )
             if (hasTabs) ListItem(
                 selected = false, onClick = { open = "tabs" },
-                headlineContent = { Text("Sections") },
+                headlineContent = { Text(stringResource(R.string.customize_panel_sections)) },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (!hasRows) Modifier.focusRequester(first) else Modifier,
             )
@@ -365,7 +369,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
             }
         }
     }
-    item { Heading("How it looks") }
+    item { Heading(stringResource(R.string.customize_panel_how_it_looks)) }
     item {
         val prefs = rememberStoredPrefs(container)
         var open by remember { mutableStateOf<String?>(null) }
@@ -379,7 +383,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         }
     }
     item {
-        Heading("How it is laid out")
+        Heading(stringResource(R.string.customize_panel_how_laid_out))
     }
     layoutItems(container, owner, null)
 }
@@ -392,12 +396,12 @@ private fun LazyListScope.sectionSection(container: AppContainer, owner: String,
     if (view != null) viewItems(view, first)
     val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
     if (vm != null) {
-        item { Heading("What it shows") }
+        item { Heading(stringResource(R.string.customize_panel_what_it_shows)) }
         item {
             var open by remember { mutableStateOf(false) }
             ListItem(
                 selected = false, onClick = { open = true },
-                headlineContent = { Text("Edit rows") },
+                headlineContent = { Text(stringResource(R.string.customize_panel_edit_rows)) },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (view == null) Modifier.focusRequester(first) else Modifier,
             )
@@ -405,7 +409,7 @@ private fun LazyListScope.sectionSection(container: AppContainer, owner: String,
         }
     }
     if (view == null && vm == null) item {
-        Text("Nothing to change for this section here: its page's choices are in This page.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
+        Text(stringResource(R.string.customize_panel_nothing_in_section), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(12.dp))
     }
 }
 
@@ -415,13 +419,13 @@ private fun LazyListScope.sectionSection(container: AppContainer, owner: String,
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester) {
-    item { Heading("View", choice.tab) }
+    item { Heading(stringResource(R.string.customize_panel_view), choice.tab) }
     item {
         androidx.compose.foundation.layout.FlowRow(
             Modifier.padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (choice.rows != null) FilterChip(selected = choice.rows, onClick = choice.onRows, modifier = if (choice.rows) Modifier.focusRequester(first) else Modifier) { Text("Rows") }
+            if (choice.rows != null) FilterChip(selected = choice.rows, onClick = choice.onRows, modifier = if (choice.rows) Modifier.focusRequester(first) else Modifier) { Text(stringResource(R.string.customize_panel_rows)) }
             dev.nitrate.core.pages.BrowseView.entries.forEach { v ->
                 val on = choice.rows != true && v == choice.view
                 FilterChip(selected = on, onClick = { choice.onView(v) }, modifier = if (on) Modifier.focusRequester(first) else Modifier) { Text(v.label) }
@@ -431,7 +435,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
     // Composition's pattern and Collage's lines: this tab's own, as its columns.
     if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COMPOSITION) item {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Pattern", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.customize_panel_pattern), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.pages.Composition.entries.forEach { c -> FilterChip(selected = choice.composition == c, onClick = { choice.onComposition(c) }) { Text(c.label) } }
             }
@@ -440,7 +444,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
     }
     if (choice.rows != true && choice.view == dev.nitrate.core.pages.BrowseView.COLLAGE) item {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Lines join", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.customize_panel_lines_join), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.pages.CollageLines.entries.forEach { l -> FilterChip(selected = choice.lines == l, onClick = { choice.onLines(l) }) { Text(l.label) } }
             }
@@ -452,22 +456,23 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
     if (choice.rows != true && !choice.view.isShow && details != null) item {
         val default = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvGridDetails
         val on = choice.gridDetails ?: default
+        val onOff = if (on) stringResource(R.string.customize_panel_on) else stringResource(R.string.customize_panel_off)
         ListItem(
             selected = false,
             onClick = { details(!on) },
-            headlineContent = { Text("Stationary title details") },
-            supportingContent = { Text((if (on) "The focused title's details stay at the top" else "The posters fill the page, with names under them") + if (choice.gridDetails == null) " · the Default Layout's" else "") },
-            trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
-            modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
+            headlineContent = { Text(stringResource(R.string.customize_panel_grid_details)) },
+            supportingContent = { Text((if (on) stringResource(R.string.customize_panel_grid_details_on) else stringResource(R.string.customize_panel_grid_details_off)).let { if (choice.gridDetails == null) stringResource(R.string.customize_panel_default_layouts, it) else it }) },
+            trailingContent = { Text(onOff, color = dev.nitrate.tv.ui.theme.accentText()) },
+            modifier = Modifier.semantics { stateDescription = onOff },
         )
     }
     // The plain grids: how many titles across (kept per view).
     if (choice.rows != true && !choice.view.columnChoices.isEmpty()) item {
         Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Columns", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.customize_panel_columns), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Posters can leave it to the room there is (two big rows without the title details).
-                if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text("Automatic") }
+                if (choice.view == dev.nitrate.core.pages.BrowseView.GRID) FilterChip(selected = choice.columns == null, onClick = { choice.onColumns(null) }) { Text(stringResource(R.string.customize_panel_automatic)) }
                 choice.view.columnChoices.forEach { n -> FilterChip(selected = n == choice.columns, onClick = { choice.onColumns(n) }) { Text("$n") } }
             }
         }
@@ -482,14 +487,14 @@ private fun LazyListScope.everywhereSection(container: AppContainer, first: Focu
     item {
         val user = container.server.userId
         val profile by remember(user) { user?.let { container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
-        Heading("Your display profile", profile?.let { "“$it”" })
+        Heading(stringResource(R.string.customize_panel_your_profile), profile?.let { stringResource(R.string.customize_panel_profile_name, it) })
     }
     item {
         var shown by remember { mutableStateOf(false) }
         ListItem(
             selected = false, onClick = { shown = true },
-            headlineContent = { Text("What's shown") },
-            supportingContent = { Text("What is written about titles everywhere: ratings, year, runtime, end time, plots, logos…") },
+            headlineContent = { Text(stringResource(R.string.customize_panel_whats_shown)) },
+            supportingContent = { Text(stringResource(R.string.customize_panel_whats_shown_detail)) },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = Modifier.focusRequester(first),
         )
@@ -506,9 +511,9 @@ private fun LazyListScope.everywhereSection(container: AppContainer, first: Focu
     item {
         val prefs = rememberStoredPrefs(container)
         Column {
-            dev.nitrate.tv.ui.rows.ToggleItem("Which row this is", prefs.tvRowMarker) { on -> container.changePrefs { it.copy(tvRowMarker = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem("Clock", prefs.tvClock) { on -> container.changePrefs { it.copy(tvClock = on) } }
-            dev.nitrate.tv.ui.rows.ToggleItem("Caption box", prefs.tvCaptionBox) { on -> container.changePrefs { it.copy(tvCaptionBox = on) } }
+            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_row_marker), prefs.tvRowMarker) { on -> container.changePrefs { it.copy(tvRowMarker = on) } }
+            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_clock), prefs.tvClock) { on -> container.changePrefs { it.copy(tvClock = on) } }
+            dev.nitrate.tv.ui.rows.ToggleItem(stringResource(R.string.customize_panel_caption_box), prefs.tvCaptionBox) { on -> container.changePrefs { it.copy(tvCaptionBox = on) } }
         }
     }
 }
@@ -541,47 +546,47 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
             // Where this page's layout comes from, before any of its choices.
             // Words, not a stop: nothing to press here.
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (own) "Its own layout" else "Uses the Default Layout", style = MaterialTheme.typography.titleMedium)
+                Text(if (own) stringResource(R.string.customize_panel_own_layout) else stringResource(R.string.customize_panel_uses_default), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (own) "Changes here apply to this page only" else "Changing anything below gives this page its own layout",
+                    if (own) stringResource(R.string.customize_panel_own_layout_note) else stringResource(R.string.customize_panel_uses_default_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             // A named look sets everything below at once; the choices under it fine-tune it.
             val preset = dev.nitrate.core.pages.LayoutPreset.matching(look)
-            ChoiceItem("Look", preset?.label ?: "Your own", first?.let { Modifier.focusRequester(it) } ?: Modifier) {
+            ChoiceItem(stringResource(R.string.customize_panel_look), preset?.label ?: stringResource(R.string.customize_panel_your_own), first?.let { Modifier.focusRequester(it) } ?: Modifier) {
                 val next = dev.nitrate.core.pages.LayoutPreset.entries.let { all -> all[((preset?.ordinal ?: -1) + 1) % all.size] }
                 container.changePrefs { dev.nitrate.core.pages.PageLooks.applyToPage(it, owner, next) }
             }
-            ChoiceItem("Arrangement", arrangement.label) {
+            ChoiceItem(stringResource(R.string.customize_panel_arrangement), arrangement.label) {
                 set { it.copy(arrangement = (it.arrangement ?: PageArrangement.ROWS).next()) }
             }
             // Stacked rows keep their summary at the top left: no corner to choose there.
-            if (arrangement != PageArrangement.STACKED) ChoiceItem("Caption corner", (look.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).label) {
+            if (arrangement != PageArrangement.STACKED) ChoiceItem(stringResource(R.string.customize_panel_caption_corner), (look.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).label) {
                 set { it.copy(captionCorner = (it.captionCorner ?: dev.nitrate.core.pages.CaptionCorner.ALTERNATE).cycleNext()) }
             }
-            ChoiceItem("Caption size", (look.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).label) {
+            ChoiceItem(stringResource(R.string.customize_panel_caption_size), (look.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).label) {
                 set { it.copy(captionSize = (it.captionSize ?: dev.nitrate.core.pages.CaptionSize.NORMAL).cycleNext()) }
             }
             if (arrangement != PageArrangement.FULL_ART) {
-                ChoiceItem("Focus style", (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_focus_style), (look.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).label) {
                     set { it.copy(focusStyle = (it.focusStyle ?: dev.nitrate.core.pages.FocusStyle.GROW).cycleNext()) }
                 }
-                ChoiceItem("Card corners", (look.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_card_corners), (look.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).label) {
                     set { it.copy(cardCorners = (it.cardCorners ?: dev.nitrate.core.pages.CardCorners.ROUNDED).cycleNext()) }
                 }
-                ChoiceItem("Card spacing", (look.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).label) {
+                ChoiceItem(stringResource(R.string.customize_panel_card_spacing), (look.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).label) {
                     set { it.copy(cardSpacing = (it.cardSpacing ?: dev.nitrate.core.pages.CardSpacing.NORMAL).cycleNext()) }
                 }
             }
             if (arrangement == PageArrangement.FULL_ART) {
-                ChoiceItem("Up/Down", if (look.upDownAlong == true) "Along the row, then rows" else "Between rows") {
+                ChoiceItem(stringResource(R.string.customize_panel_up_down), if (look.upDownAlong == true) stringResource(R.string.customize_panel_along_row) else stringResource(R.string.customize_panel_between_rows)) {
                     set { it.copy(upDownAlong = it.upDownAlong != true) }
                 }
             }
             if (arrangement.oneAtATime) {
-                ChoiceItem("Row position", (look.rowPlace ?: RowPlace.BOTTOM).label) { set { it.copy(rowPlace = (it.rowPlace ?: RowPlace.BOTTOM).cycleNext()) } }
-                ChoiceItem("Row length", (look.rowExtent ?: RowExtent.FULL).label) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
+                ChoiceItem(stringResource(R.string.customize_panel_row_position), (look.rowPlace ?: RowPlace.BOTTOM).label) { set { it.copy(rowPlace = (it.rowPlace ?: RowPlace.BOTTOM).cycleNext()) } }
+                ChoiceItem(stringResource(R.string.customize_panel_row_length), (look.rowExtent ?: RowExtent.FULL).label) { set { it.copy(rowExtent = (it.rowExtent ?: RowExtent.FULL).cycleNext()) } }
             }
             // Changes that reach past this page's own choices: buttons, each asking first.
             // One under the other, so ▼ meets them in order.
@@ -589,22 +594,22 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
                 Modifier.padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text("Save as Default Layout…") }
-                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text("Reset to Default Layout…") }
+                androidx.tv.material3.OutlinedButton(onClick = { asking = "every" }) { Text(stringResource(R.string.customize_panel_save_default_more)) }
+                if (own) androidx.tv.material3.OutlinedButton(onClick = { asking = "back" }) { Text(stringResource(R.string.customize_panel_reset_default_more)) }
             }
         }
         when (asking) {
             "every" -> ConfirmChange(
-                "Save as Default Layout?",
-                listOf("This page's layout becomes the Default Layout, and this page uses it.") + defaultLayoutLines(container, prefs, except = owner),
-                action = "Save as Default Layout",
+                stringResource(R.string.customize_panel_save_default_title),
+                listOf(stringResource(R.string.customize_panel_save_default_body)) + defaultLayoutLines(container, prefs, except = owner),
+                action = stringResource(R.string.customize_panel_save_default),
                 onConfirm = { container.changePrefs { PageLooks.saveAsDefault(it, owner) } },
                 onDismiss = { asking = null },
             )
             "back" -> ConfirmChange(
-                "Reset to Default Layout?",
-                listOf("This page's own layout is removed, and it uses the Default Layout."),
-                action = "Reset to Default Layout",
+                stringResource(R.string.customize_panel_reset_default_title),
+                listOf(stringResource(R.string.customize_panel_reset_default_body)),
+                action = stringResource(R.string.customize_panel_reset_default),
                 onConfirm = { container.changePrefs { PageLooks.reset(it, owner) } },
                 onDismiss = { asking = null },
             )

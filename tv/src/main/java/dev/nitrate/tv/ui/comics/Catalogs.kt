@@ -56,6 +56,8 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 48.dp
 
@@ -72,10 +74,10 @@ fun CatalogsScreen(container: AppContainer, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(PagePadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Comic catalogs", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.catalogs_title), style = MaterialTheme.typography.headlineMedium)
                 when {
-                    catalogs == null -> "Loading…"
-                    catalogs?.isFailure == true -> "The server did not respond: ${catalogs?.exceptionOrNull()?.message}"
+                    catalogs == null -> stringResource(R.string.catalogs_loading)
+                    catalogs?.isFailure == true -> stringResource(R.string.catalogs_server_failed, catalogs?.exceptionOrNull()?.message.toString())
                     list.isEmpty() -> ComicCatalog.NONE_SET_UP
                     else -> null
                 }?.let { note -> Text(
@@ -109,12 +111,13 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
     var query by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val noResponse = stringResource(R.string.catalogs_feed_failed)
 
     suspend fun show(load: suspend () -> CatalogPage?) {
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: "The catalog did not respond." }
+            .onFailure { error = it.message ?: noResponse }
     }
     LaunchedEffect(c, target) {
         show { if (target == null) client.root() else client.open(target) }
@@ -145,25 +148,25 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(page?.title ?: c.name, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     // Tagging, converting and the rest of managing a library happen in CLU itself: on a phone or computer.
-                    if (c.kind == CatalogKind.CLU && target == null) OutlinedButton(onClick = { qr = true }) { Text("Open CLU on your phone") }
+                    if (c.kind == CatalogKind.CLU && target == null) OutlinedButton(onClick = { qr = true }) { Text(stringResource(R.string.catalogs_open_clu_on_phone)) }
                 }
                 if (qr) TvDialog({ qr = false }) {
-                    Text("Open CLU", style = MaterialTheme.typography.headlineSmall)
-                    Text("Scan with your phone", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.catalogs_open_clu), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.catalogs_scan_with_phone), style = MaterialTheme.typography.bodyMedium)
                     dev.nitrate.tv.ui.components.QrCode(c.url)
                     Text(c.url, style = MaterialTheme.typography.bodySmall)
                     val close = remember { FocusRequester() }
-                    Button(onClick = { qr = false }, modifier = Modifier.focusRequester(close)) { Text("Done") }
+                    Button(onClick = { qr = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.catalogs_done)) }
                     LaunchedEffect(Unit) { delay(80); runCatching { close.requestFocus() } }
                 }
                 if (page?.searchable == true) TvTextField(
-                    query, { query = it }, "Search ${c.name}", Modifier.width(640.dp),
+                    query, { query = it }, stringResource(R.string.catalogs_search, c.name), Modifier.width(640.dp),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) scope.launch { show { client.search(query.trim()) } } }),
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (page == null && error == null) Text("Loading…")
-                if (page != null && items.isEmpty()) Text("No items found.")
+                if (page == null && error == null) Text(stringResource(R.string.catalogs_loading))
+                if (page != null && items.isEmpty()) Text(stringResource(R.string.catalogs_no_items))
             }
         }
         items(sections, key = { "s" + it.id }, span = { GridItemSpan(2) }) { s ->

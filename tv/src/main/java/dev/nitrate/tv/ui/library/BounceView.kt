@@ -57,6 +57,8 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** How many titles fly at once: small posters, so plenty to pick from. */
 const val BOUNCE_MAX = 50
@@ -96,15 +98,15 @@ fun BounceBox(args: ShowArgs, modifier: Modifier = Modifier) {
     val total = if (letter == null && args.total >= 0) args.total else pool.size
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { picked = null; start = (start - BOUNCE_MAX).coerceAtLeast(0) }, enabled = picked != null || start > 0) { Text("◀ Previous ${BOUNCE_MAX}") }
-            OutlinedButton(onClick = { picked = pool.shuffled().take(BOUNCE_MAX).map { it.id } }) { Text("New set") }
-            OutlinedButton(onClick = { picked = null; if (start + BOUNCE_MAX < pool.size) start += BOUNCE_MAX }, enabled = picked != null || start + BOUNCE_MAX < pool.size) { Text("Next ${BOUNCE_MAX} ▶") }
-            if (letter != null) OutlinedButton(onClick = { letter = null; picked = null; start = 0 }) { Text("All letters") }
+            OutlinedButton(onClick = { picked = null; start = (start - BOUNCE_MAX).coerceAtLeast(0) }, enabled = picked != null || start > 0) { Text(stringResource(R.string.bounce_view_previous, BOUNCE_MAX)) }
+            OutlinedButton(onClick = { picked = pool.shuffled().take(BOUNCE_MAX).map { it.id } }) { Text(stringResource(R.string.bounce_view_new_set)) }
+            OutlinedButton(onClick = { picked = null; if (start + BOUNCE_MAX < pool.size) start += BOUNCE_MAX }, enabled = picked != null || start + BOUNCE_MAX < pool.size) { Text(stringResource(R.string.bounce_view_next, BOUNCE_MAX)) }
+            if (letter != null) OutlinedButton(onClick = { letter = null; picked = null; start = 0 }) { Text(stringResource(R.string.bounce_view_all_letters)) }
             Text(
                 when {
-                    picked != null -> "A random ${shown.size}" + (letter?.let { " from $it" } ?: "")
-                    shown.isEmpty() -> "No titles"
-                    else -> (letter?.let { "$it · " } ?: "") + "${start + 1}–${start + shown.size} of $total"
+                    picked != null -> letter?.let { stringResource(R.string.bounce_view_random_from, shown.size, it) } ?: stringResource(R.string.bounce_view_random, shown.size)
+                    shown.isEmpty() -> stringResource(R.string.bounce_view_no_titles)
+                    else -> letter?.let { stringResource(R.string.bounce_view_range_letter, it, start + 1, start + shown.size, total) } ?: stringResource(R.string.bounce_view_range, start + 1, start + shown.size, total)
                 },
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

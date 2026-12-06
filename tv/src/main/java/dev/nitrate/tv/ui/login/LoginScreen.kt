@@ -47,6 +47,8 @@ import dev.nitrate.core.model.ServerUser
 import dev.nitrate.core.model.SsoProvider
 import dev.nitrate.core.model.SsoStatus
 import dev.nitrate.tv.ui.components.QrCode
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private const val QUICK_CONNECT_POLL_MS = 3_000L
 
@@ -65,6 +67,8 @@ fun LoginScreen(
     var sso by remember { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    val wrongCredentials = stringResource(R.string.login_screen_wrong_credentials)
+    val signInFailed = stringResource(R.string.login_screen_sign_in_failed)
 
     val users by produceState(emptyList<ServerUser>(), serverUrl) { value = repository.publicUsers(serverUrl) }
     val quickConnectAvailable by produceState(false, serverUrl) { value = repository.quickConnectEnabled(serverUrl) }
@@ -78,7 +82,7 @@ fun LoginScreen(
             runCatching { repository.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
                 .onFailure {
-                    error = if (it is InvalidCredentialsException) "Incorrect username or password" else it.message ?: "Sign-in failed"
+                    error = if (it is InvalidCredentialsException) wrongCredentials else it.message ?: signInFailed
                 }
             busy = false
         }
@@ -96,12 +100,12 @@ fun LoginScreen(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Sign in", style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(R.string.login_screen_title), style = MaterialTheme.typography.displaySmall)
             Text(serverName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             if (provider != null || quickConnectAvailable) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                provider?.let { Button(onClick = { sso = true }) { Text("Sign in with ${it.name}") } }
-                if (quickConnectAvailable) Button(onClick = { quickConnect = true }) { Text("Sign in with Quick Connect") }
+                provider?.let { Button(onClick = { sso = true }) { Text(stringResource(R.string.login_screen_sign_in_with, it.name)) } }
+                if (quickConnectAvailable) Button(onClick = { quickConnect = true }) { Text(stringResource(R.string.login_screen_sign_in_quick_connect)) }
             }
 
             if (users.isNotEmpty()) {
@@ -119,19 +123,19 @@ fun LoginScreen(
             TvTextField(
                 value = username,
                 onValueChange = { username = it },
-                placeholder = "Username",
+                placeholder = stringResource(R.string.login_screen_username),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
             TvTextField(
                 value = password,
                 onValueChange = { password = it },
-                placeholder = "Password",
+                placeholder = stringResource(R.string.login_screen_password),
                 isPassword = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { signIn() }),
                 modifier = Modifier.focusRequester(passwordFocus),
             )
-            Button(onClick = ::signIn, enabled = !busy) { Text(if (busy) "Signing in…" else "Sign in") }
+            Button(onClick = ::signIn, enabled = !busy) { Text(if (busy) stringResource(R.string.login_screen_signing_in) else stringResource(R.string.login_screen_title)) }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
@@ -170,6 +174,7 @@ private fun QuickConnectPanel(
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     val cancelFocus = remember { FocusRequester() }
+    val quickConnectFailed = stringResource(R.string.login_screen_quick_connect_failed)
 
     LaunchedEffect(attempt) {
         error = null
@@ -180,15 +185,15 @@ private fun QuickConnectPanel(
             while (!repository.quickConnectApproved(request.secret)) delay(QUICK_CONNECT_POLL_MS)
             repository.finishQuickConnect(serverUrl, request.secret)
         }.onSuccess { onLoggedIn() }
-            .onFailure { error = it.message ?: "Quick Connect failed" }
+            .onFailure { error = it.message ?: quickConnectFailed }
     }
     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Quick Connect", style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(R.string.login_screen_quick_connect_title), style = MaterialTheme.typography.displaySmall)
             Text(
-                "On a device where you are already signed in, open Jellyfin, go to your profile, choose Quick Connect and enter this code:",
+                stringResource(R.string.login_screen_quick_connect_steps),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -199,11 +204,11 @@ private fun QuickConnectPanel(
                 color = MaterialTheme.colorScheme.primary,
                 letterSpacing = 6.sp,
             )
-            if (error == null) Text("Waiting for approval…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (error == null) Text(stringResource(R.string.login_screen_waiting_approval), color = MaterialTheme.colorScheme.onSurfaceVariant)
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (error != null) Button(onClick = { attempt++ }) { Text("Try again") }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text("Use a password instead") }
+                if (error != null) Button(onClick = { attempt++ }) { Text(stringResource(R.string.login_screen_try_again)) }
+                OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text(stringResource(R.string.login_screen_use_password)) }
             }
         }
     }
@@ -225,6 +230,7 @@ internal fun SsoPanel(
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     val cancelFocus = remember { FocusRequester() }
+    val signInFailed = stringResource(R.string.login_screen_sign_in_failed)
 
     LaunchedEffect(attempt) {
         error = null
@@ -241,7 +247,7 @@ internal fun SsoPanel(
                 }
             }
         }.onSuccess { onLoggedIn() }
-            .onFailure { error = it.message ?: "Sign-in failed" }
+            .onFailure { error = it.message ?: signInFailed }
     }
     LaunchedEffect(Unit) { runCatching { cancelFocus.requestFocus() } }
 
@@ -249,10 +255,9 @@ internal fun SsoPanel(
         Row(horizontalArrangement = Arrangement.spacedBy(48.dp), verticalAlignment = Alignment.CenterVertically) {
             request?.let { QrCode(it.url, size = 260.dp) }
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Sign in with ${provider.name}", style = MaterialTheme.typography.displaySmall)
+                Text(stringResource(R.string.login_screen_sign_in_with, provider.name), style = MaterialTheme.typography.displaySmall)
                 Text(
-                    "Scan the code with your phone's camera, check that the code below matches, and sign in there. " +
-                        "Or open this address on any device:",
+                    stringResource(R.string.login_screen_sso_steps),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -260,11 +265,11 @@ internal fun SsoPanel(
                     Text(it.url, style = MaterialTheme.typography.titleMedium)
                     Text(it.code, fontSize = 56.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 6.sp)
                 } ?: Text("…", fontSize = 56.sp)
-                if (error == null) Text("Waiting for you to sign in…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (error == null) Text(stringResource(R.string.login_screen_waiting_sign_in), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (error != null) Button(onClick = { attempt++ }) { Text("Try again") }
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text("Other ways to sign in") }
+                    if (error != null) Button(onClick = { attempt++ }) { Text(stringResource(R.string.login_screen_try_again)) }
+                    OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text(stringResource(R.string.login_screen_other_ways)) }
                 }
             }
         }

@@ -64,6 +64,9 @@ import dev.nitrate.tv.ui.playlist.PlaylistScreen
 import dev.nitrate.tv.ui.login.LoginScreen
 import dev.nitrate.tv.ui.player.PlayerScreen
 import kotlinx.serialization.Serializable
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 /** Settings → the hub: the settings in groups, the search box, and signing out (easy mode asks first). */
 @Composable
@@ -89,6 +92,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
             }
         } }
         var reportMessage by remember { mutableStateOf<String?>(null) }
+        val context = LocalContext.current
         // The Checkup's count, from what's kept here (no server question for it).
         val checkupDue by androidx.compose.runtime.produceState<Int?>(null) {
             value = runCatching { dev.nitrate.core.setup.Checkup.dueCount(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrNull()
@@ -102,76 +106,76 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOfNotNull(
                 companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
-                    dev.nitrate.tv.ui.settings.SettingsSection("Server update waiting", listOf(
+                    dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_server_update_waiting), listOf(
                         dev.nitrate.tv.ui.settings.SettingsLink("Nitrate Companion ${u.waiting}", u.summary) { nav.navigate(UpdatesRoute) },
                     ))
                 },
                 dev.nitrate.tv.ui.settings.SettingsSection(null, listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Picture & Sound", "Sound · speakers · frame rate · formats") { nav.navigate(SettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Subtitles", "Size · colour · background") { nav.navigate(SubtitleSettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Display", "Home · menu · colours · screensaver") { nav.navigate(DisplaySettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("While watching", "Recaps · credits · spoilers · theme music") { nav.navigate(WhileWatchingRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_picture_sound), stringResource(R.string.settings_hub_picture_sound_detail)) { nav.navigate(SettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_subtitles), stringResource(R.string.settings_hub_subtitles_detail)) { nav.navigate(SubtitleSettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_display), stringResource(R.string.settings_hub_display_detail)) { nav.navigate(DisplaySettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_while_watching), stringResource(R.string.settings_hub_while_watching_detail)) { nav.navigate(WhileWatchingRoute) },
                 )),
-                dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Switch user", "Users · PINs") { nav.navigate(ProfilesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Family", "Parent PIN · locked titles") { nav.navigate(FamilyRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Servers", "Local · VPN · remote") { nav.navigate(ServerAddressesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Server-side settings", "Languages · subtitles · permissions") { nav.navigate(ServerSettingsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Display profile") { nav.navigate(DisplayProfilesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Device backup") { nav.navigate(DeviceBackupRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Set up this device again") { container.setup.rerun() },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Sign out", container.server.serverUrl) { if (easy) askSignOut = true else signOut() },
+                dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_account_servers), listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_switch_user), stringResource(R.string.settings_hub_switch_user_detail)) { nav.navigate(ProfilesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_family), stringResource(R.string.settings_hub_family_detail)) { nav.navigate(FamilyRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_servers), stringResource(R.string.settings_hub_servers_detail)) { nav.navigate(ServerAddressesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_server_settings), stringResource(R.string.settings_hub_server_settings_detail)) { nav.navigate(ServerSettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_display_profile)) { nav.navigate(DisplayProfilesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_backup)) { nav.navigate(DeviceBackupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_setup_again)) { container.setup.rerun() },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_sign_out), container.server.serverUrl) { if (easy) askSignOut = true else signOut() },
                 )),
-                dev.nitrate.tv.ui.settings.SettingsSection("Your watching", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Comic catalogs", "OPDS · CLU") { nav.navigate(CatalogsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Your year") { nav.navigate(StatsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Packing for a trip") { nav.navigate(TripsRoute) },
+                dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_your_watching), listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_comic_catalogs), "OPDS · CLU") { nav.navigate(CatalogsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_your_year)) { nav.navigate(StatsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_trips)) { nav.navigate(TripsRoute) },
                 ) + (if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Watch diary") { nav.navigate(DiaryRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_diary)) { nav.navigate(DiaryRoute) },
                 ) else emptyList()) + (if (partnersOn) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Watch groups") { nav.navigate(WatchPartnersRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_watch_groups)) { nav.navigate(WatchPartnersRoute) },
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
-                dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "All up to date" else "$it to run" } ?: "What to run and how often") { nav.navigate(CheckupRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("What this device plays", "Reported, checked and chosen, per format") { nav.navigate(DevicePlaysRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test") { nav.navigate(AudioChannelTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · audio formats") { nav.navigate(TvCheckRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Sound Timing Check", "Drift passed through to the receiver") { nav.navigate(SoundTimingRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview") { nav.navigate(PlaybackOverviewRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Network · server · this TV") { nav.navigate(SpeedCheckRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Query analyzer") { nav.navigate(QueryAnalyzerRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Send device report", "To your server's logs") {
-                        reportMessage = "Sending…"
+                dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_tools), listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_checkup), checkupDue?.let { if (it == 0) stringResource(R.string.settings_hub_checkup_up_to_date) else stringResource(R.string.settings_hub_checkup_to_run, it) } ?: stringResource(R.string.settings_hub_checkup_detail)) { nav.navigate(CheckupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_plays), stringResource(R.string.settings_hub_device_plays_detail)) { nav.navigate(DevicePlaysRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_guide), stringResource(R.string.settings_hub_guide_detail)) { nav.navigate(GuideRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_advanced_playback), stringResource(R.string.settings_hub_advanced_playback_detail)) { nav.navigate(AdvancedPlaybackRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_test)) { nav.navigate(PlaybackTestRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_audio_test)) { nav.navigate(AudioChannelTestRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_tv_check), stringResource(R.string.settings_hub_tv_check_detail)) { nav.navigate(TvCheckRoute()) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_sound_timing), stringResource(R.string.settings_hub_sound_timing_detail)) { nav.navigate(SoundTimingRoute()) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_playback_overview)) { nav.navigate(PlaybackOverviewRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_speed_check), stringResource(R.string.settings_hub_speed_check_detail)) { nav.navigate(SpeedCheckRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_query_analyzer)) { nav.navigate(QueryAnalyzerRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_device_report), stringResource(R.string.settings_hub_device_report_detail)) {
+                        reportMessage = context.getString(R.string.settings_hub_sending)
                         scope.launch {
                             reportMessage = container.sendPlaybackReport().fold(
-                                { name -> "Device report saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                { e -> "Could not send the device report: ${e.message ?: e::class.simpleName}" },
+                                { name -> context.getString(R.string.settings_hub_report_saved, name) },
+                                { e -> context.getString(R.string.settings_hub_report_failed, (e.message ?: e::class.simpleName).toString()) },
                             )
                         }
                     },
                 ) + (if (crashKept) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Nitrate closed unexpectedly", "Send a report to your server") { reporting = true; reportingCrash = true },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash), stringResource(R.string.settings_hub_crash_detail)) { reporting = true; reportingCrash = true },
                 ) else emptyList()) + (if (account?.isAdmin == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Household devices") { nav.navigate(HouseholdDevicesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library health", "Missing art · duplicates · gaps") { nav.navigate(LibraryHealthRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_household)) { nav.navigate(HouseholdDevicesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_library_health), stringResource(R.string.settings_hub_library_health_detail)) { nav.navigate(LibraryHealthRoute) },
                 ) + (if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Library images overview") { nav.navigate(ImagesOverviewRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_images_overview)) { nav.navigate(ImagesOverviewRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Skip marks", "Intros · recaps · credits found") { nav.navigate(SkipMarksRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_skip_marks), stringResource(R.string.settings_hub_skip_marks_detail)) { nav.navigate(SkipMarksRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Starting ways of watching", "Subtitled or dubbed · by original language") { nav.navigate(WaysOfWatchingRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_ways), stringResource(R.string.settings_hub_ways_detail)) { nav.navigate(WaysOfWatchingRoute) },
                 ) else emptyList()) + listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Manage server", "Libraries · tasks · devices · users") { nav.navigate(ServerAdminRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_manage_server), stringResource(R.string.settings_hub_manage_server_detail)) { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),
-                dev.nitrate.tv.ui.settings.SettingsSection("About", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Updates", "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Plugins") { nav.navigate(PluginsRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Open-source licences") { nav.navigate(LicensesRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Send a report to your server", "Logs and this TV's details, for your server's admin") { reporting = true; reportingCrash = false },
+                dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_about), listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_updates), "Nitrate ${container.updater.versionName}") { nav.navigate(UpdatesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_plugins)) { nav.navigate(PluginsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_licences)) { nav.navigate(LicensesRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_crash_detail), stringResource(R.string.settings_hub_report_detail)) { reporting = true; reportingCrash = false },
                 )),
             ),
             message = reportMessage,
@@ -232,11 +236,11 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 Modifier.width(520.dp).background(MaterialTheme.colorScheme.surface, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)).padding(28.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
             ) {
-                Text("Sign out?", style = MaterialTheme.typography.headlineSmall)
-                Text("You will need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_hub_sign_out_title), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.settings_hub_sign_out_body), style = MaterialTheme.typography.bodyLarge)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { askSignOut = false }, modifier = Modifier.focusRequester(yes)) { Text("Cancel") }
-                    androidx.tv.material3.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text("Sign out") }
+                    androidx.tv.material3.Button(onClick = { askSignOut = false }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.cancel)) }
+                    androidx.tv.material3.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text(stringResource(R.string.settings_hub_sign_out)) }
                 }
             }
             LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }

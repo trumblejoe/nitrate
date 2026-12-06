@@ -29,6 +29,8 @@ import dev.nitrate.core.remote.RemoteSync
 import dev.nitrate.core.setup.PhoneCheck
 import dev.nitrate.core.setup.PhoneCheckPlan
 import kotlinx.coroutines.flow.first
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * The Checkup asking for a phone (core [PhoneCheck]): while this shows, the household's phones are
@@ -67,28 +69,28 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
         ) {
             val primary = remember { FocusRequester() }
             val again = remember { FocusRequester() }
-            needs?.let { Text("Requires your phone · $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            needs?.let { Text(stringResource(R.string.phone_check_waiting_requires, it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(PhoneCheck.TITLE, style = MaterialTheme.typography.headlineSmall)
             Text(
                 when (answer) {
-                    null -> "Waiting for your phone · open Nitrate on your phone"
-                    PhoneCheck.CHOICE_OPEN -> "Opened on your phone · start it there"
-                    else -> "Your phone declined"
+                    null -> stringResource(R.string.phone_check_waiting_waiting)
+                    PhoneCheck.CHOICE_OPEN -> stringResource(R.string.phone_check_waiting_opened)
+                    else -> stringResource(R.string.phone_check_waiting_declined)
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(PhoneCheck.words(plan), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Or on the phone: Settings › Tools › ${PhoneCheck.TITLE}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Keep Nitrate open here · sit where you watch", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.phone_check_waiting_on_phone, PhoneCheck.TITLE), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.phone_check_waiting_keep_open), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
                 if (answer != null && answer != PhoneCheck.CHOICE_OPEN) {
-                    Button(onClick = { round += 1; runCatching { primary.requestFocus() } }, modifier = Modifier.focusRequester(again)) { Text("Ask again") }
+                    Button(onClick = { round += 1; runCatching { primary.requestFocus() } }, modifier = Modifier.focusRequester(again)) { Text(stringResource(R.string.phone_check_waiting_ask_again)) }
                 }
                 if (onWithout != null) {
-                    Button(onClick = onWithout, modifier = Modifier.focusRequester(primary)) { Text("Continue without it") }
-                    OutlinedButton(onClick = onClose) { Text("Cancel") }
+                    Button(onClick = onWithout, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.phone_check_waiting_continue_without)) }
+                    OutlinedButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
                 } else {
-                    OutlinedButton(onClick = onClose, modifier = Modifier.focusRequester(primary)) { Text("Cancel") }
+                    OutlinedButton(onClick = onClose, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.cancel)) }
                 }
             }
             LaunchedEffect(Unit) { runCatching { primary.requestFocus() } }

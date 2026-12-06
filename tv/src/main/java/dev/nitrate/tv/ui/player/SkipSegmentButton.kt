@@ -11,11 +11,13 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Text
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.SegmentKind
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
-/** The words on the skip button for a segment, or null for kinds the TV doesn't offer to skip. */
-fun skipLabel(segment: MediaSegment): String? = when (segment.kind) {
-    SegmentKind.INTRO -> "Skip intro"
-    SegmentKind.RECAP -> "Skip recap"
+/** The words on the skip button for a segment (a string resource), or null for kinds the TV doesn't offer to skip. */
+fun skipLabel(segment: MediaSegment): Int? = when (segment.kind) {
+    SegmentKind.INTRO -> R.string.skip_segment_intro
+    SegmentKind.RECAP -> R.string.skip_segment_recap
     else -> null
 }
 
@@ -25,7 +27,7 @@ fun skipLabel(segment: MediaSegment): String? = when (segment.kind) {
  */
 @Composable
 fun SkipSegmentButton(segment: MediaSegment, takeFocus: Boolean, onSkip: () -> Unit, onFocus: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val label = skipLabel(segment) ?: return
+    val label = stringResource(skipLabel(segment) ?: return)
     val focus = rememberPromptFocus(segment, takeFocus)
     Button(onClick = onSkip, modifier = modifier.then(focus.modifier).onFocusChanged { onFocus(it.isFocused) }) { Text(label) }
 }

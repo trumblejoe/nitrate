@@ -31,6 +31,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.nitrate.core.pages.MenuStops
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * The menu's "More": every stop kept out of the menu itself, as large tiles (big words and icons,
@@ -47,9 +49,9 @@ fun MoreScreen() {
     val first = remember { FocusRequester() }
     MainMenu(MenuStops.MORE, overlay = false) {
         Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(group?.label ?: "More", style = MaterialTheme.typography.headlineMedium)
+            Text(group?.label ?: stringResource(R.string.more_screen_title), style = MaterialTheme.typography.headlineMedium)
             if (shown.isEmpty()) Text(
-                "Nothing to show",
+                stringResource(R.string.more_screen_empty),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyVerticalGrid(

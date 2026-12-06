@@ -41,6 +41,8 @@ import dev.nitrate.android.storage.DisplaySettingsStore
 import dev.nitrate.tv.ui.rows.RowsPage
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.MediaItem
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 @Composable
 fun HomeScreen(
@@ -73,7 +75,7 @@ fun HomeScreen(
     val overrides by vm.overrides.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
-    if (editing) PageEditor("Home", vm, repository, libraryId = null, onDone = { editing = false })
+    if (editing) PageEditor(stringResource(R.string.home_screen_title), vm, repository, libraryId = null, onDone = { editing = false })
     val signOut: () -> Unit = onSignOut
 
     // Refresh "Continue Watching" when returning from the player or details.
@@ -121,7 +123,7 @@ fun HomeScreen(
     val tabs: (@Composable () -> Unit)? = if (sections.size < 2) null else {
         {
             SectionLabel(
-                "Home", section.label.takeIf { !section.isHome },
+                stringResource(R.string.home_screen_title), section.label.takeIf { !section.isHome },
                 Modifier.padding(start = 58.dp, end = 58.dp, top = 24.dp, bottom = 8.dp),
             )
         }
@@ -149,9 +151,9 @@ fun HomeScreen(
                 Text(s.message, color = MaterialTheme.colorScheme.error)
                 Spacer(Modifier.height(16.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = vm::refresh) { Text("Retry") }
-                    OutlinedButton(onClick = onOffline) { Text("Work offline") }
-                    OutlinedButton(onClick = signOut) { Text("Sign out") }
+                    Button(onClick = vm::refresh) { Text(stringResource(R.string.home_screen_retry)) }
+                    OutlinedButton(onClick = onOffline) { Text(stringResource(R.string.home_screen_work_offline)) }
+                    OutlinedButton(onClick = signOut) { Text(stringResource(R.string.home_screen_sign_out)) }
                 }
             }
         }
@@ -218,9 +220,9 @@ private fun PinnedPage(
         is RowsState.Loaded -> when {
             s.rows.isEmpty() -> Column(Modifier.fillMaxSize().padding(top = insets.top)) {
                 placedTabs()
-                Text("No rows yet",
+                Text(stringResource(R.string.home_screen_no_rows),
                     Modifier.padding(horizontal = 58.dp, vertical = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { editing = true }, modifier = Modifier.padding(horizontal = 58.dp)) { Text("Edit rows") }
+                OutlinedButton(onClick = { editing = true }, modifier = Modifier.padding(horizontal = 58.dp)) { Text(stringResource(R.string.home_screen_edit_rows)) }
             }
             else -> dev.nitrate.tv.ui.library.RowsOrTitles("rows/${PageKeys.custom(page.id)}", s.rows, repository, displaySettings, tabs, onOpen, onPlay, tabName = page.title, upTo = tabFocus) { header ->
                 androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides vm) {

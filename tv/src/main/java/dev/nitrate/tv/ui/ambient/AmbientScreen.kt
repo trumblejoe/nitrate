@@ -43,6 +43,8 @@ import dev.nitrate.core.ambient.AmbientSlide
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** When the remote was last pressed (any key, anywhere in the app), and whether the app is on screen. */
 object TvIdle {
@@ -125,7 +127,7 @@ fun AmbientScreen(slides: List<AmbientSlide>, server: MediaServer, onOpen: (Medi
             }
             Column(Modifier.align(Alignment.TopEnd).padding(horizontal = 72.dp, vertical = 48.dp), horizontalAlignment = Alignment.End) {
                 Text(time, style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Light, color = Color.White)
-                Text("OK to open", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
+                Text(stringResource(R.string.ambient_ok_to_open), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.6f))
             }
         }
     }

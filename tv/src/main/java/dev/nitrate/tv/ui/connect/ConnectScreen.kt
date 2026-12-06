@@ -32,6 +32,8 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.DiscoveredServer
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 @Composable
 fun ConnectScreen(
@@ -46,6 +48,7 @@ fun ConnectScreen(
     val found = remember { mutableStateListOf<DiscoveredServer>() }
     val firstServer = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
+    val unreachable = stringResource(R.string.connect_screen_unreachable)
 
     // Broadcast discovery: servers on the same network answer within a few seconds.
     LaunchedEffect(searchRun) {
@@ -71,7 +74,7 @@ fun ConnectScreen(
                     val name = server.name
                     onConnected(server.address, name)
                 }
-                .onFailure { error = it.message ?: "Could not reach the server" }
+                .onFailure { error = it.message ?: unreachable }
             busy = false
         }
     }
@@ -79,13 +82,13 @@ fun ConnectScreen(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Nitrate", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
-            Text("Connect to your Jellyfin server", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.connect_screen_title), style = MaterialTheme.typography.titleLarge)
 
             Text(
                 when {
-                    found.isNotEmpty() -> "Found on your network"
-                    searching -> "Searching for servers on your network…"
-                    else -> "No servers found on your network"
+                    found.isNotEmpty() -> stringResource(R.string.connect_screen_found)
+                    searching -> stringResource(R.string.connect_screen_searching)
+                    else -> stringResource(R.string.connect_screen_none_found)
                 },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -100,20 +103,20 @@ fun ConnectScreen(
                 )
             }
             if (!searching && found.isEmpty()) {
-                OutlinedButton(onClick = { searchRun++ }) { Text("Search again") }
+                OutlinedButton(onClick = { searchRun++ }) { Text(stringResource(R.string.connect_screen_search_again)) }
             }
 
-            Text("Or enter an address", style = MaterialTheme.typography.labelLarge,
+            Text(stringResource(R.string.connect_screen_enter_address), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             TvTextField(
                 value = address,
                 onValueChange = { address = it },
-                placeholder = "e.g. 192.168.1.20:8096 or jellyfin.example.com",
+                placeholder = stringResource(R.string.connect_screen_address_placeholder),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { connect(address) }),
             )
             Button(onClick = { connect(address) }, enabled = !busy) {
-                Text(if (busy) "Connecting…" else "Connect")
+                Text(if (busy) stringResource(R.string.connect_screen_connecting) else stringResource(R.string.connect_screen_connect))
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }

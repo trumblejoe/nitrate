@@ -40,8 +40,11 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.playback.PlaybackSettingsRepository
 import dev.nitrate.core.playback.RemoteSubtitle
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import dev.nitrate.tv.R
 
-private val LANGUAGES = listOf("eng" to "English", "spa" to "Spanish", "fre" to "French", "ger" to "German", "ita" to "Italian", "por" to "Portuguese", "jpn" to "Japanese", "kor" to "Korean")
+private val LANGUAGES = listOf("eng" to R.string.subtitle_search_english, "spa" to R.string.subtitle_search_spanish, "fre" to R.string.subtitle_search_french, "ger" to R.string.subtitle_search_german, "ita" to R.string.subtitle_search_italian, "por" to R.string.subtitle_search_portuguese, "jpn" to R.string.subtitle_search_japanese, "kor" to R.string.subtitle_search_korean)
 
 /** Find subtitles on subtitle sites through the server, by language; [onDone] reloads with the new one. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -58,17 +61,17 @@ internal fun SubtitleSearch(repository: MediaServer, session: PlaybackSession, o
     }
     val first = remember { FocusRequester() }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Find subtitles", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-        OutlinedButton(onClick = onBack) { Text("Back") }
+        Text(stringResource(R.string.subtitle_search_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+        OutlinedButton(onClick = onBack) { Text(stringResource(R.string.subtitle_search_back)) }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        LANGUAGES.forEachIndexed { i, (code, name) -> FilterChip(selected = language == code, onClick = { language = code }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(name) } }
+        LANGUAGES.forEachIndexed { i, (code, name) -> FilterChip(selected = language == code, onClick = { language = code }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(stringResource(name)) } }
     }
     val list = results?.getOrNull()
     when {
-        results == null -> Text("Searching…")
-        list == null -> Text("Search failed. The server requires a subtitle provider plugin such as OpenSubtitles.", color = MaterialTheme.colorScheme.error)
-        list.isEmpty() -> Text("No subtitles found in that language.")
+        results == null -> Text(stringResource(R.string.subtitle_search_searching))
+        list == null -> Text(stringResource(R.string.subtitle_search_failed), color = MaterialTheme.colorScheme.error)
+        list.isEmpty() -> Text(stringResource(R.string.subtitle_search_none_found))
         else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
             items(list, key = { it.id }) { sub ->
                 ListItem(
@@ -80,8 +83,8 @@ internal fun SubtitleSearch(repository: MediaServer, session: PlaybackSession, o
                     },
                     headlineContent = { Text(sub.name, maxLines = 1) },
                     supportingContent = {
-                        Text(listOfNotNull(sub.provider, "Matches this file".takeIf { sub.hashMatch }, sub.downloads?.let { "$it downloads" }, "Forced".takeIf { sub.forced },
-                            "SDH".takeIf { sub.hearingImpaired }, "Downloading…".takeIf { downloading == sub.id }).joinToString(" · "))
+                        Text(listOfNotNull(sub.provider, stringResource(R.string.subtitle_search_matches_file).takeIf { sub.hashMatch }, sub.downloads?.let { pluralStringResource(R.plurals.subtitle_search_downloads, it, it) }, stringResource(R.string.subtitle_search_forced).takeIf { sub.forced },
+                            "SDH".takeIf { sub.hearingImpaired }, stringResource(R.string.subtitle_search_downloading).takeIf { downloading == sub.id }).joinToString(" · "))
                     },
                 )
             }

@@ -29,6 +29,8 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.core.account.ServerSettings
 import dev.nitrate.core.account.SettingReach
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Server-side settings: this account's settings as the Jellyfin server keeps them
@@ -49,35 +51,35 @@ fun ServerSettingsScreen(container: AppContainer) {
     ) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Server-side settings", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.server_settings_title), style = MaterialTheme.typography.headlineMedium)
                 ScopeTag(dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 val settings = result?.getOrNull()
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     OutlinedButton(onClick = {
                         settings ?: return@OutlinedButton
-                        message = "Saving…"
+                        message = context.getString(R.string.server_settings_saving)
                         scope.launch {
                             message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render()) }
-                                .fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" })
+                                .fold({ context.getString(R.string.server_settings_saved_as, it) }, { context.getString(R.string.save_failed, it.message.toString()) })
                         }
-                    }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text("Save to server logs") }
+                    }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.server_settings_save_to_logs)) }
                     OutlinedButton(onClick = {
                         settings ?: return@OutlinedButton
                         val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                         clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate server-side settings", settings.render()))
-                        message = if (clipboard != null) "Copied to this TV's clipboard" else "This TV has no clipboard"
-                    }, enabled = settings != null) { Text("Copy") }
+                        message = if (clipboard != null) context.getString(R.string.server_settings_copied) else context.getString(R.string.server_settings_no_clipboard)
+                    }, enabled = settings != null) { Text(stringResource(R.string.server_settings_copy)) }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                result?.exceptionOrNull()?.let { Text("Could not reach your server: ${it.message}", color = MaterialTheme.colorScheme.error) }
-                if (result == null) Text("Contacting your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                result?.exceptionOrNull()?.let { Text(stringResource(R.string.server_settings_unreachable, it.message.toString()), color = MaterialTheme.colorScheme.error) }
+                if (result == null) Text(stringResource(R.string.server_settings_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         result?.getOrNull()?.groups?.forEach { g ->
             item(key = g.title) {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp)) {
                     Text(g.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    g.where?.let { Text("Change in: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    g.where?.let { Text(stringResource(R.string.server_settings_change_in, it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             g.settings.forEach { s ->

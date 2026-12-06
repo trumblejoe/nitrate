@@ -65,6 +65,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 private const val CLIP_TIMEOUT_MS = 12_000L
@@ -223,7 +225,7 @@ fun PlaybackTestScreen(
         if (clip.kind == ClipKind.SUBTITLE) return player.runSubtitleClip(clip, context, playerView)
         val uri = clip.fromServer?.let { id -> server?.checkClipUrl(id) }
             ?: clip.fromLibrary?.let { id -> server?.videoFileUrl(id) } ?: clip.uri
-        var result = player.runClip(clip, uri) { decoder }.copy(toneMapped = toneMapped.get())
+        var result = player.runClip(clip, uri, context) { decoder }.copy(toneMapped = toneMapped.get())
         if (clip.kind == ClipKind.AUDIO && result.ok && audioEncoding in PCM_ENCODINGS) {
             val channels = tap.channels.takeIf { it > 0 }
             result = result.copy(channels = channels, placement = if (clip.channels > 2) dev.nitrate.core.playback.ChannelPlacement.judge(tap.levels()) else null)
@@ -241,7 +243,7 @@ fun PlaybackTestScreen(
                 answer = null
                 player.repeatMode = Player.REPEAT_MODE_OFF
             }
-            result = sawPicture(result, said)
+            result = sawPicture(context, result, said)
             runCatching { stopFocus.requestFocus() }
         }
         // Your own profile 7 file: how it really played (shown without a Dolby Vision decoder, it was its base layer).
@@ -334,15 +336,15 @@ fun PlaybackTestScreen(
         LazyColumn(Modifier.weight(1f).fillMaxHeight().fadingEdges(listState), state = listState, contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Playback test", style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.playback_test_title), style = MaterialTheme.typography.headlineMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = { runAll() }, enabled = running == null, modifier = Modifier.focusRequester(startFocus).onFocusChanged { startFocused = it.isFocused }) {
-                            Text(if (results.isEmpty()) "Start test" else "Run again")
+                            Text(if (results.isEmpty()) stringResource(R.string.playback_test_start) else stringResource(R.string.playback_test_run_again))
                         }
                         // An update added formats: just those, the rest kept.
                         val new = saved?.takeIf { it.deviceCheck?.clips?.isNotEmpty() == true }?.let { dev.nitrate.core.setup.Checkup.newPlaybackClips(it, capabilities) }.orEmpty()
-                        if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text("New ones only (${new.size})") }
-                        if (running != null) OutlinedButton(onClick = { job?.cancel(); running = null; player.stop() }, modifier = Modifier.focusRequester(stopFocus)) { Text("Stop") }
+                        if (new.isNotEmpty() && running == null) OutlinedButton(onClick = { runAll(new.toSet()) }) { Text(stringResource(R.string.playback_test_new_only, new.size)) }
+                        if (running != null) OutlinedButton(onClick = { job?.cancel(); running = null; player.stop() }, modifier = Modifier.focusRequester(stopFocus)) { Text(stringResource(R.string.playback_test_stop)) }
                     }
                 }
             }
@@ -350,20 +352,20 @@ fun PlaybackTestScreen(
             if (suggestions.isNotEmpty()) {
                 item {
                     Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Suggested changes", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(R.string.playback_test_suggested), style = MaterialTheme.typography.titleLarge)
                         for (s in suggestions) Text("• ${s.description}", style = MaterialTheme.typography.bodyMedium)
                         Button(onClick = {
                             scope.launch {
                                 store.update { current -> suggestions.fold(current) { acc, s -> s.apply(acc) } }
                                 applied++
                             }
-                        }) { Text("Apply to playback settings") }
+                        }) { Text(stringResource(R.string.playback_test_apply)) }
                     }
                 }
             } else if (running == null && results.isNotEmpty()) {
                 item {
                     Text(
-                        "No changes needed",
+                        stringResource(R.string.playback_test_no_changes),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(vertical = 12.dp),
@@ -375,12 +377,12 @@ fun PlaybackTestScreen(
                 val shown = refresh ?: saved?.deviceCheck?.refresh.takeIf { results.isEmpty() }
                 ListItem(
                     selected = false, onClick = {},
-                    headlineContent = { Text("Refresh-rate switch") },
+                    headlineContent = { Text(stringResource(R.string.playback_test_refresh_title)) },
                     supportingContent = {
                         Text(when {
-                            testingRefresh -> "Switching the TV to a film's rate and back…"
-                            shown == null -> "Not tested yet"
-                            else -> refreshText(shown)
+                            testingRefresh -> stringResource(R.string.playback_test_refresh_testing)
+                            shown == null -> stringResource(R.string.playback_test_not_tested)
+                            else -> refreshText(context, shown)
                         }, style = MaterialTheme.typography.bodySmall)
                     },
                 )
@@ -388,7 +390,7 @@ fun PlaybackTestScreen(
             saved?.deviceCheck?.takeIf { running == null && !testingRefresh }?.let { check ->
                 item(key = "saved") {
                     Text(
-                        "Saved " + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(check.atMs)),
+                        stringResource(R.string.playback_test_saved, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(check.atMs))),
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
@@ -400,17 +402,15 @@ fun PlaybackTestScreen(
             val software = PlaybackTest.softwareOnly(capabilities)
             if (software.isNotEmpty() || libraryList.isNotEmpty()) item(key = "library") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Your hardest files", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.playback_test_hardest_files), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        listOfNotNull(
-                            software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.codecLabel(it) }?.let { "$it in software" },
-                            "hardware formats near their limits",
-                        ).joinToString(" · ") + " · requires the Nitrate Companion",
+                        software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.codecLabel(it) }?.let { stringResource(R.string.playback_test_hardest_software, it) }
+                            ?: stringResource(R.string.playback_test_hardest_hardware),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     saved?.deviceCheck?.takeIf { libraryList.isEmpty() }?.let { check ->
                         PlaybackTest.sampleCodecs(capabilities).mapNotNull { c -> check.clips[PlaybackTest.libraryKey(c)]?.let { c to it } }.forEach { (c, r) ->
-                            Text("${dev.nitrate.core.playback.codecLabel(c)}: ${r.outcome.label}" + (if (r.shown + r.dropped > 0) ", ${r.dropped} of ${r.shown + r.dropped} frames dropped" else ""),
+                            Text(if (r.shown + r.dropped > 0) stringResource(R.string.playback_test_library_result_dropped, dev.nitrate.core.playback.codecLabel(c), r.outcome.label, r.dropped, r.shown + r.dropped) else stringResource(R.string.playback_test_library_result, dev.nitrate.core.playback.codecLabel(c), r.outcome.label),
                                 style = MaterialTheme.typography.bodySmall)
                         }
                     }
@@ -422,8 +422,8 @@ fun PlaybackTestScreen(
             // HE-AAC and Dolby Vision profile 7 have no free encoder, so they're tried on the library's own files, when it has some.
             item(key = "own-files") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Your own HE-AAC and profile 7 files", style = MaterialTheme.typography.titleMedium)
-                    Text("Tested when your library has them · requires the Nitrate Companion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.playback_test_own_files), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.playback_test_own_files_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     saved?.deviceCheck?.takeIf { ownFiles.isEmpty() }?.let { check ->
                         PlaybackTest.LIBRARY_ONLY.mapNotNull { PlaybackTest.libraryOnly(check, it) }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
@@ -435,7 +435,7 @@ fun PlaybackTestScreen(
             // Profile 7: each kind both ways; what they find chooses how profile 7 plays here, by itself.
             item(key = "profile7") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Dolby Vision profile 7", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.playback_test_profile7), style = MaterialTheme.typography.titleMedium)
                 }
             }
             items(profile7List, key = { it.key }) { clip ->
@@ -455,7 +455,7 @@ fun PlaybackTestScreen(
                 }
             }
             decoder?.let {
-                Text("Decoder: $it", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.playback_test_decoder, it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
             asking?.let { clip -> PictureQuestion(clip) { said -> answer?.complete(said) } }
         }
@@ -463,10 +463,10 @@ fun PlaybackTestScreen(
 }
 
 /** A profile 7 clip's result after the user said whether the preview showed a picture. */
-internal fun sawPicture(result: ClipResult, said: dev.nitrate.core.playback.Answer): ClipResult = when (said) {
-    dev.nitrate.core.playback.Answer.NO -> result.copy(outcome = Outcome.FAILED, detail = "No picture: you saw it stay black (${result.detail.replaceFirstChar { it.lowercase() }})")
-    dev.nitrate.core.playback.Answer.YES -> result.copy(detail = result.detail + "; you saw a picture")
-    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = result.detail + "; you were not sure about the picture")
+internal fun sawPicture(context: android.content.Context, result: ClipResult, said: dev.nitrate.core.playback.Answer): ClipResult = when (said) {
+    dev.nitrate.core.playback.Answer.NO -> result.copy(outcome = Outcome.FAILED, detail = context.getString(R.string.playback_test_saw_black, result.detail.replaceFirstChar { it.lowercase() }))
+    dev.nitrate.core.playback.Answer.YES -> result.copy(detail = context.getString(R.string.playback_test_saw_picture, result.detail))
+    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = context.getString(R.string.playback_test_saw_unsure, result.detail))
 }
 
 /**
@@ -483,15 +483,15 @@ internal fun PictureQuestion(clip: TestClip, onAnswer: (dev.nitrate.core.playbac
         }
     }
     Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Is the preview showing a picture?", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.playback_test_picture_question), style = MaterialTheme.typography.titleMedium)
         Text(
             clip.label,
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onAnswer(dev.nitrate.core.playback.Answer.YES) }, modifier = Modifier.focusRequester(yes)) { Text("Yes, a picture") }
-            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.NO) }) { Text("No, the screen is black") }
-            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.UNSURE) }) { Text("Not sure") }
+            Button(onClick = { onAnswer(dev.nitrate.core.playback.Answer.YES) }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.playback_test_picture_yes)) }
+            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.NO) }) { Text(stringResource(R.string.playback_test_picture_no)) }
+            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.UNSURE) }) { Text(stringResource(R.string.playback_test_picture_unsure)) }
         }
     }
 }
@@ -503,18 +503,18 @@ private val PCM_ENCODINGS = setOf(
 )
 
 /** The refresh-rate test in words. */
-internal fun refreshText(r: dev.nitrate.core.playback.RefreshCheck): String {
+internal fun refreshText(context: android.content.Context, r: dev.nitrate.core.playback.RefreshCheck): String {
     fun hz(v: Float) = "%.3f".format(v).trimEnd('0').trimEnd('.')
-    if (r.fromHz == r.toHz) return "This TV offers no film rate (23.976 or 24 Hz) to switch to from ${hz(r.fromHz)} Hz"
-    if (!r.switched) return "Asked for ${hz(r.toHz)} Hz, but the TV stayed at ${hz(r.fromHz)} Hz" + if (dev.nitrate.tv.ui.player.isFireTv()) " (on Fire TV, turn on Match Original Frame Rate)" else ""
-    val black = r.blackMs?.let { "about %.1f s".format(it / 1000.0) } ?: "a moment"
+    if (r.fromHz == r.toHz) return context.getString(R.string.playback_test_refresh_no_film_rate, hz(r.fromHz))
+    if (!r.switched) return if (dev.nitrate.tv.ui.player.isFireTv()) context.getString(R.string.playback_test_refresh_stayed_fire_tv, hz(r.toHz), hz(r.fromHz)) else context.getString(R.string.playback_test_refresh_stayed, hz(r.toHz), hz(r.fromHz))
+    val black = r.blackMs?.let { context.getString(R.string.playback_test_refresh_black_about, it / 1000.0) } ?: context.getString(R.string.playback_test_refresh_black_moment)
     val back = r.surroundBackMs
     val surround = when {
-        r.surroundBefore.isEmpty() -> "no surround passthrough to lose"
-        back != null -> "surround passthrough back after %.1f s".format(back / 1000.0)
-        else -> "surround passthrough did not return within the wait"
+        r.surroundBefore.isEmpty() -> context.getString(R.string.playback_test_refresh_no_surround)
+        back != null -> context.getString(R.string.playback_test_refresh_surround_back, back / 1000.0)
+        else -> context.getString(R.string.playback_test_refresh_surround_lost)
     }
-    return "${hz(r.fromHz)} → ${hz(r.toHz)} Hz: $black of black; $surround"
+    return context.getString(R.string.playback_test_refresh_result, hz(r.fromHz), hz(r.toHz), black, surround)
 }
 
 @Composable
@@ -526,15 +526,15 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
         headlineContent = { Text(clip.label) },
         supportingContent = {
             Column {
-                if (clip.kind != ClipKind.SUBTITLE) Text("TV reports: " + if (claimed) "supported" else "not supported", style = MaterialTheme.typography.bodySmall)
+                if (clip.kind != ClipKind.SUBTITLE) Text(if (claimed) stringResource(R.string.playback_test_reports_supported) else stringResource(R.string.playback_test_reports_unsupported), style = MaterialTheme.typography.bodySmall)
                 result?.let {
-                    val decoderNote = it.decoder?.let { d -> " · $d" + if (it.softwareDecoder) " (software)" else "" }.orEmpty() +
-                        when (it.toneMapped) { true -> " · tone-mapped to SDR here"; false -> " · not tone-mapped here"; null -> "" }
+                    val decoderNote = it.decoder?.let { d -> " · " + if (it.softwareDecoder) stringResource(R.string.playback_test_decoder_software, d) else d }.orEmpty() +
+                        when (it.toneMapped) { true -> " · " + stringResource(R.string.playback_test_tone_mapped); false -> " · " + stringResource(R.string.playback_test_not_tone_mapped); null -> "" }
                     Text(it.detail + decoderNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (mismatch) {
                     Text(
-                        if (claimed) "Reported as supported, but does not play properly" else "Plays, although the TV does not report it",
+                        if (claimed) stringResource(R.string.playback_test_mismatch_claimed) else stringResource(R.string.playback_test_mismatch_unclaimed),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (claimed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                     )
@@ -544,7 +544,7 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
         trailingContent = {
             Text(
                 when {
-                    active -> "Testing…"
+                    active -> stringResource(R.string.playback_test_testing)
                     result == null -> "–"
                     else -> result.outcome.label
                 },
@@ -561,7 +561,7 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
 
 /** Plays one clip to the end (or failure/timeout) and grades it. */
 @OptIn(UnstableApi::class)
-private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: () -> String?): ClipResult {
+private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, context: android.content.Context, decoderName: () -> String?): ClipResult {
     stop()
     clearMediaItems()
     // A library file's sound alone (its HE-AAC test) leaves its picture out, so only the sound is tried.
@@ -598,12 +598,12 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: 
         }
     }
 
-    if (finished == null) return ClipResult(clip, Outcome.FAILED, decoderName(), "Timed out without finishing")
+    if (finished == null) return ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_timed_out))
     (finished.exceptionOrNull() as? PlaybackException)?.let {
         return ClipResult(clip, Outcome.FAILED, decoderName(), it.errorCodeName)
     }
 
-    if (clip.kind == ClipKind.AUDIO) return ClipResult(clip, Outcome.PASSED, decoderName(), "Played to the end")
+    if (clip.kind == ClipKind.AUDIO) return ClipResult(clip, Outcome.PASSED, decoderName(), context.getString(R.string.playback_test_played_to_end))
 
     val counters = videoDecoderCounters?.also { it.ensureUpdated() }
     // Profile 8.1 falls back to plain HEVC without a Dolby Vision decoder; that isn't Dolby Vision.
@@ -616,13 +616,13 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: 
     val dropped = (counters?.droppedBufferCount ?: 0) + if (clip.fromLibrary != null) 0 else (counters?.skippedOutputBufferCount ?: 0)
     val total = rendered + dropped
     return when {
-        rendered < 5 -> ClipResult(clip, Outcome.FAILED, decoderName(), "No frames shown", rendered, dropped)
+        rendered < 5 -> ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_no_frames), rendered, dropped)
         total > 0 && dropped.toDouble() / total > (if (clip.fromLibrary != null) PlaybackTest.LIBRARY_MAX_DROPPED_SHARE else MAX_DROPPED_SHARE) ->
-            ClipResult(clip, Outcome.SLOW, decoderName(), "Dropped $dropped of $total frames", rendered, dropped)
+            ClipResult(clip, Outcome.SLOW, decoderName(), context.getString(R.string.playback_test_dropped_frames, dropped, total), rendered, dropped)
         dvFallback && clip.dolbyVisionProfile == 5 ->
-            ClipResult(clip, Outcome.FAILED, decoderName(), "Decoded without Dolby Vision, so the colours are wrong", rendered, dropped)
-        dvFallback -> ClipResult(clip, Outcome.FALLBACK, decoderName(), "No Dolby Vision decoder used; showed the HDR10 base layer", rendered, dropped)
-        else -> ClipResult(clip, Outcome.PASSED, decoderName(), "Showed $rendered frames" + if (dropped > 0) ", dropped $dropped" else "", rendered, dropped)
+            ClipResult(clip, Outcome.FAILED, decoderName(), context.getString(R.string.playback_test_dv_wrong_colours), rendered, dropped)
+        dvFallback -> ClipResult(clip, Outcome.FALLBACK, decoderName(), context.getString(R.string.playback_test_dv_base_layer), rendered, dropped)
+        else -> ClipResult(clip, Outcome.PASSED, decoderName(), if (dropped > 0) context.getString(R.string.playback_test_showed_frames_dropped, rendered, dropped) else context.getString(R.string.playback_test_showed_frames, rendered), rendered, dropped)
     }
 }
 
@@ -635,8 +635,8 @@ private suspend fun ExoPlayer.runClip(clip: TestClip, uri: String, decoderName: 
  */
 @OptIn(UnstableApi::class)
 private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.content.Context, view: PlayerView?): ClipResult {
-    val kind = clip.subtitle ?: return ClipResult(clip, Outcome.FAILED, null, "Not a subtitle clip")
-    if (view == null) return ClipResult(clip, Outcome.FAILED, null, "No preview to draw on")
+    val kind = clip.subtitle ?: return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_not_subtitle_clip))
+    if (view == null) return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_no_preview))
     val libass = kind == dev.nitrate.core.playback.SubtitleKind.ASS && dev.nitrate.android.playback.AssSubtitleView.isAvailable
     stop()
     clearMediaItems()
@@ -648,7 +648,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
     val tracks = withTimeoutOrNull(CLIP_TIMEOUT_MS) {
         while (currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }) kotlinx.coroutines.delay(50)
         currentTracks
-    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: "Did not open")
+    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: context.getString(R.string.playback_test_did_not_open))
     val ass = view.assSubtitles()
     if (libass) {
         val script = context.assets.open("testclips/${PlaybackTest.SUBTITLE_CLIP.removeSuffix(".mkv")}.ass").use { it.readBytes() }
@@ -656,7 +656,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
         ass.setTrack(dev.nitrate.android.playback.AssTrack("playback-test", script, emptyList()))
     } else {
         val group = tracks.groups.firstOrNull { g -> g.type == androidx.media3.common.C.TRACK_TYPE_TEXT && g.mediaTrackGroup.getFormat(0).label == kind.trackTitle }
-            ?: return ClipResult(clip, Outcome.FAILED, null, "Its track was not offered")
+            ?: return ClipResult(clip, Outcome.FAILED, null, context.getString(R.string.playback_test_track_not_offered))
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
     }
