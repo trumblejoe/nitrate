@@ -241,7 +241,7 @@ public static partial class TrackPicking
         var windows = new List<(long Start, long End, string Why)>();
         foreach (var forced in forcedTracks)
         {
-            windows.AddRange(forced.Where(c => Plain(c.Text).Length > 0).Select(c => (c.StartMs, c.EndMs, "matches an existing forced track")));
+            windows.AddRange(forced.Where(c => Plain(c.Text).Length > 0).Select(c => (c.StartMs, c.EndMs, FromForcedTrack)));
         }
 
         if (hearingImpaired != null)
@@ -296,6 +296,9 @@ public static partial class TrackPicking
     /// (another dub, music over everything): listening is then not used for the track at all.
     /// </summary>
     public const double ListenedTooMany = 0.6;
+
+    /// <summary>Why a line was picked from an existing forced track of the same language.</summary>
+    public const string FromForcedTrack = "matches an existing forced track";
 
     /// <summary>Why a line was picked by listening, as the apps show it beside the other reasons.</summary>
     public const string HeardForeign = "heard as another language";

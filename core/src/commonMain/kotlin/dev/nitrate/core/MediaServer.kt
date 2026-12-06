@@ -456,8 +456,14 @@ interface MediaServer {
     /** Sets [itemId]'s tracks' default and forced tags in its MKV file (Companion `trackfixes`, admins); throws [dev.nitrate.core.diagnostics.TrackFixRefused] with the reason. */
     suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
-    /** Makes a signs and songs or foreign-language lines track beside [itemId]'s video from its full subtitle track [sourceIndex]. */
-    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+    /**
+     * Makes a signs and songs or foreign-language lines track beside [itemId]'s video from its full
+     * subtitle track [sourceIndex]: from [previewId]'s lines when given (see [previewTrack]).
+     */
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+
+    /** The lines such a track would have, nothing written yet; throws [dev.nitrate.core.diagnostics.TrackFixRefused] when there are none. */
+    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview = throw UnsupportedOperationException()
 
     /** Every change made to files through the track fixes, newest first. */
     suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> = emptyList()

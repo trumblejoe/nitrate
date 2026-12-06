@@ -139,3 +139,28 @@ public class ListeningTests
         Assert.False(byClip["noise"].Voice);
     }
 }
+
+public class SubtitleLanguageTests
+{
+    [Theory]
+    [InlineData("We ride at dawn, and you will come with us.", "eng", true)]
+    [InlineData("I don’t know what she just said.", "eng", true)]
+    [InlineData("¿Qué estás haciendo aquí, amigo?", "eng", false)]
+    [InlineData("Nous devons partir avant la nuit, c'est très dangereux.", "eng", false)]
+    [InlineData("[speaking Spanish]", "eng", false)]
+    [InlineData("(in Arabic)", "eng", false)]
+    [InlineData("Run!", "eng", null)]
+    [InlineData("Vamos, rápido, que no hay tiempo.", "spa", true)]
+    [InlineData("Anything at all", "jpn", null)]
+    public void ToldByCommonWords(string text, string language, bool? expected) =>
+        Assert.Equal(expected, SubtitleLanguage.ReadsAs(text, language));
+
+    [Fact]
+    public void ACowboysMockingSpanishLeftAsSpokenIsNotTranslated()
+    {
+        // Heard as Spanish; the English track shows the Spanish as spoken: no forced line.
+        Assert.False(SubtitleLanguage.ReadsAs("<i>Adiós, amigo. Hasta la vista.</i>", "eng"));
+        // The same moment translated: kept.
+        Assert.True(SubtitleLanguage.ReadsAs("<i>Goodbye, my friend. See you around.</i>", "eng"));
+    }
+}

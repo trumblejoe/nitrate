@@ -2208,7 +2208,8 @@ class JellyfinClient(
         if (companionHas("tracks")) companionApi.setMyWays(ways)
     }
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
-    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.makeTrack(itemId, kind, sourceIndex)
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) = companionApi.makeTrack(itemId, kind, sourceIndex, previewId)
+    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.previewTrack(itemId, kind, sourceIndex)
     override suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
         if (companionHas(dev.nitrate.core.diagnostics.TrackFixes.FEATURE)) companionApi.trackFixes() else emptyList()
     override suspend fun undoTrackFix(id: String) = companionApi.undoTrackFix(id)

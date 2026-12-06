@@ -2349,6 +2349,22 @@ class TvScreenshotTest {
         check(focusedHasText("Signs and songs")) { "Signs and songs is focused; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.MakeTrackPanel(c, anime) {} }
 
+    /** Make a subtitle track, Find lines: the lines found and why, Make track focused, nothing written yet. */
+    @Test fun makeTrackPreview() = shoot("tv-make-track-preview", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Signs and songs") } }
+        press("down")
+        check(focusedHasText("Foreign-language lines")) { "Foreign-language lines below; focused: ${focusedNodes()}" }
+        press("ok")
+        repeat(6) { if (!focusedHasText("Find lines")) press("down") }
+        check(focusedHasText("Find lines")) { "Find lines is reachable; focused: ${focusedNodes()}" }
+        press("ok")
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Make track") } }
+        check(shows("3 lines found")) { "how many lines were found" }
+        check(shows("heard as another language: 2")) { "why, per reason" }
+        check(shows("5:12 · We ride at dawn. Tell no one.")) { "the lines with their times" }
+        check(focusedHasText("Make track")) { "Make track takes focus; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.details.MakeTrackPanel(c, anime) {} }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("tv-skip-detail") { c -> dev.nitrate.tv.ui.settings.SkipDetailScreen(c, "show-west") }
 

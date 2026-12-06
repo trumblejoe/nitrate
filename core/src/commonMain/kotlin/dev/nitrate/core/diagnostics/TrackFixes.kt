@@ -30,6 +30,24 @@ data class TagChange(val index: Int, val default: Boolean? = null, val forced: B
 @Serializable
 data class TagChangeMade(val index: Int, val defaultBefore: Boolean, val forcedBefore: Boolean, val defaultAfter: Boolean, val forcedAfter: Boolean)
 
+
+/** One line a track would have: when it shows, its words, and why it was picked (the Companion's words). */
+@Serializable
+data class TrackPreviewLine(val startMs: Long, val endMs: Long, val text: String, val why: String)
+
+/**
+ * The lines a track would have before it is written: [id] makes the track from these same lines
+ * ([dev.nitrate.core.MediaServer.makeTrack] with it), [evidence] counts the lines per reason, and
+ * [note] says what the admin should know (untranslated lines left out, audio not listened to).
+ */
+@Serializable
+data class TrackPreview(
+    val id: String,
+    val lines: List<TrackPreviewLine> = emptyList(),
+    val evidence: Map<String, Int> = emptyMap(),
+    val note: String? = null,
+)
+
 /** A change made to a file, or a track made beside it (`GET /Nitrate/TrackFixes`). */
 @Serializable
 data class TrackFix(

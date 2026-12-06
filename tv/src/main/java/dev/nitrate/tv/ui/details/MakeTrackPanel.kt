@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,18 @@ import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
 /** Picture-based subtitle codecs: tracks are made from text subtitles only. */
+/** At most this many of the found lines are listed; the rest are counted. */
+private const val PREVIEW_LINES_SHOWN = 12
+
+/** A line's time as the player shows it ("5:12", "1:02:07"). */
+private fun previewTime(ms: Long): String {
+    val s = ms / 1000
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = (s % 60).toString().padStart(2, '0')
+    return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
+}
+
 private val PICTURE_SUBTITLES = setOf("pgssub", "hdmv_pgs_subtitle", "pgs", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub", "dvb_subtitle")
 
 /**
@@ -45,6 +58,8 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
     var sources by remember { mutableStateOf<List<TrackChoice>?>(null) }
     var source by remember { mutableStateOf<Int?>(null) }
     var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var finding by remember { mutableStateOf(false) }
+    var preview by remember { mutableStateOf<dev.nitrate.core.diagnostics.TrackPreview?>(null) }
     var working by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -66,6 +81,30 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
                 working -> Text(stringResource(R.string.make_track_working), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                finding -> Text(stringResource(R.string.make_track_finding), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                preview != null -> {
+                    // What would be written, and why; nothing is written until Make track.
+                    val found = preview!!
+                    Text(pluralStringResource(R.plurals.make_track_found, found.lines.size, found.lines.size), style = MaterialTheme.typography.titleMedium)
+                    found.evidence.forEach { (why, n) -> Text(stringResource(R.string.make_track_reason, why, n), style = MaterialTheme.typography.bodySmall) }
+                    found.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    found.lines.take(PREVIEW_LINES_SHOWN).forEach { line ->
+                        Text(stringResource(R.string.make_track_line, previewTime(line.startMs), line.text), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    }
+                    val more = found.lines.size - PREVIEW_LINES_SHOWN
+                    if (more > 0) Text(pluralStringResource(R.plurals.make_track_more, more, more), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(modifier = Modifier.focusRequester(first), onClick = {
+                            working = true
+                            scope.launch {
+                                result = runCatching { container.makeTrack(item, kind, source!!, found.id) }
+                                    .fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
+                                working = false
+                            }
+                        }) { Text(stringResource(R.string.make_track_go)) }
+                        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    }
+                }
                 list == null -> Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 list.isEmpty() -> {
                     Text(stringResource(R.string.make_track_no_source))
@@ -96,18 +135,19 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     Text(stringResource(R.string.make_track_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = source != null, onClick = {
-                            working = true
+                            finding = true
                             scope.launch {
-                                result = runCatching { container.makeTrack(item, kind, source!!) }
-                                    .fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
-                                working = false
+                                runCatching { container.previewTrack(item, kind, source!!) }
+                                    .onSuccess { preview = it }
+                                    .onFailure { result = it.message ?: "" }
+                                finding = false
                             }
-                        }) { Text(stringResource(R.string.make_track_go)) }
+                        }) { Text(stringResource(R.string.make_track_find)) }
                         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                     }
                 }
             }
         }
     }
-    LaunchedEffect(sources == null, result == null) { runCatching { first.requestFocus() } }
+    LaunchedEffect(sources == null, result == null, preview == null) { runCatching { first.requestFocus() } }
 }

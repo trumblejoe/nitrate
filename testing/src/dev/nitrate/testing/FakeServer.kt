@@ -214,8 +214,20 @@ class FakeServer : MediaServer {
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) =
         dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_200_000L, "joe", itemId, "tags",
             changes.map { dev.nitrate.core.diagnostics.TagChangeMade(it.index, true, true, it.default ?: true, it.forced ?: true) }).also { trackFixesMade.add(0, it) }
-    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int) =
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) =
         dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_300_000L, "joe", itemId, kind, lines = 37).also { trackFixesMade.add(0, it) }
+    /** A foreign-lines preview: two lines heard, one from the hearing-impaired track, one untranslated line left out. */
+    var trackPreview = dev.nitrate.core.diagnostics.TrackPreview(
+        "pv1",
+        listOf(
+            dev.nitrate.core.diagnostics.TrackPreviewLine(312_000, 315_500, "We ride at dawn. Tell no one.", "heard as another language"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(1_204_000, 1_207_000, "The horses are ready.", "marked as Dothraki in the hearing-impaired track"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(2_610_000, 2_612_500, "Leave him. He is not one of us.", "heard as another language"),
+        ),
+        mapOf("heard as another language" to 2, "marked as Dothraki in the hearing-impaired track" to 1),
+        "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
+    )
+    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = trackPreview
     override suspend fun undoTrackFix(id: String) = trackFixesMade.first { it.id == id }.copy(undone = true).also { u -> trackFixesMade.replaceAll { if (it.id == id) u else it } }
 
 

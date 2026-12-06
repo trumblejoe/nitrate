@@ -221,8 +221,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
 
     // ---- Track fixes (feature `trackfixes`, admins) ----
 
-    private suspend fun trackFix(block: suspend () -> io.ktor.client.statement.HttpResponse): dev.nitrate.core.diagnostics.TrackFix {
-        val response = try {
+    private suspend fun trackFix(block: suspend () -> io.ktor.client.statement.HttpResponse): dev.nitrate.core.diagnostics.TrackFix =
+        JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackFix>(refusable(block).bodyAsText()).let { it.copy(itemId = normalizeId(it.itemId)) }
+
+    /** A track fix call: a 409 is the Companion's reason, thrown as [dev.nitrate.core.diagnostics.TrackFixRefused]. */
+    private suspend fun refusable(block: suspend () -> io.ktor.client.statement.HttpResponse): io.ktor.client.statement.HttpResponse {
+        return try {
             block()
         } catch (e: ClientRequestException) {
             if (e.response.status == HttpStatusCode.Conflict) {
@@ -231,7 +235,6 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
             throw e
         }
-        return JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackFix>(response.bodyAsText()).let { it.copy(itemId = normalizeId(it.itemId)) }
     }
 
     /** Sets [itemId]'s tracks' default and forced tags in its MKV file, in place. */
@@ -242,14 +245,23 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     /** Makes a signs and songs ([kind] "signs") or foreign-language lines ("foreign") track from [itemId]'s full subtitle track [sourceIndex], beside the video. */
-    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = trackFix {
         client.http.post(client.url("Nitrate", "TrackFixes", "Track")) {
-            json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex))
+            json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex, previewId))
             // Listening to the audio for the lines the subtitles leave unsettled takes minutes; the
             // Companion finishes the track even if this stops waiting (it shows under the changes made).
             timeout { requestTimeoutMillis = MAKE_TRACK_WAIT_MS }
         }
     }
+
+    /** The lines a track would have (nothing written); its id then makes the track from them. */
+    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =
+        JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackPreview>(refusable {
+            client.http.post(client.url("Nitrate", "TrackFixes", "Track", "Preview")) {
+                json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex))
+                timeout { requestTimeoutMillis = MAKE_TRACK_WAIT_MS }
+            }
+        }.bodyAsText())
 
     /** Every change made to files, newest first. */
     suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
@@ -877,7 +889,7 @@ internal data class TagChangeDto(val index: Int, val default: Boolean?, val forc
 internal data class FixTagsDto(val itemId: String, val changes: List<TagChangeDto>)
 
 @kotlinx.serialization.Serializable
-internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int)
+internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int, val previewId: String? = null)
 
 @kotlinx.serialization.Serializable
 internal data class TrackFixProblemDto(val message: String? = null)

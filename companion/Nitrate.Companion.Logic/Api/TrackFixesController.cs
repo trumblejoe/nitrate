@@ -24,7 +24,7 @@ public record FixTagsIn(Guid ItemId, IReadOnlyList<TagChangeIn>? Changes);
 /// <param name="ItemId">The title.</param>
 /// <param name="Kind">"signs" or "foreign".</param>
 /// <param name="SourceIndex">The full subtitle track's stream index.</param>
-public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex);
+public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? PreviewId = null);
 
 /// <summary>Why a fix could not be made, in words for the admin.</summary>
 /// <param name="Message">The reason.</param>
@@ -89,7 +89,25 @@ public class TrackFixesController : ControllerBase
         // walked away from is still made (it shows under Changes made to files). Bounded on its own.
         _ = cancellationToken;
         using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
-        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token)).ConfigureAwait(false);
+        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.PreviewId)).ConfigureAwait(false);
+    }
+
+    /// <summary>The lines a track would have, nothing written: its id then makes the track from them (Track with PreviewId).</summary>
+    [HttpPost("Track/Preview")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackPreviewOut>> PreviewTrack([FromBody] MakeTrackIn body, CancellationToken cancellationToken)
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        // As making one: listening takes minutes and isn't stopped when the app stops waiting.
+        _ = cancellationToken;
+        using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
+        return await Run(() => _fixer.PreviewTrackAsync(body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token)).ConfigureAwait(false);
     }
 
     /// <summary>Undoes a change: the tags put back, or the made track removed.</summary>
@@ -107,7 +125,7 @@ public class TrackFixesController : ControllerBase
         return await Run(() => _fixer.UndoAsync(user.Username, id, cancellationToken)).ConfigureAwait(false);
     }
 
-    private async Task<ActionResult<TrackFixOut>> Run(Func<Task<TrackFixOut>> fix)
+    private async Task<ActionResult<T>> Run<T>(Func<Task<T>> fix)
     {
         try
         {

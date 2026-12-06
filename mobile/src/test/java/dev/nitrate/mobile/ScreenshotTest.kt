@@ -486,6 +486,21 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.MakeTrackDialog(actions, anime) {}
     }
 
+    /** Make a subtitle track, Find lines: what would be written and why, the untranslated line left out, nothing written yet. */
+    @Test fun makeTrackPreview() = shoot("phone-make-track-preview", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        compose.onNodeWithText("Foreign-language lines").performClick()
+        compose.onNodeWithText("Find lines").performClick()
+        compose.waitForIdle()
+        settle(400)
+        compose.onNodeWithText("3 lines found", substring = true).assertExists()
+        compose.onNodeWithText("heard as another language: 2").assertExists()
+        compose.onNodeWithText("left out", substring = true).assertExists()
+        compose.onNodeWithText("5:12 · We ride at dawn. Tell no one.").assertExists()
+        compose.onNodeWithText("Make track").assertExists()
+    }) { actions ->
+        dev.nitrate.mobile.ui.MakeTrackDialog(actions, anime) {}
+    }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("phone-skip-detail") { dev.nitrate.mobile.ui.SkipDetailScreen(it, "show-west") }
 

@@ -1817,8 +1817,12 @@ class AppContainer(
     }
 
     /** Makes a [kind] track (signs and songs, or foreign-language lines) beside [item]'s video from its full subtitle track [sourceIndex]. */
-    suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix =
-        server.makeTrack(item.id, kind, sourceIndex)
+    suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix =
+        server.makeTrack(item.id, kind, sourceIndex, previewId)
+
+    /** The lines a track would have, for the admin to look over before it is written. */
+    suspend fun previewTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =
+        server.previewTrack(item.id, kind, sourceIndex)
 
     /** The changes made to files, newest first, each with its title's name (episodes by number, never their names). */
     suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, String>> {

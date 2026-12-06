@@ -47,6 +47,16 @@ public record TrackFixOut(
     long FileWritten = 0,
     bool Undone = false);
 
+/// <summary>One line a track would have: when it shows, its words (styling removed) and why it was picked.</summary>
+public record PreviewLineOut(long StartMs, long EndMs, string Text, string Why);
+
+/// <summary>
+/// The lines a track would have, before anything is written: its id makes the track from these
+/// same lines (kept an hour), with how many lines each reason gave and anything the admin should
+/// know (lines left out as untranslated, audio that could not be listened to).
+/// </summary>
+public record TrackPreviewOut(string Id, IReadOnlyList<PreviewLineOut> Lines, IReadOnlyDictionary<string, int> Evidence, string? Note);
+
 /// <summary>Why a fix could not be made: shown to the admin as it is.</summary>
 public class TrackFixException : Exception
 {
@@ -95,6 +105,7 @@ public class TrackFixer
     private readonly IFileSystem? _fileSystem;
     private readonly IMediaEncoder? _encoder;
     private readonly Nitrate.Companion.Hosting.IListening? _listening;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Picking> _previews = new();
     private readonly TimeProvider _time;
     private readonly ILogger<TrackFixer> _log;
 
@@ -186,11 +197,91 @@ public class TrackFixer
         return fix;
     }
 
+    /// <summary>How long a preview's lines are kept for making the track from them.</summary>
+    public static readonly TimeSpan PreviewKept = TimeSpan.FromHours(1);
+
+    /// <summary>
+    /// Finds the lines a [kind] track ("signs" or "foreign") made from [itemId]'s full subtitle
+    /// track [sourceIndex] would have, without writing anything: shown to the admin first, then
+    /// made from these same lines (<see cref="MakeTrackAsync"/> with the preview's id), so listening
+    /// runs once. Throws when no lines could be identified.
+    /// </summary>
+    public async Task<TrackPreviewOut> PreviewTrackAsync(Guid itemId, string kind, int sourceIndex, CancellationToken cancellationToken)
+    {
+        var picking = await PickAsync(itemId, kind, sourceIndex, cancellationToken).ConfigureAwait(false);
+        var id = Guid.NewGuid().ToString("N");
+        foreach (var old in _previews.Where(p => _time.GetUtcNow() - p.Value.At > PreviewKept).Select(p => p.Key).ToList())
+        {
+            _previews.TryRemove(old, out _);
+        }
+
+        _previews[id] = picking;
+        return new TrackPreviewOut(
+            id,
+            picking.Picked.Select(p => new PreviewLineOut(p.Cue.StartMs, p.Cue.EndMs, TrackPicking.Plain(p.Cue.Text), p.Why)).ToList(),
+            picking.Picked.GroupBy(p => p.Why).ToDictionary(g => g.Key, g => g.Count()),
+            picking.Note);
+    }
+
     /// <summary>
     /// Makes a [kind] track ("signs" or "foreign") from [itemId]'s full subtitle track [sourceIndex]
-    /// and writes it beside the video; throws when no lines could be identified.
+    /// and writes it beside the video: from a preview's lines when [previewId] names one for the same
+    /// title, track and kind, else picked now. Throws when no lines could be identified.
     /// </summary>
-    public async Task<TrackFixOut> MakeTrackAsync(string user, Guid itemId, string kind, int sourceIndex, CancellationToken cancellationToken)
+    public async Task<TrackFixOut> MakeTrackAsync(string user, Guid itemId, string kind, int sourceIndex, CancellationToken cancellationToken, string? previewId = null)
+    {
+        var picking = previewId != null && _previews.TryRemove(previewId, out var kept) && kept.ItemId == itemId && kept.Kind == kind && kept.SourceIndex == sourceIndex
+            ? kept
+            : await PickAsync(itemId, kind, sourceIndex, cancellationToken).ConfigureAwait(false);
+        var (item, path, full, picked, listeningNote) = (picking.Item, picking.Path, picking.Full, picking.Picked, picking.Note);
+        var made = MadePath(path, picking.SourceLanguage, kind, full.IsAss);
+        if (File.Exists(made))
+        {
+            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+        }
+
+        try
+        {
+            await using var file = new FileStream(made, FileMode.CreateNew, FileAccess.Write);
+            await using var writer = new StreamWriter(file, new System.Text.UTF8Encoding(false));
+            await writer.WriteAsync(TrackPicking.Write(full, picked.Select(p => p.Cue))).ConfigureAwait(false);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
+        }
+
+        var evidence = picked.GroupBy(p => p.Why).ToDictionary(g => g.Key, g => g.Count());
+        var fix = new TrackFixOut(
+            Guid.NewGuid().ToString("N"),
+            _time.GetUtcNow().ToUnixTimeMilliseconds(),
+            user,
+            itemId.ToString("N", CultureInfo.InvariantCulture),
+            kind,
+            path,
+            Array.Empty<TagChangeOut>(),
+            MadeFile: made,
+            Lines: picked.Count,
+            Evidence: evidence);
+        Keep(fix);
+        Rescan(item);
+        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
+        return fix;
+    }
+
+
+    /// <summary>Where a made track goes: beside the video, named so Jellyfin reads its language, kind and forced flag.</summary>
+    private static string MadePath(string video, string? language, string kind, bool ass)
+    {
+        var label = kind == "signs" ? "Signs and songs" : "Foreign lines";
+        var language3 = string.IsNullOrWhiteSpace(language) ? "und" : language.ToLowerInvariant();
+        return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(video)!, $"{System.IO.Path.GetFileNameWithoutExtension(video)}.{language3}.{label}.forced.{(ass ? "ass" : "srt")}");
+    }
+
+    /// <summary>The lines picked for a track, kept between a preview and making it.</summary>
+    private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, string? Note, string? SourceLanguage, DateTimeOffset At);
+
+    private async Task<Picking> PickAsync(Guid itemId, string kind, int sourceIndex, CancellationToken cancellationToken)
     {
         if (kind is not ("signs" or "foreign"))
         {
@@ -208,8 +299,14 @@ public class TrackFixer
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken, priority: true).ConfigureAwait(false);
         var full = TrackPicking.Read(text, extension);
+        if (File.Exists(MadePath(path, source.Language, kind, full.IsAss)))
+        {
+            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+        }
+
         IReadOnlyList<PickedCue> picked;
         string? listeningNote = null;
+        var untranslated = 0;
         if (kind == "signs")
         {
             var candidates = TrackPicking.Signs(full.Cues);
@@ -285,51 +382,33 @@ public class TrackFixer
                     picked = picked.Concat(TrackPicking.ForeignByListening(lines)).OrderBy(p => p.Cue.StartMs).ToList();
                 }
             }
+
+            // Translated lines only: a line the full track shows as spoken, or only describes, is
+            // meant to be understood by no one, so a forced track would add nothing (an existing
+            // forced track's lines are kept as they are: someone chose them).
+            var before = picked.Count;
+            picked = picked.Where(p => p.Why == TrackPicking.FromForcedTrack || SubtitleLanguage.ReadsAs(p.Cue.Text, Language3(language)) != false).ToList();
+            untranslated = before - picked.Count;
         }
 
+        var note = string.Join(" ", new[]
+        {
+            untranslated switch
+            {
+                0 => null,
+                1 => "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
+                _ => $"{untranslated} lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.",
+            },
+            listeningNote,
+        }.Where(n => n != null));
         if (picked.Count == 0)
         {
-            throw new TrackFixException(kind == "signs"
+            throw new TrackFixException((kind == "signs"
                 ? "No signs or songs could be identified in this subtitle track."
-                : "No foreign-language lines could be identified from this title's subtitles or by listening to its audio." + (listeningNote == null ? string.Empty : " " + listeningNote));
+                : "No foreign-language lines could be identified from this title's subtitles or by listening to its audio.") + (note.Length == 0 ? string.Empty : " " + note));
         }
 
-        var label = kind == "signs" ? "Signs and songs" : "Foreign lines";
-        var language3 = string.IsNullOrWhiteSpace(source.Language) ? "und" : source.Language.ToLowerInvariant();
-        var ext = full.IsAss ? "ass" : "srt";
-        var made = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, $"{System.IO.Path.GetFileNameWithoutExtension(path)}.{language3}.{label}.forced.{ext}");
-        if (File.Exists(made))
-        {
-            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
-        }
-
-        try
-        {
-            await using var file = new FileStream(made, FileMode.CreateNew, FileAccess.Write);
-            await using var writer = new StreamWriter(file, new System.Text.UTF8Encoding(false));
-            await writer.WriteAsync(TrackPicking.Write(full, picked.Select(p => p.Cue))).ConfigureAwait(false);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
-        }
-
-        var evidence = picked.GroupBy(p => p.Why).ToDictionary(g => g.Key, g => g.Count());
-        var fix = new TrackFixOut(
-            Guid.NewGuid().ToString("N"),
-            _time.GetUtcNow().ToUnixTimeMilliseconds(),
-            user,
-            itemId.ToString("N", CultureInfo.InvariantCulture),
-            kind,
-            path,
-            Array.Empty<TagChangeOut>(),
-            MadeFile: made,
-            Lines: picked.Count,
-            Evidence: evidence);
-        Keep(fix);
-        Rescan(item);
-        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
-        return fix;
+        return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note.Length == 0 ? null : note, source.Language, _time.GetUtcNow());
     }
 
     /// <summary>Undoes change [id]: puts the tags back (only if the file is unchanged since), or removes the made track.</summary>
