@@ -4311,11 +4311,13 @@ class TvScreenshotTest {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Deal three picks")).fetchSemanticsNodes().isNotEmpty()) { "Deal" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("13+")).fetchSemanticsNodes().isNotEmpty()) { "the age limit, guests or not" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /** Easy mode: no mood step. */
     @Test fun movieNightEasy() = shoot("tv-movie-night-easy", setup = { c -> c.movieNights.showForTests(nightState()) }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Mood")).fetchSemanticsNodes().isEmpty()) { "no mood in easy mode" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Age")).fetchSemanticsNodes().isNotEmpty()) { "the age limit stays in easy mode" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = true, onPlay = {}) }
 
     /**

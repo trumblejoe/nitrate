@@ -59,6 +59,29 @@ enum class Mood(val label: String, private val genres: Set<String>, private val 
     }
 }
 
+/**
+ * The oldest age a pick may be rated for, on the age scale every country's ratings share
+ * (core `family/RatingScale`: Jellyfin's own list, Nitrate's table for the rest: "PG-13" 13, "TV-MA" 17,
+ * "15" 15, "FSK 16" 16). [ANY] lets everything in; under a limit an unrated title is left out, as the
+ * Family lock and the guest rules do.
+ */
+@Serializable
+enum class AgeLimit(val maxAge: Int?, val label: String) {
+    ANY(null, "Any"),
+    ALL_AGES(0, "All ages"),
+    SEVEN(7, "7+"),
+    TEN(10, "10+"),
+    THIRTEEN(13, "13+"),
+    SIXTEEN(16, "16+");
+
+    /** Whether a title rated [rating] (its own, else its show's) fits, by [scale]. */
+    fun fits(rating: String?, scale: dev.nitrate.core.family.RatingScale): Boolean {
+        val max = maxAge ?: return true
+        val age = scale.ageOf(rating) ?: return false
+        return age <= max
+    }
+}
+
 /** Someone in the room. Guests have no account ([id] is the guest's own id on the night). */
 @Serializable
 data class NightPerson(val id: String, val name: String, val kind: Kind) {
@@ -96,10 +119,15 @@ data class Candidate(
     val collection: String? = null,
     /** A show's genres, for an episode's mood. */
     val showGenres: List<String> = emptyList(),
+    /** A show's age rating, for an episode that has none of its own. */
+    val showRating: String? = null,
     /** How well it suits everyone here, from the Companion (0 none, 1 best; never names anyone). */
     val roomFit: Double = 0.0,
 ) {
     val first: MediaItem get() = parts.first()
+    /** The rating it goes by: its own, else its show's. */
+    val rating: String? get() = first.officialRating?.takeIf { it.isNotBlank() } ?: showRating
+
     /** The title it belongs to: a show's id for an episode, else its own. */
     val titleId: String get() = first.seriesId ?: first.id
 }
@@ -162,7 +190,7 @@ object Deal {
 
     /**
      * Three picks (fewer when the library can't fill them): the most-voted queued title that fits
-     * the time takes the first place, then the best [candidates] that fit the time and [mood], one
+     * the time and [age] takes the first place, then the best [candidates] that fit the time, [mood] and [age], one
      * per title. [dealtBefore] (Deal again) go last. [seed] varies the order a little each deal.
      * [queued] gives a queued title's parts (null when it can't be played here).
      */
@@ -175,16 +203,18 @@ object Deal {
         queued: (QueuedTitle) -> Candidate? = { null },
         dealtBefore: Set<String> = emptySet(),
         seed: Int = 0,
+        age: AgeLimit = AgeLimit.ANY,
+        scale: dev.nitrate.core.family.RatingScale = dev.nitrate.core.family.RatingScale.BUILT_IN,
     ): List<Pick> {
         val picks = mutableListOf<Pick>()
         val titles = mutableSetOf<String>()
         Queue.ordered(queue).firstNotNullOfOrNull { q ->
-            queued(q)?.let { fitted(it, time) }?.takeIf { it.first.id !in dealtBefore }?.let { q to it }
+            queued(q)?.let { fitted(it, time) }?.takeIf { it.first.id !in dealtBefore && age.fits(it.rating, scale) }?.let { q to it }
         }?.let { (q, c) ->
             picks += Pick(c.parts, "From tonight's queue, added by ${q.addedBy}", c.groupId, fromQueue = true, groupTitleId = c.groupTitleId)
             titles += c.titleId
         }
-        val fitting = candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) }
+        val fitting = candidates.mapNotNull { fitted(it, time) }.filter { mood.fits(it.first, it.showGenres) && age.fits(it.rating, scale) }
         val (fresh, again) = fitting.partition { it.first.id !in dealtBefore }
         for (c in fresh.sortedByDescending { score(it, taste, seed) } + again.sortedByDescending { score(it, taste, seed) }) {
             if (picks.size >= COUNT) break

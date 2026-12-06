@@ -150,4 +150,26 @@ class MovieNightTest {
 
     private fun diary(genre: String, rating: Int) =
         DiaryEntry("d$genre$rating", "i$genre$rating", ItemKind.MOVIE, "x", null, null, null, null, 2020, 6_000_000, listOf(genre), 0, rating, null, false)
+
+    @Test fun theAgeLimitHoldsForEveryPickGuestsOrNot() {
+        fun rated(id: String, rating: String?) = film(id, 90).copy(officialRating = rating)
+        val scale = dev.nitrate.core.family.RatingScale.BUILT_IN
+        val library = listOf(c(rated("g", "G")), c(rated("pg", "PG")), c(rated("pg13", "PG-13")), c(rated("r", "R")), c(rated("tvma", "TV-MA")), c(rated("uk15", "15")), c(rated("none", null)))
+        val ten = Deal.deal(library, NightTime.TWO_HOURS, Mood.ANYTHING, age = AgeLimit.TEN, scale = scale).map { it.id }.toSet()
+        assertEquals(setOf("g", "pg"), ten, "unrated titles are left out under a limit")
+        val sixteen = Deal.deal(library, NightTime.TWO_HOURS, Mood.ANYTHING, age = AgeLimit.SIXTEEN, scale = scale).map { it.id }
+        assertTrue(sixteen.none { it in setOf("r", "tvma", "none") }, "R and TV-MA are 17: $sixteen")
+        assertEquals(3, Deal.deal(library, NightTime.TWO_HOURS, Mood.ANYTHING, age = AgeLimit.ANY, scale = scale).size)
+
+        // An episode without a rating of its own goes by its show's.
+        val ep = Candidate(listOf(ep("e1", "show", 1, 1)), showRating = "TV-Y7")
+        assertEquals(listOf("e1"), Deal.deal(listOf(ep), NightTime.HOUR, Mood.ANYTHING, age = AgeLimit.SEVEN, scale = scale).map { it.id })
+        assertTrue(Deal.deal(listOf(ep.copy(showRating = "TV-14")), NightTime.HOUR, Mood.ANYTHING, age = AgeLimit.TEN, scale = scale).isEmpty())
+
+        // A guest's queued title over the limit doesn't take a place.
+        val queued = Deal.deal(emptyList(), NightTime.TWO_HOURS, Mood.ANYTHING, queue = listOf(QueuedTitle("r", "Saw", "Marco", ups = 9)),
+            queued = { Candidate(listOf(rated("r", "R"))) }, age = AgeLimit.THIRTEEN, scale = scale)
+        assertTrue(queued.isEmpty())
+    }
 }
+

@@ -125,6 +125,14 @@ fun MovieNightScreen(actions: AppActions) {
                             Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label) }) }
                         }
                     }
+                    // Guests or not: the oldest age a pick may be rated for.
+                    Text("Age", style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = gap) {
+                        dev.nitrate.core.nights.AgeLimit.entries.forEach { a ->
+                            FilterChip(state.age == a, onClick = { nights.setAge(a) }, label = { Text(a.label) },
+                                modifier = Modifier.semantics { contentDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) "Any age" else "Age ${a.label}" })
+                        }
+                    }
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Button(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.fillMaxWidth()) { Text(if (state.dealing) "Dealing…" else "Deal three picks") }
                 }

@@ -38,7 +38,7 @@ object NightCandidates {
         val films = async { runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.MOVIE), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = FILMS)) }.getOrDefault(emptyList()) }
         val shows = async {
             val series = runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.SERIES), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = SHOWS)) }.getOrDefault(emptyList())
-            series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres) } } }.awaitAll().filterNotNull()
+            series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres, showRating = s.officialRating) } } }.awaitAll().filterNotNull()
         }
         val collections = async { collectionNext(server) }
         val forGroups = async {
@@ -49,7 +49,9 @@ object NightCandidates {
                 async {
                     runCatching { server.getItem(id) }.getOrNull()?.let { first ->
                         val rest = k.order.drop(k.order.indexOf(id) + 1).take(NightTime.MOST_PARTS - 1)
-                        Candidate(listOf(first) + rest.mapNotNull { r -> runCatching { server.getItem(r) }.getOrNull() }, groupId = g.id, groupName = g.label, groupTitleId = titleId)
+                        // An episode's own rating is often empty: its show's stands for it (one lookup per title, only where it's needed).
+                        val showRating = first.seriesId?.takeIf { first.officialRating.isNullOrBlank() }?.let { runCatching { server.getItem(it).officialRating }.getOrNull() }
+                        Candidate(listOf(first) + rest.mapNotNull { r -> runCatching { server.getItem(r) }.getOrNull() }, groupId = g.id, groupName = g.label, groupTitleId = titleId, showRating = showRating)
                     }
                 }
             }.awaitAll().filterNotNull()

@@ -408,6 +408,7 @@ class AppContainer(
             diaryOn = { companion.value?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true },
             nightsOn = { nightsAvailable() },
             shown = { family.shown(it) },
+            ratingScale = { family.scale() },
         )
     }
 

@@ -38,6 +38,8 @@ data class NightState(
     val onDevice: Set<String> = emptySet(),
     val time: NightTime = NightTime.TWO_HOURS,
     val mood: Mood = Mood.ANYTHING,
+    /** The oldest age a pick may be rated for, guests or not (Any: no limit). */
+    val age: dev.nitrate.core.nights.AgeLimit = dev.nitrate.core.nights.AgeLimit.ANY,
     val picks: List<Pick> = emptyList(),
     val dealing: Boolean = false,
     /** This device's votes, without the Companion (voter id → pick); with it the votes are [night]'s. */
@@ -107,6 +109,8 @@ class MovieNights(
     private val nightsOn: () -> Boolean = { false },
     /** Leaves out what this device locks (its lock on grown-up titles): picks queued by guests or read by id skip the lists' own filter. */
     private val shown: suspend (List<MediaItem>) -> List<MediaItem> = { it },
+    /** The age scale ratings are compared on (the Family lock's: the server's list, Nitrate's table for the rest). */
+    private val ratingScale: suspend () -> dev.nitrate.core.family.RatingScale = { dev.nitrate.core.family.RatingScale.BUILT_IN },
 ) {
     private val stateFlow = MutableStateFlow(NightState())
     val state: StateFlow<NightState> = stateFlow
@@ -183,6 +187,7 @@ class MovieNights(
 
     fun setTime(time: NightTime) = update { it.copy(time = time) }
     fun setMood(mood: Mood) = update { it.copy(mood = mood) }
+    fun setAge(age: dev.nitrate.core.nights.AgeLimit) = update { it.copy(age = age) }
 
     /** Deals three (Deal again: the ones just dealt go last). */
     fun deal() {
@@ -203,6 +208,7 @@ class MovieNights(
                 queue = night?.queue.orEmpty().mapIndexed { i, q -> q.asQueued(i) },
                 queued = { q -> queued[q.id] },
                 dealtBefore = dealtBefore.toSet(), seed = round++,
+                age = s.age, scale = ratingScale(),
             )
             val picks = NightCandidates.filledOut(server, dealt, s.time).let { all -> shown(all.map { it.item }).map { it.id }.toSet().let { keep -> all.filter { it.item.id in keep } } }
             dealtBefore += picks.map { it.id }
@@ -210,7 +216,7 @@ class MovieNights(
             update {
                 it.copy(
                     picks = picks, dealing = false, votes = emptyMap(), night = updated,
-                    note = if (picks.isEmpty()) "Nothing here fits ${s.time.label.lowercase()}${if (s.mood != Mood.ANYTHING) " and ${s.mood.label.lowercase()}" else ""}. Try more time or another mood." else null,
+                    note = if (picks.isEmpty()) noneFits(s) else null,
                 )
             }
         }
@@ -223,10 +229,23 @@ class MovieNights(
                 runCatching {
                     val item = server.getItem(q.itemId)
                     val first = if (item.kind == ItemKind.SERIES) server.nextUpFor(item.id) else item
-                    first?.let { q.itemId to Candidate(listOf(it), showGenres = item.genres) }
+                    first?.let { q.itemId to Candidate(listOf(it), showGenres = item.genres, showRating = item.officialRating) }
                 }.getOrNull()
             }
         }.awaitAll().filterNotNull().toMap()
+    }
+
+    /** "Nothing here fits about 2 hours, light and 10+. Try more time, another mood or another age." */
+    private fun noneFits(s: NightState): String {
+        val what = listOfNotNull(
+            s.time.label.lowercase(),
+            s.mood.takeIf { it != Mood.ANYTHING }?.label?.lowercase(),
+            s.age.takeIf { it != dev.nitrate.core.nights.AgeLimit.ANY }?.label?.lowercase(),
+        )
+        val tries = listOfNotNull("more time", "another mood".takeIf { s.mood != Mood.ANYTHING }, "another age".takeIf { s.age != dev.nitrate.core.nights.AgeLimit.ANY })
+        fun join(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " and " + l.last()
+        fun or(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " or " + l.last()
+        return "Nothing here fits ${join(what)}. Try ${or(tries)}."
     }
 
     /** Back to who, time and mood (the picks put away). */

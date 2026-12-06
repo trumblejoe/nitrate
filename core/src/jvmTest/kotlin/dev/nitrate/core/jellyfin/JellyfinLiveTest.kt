@@ -1471,6 +1471,12 @@ class JellyfinLiveTest {
         assertTrue("candidates from the library", candidates.isNotEmpty())
         val picks = dev.nitrate.core.nights.Deal.deal(candidates, dev.nitrate.core.nights.NightTime.ALL_NIGHT, dev.nitrate.core.nights.Mood.ANYTHING)
         assertTrue("dealt: $picks", picks.isNotEmpty())
+        // The age limit goes by each title's own rating (lists carry it): under 13+, only rated titles up to 13 (the fixture's "Third Film" is PG-13).
+        val scale = dev.nitrate.core.family.RatingScale.of(client.parentalRatings())
+        val teen = dev.nitrate.core.nights.Deal.deal(candidates, dev.nitrate.core.nights.NightTime.ALL_NIGHT, dev.nitrate.core.nights.Mood.ANYTHING,
+            age = dev.nitrate.core.nights.AgeLimit.THIRTEEN, scale = scale)
+        assertTrue("13+: $teen", teen.all { (scale.ageOf(it.item.officialRating) ?: 99) <= 13 })
+        if (System.getenv("JELLYFIN_FIXTURE") != null) assertTrue("the fixture's PG-13 film is dealt under 13+: $teen", teen.any { it.item.officialRating == "PG-13" })
         if (System.getenv("NITRATE_COMPANION") == null) return@runBlocking
         val night = client.startNight(dev.nitrate.core.nights.GuestRules())
         try {

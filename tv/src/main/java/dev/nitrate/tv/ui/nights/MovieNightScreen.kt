@@ -71,7 +71,7 @@ fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem)
     when {
         page == Page.QUEUE -> Queue(state, onBack = { page = Page.CHOICES }, onPlay = { id -> scope.launch { nights.playable(id)?.let(onPlay) } }, onRemove = nights::removeQueued, onRemoveGuest = nights::removeGuest)
         state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE })
-        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onRules = { rules = true }, onQueue = { page = Page.QUEUE })
+        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onRules = { rules = true }, onQueue = { page = Page.QUEUE })
     }
 }
 
@@ -86,7 +86,7 @@ private fun label(p: NightPerson, first: Boolean) = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onRules: () -> Unit, onQueue: () -> Unit) {
+private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onRules: () -> Unit, onQueue: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(state.people.isNotEmpty()) { if (state.people.isNotEmpty()) runCatching { first.requestFocus() } }
     val gap = Arrangement.spacedBy(10.dp)
@@ -110,6 +110,11 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                     Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label) } }
                 }
+            }
+            // Guests or not: the oldest age a pick may be rated for.
+            Text("Age", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) "Any age" else "Age ${a.label}" }) { Text(a.label) } }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = onDeal, enabled = !state.dealing) { Text(if (state.dealing) "Dealing…" else "Deal three picks") }
