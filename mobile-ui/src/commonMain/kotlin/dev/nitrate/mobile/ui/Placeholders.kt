@@ -26,6 +26,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.placeholders_loading
+import org.jetbrains.compose.resources.stringResource
 
 /*
  * What a page shows while it loads: quiet blocks in the shape of what's coming (the picture, the
@@ -39,7 +42,11 @@ fun PlaceholderBlock(modifier: Modifier = Modifier, shape: Shape = RoundedCorner
     Box(modifier.clip(shape).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)))
 }
 
-private fun Modifier.loading() = semantics { contentDescription = "Loading" }
+@Composable
+private fun Modifier.loading(): Modifier {
+    val label = stringResource(Res.string.placeholders_loading)
+    return semantics { contentDescription = label }
+}
 
 /** A details page on its way: the picture, title, facts, Play, the round actions and a row. */
 @Composable

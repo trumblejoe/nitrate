@@ -59,6 +59,28 @@ import dev.nitrate.core.pages.CustomPage
 import dev.nitrate.core.pages.PageKeys
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.custom_pages_add_rows
+import dev.nitrate.mobile.ui.res.custom_pages_back
+import dev.nitrate.mobile.ui.res.custom_pages_delete
+import dev.nitrate.mobile.ui.res.custom_pages_delete_page
+import dev.nitrate.mobile.ui.res.custom_pages_delete_text
+import dev.nitrate.mobile.ui.res.custom_pages_delete_title
+import dev.nitrate.mobile.ui.res.custom_pages_edit_rows
+import dev.nitrate.mobile.ui.res.custom_pages_empty
+import dev.nitrate.mobile.ui.res.custom_pages_more
+import dev.nitrate.mobile.ui.res.custom_pages_name
+import dev.nitrate.mobile.ui.res.custom_pages_name_example
+import dev.nitrate.mobile.ui.res.custom_pages_new_page
+import dev.nitrate.mobile.ui.res.custom_pages_new_page_button
+import dev.nitrate.mobile.ui.res.custom_pages_no_pages
+import dev.nitrate.mobile.ui.res.custom_pages_rename
+import dev.nitrate.mobile.ui.res.custom_pages_rename_title
+import dev.nitrate.mobile.ui.res.custom_pages_save
+import dev.nitrate.mobile.ui.res.custom_pages_show_on_home
+import dev.nitrate.mobile.ui.res.custom_pages_your_pages
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun rememberCustomPages(actions: AppActions): List<CustomPage> {
@@ -74,12 +96,12 @@ fun CustomPagesSection(actions: AppActions) {
     val pages = rememberCustomPages(actions)
     var creating by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader("Your pages", Modifier.padding(top = 8.dp)) {
-            TextButton(onClick = { creating = true }) { Text("+ New page", color = accentColor()) }
+        SectionHeader(stringResource(Res.string.custom_pages_your_pages), Modifier.padding(top = 8.dp)) {
+            TextButton(onClick = { creating = true }) { Text(stringResource(Res.string.custom_pages_new_page_button), color = accentColor()) }
         }
         if (pages.isEmpty()) {
             Text(
-                "No pages yet",
+                stringResource(Res.string.custom_pages_no_pages),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
@@ -91,7 +113,7 @@ fun CustomPagesSection(actions: AppActions) {
         }
     }
     if (creating) {
-        PageNameDialog("New page", "", onDismiss = { creating = false }) { title ->
+        PageNameDialog(stringResource(Res.string.custom_pages_new_page), "", onDismiss = { creating = false }) { title ->
             creating = false
             val user = actions.server.userId ?: return@PageNameDialog
             val page = CustomPage(newId(), title)
@@ -125,9 +147,9 @@ private fun PageNameDialog(title: String, initial: String, onDismiss: () -> Unit
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, placeholder = { Text("e.g. Friday night") }, singleLine = true) },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        text = { OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.custom_pages_name)) }, placeholder = { Text(stringResource(Res.string.custom_pages_name_example)) }, singleLine = true) },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(name.trim()) }) { Text(stringResource(Res.string.custom_pages_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -162,19 +184,19 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
-                        IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.custom_pages_back)) }
                         Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit rows") }
+                        IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.custom_pages_edit_rows)) }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "More") }
+                            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.custom_pages_more)) }
                             DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text("Rename") }, onClick = { menu = false; renaming = true })
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.custom_pages_rename)) }, onClick = { menu = false; renaming = true })
                                 DropdownMenuItem(
-                                    text = { Text("Show on Home") },
+                                    text = { Text(stringResource(Res.string.custom_pages_show_on_home)) },
                                     trailingIcon = { Switch(checked = page?.pinned == true, onCheckedChange = null) },
                                     onClick = { menu = false; savePages(pages.map { if (it.id == pageId) it.copy(pinned = !it.pinned) else it }) },
                                 )
-                                DropdownMenuItem(text = { Text("Delete page", color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; deleting = true })
+                                DropdownMenuItem(text = { Text(stringResource(Res.string.custom_pages_delete_page), color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; deleting = true })
                             }
                         }
                     }
@@ -186,8 +208,8 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
                 is RowsState.Loaded -> {
                     if (s.rows.isEmpty()) item {
                         Column(Modifier.fillMaxWidth().padding(ScreenPadding), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text("This page is empty", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            PillButton("Add rows", Icons.Default.Add, primary = true, onClick = { editing = true })
+                            Text(stringResource(Res.string.custom_pages_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            PillButton(stringResource(Res.string.custom_pages_add_rows), Icons.Default.Add, primary = true, onClick = { editing = true })
                         }
                     }
                     items(s.rows, key = { it.key }) { row -> Box(Modifier.animateItem()) { androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(title, vm, null) }) { CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) }) } } }
@@ -196,21 +218,21 @@ fun CustomPageScreen(actions: AppActions, pageId: String, editNow: Boolean) {
         }
     }
 
-    if (renaming && page != null) PageNameDialog("Rename page", page.title, onDismiss = { renaming = false }) { name ->
+    if (renaming && page != null) PageNameDialog(stringResource(Res.string.custom_pages_rename_title), page.title, onDismiss = { renaming = false }) { name ->
         renaming = false
         savePages(pages.map { if (it.id == pageId) it.copy(title = name) else it })
     }
     if (deleting) NitrateDialog(
         onDismissRequest = { deleting = false },
-        title = { Text("Delete “$title”?") },
-        text = { Text("Nothing on your server changes.") },
+        title = { Text(stringResource(Res.string.custom_pages_delete_title, title)) },
+        text = { Text(stringResource(Res.string.custom_pages_delete_text)) },
         confirmButton = {
             TextButton(onClick = {
                 deleting = false
                 user?.let { scope.launch { c.displaySettings.deleteCustomPage(it, pageId) } }
                 actions.nav.popBackStack()
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            }) { Text(stringResource(Res.string.custom_pages_delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.cancel)) } },
     )
 }

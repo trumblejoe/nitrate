@@ -37,6 +37,38 @@ import dev.nitrate.core.playback.TrackSetup
 import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.track_line_applies_everywhere
+import dev.nitrate.mobile.ui.res.track_line_audio
+import dev.nitrate.mobile.ui.res.track_line_chat
+import dev.nitrate.mobile.ui.res.track_line_chat_choices
+import dev.nitrate.mobile.ui.res.track_line_chat_off
+import dev.nitrate.mobile.ui.res.track_line_chat_on
+import dev.nitrate.mobile.ui.res.track_line_delete
+import dev.nitrate.mobile.ui.res.track_line_delete_thread
+import dev.nitrate.mobile.ui.res.track_line_group
+import dev.nitrate.mobile.ui.res.track_line_groups
+import dev.nitrate.mobile.ui.res.track_line_how_you_watch
+import dev.nitrate.mobile.ui.res.track_line_how_you_watch_title
+import dev.nitrate.mobile.ui.res.track_line_individual
+import dev.nitrate.mobile.ui.res.track_line_loading
+import dev.nitrate.mobile.ui.res.track_line_new_thread
+import dev.nitrate.mobile.ui.res.track_line_not_set
+import dev.nitrate.mobile.ui.res.track_line_people
+import dev.nitrate.mobile.ui.res.track_line_recommended
+import dev.nitrate.mobile.ui.res.track_line_share
+import dev.nitrate.mobile.ui.res.track_line_share_more
+import dev.nitrate.mobile.ui.res.track_line_start
+import dev.nitrate.mobile.ui.res.track_line_start_group_thread
+import dev.nitrate.mobile.ui.res.track_line_start_individual_thread
+import dev.nitrate.mobile.ui.res.track_line_stop
+import dev.nitrate.mobile.ui.res.track_line_stop_all
+import dev.nitrate.mobile.ui.res.track_line_stop_sharing
+import dev.nitrate.mobile.ui.res.track_line_subtitles
+import dev.nitrate.mobile.ui.res.track_line_user_name
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Audio: Japanese · 5.1" and "Subtitles: English": what [item] will start with (the pick for its
@@ -65,19 +97,19 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // How you watch this show, where it offers a real choice of sound (one way for every episode).
         if (s != null && s.ways.isNotEmpty()) {
-            TrackPill("How you watch", s.way?.let { s.describe(it) } ?: "Not set") { choosingWay = true }
+            TrackPill(stringResource(Res.string.track_line_how_you_watch), s.way?.let { s.describe(it) } ?: stringResource(Res.string.track_line_not_set)) { choosingWay = true }
         }
         // Easy mode keeps the way of watching and drops the per-episode track pills.
         if (s != null && !(easy && s.ways.isNotEmpty())) {
-            TrackPill("Audio", s.audioName) { picking = StreamKind.AUDIO }
-            TrackPill("Subtitles", s.subtitleName) { picking = StreamKind.SUBTITLE }
+            TrackPill(stringResource(Res.string.track_line_audio), s.audioName) { picking = StreamKind.AUDIO }
+            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName) { picking = StreamKind.SUBTITLE }
         }
-        if (chatFor != null) TrackPill("Chat", ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)) { choosingChat = true }
+        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)) { choosingChat = true }
     }
     if (s != null) picking?.let { kind ->
         val audio = kind == StreamKind.AUDIO
         TrackPicker(
-            if (audio) "Audio" else "Subtitles",
+            if (audio) stringResource(Res.string.track_line_audio) else stringResource(Res.string.track_line_subtitles),
             if (audio) s.audioChoices() else s.subtitleChoices(),
             if (audio) s.audioIndex else s.subtitleIndex,
             onSelect = { index ->
@@ -136,12 +168,12 @@ private fun ChatPicker(
     // Share… takes the list's place (one dialog at a time: its name field needs the keyboard).
     if (sharing == null) NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chat") },
+        title = { Text(stringResource(Res.string.track_line_chat)) },
         text = {
             androidx.compose.foundation.lazy.LazyColumn {
-                item { ChatChoice("Off", null, chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
-                item { ChatChoice("On", null, chosen == ChatPick.On) { onPick(ChatPick.On) } }
-                if (groups == null) item { Text("Loading…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { ChatChoice(stringResource(Res.string.track_line_chat_off), null, chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
+                item { ChatChoice(stringResource(Res.string.track_line_chat_on), null, chosen == ChatPick.On) { onPick(ChatPick.On) } }
+                if (groups == null) item { Text(stringResource(Res.string.track_line_loading), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 groups.orEmpty().forEach { g ->
                     if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
                         ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
@@ -154,7 +186,7 @@ private fun ChatPicker(
                         }
                     }
                     if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
-                        androidx.compose.material3.TextButton(onClick = { asking = g }) { Text("New thread") }
+                        androidx.compose.material3.TextButton(onClick = { asking = g }) { Text(stringResource(Res.string.track_line_new_thread)) }
                     }
                 }
                 val mine = lists?.mine.orEmpty()
@@ -178,12 +210,12 @@ private fun ChatPicker(
                             }
                         }
                         androidx.compose.material3.IconButton(onClick = { choicesFor = t }) {
-                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, "Chat choices")
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.MoreVert, stringResource(Res.string.track_line_chat_choices))
                         }
                     }
                 }
                 if (mine.any { it.current }) item(key = "new-solo") {
-                    androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text("New thread") }
+                    androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text(stringResource(Res.string.track_line_new_thread)) }
                 }
                 val shared = lists?.sharedWithMe.orEmpty()
                 if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED) }
@@ -196,21 +228,21 @@ private fun ChatPicker(
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
     asking?.let { g ->
         NitrateDialog(
             onDismissRequest = { asking = null },
-            title = { Text("Start a new group thread?") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text("Start") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text("Cancel") } },
+            title = { Text(stringResource(Res.string.track_line_start_group_thread)) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = null; onStart(g) }) { Text(stringResource(Res.string.track_line_start)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     if (askingSolo) NitrateDialog(
         onDismissRequest = { askingSolo = false },
-        title = { Text("Start a new Individual thread?") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text("Start") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false }) { Text("Cancel") } },
+        title = { Text(stringResource(Res.string.track_line_start_individual_thread)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false; onStartSolo() }) { Text(stringResource(Res.string.track_line_start)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { askingSolo = false }) { Text(stringResource(Res.string.cancel)) } },
     )
     // The user's own Individual chat's choices: Share… (not in easy mode), Stop sharing (when shared), Delete.
     choicesFor?.let { t ->
@@ -219,19 +251,19 @@ private fun ChatPicker(
             title = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
             text = {
                 Column {
-                    if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text("Share…") }
-                    if (t.sharedWith.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { choicesFor = null; unsharing = t }) { Text("Stop sharing") }
-                    androidx.compose.material3.TextButton(onClick = { choicesFor = null; deleting = t }) { Text("Delete") }
+                    if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text(stringResource(Res.string.track_line_share_more)) }
+                    if (t.sharedWith.isNotEmpty()) androidx.compose.material3.TextButton(onClick = { choicesFor = null; unsharing = t }) { Text(stringResource(Res.string.track_line_stop_sharing)) }
+                    androidx.compose.material3.TextButton(onClick = { choicesFor = null; deleting = t }) { Text(stringResource(Res.string.track_line_delete)) }
                 }
             },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = { choicesFor = null }) { Text("Close") } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { choicesFor = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
     sharing?.let { t -> ShareChatDialog(t, chat, onDone = { sharing = null; scope.launch { runCatching { reload() } } }) }
     unsharing?.let { t ->
         NitrateDialog(
             onDismissRequest = { unsharing = null },
-            title = { Text("Stop sharing") },
+            title = { Text(stringResource(Res.string.track_line_stop_sharing)) },
             text = {
                 Column {
                     t.sharedWith.forEach { share ->
@@ -240,7 +272,7 @@ private fun ChatPicker(
                             androidx.compose.material3.TextButton(onClick = {
                                 unsharing = null
                                 scope.launch { runCatching { chat.unshare(t.id, listOfNotNull(share.groupId), listOfNotNull(share.userId)) }; runCatching { reload() } }
-                            }) { Text("Stop") }
+                            }) { Text(stringResource(Res.string.track_line_stop)) }
                         }
                     }
                 }
@@ -249,22 +281,22 @@ private fun ChatPicker(
                 androidx.compose.material3.TextButton(onClick = {
                     unsharing = null
                     scope.launch { runCatching { chat.unshare(t.id, null, null) }; runCatching { reload() } }
-                }) { Text("Stop all") }
+                }) { Text(stringResource(Res.string.track_line_stop_all)) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { unsharing = null }) { Text("Cancel") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { unsharing = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     deleting?.let { t ->
         NitrateDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this thread?") },
+            title = { Text(stringResource(Res.string.track_line_delete_thread)) },
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     deleting = null
                     scope.launch { runCatching { chat.delete(t.id) }; runCatching { reload() } }
-                }) { Text("Delete") }
+                }) { Text(stringResource(Res.string.track_line_delete)) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -279,7 +311,7 @@ private fun ChatPicker(
 fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrate.core.playback.WayOfWatching) -> Unit, onDismiss: () -> Unit) {
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("How you watch ${item.seriesName ?: item.name}", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.track_line_how_you_watch_title, item.seriesName ?: item.name), style = MaterialTheme.typography.titleLarge)
             setup.ways.forEach { way ->
                 val chosen = way == setup.way
                 val recommended = way == setup.recommended.way
@@ -289,10 +321,10 @@ fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrat
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = if (chosen) accentColor().copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
                     leadingContent = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
                     headlineContent = { Text(way.label) },
-                    supportingContent = { Text(setup.describe(way) + if (recommended) " · Recommended" else "") },
+                    supportingContent = { Text(setup.describe(way) + if (recommended) " · " + stringResource(Res.string.track_line_recommended) else "") },
                 )
             }
-            Text("Applies to every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.track_line_applies_everywhere), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -302,7 +334,7 @@ fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrat
 private fun ChatHeading(group: Boolean, text: String) {
     androidx.compose.foundation.layout.Row(Modifier.padding(top = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         androidx.compose.material3.Icon(
-            if (group) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, if (group) "Group" else "Individual",
+            if (group) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, if (group) stringResource(Res.string.track_line_group) else stringResource(Res.string.track_line_individual),
             tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp),
         )
         Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -340,7 +372,7 @@ private fun ShareChatDialog(t: dev.nitrate.core.companion.ChatThread, chat: dev.
     val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
     NitrateDialog(
         onDismissRequest = onDone,
-        title = { Text("Share") },
+        title = { Text(stringResource(Res.string.track_line_share)) },
         text = {
             ShareChatForm(
                 choices, already, groups, people, typed,
@@ -359,9 +391,9 @@ private fun ShareChatDialog(t: dev.nitrate.core.companion.ChatThread, chat: dev.
                         onDone()
                     }
                 },
-            ) { Text("Share") }
+            ) { Text(stringResource(Res.string.track_line_share)) }
         },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDone) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -381,21 +413,21 @@ fun ShareChatForm(
     onTyped: (String) -> Unit,
 ) {
     Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (choices == null) Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (choices == null) Text(stringResource(Res.string.track_line_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!choices?.groups.isNullOrEmpty()) {
-            Text("Groups", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.track_line_groups), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 choices!!.groups.forEach { g -> ShareChip(g.title, group = true, on = g.id in groups, shared = g.id in already) { onGroup(g.id) } }
             }
         }
         if (!choices?.people.isNullOrEmpty()) {
-            Text("People", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.track_line_people), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 choices!!.people.forEach { p -> ShareChip(p.name, group = false, on = p.id in people, shared = p.id in already) { onPerson(p.id) } }
             }
         }
         androidx.compose.material3.OutlinedTextField(
-            typed, onTyped, label = { Text("User name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            typed, onTyped, label = { Text(stringResource(Res.string.track_line_user_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -406,7 +438,7 @@ private fun ShareChip(name: String, group: Boolean, on: Boolean, shared: Boolean
     androidx.compose.material3.FilterChip(
         selected = on || shared, onClick = onToggle, enabled = !shared,
         label = { Text(name) },
-        leadingIcon = if (group) ({ androidx.compose.material3.Icon(NitrateIcons.Group, "Group", Modifier.size(18.dp)) }) else null,
+        leadingIcon = if (group) ({ androidx.compose.material3.Icon(NitrateIcons.Group, stringResource(Res.string.track_line_group), Modifier.size(18.dp)) }) else null,
     )
 }
 

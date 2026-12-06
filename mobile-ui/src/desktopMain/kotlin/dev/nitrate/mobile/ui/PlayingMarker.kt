@@ -15,6 +15,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Properties
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.playing_marker_crash_report_in
+import dev.nitrate.mobile.ui.res.playing_marker_last_time
+import dev.nitrate.mobile.ui.res.playing_marker_last_time_title
+import dev.nitrate.mobile.ui.res.playing_marker_not_now
+import dev.nitrate.mobile.ui.res.playing_marker_nothing_changed
+import dev.nitrate.mobile.ui.res.playing_marker_open_log_folder
+import dev.nitrate.mobile.ui.res.playing_marker_send_report
+import dev.nitrate.mobile.ui.res.playing_marker_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Whether the app's last run ended while something was playing: a small file written as playback
@@ -140,19 +150,19 @@ fun LastRunNotice(container: AppContainer) {
     }
     NitrateDialog(
         onDismissRequest = ::close,
-        title = { Text("Nitrate closed while playing") },
+        title = { Text(stringResource(Res.string.playing_marker_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (n.title.isNotBlank()) "Last time it closed while ${n.title} was playing." else "Last time it closed while something was playing.")
-                Text("Nothing has been changed. A report with what was playing, the logs and this PC's details helps find the cause.")
-                if (log != null) Text("The crash report is in ${log.folder}")
+                Text(if (n.title.isNotBlank()) stringResource(Res.string.playing_marker_last_time_title, n.title) else stringResource(Res.string.playing_marker_last_time))
+                Text(stringResource(Res.string.playing_marker_nothing_changed))
+                if (log != null) Text(stringResource(Res.string.playing_marker_crash_report_in, log.folder))
             }
         },
-        confirmButton = { TextButton(onClick = { reporting = true }) { Text("Send report") } },
+        confirmButton = { TextButton(onClick = { reporting = true }) { Text(stringResource(Res.string.playing_marker_send_report)) } },
         dismissButton = {
             androidx.compose.foundation.layout.Row {
-                if (log != null) TextButton(onClick = { log.openFolder() }) { Text("Open log folder") }
-                TextButton(onClick = ::close) { Text("Not now") }
+                if (log != null) TextButton(onClick = { log.openFolder() }) { Text(stringResource(Res.string.playing_marker_open_log_folder)) }
+                TextButton(onClick = ::close) { Text(stringResource(Res.string.playing_marker_not_now)) }
             }
         },
     )

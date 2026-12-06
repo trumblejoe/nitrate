@@ -26,6 +26,13 @@ import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.media_info_copied
+import dev.nitrate.mobile.ui.res.media_info_copy
+import dev.nitrate.mobile.ui.res.media_info_reading
+import dev.nitrate.mobile.ui.res.media_info_title
+import org.jetbrains.compose.resources.stringResource
 
 /** Two overlapping sheets: "copy". */
 val CopyIcon: ImageVector by lazy {
@@ -55,17 +62,17 @@ fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Media info", modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.media_info_title), modifier = Modifier.weight(1f))
                 IconButton(onClick = { text?.let { platformActions.copy(it, "Nitrate media info"); copied = true } }, enabled = text != null) {
-                    Icon(CopyIcon, "Copy media info")
+                    Icon(CopyIcon, stringResource(Res.string.media_info_copy))
                 }
             }
         },
         text = {
             Column {
-                if (copied) Text("Copied", style = MaterialTheme.typography.labelMedium, color = accentColor(), modifier = Modifier.padding(bottom = 6.dp))
+                if (copied) Text(stringResource(Res.string.media_info_copied), style = MaterialTheme.typography.labelMedium, color = accentColor(), modifier = Modifier.padding(bottom = 6.dp))
                 if (text == null) {
-                    Text("Reading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.media_info_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     SelectionContainer {
                         Text(
@@ -80,6 +87,6 @@ fun MediaInfoDialog(text: String?, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }

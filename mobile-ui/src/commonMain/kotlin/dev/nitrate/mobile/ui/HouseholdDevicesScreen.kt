@@ -30,6 +30,40 @@ import dev.nitrate.core.playback.Household
 import dev.nitrate.core.playback.HouseholdDevice
 import dev.nitrate.core.playback.agoLabel
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.household_devices_app
+import dev.nitrate.mobile.ui.res.household_devices_ask_checkup
+import dev.nitrate.mobile.ui.res.household_devices_cannot_read
+import dev.nitrate.mobile.ui.res.household_devices_checkup_asked
+import dev.nitrate.mobile.ui.res.household_devices_checkup_requested
+import dev.nitrate.mobile.ui.res.household_devices_converted_count
+import dev.nitrate.mobile.ui.res.household_devices_converted_several
+import dev.nitrate.mobile.ui.res.household_devices_devices
+import dev.nitrate.mobile.ui.res.household_devices_forget
+import dev.nitrate.mobile.ui.res.household_devices_group_converted
+import dev.nitrate.mobile.ui.res.household_devices_group_device
+import dev.nitrate.mobile.ui.res.household_devices_group_library
+import dev.nitrate.mobile.ui.res.household_devices_group_library_of
+import dev.nitrate.mobile.ui.res.household_devices_group_plays
+import dev.nitrate.mobile.ui.res.household_devices_group_settings
+import dev.nitrate.mobile.ui.res.household_devices_group_tests
+import dev.nitrate.mobile.ui.res.household_devices_group_tv_check
+import dev.nitrate.mobile.ui.res.household_devices_hdr_reports
+import dev.nitrate.mobile.ui.res.household_devices_model
+import dev.nitrate.mobile.ui.res.household_devices_no_summaries
+import dev.nitrate.mobile.ui.res.household_devices_none
+import dev.nitrate.mobile.ui.res.household_devices_on_devices
+import dev.nitrate.mobile.ui.res.household_devices_problem_titles
+import dev.nitrate.mobile.ui.res.household_devices_read_again
+import dev.nitrate.mobile.ui.res.household_devices_read_failed
+import dev.nitrate.mobile.ui.res.household_devices_sent
+import dev.nitrate.mobile.ui.res.household_devices_title
+import dev.nitrate.mobile.ui.res.household_devices_to_review
+import dev.nitrate.mobile.ui.res.household_devices_to_review_count
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private val Amber = Color(0xFFFFB74D)
 
@@ -47,7 +81,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         scope.launch {
             runCatching { actions.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = "Could not read them: ${it.message ?: it::class.simpleName}. They require the Nitrate Companion plugin on the server." }
+                .onFailure { error = getString(Res.string.household_devices_read_failed, (it.message ?: it::class.simpleName).toString()) }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -60,23 +94,23 @@ fun HouseholdDevicesScreen(actions: AppActions) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Household devices", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.household_devices_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (devices?.isEmpty() == true) Text("No summaries yet", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = ::load) { Text("Read again") }
+                if (devices?.isEmpty() == true) Text(stringResource(Res.string.household_devices_no_summaries), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = ::load) { Text(stringResource(Res.string.household_devices_read_again)) }
             }
         }
         if (common.isNotEmpty()) {
-            item { SectionHeader("Converted on several devices") }
+            item { SectionHeader(stringResource(Res.string.household_devices_converted_several)) }
             items(common.take(20), key = { "c" + it.first.itemId }) { (title, count) ->
                 Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(title.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(title.name, style = MaterialTheme.typography.titleSmall)
-                    Text(listOfNotNull("On $count devices", title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(listOfNotNull(pluralStringResource(Res.plurals.household_devices_on_devices, count, count), title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         if (trouble.isNotEmpty()) {
-            item { SectionHeader("Titles with problems (90 days)") }
+            item { SectionHeader(stringResource(Res.string.household_devices_problem_titles)) }
             items(trouble.take(30), key = { "p" + it.itemId }) { t ->
                 Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(t.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(t.name, style = MaterialTheme.typography.titleSmall)
@@ -85,7 +119,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                 }
             }
         }
-        if (list.isNotEmpty()) item { SectionHeader("Devices") }
+        if (list.isNotEmpty()) item { SectionHeader(stringResource(Res.string.household_devices_devices)) }
         items(list, key = { it.userId + it.deviceId }) { d ->
             val s = d.summary
             Column(Modifier.fillMaxWidth().clickable { open = d }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
@@ -93,12 +127,12 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                 Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                 Text(
                     listOfNotNull(
-                        d.convertedCount?.let { "$it converted" },
-                        s?.let { "HDR Android reports: ${it.displayHdr.joinToString().ifEmpty { "none" }}" },
+                        d.convertedCount?.let { stringResource(Res.string.household_devices_converted_count, it) },
+                        s?.let { stringResource(Res.string.household_devices_hdr_reports, it.displayHdr.joinToString().ifEmpty { stringResource(Res.string.household_devices_none) }) },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (d.problems.isNotEmpty()) Text("${d.problems.size} to review", style = MaterialTheme.typography.bodySmall, color = Amber)
+                if (d.problems.isNotEmpty()) Text(stringResource(Res.string.household_devices_to_review_count, d.problems.size), style = MaterialTheme.typography.bodySmall, color = Amber)
             }
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
@@ -111,7 +145,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             title = { Text("${d.userName} · ${d.deviceName}") },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (s == null) Text("Cannot read this summary · update Nitrate on that device")
+                    if (s == null) Text(stringResource(Res.string.household_devices_cannot_read))
                     s?.let {
                         @Composable
                         fun group(title: String, lines: List<String>) {
@@ -119,32 +153,32 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                             Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                             lines.forEach { line -> Text(line, style = MaterialTheme.typography.bodySmall) }
                         }
-                        group("Device", listOfNotNull("Model: ${it.model}", "App: ${it.app}", "Sent ${agoLabel(d.atMs, now)}", "HDR Android reports: ${it.displayHdr.joinToString().ifEmpty { "none" }}",
-                            d.checkupAskedMs?.let { at -> "Checkup asked ${agoLabel(at, now)}" }))
+                        group(stringResource(Res.string.household_devices_group_device), listOfNotNull(stringResource(Res.string.household_devices_model, it.model.toString()), stringResource(Res.string.household_devices_app, it.app.toString()), stringResource(Res.string.household_devices_sent, agoLabel(d.atMs, now)), stringResource(Res.string.household_devices_hdr_reports, it.displayHdr.joinToString().ifEmpty { stringResource(Res.string.household_devices_none) }),
+                            d.checkupAskedMs?.let { at -> stringResource(Res.string.household_devices_checkup_asked, agoLabel(at, now)) }))
                         var asked by remember(d.deviceId) { mutableStateOf(false) }
                         TextButton(onClick = {
                             asked = true
                             scope.launch { runCatching { actions.server.askCheckup(d.userId, d.deviceId) }; load() }
-                        }, enabled = !asked) { Text(if (asked) "Asked for a checkup" else "Ask for a checkup") }
-                        group("Settings that decide it", it.settings.map { l -> "${l.label}: ${l.value}" })
-                        group("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> "${l.label}: ${l.value}" })
-                        group("Plays, last 30 days", it.quality.map { l -> "${l.label}: ${l.value}" })
-                        group("TV & receiver check", it.seen.map { l -> "${l.label}: ${l.value}" })
+                        }, enabled = !asked) { Text(if (asked) stringResource(Res.string.household_devices_checkup_requested) else stringResource(Res.string.household_devices_ask_checkup)) }
+                        group(stringResource(Res.string.household_devices_group_settings), it.settings.map { l -> "${l.label}: ${l.value}" })
+                        group(it.library?.let { l -> stringResource(Res.string.household_devices_group_library_of, l) } ?: stringResource(Res.string.household_devices_group_library), it.counts.map { l -> "${l.label}: ${l.value}" })
+                        group(stringResource(Res.string.household_devices_group_plays), it.quality.map { l -> "${l.label}: ${l.value}" })
+                        group(stringResource(Res.string.household_devices_group_tv_check), it.seen.map { l -> "${l.label}: ${l.value}" })
                         if (d.problems.isNotEmpty()) {
-                            Text("To review", style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))
+                            Text(stringResource(Res.string.household_devices_to_review), style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))
                             d.problems.forEach { p -> Text(p, style = MaterialTheme.typography.bodySmall) }
                         }
-                        group("Test plays", it.tests.flatMap { t -> listOf("${t.name}: ${t.summary}") + (t.answers.map { a -> "   ${a.label} ${a.value}" } + t.differences.map { x -> "   $x" }) })
-                        group("Converted here (${it.converted.size})", it.converted.take(60).map { c -> listOfNotNull(c.name, c.reason).joinToString(": ") })
+                        group(stringResource(Res.string.household_devices_group_tests), it.tests.flatMap { t -> listOf("${t.name}: ${t.summary}") + (t.answers.map { a -> "   ${a.label} ${a.value}" } + t.differences.map { x -> "   $x" }) })
+                        group(stringResource(Res.string.household_devices_group_converted, it.converted.size), it.converted.take(60).map { c -> listOfNotNull(c.name, c.reason).joinToString(": ") })
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { open = null }) { Text(stringResource(Res.string.close)) } },
             dismissButton = {
                 TextButton(onClick = {
                     open = null
                     scope.launch { runCatching { actions.server.forgetHouseholdDevice(d.userId, d.deviceId) }; load() }
-                }) { Text("Forget this device") }
+                }) { Text(stringResource(Res.string.household_devices_forget)) }
             },
         )
     }

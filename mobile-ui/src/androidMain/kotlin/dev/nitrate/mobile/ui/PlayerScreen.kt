@@ -89,6 +89,38 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.PlaybackMoments
 import kotlinx.coroutines.delay
 import dev.nitrate.mobile.platform.VideoSurface
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.player_screen_audio
+import dev.nitrate.mobile.ui.res.player_screen_back
+import dev.nitrate.mobile.ui.res.player_screen_chapters
+import dev.nitrate.mobile.ui.res.player_screen_direct_stream
+import dev.nitrate.mobile.ui.res.player_screen_downloaded
+import dev.nitrate.mobile.ui.res.player_screen_fix_converting
+import dev.nitrate.mobile.ui.res.player_screen_fix_stutter
+import dev.nitrate.mobile.ui.res.player_screen_fix_sync
+import dev.nitrate.mobile.ui.res.player_screen_hide_lyrics
+import dev.nitrate.mobile.ui.res.player_screen_info
+import dev.nitrate.mobile.ui.res.player_screen_keeps_buffering
+import dev.nitrate.mobile.ui.res.player_screen_log_failed
+import dev.nitrate.mobile.ui.res.player_screen_log_saved
+import dev.nitrate.mobile.ui.res.player_screen_log_share_title
+import dev.nitrate.mobile.ui.res.player_screen_log_subject
+import dev.nitrate.mobile.ui.res.player_screen_lyrics
+import dev.nitrate.mobile.ui.res.player_screen_media_info
+import dev.nitrate.mobile.ui.res.player_screen_more
+import dev.nitrate.mobile.ui.res.player_screen_path
+import dev.nitrate.mobile.ui.res.player_screen_send_log
+import dev.nitrate.mobile.ui.res.player_screen_sending
+import dev.nitrate.mobile.ui.res.player_screen_share
+import dev.nitrate.mobile.ui.res.player_screen_subtitles
+import dev.nitrate.mobile.ui.res.player_screen_test_play_left
+import dev.nitrate.mobile.ui.res.player_screen_test_play_starting
+import dev.nitrate.mobile.ui.res.player_screen_this_device
+import dev.nitrate.mobile.ui.res.player_screen_transcoding
+import dev.nitrate.mobile.ui.res.player_screen_write
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private enum class PlayerDialog { NONE, AUDIO, SUBTITLES, INFO, MEDIA_INFO, MORE, CHAPTERS, FIX }
 
@@ -140,9 +172,10 @@ actual fun PlayerScreen(
     }
     var logMessage by remember { mutableStateOf<String?>(null) }
     val logScope = rememberCoroutineScope()
+    val thisDevice = stringResource(Res.string.player_screen_this_device)
     val session = remember(itemId) {
         PlaybackSession(
-            context, actions.server, actions.container.playbackSettings, deviceNoun = "This device", onEnded = { ended() },
+            context, actions.server, actions.container.playbackSettings, deviceNoun = thisDevice, onEnded = { ended() },
             trackMemory = actions.container.trackMemory, describedAudio = actions.container::prefersDescribedAudio,
             trackDecider = actions.container.trackDecider,
             // A profile 7 file's kind remembered for How it plays; this playback's log kept on the phone.
@@ -428,23 +461,23 @@ actual fun PlayerScreen(
                 Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xCC000000), Color.Transparent))).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_screen_back), tint = Color.White) }
                 Column(Modifier.weight(1f)) {
                     Text(item?.displayTitle.orEmpty(), color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = listOfNotNull(item?.episodeLabel, "Downloaded".takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) "Transcoding" else "Direct stream" })
+                    val sub = listOfNotNull(item?.episodeLabel, stringResource(Res.string.player_screen_downloaded).takeIf { local }, plan?.method?.takeIf { it != PlayMethod.DIRECT_PLAY }?.let { if (it == PlayMethod.TRANSCODE) stringResource(Res.string.player_screen_transcoding) else stringResource(Res.string.player_screen_direct_stream) })
                     if (sub.isNotEmpty()) Text(sub.joinToString(" · "), color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 }
                 // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said).
                 GroupButton(withChip, easy, onOpen = { withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
                 // The chat has its own button, opening on the conversation.
                 if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { chatOpen = true })
-                if (canWrite && !writing && !easy) IconButton(onClick = { writing = true }) { Icon(Icons.Default.Edit, "Write beside the video (Ctrl+E)", tint = Color.White) }
-                if ((item?.chapters?.size ?: 0) > 1 && !easy) TextButton(onClick = { dialog = PlayerDialog.CHAPTERS }) { Text("Chapters", color = Color.White) }
-                if (lyrics != null) TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) "Hide lyrics" else "Lyrics", color = Color.White) }
-                TextButton(onClick = { dialog = PlayerDialog.AUDIO }, enabled = plan != null) { Text("Audio", color = Color.White) }
-                TextButton(onClick = { dialog = PlayerDialog.SUBTITLES }, enabled = plan != null) { Text("Subtitles", color = Color.White) }
-                if (!easy) IconButton(onClick = { dialog = PlayerDialog.INFO }, enabled = plan != null) { Icon(Icons.Default.Info, "Playback info", tint = Color.White) }
-                if (!easy) IconButton(onClick = { dialog = PlayerDialog.MORE }, enabled = plan != null) { Icon(Icons.Default.MoreVert, "More", tint = Color.White) }
+                if (canWrite && !writing && !easy) IconButton(onClick = { writing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.player_screen_write), tint = Color.White) }
+                if ((item?.chapters?.size ?: 0) > 1 && !easy) TextButton(onClick = { dialog = PlayerDialog.CHAPTERS }) { Text(stringResource(Res.string.player_screen_chapters), color = Color.White) }
+                if (lyrics != null) TextButton(onClick = { showLyrics = !showLyrics }) { Text(if (showLyrics) stringResource(Res.string.player_screen_hide_lyrics) else stringResource(Res.string.player_screen_lyrics), color = Color.White) }
+                TextButton(onClick = { dialog = PlayerDialog.AUDIO }, enabled = plan != null) { Text(stringResource(Res.string.player_screen_audio), color = Color.White) }
+                TextButton(onClick = { dialog = PlayerDialog.SUBTITLES }, enabled = plan != null) { Text(stringResource(Res.string.player_screen_subtitles), color = Color.White) }
+                if (!easy) IconButton(onClick = { dialog = PlayerDialog.INFO }, enabled = plan != null) { Icon(Icons.Default.Info, stringResource(Res.string.player_screen_info), tint = Color.White) }
+                if (!easy) IconButton(onClick = { dialog = PlayerDialog.MORE }, enabled = plan != null) { Icon(Icons.Default.MoreVert, stringResource(Res.string.player_screen_more), tint = Color.White) }
             }
         }
 
@@ -458,7 +491,7 @@ actual fun PlayerScreen(
         val lowerOffer by session.lowerQualityOffer.collectAsState()
         val lowerWhy by session.lowerQualityWhy.collectAsState()
         val skipNow = PlaybackMoments.skippable(segments, progress.positionMs).takeIf { !showUpNext && scrub == null }
-        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short ?: "It keeps buffering")
+        if (!inPip) LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session::dismissLowerQuality, headline = lowerWhy?.short ?: stringResource(Res.string.player_screen_keeps_buffering))
         val skipOffer by session.skipOffer.collectAsState()
         if (!inPip) RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
         SkipButton(skipNow) {
@@ -547,7 +580,7 @@ actual fun PlayerScreen(
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center).padding(24.dp)) }
         if (testPlay != null) Text(
-            testLeft?.let { "Test play · ${(it + 999) / 1000} s left" } ?: "Test play · starting…",
+            testLeft?.let { stringResource(Res.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(Res.string.player_screen_test_play_starting),
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.align(Alignment.TopEnd).padding(top = 48.dp, end = 16.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -569,8 +602,8 @@ actual fun PlayerScreen(
     val p = plan
     when {
         p == null || dialog == PlayerDialog.NONE -> Unit
-        dialog == PlayerDialog.AUDIO -> TrackPicker("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); dialog = PlayerDialog.NONE }) { dialog = PlayerDialog.NONE }
-        dialog == PlayerDialog.SUBTITLES -> TrackPicker("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); dialog = PlayerDialog.NONE }) { dialog = PlayerDialog.NONE }
+        dialog == PlayerDialog.AUDIO -> TrackPicker(stringResource(Res.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); dialog = PlayerDialog.NONE }) { dialog = PlayerDialog.NONE }
+        dialog == PlayerDialog.SUBTITLES -> TrackPicker(stringResource(Res.string.player_screen_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); dialog = PlayerDialog.NONE }) { dialog = PlayerDialog.NONE }
         dialog == PlayerDialog.CHAPTERS && item != null -> ChapterSheet(item!!, actions.server, session.player.currentPosition, onSeek = { session.seekTo(it); dialog = PlayerDialog.NONE }) { dialog = PlayerDialog.NONE }
         dialog == PlayerDialog.MORE -> PlayerMoreSheet(
             actions = actions,
@@ -599,7 +632,7 @@ actual fun PlayerScreen(
         }
         dialog == PlayerDialog.INFO -> NitrateDialog(
             onDismissRequest = { dialog = PlayerDialog.NONE },
-            title = { Text("Playback info") },
+            title = { Text(stringResource(Res.string.player_screen_info)) },
             text = {
                 Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                     val audioPath by session.audioPath.collectAsState()
@@ -619,7 +652,7 @@ actual fun PlayerScreen(
                     }
                     val sound = audioPath.rows()
                     if (sound.isNotEmpty()) {
-                        Text("Audio", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        Text(stringResource(Res.string.player_screen_audio), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                         rows(sound)
                     }
                     // Every decision from the file to what left the device, and who made it.
@@ -630,13 +663,13 @@ actual fun PlayerScreen(
                         }
                     }
                     trail?.let {
-                        Text("Path: from the file to the screen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        Text(stringResource(Res.string.player_screen_path), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                         TrailView(it)
                     }
                     logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor(), modifier = Modifier.padding(top = 10.dp)) }
                     androidx.compose.material3.OutlinedButton(onClick = { dialog = PlayerDialog.MEDIA_INFO }, modifier = Modifier.padding(top = 12.dp)) {
                         Icon(CopyIcon, null, modifier = Modifier.size(16.dp))
-                        Text("Media info", modifier = Modifier.padding(start = 8.dp))
+                        Text(stringResource(Res.string.player_screen_media_info), modifier = Modifier.padding(start = 8.dp))
                     }
                     // Sound and picture knocked out of step (SyncWatch): the fixes for that, even when it plays as it is.
                     val outOfStep by session.syncWarning.collectAsState()
@@ -645,36 +678,37 @@ actual fun PlayerScreen(
                     if (outOfStep != null || (p.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY && !local) || software) {
                         androidx.compose.material3.OutlinedButton(onClick = { dialog = PlayerDialog.FIX }, modifier = Modifier.padding(top = 12.dp)) {
                             Text(when {
-                                outOfStep != null -> "Audio out of sync? Fix it"
-                                p.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> "Stuttering? Convert"
-                                else -> "Why is it converting? Fix it"
+                                outOfStep != null -> stringResource(Res.string.player_screen_fix_sync)
+                                p.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> stringResource(Res.string.player_screen_fix_stutter)
+                                else -> stringResource(Res.string.player_screen_fix_converting)
                             })
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { dialog = PlayerDialog.NONE }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { dialog = PlayerDialog.NONE }) { Text(stringResource(Res.string.close)) } },
             dismissButton = {
+                val sendingNote = stringResource(Res.string.player_screen_sending)
                 Row {
                     // A report of this playback: to the Jellyfin server's logs, or out through the share sheet.
                     TextButton(onClick = {
-                        logMessage = "Sending…"
+                        logMessage = sendingNote
                         logScope.launch {
                             logMessage = actions.container.sendPlaybackReport(session).fold(
-                                { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
+                                { name -> getString(Res.string.player_screen_log_saved, name) },
+                                { e -> getString(Res.string.player_screen_log_failed, (e.message ?: e::class.simpleName).toString()) },
                             )
                         }
-                    }) { Text("Send log") }
+                    }) { Text(stringResource(Res.string.player_screen_send_log)) }
                     TextButton(onClick = {
                         logScope.launch {
                             val text = actions.container.playbackReport(session)
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Nitrate playback log")
+                                .putExtra(android.content.Intent.EXTRA_SUBJECT, getString(Res.string.player_screen_log_subject))
                                 .putExtra(android.content.Intent.EXTRA_TEXT, text)
-                            context.startActivity(android.content.Intent.createChooser(send, "Share playback log"))
+                            context.startActivity(android.content.Intent.createChooser(send, getString(Res.string.player_screen_log_share_title)))
                         }
-                    }) { Text("Share") }
+                    }) { Text(stringResource(Res.string.player_screen_share)) }
                 }
             },
         )

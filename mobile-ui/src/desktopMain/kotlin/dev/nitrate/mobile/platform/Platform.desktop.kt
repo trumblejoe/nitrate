@@ -17,6 +17,15 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.platform_desktop_choose_picture
+import dev.nitrate.mobile.ui.res.platform_desktop_copied
+import dev.nitrate.mobile.ui.res.platform_desktop_export_failed
+import dev.nitrate.mobile.ui.res.platform_desktop_exported
+import dev.nitrate.mobile.ui.res.platform_desktop_open
+import dev.nitrate.mobile.ui.res.platform_desktop_read_failed
+import dev.nitrate.mobile.ui.res.platform_desktop_save
+import org.jetbrains.compose.resources.stringResource
 
 // The desktop (Windows first; Linux and macOS run the same code): AWT/Swing and java.* stand in
 // for what Android and iOS give the shared screens.
@@ -61,19 +70,22 @@ fun openInBrowser(url: String): Boolean = runCatching {
 }.isSuccess
 
 @Composable
-actual fun rememberPlatformActions(): PlatformActions = remember {
-    PlatformActions(
-        openUrl = ::openInBrowser,
-        copy = { text, _ ->
-            runCatching {
-                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null)
-                DesktopToasts.show("Copied")
-            }
-        },
-        toast = DesktopToasts::show,
-        // The PC's own volume is the user's; Nitrate's player has its own (mpv's volume).
-        adjustVolume = { command -> DesktopVolume.handler?.invoke(command) },
-    )
+actual fun rememberPlatformActions(): PlatformActions {
+    val copiedNote = stringResource(Res.string.platform_desktop_copied)
+    return remember {
+        PlatformActions(
+            openUrl = ::openInBrowser,
+            copy = { text, _ ->
+                runCatching {
+                    java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(text), null)
+                    DesktopToasts.show(copiedNote)
+                }
+            },
+            toast = DesktopToasts::show,
+            // The PC's own volume is the user's; Nitrate's player has its own (mpv's volume).
+            adjustVolume = { command -> DesktopVolume.handler?.invoke(command) },
+        )
+    }
 }
 
 /** Volume commands from other apps (the phone as a remote), passed to the player while one plays. */
@@ -159,9 +171,10 @@ private val IMAGE_TYPES = mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "
 @Composable
 actual fun rememberImagePicker(onPicked: (bytes: ByteArray, mime: String) -> Unit): () -> Unit {
     val picked = rememberUpdatedState(onPicked)
+    val chooseTitle = stringResource(Res.string.platform_desktop_choose_picture)
     return remember {
         {
-            val file = chooseFile("Choose a picture", save = false) { it.substringAfterLast('.').lowercase() in IMAGE_TYPES }
+            val file = chooseFile(chooseTitle, save = false) { it.substringAfterLast('.').lowercase() in IMAGE_TYPES }
             if (file != null) runCatching { file.readBytes() }.getOrNull()?.let { bytes ->
                 picked.value(bytes, IMAGE_TYPES[file.extension.lowercase()] ?: "image/jpeg")
             }
@@ -173,17 +186,22 @@ actual fun rememberImagePicker(onPicked: (bytes: ByteArray, mime: String) -> Uni
 actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String) -> Unit): FilePickers {
     val opened = rememberUpdatedState(onOpened)
     val result = rememberUpdatedState(onResult)
+    val saveTitle = stringResource(Res.string.platform_desktop_save)
+    val openTitle = stringResource(Res.string.platform_desktop_open)
+    val exported = stringResource(Res.string.platform_desktop_exported)
+    val exportFailed = stringResource(Res.string.platform_desktop_export_failed)
+    val readFailed = stringResource(Res.string.platform_desktop_read_failed)
     return remember {
         FilePickers(
             save = { fileName, _, bytes ->
-                val file = chooseFile("Save", save = true, suggested = fileName)
+                val file = chooseFile(saveTitle, save = true, suggested = fileName)
                 if (file != null) runCatching { file.writeBytes(bytes) }
-                    .onSuccess { result.value("Exported") }
-                    .onFailure { result.value("Export failed") }
+                    .onSuccess { result.value(exported) }
+                    .onFailure { result.value(exportFailed) }
             },
             open = {
-                val file = chooseFile("Open", save = false)
-                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(opened.value) ?: run { if (file != null) result.value("Could not read that file") }
+                val file = chooseFile(openTitle, save = false)
+                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(opened.value) ?: run { if (file != null) result.value(readFailed) }
             },
         )
     }

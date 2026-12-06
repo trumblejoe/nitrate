@@ -99,6 +99,61 @@ import dev.nitrate.core.pages.ResolutionFilter
 import dev.nitrate.core.pages.WatchFilter
 import dev.nitrate.core.pages.facts
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.browse_age_rating
+import dev.nitrate.mobile.ui.res.browse_all_shown
+import dev.nitrate.mobile.ui.res.browse_any
+import dev.nitrate.mobile.ui.res.browse_audio_codec
+import dev.nitrate.mobile.ui.res.browse_bit_depth
+import dev.nitrate.mobile.ui.res.browse_bit_depth_label
+import dev.nitrate.mobile.ui.res.browse_choose_tags
+import dev.nitrate.mobile.ui.res.browse_clear_filters
+import dev.nitrate.mobile.ui.res.browse_clear_tags
+import dev.nitrate.mobile.ui.res.browse_collage_lines
+import dev.nitrate.mobile.ui.res.browse_decade
+import dev.nitrate.mobile.ui.res.browse_decade_label
+import dev.nitrate.mobile.ui.res.browse_done
+import dev.nitrate.mobile.ui.res.browse_dynamic_range
+import dev.nitrate.mobile.ui.res.browse_edit
+import dev.nitrate.mobile.ui.res.browse_favourites_only
+import dev.nitrate.mobile.ui.res.browse_filters_on
+import dev.nitrate.mobile.ui.res.browse_find_tag
+import dev.nitrate.mobile.ui.res.browse_genres
+import dev.nitrate.mobile.ui.res.browse_load_more_failed
+import dev.nitrate.mobile.ui.res.browse_more_tags
+import dev.nitrate.mobile.ui.res.browse_next
+import dev.nitrate.mobile.ui.res.browse_no_tag_matches
+import dev.nitrate.mobile.ui.res.browse_no_titles
+import dev.nitrate.mobile.ui.res.browse_nothing_matches
+import dev.nitrate.mobile.ui.res.browse_order
+import dev.nitrate.mobile.ui.res.browse_order_a_to_z
+import dev.nitrate.mobile.ui.res.browse_order_highest_first
+import dev.nitrate.mobile.ui.res.browse_order_lowest_first
+import dev.nitrate.mobile.ui.res.browse_order_z_to_a
+import dev.nitrate.mobile.ui.res.browse_pattern_state
+import dev.nitrate.mobile.ui.res.browse_previous
+import dev.nitrate.mobile.ui.res.browse_quality
+import dev.nitrate.mobile.ui.res.browse_rating
+import dev.nitrate.mobile.ui.res.browse_remove_tag
+import dev.nitrate.mobile.ui.res.browse_select_to_edit
+import dev.nitrate.mobile.ui.res.browse_selected
+import dev.nitrate.mobile.ui.res.browse_selected_count
+import dev.nitrate.mobile.ui.res.browse_sort_by
+import dev.nitrate.mobile.ui.res.browse_sort_filter
+import dev.nitrate.mobile.ui.res.browse_tags
+import dev.nitrate.mobile.ui.res.browse_tags_all
+import dev.nitrate.mobile.ui.res.browse_tags_any
+import dev.nitrate.mobile.ui.res.browse_tags_chosen
+import dev.nitrate.mobile.ui.res.browse_tags_matching
+import dev.nitrate.mobile.ui.res.browse_tags_page
+import dev.nitrate.mobile.ui.res.browse_titles_count
+import dev.nitrate.mobile.ui.res.browse_try_again
+import dev.nitrate.mobile.ui.res.browse_video_codec
+import dev.nitrate.mobile.ui.res.browse_view_state
+import dev.nitrate.mobile.ui.res.browse_watched
+import dev.nitrate.mobile.ui.res.cancel
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Sorts offered when browsing a library (Random and Last watched suit rows better). */
 private val BROWSE_SORTS = listOf(QuerySort.NAME, QuerySort.DATE_ADDED, QuerySort.RELEASE_DATE, QuerySort.RATING, QuerySort.CRITIC_RATING, QuerySort.RUNTIME, QuerySort.DATE_PLAYED)
@@ -200,12 +255,12 @@ fun BrowseLibrary(actions: AppActions, library: MediaItem, header: (@Composable 
             BrowseBar(options, state.total, onChange = update, onFilters = { filtering = true }, onView = { v -> vm.update { it.copy(view = v) } })
             if (canBulkEdit) Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding), verticalAlignment = Alignment.CenterVertically) {
                 if (!selecting) {
-                    TextButton(onClick = { selecting = true }) { Text("Select to edit") }
+                    TextButton(onClick = { selecting = true }) { Text(stringResource(Res.string.browse_select_to_edit)) }
                 } else {
-                    Text("${selected.size} selected", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { selected = selected + state.items.map { it.id } }) { Text("All shown") }
-                    TextButton(onClick = { editing = true }, enabled = selected.isNotEmpty()) { Text("Edit…") }
-                    TextButton(onClick = { selecting = false; selected = emptySet() }) { Text("Cancel") }
+                    Text(stringResource(Res.string.browse_selected_count, selected.size), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { selected = selected + state.items.map { it.id } }) { Text(stringResource(Res.string.browse_all_shown)) }
+                    TextButton(onClick = { editing = true }, enabled = selected.isNotEmpty()) { Text(stringResource(Res.string.browse_edit)) }
+                    TextButton(onClick = { selecting = false; selected = emptySet() }) { Text(stringResource(Res.string.cancel)) }
                 }
             }
         }
@@ -310,11 +365,11 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
     // Two small glass pills: Sort & filter (accent-tinted while a filter is on, never a count; the
     // count and the sort are inside it, as on the TV) and the view, named.
     Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        BarPill("Sort & filter", onClick = onFilters, active = options.filterCount > 0, state = if (options.filterCount > 0) "Filters on" else null)
+        BarPill(stringResource(Res.string.browse_sort_filter), onClick = onFilters, active = options.filterCount > 0, state = if (options.filterCount > 0) stringResource(Res.string.browse_filters_on) else null)
         // The view (Posters, Vortex…), as the TV's ⏪ ⏩ and a keyboard's [ ] change it.
         Box {
             val view = options.view.let { if (it.tvOnly) BrowseView.GRID else it }
-            BarPill(view.label, onClick = { viewMenu = true }, trailing = Icons.Default.KeyboardArrowDown, state = "View: ${view.label}")
+            BarPill(view.label, onClick = { viewMenu = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_view_state, view.label))
             DropdownMenu(viewMenu, onDismissRequest = { viewMenu = false }) {
                 BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
                     DropdownMenuItem(text = { Text(v.label) }, trailingIcon = { if (v == view) Icon(Icons.Default.Check, null) }, onClick = { onView(v); viewMenu = false })
@@ -324,7 +379,7 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
         // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
         if (options.view == BrowseView.COMPOSITION) Box {
             var open by remember { mutableStateOf(false) }
-            BarPill(options.composition.label, onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = "Pattern: ${options.composition.label}")
+            BarPill(options.composition.label, onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown, state = stringResource(Res.string.browse_pattern_state, options.composition.label))
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 dev.nitrate.core.pages.Composition.entries.forEach { c ->
                     DropdownMenuItem(text = { Text(c.label) }, trailingIcon = { if (c == options.composition) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(composition = c) }; open = false })
@@ -333,7 +388,7 @@ private fun BrowseBar(options: BrowseOptions, total: Int, onChange: ((BrowseOpti
         }
         if (options.view == BrowseView.COLLAGE) Box {
             var open by remember { mutableStateOf(false) }
-            BarPill("Lines: ${options.collageLines.label}", onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
+            BarPill(stringResource(Res.string.browse_collage_lines, options.collageLines.label), onClick = { open = true }, trailing = Icons.Default.KeyboardArrowDown)
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
                     DropdownMenuItem(text = { Text(l.label) }, trailingIcon = { if (l == options.collageLines) Icon(Icons.Default.Check, null) }, onClick = { onChange { it.copy(collageLines = l) }; open = false })
@@ -395,7 +450,7 @@ private fun ListRow(actions: AppActions, item: MediaItem, onClick: () -> Unit = 
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.copyOnLongPress(it, onClick))
             }
         }
-        if (prefs.watchedMarks && item.user.played) Icon(Icons.Default.Check, "Watched", tint = accentColor())
+        if (prefs.watchedMarks && item.user.played) Icon(Icons.Default.Check, stringResource(Res.string.browse_watched), tint = accentColor())
     }
 }
 
@@ -406,7 +461,7 @@ private fun SelectMark(on: Boolean, modifier: Modifier) {
         modifier.size(26.dp).background(if (on) accentColor() else Color.Black.copy(alpha = 0.5f), androidx.compose.foundation.shape.CircleShape)
             .border(2.dp, Color.White, androidx.compose.foundation.shape.CircleShape),
         Alignment.Center,
-    ) { if (on) Icon(Icons.Default.Check, "Selected", tint = Color.Black, modifier = Modifier.size(16.dp)) }
+    ) { if (on) Icon(Icons.Default.Check, stringResource(Res.string.browse_selected), tint = Color.Black, modifier = Modifier.size(16.dp)) }
 }
 
 /**
@@ -454,8 +509,8 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
 @Composable
 private fun EmptyResults(options: BrowseOptions, onClear: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(if (options.filterCount > 0) "Nothing matches these filters" else "No titles yet", style = MaterialTheme.typography.titleMedium)
-        if (options.filterCount > 0) TextButton(onClick = onClear) { Text("Clear filters") }
+        Text(if (options.filterCount > 0) stringResource(Res.string.browse_nothing_matches) else stringResource(Res.string.browse_no_titles), style = MaterialTheme.typography.titleMedium)
+        if (options.filterCount > 0) TextButton(onClick = onClear) { Text(stringResource(Res.string.browse_clear_filters)) }
     }
 }
 
@@ -478,41 +533,41 @@ private fun FilterSheet(
         Column(Modifier.fadingScroll().padding(horizontal = ScreenPadding).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Sort & filter", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.browse_sort_filter), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    if (total >= 0) Text(pluralStringResource(Res.plurals.browse_titles_count, total, total), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (options.filterCount > 0) TextButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear filters") }
+                if (options.filterCount > 0) TextButton(onClick = { onChange { it.clearFilters() } }) { Text(stringResource(Res.string.browse_clear_filters)) }
             }
             // The sort first: what it's ordered by, and which way round.
-            Group("Sort by") {
+            Group(stringResource(Res.string.browse_sort_by)) {
                 BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }, label = { Text(sort.label) }) }
             }
-            Group("Order") {
+            Group(stringResource(Res.string.browse_order)) {
                 val byName = options.sort == dev.nitrate.core.pages.QuerySort.NAME
-                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }, label = { Text(if (byName) "A to Z" else "Lowest or oldest first") })
-                FilterChip(options.descending, { onChange { it.copy(descending = true) } }, label = { Text(if (byName) "Z to A" else "Highest or newest first") })
+                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }, label = { Text(if (byName) stringResource(Res.string.browse_order_a_to_z) else stringResource(Res.string.browse_order_lowest_first)) })
+                FilterChip(options.descending, { onChange { it.copy(descending = true) } }, label = { Text(if (byName) stringResource(Res.string.browse_order_z_to_a) else stringResource(Res.string.browse_order_highest_first)) })
             }
-            Group("Watched") {
+            Group(stringResource(Res.string.browse_watched)) {
                 WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }, label = { Text(w.label) }) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Favourites only", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Switch(options.favoritesOnly, { on -> onChange { it.copy(favoritesOnly = on) } }, Modifier.labelled("Favourites only"))
+                Text(stringResource(Res.string.browse_favourites_only), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(options.favoritesOnly, { on -> onChange { it.copy(favoritesOnly = on) } }, Modifier.labelled(stringResource(Res.string.browse_favourites_only)))
             }
-            Group("Quality") {
+            Group(stringResource(Res.string.browse_quality)) {
                 ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }, label = { Text(r.label) }) }
             }
-            Group("Rating") {
-                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") }) }
+            Group(stringResource(Res.string.browse_rating)) {
+                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }, label = { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(Res.string.browse_any)) }) }
             }
-            Group("Decade") {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text("Any") })
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }, label = { Text("${d}s") }) }
+            Group(stringResource(Res.string.browse_decade)) {
+                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }, label = { Text(stringResource(Res.string.browse_any)) })
+                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }, label = { Text(stringResource(Res.string.browse_decade_label, d)) }) }
             }
-            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
+            if (available.officialRatings.isNotEmpty()) Group(stringResource(Res.string.browse_age_rating)) {
                 available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }, label = { Text(r) }) }
             }
-            if (genres.isNotEmpty()) Group("Genres (any of)") {
+            if (genres.isNotEmpty()) Group(stringResource(Res.string.browse_genres)) {
                 genres.forEach { g ->
                     FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }, label = { Text(g) })
                 }
@@ -520,23 +575,23 @@ private fun FilterSheet(
             if (codecs) {
                 // Read from each file's streams (shows by their episodes); the first use takes a moment.
                 // Video choices combine per stream: codec, bit depth and range all on the same video.
-                Group("Video codec (any of)") {
+                Group(stringResource(Res.string.browse_video_codec)) {
                     dev.nitrate.core.pages.Codecs.VIDEO.forEach { (id, label) -> FilterChip(id in options.videoCodecs, { onChange { it.toggleVideoCodec(id) } }, label = { Text(label) }) }
                 }
-                Group("Bit depth") {
-                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }, label = { Text("$d-bit") }) }
+                Group(stringResource(Res.string.browse_bit_depth)) {
+                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }, label = { Text(stringResource(Res.string.browse_bit_depth_label, d)) }) }
                 }
-                Group("Dynamic range") {
+                Group(stringResource(Res.string.browse_dynamic_range)) {
                     dev.nitrate.core.pages.Codecs.RANGES.forEach { (id, label) -> FilterChip(id in options.videoRanges, { onChange { it.toggleRange(id) } }, label = { Text(label) }) }
                 }
-                Group("Audio codec (any of)") {
+                Group(stringResource(Res.string.browse_audio_codec)) {
                     dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }, label = { Text(label) }) }
                 }
             }
             // Tags can run to hundreds: the chosen ones here, the rest in a sheet of their own.
-            if (available.tags.isNotEmpty()) Group("Tags (any of)") {
-                options.tags.forEach { t -> FilterChip(true, { onChange { it.toggleTag(t) } }, label = { Text(t) }, trailingIcon = { Icon(Icons.Default.Close, "Remove $t", Modifier.size(16.dp)) }) }
-                androidx.compose.material3.AssistChip(onClick = { choosingTags = true }, label = { Text(if (options.tags.isEmpty()) "Choose tags… (${available.tags.size})" else "More tags…") })
+            if (available.tags.isNotEmpty()) Group(stringResource(Res.string.browse_tags_any)) {
+                options.tags.forEach { t -> FilterChip(true, { onChange { it.toggleTag(t) } }, label = { Text(t) }, trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.browse_remove_tag, t), Modifier.size(16.dp)) }) }
+                androidx.compose.material3.AssistChip(onClick = { choosingTags = true }, label = { Text(if (options.tags.isEmpty()) stringResource(Res.string.browse_choose_tags, available.tags.size) else stringResource(Res.string.browse_more_tags)) })
             }
         }
     }
@@ -561,23 +616,23 @@ private fun TagSheet(all: List<String>, chosen: List<String>, counts: suspend ()
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fadingScroll().padding(horizontal = ScreenPadding).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (chosen.isEmpty()) "Tags" else "Tags · ${chosen.size} chosen", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                if (chosen.isNotEmpty()) TextButton(onClick = onClear) { Text("Clear tags") }
-                TextButton(onClick = onDismiss) { Text("Done") }
+                Text(if (chosen.isEmpty()) stringResource(Res.string.browse_tags) else stringResource(Res.string.browse_tags_chosen, chosen.size), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (chosen.isNotEmpty()) TextButton(onClick = onClear) { Text(stringResource(Res.string.browse_clear_tags)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.browse_done)) }
             }
             androidx.compose.material3.OutlinedTextField(
                 query, { query = it; page = 0 }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                label = { Text("Type to find a tag") },
+                label = { Text(stringResource(Res.string.browse_find_tag)) },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
                 // Done on the keyboard picks the best match.
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { shown.firstOrNull()?.takeIf { typed && it !in chosen }?.let(onToggle) }),
             )
             Text(
                 when {
-                    typed && shown.isEmpty() -> "No tag matches “${query.trim()}”."
-                    typed -> "Matching “${query.trim()}”"
-                    tagCounts.isEmpty() -> "All ${all.size} tags, A–Z"
-                    else -> "Most used first · page ${page + 1} of $pages"
+                    typed && shown.isEmpty() -> stringResource(Res.string.browse_no_tag_matches, query.trim())
+                    typed -> stringResource(Res.string.browse_tags_matching, query.trim())
+                    tagCounts.isEmpty() -> stringResource(Res.string.browse_tags_all, all.size)
+                    else -> stringResource(Res.string.browse_tags_page, page + 1, pages)
                 },
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -588,9 +643,9 @@ private fun TagSheet(all: List<String>, chosen: List<String>, counts: suspend ()
                 }
             }
             if (!typed && pages > 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(enabled = page > 0, onClick = { page-- }) { Text("Previous") }
+                TextButton(enabled = page > 0, onClick = { page-- }) { Text(stringResource(Res.string.browse_previous)) }
                 Text("${page + 1} / $pages", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(enabled = page < pages - 1, onClick = { page++ }) { Text("Next") }
+                TextButton(enabled = page < pages - 1, onClick = { page++ }) { Text(stringResource(Res.string.browse_next)) }
             }
         }
     }
@@ -637,8 +692,8 @@ fun ArtistsGrid(actions: AppActions, library: MediaItem) {
 @Composable
 private fun LoadMoreFailed(error: String, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Could not load more: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        TextButton(onClick = onRetry) { Text("Try again") }
+        Text(stringResource(Res.string.browse_load_more_failed, error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        TextButton(onClick = onRetry) { Text(stringResource(Res.string.browse_try_again)) }
     }
 }
 

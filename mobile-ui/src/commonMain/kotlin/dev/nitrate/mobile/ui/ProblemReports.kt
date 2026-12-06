@@ -35,6 +35,37 @@ import dev.nitrate.core.diagnostics.ProblemReport
 import dev.nitrate.core.diagnostics.ProblemReportSummary
 import dev.nitrate.core.diagnostics.ReportPart
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.problem_reports_copy
+import dev.nitrate.mobile.ui.res.problem_reports_crashed
+import dev.nitrate.mobile.ui.res.problem_reports_forget
+import dev.nitrate.mobile.ui.res.problem_reports_from_settings
+import dev.nitrate.mobile.ui.res.problem_reports_gathering
+import dev.nitrate.mobile.ui.res.problem_reports_loading
+import dev.nitrate.mobile.ui.res.problem_reports_new
+import dev.nitrate.mobile.ui.res.problem_reports_none
+import dev.nitrate.mobile.ui.res.problem_reports_not_accepted
+import dev.nitrate.mobile.ui.res.problem_reports_not_sent
+import dev.nitrate.mobile.ui.res.problem_reports_ok
+import dev.nitrate.mobile.ui.res.problem_reports_open_report
+import dev.nitrate.mobile.ui.res.problem_reports_read_failed
+import dev.nitrate.mobile.ui.res.problem_reports_report_number
+import dev.nitrate.mobile.ui.res.problem_reports_see_sent
+import dev.nitrate.mobile.ui.res.problem_reports_send
+import dev.nitrate.mobile.ui.res.problem_reports_send_note
+import dev.nitrate.mobile.ui.res.problem_reports_send_row_detail
+import dev.nitrate.mobile.ui.res.problem_reports_send_title
+import dev.nitrate.mobile.ui.res.problem_reports_sending
+import dev.nitrate.mobile.ui.res.problem_reports_sent
+import dev.nitrate.mobile.ui.res.problem_reports_sent_where
+import dev.nitrate.mobile.ui.res.problem_reports_server_log_heading
+import dev.nitrate.mobile.ui.res.problem_reports_show_report
+import dev.nitrate.mobile.ui.res.problem_reports_title
+import dev.nitrate.mobile.ui.res.problem_reports_try_again
+import dev.nitrate.mobile.ui.res.problem_reports_what_happened
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Send a problem report: one button for everyone. Opening it gathers the report on this device
@@ -70,36 +101,36 @@ fun SendReportDialog(
         title = {
             Text(
                 when {
-                    done == null -> "Send a report to your server"
-                    done.isSuccess -> "Sent · report ${done.getOrNull()?.number}"
-                    else -> "Not sent"
+                    done == null -> stringResource(Res.string.problem_reports_send_title)
+                    done.isSuccess -> stringResource(Res.string.problem_reports_sent, done.getOrNull()?.number.toString())
+                    else -> stringResource(Res.string.problem_reports_not_sent)
                 },
             )
         },
         text = {
             if (done != null) {
-                Text(done.fold({ "It is in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server did not accept it." }))
+                Text(done.fold({ stringResource(Res.string.problem_reports_sent_where, it.where) }, { e -> e.message ?: stringResource(Res.string.problem_reports_not_accepted) }))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Logs and this device's details, for your server's admin. Sign-ins and passwords are removed.")
+                Text(stringResource(Res.string.problem_reports_send_note))
                 OutlinedTextField(
                     note, { note = it },
-                    label = { Text("What happened? (optional)") },
+                    label = { Text(stringResource(Res.string.problem_reports_what_happened)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 2,
                 )
                 when {
-                    report == null -> Text("Gathering…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    report == null -> Text(stringResource(Res.string.problem_reports_gathering), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     shown != null -> ReportLines(shown, Modifier.heightIn(max = 320.dp))
                     else -> Text(
-                        "See what is sent",
+                        stringResource(Res.string.problem_reports_see_sent),
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable(onClickLabel = "Show the report") { showing = true }.padding(vertical = 6.dp),
+                        modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.problem_reports_show_report)) { showing = true }.padding(vertical = 6.dp),
                     )
                 }
             }
         },
         confirmButton = {
-            if (done != null) TextButton(onClick = onDismiss) { Text("OK") }
+            if (done != null) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.problem_reports_ok)) }
             else TextButton(
                 enabled = report != null && !sending,
                 onClick = {
@@ -110,15 +141,15 @@ fun SendReportDialog(
                         sending = false
                     }
                 },
-            ) { Text(if (sending) "Sending…" else "Send") }
+            ) { Text(if (sending) stringResource(Res.string.problem_reports_sending) else stringResource(Res.string.problem_reports_send)) }
         },
         dismissButton = {
             Row {
                 when {
-                    done != null -> if (done.isFailure) TextButton(onClick = { sent = null }) { Text("Try again") }
+                    done != null -> if (done.isFailure) TextButton(onClick = { sent = null }) { Text(stringResource(Res.string.problem_reports_try_again)) }
                     else -> {
-                        report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text("Copy") } }
-                        TextButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") }
+                        report?.takeIf { showing }?.let { r -> TextButton(onClick = { platform.copy(container.problemReportText(r.copy(note = note)), "Nitrate report") }) { Text(stringResource(Res.string.problem_reports_copy)) } }
+                        TextButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
                     }
                 }
             }
@@ -147,15 +178,16 @@ internal fun SendReportRow(container: AppContainer) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         modifier = Modifier.clickable { open = true },
-        headlineContent = { Text("Send a report to your server") },
-        supportingContent = { Text("Logs and this device's details, for your server's admin") },
+        headlineContent = { Text(stringResource(Res.string.problem_reports_send_title)) },
+        supportingContent = { Text(stringResource(Res.string.problem_reports_send_row_detail)) },
     )
     if (open) SendReportDialog(container, onDismiss = { open = false })
 }
 
 /** The words for a kept report in the admins' list: who, which device, when, crash or not. */
+@Composable
 internal fun reportLine(r: ProblemReportSummary): String =
-    listOf(r.userName, r.deviceName, if (r.crash) "closed on its own" else "sent from Settings").filter { it.isNotBlank() }.joinToString(" · ")
+    listOf(r.userName, r.deviceName, if (r.crash) stringResource(Res.string.problem_reports_crashed) else stringResource(Res.string.problem_reports_from_settings)).filter { it.isNotBlank() }.joinToString(" · ")
 
 /**
  * Reports (admins, Companion feature `reports`): every problem report the household sent, newest
@@ -174,40 +206,41 @@ fun ReportsScreen(container: AppContainer) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.problem_reports_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 when {
-                    list == null -> Text("Loading…", style = MaterialTheme.typography.bodySmall)
-                    list.isFailure -> Text("Could not read them: ${list.exceptionOrNull()?.message}. They require the Nitrate Companion plugin on the server.", color = MaterialTheme.colorScheme.error)
-                    list.getOrThrow().isEmpty() -> Text("No reports. A device's Settings → Send a report to your server puts one here.", style = MaterialTheme.typography.bodySmall)
+                    list == null -> Text(stringResource(Res.string.problem_reports_loading), style = MaterialTheme.typography.bodySmall)
+                    list.isFailure -> Text(stringResource(Res.string.problem_reports_read_failed, list.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
+                    list.getOrThrow().isEmpty() -> Text(stringResource(Res.string.problem_reports_none), style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
         items(list?.getOrNull().orEmpty(), key = { it.number }) { r ->
             ListItem(
-                modifier = Modifier.clickable(onClickLabel = "Open report ${r.number}") {
+                modifier = Modifier.clickable(onClickLabel = stringResource(Res.string.problem_reports_open_report, r.number)) {
                     scope.launch { runCatching { container.server.problemReport(r.number) }.onSuccess { open = it; reload++ } }
                 },
                 overlineContent = { Text(dev.nitrate.mobile.platform.formatDateTime(r.at)) },
-                headlineContent = { Text("Report ${r.number}" + if (!r.read) " · New" else "") },
+                headlineContent = { Text(stringResource(Res.string.problem_reports_report_number, r.number) + if (!r.read) " · " + stringResource(Res.string.problem_reports_new) else "") },
                 supportingContent = { Text(listOf(reportLine(r), r.note).filter { it.isNotBlank() }.joinToString("\n")) },
             )
         }
     }
     open?.let { r ->
-        val whole = remember(r) { r.text + if (r.serverLines.isNotBlank()) "\n\n===== The server's log from those minutes =====\n" + r.serverLines else "" }
+        val serverLogHeading = stringResource(Res.string.problem_reports_server_log_heading)
+        val whole = remember(r) { r.text + if (r.serverLines.isNotBlank()) serverLogHeading + r.serverLines else "" }
         NitrateDialog(
             onDismissRequest = { open = null },
-            title = { Text("Report ${r.summary.number}") },
+            title = { Text(stringResource(Res.string.problem_reports_report_number, r.summary.number)) },
             text = {
                 ReportLines(whole, Modifier.heightIn(max = 480.dp))
             },
-            confirmButton = { TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text("Copy") } },
+            confirmButton = { TextButton(onClick = { platform.copy(whole, "Nitrate report ${r.summary.number}") }) { Text(stringResource(Res.string.problem_reports_copy)) } },
             dismissButton = {
                 Row {
                     TextButton(onClick = {
                         scope.launch { runCatching { container.server.forgetProblemReport(r.summary.number) }; open = null; reload++ }
-                    }) { Text("Forget") }
-                    TextButton(onClick = { open = null }) { Text("Close") }
+                    }) { Text(stringResource(Res.string.problem_reports_forget)) }
+                    TextButton(onClick = { open = null }) { Text(stringResource(Res.string.close)) }
                 }
             },
         )

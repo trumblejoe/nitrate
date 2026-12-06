@@ -68,6 +68,13 @@ import platform.Foundation.NSLock
 import platform.darwin.NSObject
 import platform.darwin.dispatch_queue_create
 import kotlin.time.TimeSource
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.check_watcher_camera_not_opened
+import dev.nitrate.mobile.ui.res.check_watcher_camera_not_usable
+import dev.nitrate.mobile.ui.res.check_watcher_capture_failed
+import dev.nitrate.mobile.ui.res.check_watcher_mic_not_usable
+import dev.nitrate.mobile.ui.res.check_watcher_no_camera
+import org.jetbrains.compose.resources.getString
 
 /** The iPhone's back camera and microphone, where there's a camera (not the simulator). */
 @Composable
@@ -144,12 +151,12 @@ private class IosCheckWatcher : CheckWatcher {
         val engine = AVAudioEngine()
         val audio = AVAudioSession.sharedInstance()
         val reader = WatchReader(shared)
-        var cameraError: String? = if (device == null && !kind.listens) "No camera" else null
+        var cameraError: String? = if (device == null && !kind.listens) getString(Res.string.check_watcher_no_camera) else null
         try {
             // ---- Camera ----
             if (device != null) {
                 val input = AVCaptureDeviceInput.deviceInputWithDevice(device, null)
-                if (input == null) cameraError = "The camera could not be opened"
+                if (input == null) cameraError = getString(Res.string.check_watcher_camera_not_opened)
                 else {
                     session.beginConfiguration()
                     if (!kind.fastCamera) {
@@ -160,7 +167,7 @@ private class IosCheckWatcher : CheckWatcher {
                     // Film motion wants every picture; the rest only the latest.
                     output.alwaysDiscardsLateVideoFrames = !kind.fastCamera
                     output.setSampleBufferDelegate(reader, dispatch_queue_create("watch-camera", null))
-                    if (session.canAddOutput(output)) session.addOutput(output) else cameraError = "The camera could not be used"
+                    if (session.canAddOutput(output)) session.addOutput(output) else cameraError = getString(Res.string.check_watcher_camera_not_usable)
                     if (device.lockForConfiguration(null)) {
                         if (kind.fastCamera) fastest(device)?.let { (format, fps) ->
                             device.activeFormat = format
@@ -181,13 +188,13 @@ private class IosCheckWatcher : CheckWatcher {
             // ---- Microphone (sound clips) ----
             if (kind.listens) {
                 if (!audio.setCategory(AVAudioSessionCategoryRecord, AVAudioSessionModeMeasurement, 0u, null) || !audio.setActive(true, null)) {
-                    return WatchCapture(error = "The microphone could not be used")
+                    return WatchCapture(error = getString(Res.string.check_watcher_mic_not_usable))
                 }
                 val latencyNs = (audio.inputLatency * 1e9).toLong()
                 val mic = engine.inputNode
                 val format = mic.outputFormatForBus(0u)
                 val rate = format.sampleRate.toInt()
-                if (rate <= 0) return WatchCapture(error = "The microphone could not be used")
+                if (rate <= 0) return WatchCapture(error = getString(Res.string.check_watcher_mic_not_usable))
                 val blocks = ToneBlocks(rate)
                 shared.locked { tones = blocks }
                 mic.installTapOnBus(0u, 4096u, format) { buffer, time ->
@@ -199,7 +206,7 @@ private class IosCheckWatcher : CheckWatcher {
                     shared.locked { blocks.add(samples, frames, startNs) }
                 }
                 engine.prepare()
-                if (!engine.startAndReturnError(null)) return WatchCapture(error = "The microphone could not be used")
+                if (!engine.startAndReturnError(null)) return WatchCapture(error = getString(Res.string.check_watcher_mic_not_usable))
             }
 
             // ---- The pictures: settled on the clip's first grey, then held ----
@@ -240,7 +247,7 @@ private class IosCheckWatcher : CheckWatcher {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            return WatchCapture(error = e.message ?: "The camera or microphone could not be used")
+            return WatchCapture(error = e.message ?: getString(Res.string.check_watcher_capture_failed))
         } finally {
             // Only a sound clip's watch opened the microphone (asking a picture clip's engine for its input would make one).
             if (kind.listens) {

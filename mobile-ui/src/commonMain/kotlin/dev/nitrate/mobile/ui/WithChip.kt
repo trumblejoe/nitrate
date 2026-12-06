@@ -52,6 +52,11 @@ import dev.nitrate.core.partners.WatchingWith
 import dev.nitrate.core.partners.WithChip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.with_chip_chat
+import dev.nitrate.mobile.ui.res.with_chip_chat_unread
+import dev.nitrate.mobile.ui.res.with_chip_open_panel
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Who this playback is watched with (the player's group button and its panel's top line): made once per player, told as each
@@ -113,7 +118,7 @@ fun GroupButton(chip: WithChip?, easy: Boolean, onOpen: () -> Unit, modifier: Mo
     val shape = RoundedCornerShape(50)
     val base = modifier.widthIn(max = 260.dp).background(Color.White.copy(alpha = 0.16f), shape)
     Row(
-        (if (easy) base else base.clickable(onClickLabel = "Open the group panel", role = Role.Button, onClick = onOpen))
+        (if (easy) base else base.clickable(onClickLabel = stringResource(Res.string.with_chip_open_panel), role = Role.Button, onClick = onOpen))
             .semantics(mergeDescendants = true) { contentDescription = label }
             .padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -147,7 +152,7 @@ fun ChatButton(chat: dev.nitrate.core.companion.TimelineChat, onOpen: () -> Unit
     val unread by chat.unread.collectAsState()
     androidx.compose.material3.IconButton(onClick = onOpen, modifier = modifier) {
         androidx.compose.material3.BadgedBox(badge = { if (unread > 0) androidx.compose.material3.Badge(containerColor = accentColor()) }) {
-            androidx.compose.material3.Icon(ChatBubbleIcon, if (unread > 0) "Chat, new messages" else "Chat", tint = Color.White)
+            androidx.compose.material3.Icon(ChatBubbleIcon, if (unread > 0) stringResource(Res.string.with_chip_chat_unread) else stringResource(Res.string.with_chip_chat), tint = Color.White)
         }
     }
 }

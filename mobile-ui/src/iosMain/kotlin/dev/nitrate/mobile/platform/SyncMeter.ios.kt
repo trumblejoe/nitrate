@@ -73,6 +73,13 @@ import platform.darwin.dispatch_queue_create
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sqrt
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.sync_meter_camera_not_opened
+import dev.nitrate.mobile.ui.res.sync_meter_camera_not_usable
+import dev.nitrate.mobile.ui.res.sync_meter_capture_failed
+import dev.nitrate.mobile.ui.res.sync_meter_mic_not_usable
+import dev.nitrate.mobile.ui.res.sync_meter_no_camera
+import org.jetbrains.compose.resources.getString
 
 /** The iPhone's back camera and microphone, where there's a camera (not the simulator). */
 @Composable
@@ -190,32 +197,32 @@ private class IosSyncMeter : SyncMeter {
 
     override suspend fun record(durationMs: Long, live: (light: Float, sound: Float) -> Unit): SyncRecording {
         val shared = Shared()
-        val device = backCamera() ?: return SyncRecording(emptyList(), emptyList(), "No camera")
+        val device = backCamera() ?: return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_no_camera))
         val session = AVCaptureSession()
         val engine = AVAudioEngine()
         val audio = AVAudioSession.sharedInstance()
         try {
             // ---- Camera ----
             val input = AVCaptureDeviceInput.deviceInputWithDevice(device, null) as? AVCaptureDeviceInput
-                ?: return SyncRecording(emptyList(), emptyList(), "The camera could not be opened")
+                ?: return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_camera_not_opened))
             session.sessionPreset = AVCaptureSessionPreset640x480
             if (session.canAddInput(input)) session.addInput(input)
             val output = AVCaptureVideoDataOutput()
             output.alwaysDiscardsLateVideoFrames = true
             val reader = FrameReader(shared)
             output.setSampleBufferDelegate(reader, dispatch_queue_create("sync-camera", null))
-            if (session.canAddOutput(output)) session.addOutput(output) else return SyncRecording(emptyList(), emptyList(), "The camera could not be used")
+            if (session.canAddOutput(output)) session.addOutput(output) else return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_camera_not_usable))
             withContext(Dispatchers.Default) { session.startRunning() }
 
             // ---- Microphone ----
             if (!audio.setCategory(AVAudioSessionCategoryRecord, AVAudioSessionModeMeasurement, 0u, null) || !audio.setActive(true, null)) {
-                return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
+                return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_mic_not_usable))
             }
             val latencyNs = (audio.inputLatency * 1e9).toLong()
             val mic = engine.inputNode
             val format = mic.outputFormatForBus(0u)
             val rate = format.sampleRate
-            if (rate <= 0.0) return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
+            if (rate <= 0.0) return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_mic_not_usable))
             val block = (rate / 400).toInt().coerceAtLeast(1)
             val coeff = 2 * cos(2 * PI * AvSync.TONE_HZ / rate)
             mic.installTapOnBus(0u, 4096u, format) { buffer, time ->
@@ -247,7 +254,7 @@ private class IosSyncMeter : SyncMeter {
                 }
             }
             engine.prepare()
-            if (!engine.startAndReturnError(null)) return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
+            if (!engine.startAndReturnError(null)) return SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_mic_not_usable))
 
             // Let exposure settle on the screen, then hold it so a flash isn't evened out.
             delay(1_500)
@@ -266,7 +273,7 @@ private class IosSyncMeter : SyncMeter {
             }
             return shared.locked { SyncRecording(light.toList(), tone.toList()) }
         } catch (e: Exception) {
-            return SyncRecording(emptyList(), emptyList(), e.message ?: "The camera or microphone could not be used")
+            return SyncRecording(emptyList(), emptyList(), e.message ?: getString(Res.string.sync_meter_capture_failed))
         } finally {
             runCatching { engine.inputNode.removeTapOnBus(0u) }
             runCatching { engine.stop() }
