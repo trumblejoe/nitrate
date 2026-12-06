@@ -77,6 +77,8 @@ class PlaybackSession(
     private val trackMemory: TrackMemoryStore? = null,
     /** The user's audio-description preference (DisplayPrefs.describedAudio), read when each title starts. */
     private val describedAudio: suspend () -> Boolean = { false },
+    /** Chooses each title's tracks by the order of choice and takes picks (`AppContainer.trackDecider`); null: the older memory above. */
+    private val trackDecider: dev.nitrate.core.playback.TrackDecider? = null,
     /** What this device reports it can play (probed once per app run). */
     private val capabilities: () -> dev.nitrate.core.playback.DeviceCapabilities = { DeviceProbe.cached(context) },
     /** Remembers a profile 7 file's kind (MEL or FEL) once seen, for How it plays (`AppContainer.rememberDvLayers`). */
@@ -153,6 +155,14 @@ class PlaybackSession(
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _item = MutableStateFlow<MediaItem?>(null)
+
+    /** How the playing title's tracks were chosen: their kinds, the household's recommendation (the player's track lists show them). */
+    private val _trackSetup = MutableStateFlow<dev.nitrate.core.playback.TrackSetup?>(null)
+    val trackSetup: StateFlow<dev.nitrate.core.playback.TrackSetup?> = _trackSetup
+
+    /** What the track lists know beyond the file's labels, for the playing file (null: only its labels). */
+    fun trackLabels(plan: PlaybackPlan?): dev.nitrate.core.playback.TrackLabels? =
+        _trackSetup.value?.takeIf { plan != null && it.source.id == plan.source.id }?.labels
     val item: StateFlow<MediaItem?> = _item
     private val _plan = MutableStateFlow<PlaybackPlan?>(null)
     val plan: StateFlow<PlaybackPlan?> = _plan
@@ -1268,7 +1278,12 @@ class PlaybackSession(
     }
 
     /** Plays a downloaded file from [plan] (local paths), reporting progress to [onProgress]. */
-    fun loadLocal(item: MediaItem, plan: PlaybackPlan, startMs: Long, onProgress: suspend (positionMs: Long, durationMs: Long, ended: Boolean) -> Unit) {
+    fun loadLocal(
+        item: MediaItem, plan: PlaybackPlan, startMs: Long,
+        /** What the download kept for choosing its tracks by kind: its subtitles' readings and the show's original language. */
+        trackFacts: dev.nitrate.core.playback.TrackFacts? = null, originalLanguage: String? = null,
+        onProgress: suspend (positionMs: Long, durationMs: Long, ended: Boolean) -> Unit,
+    ) {
         localProgress = onProgress
         _quality.value = null
         qualityItem = null
@@ -1277,6 +1292,17 @@ class PlaybackSession(
         // The show's remembered languages win over the download's defaults, as when streaming; the
         // audio-description preference applies when nothing was picked.
         scope.launch {
+            val decider = trackDecider
+            if (decider != null) {
+                // Chosen as when streaming, from what the download kept.
+                val setup = runCatching { decider.decide(item, plan.source, trackFacts, originalLanguage) }.getOrNull()
+                if (setup != null) {
+                    _trackSetup.value = setup
+                    setup.decision?.let { log(it.describe(plan.source, setup.labels?.kinds.orEmpty())) }
+                    play(plan.copy(audioIndex = setup.audioIndex ?: plan.audioIndex, subtitleIndex = setup.subtitleIndex), startMs, item.name)
+                    return@launch
+                }
+            }
             val remembered = withRememberedLanguages(item, plan)
             val want = runCatching { describedAudio() }.getOrDefault(false)
             val picked = remembered.audioIndex != plan.audioIndex
@@ -1853,7 +1879,18 @@ class PlaybackSession(
         // What the user picked for this show (matched to this episode's streams) or this title.
         var audio = audioIndex
         var subtitle = subtitleIndex
-        if (useMemory && audio == null && subtitle == null) {
+        if (useMemory && audio == null && subtitle == null && trackDecider != null) {
+            // The order of choice: the show's way of watching or picks, the starting way, the file's
+            // trusted tags, the server's picks (logged with the step that chose each).
+            runCatching { server.mediaSource(current.id) }.getOrNull()?.let { src ->
+                runCatching { trackDecider.decide(current, src) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()?.let { setup ->
+                    audio = setup.audioIndex
+                    subtitle = setup.subtitleIndex
+                    _trackSetup.value = setup
+                    setup.decision?.let { log(it.describe(src, setup.labels?.kinds.orEmpty())) }
+                }
+            }
+        } else if (useMemory && audio == null && subtitle == null) {
             val choice = runCatching { trackMemory?.get(dev.nitrate.core.playback.TrackSelection.memoryKey(current)) }.getOrNull()
             val wantDescribed = runCatching { describedAudio() }.getOrDefault(false)
             // The file's tracks are only needed for a remembered pick or the audio-description choice
@@ -1968,6 +2005,17 @@ class PlaybackSession(
 
     /** Remembers, for the show (or this title), only the kind of track the user just picked. */
     private fun rememberLanguages(kind: StreamKind, index: Int) {
+        val decider = trackDecider
+        val item = _item.value
+        val plan = _plan.value
+        if (decider != null && item != null && plan != null) {
+            // The person's pick: remembered for the show, and the show's way of watching follows it.
+            val setup = _trackSetup.value?.takeIf { it.source.id == plan.source.id } ?: dev.nitrate.core.playback.TrackSetup(plan.source, plan.audioIndex, plan.subtitleIndex ?: -1)
+            val audio = if (kind == StreamKind.AUDIO) index else plan.audioIndex
+            val subtitle = if (kind == StreamKind.SUBTITLE) index else (plan.subtitleIndex ?: -1)
+            appScope.launch { runCatching { decider.picked(item, setup, kind, index, audio, subtitle) } }
+            return
+        }
         val series = _item.value?.let(dev.nitrate.core.playback.TrackSelection::memoryKey) ?: return
         val memory = trackMemory ?: return
         val streams = _plan.value?.source?.streams ?: return

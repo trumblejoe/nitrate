@@ -144,6 +144,7 @@ actual fun PlayerScreen(
         PlaybackSession(
             context, actions.server, actions.container.playbackSettings, deviceNoun = "This device", onEnded = { ended() },
             trackMemory = actions.container.trackMemory, describedAudio = actions.container::prefersDescribedAudio,
+            trackDecider = actions.container.trackDecider,
             // A profile 7 file's kind remembered for How it plays; this playback's log kept on the phone.
             onDvLayers = actions.container::rememberDvLayers,
             layersOf = actions.container::dvLayersOf,
@@ -186,7 +187,7 @@ actual fun PlayerScreen(
             // Who it counts for, said where it was started (a group's card, a playlist), as an online play.
             val counts = actions.container.downloadCounts(record.item)
             val start = if (fromStart) 0L else downloads.resumePositionMs(record, counts)
-            session.loadLocal(record.item, plan, start) { position, duration, ended ->
+            session.loadLocal(record.item, plan, start, record.trackFacts, record.originalLanguage) { position, duration, ended ->
                 downloads.recordPlayback(itemId, position, duration, ended, counts)
             }
         }

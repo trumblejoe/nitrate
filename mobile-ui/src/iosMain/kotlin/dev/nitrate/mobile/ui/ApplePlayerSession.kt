@@ -218,7 +218,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 download = record
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
-                val p = downloads.playbackPlan(record) ?: error("This download's file is missing.")
+                val p = downloads.chosenPlaybackPlan(record) ?: error("This download's file is missing.")
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 val fileContainer = p.source.container.orEmpty().lowercase()
                 val apple = fileContainer.split(',').any { it.trim() in setOf("mp4", "m4v", "mov") }

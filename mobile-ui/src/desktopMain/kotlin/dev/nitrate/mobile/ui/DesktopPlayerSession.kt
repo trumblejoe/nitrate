@@ -194,7 +194,7 @@ class DesktopPlayerSession(
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
                 PlayingMarker.titled(record.item.spokenTitle)
-                val p = downloads.playbackPlan(record) ?: error("This download's file is missing.")
+                val p = downloads.chosenPlaybackPlan(record) ?: error("This download's file is missing.")
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 matchRefresh(p)
                 player.load(media(p, start, headers = emptyMap()))

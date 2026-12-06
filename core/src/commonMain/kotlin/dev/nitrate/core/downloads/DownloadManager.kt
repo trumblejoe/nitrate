@@ -383,15 +383,19 @@ class DownloadManager(
             val item = server.getItem(start.itemId).let { if (start.pendingSync) it.copy(user = start.item.user) else it }
             edit(key) { it.copy(item = item) }
             val source = server.mediaSource(start.itemId)
-            // The tracks picked when it was asked for, else the show's (or title's) remembered
-            // choice, the server's picks for this user, the file's flags.
-            val (audioIndex, subtitleIndex) = if (start.audioIndex != null || start.subtitleIndex != null) {
-                val fallback = dev.nitrate.core.playback.TrackSelection.initial(source, null, runCatching { describedAudio() }.getOrDefault(false))
-                (start.audioIndex ?: fallback.first) to (start.subtitleIndex ?: fallback.second)
-            } else {
-                val choice = runCatching { trackMemory?.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
-                dev.nitrate.core.playback.TrackSelection.initial(source, choice, runCatching { describedAudio() }.getOrDefault(false))
-            }
+            // What each subtitle track holds and the show's original language, kept so it's chosen the same way offline.
+            val facts = runCatching { server.trackFacts(start.itemId) }.getOrNull()
+            val original = runCatching { originalLanguageOf(item) }.getOrNull()
+            edit(key) { it.copy(trackFacts = facts, originalLanguage = original) }
+            // The tracks picked when it was asked for, else the order of choice (the show's way of
+            // watching or picks, the starting way, the file's trusted tags, the server's picks).
+            val chosen = chooseTracks?.let { choose -> runCatching { choose(item, source, facts, original) }.getOrNull() }
+                ?: run {
+                    val choice = runCatching { trackMemory?.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
+                    dev.nitrate.core.playback.TrackSelection.initial(source, choice, runCatching { describedAudio() }.getOrDefault(false))
+                }
+            val audioIndex = start.audioIndex ?: chosen.first
+            val subtitleIndex = start.subtitleIndex ?: chosen.second
             val audio = source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == audioIndex }
                 ?: source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.isDefault } ?: source.streams.firstOrNull { it.kind == StreamKind.AUDIO }
             val spec = start.quality.spec(start.hevc)
@@ -607,6 +611,24 @@ class DownloadManager(
         val updated = source.copy(defaultAudioIndex = audio, defaultSubtitleIndex = fresh.defaultSubtitleIndex, defaultsKnown = true)
         edit(record.key) { it.copy(source = updated) }
         return record.copy(source = updated)
+    }
+
+    /**
+     * Chooses a download's tracks by the order of choice from what it kept (its streams, the
+     * subtitles' readings, the show's original language): set by the app. Returns audio and
+     * subtitle (-1 off), or null to keep the plan's.
+     */
+    var chooseTracks: (suspend (item: MediaItem, source: MediaSource, facts: dev.nitrate.core.playback.TrackFacts?, originalLanguage: String?) -> Pair<Int?, Int>)? = null
+
+    /** The show's (or film's) original language for [item] (an episode asks its show), set by the app. */
+    var originalLanguageOf: suspend (MediaItem) -> String? = { it.originalLanguage }
+
+    /** [playbackPlan] with its tracks chosen as when streaming ([chooseTracks]), from what the download kept. */
+    suspend fun chosenPlaybackPlan(record: DownloadRecord): PlaybackPlan? {
+        val plan = playbackPlan(record) ?: return null
+        val choose = chooseTracks ?: return plan
+        val (audio, subtitle) = runCatching { choose(record.item, plan.source, record.trackFacts, record.originalLanguage) }.getOrNull() ?: return plan
+        return plan.copy(audioIndex = audio ?: plan.audioIndex, subtitleIndex = subtitle)
     }
 
     /** Plays the local file; external subtitles come from the files saved beside it. */

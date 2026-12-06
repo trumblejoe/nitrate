@@ -33,6 +33,9 @@ data class LanguageChoice(
 interface TrackMemoryStore {
     suspend fun get(seriesId: String): LanguageChoice?
     suspend fun set(seriesId: String, choice: LanguageChoice)
+
+    /** Every show's and title's choice, for the starting point of shows not chosen yet ([StartingWays]). */
+    suspend fun all(): Map<String, LanguageChoice> = emptyMap()
 }
 
 object TrackMemory {

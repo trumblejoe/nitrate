@@ -199,6 +199,7 @@ fun PlayerScreen(
     val session = remember(itemId) {
         PlaybackSession(
             context, repository, playbackSettings, deviceNoun = "This TV", onEnded = { ended() }, trackMemory = trackMemory, describedAudio = describedAudio,
+            trackDecider = watchGroups?.trackDecider,
             // A profile 7 file's kind remembered for How it plays; this playback's log kept on the TV.
             onDvLayers = { id, layers -> watchGroups?.rememberDvLayers(id, layers) },
             layersOf = { id -> watchGroups?.dvLayersOf(id) },

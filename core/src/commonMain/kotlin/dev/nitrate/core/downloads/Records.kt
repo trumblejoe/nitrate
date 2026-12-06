@@ -36,6 +36,10 @@ data class DownloadRecord(
     /** From the server's Content-Length when it sends one (originals), else the estimate. */
     val totalBytes: Long? = null,
     val videoFile: String? = null,
+    /** The Companion's readings of the file's subtitles when downloaded, so tracks are chosen by kind offline. */
+    val trackFacts: dev.nitrate.core.playback.TrackFacts? = null,
+    /** The show's (or film's) original language when downloaded, for its way of watching offline. */
+    val originalLanguage: String? = null,
     /** The downloaded file's streams, for track selection offline. */
     val source: MediaSource? = null,
     val subtitles: List<LocalSubtitle> = emptyList(),

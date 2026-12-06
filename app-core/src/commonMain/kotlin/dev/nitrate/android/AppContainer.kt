@@ -197,6 +197,8 @@ class AppContainer(
             trackMemory = trackMemory,
             describedAudio = ::prefersDescribedAudio,
         ).also { dl ->
+            dl.chooseTracks = { item, source, facts, original -> decideTracks(item, source, facts, original).let { it.audioIndex to it.subtitleIndex } }
+            dl.originalLanguageOf = { originalLanguage(it) }
             dl.followed = { settings, playedHere -> keptSources(settings, playedHere) }
             dl.groupResume = { group, item -> partnersState.value?.groups?.firstOrNull { it.id == group }?.resume?.get(item)?.positionMs ?: 0L }
             dl.playlistResume = { playlist, item -> playlists.resumeIn(playlist, item) }
@@ -1270,7 +1272,7 @@ class AppContainer(
             plan = player?.plan,
             videoDecoder = player?.videoDecoder,
             audioDecoder = player?.audioDecoder,
-            events = player?.events.orEmpty(),
+            events = player?.events.orEmpty() + listOfNotNull(player?.item?.id?.let { trackNote(it) }?.takeIf { note -> player.events.none { note in it } }),
             error = player?.error,
             uiFrames = player?.uiFrames.orEmpty(),
             screenFrames = screens,
@@ -1286,22 +1288,168 @@ class AppContainer(
         return runCatching { server.sendClientLog(playbackReport(player, screens)) }
     }
 
-    /**
-     * The audio and subtitles [item] will start with (the user's pick for its show or itself, the
-     * server's picks, the file's flags), with its file, for a details page or download dialog.
-     */
-    suspend fun trackSetup(item: MediaItem): dev.nitrate.core.playback.TrackSetup {
-        val source = server.mediaSource(item.id)
-        val choice = runCatching { trackMemory.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
-        val (audio, subtitle) = dev.nitrate.core.playback.TrackSelection.initial(source, choice, prefersDescribedAudio())
-        return dev.nitrate.core.playback.TrackSetup(source, audio, subtitle)
+    // ---- Ways of watching: which audio and subtitles each title starts with ----
+
+    private var languagesKept: Pair<Long, dev.nitrate.core.playback.AccountLanguages>? = null
+    private var householdKept: Pair<Long, dev.nitrate.core.playback.HouseholdWays?>? = null
+    private val originalsKept = mutableMapOf<String, String?>()
+    private val trackNotes = LinkedHashMap<String, String>()
+    private val TRACK_ASK_MS = 3_000L
+
+    /** The account's language settings on the server, asked at most every ten minutes. */
+    suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages {
+        languagesKept?.takeIf { nowMs() - it.first < 10 * 60_000L }?.let { return it.second }
+        val answer = runCatching { server.accountLanguages() }.getOrNull() ?: return languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
+        languagesKept = nowMs() to answer
+        return answer
     }
+
+    /** The household's ways of watching (Companion), asked at most every ten minutes ([fresh]: now). */
+    suspend fun householdWays(fresh: Boolean = false): dev.nitrate.core.playback.HouseholdWays? {
+        if (!fresh) householdKept?.takeIf { nowMs() - it.first < 10 * 60_000L }?.let { return it.second }
+        val answer = runCatching { server.householdWays() }.getOrNull()
+        householdKept = nowMs() to answer
+        return answer
+    }
+
+    /** Sets the household's starting way for an original language ("*": every other); admins. */
+    suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {
+        server.setHouseholdWay(language, way)
+        householdKept = null
+    }
+
+    /** The original language of [item]'s show (an episode asks its show once per app run) or of the film itself. */
+    suspend fun originalLanguage(item: MediaItem): String? {
+        item.originalLanguage?.let { return it }
+        val show = item.seriesId ?: return null
+        if (show in originalsKept) return originalsKept[show]
+        val language = runCatching { server.getItem(show).originalLanguage }.getOrNull()
+        originalsKept[show] = language
+        return language
+    }
+
+    /**
+     * The audio and subtitles [item] starts with from [source], by the order of choice (core
+     * `TrackChooser`): the show's way of watching or picks, the starting way (own history from
+     * five shows of the language, else the household's), the file's tags where its tracks agree,
+     * then the server's picks. [facts] and [original] are given for a download (what it kept);
+     * otherwise asked for. The decision is noted for the playback log.
+     */
+    suspend fun decideTracks(
+        item: MediaItem, source: dev.nitrate.core.model.MediaSource,
+        facts: dev.nitrate.core.playback.TrackFacts? = null, original: String? = null, offline: Boolean = false,
+    ): dev.nitrate.core.playback.TrackSetup {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        val all = runCatching { trackMemory.all() }.getOrDefault(emptyMap())
+        val choice = all[key] ?: runCatching { trackMemory.get(key) }.getOrNull()
+        // Each server ask waits a few seconds at most (a download may be playing with no network).
+        suspend fun <T> soon(block: suspend () -> T): T? = if (offline) null else kotlinx.coroutines.withTimeoutOrNull(TRACK_ASK_MS) { block() }
+        val originalLanguage = original ?: soon { originalLanguage(item) }
+        val readings = facts ?: soon { runCatching { server.trackFacts(item.id) }.getOrNull() }
+        val household = soon { householdWays() } ?: householdKept?.second
+        val languages = soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
+        val inputs = dev.nitrate.core.playback.TrackInputs(
+            source = source,
+            choice = choice,
+            facts = readings,
+            originalLanguage = originalLanguage,
+            starting = dev.nitrate.core.playback.StartingWays.starting(all.filterKeys { it != key }.values, household, originalLanguage),
+            describedAudio = prefersDescribedAudio(),
+            languages = languages,
+        )
+        val decision = dev.nitrate.core.playback.TrackSelection.decide(inputs)
+        val kinds = dev.nitrate.core.playback.TrackKinds.subtitles(source, readings, originalLanguage)
+        val recommended = dev.nitrate.core.playback.TrackChooser.recommended(inputs, household)
+        noteTracks(item.id, decision.describe(source, kinds) + (if (readings == null) " (no subtitle readings from the Companion)" else "") +
+            (originalLanguage?.let { "; original language $it" } ?: "; original language unknown"))
+        return dev.nitrate.core.playback.TrackSetup(
+            source = source,
+            audioIndex = decision.audioIndex,
+            subtitleIndex = decision.subtitleIndex,
+            labels = dev.nitrate.core.playback.TrackLabels(kinds, originalLanguage, recommended.audioIndex, recommended.subtitleIndex),
+            ways = dev.nitrate.core.playback.WayOfWatching.offered(source, originalLanguage, languages),
+            way = decision.way ?: choice?.way,
+            wayIsOwn = choice?.way != null,
+            originalLanguage = originalLanguage,
+            ownLanguage = languages.own,
+            recommended = recommended,
+            decision = decision,
+        )
+    }
+
+    /** [decideTracks] and [rememberPick] for the players. */
+    val trackDecider: dev.nitrate.core.playback.TrackDecider = object : dev.nitrate.core.playback.TrackDecider {
+        override suspend fun decide(item: MediaItem, source: dev.nitrate.core.model.MediaSource, facts: dev.nitrate.core.playback.TrackFacts?, originalLanguage: String?) =
+            decideTracks(item, source, facts, originalLanguage)
+
+        override suspend fun picked(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int) =
+            rememberPick(item, setup.source.streams, kind, index, audioIndex, subtitleIndex, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
+    }
+
+    /** The last track decision per title, for its playback log. */
+    fun noteTracks(itemId: String, line: String) {
+        trackNotes.remove(itemId)
+        trackNotes[itemId] = line
+        while (trackNotes.size > 20) trackNotes.remove(trackNotes.keys.first())
+    }
+
+    fun trackNote(itemId: String): String? = trackNotes[itemId]
+
+    /** The audio and subtitles [item] will start with, with its file, for a details page or download dialog. */
+    suspend fun trackSetup(item: MediaItem): dev.nitrate.core.playback.TrackSetup = decideTracks(item, server.mediaSource(item.id))
 
     /** The user picked a track for [item] before playing: remembered for its show (or itself), as in the player. */
     suspend fun pickTrack(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int): dev.nitrate.core.playback.TrackSetup {
+        val audio = if (kind == dev.nitrate.core.model.StreamKind.AUDIO) index else setup.audioIndex
+        val subtitle = if (kind == dev.nitrate.core.model.StreamKind.SUBTITLE) index else setup.subtitleIndex
+        rememberPick(item, setup.source.streams, kind, index, audio, subtitle, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
+        val picked = if (kind == dev.nitrate.core.model.StreamKind.AUDIO) setup.copy(audioIndex = index) else setup.copy(subtitleIndex = index)
+        val now = runCatching { trackMemory.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
+        return picked.copy(way = now?.way ?: picked.way, wayIsOwn = now?.way != null)
+    }
+
+    /**
+     * Remembers a track picked in the player or on a details page: that kind of track for the
+     * show (or title), and, where the show offers ways of watching, the way the picks now say
+     * (a switch between two tracks of the same kind keeps the way). The person's pick always wins.
+     */
+    suspend fun rememberPick(
+        item: MediaItem, streams: List<dev.nitrate.core.model.MediaStream>, kind: dev.nitrate.core.model.StreamKind, index: Int,
+        audioIndex: Int?, subtitleIndex: Int, labels: dev.nitrate.core.playback.TrackLabels?, original: String?, waysOffered: Boolean,
+    ) {
         val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
-        trackMemory.set(key, dev.nitrate.core.playback.TrackMemory.remember(kind, setup.source.streams, index, trackMemory.get(key)))
-        return if (kind == dev.nitrate.core.model.StreamKind.AUDIO) setup.copy(audioIndex = index) else setup.copy(subtitleIndex = index)
+        var choice = dev.nitrate.core.playback.TrackMemory.remember(kind, streams, index, trackMemory.get(key))
+        if (waysOffered) {
+            val audio = streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.AUDIO && it.index == audioIndex }
+            val subtitle = labels?.kinds?.get(subtitleIndex)
+                ?: streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == subtitleIndex }
+                    ?.let { dev.nitrate.core.playback.TrackKinds.subtitle(it, null, 0, original) }
+            val way = dev.nitrate.core.playback.WayOfWatching.fromPicks(audio, subtitle, original)
+            choice = dev.nitrate.core.playback.TrackMemory.withWay(choice, way, original)
+        }
+        trackMemory.set(key, choice)
+        sendMyWays()
+    }
+
+    /** Chooses [way] for [item]'s show (or film) from its page: every episode follows it. */
+    suspend fun chooseWay(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, way: dev.nitrate.core.playback.WayOfWatching): dev.nitrate.core.playback.TrackSetup {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        val before = runCatching { trackMemory.get(key) }.getOrNull()?.takeIf { it.version >= dev.nitrate.core.playback.TrackMemory.VERSION }
+            ?: dev.nitrate.core.playback.LanguageChoice(version = dev.nitrate.core.playback.TrackMemory.VERSION)
+        // A new way starts clean: earlier track preferences belonged to the old one.
+        trackMemory.set(key, before.copy(
+            way = way, originalLanguage = dev.nitrate.core.playback.Languages.normal(setup.originalLanguage) ?: before.originalLanguage,
+            audioLanguage = null, audioTitle = null, subtitleLanguage = null, subtitleTitle = null, subtitleForced = false, subtitlesOff = false,
+        ))
+        sendMyWays()
+        return decideTracks(item, setup.source)
+    }
+
+    /** Sends this person's most chosen way per original language to the Companion, for the household's counts (counts only). */
+    private fun sendMyWays() {
+        networkScope.launch {
+            runCatching { server.setMyWays(dev.nitrate.core.playback.StartingWays.summary(trackMemory.all().values)) }
+        }
     }
 
     private var encodersKept: Pair<Long, dev.nitrate.core.playback.ServerEncoders?>? = null
@@ -1628,7 +1776,10 @@ class AppContainer(
     suspend fun checkLibraryHealth(libraryId: String?): Map<dev.nitrate.core.diagnostics.HealthCheck, List<dev.nitrate.core.diagnostics.HealthFinding>> {
         // The plugin's timing check, when it's there (admins; the health check is for admins).
         val timing = runCatching { server.fileTimingIssues() }.getOrDefault(emptyList())
-        val found = dev.nitrate.core.diagnostics.LibraryHealth.findings(server.healthScan(libraryId), capabilities, playbackSettings.current(), timing)
+        val scan = server.healthScan(libraryId)
+        // What each file's subtitles hold (Companion), for the tracks checks.
+        val facts = runCatching { server.trackFacts(scan.titles.flatMap { t -> t.tracks.map { it.first.id } }.distinct()) }.getOrDefault(emptyList()).associateBy { it.itemId }
+        val found = dev.nitrate.core.diagnostics.LibraryHealth.findings(scan, capabilities, playbackSettings.current(), timing, facts, accountLanguages())
         lastHealth = libraryId to found
         return found
     }

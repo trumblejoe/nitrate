@@ -438,6 +438,24 @@ interface MediaServer {
     /** How fast [itemId]'s file sends its data, as the Companion measured it overnight; null when unknown or without the Companion. */
     suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? = null
 
+    /** [itemId]'s subtitle readings (Companion feature `tracks`): what each subtitle track holds; null without them. */
+    suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? = null
+
+    /** Several titles' subtitle readings (only those read), for the library check. */
+    suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> = emptyList()
+
+    /** The household's ways of watching per original language (Companion `tracks`); null without the Companion. */
+    suspend fun householdWays(): dev.nitrate.core.playback.HouseholdWays? = null
+
+    /** Sets the household's starting way for an original language ("*": every other one); null follows the household. Admins. */
+    suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {}
+
+    /** Sends this person's own most chosen way per original language, for the household's counts (counts only). */
+    suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {}
+
+    /** The account's language settings (Jellyfin's profile → Playback and Subtitles). */
+    suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages = dev.nitrate.core.playback.AccountLanguages()
+
     /** The download speed from the server now (bps), timed over a short test download; null when it failed. */
     suspend fun measureBitrate(): Long? = null
     suspend fun reportStart(plan: PlaybackPlan, positionMs: Long)

@@ -2197,6 +2197,21 @@ class JellyfinClient(
 
     override suspend fun bitratePeaks(itemId: String): dev.nitrate.core.playback.BitratePeaks? =
         if (companionHas("peaks")) runCatching { companionApi.bitratePeaks(itemId) }.getOrNull() else null
+    override suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? =
+        if (companionHas("tracks")) runCatching { companionApi.trackFacts(itemId) }.getOrNull() else null
+    override suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> =
+        if (companionHas("tracks") && itemIds.isNotEmpty()) companionApi.trackFacts(itemIds) else emptyList()
+    override suspend fun householdWays(): dev.nitrate.core.playback.HouseholdWays? =
+        if (companionHas("tracks")) runCatching { companionApi.householdWays() }.getOrNull() else null
+    override suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) = companionApi.setHouseholdWay(language, way)
+    override suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {
+        if (companionHas("tracks")) companionApi.setMyWays(ways)
+    }
+    override suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages {
+        val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: return dev.nitrate.core.playback.AccountLanguages()
+        fun text(key: String) = (config[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }
+        return dev.nitrate.core.playback.AccountLanguages(text("AudioLanguagePreference"), text("SubtitleLanguagePreference"))
+    }
     override suspend fun checkSkipsNow(itemId: String) = companionApi.checkSkipsNow(itemId)
     override suspend fun fileTimingIssues() = companionApi.fileTiming()
     override suspend fun sendDeviceSummary(summary: dev.nitrate.core.playback.DeviceSummary) = companionApi.sendDeviceSummary(identity.deviceId, identity.deviceName, summary)
@@ -2528,6 +2543,7 @@ class JellyfinClient(
     }
 
     override suspend fun healthScan(libraryId: String?): dev.nitrate.core.diagnostics.HealthScan = coroutineScope {
+        fun tracksOf(s: List<MediaStreamDto>?) = s.orEmpty().filter { it.type == "Audio" || it.type == "Subtitle" }.map { it.toMediaStream() }
         fun streams(s: List<MediaStreamDto>?) = StreamInfo(
             s.orEmpty().filter { it.type == "Video" }.map { VideoStreamInfo(Codecs.normalize(it.codec), it.bitDepth, Codecs.rangeTags(it.videoRangeType, it.dvProfile)) }.toSet(),
             s.orEmpty().filter { it.type == "Audio" }.mapNotNull { Codecs.normalize(it.codec) }.toSet(),
@@ -2563,6 +2579,9 @@ class JellyfinClient(
                     matched = dto.providerIds.orEmpty().any { (k, v) -> !v.isNullOrBlank() && k.lowercase() in MATCH_PROVIDERS },
                     files = if (item.kind == ItemKind.SERIES) bySeries[item.id].orEmpty().map { it.toMediaItem() to streams(it.mediaStreams) }
                     else listOfNotNull(dto.mediaStreams?.takeIf { it.isNotEmpty() }?.let { item to streams(it) }),
+                    // Audio and subtitle tracks with their tags, for the tracks checks (episodes carry the show's name and numbers, never shown by name).
+                    tracks = if (item.kind == ItemKind.SERIES) bySeries[item.id].orEmpty().map { e -> e.toMediaItem().copy(seriesName = e.seriesName ?: item.name) to tracksOf(e.mediaStreams) }
+                    else listOfNotNull(dto.mediaStreams?.takeIf { it.isNotEmpty() }?.let { item to tracksOf(it) }),
                 )
             },
             missingEpisodes = missing.await().map { it.toMediaItem() },

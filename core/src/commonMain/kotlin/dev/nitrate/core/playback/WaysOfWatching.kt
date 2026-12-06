@@ -590,3 +590,17 @@ object TrackChooser {
 
 /** What the household's recommended way picks: the way, and its audio and subtitle (-1: off) in this file. */
 data class Recommended(val way: WayOfWatching? = null, val audioIndex: Int? = null, val subtitleIndex: Int? = null)
+
+
+/**
+ * Where players get a title's tracks and hand back a pick (the app's `AppContainer.decideTracks`
+ * and `rememberPick`), so every player chooses by the same order of choice and every pick updates
+ * the show's way of watching the same way.
+ */
+interface TrackDecider {
+    /** The tracks [item] starts with from [source] ([facts] and [originalLanguage]: what a download kept). */
+    suspend fun decide(item: dev.nitrate.core.model.MediaItem, source: MediaSource, facts: TrackFacts? = null, originalLanguage: String? = null): TrackSetup
+
+    /** The person picked stream [index] of [kind] while [audioIndex] and [subtitleIndex] are the current tracks (after the pick). */
+    suspend fun picked(item: dev.nitrate.core.model.MediaItem, setup: TrackSetup, kind: StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int)
+}

@@ -277,6 +277,9 @@ class DisplaySettingsStore(
             val all = stored<Map<String, LanguageChoice>>(user, TRACKS, emptyMap()).first()
             if (all[seriesId] != choice) saveRaw(user, TRACKS, json.encodeToString(all + (seriesId to choice)))
         }
+
+        override suspend fun all(): Map<String, LanguageChoice> =
+            userId()?.let { stored<Map<String, LanguageChoice>>(it, TRACKS, emptyMap()).first() }.orEmpty()
     }
 
     /** Audiobook bookmarks for [userId], the same on every device. */
