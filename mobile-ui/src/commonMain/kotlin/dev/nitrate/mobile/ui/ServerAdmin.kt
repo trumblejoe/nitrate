@@ -69,10 +69,109 @@ import dev.nitrate.core.admin.TaskState
 import dev.nitrate.core.admin.UserAccount
 import dev.nitrate.core.admin.UserPermissions
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.save_failed
+import dev.nitrate.mobile.ui.res.server_admin_activity_load_failed
+import dev.nitrate.mobile.ui.res.server_admin_add
+import dev.nitrate.mobile.ui.res.server_admin_add_done
+import dev.nitrate.mobile.ui.res.server_admin_add_failed
+import dev.nitrate.mobile.ui.res.server_admin_add_name
+import dev.nitrate.mobile.ui.res.server_admin_add_password
+import dev.nitrate.mobile.ui.res.server_admin_add_user
+import dev.nitrate.mobile.ui.res.server_admin_back
+import dev.nitrate.mobile.ui.res.server_admin_delete
+import dev.nitrate.mobile.ui.res.server_admin_delete_failed
+import dev.nitrate.mobile.ui.res.server_admin_delete_note
+import dev.nitrate.mobile.ui.res.server_admin_delete_title
+import dev.nitrate.mobile.ui.res.server_admin_delete_user
+import dev.nitrate.mobile.ui.res.server_admin_deleted
+import dev.nitrate.mobile.ui.res.server_admin_devices_load_failed
+import dev.nitrate.mobile.ui.res.server_admin_devices_message
+import dev.nitrate.mobile.ui.res.server_admin_devices_paused
+import dev.nitrate.mobile.ui.res.server_admin_devices_playing
+import dev.nitrate.mobile.ui.res.server_admin_devices_someone
+import dev.nitrate.mobile.ui.res.server_admin_editor_all
+import dev.nitrate.mobile.ui.res.server_admin_editor_libraries
+import dev.nitrate.mobile.ui.res.server_admin_editor_logged
+import dev.nitrate.mobile.ui.res.server_admin_editor_switch
+import dev.nitrate.mobile.ui.res.server_admin_edits_a_title
+import dev.nitrate.mobile.ui.res.server_admin_edits_empty
+import dev.nitrate.mobile.ui.res.server_admin_edits_load_failed
+import dev.nitrate.mobile.ui.res.server_admin_message_failed
+import dev.nitrate.mobile.ui.res.server_admin_message_header
+import dev.nitrate.mobile.ui.res.server_admin_message_placeholder
+import dev.nitrate.mobile.ui.res.server_admin_message_send
+import dev.nitrate.mobile.ui.res.server_admin_message_sent
+import dev.nitrate.mobile.ui.res.server_admin_message_title
+import dev.nitrate.mobile.ui.res.server_admin_new_password
+import dev.nitrate.mobile.ui.res.server_admin_overview_failed
+import dev.nitrate.mobile.ui.res.server_admin_overview_no_tasks
+import dev.nitrate.mobile.ui.res.server_admin_overview_playing
+import dev.nitrate.mobile.ui.res.server_admin_overview_sessions
+import dev.nitrate.mobile.ui.res.server_admin_overview_tasks_running
+import dev.nitrate.mobile.ui.res.server_admin_password_changed
+import dev.nitrate.mobile.ui.res.server_admin_password_failed
+import dev.nitrate.mobile.ui.res.server_admin_password_set
+import dev.nitrate.mobile.ui.res.server_admin_perm_administrator
+import dev.nitrate.mobile.ui.res.server_admin_perm_all_libraries
+import dev.nitrate.mobile.ui.res.server_admin_perm_audio_transcoding
+import dev.nitrate.mobile.ui.res.server_admin_perm_collections
+import dev.nitrate.mobile.ui.res.server_admin_perm_delete_media
+import dev.nitrate.mobile.ui.res.server_admin_perm_disabled
+import dev.nitrate.mobile.ui.res.server_admin_perm_downloads
+import dev.nitrate.mobile.ui.res.server_admin_perm_hidden
+import dev.nitrate.mobile.ui.res.server_admin_perm_live_tv
+import dev.nitrate.mobile.ui.res.server_admin_perm_playback
+import dev.nitrate.mobile.ui.res.server_admin_perm_remote_access
+import dev.nitrate.mobile.ui.res.server_admin_perm_remote_control
+import dev.nitrate.mobile.ui.res.server_admin_perm_remuxing
+import dev.nitrate.mobile.ui.res.server_admin_perm_subtitles
+import dev.nitrate.mobile.ui.res.server_admin_perm_video_transcoding
+import dev.nitrate.mobile.ui.res.server_admin_save
+import dev.nitrate.mobile.ui.res.server_admin_saved
+import dev.nitrate.mobile.ui.res.server_admin_scan_all
+import dev.nitrate.mobile.ui.res.server_admin_scan_failed
+import dev.nitrate.mobile.ui.res.server_admin_scan_started
+import dev.nitrate.mobile.ui.res.server_admin_stop
+import dev.nitrate.mobile.ui.res.server_admin_tab_activity
+import dev.nitrate.mobile.ui.res.server_admin_tab_devices
+import dev.nitrate.mobile.ui.res.server_admin_tab_edits
+import dev.nitrate.mobile.ui.res.server_admin_tab_libraries
+import dev.nitrate.mobile.ui.res.server_admin_tab_overview
+import dev.nitrate.mobile.ui.res.server_admin_tab_tasks
+import dev.nitrate.mobile.ui.res.server_admin_tab_users
+import dev.nitrate.mobile.ui.res.server_admin_task_last_run
+import dev.nitrate.mobile.ui.res.server_admin_task_never_run
+import dev.nitrate.mobile.ui.res.server_admin_task_run
+import dev.nitrate.mobile.ui.res.server_admin_task_running
+import dev.nitrate.mobile.ui.res.server_admin_task_start_failed
+import dev.nitrate.mobile.ui.res.server_admin_task_stop_failed
+import dev.nitrate.mobile.ui.res.server_admin_task_stopping
+import dev.nitrate.mobile.ui.res.server_admin_tasks_load_failed
+import dev.nitrate.mobile.ui.res.server_admin_tasks_other
+import dev.nitrate.mobile.ui.res.server_admin_title
+import dev.nitrate.mobile.ui.res.server_admin_undo
+import dev.nitrate.mobile.ui.res.server_admin_undo_failed
+import dev.nitrate.mobile.ui.res.server_admin_undo_title
+import dev.nitrate.mobile.ui.res.server_admin_undone
+import dev.nitrate.mobile.ui.res.server_admin_user_administrator
+import dev.nitrate.mobile.ui.res.server_admin_user_disabled
+import dev.nitrate.mobile.ui.res.server_admin_user_home_only
+import dev.nitrate.mobile.ui.res.server_admin_user_last_seen
+import dev.nitrate.mobile.ui.res.server_admin_user_last_sign_in
+import dev.nitrate.mobile.ui.res.server_admin_user_metadata_editor
+import dev.nitrate.mobile.ui.res.server_admin_user_no_downloads
+import dev.nitrate.mobile.ui.res.server_admin_user_no_password
+import dev.nitrate.mobile.ui.res.server_admin_users_load_failed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
-private enum class AdminTab(val label: String) { OVERVIEW("Overview"), TASKS("Tasks"), ACTIVITY("Activity"), DEVICES("Devices"), USERS("Users"), LIBRARIES("Libraries"), EDITS("Metadata edits") }
+private enum class AdminTab(val label: StringResource) { OVERVIEW(Res.string.server_admin_tab_overview), TASKS(Res.string.server_admin_tab_tasks), ACTIVITY(Res.string.server_admin_tab_activity), DEVICES(Res.string.server_admin_tab_devices), USERS(Res.string.server_admin_tab_users), LIBRARIES(Res.string.server_admin_tab_libraries), EDITS(Res.string.server_admin_tab_edits) }
 
 /** Keeps a server list fresh while shown: loaded now, then every [everyMs]. */
 @Composable
@@ -101,14 +200,14 @@ fun ServerAdminScreen(actions: AppActions) {
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.server_admin_back)) }
                 Column {
-                    Text("Server", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(stringResource(Res.string.server_admin_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(actions.server.serverUrl.orEmpty().substringAfter("://"), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0), edgePadding = ScreenPadding) {
-                tabs.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
+                tabs.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) }) }
             }
             when (tab) {
                 AdminTab.OVERVIEW -> Overview(actions, ::notify) { tab = it }
@@ -141,23 +240,23 @@ private fun Overview(actions: AppActions, notify: (String) -> Unit, go: (AdminTa
     val playing = sessions.filter { it.nowPlaying != null }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            PillButton("Scan all libraries", Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
-                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify("Library scan started") }.onFailure { notify("Could not start scan: ${it.message}") } }
+            PillButton(stringResource(Res.string.server_admin_scan_all), Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
+                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify(getString(Res.string.server_admin_scan_started)) }.onFailure { notify(getString(Res.string.server_admin_scan_failed, it.message.toString())) } }
             })
         }
         item {
             Card(onClick = { go(AdminTab.DEVICES) }) {
-                Text("${playing.size} playing · ${sessions.size} connected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                playing.take(3).forEach { s -> Text("${s.userName} · ${s.nowPlaying?.let { it.episodeLabel ?: it.name }} on ${s.deviceName}", style = MaterialTheme.typography.bodySmall, maxLines = 1) }
+                Text(stringResource(Res.string.server_admin_overview_sessions, playing.size, sessions.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                playing.take(3).forEach { s -> Text(stringResource(Res.string.server_admin_overview_playing, s.userName.toString(), s.nowPlaying?.let { it.episodeLabel ?: it.name }.toString(), s.deviceName.toString()), style = MaterialTheme.typography.bodySmall, maxLines = 1) }
             }
         }
         val running = tasks.filter { it.state != TaskState.IDLE }
         val failed = tasks.filter { it.lastResult == "Failed" }
         item {
             Card(onClick = { go(AdminTab.TASKS) }) {
-                Text(if (running.isEmpty()) "No tasks running" else "${running.size} ${if (running.size == 1) "task" else "tasks"} running", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(if (running.isEmpty()) stringResource(Res.string.server_admin_overview_no_tasks) else pluralStringResource(Res.plurals.server_admin_overview_tasks_running, running.size, running.size), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 running.forEach { t -> TaskProgress(t) }
-                if (failed.isNotEmpty()) Text("Last run failed: " + failed.joinToString { it.name }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                if (failed.isNotEmpty()) Text(stringResource(Res.string.server_admin_overview_failed, failed.joinToString { it.name }), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
@@ -180,11 +279,12 @@ private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
     val result = polled(2_000, tick) { actions.server.tasks() }
     val tasks = result?.getOrNull()
     if (tasks == null) {
-        if (result?.isFailure == true) ErrorMessage("Could not load tasks: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_tasks_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
+    val otherCategory = stringResource(Res.string.server_admin_tasks_other)
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        tasks.groupBy { it.category ?: "Other" }.forEach { (category, list) ->
+        tasks.groupBy { it.category ?: otherCategory }.forEach { (category, list) ->
             item(key = "c-$category") { Text(category, style = MaterialTheme.typography.titleSmall, color = accentColor(), modifier = Modifier.padding(top = 8.dp)) }
             items(list, key = { it.id }) { t ->
                 Card {
@@ -193,19 +293,19 @@ private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
                             Text(t.name, style = MaterialTheme.typography.titleMedium)
                             Text(
                                 when {
-                                    t.state == TaskState.RUNNING -> "Running" + (t.progress?.let { " · ${it.toInt()}%" } ?: "")
-                                    t.state == TaskState.CANCELLING -> "Stopping…"
-                                    t.lastResult != null -> "Last run: ${t.lastResult}" + (t.lastRunEnded?.let { " · ${it.take(16).replace('T', ' ')}" } ?: "")
-                                    else -> "Never run"
+                                    t.state == TaskState.RUNNING -> stringResource(Res.string.server_admin_task_running) + (t.progress?.let { " · ${it.toInt()}%" } ?: "")
+                                    t.state == TaskState.CANCELLING -> stringResource(Res.string.server_admin_task_stopping)
+                                    t.lastResult != null -> stringResource(Res.string.server_admin_task_last_run, t.lastResult.toString()) + (t.lastRunEnded?.let { " · ${it.take(16).replace('T', ' ')}" } ?: "")
+                                    else -> stringResource(Res.string.server_admin_task_never_run)
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (t.lastResult == "Failed" && t.state == TaskState.IDLE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         if (t.state == TaskState.IDLE) {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify("Could not start: ${it.message}") }; tick++ } }) { Text("Run") }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_start_failed, it.message.toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_task_run)) }
                         } else {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify("Could not stop: ${it.message}") }; tick++ } }) { Text("Stop") }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify(getString(Res.string.server_admin_task_stop_failed, it.message.toString())) }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
                         }
                     }
                     if (t.state == TaskState.RUNNING) TaskProgress(t)
@@ -221,7 +321,7 @@ private fun ActivityPane(actions: AppActions) {
     val result = polled(10_000) { actions.server.activity(100) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Could not load activity: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_activity_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -251,7 +351,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
     val list = result?.getOrNull()
     var messaging by remember { mutableStateOf<ServerSession?>(null) }
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Could not load devices: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_devices_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -265,11 +365,11 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
                         }
                     }
                     Column(Modifier.weight(1f).padding(start = if (np != null) 12.dp else 0.dp)) {
-                        Text("${s.userName ?: "Someone"} · ${s.deviceName ?: s.client}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${s.userName ?: stringResource(Res.string.server_admin_devices_someone)} · ${s.deviceName ?: s.client}", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(listOfNotNull(s.client, s.remoteAddress).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (np != null) {
                             Text(
-                                (if (s.isPaused) "Paused: " else "Playing: ") + (np.episodeLabel?.let { "${np.displayTitle} $it" } ?: np.name) +
+                                (if (s.isPaused) stringResource(Res.string.server_admin_devices_paused, np.episodeLabel?.let { "${np.displayTitle} $it" } ?: np.name) else stringResource(Res.string.server_admin_devices_playing, np.episodeLabel?.let { "${np.displayTitle} $it" } ?: np.name)) +
                                     (s.positionMs?.let { " · ${formatClock(it)}" } ?: "") + (s.playMethod?.let { " · $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall, color = accentColor(), maxLines = 2, overflow = TextOverflow.Ellipsis,
                             )
@@ -277,11 +377,11 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (s.supportsRemoteControl) TextButton(onClick = { messaging = s }) { Text("Message") }
+                    if (s.supportsRemoteControl) TextButton(onClick = { messaging = s }) { Text(stringResource(Res.string.server_admin_devices_message)) }
                     if (s.nowPlaying != null && s.supportsMediaControl) {
                         val cmd = if (s.isPaused) SessionCommand.UNPAUSE else SessionCommand.PAUSE
                         TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, cmd) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(cmd.label) }
-                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.message}") }; tick++ } }) { Text("Stop") }
+                        TextButton(onClick = { scope.launch { runCatching { actions.server.sessionCommand(s.id, SessionCommand.STOP) }.onFailure { notify("${it.message}") }; tick++ } }) { Text(stringResource(Res.string.server_admin_stop)) }
                     }
                 }
             }
@@ -291,15 +391,15 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
         var text by remember { mutableStateOf("") }
         NitrateDialog(
             onDismissRequest = { messaging = null },
-            title = { Text("Message ${s.deviceName ?: s.userName}") },
-            text = { OutlinedTextField(text, { text = it }, placeholder = { Text("Dinner's ready") }) },
+            title = { Text(stringResource(Res.string.server_admin_message_title, (s.deviceName ?: s.userName).toString())) },
+            text = { OutlinedTextField(text, { text = it }, placeholder = { Text(stringResource(Res.string.server_admin_message_placeholder)) }) },
             confirmButton = {
                 TextButton(enabled = text.isNotBlank(), onClick = {
                     messaging = null
-                    scope.launch { runCatching { actions.server.sendMessage(s.id, "Message", text) }.onSuccess { notify("Sent") }.onFailure { notify("Could not send: ${it.message}") } }
-                }) { Text("Send") }
+                    scope.launch { runCatching { actions.server.sendMessage(s.id, getString(Res.string.server_admin_message_header), text) }.onSuccess { notify(getString(Res.string.server_admin_message_sent)) }.onFailure { notify(getString(Res.string.server_admin_message_failed, it.message.toString())) } }
+                }) { Text(stringResource(Res.string.server_admin_message_send)) }
             },
-            dismissButton = { TextButton(onClick = { messaging = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { messaging = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -320,7 +420,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
     var adding by remember { mutableStateOf(false) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Could not load users: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_users_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -329,13 +429,13 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
                 Text(u.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     listOfNotNull(
-                        "Administrator".takeIf { u.permissions.isAdministrator },
-                        "Metadata editor".takeIf { !u.permissions.isAdministrator && editors.any { it.userId == u.id } },
-                        "Disabled".takeIf { u.permissions.isDisabled },
-                        "No password".takeIf { !u.hasPassword },
-                        "No downloads".takeIf { !u.permissions.enableContentDownloading },
-                        "Home network only".takeIf { !u.permissions.enableRemoteAccess },
-                        u.lastActivity?.let { "Last seen ${it.take(10)}" } ?: u.lastLogin?.let { "Last sign-in ${it.take(10)}" },
+                        stringResource(Res.string.server_admin_user_administrator).takeIf { u.permissions.isAdministrator },
+                        stringResource(Res.string.server_admin_user_metadata_editor).takeIf { !u.permissions.isAdministrator && editors.any { it.userId == u.id } },
+                        stringResource(Res.string.server_admin_user_disabled).takeIf { u.permissions.isDisabled },
+                        stringResource(Res.string.server_admin_user_no_password).takeIf { !u.hasPassword },
+                        stringResource(Res.string.server_admin_user_no_downloads).takeIf { !u.permissions.enableContentDownloading },
+                        stringResource(Res.string.server_admin_user_home_only).takeIf { !u.permissions.enableRemoteAccess },
+                        u.lastActivity?.let { stringResource(Res.string.server_admin_user_last_seen, it.take(10)) } ?: u.lastLogin?.let { stringResource(Res.string.server_admin_user_last_sign_in, it.take(10)) },
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -343,7 +443,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
             }
         }
         item {
-            PillButton("Add user", Icons.Default.Add, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { adding = true })
+            PillButton(stringResource(Res.string.server_admin_add_user), Icons.Default.Add, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { adding = true })
         }
     }
     editing?.let { u ->
@@ -360,40 +460,40 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
         var pw by remember { mutableStateOf("") }
         NitrateDialog(
             onDismissRequest = { adding = false },
-            title = { Text("Add user") },
+            title = { Text(stringResource(Res.string.server_admin_add_user)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
-                    OutlinedTextField(pw, { pw = it }, label = { Text("Password (optional)") }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.server_admin_add_name)) }, singleLine = true)
+                    OutlinedTextField(pw, { pw = it }, label = { Text(stringResource(Res.string.server_admin_add_password)) }, singleLine = true)
                 }
             },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     adding = false
-                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify("Added ${it.name}"); tick++ }.onFailure { notify("Could not add: ${it.message}") } }
-                }) { Text("Add") }
+                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify(getString(Res.string.server_admin_add_done, it.name)); tick++ }.onFailure { notify(getString(Res.string.server_admin_add_failed, it.message.toString())) } }
+                }) { Text(stringResource(Res.string.server_admin_add)) }
             },
-            dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { adding = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
 
-private val PERMISSIONS: List<Triple<String, (UserPermissions) -> Boolean, (UserPermissions, Boolean) -> UserPermissions>> = listOf(
-    Triple("Administrator", { p -> p.isAdministrator }, { p, v -> p.copy(isAdministrator = v) }),
-    Triple("Disabled", { p -> p.isDisabled }, { p, v -> p.copy(isDisabled = v) }),
-    Triple("Hidden from sign-in screens", { p -> p.isHidden }, { p, v -> p.copy(isHidden = v) }),
-    Triple("Access from outside home", { p -> p.enableRemoteAccess }, { p, v -> p.copy(enableRemoteAccess = v) }),
-    Triple("Can play media", { p -> p.enableMediaPlayback }, { p, v -> p.copy(enableMediaPlayback = v) }),
-    Triple("Video transcoding", { p -> p.enableVideoTranscoding }, { p, v -> p.copy(enableVideoTranscoding = v) }),
-    Triple("Audio transcoding", { p -> p.enableAudioTranscoding }, { p, v -> p.copy(enableAudioTranscoding = v) }),
-    Triple("Remuxing", { p -> p.enableRemuxing }, { p, v -> p.copy(enableRemuxing = v) }),
-    Triple("Downloads", { p -> p.enableContentDownloading }, { p, v -> p.copy(enableContentDownloading = v) }),
-    Triple("Delete media", { p -> p.enableContentDeletion }, { p, v -> p.copy(enableContentDeletion = v) }),
-    Triple("Live TV", { p -> p.enableLiveTvAccess }, { p, v -> p.copy(enableLiveTvAccess = v) }),
-    Triple("Manage collections", { p -> p.enableCollectionManagement }, { p, v -> p.copy(enableCollectionManagement = v) }),
-    Triple("Manage subtitles", { p -> p.enableSubtitleManagement }, { p, v -> p.copy(enableSubtitleManagement = v) }),
-    Triple("Control other users' sessions", { p -> p.enableRemoteControlOfOtherUsers }, { p, v -> p.copy(enableRemoteControlOfOtherUsers = v) }),
-    Triple("All libraries", { p -> p.enableAllFolders }, { p, v -> p.copy(enableAllFolders = v) }),
+private val PERMISSIONS: List<Triple<StringResource, (UserPermissions) -> Boolean, (UserPermissions, Boolean) -> UserPermissions>> = listOf(
+    Triple(Res.string.server_admin_perm_administrator, { p -> p.isAdministrator }, { p, v -> p.copy(isAdministrator = v) }),
+    Triple(Res.string.server_admin_perm_disabled, { p -> p.isDisabled }, { p, v -> p.copy(isDisabled = v) }),
+    Triple(Res.string.server_admin_perm_hidden, { p -> p.isHidden }, { p, v -> p.copy(isHidden = v) }),
+    Triple(Res.string.server_admin_perm_remote_access, { p -> p.enableRemoteAccess }, { p, v -> p.copy(enableRemoteAccess = v) }),
+    Triple(Res.string.server_admin_perm_playback, { p -> p.enableMediaPlayback }, { p, v -> p.copy(enableMediaPlayback = v) }),
+    Triple(Res.string.server_admin_perm_video_transcoding, { p -> p.enableVideoTranscoding }, { p, v -> p.copy(enableVideoTranscoding = v) }),
+    Triple(Res.string.server_admin_perm_audio_transcoding, { p -> p.enableAudioTranscoding }, { p, v -> p.copy(enableAudioTranscoding = v) }),
+    Triple(Res.string.server_admin_perm_remuxing, { p -> p.enableRemuxing }, { p, v -> p.copy(enableRemuxing = v) }),
+    Triple(Res.string.server_admin_perm_downloads, { p -> p.enableContentDownloading }, { p, v -> p.copy(enableContentDownloading = v) }),
+    Triple(Res.string.server_admin_perm_delete_media, { p -> p.enableContentDeletion }, { p, v -> p.copy(enableContentDeletion = v) }),
+    Triple(Res.string.server_admin_perm_live_tv, { p -> p.enableLiveTvAccess }, { p, v -> p.copy(enableLiveTvAccess = v) }),
+    Triple(Res.string.server_admin_perm_collections, { p -> p.enableCollectionManagement }, { p, v -> p.copy(enableCollectionManagement = v) }),
+    Triple(Res.string.server_admin_perm_subtitles, { p -> p.enableSubtitleManagement }, { p, v -> p.copy(enableSubtitleManagement = v) }),
+    Triple(Res.string.server_admin_perm_remote_control, { p -> p.enableRemoteControlOfOtherUsers }, { p, v -> p.copy(enableRemoteControlOfOtherUsers = v) }),
+    Triple(Res.string.server_admin_perm_all_libraries, { p -> p.enableAllFolders }, { p, v -> p.copy(enableAllFolders = v) }),
 )
 
 @Composable
@@ -416,11 +516,11 @@ private fun UserDialog(
         title = { Text(user.name) },
         text = {
             LazyColumn {
-                items(PERMISSIONS, key = { it.first }) { (label, get, set) ->
+                items(PERMISSIONS, key = { it.first.key }) { (label, get, set) ->
                     // Your own admin and enabled switches stay put, so you can't lock yourself out.
-                    val locked = isSelf && (label == "Administrator" || label == "Disabled")
+                    val locked = isSelf && (label == Res.string.server_admin_perm_administrator || label == Res.string.server_admin_perm_disabled)
                     Row(Modifier.fillMaxWidth().clickable(enabled = !locked) { perms = set(perms, !get(perms)) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, modifier = Modifier.weight(1f), color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(label), modifier = Modifier.weight(1f), color = if (locked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
                         Switch(checked = get(perms), onCheckedChange = null, enabled = !locked)
                     }
                 }
@@ -434,17 +534,17 @@ private fun UserDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text("Metadata editor", color = MaterialTheme.colorScheme.onSurface)
-                                Text("Changes are logged", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(Res.string.server_admin_editor_switch), color = MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(Res.string.server_admin_editor_logged), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = e.isEditor, onCheckedChange = null)
                         }
                     }
                     if (e.isEditor) item(key = "editor-libraries") {
                         Column(Modifier.padding(top = 4.dp)) {
-                            Text("In these libraries", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(Res.string.server_admin_editor_libraries), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                FilterChip(selected = e.allLibraries, onClick = { editorScope = e.copy(allLibraries = true, libraryIds = emptyList()) }, label = { Text("All") })
+                                FilterChip(selected = e.allLibraries, onClick = { editorScope = e.copy(allLibraries = true, libraryIds = emptyList()) }, label = { Text(stringResource(Res.string.server_admin_editor_all)) })
                                 libraries.forEach { lib ->
                                     FilterChip(
                                         selected = !e.allLibraries && lib.id in e.libraryIds,
@@ -458,13 +558,13 @@ private fun UserDialog(
                 }
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                        OutlinedTextField(password, { password = it }, label = { Text("New password") }, singleLine = true, modifier = Modifier.weight(1f))
+                        OutlinedTextField(password, { password = it }, label = { Text(stringResource(Res.string.server_admin_new_password)) }, singleLine = true, modifier = Modifier.weight(1f))
                         TextButton(enabled = password.isNotEmpty(), onClick = {
-                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone("Password changed") }.onFailure { onDone("Could not change password: ${it.message}") } }
-                        }) { Text("Set") }
+                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone(getString(Res.string.server_admin_password_changed)) }.onFailure { onDone(getString(Res.string.server_admin_password_failed, it.message.toString())) } }
+                        }) { Text(stringResource(Res.string.server_admin_password_set)) }
                     }
                 }
-                if (!isSelf) item { TextButton(onClick = { confirmDelete = true }) { Text("Delete user", color = MaterialTheme.colorScheme.error) } }
+                if (!isSelf) item { TextButton(onClick = { confirmDelete = true }) { Text(stringResource(Res.string.server_admin_delete_user), color = MaterialTheme.colorScheme.error) } }
             }
         },
         confirmButton = {
@@ -473,23 +573,23 @@ private fun UserDialog(
                     runCatching {
                         actions.server.setPermissions(user.id, perms)
                         editorScope?.takeIf { it != editor }?.let { actions.server.setMetadataEditor(user.id, it) }
-                    }.onSuccess { onDone("Saved") }.onFailure { onDone("Could not save: ${it.message}") }
+                    }.onSuccess { onDone(getString(Res.string.server_admin_saved)) }.onFailure { onDone(getString(Res.string.save_failed, it.message.toString())) }
                 }
-            }) { Text("Save") }
+            }) { Text(stringResource(Res.string.server_admin_save)) }
         },
-        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { onDone(null) }) { Text(stringResource(Res.string.cancel)) } },
     )
     if (confirmDelete) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete ${user.name}?") },
-        text = { Text("Their account, watch history and settings are removed from the server.") },
+        title = { Text(stringResource(Res.string.server_admin_delete_title, user.name)) },
+        text = { Text(stringResource(Res.string.server_admin_delete_note)) },
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone("Deleted ${user.name}") }.onFailure { onDone("Could not delete: ${it.message}") } }
-            }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone(getString(Res.string.server_admin_deleted, user.name)) }.onFailure { onDone(getString(Res.string.server_admin_delete_failed, it.message.toString())) } }
+            }) { Text(stringResource(Res.string.server_admin_delete), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -505,12 +605,12 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
     var undoing by remember { mutableStateOf<dev.nitrate.core.admin.MetadataEdit?>(null) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Could not load the edits: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage(stringResource(Res.string.server_admin_edits_load_failed, result.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
     if (list.isEmpty()) {
         Text(
-            "No changes yet",
+            stringResource(Res.string.server_admin_edits_empty),
             Modifier.padding(ScreenPadding), color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         return
@@ -521,7 +621,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(e.itemName.ifBlank { "A title" }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(e.itemName.ifBlank { stringResource(Res.string.server_admin_edits_a_title) }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOf(e.kind.label, e.summary).filter { it.isNotBlank() }.joinToString(": "),
                             style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
@@ -531,7 +631,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (e.canUndo) TextButton(onClick = { undoing = e }) { Text("Undo") }
+                    if (e.canUndo) TextButton(onClick = { undoing = e }) { Text(stringResource(Res.string.server_admin_undo)) }
                 }
             }
         }
@@ -539,19 +639,19 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
     undoing?.let { e ->
         NitrateDialog(
             onDismissRequest = { undoing = null },
-            title = { Text("Undo this change?") },
+            title = { Text(stringResource(Res.string.server_admin_undo_title)) },
             text = { Text("${e.userName} · ${e.itemName} · ${e.summary}") },
             confirmButton = {
                 TextButton(onClick = {
                     undoing = null
                     scope.launch {
                         runCatching { actions.server.undoMetadataEdit(e.id) }
-                            .onSuccess { notify("Undone: ${e.itemName}"); tick++ }
-                            .onFailure { notify("Could not undo: ${it.message}") }
+                            .onSuccess { notify(getString(Res.string.server_admin_undone, e.itemName)); tick++ }
+                            .onFailure { notify(getString(Res.string.server_admin_undo_failed, it.message.toString())) }
                     }
-                }) { Text("Undo") }
+                }) { Text(stringResource(Res.string.server_admin_undo)) }
             },
-            dismissButton = { TextButton(onClick = { undoing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { undoing = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }

@@ -53,6 +53,13 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowStyle
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.components_critics
+import dev.nitrate.mobile.ui.res.components_group
+import dev.nitrate.mobile.ui.res.components_play
+import dev.nitrate.mobile.ui.res.components_retry
+import dev.nitrate.mobile.ui.res.components_watched
+import org.jetbrains.compose.resources.stringResource
 
 val ScreenPadding = 16.dp
 
@@ -101,11 +108,12 @@ fun MediaCard(
     }
     val shownSubtitle = subtitle.takeIf { prefs.cardTitles != dev.nitrate.core.pages.CardTitles.NEVER }
     val hover = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val playAction = stringResource(Res.string.components_play)
     val hovered by hover.collectIsHoveredAsState()
     Column(
         modifier.then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
             .hoverable(hover, enabled = onPlay != null)
-            .then(if (onPlay != null) Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Play") { onPlay(); true }) } else Modifier)
+            .then(if (onPlay != null) Modifier.semantics { customActions = listOf(CustomAccessibilityAction(playAction) { onPlay(); true }) } else Modifier)
             .pressable(onClick, onLongClick = onLongClick),
     ) {
         Box(
@@ -172,7 +180,7 @@ fun MediaCard(
                     if (item.user.played && prefs.watchedMarks) {
                         Icon(
                             Icons.Default.Check,
-                            contentDescription = "Watched",
+                            contentDescription = stringResource(Res.string.components_watched),
                             tint = Color.White,
                             modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
                         )
@@ -189,7 +197,7 @@ fun MediaCard(
                     }
                 }
                 if (grouped || withAGroup) androidx.compose.material3.Icon(
-                    NitrateIcons.Group, "Group",
+                    NitrateIcons.Group, stringResource(Res.string.components_group),
                     tint = Color.White,
                     modifier = Modifier.background(Color(0xAA000000), RoundedCornerShape(50)).padding(3.dp).size(14.dp),
                 )
@@ -234,6 +242,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 /** Year, rating, runtime and ratings in one line. */
+@Composable
 fun MediaItem.metaLine(): String = buildList {
     if (kind == ItemKind.SERIES) {
         productionYear?.let { start -> add(if (endYear != null && endYear != start) "$start–$endYear" else "$start") }
@@ -243,7 +252,7 @@ fun MediaItem.metaLine(): String = buildList {
     officialRating?.let { add(it) }
     runtimeMs?.takeIf { kind != ItemKind.SERIES }?.let { add(formatRuntime(it)) }
     communityRating?.let { add("★ " + dev.nitrate.mobile.platform.formatDecimal(it.toDouble(), 1)) }
-    criticRating?.let { add("${it.toInt()}% critics") }
+    criticRating?.let { add(stringResource(Res.string.components_critics, it.toInt())) }
 }.joinToString("  ·  ")
 
 @Composable
@@ -257,7 +266,7 @@ fun ErrorMessage(message: String, onRetry: (() -> Unit)? = null, modifier: Modif
         Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
         if (onRetry != null) {
             Spacer(Modifier.height(16.dp))
-            Button(onClick = onRetry) { Text("Retry") }
+            Button(onClick = onRetry) { Text(stringResource(Res.string.components_retry)) }
         }
     }
 }

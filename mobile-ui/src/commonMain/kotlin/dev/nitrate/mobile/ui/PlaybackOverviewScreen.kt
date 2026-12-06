@@ -39,7 +39,42 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.OverviewEntry
 import dev.nitrate.core.playback.OverviewFilter
 import dev.nitrate.core.playback.PlaybackOverview
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.playback_overview_all
+import dev.nitrate.mobile.ui.res.playback_overview_all_libraries
+import dev.nitrate.mobile.ui.res.playback_overview_change_it
+import dev.nitrate.mobile.ui.res.playback_overview_done_test_again
+import dev.nitrate.mobile.ui.res.playback_overview_dropped
+import dev.nitrate.mobile.ui.res.playback_overview_empty
+import dev.nitrate.mobile.ui.res.playback_overview_last_test
+import dev.nitrate.mobile.ui.res.playback_overview_not_shared
+import dev.nitrate.mobile.ui.res.playback_overview_open
+import dev.nitrate.mobile.ui.res.playback_overview_played
+import dev.nitrate.mobile.ui.res.playback_overview_read_again
+import dev.nitrate.mobile.ui.res.playback_overview_read_failed
+import dev.nitrate.mobile.ui.res.playback_overview_reading
+import dev.nitrate.mobile.ui.res.playback_overview_reading_count
+import dev.nitrate.mobile.ui.res.playback_overview_sample_note
+import dev.nitrate.mobile.ui.res.playback_overview_see_what_happened
+import dev.nitrate.mobile.ui.res.playback_overview_send
+import dev.nitrate.mobile.ui.res.playback_overview_send_failed
+import dev.nitrate.mobile.ui.res.playback_overview_sending
+import dev.nitrate.mobile.ui.res.playback_overview_sent
+import dev.nitrate.mobile.ui.res.playback_overview_shared
+import dev.nitrate.mobile.ui.res.playback_overview_start
+import dev.nitrate.mobile.ui.res.playback_overview_test_again
+import dev.nitrate.mobile.ui.res.playback_overview_test_play
+import dev.nitrate.mobile.ui.res.playback_overview_test_play_title
+import dev.nitrate.mobile.ui.res.playback_overview_test_plays
+import dev.nitrate.mobile.ui.res.playback_overview_test_sample
+import dev.nitrate.mobile.ui.res.playback_overview_tested
+import dev.nitrate.mobile.ui.res.playback_overview_title
+import dev.nitrate.mobile.ui.res.playback_overview_what_to_do
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Library playback overview: every film and episode the user can see and how each would
@@ -78,10 +113,10 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         sent = null
         reading = 0 to 0
         scope.launch {
-            val name = libraries.firstOrNull { it.id == libraryId }?.name ?: "All libraries"
+            val name = libraries.firstOrNull { it.id == libraryId }?.name ?: getString(Res.string.playback_overview_all_libraries)
             runCatching { container.playbackOverview(libraryId, name) { done, total -> reading = done to total } }
                 .onSuccess { overview = it; container.lastOverview = libraryId to it }
-                .onFailure { error = it.message ?: "Could not read the library" }
+                .onFailure { error = it.message ?: getString(Res.string.playback_overview_read_failed) }
             reading = null
         }
     }
@@ -90,15 +125,15 @@ fun PlaybackOverviewScreen(actions: AppActions) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Library playback overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.playback_overview_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text("All") })
+                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.playback_overview_all)) })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
                 }
                 reading?.let { (done, total) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(Modifier.padding(4.dp))
-                        Text(if (total > 0) "Reading $done of $total…" else "Reading the library…", style = MaterialTheme.typography.bodySmall)
+                        Text(if (total > 0) stringResource(Res.string.playback_overview_reading_count, done, total) else stringResource(Res.string.playback_overview_reading), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -111,34 +146,35 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         OverviewFilter.entries.forEach { f -> FilterChip(filter == f, { filter = f }, label = { Text("${f.label} · ${o.count(f)}") }) }
                     }
+                    val sending = stringResource(Res.string.playback_overview_sending)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(onClick = {
-                            sent = "Sending…"
+                            sent = sending
                             scope.launch {
                                 sent = container.sendPlaybackOverview(o).fold(
-                                    { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                    { e -> "Could not send it: ${e.message ?: e::class.simpleName}" },
+                                    { name -> getString(Res.string.playback_overview_sent, name) },
+                                    { e -> getString(Res.string.playback_overview_send_failed, (e.message ?: e::class.simpleName).toString()) },
                                 )
                             }
-                        }) { Text("Send to server log") }
-                        OutlinedButton(onClick = ::load) { Text("Read again") }
+                        }) { Text(stringResource(Res.string.playback_overview_send)) }
+                        OutlinedButton(onClick = ::load) { Text(stringResource(Res.string.playback_overview_read_again)) }
                     }
-                    OutlinedButton(onClick = { sample = dev.nitrate.core.playback.TestPlay.sample(o.entries) }) { Text("Test a sample") }
+                    OutlinedButton(onClick = { sample = dev.nitrate.core.playback.TestPlay.sample(o.entries) }) { Text(stringResource(Res.string.playback_overview_test_sample)) }
                     // This device's summary goes to the server's admin (Household devices) unless switched off.
                     val share = container.playbackSettings.settings.collectAsState(null).value?.shareWithAdmin ?: true
                     FilterChip(share, { scope.launch { container.playbackSettings.update { it.copy(shareWithAdmin = !share) } } },
-                        label = { Text(if (share) "Shared with your server's admin" else "Not shared with the admin") })
+                        label = { Text(if (share) stringResource(Res.string.playback_overview_shared) else stringResource(Res.string.playback_overview_not_shared)) })
                     sent?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                 }
             }
             val shown = o.entries.filter(filter::matches)
-            if (shown.isEmpty()) item { Text("No titles here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding)) }
+            if (shown.isEmpty()) item { Text(stringResource(Res.string.playback_overview_empty), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding)) }
             items(shown, key = { it.item.id }) { e ->
                 Column(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     Text(e.prediction.summary, style = MaterialTheme.typography.bodySmall)
                     e.prediction.reasons.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2) }
-                    tests[e.item.id]?.let { t -> Text("Tested: ${t.summary}", style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
+                    tests[e.item.id]?.let { t -> Text(stringResource(Res.string.playback_overview_tested, t.summary), style = MaterialTheme.typography.bodySmall, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D)) }
                 }
             }
         }
@@ -152,24 +188,24 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                 Column(Modifier.heightIn(max = 480.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     e.prediction.rows().forEach { (label, text) -> Text("$label: $text", style = MaterialTheme.typography.bodyMedium) }
                     tests[e.item.id]?.let { t ->
-                        Text("Last test play: ${t.summary}", style = MaterialTheme.typography.bodyMedium, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D), modifier = Modifier.padding(top = 6.dp))
-                        TextButton(onClick = { detail = null; showTrail = t }) { Text("See what happened") }
+                        Text(stringResource(Res.string.playback_overview_last_test, t.summary), style = MaterialTheme.typography.bodyMedium, color = if (t.ok) accentColor() else androidx.compose.ui.graphics.Color(0xFFFFB74D), modifier = Modifier.padding(top = 6.dp))
+                        TextButton(onClick = { detail = null; showTrail = t }) { Text(stringResource(Res.string.playback_overview_see_what_happened)) }
                     }
-                    if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { detail = null; startTests(listOf(e.item.id)) }) { Text("Test play (30 s)") }
+                    if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { detail = null; startTests(listOf(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_test_play)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { detail = null; actions.nav.navigate(DetailsRoute(e.item.id)) }) { Text("Open") } },
-            dismissButton = { TextButton(onClick = { detail = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { detail = null; actions.nav.navigate(DetailsRoute(e.item.id)) }) { Text(stringResource(Res.string.playback_overview_open)) } },
+            dismissButton = { TextButton(onClick = { detail = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
     sample?.let { list ->
         NitrateDialog(
             onDismissRequest = { sample = null },
-            title = { Text("Test a sample") },
+            title = { Text(stringResource(Res.string.playback_overview_test_sample)) },
             text = {
                 Column(Modifier.heightIn(max = 480.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        "${list.size} kinds of file · 30 seconds each · nothing marked watched",
+                        pluralStringResource(Res.plurals.playback_overview_sample_note, list.size, list.size),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     list.forEach { e ->
@@ -178,8 +214,8 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     }
                 }
             },
-            confirmButton = { if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { sample = null; startTests(list.map { it.item.id }) }) { Text("Start") } },
-            dismissButton = { TextButton(onClick = { sample = null }) { Text("Close") } },
+            confirmButton = { if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { sample = null; startTests(list.map { it.item.id }) }) { Text(stringResource(Res.string.playback_overview_start)) } },
+            dismissButton = { TextButton(onClick = { sample = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
     // Back from a test: what each one did.
@@ -188,7 +224,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         if (finished.size == 1 && testing.size == 1) LaunchedEffect(finished) { showTrail = finished.single(); testing = emptyList() }
         else NitrateDialog(
             onDismissRequest = { testing = emptyList() },
-            title = { Text("Test plays: ${finished.size} of ${testing.size}") },
+            title = { Text(stringResource(Res.string.playback_overview_test_plays, finished.size, testing.size)) },
             text = {
                 Column(Modifier.heightIn(max = 480.dp).fadingScroll()) {
                     finished.forEach { t ->
@@ -199,22 +235,22 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { testing = emptyList() }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { testing = emptyList() }) { Text(stringResource(Res.string.close)) } },
         )
     }
     showTrail?.let { t ->
         NitrateDialog(
             onDismissRequest = { showTrail = null },
-            title = { Text("Test play: ${t.name}") },
+            title = { Text(stringResource(Res.string.playback_overview_test_play_title, t.name)) },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(listOf(t.summary, "${t.playedMs / 1000} s played", "${t.droppedFrames} dropped frames").joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                    Text(listOf(t.summary, stringResource(Res.string.playback_overview_played, t.playedMs / 1000), pluralStringResource(Res.plurals.playback_overview_dropped, t.droppedFrames, t.droppedFrames)).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
                     TestQuestionsAndAdvice(container, t) { showTrail = it }
                     t.trail?.let { TrailView(it) }
                 }
             },
-            confirmButton = { TextButton(onClick = { showTrail = null }) { Text("Close") } },
-            dismissButton = { if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { val id = t.itemId; showTrail = null; startTests(listOf(id)) }) { Text("Test again") } },
+            confirmButton = { TextButton(onClick = { showTrail = null }) { Text(stringResource(Res.string.close)) } },
+            dismissButton = { if (dev.nitrate.mobile.platform.canTestPlay) TextButton(onClick = { val id = t.itemId; showTrail = null; startTests(listOf(id)) }) { Text(stringResource(Res.string.playback_overview_test_again)) } },
         )
     }
 }
@@ -245,14 +281,14 @@ private fun TestQuestionsAndAdvice(container: dev.nitrate.android.AppContainer, 
     }
     val advice = dev.nitrate.core.playback.TestPlay.advice(t, settings, container.capabilities)
     if (advice.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
-        Text("What to do", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.playback_overview_what_to_do), style = MaterialTheme.typography.titleSmall)
         advice.forEach { a ->
             Text(a.text, style = MaterialTheme.typography.bodyMedium)
             val change = a.change
             if (change != null) {
                 val key = a.changeLabel ?: a.text
-                if (key in applied) Text("Done. Test again to check.", style = MaterialTheme.typography.labelMedium, color = accentColor())
-                else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: "Change it") }
+                if (key in applied) Text(stringResource(Res.string.playback_overview_done_test_again), style = MaterialTheme.typography.labelMedium, color = accentColor())
+                else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: stringResource(Res.string.playback_overview_change_it)) }
             }
         }
     }

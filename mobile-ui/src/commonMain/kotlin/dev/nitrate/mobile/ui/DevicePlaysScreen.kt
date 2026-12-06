@@ -21,7 +21,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.DevicePlays
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.device_plays_agree
+import dev.nitrate.mobile.ui.res.device_plays_change
+import dev.nitrate.mobile.ui.res.device_plays_device
+import dev.nitrate.mobile.ui.res.device_plays_disagree
+import dev.nitrate.mobile.ui.res.device_plays_hdmi
+import dev.nitrate.mobile.ui.res.device_plays_title
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Tools → What this device plays on a phone, tablet or computer ([DevicePlays]): every
@@ -44,9 +53,9 @@ fun DevicePlaysScreen(
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("What this device plays", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.device_plays_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (disagree == 0) "What it reports and the checks agree" else "Warning: $disagree disagree",
+                    if (disagree == 0) stringResource(Res.string.device_plays_agree) else pluralStringResource(Res.plurals.device_plays_disagree, disagree, disagree),
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (disagree == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
@@ -69,10 +78,10 @@ fun DevicePlaysScreen(
                     headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
                     supportingContent = {
                         Column {
-                            Text(listOfNotNull("Device: ${r.android}", r.hdmi?.let { "HDMI report: $it" }, r.checks).joinToString(" · "))
+                            Text(listOfNotNull(stringResource(Res.string.device_plays_device, r.android.toString()), r.hdmi?.let { stringResource(Res.string.device_plays_hdmi, it.toString()) }, r.checks).joinToString(" · "))
                             r.disagreement?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             val fix = r.fix
-                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.update(fix::apply) } }) { Text(r.fixLabel ?: "Change") }
+                            if (fix != null) TextButton(onClick = { scope.launch { c.playbackSettings.update(fix::apply) } }) { Text(r.fixLabel ?: stringResource(Res.string.device_plays_change)) }
                         }
                     },
                     trailingContent = {

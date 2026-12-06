@@ -32,6 +32,11 @@ import androidx.core.content.ContextCompat
 import dev.nitrate.core.playback.AvSync
 import dev.nitrate.core.playback.LightSample
 import dev.nitrate.core.playback.ToneSample
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.sync_meter_camera_failed
+import dev.nitrate.mobile.ui.res.sync_meter_microphone_failed
+import dev.nitrate.mobile.ui.res.sync_meter_no_camera
+import dev.nitrate.mobile.ui.res.sync_meter_not_allowed
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -41,6 +46,7 @@ import kotlin.coroutines.resume
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sqrt
+import org.jetbrains.compose.resources.getString
 
 @Composable
 actual fun rememberSyncMeter(): SyncMeter? {
@@ -117,7 +123,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
             // ---- Camera ----
             val manager = context.getSystemService(CameraManager::class.java)
             val id = manager.cameraIdList.firstOrNull { manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK }
-                ?: manager.cameraIdList.firstOrNull() ?: return@withContext SyncRecording(emptyList(), emptyList(), "No camera")
+                ?: manager.cameraIdList.firstOrNull() ?: return@withContext SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_no_camera))
             val chars = manager.getCameraCharacteristics(id)
             // Sensor time on the boot clock, or (unknown source) the uptime clock: moved onto the boot clock.
             val realtime = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE) == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME
@@ -159,7 +165,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
                     override fun onDisconnected(d: CameraDevice) { d.close(); if (cont.isActive) cont.resume(null) }
                     override fun onError(d: CameraDevice, error: Int) { d.close(); if (cont.isActive) cont.resume(null) }
                 }, handler)
-            } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The camera could not be opened")
+            } ?: return@withContext SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_camera_failed))
             val surface = reader.surface
             @Suppress("DEPRECATION")
             val session: CameraCaptureSession = suspendCancellableCoroutine { cont ->
@@ -189,7 +195,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
             audio = runCatching { AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, rate / 5 * 2)) }
                 .getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
                 ?: runCatching { AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, rate / 5 * 2)) }.getOrNull()
-            val rec = audio?.takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
+            val rec = audio?.takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: return@withContext SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_microphone_failed))
             rec.startRecording()
             val coeff = 2 * cos(2 * PI * AvSync.TONE_HZ / rate)
             val audioThread = Thread {
@@ -232,7 +238,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
             runCatching { session.stopRepeating(); session.close() }
             SyncRecording(light.toList(), tone.toList())
         } catch (e: SecurityException) {
-            SyncRecording(emptyList(), emptyList(), "Camera and microphone not allowed")
+            SyncRecording(emptyList(), emptyList(), getString(Res.string.sync_meter_not_allowed))
         } catch (e: Exception) {
             SyncRecording(emptyList(), emptyList(), e.message ?: e::class.simpleName)
         } finally {

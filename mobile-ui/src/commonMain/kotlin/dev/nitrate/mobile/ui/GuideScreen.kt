@@ -17,6 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.help.PlaybackGuide
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.guide_screen_title
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Tools → Checking how things play: the guide to the playback tools ([PlaybackGuide]). */
 @Composable
@@ -25,7 +28,7 @@ fun GuideScreen(admin: Boolean) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Checking how things play", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.guide_screen_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             }
         }
         items(sections, key = { it.id }) { s ->

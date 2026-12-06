@@ -43,8 +43,29 @@ import dev.nitrate.core.admin.ServerSession
 import dev.nitrate.core.admin.SessionCommand
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.remote.RemoteDevices
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.remote_play_asks
+import dev.nitrate.mobile.ui.res.remote_play_cast_failed
+import dev.nitrate.mobile.ui.res.remote_play_casting_now
+import dev.nitrate.mobile.ui.res.remote_play_devices_failed
+import dev.nitrate.mobile.ui.res.remote_play_no_devices
+import dev.nitrate.mobile.ui.res.remote_play_no_tv
+import dev.nitrate.mobile.ui.res.remote_play_open_on_tv
+import dev.nitrate.mobile.ui.res.remote_play_open_on_tv_detail
+import dev.nitrate.mobile.ui.res.remote_play_pause
+import dev.nitrate.mobile.ui.res.remote_play_play
+import dev.nitrate.mobile.ui.res.remote_play_play_failed
+import dev.nitrate.mobile.ui.res.remote_play_playing
+import dev.nitrate.mobile.ui.res.remote_play_playing_on
+import dev.nitrate.mobile.ui.res.remote_play_remote_for
+import dev.nitrate.mobile.ui.res.remote_play_title
+import dev.nitrate.mobile.ui.res.remote_play_try_again
+import dev.nitrate.mobile.ui.res.remote_play_unreachable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** The signed-in user's other devices that take remote playback, or null while asking. */
 @Composable
@@ -72,15 +93,15 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
     val follow = dev.nitrate.mobile.platform.rememberRemoteFollower()
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Play on…") },
+        title = { Text(stringResource(Res.string.remote_play_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val list = devices?.getOrNull()
                 when {
                     devices == null -> CircularProgressIndicator()
-                    devices.isFailure -> Text("Could not ask your server which devices are on: ${devices.exceptionOrNull()?.message}")
+                    devices.isFailure -> Text(stringResource(Res.string.remote_play_devices_failed, devices.exceptionOrNull()?.message.toString()))
                     list.isNullOrEmpty() -> Text(
-                        "No devices · open Nitrate or Jellyfin on your TV",
+                        stringResource(Res.string.remote_play_no_devices),
                     )
                     else -> list.forEach { d ->
                         val name = RemoteDevices.name(d)
@@ -107,7 +128,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                                         onSent()
                                         onDismiss()
                                         actions.nav.navigate(RemoteRoute(d.id))
-                                    }.onFailure { failed = "Could not play on $name: ${it.message}" }
+                                    }.onFailure { failed = getString(Res.string.remote_play_play_failed, name, it.message.toString()) }
                                     sending = null
                                 }
                             }.padding(vertical = 12.dp, horizontal = 4.dp),
@@ -117,7 +138,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                             Column(Modifier.weight(1f)) {
                                 Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    d.nowPlaying?.let { "Playing ${it.displayTitle}" } ?: d.client.orEmpty(),
+                                    d.nowPlaying?.let { stringResource(Res.string.remote_play_playing, it.displayTitle) } ?: d.client.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -132,13 +153,13 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                     scope.launch {
                         val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, item, fromStart = false, startMs = startMs)) }.getOrDefault(false)
                         sending = null
-                        if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = "Could not cast to ${d.name}. Check that it is on the same network, then try again."
+                        if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = getString(Res.string.remote_play_cast_failed, d.name)
                     }
                 }
                 failed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }
 
@@ -162,14 +183,14 @@ fun RemotePicker(actions: AppActions, onDismiss: () -> Unit) {
     }
     if (found == null) return
     if (devices != null && ((devices.size == 1 && casting == null) || (devices.isEmpty() && casting != null))) return
-    ChoiceSheet(if (devices.isNullOrEmpty() && casting == null) "No TV found" else "Remote for…", onDismiss) { choice ->
+    ChoiceSheet(if (devices.isNullOrEmpty() && casting == null) stringResource(Res.string.remote_play_no_tv) else stringResource(Res.string.remote_play_remote_for), onDismiss) { choice ->
         when {
-            devices == null -> choice("Could not reach the server", "Try again in a moment") { }
-            devices.isEmpty() && casting == null -> choice("Open Nitrate on your TV", "Once signed in to this account, it appears here") { }
+            devices == null -> choice(stringResource(Res.string.remote_play_unreachable), stringResource(Res.string.remote_play_try_again)) { }
+            devices.isEmpty() && casting == null -> choice(stringResource(Res.string.remote_play_open_on_tv), stringResource(Res.string.remote_play_open_on_tv_detail)) { }
             else -> {
-                if (casting != null) choice("Chromecast", "Casting now") { actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }
+                if (casting != null) choice("Chromecast", stringResource(Res.string.remote_play_casting_now)) { actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }
                 devices.forEach { d ->
-                    choice(RemoteDevices.name(d), d.nowPlaying?.let { "Playing ${it.displayTitle}" } ?: d.client) { actions.nav.navigate(RemoteRoute(d.id)) }
+                    choice(RemoteDevices.name(d), d.nowPlaying?.let { stringResource(Res.string.remote_play_playing, it.displayTitle) } ?: d.client) { actions.nav.navigate(RemoteRoute(d.id)) }
                 }
             }
         }
@@ -208,7 +229,7 @@ fun PlayingElsewhereBar(actions: AppActions, modifier: Modifier = Modifier, onSh
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             // A question waiting on the TV ("Still watching?"…) says so here; the remote answers it.
             val asking = actions.container.remote.prompts.collectAsState().value[s.deviceId]?.first
-            Text(asking?.let { "${RemoteDevices.name(s)} asks: ${it.title}" } ?: "Playing on ${RemoteDevices.name(s)}", style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(asking?.let { stringResource(Res.string.remote_play_asks, RemoteDevices.name(s), it.title) } ?: stringResource(Res.string.remote_play_playing_on, RemoteDevices.name(s)), style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(item.displayTitle + (item.episodeLabel?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         IconButton(onClick = {
@@ -218,7 +239,7 @@ fun PlayingElsewhereBar(actions: AppActions, modifier: Modifier = Modifier, onSh
                 tick++
             }
         }) {
-            if (s.isPaused) Icon(Icons.Default.PlayArrow, "Play") else Icon(NitrateIcons.Pause, "Pause")
+            if (s.isPaused) Icon(Icons.Default.PlayArrow, stringResource(Res.string.remote_play_play)) else Icon(NitrateIcons.Pause, stringResource(Res.string.remote_play_pause))
         }
     }
 }

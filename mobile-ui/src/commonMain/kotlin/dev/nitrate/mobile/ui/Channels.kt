@@ -57,12 +57,65 @@ import dev.nitrate.core.channels.ChannelSource
 import dev.nitrate.core.channels.Channels
 import dev.nitrate.core.channels.HouseChannel
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.channels_add_slot
+import dev.nitrate.mobile.ui.res.channels_align_back_to_back
+import dev.nitrate.mobile.ui.res.channels_align_half
+import dev.nitrate.mobile.ui.res.channels_align_hour
+import dev.nitrate.mobile.ui.res.channels_align_quarter
+import dev.nitrate.mobile.ui.res.channels_delete
+import dev.nitrate.mobile.ui.res.channels_delete_channel
+import dev.nitrate.mobile.ui.res.channels_delete_text
+import dev.nitrate.mobile.ui.res.channels_delete_title
+import dev.nitrate.mobile.ui.res.channels_done
+import dev.nitrate.mobile.ui.res.channels_edit
+import dev.nitrate.mobile.ui.res.channels_edit_title
+import dev.nitrate.mobile.ui.res.channels_empty
+import dev.nitrate.mobile.ui.res.channels_everyone
+import dev.nitrate.mobile.ui.res.channels_find
+import dev.nitrate.mobile.ui.res.channels_keep_it
+import dev.nitrate.mobile.ui.res.channels_libraries_playlists
+import dev.nitrate.mobile.ui.res.channels_lineup_empty
+import dev.nitrate.mobile.ui.res.channels_load_failed
+import dev.nitrate.mobile.ui.res.channels_loading
+import dev.nitrate.mobile.ui.res.channels_move_down
+import dev.nitrate.mobile.ui.res.channels_move_up
+import dev.nitrate.mobile.ui.res.channels_name
+import dev.nitrate.mobile.ui.res.channels_new
+import dev.nitrate.mobile.ui.res.channels_new_slot_name
+import dev.nitrate.mobile.ui.res.channels_next
+import dev.nitrate.mobile.ui.res.channels_not_available
+import dev.nitrate.mobile.ui.res.channels_now
+import dev.nitrate.mobile.ui.res.channels_number
+import dev.nitrate.mobile.ui.res.channels_off_air
+import dev.nitrate.mobile.ui.res.channels_remove
+import dev.nitrate.mobile.ui.res.channels_remove_source
+import dev.nitrate.mobile.ui.res.channels_save
+import dev.nitrate.mobile.ui.res.channels_save_failed
+import dev.nitrate.mobile.ui.res.channels_save_start_over
+import dev.nitrate.mobile.ui.res.channels_saving
+import dev.nitrate.mobile.ui.res.channels_section_lineup
+import dev.nitrate.mobile.ui.res.channels_section_slots
+import dev.nitrate.mobile.ui.res.channels_section_start
+import dev.nitrate.mobile.ui.res.channels_section_turns
+import dev.nitrate.mobile.ui.res.channels_section_who
+import dev.nitrate.mobile.ui.res.channels_shuffle
+import dev.nitrate.mobile.ui.res.channels_slot_ends
+import dev.nitrate.mobile.ui.res.channels_slot_name
+import dev.nitrate.mobile.ui.res.channels_slot_starts
+import dev.nitrate.mobile.ui.res.channels_slot_summary
+import dev.nitrate.mobile.ui.res.channels_slot_title
+import dev.nitrate.mobile.ui.res.channels_title
+import dev.nitrate.mobile.ui.res.channels_tune_in
+import dev.nitrate.mobile.ui.res.channels_watch_from_here
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private fun clock(ms: Long) = dev.nitrate.mobile.platform.formatTime(ms)
 
-private val ALIGN_CHOICES = listOf(0 to "Back to back", 15 to "Quarter hours", 30 to "Half hours", 60 to "On the hour")
+private val ALIGN_CHOICES = listOf(0 to Res.string.channels_align_back_to_back, 15 to Res.string.channels_align_quarter, 30 to Res.string.channels_align_half, 60 to Res.string.channels_align_hour)
 
 /**
  * The household's channels on the phone: each channel with what's on and what's next. Tune in
@@ -86,16 +139,16 @@ fun ChannelsScreen(actions: AppActions) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Channels", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-                if (admin) OutlinedButton(onClick = { actions.nav.navigate(ChannelEditorRoute()) }) { Text("New channel") }
+                Text(stringResource(Res.string.channels_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                if (admin) OutlinedButton(onClick = { actions.nav.navigate(ChannelEditorRoute()) }) { Text(stringResource(Res.string.channels_new)) }
                 state.message?.let { Text(it, color = accentColor()) }
             }
         }
         when {
-            guides == null -> item { Text("Loading…", Modifier.padding(horizontal = ScreenPadding)) }
+            guides == null -> item { Text(stringResource(Res.string.channels_loading), Modifier.padding(horizontal = ScreenPadding)) }
             guides.isEmpty() -> item {
                 Text(
-                    state.error ?: "No channels yet",
+                    state.error ?: stringResource(Res.string.channels_empty),
                     Modifier.padding(horizontal = ScreenPadding), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -113,16 +166,16 @@ fun ChannelsScreen(actions: AppActions) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     p.subtitle?.let { Text(it) }
                     Text("${g.channel.name} · ${clock(p.startMs)} – ${clock(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (!p.available) Text("Not available to you · skipped", color = MaterialTheme.colorScheme.error)
+                    if (!p.available) Text(stringResource(Res.string.channels_not_available), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 if (p.available) TextButton(onClick = {
                     chosen = null
                     actions.playQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
-                }) { Text("Watch from here now") }
+                }) { Text(stringResource(Res.string.channels_watch_from_here)) }
             },
-            dismissButton = { TextButton(onClick = { chosen = null; tuneIn(g) }) { Text("Tune in") } },
+            dismissButton = { TextButton(onClick = { chosen = null; tuneIn(g) }) { Text(stringResource(Res.string.channels_tune_in)) } },
         )
     }
 }
@@ -139,12 +192,12 @@ private fun ChannelCard(g: ChannelGuide, nowMs: Long, admin: Boolean, onTune: ()
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${g.channel.number}", style = MaterialTheme.typography.labelLarge, color = accentColor(), modifier = Modifier.width(36.dp))
                 Text(g.channel.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (admin) TextButton(onClick = onEdit) { Text("Edit") }
+                if (admin) TextButton(onClick = onEdit) { Text(stringResource(Res.string.channels_edit)) }
             }
-            if (now == null) Text("Off air", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (now == null) Text(stringResource(Res.string.channels_off_air), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
                 val on = now.isOn(nowMs)
-                Text((if (on) "Now · " else "Next · ${clock(now.startMs)} · ") + now.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (on) stringResource(Res.string.channels_now, now.title) else stringResource(Res.string.channels_next, clock(now.startMs), now.title), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 now.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 if (on) LinearProgressIndicator(
                     progress = { ((nowMs - now.startMs).toFloat() / (now.endMs - now.startMs).coerceAtLeast(1)).coerceIn(0f, 1f) },
@@ -177,7 +230,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     LaunchedEffect(channelId) {
         runCatching { server.houseChannels() }
             .onSuccess { all -> channel = all.firstOrNull { it.id == channelId } ?: HouseChannel(number = Channels.nextNumber(all)) }
-            .onFailure { error = it.message ?: "Could not load the channels" }
+            .onFailure { error = it.message ?: getString(Res.string.channels_load_failed) }
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
@@ -185,57 +238,58 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message ?: "Could not save" }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message ?: getString(Res.string.channels_save_failed) }
             busy = false
         }
     }
     val c = channel
+    val newSlotName = stringResource(Res.string.channels_new_slot_name)
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(if (channelId == null) "New channel" else "Edit channel", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(if (channelId == null) stringResource(Res.string.channels_new) else stringResource(Res.string.channels_edit_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (c == null) {
-            if (error == null) Text("Loading…")
+            if (error == null) Text(stringResource(Res.string.channels_loading))
             return@Column
         }
-        OutlinedTextField(c.name, { channel = c.copy(name = it) }, label = { Text("Channel name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(c.name, { channel = c.copy(name = it) }, label = { Text(stringResource(Res.string.channels_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { channel = c.copy(number = (c.number - 1).coerceAtLeast(1)) }) { Text("−") }
-            Text("Channel ${c.number}", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.channels_number, c.number), style = MaterialTheme.typography.titleMedium)
             OutlinedButton(onClick = { channel = c.copy(number = c.number + 1) }) { Text("+") }
         }
-        SectionTitle("Lineup")
+        SectionTitle(stringResource(Res.string.channels_section_lineup))
         Lineup(server, c.sources) { channel = c.copy(sources = it) }
-        SectionTitle("Taking turns")
+        SectionTitle(stringResource(Res.string.channels_section_turns))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ChannelMix.entries.forEach { m -> FilterChip(c.mix == m, { channel = c.copy(mix = m) }, label = { Text(m.label) }) } }
-        SectionTitle("Programs start")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ALIGN_CHOICES.forEach { (m, l) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }, label = { Text(l) }) } }
-        SectionTitle("Time slots")
+        SectionTitle(stringResource(Res.string.channels_section_start))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { ALIGN_CHOICES.forEach { (m, l) -> FilterChip(c.alignMinutes == m, { channel = c.copy(alignMinutes = m) }, label = { Text(stringResource(l)) }) } }
+        SectionTitle(stringResource(Res.string.channels_section_slots))
         c.blocks.forEachIndexed { i, b ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(b.name, style = MaterialTheme.typography.bodyLarge)
-                    Text("${Channels.describe(b)} · ${b.sources.size} in lineup", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.channels_slot_summary, Channels.describe(b), b.sources.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { editingBlock = i }) { Text("Edit") }
-                TextButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text("Remove") }
+                TextButton(onClick = { editingBlock = i }) { Text(stringResource(Res.string.channels_edit)) }
+                TextButton(onClick = { channel = c.copy(blocks = c.blocks.filterIndexed { j, _ -> j != i }) }) { Text(stringResource(Res.string.channels_remove)) }
             }
         }
         OutlinedButton(onClick = {
-            channel = c.copy(blocks = c.blocks + ChannelBlock("Time slot", listOf(6), 8 * 60, 10 * 60, emptyList()))
+            channel = c.copy(blocks = c.blocks + ChannelBlock(newSlotName, listOf(6), 8 * 60, 10 * 60, emptyList()))
             editingBlock = c.blocks.size
-        }) { Text("Add a time slot") }
-        SectionTitle("Who can watch")
+        }) { Text(stringResource(Res.string.channels_add_slot)) }
+        SectionTitle(stringResource(Res.string.channels_section_who))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(c.everyone, { channel = c.copy(everyone = !c.everyone) }, label = { Text("Everyone") })
+            FilterChip(c.everyone, { channel = c.copy(everyone = !c.everyone) }, label = { Text(stringResource(Res.string.channels_everyone)) })
             if (!c.everyone) users.forEach { u ->
                 val on = u.id in c.users
                 FilterChip(on, { channel = c.copy(users = if (on) c.users - u.id else c.users + u.id) }, label = { Text(u.name) })
             }
         }
-        Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Saving…" else "Save") }
+        Button(onClick = { save(false) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) stringResource(Res.string.channels_saving) else stringResource(Res.string.channels_save)) }
         if (channelId != null) {
-            OutlinedButton(onClick = { save(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("Save and start every show over") }
-            TextButton(onClick = { confirmDelete = true }) { Text("Delete channel", color = MaterialTheme.colorScheme.error) }
+            OutlinedButton(onClick = { save(true) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.channels_save_start_over)) }
+            TextButton(onClick = { confirmDelete = true }) { Text(stringResource(Res.string.channels_delete_channel), color = MaterialTheme.colorScheme.error) }
         }
         Spacer(Modifier.padding(bottom = 24.dp))
     }
@@ -245,15 +299,15 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     }
     if (confirmDelete && c != null) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete ${c.name}?") },
-        text = { Text("Everyone loses the channel and its guide. Nothing in the library changes.") },
+        title = { Text(stringResource(Res.string.channels_delete_title, c.name)) },
+        text = { Text(stringResource(Res.string.channels_delete_text)) },
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
                 scope.launch { runCatching { server.deleteChannel(c.id) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message } }
-            }) { Text("Delete") }
+            }) { Text(stringResource(Res.string.channels_delete)) }
         },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(Res.string.channels_keep_it)) } },
     )
 }
 
@@ -265,23 +319,23 @@ private fun SectionTitle(text: String) = Text(text, style = MaterialTheme.typogr
 private fun BlockSheet(server: MediaServer, block: ChannelBlock, onChange: (ChannelBlock) -> Unit, onDone: () -> Unit) {
     NitrateDialog(
         onDismissRequest = onDone,
-        title = { Text("Time slot") },
+        title = { Text(stringResource(Res.string.channels_slot_title)) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text("Name in the guide") }, singleLine = true)
+                OutlinedTextField(block.name, { onChange(block.copy(name = it)) }, label = { Text(stringResource(Res.string.channels_slot_name)) }, singleLine = true)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0..6).forEach { d ->
                         val on = d in block.days
                         FilterChip(on, { onChange(block.copy(days = if (on) block.days - d else (block.days + d).sorted())) }, label = { Text(Channels.dayName(d)) })
                     }
                 }
-                TimeStepper("Starts", block.startMinute) { onChange(block.copy(startMinute = it)) }
-                TimeStepper("Ends", block.endMinute) { onChange(block.copy(endMinute = it)) }
+                TimeStepper(stringResource(Res.string.channels_slot_starts), block.startMinute) { onChange(block.copy(startMinute = it)) }
+                TimeStepper(stringResource(Res.string.channels_slot_ends), block.endMinute) { onChange(block.copy(endMinute = it)) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) { ChannelMix.entries.forEach { m -> FilterChip(block.mix == m, { onChange(block.copy(mix = m)) }, label = { Text(m.label) }) } }
                 Lineup(server, block.sources) { onChange(block.copy(sources = it)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDone) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDone) { Text(stringResource(Res.string.channels_done)) } },
     )
 }
 
@@ -309,7 +363,7 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (sources.isEmpty()) Text("The lineup is empty. Find something below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sources.isEmpty()) Text(stringResource(Res.string.channels_lineup_empty), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         sources.forEachIndexed { i, s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -317,24 +371,24 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
                     Text(s.kind.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 // Compact: the title keeps the room. Shuffle is a state (chosen or not), the rest one-tap icons.
-                androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text("Shuffle") })
+                androidx.compose.material3.FilterChip(s.shuffle, { onChange(sources.mapIndexed { j, x -> if (j == i) x.copy(shuffle = !x.shuffle) else x }) }, label = { Text(stringResource(Res.string.channels_shuffle)) })
                 androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, -1)) }, enabled = i > 0, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowUp, "Move ${s.name} up")
+                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.channels_move_up, s.name))
                 }
                 androidx.compose.material3.IconButton(onClick = { onChange(Channels.move(sources, i, 1)) }, enabled = i < sources.lastIndex, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowDown, "Move ${s.name} down")
+                    androidx.compose.material3.Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.channels_move_down, s.name))
                 }
                 androidx.compose.material3.IconButton(onClick = { onChange(sources.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.size(40.dp)) {
-                    androidx.compose.material3.Icon(Icons.Default.Close, "Remove ${s.name}")
+                    androidx.compose.material3.Icon(Icons.Default.Close, stringResource(Res.string.channels_remove_source, s.name))
                 }
             }
         }
-        OutlinedTextField(query, { query = it }, label = { Text("Find a show, movie or collection") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.channels_find)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (found.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             found.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name + (item.productionYear?.let { " ($it)" } ?: "")) }) }
         }
         if (more.isNotEmpty()) {
-            Text("Whole libraries and playlists", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.channels_libraries_playlists), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 more.forEach { item -> FilterChip(sources.any { it.id == item.id }, { onChange(Channels.add(sources, item)) }, label = { Text(item.name) }) }
             }

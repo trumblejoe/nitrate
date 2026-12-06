@@ -25,8 +25,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.choose_for_tv_choosing
+import dev.nitrate.mobile.ui.res.choose_for_tv_done
+import dev.nitrate.mobile.ui.res.choose_for_tv_group_session
+import dev.nitrate.mobile.ui.res.choose_for_tv_show
+import dev.nitrate.mobile.ui.res.choose_for_tv_showing
+import dev.nitrate.mobile.ui.res.choose_for_tv_unreachable
+import dev.nitrate.mobile.ui.res.choose_for_tv_your_group
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Choose for <TV>", started from the remote: the phone's own pages are browsed for a TV running
@@ -106,7 +116,7 @@ fun ChoosingBanner(actions: AppActions, itemId: String?, modifier: Modifier = Mo
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            if (t.groupId != null) "Group Watch Session with ${t.groupLabel ?: "your group"} on ${t.deviceName}" else "Choosing for ${t.deviceName}",
+            if (t.groupId != null) stringResource(Res.string.choose_for_tv_group_session, t.groupLabel ?: stringResource(Res.string.choose_for_tv_your_group), t.deviceName) else stringResource(Res.string.choose_for_tv_choosing, t.deviceName),
             color = MaterialTheme.colorScheme.inverseOnSurface,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
@@ -121,10 +131,10 @@ fun ChoosingBanner(actions: AppActions, itemId: String?, modifier: Modifier = Mo
                         val item = actions.server.getItem(itemId)
                         actions.server.showOn(t.sessionId, item)
                     }.isSuccess
-                    platform.toast(if (ok) "Showing it on ${t.deviceName}" else "Could not reach ${t.deviceName}")
+                    platform.toast(if (ok) getString(Res.string.choose_for_tv_showing, t.deviceName) else getString(Res.string.choose_for_tv_unreachable, t.deviceName))
                 }
-            }) { Text("Show on TV", color = MaterialTheme.colorScheme.inversePrimary) }
+            }) { Text(stringResource(Res.string.choose_for_tv_show), color = MaterialTheme.colorScheme.inversePrimary) }
         }
-        TextButton(onClick = { ChooseForTv.done() }) { Text("Done", color = MaterialTheme.colorScheme.inversePrimary) }
+        TextButton(onClick = { ChooseForTv.done() }) { Text(stringResource(Res.string.choose_for_tv_done), color = MaterialTheme.colorScheme.inversePrimary) }
     }
 }

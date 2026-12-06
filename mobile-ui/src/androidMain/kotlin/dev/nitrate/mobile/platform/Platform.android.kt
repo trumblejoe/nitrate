@@ -21,12 +21,15 @@ import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
 import dev.nitrate.core.playback.SoundOutput
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.platform_android_copied
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import dev.nitrate.android.writing.asTransferDocs
 import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
+import org.jetbrains.compose.resources.stringResource
 
 actual fun formatDate(ms: Long, style: DateStyle): String = DateFormat.getDateInstance(
     when (style) {
@@ -53,6 +56,7 @@ actual fun formatDecimal(value: Double, decimals: Int): String = "%.${decimals}f
 @Composable
 actual fun rememberPlatformActions(): PlatformActions {
     val context = LocalContext.current
+    val copied = stringResource(Res.string.platform_android_copied)
     return remember(context) {
         PlatformActions(
             openUrl = { url ->
@@ -62,7 +66,7 @@ actual fun rememberPlatformActions(): PlatformActions {
                 context.getSystemService(android.content.ClipboardManager::class.java)?.let { clipboard ->
                     clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, text))
                     // Android 13+ shows its own confirmation.
-                    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()
+                    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, copied, android.widget.Toast.LENGTH_SHORT).show()
                 }
             },
             toast = { message -> android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show() },

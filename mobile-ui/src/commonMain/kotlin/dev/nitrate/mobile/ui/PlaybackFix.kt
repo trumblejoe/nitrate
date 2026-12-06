@@ -24,7 +24,23 @@ import dev.nitrate.core.model.MediaKind
 import dev.nitrate.core.playback.PlaybackDiagnosis
 import dev.nitrate.core.playback.PlaybackFix
 import dev.nitrate.core.playback.PlaybackQuality
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.playback_fix_choose_in_player
+import dev.nitrate.mobile.ui.res.playback_fix_contacting
+import dev.nitrate.mobile.ui.res.playback_fix_for_admin
+import dev.nitrate.mobile.ui.res.playback_fix_media_info
+import dev.nitrate.mobile.ui.res.playback_fix_nothing_here
+import dev.nitrate.mobile.ui.res.playback_fix_on_device
+import dev.nitrate.mobile.ui.res.playback_fix_send_failed
+import dev.nitrate.mobile.ui.res.playback_fix_send_log
+import dev.nitrate.mobile.ui.res.playback_fix_sending
+import dev.nitrate.mobile.ui.res.playback_fix_sent
+import dev.nitrate.mobile.ui.res.playback_fix_title
+import dev.nitrate.mobile.ui.res.server_unreachable
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Why is this converting?": what the server does with the item, why, in plain words, and fixes.
@@ -46,18 +62,18 @@ fun PlaybackFixDialog(
     var logMessage by remember { mutableStateOf<String?>(null) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(diagnosis?.quality?.label ?: "How this plays") },
+        title = { Text(diagnosis?.quality?.label ?: stringResource(Res.string.playback_fix_title)) },
         text = {
             when {
-                error != null -> Text("Could not reach the server: $error", color = MaterialTheme.colorScheme.error)
-                diagnosis == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error != null -> Text(stringResource(Res.string.server_unreachable, error.toString()), color = MaterialTheme.colorScheme.error)
+                diagnosis == null -> Text(stringResource(Res.string.playback_fix_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { Text(diagnosis.summary, style = MaterialTheme.typography.bodyLarge) }
                     // On this device: decoder, HDR, sound, subtitles (the server's part is the summary above).
                     diagnosis.prediction?.rows()?.filter { it.first != "Server" }?.takeIf { it.isNotEmpty() }?.let { rows ->
                         item {
                             Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("On this device", style = MaterialTheme.typography.titleSmall, color = accentColor())
+                                Text(stringResource(Res.string.playback_fix_on_device), style = MaterialTheme.typography.titleSmall, color = accentColor())
                                 rows.forEach { (label, text) ->
                                     Text("$label: $text", style = MaterialTheme.typography.bodyMedium)
                                 }
@@ -65,7 +81,7 @@ fun PlaybackFixDialog(
                         }
                     }
                     if (diagnosis.findings.isEmpty() && diagnosis.quality != PlaybackQuality.ORIGINAL) {
-                        item { Text("Nothing on this device can change that.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        item { Text(stringResource(Res.string.playback_fix_nothing_here), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     diagnosis.findings.forEach { f ->
                         item {
@@ -73,7 +89,7 @@ fun PlaybackFixDialog(
                                 Text(f.title, style = MaterialTheme.typography.titleSmall, color = accentColor())
                                 Text(f.text, style = MaterialTheme.typography.bodyMedium)
                                 f.adminTip?.let {
-                                    Text("For your server's admin: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(stringResource(Res.string.playback_fix_for_admin, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -82,7 +98,7 @@ fun PlaybackFixDialog(
                                 val applies = canApply(fix)
                                 Column(Modifier.padding(top = 4.dp)) {
                                     OutlinedButton(onClick = { onFix(fix) }, enabled = applies) { Text(fix.label) }
-                                    (if (applies) fix.detail else "Choose this in the player.")?.let {
+                                    (if (applies) fix.detail else stringResource(Res.string.playback_fix_choose_in_player))?.let {
                                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
                                     }
                                 }
@@ -91,23 +107,24 @@ fun PlaybackFixDialog(
                     }
                     if (sendLog != null) item {
                         Column(Modifier.padding(top = 12.dp)) {
+                            val sending = stringResource(Res.string.playback_fix_sending)
                             OutlinedButton(onClick = {
-                                logMessage = "Sending…"
+                                logMessage = sending
                                 logScope.launch {
                                     logMessage = sendLog().fold(
-                                        { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                        { e -> "Could not send it: ${e.message ?: e::class.simpleName}" },
+                                        { name -> getString(Res.string.playback_fix_sent, name) },
+                                        { e -> getString(Res.string.playback_fix_send_failed, (e.message ?: e::class.simpleName).toString()) },
                                     )
                                 }
-                            }) { Text("Send the log from the last attempt") }
+                            }) { Text(stringResource(Res.string.playback_fix_send_log)) }
                             logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = { if (onMediaInfo != null && diagnosis != null) TextButton(onClick = onMediaInfo) { Text("Media info") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
+        dismissButton = { if (onMediaInfo != null && diagnosis != null) TextButton(onClick = onMediaInfo) { Text(stringResource(Res.string.playback_fix_media_info)) } },
     )
 }
 

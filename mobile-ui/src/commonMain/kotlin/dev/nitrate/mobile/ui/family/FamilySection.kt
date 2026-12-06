@@ -23,11 +23,73 @@ import dev.nitrate.core.family.TitleLock
 import dev.nitrate.core.family.TitleLockSettings
 import dev.nitrate.mobile.ui.NitrateDialog
 import dev.nitrate.mobile.ui.PinDialog
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.family_section_add_child
+import dev.nitrate.mobile.ui.res.family_section_add_child_detail
+import dev.nitrate.mobile.ui.res.family_section_add_none
+import dev.nitrate.mobile.ui.res.family_section_add_profiles_of
+import dev.nitrate.mobile.ui.res.family_section_add_whose
+import dev.nitrate.mobile.ui.res.family_section_bedtime
+import dev.nitrate.mobile.ui.res.family_section_change_limits
+import dev.nitrate.mobile.ui.res.family_section_change_pin
+import dev.nitrate.mobile.ui.res.family_section_child_profile
+import dev.nitrate.mobile.ui.res.family_section_child_profile_detail
+import dev.nitrate.mobile.ui.res.family_section_child_summary
+import dev.nitrate.mobile.ui.res.family_section_children_heading
+import dev.nitrate.mobile.ui.res.family_section_chosen
+import dev.nitrate.mobile.ui.res.family_section_done
+import dev.nitrate.mobile.ui.res.family_section_easy_text
+import dev.nitrate.mobile.ui.res.family_section_easy_title
+import dev.nitrate.mobile.ui.res.family_section_easy_use
+import dev.nitrate.mobile.ui.res.family_section_every_device
+import dev.nitrate.mobile.ui.res.family_section_give_15
+import dev.nitrate.mobile.ui.res.family_section_give_30
+import dev.nitrate.mobile.ui.res.family_section_give_failed
+import dev.nitrate.mobile.ui.res.family_section_given
+import dev.nitrate.mobile.ui.res.family_section_grown_up
+import dev.nitrate.mobile.ui.res.family_section_keep_it
+import dev.nitrate.mobile.ui.res.family_section_lock_above
+import dev.nitrate.mobile.ui.res.family_section_lock_again
+import dev.nitrate.mobile.ui.res.family_section_lock_everything
+import dev.nitrate.mobile.ui.res.family_section_lock_off
+import dev.nitrate.mobile.ui.res.family_section_lock_unrated
+import dev.nitrate.mobile.ui.res.family_section_locked_heading
+import dev.nitrate.mobile.ui.res.family_section_new_pin
+import dev.nitrate.mobile.ui.res.family_section_no_limits_morning
+import dev.nitrate.mobile.ui.res.family_section_no_profiles
+import dev.nitrate.mobile.ui.res.family_section_no_profiles_where
+import dev.nitrate.mobile.ui.res.family_section_not_now
+import dev.nitrate.mobile.ui.res.family_section_ok
+import dev.nitrate.mobile.ui.res.family_section_one_more
+import dev.nitrate.mobile.ui.res.family_section_other_accounts
+import dev.nitrate.mobile.ui.res.family_section_pin_heading
+import dev.nitrate.mobile.ui.res.family_section_pin_title
+import dev.nitrate.mobile.ui.res.family_section_remove
+import dev.nitrate.mobile.ui.res.family_section_remove_pin
+import dev.nitrate.mobile.ui.res.family_section_remove_pin_detail
+import dev.nitrate.mobile.ui.res.family_section_remove_text
+import dev.nitrate.mobile.ui.res.family_section_remove_title
+import dev.nitrate.mobile.ui.res.family_section_school_days
+import dev.nitrate.mobile.ui.res.family_section_set_pin
+import dev.nitrate.mobile.ui.res.family_section_set_pin_detail
+import dev.nitrate.mobile.ui.res.family_section_show_locked
+import dev.nitrate.mobile.ui.res.family_section_show_locked_detail
+import dev.nitrate.mobile.ui.res.family_section_shown_for_now
+import dev.nitrate.mobile.ui.res.family_section_wake_up
+import dev.nitrate.mobile.ui.res.family_section_watched_today
+import dev.nitrate.mobile.ui.res.family_section_weekends
+import dev.nitrate.mobile.ui.res.family_section_wind_down
+import dev.nitrate.mobile.ui.res.family_section_wind_down_detail
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** How a lock's age reads: "12", "13 (PG-13)", or "Off". */
-fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second ?: "$a" } ?: "Off"
+@Composable
+fun lockAgeLabel(age: Int?): String = age?.let { a -> TitleLock.AGES.firstOrNull { it.first == a }?.second ?: "$a" } ?: stringResource(Res.string.family_section_lock_off)
 
 /**
  * Settings → Family: the parent PIN and the lock on grown-up titles on this device (kept here only,
@@ -54,56 +116,56 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
 
     if (hasPin == null) return
     if (hasPin == true && !open) {
-        PinDialog("Parent PIN", check = family::checkParent, onDone = { open = true }, onDismiss = onLeave, tryAgainAt = family.tryAgainAt)
+        PinDialog(stringResource(Res.string.family_section_pin_title), check = family::checkParent, onDone = { open = true }, onDismiss = onLeave, tryAgainAt = family.tryAgainAt)
         return
     }
     Column {
         if (hasPin != true) {
-            Line("Set a parent PIN", "Needed to lock grown-up titles") { setting = true }
+            Line(stringResource(Res.string.family_section_set_pin), stringResource(Res.string.family_section_set_pin_detail)) { setting = true }
         } else {
-            Heading("Locked titles")
-            Line("Lock titles rated above", lockAgeLabel(lock.aboveAge)) { choosingAge = true }
+            Heading(stringResource(Res.string.family_section_locked_heading))
+            Line(stringResource(Res.string.family_section_lock_above), lockAgeLabel(lock.aboveAge)) { choosingAge = true }
             if (lock.on) {
                 ListItem(
                     modifier = Modifier.toggleable(lock.lockUnrated, role = androidx.compose.ui.semantics.Role.Switch) { v -> scope.launch { family.setSettings(lock.copy(lockUnrated = v)) } },
-                    headlineContent = { Text("Lock unrated films and shows") },
+                    headlineContent = { Text(stringResource(Res.string.family_section_lock_unrated)) },
                     trailingContent = { Switch(checked = lock.lockUnrated, onCheckedChange = null) },
                 )
                 val shown = unlocks.everything(dev.nitrate.android.nowMs())
-                Line(if (shown) "Lock them again now" else "Show locked titles", if (shown) "Shown for now" else "For 2 hours, or until this device sleeps") {
+                Line(if (shown) stringResource(Res.string.family_section_lock_again) else stringResource(Res.string.family_section_show_locked), if (shown) stringResource(Res.string.family_section_shown_for_now) else stringResource(Res.string.family_section_show_locked_detail)) {
                     if (shown) family.relock() else family.unlockEverything()
                 }
             }
-            Heading("Children's profiles")
+            Heading(stringResource(Res.string.family_section_children_heading))
             // With the Companion: kept there for every one of the child's devices; set by accounts that manage the server.
-            if (onServer) Text("Every device of theirs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
-            if (displayProfiles.isEmpty()) ListItem(headlineContent = { Text("Make a display profile for each child first") }, supportingContent = { Text("Settings → Display profile") })
+            if (onServer) Text(stringResource(Res.string.family_section_every_device), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+            if (displayProfiles.isEmpty()) ListItem(headlineContent = { Text(stringResource(Res.string.family_section_no_profiles)) }, supportingContent = { Text(stringResource(Res.string.family_section_no_profiles_where)) })
             displayProfiles.forEach { p ->
                 val limits = userId?.let { children[container.childKey(it, p.id)] }
-                Line(p.name, limits?.let { "Child · " + dev.nitrate.core.family.ChildChoices.summary(it) } ?: "Grown-up") { editing = p }
+                Line(p.name, limits?.let { stringResource(Res.string.family_section_child_summary, dev.nitrate.core.family.ChildChoices.summary(it)) } ?: stringResource(Res.string.family_section_grown_up)) { editing = p }
             }
             if (container.account.collectAsState().value?.isAdmin == true && onServer) OtherChildren(container)
-            Heading("Parent PIN")
-            Line("Change parent PIN", null) { setting = true }
-            Line("Remove parent PIN", "Unlocks every title") { removing = true }
+            Heading(stringResource(Res.string.family_section_pin_heading))
+            Line(stringResource(Res.string.family_section_change_pin), null) { setting = true }
+            Line(stringResource(Res.string.family_section_remove_pin), stringResource(Res.string.family_section_remove_pin_detail)) { removing = true }
         }
     }
-    if (setting) PinDialog("New parent PIN", confirm = true, check = { true }, onDone = { pin -> open = true; setting = false; scope.launch { family.setParentPin(pin) } }, onDismiss = { setting = false })
+    if (setting) PinDialog(stringResource(Res.string.family_section_new_pin), confirm = true, check = { true }, onDone = { pin -> open = true; setting = false; scope.launch { family.setParentPin(pin) } }, onDismiss = { setting = false })
     if (choosingAge) NitrateDialog(
         onDismissRequest = { choosingAge = false },
-        title = { Text("Lock titles rated above") },
+        title = { Text(stringResource(Res.string.family_section_lock_above)) },
         text = {
             Column {
                 (listOf<Int?>(null) + TitleLock.AGES.map { it.first }).forEach { age ->
                     ListItem(
                         modifier = Modifier.clickable { scope.launch { family.setSettings(lock.copy(aboveAge = age)); choosingAge = false } },
-                        headlineContent = { Text(if (age == 0) "Lock everything rated" else lockAgeLabel(age)) },
-                        trailingContent = if (age == lock.aboveAge) { { Text("Chosen", color = MaterialTheme.colorScheme.primary) } } else null,
+                        headlineContent = { Text(if (age == 0) stringResource(Res.string.family_section_lock_everything) else lockAgeLabel(age)) },
+                        trailingContent = if (age == lock.aboveAge) { { Text(stringResource(Res.string.family_section_chosen), color = MaterialTheme.colorScheme.primary) } } else null,
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { choosingAge = false }) { Text("Close") } },
+        confirmButton = { TextButton(onClick = { choosingAge = false }) { Text(stringResource(Res.string.close)) } },
     )
     editing?.let { p ->
         val key = userId?.let { container.childKey(it, p.id) } ?: return@let
@@ -120,25 +182,25 @@ fun FamilySection(container: dev.nitrate.android.AppContainer, onLeave: () -> Un
     suggestEasy?.let { name ->
         NitrateDialog(
             onDismissRequest = { suggestEasy = null },
-            title = { Text("Easy mode for $name too?") },
-            text = { Text("Bigger words, fewer menus.") },
+            title = { Text(stringResource(Res.string.family_section_easy_title, name)) },
+            text = { Text(stringResource(Res.string.family_section_easy_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch { userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().withEasyMode(true)) }; suggestEasy = null }
-                }) { Text("Use easy mode") }
+                }) { Text(stringResource(Res.string.family_section_easy_use)) }
             },
-            dismissButton = { TextButton(onClick = { suggestEasy = null }) { Text("Not now") } },
+            dismissButton = { TextButton(onClick = { suggestEasy = null }) { Text(stringResource(Res.string.family_section_not_now)) } },
         )
     }
     refused?.let { why ->
-        NitrateDialog(onDismissRequest = { refused = null }, title = { Text(why) }, confirmButton = { TextButton(onClick = { refused = null }) { Text("OK") } })
+        NitrateDialog(onDismissRequest = { refused = null }, title = { Text(why) }, confirmButton = { TextButton(onClick = { refused = null }) { Text(stringResource(Res.string.family_section_ok)) } })
     }
     if (removing) NitrateDialog(
         onDismissRequest = { removing = false },
-        title = { Text("Remove the parent PIN?") },
-        text = { Text("Every title unlocks on this device.") },
-        confirmButton = { TextButton(onClick = { removing = false; scope.launch { family.setParentPin(null); onLeave() } }) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { removing = false }) { Text("Keep it") } },
+        title = { Text(stringResource(Res.string.family_section_remove_title)) },
+        text = { Text(stringResource(Res.string.family_section_remove_text)) },
+        confirmButton = { TextButton(onClick = { removing = false; scope.launch { family.setParentPin(null); onLeave() } }) { Text(stringResource(Res.string.family_section_remove)) } },
+        dismissButton = { TextButton(onClick = { removing = false }) { Text(stringResource(Res.string.family_section_keep_it)) } },
     )
 }
 
@@ -164,8 +226,8 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
             Column {
                 ListItem(
                     modifier = Modifier.toggleable(limits != null, role = androidx.compose.ui.semantics.Role.Switch) { on -> onChange(if (on) dev.nitrate.core.family.ChildLimits() else null) },
-                    headlineContent = { Text("Child's profile") },
-                    supportingContent = { Text("Screen time and bedtime") },
+                    headlineContent = { Text(stringResource(Res.string.family_section_child_profile)) },
+                    supportingContent = { Text(stringResource(Res.string.family_section_child_profile_detail)) },
                     trailingContent = { Switch(checked = limits != null, onCheckedChange = null) },
                 )
                 if (limits != null) {
@@ -174,21 +236,21 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
                         headlineContent = { Text(label) },
                         trailingContent = { Text(value, color = MaterialTheme.colorScheme.primary) },
                     )
-                    Choice("School days", c.allowanceLabel(limits.schoolDayMinutes)) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
-                    Choice("Weekends", c.allowanceLabel(limits.weekendMinutes)) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
-                    Choice("Bedtime", c.bedtimeLabel(limits.bedtime)) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
-                    Choice("Wake up", dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp)) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
-                    Choice("One more at bedtime", c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
+                    Choice(stringResource(Res.string.family_section_school_days), c.allowanceLabel(limits.schoolDayMinutes)) { limits.copy(schoolDayMinutes = c.next(c.allowance, limits.schoolDayMinutes)) }
+                    Choice(stringResource(Res.string.family_section_weekends), c.allowanceLabel(limits.weekendMinutes)) { limits.copy(weekendMinutes = c.next(c.allowance, limits.weekendMinutes)) }
+                    Choice(stringResource(Res.string.family_section_bedtime), c.bedtimeLabel(limits.bedtime)) { limits.copy(bedtime = c.next(c.bedtime, limits.bedtime)) }
+                    Choice(stringResource(Res.string.family_section_wake_up), dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp)) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
+                    Choice(stringResource(Res.string.family_section_one_more), c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
                     ListItem(
                         modifier = Modifier.toggleable(limits.windDown, role = androidx.compose.ui.semantics.Role.Switch) { onChange(limits.copy(windDown = it)) },
-                        headlineContent = { Text("Wind down") },
-                        supportingContent = { Text("The last minutes dimmer and quieter") },
+                        headlineContent = { Text(stringResource(Res.string.family_section_wind_down)) },
+                        supportingContent = { Text(stringResource(Res.string.family_section_wind_down_detail)) },
                         trailingContent = { Switch(checked = limits.windDown, onCheckedChange = null) },
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.family_section_done)) } },
     )
 }
 
@@ -216,19 +278,19 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
         children = runCatching { container.server.familyChildren() }.getOrDefault(emptyList()).filter { it.userId != me }
         days = children.associate { c -> (c.userId + c.profileId) to (runCatching { container.server.familyDay(c.userId, c.profileId, dayOf(c)) }.getOrNull() ?: dev.nitrate.core.family.FamilyDay(0, 0, false, false)) }
     }
-    Heading("On other accounts")
+    Heading(stringResource(Res.string.family_section_other_accounts))
     children.forEach { c ->
         val day = days[c.userId + c.profileId]
-        val watched = day?.let { " · " + dev.nitrate.core.family.ScreenTime.minutesLabel((it.watchedMs / 60_000).toInt()) + " today" }.orEmpty()
+        val watched = day?.let { " · " + stringResource(Res.string.family_section_watched_today, dev.nitrate.core.family.ScreenTime.minutesLabel((it.watchedMs / 60_000).toInt())) }.orEmpty()
         Line("${c.name} (${c.userName})", dev.nitrate.core.family.ChildChoices.summary(c.limits) + watched) { open = c }
     }
-    Line("Add a child's profile", "From another account's display profiles") { adding = true }
+    Line(stringResource(Res.string.family_section_add_child), stringResource(Res.string.family_section_add_child_detail)) { adding = true }
     open?.let { c ->
         fun give(minutes: Int?) {
             open = null
             scope.launch {
                 said = runCatching { container.server.giveFamilyTime(c.userId, c.profileId, dayOf(c), minutes) }
-                    .fold({ "Given to ${c.name}." }, { it.message ?: "Could not give the time. Try again in a moment." })
+                    .fold({ getString(Res.string.family_section_given, c.name) }, { it.message ?: getString(Res.string.family_section_give_failed) })
                 refresh++
             }
         }
@@ -237,13 +299,13 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
             title = { Text(c.name) },
             confirmButton = {
                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
-                    TextButton(onClick = { give(15) }) { Text("Give 15 minutes") }
-                    TextButton(onClick = { give(30) }) { Text("Give 30 minutes") }
-                    TextButton(onClick = { give(null) }) { Text("No limits until morning") }
-                    TextButton(onClick = { editing = c; open = null }) { Text("Change limits") }
+                    TextButton(onClick = { give(15) }) { Text(stringResource(Res.string.family_section_give_15)) }
+                    TextButton(onClick = { give(30) }) { Text(stringResource(Res.string.family_section_give_30)) }
+                    TextButton(onClick = { give(null) }) { Text(stringResource(Res.string.family_section_no_limits_morning)) }
+                    TextButton(onClick = { editing = c; open = null }) { Text(stringResource(Res.string.family_section_change_limits)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { open = null }) { Text("Close") } },
+            dismissButton = { TextButton(onClick = { open = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
     editing?.let { c ->
@@ -262,7 +324,7 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
             refresh++
         }
     }, onDismiss = { adding = false })
-    said?.let { NitrateDialog(onDismissRequest = { said = null }, title = { Text(it) }, confirmButton = { TextButton(onClick = { said = null }) { Text("OK") } }) }
+    said?.let { NitrateDialog(onDismissRequest = { said = null }, title = { Text(it) }, confirmButton = { TextButton(onClick = { said = null }) { Text(stringResource(Res.string.family_section_ok)) } }) }
 }
 
 /** Picks an account, then one of its display profiles. */
@@ -277,15 +339,15 @@ private fun AddChild(container: dev.nitrate.android.AppContainer, onPicked: (Str
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(user?.let { "${it.name}'s display profiles" } ?: "Whose child?") },
+        title = { Text(user?.let { stringResource(Res.string.family_section_add_profiles_of, it.name) } ?: stringResource(Res.string.family_section_add_whose)) },
         text = {
             Column {
                 val u = user
                 if (u == null) users.forEach { a -> Line(a.name, null) { user = a } }
-                else if (profiles?.isEmpty() == true) Text("${u.name} has no display profiles of their own yet. Make one on their device first.")
+                else if (profiles?.isEmpty() == true) Text(stringResource(Res.string.family_section_add_none, u.name))
                 else profiles.orEmpty().forEach { p -> Line(p.name, null) { onPicked(u.id, p) } }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

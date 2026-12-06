@@ -1,5 +1,30 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.profiles_add_account
+import dev.nitrate.mobile.ui.res.profiles_ask_at_start
+import dev.nitrate.mobile.ui.res.profiles_ask_at_start_detail
+import dev.nitrate.mobile.ui.res.profiles_change_pin
+import dev.nitrate.mobile.ui.res.profiles_done
+import dev.nitrate.mobile.ui.res.profiles_enter_pin
+import dev.nitrate.mobile.ui.res.profiles_lock_pin
+import dev.nitrate.mobile.ui.res.profiles_manage
+import dev.nitrate.mobile.ui.res.profiles_new_pin
+import dev.nitrate.mobile.ui.res.profiles_ok
+import dev.nitrate.mobile.ui.res.profiles_pin_again
+import dev.nitrate.mobile.ui.res.profiles_pin_incorrect
+import dev.nitrate.mobile.ui.res.profiles_pin_label
+import dev.nitrate.mobile.ui.res.profiles_pin_length
+import dev.nitrate.mobile.ui.res.profiles_pin_mismatch
+import dev.nitrate.mobile.ui.res.profiles_remove
+import dev.nitrate.mobile.ui.res.profiles_remove_from_device
+import dev.nitrate.mobile.ui.res.profiles_remove_pin
+import dev.nitrate.mobile.ui.res.profiles_remove_text
+import dev.nitrate.mobile.ui.res.profiles_remove_title
+import dev.nitrate.mobile.ui.res.profiles_title
+import dev.nitrate.mobile.ui.res.profiles_unreachable
 import kotlinx.coroutines.flow.first
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,6 +85,8 @@ import dev.nitrate.android.storage.ProfileStore
 import dev.nitrate.core.model.SavedAccount
 import dev.nitrate.core.model.SessionState
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Who's watching?": every account signed in on this device, across servers. Pick one to switch
@@ -89,7 +116,7 @@ fun ProfilesScreen(
             when (c.switchAccount(account.key)) {
                 SessionState.VALID -> onOpened()
                 SessionState.EXPIRED -> onSignInAgain(account)
-                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
+                SessionState.UNREACHABLE -> message = getString(Res.string.profiles_unreachable, account.serverName)
                 SessionState.NONE -> refresh++
             }
         }
@@ -107,7 +134,7 @@ fun ProfilesScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Spacer(Modifier.height(40.dp))
-                    Text(if (editing) "Manage profiles" else "Who is watching?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(if (editing) stringResource(Res.string.profiles_manage) else stringResource(Res.string.profiles_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -135,7 +162,7 @@ fun ProfilesScreen(
                             Icon(Icons.Filled.Add, null, Modifier.size(40.dp))
                         }
                         Spacer(Modifier.height(8.dp))
-                        Text("Add account", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.profiles_add_account), style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
@@ -144,13 +171,13 @@ fun ProfilesScreen(
                     if (editing) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Ask who is watching", style = MaterialTheme.typography.bodyLarge)
-                                Text("Every time Nitrate opens", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(Res.string.profiles_ask_at_start), style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(Res.string.profiles_ask_at_start_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(askAtStart, { scope.launch { c.profiles.setAskAtStart(it) } }, Modifier.labelled("Ask who is watching"))
+                            Switch(askAtStart, { scope.launch { c.profiles.setAskAtStart(it) } }, Modifier.labelled(stringResource(Res.string.profiles_ask_at_start)))
                         }
                     }
-                    PillButton(if (editing) "Done" else "Manage profiles", null, primary = editing, onClick = { editing = !editing })
+                    PillButton(if (editing) stringResource(Res.string.profiles_done) else stringResource(Res.string.profiles_manage), null, primary = editing, onClick = { editing = !editing })
                 }
             }
         }
@@ -158,7 +185,7 @@ fun ProfilesScreen(
 
     unlocking?.let { account ->
         PinDialog(
-            title = "Enter ${account.userName}'s PIN",
+            title = stringResource(Res.string.profiles_enter_pin, account.userName),
             check = { pin -> c.profiles.check(account.key, pin) },
             onDone = { unlocking = null; open(account) },
             tryAgainAt = c.profiles.tryAgainAt,
@@ -204,8 +231,8 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
     var step by remember { mutableStateOf(if (hasPin) "verify" else "menu") }
     var then by remember { mutableStateOf("") }
     when (step) {
-        "verify" -> PinDialog("Enter ${account.userName}'s PIN", check = { c.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = c.profiles.tryAgainAt)
-        "new" -> PinDialog("New PIN for ${account.userName}", confirm = true, check = { true }, onDone = { pin ->
+        "verify" -> PinDialog(stringResource(Res.string.profiles_enter_pin, account.userName), check = { c.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = c.profiles.tryAgainAt)
+        "new" -> PinDialog(stringResource(Res.string.profiles_new_pin, account.userName), confirm = true, check = { true }, onDone = { pin ->
             scope.launch { c.profiles.setPin(account.key, pin); onChanged() }
         }, onDismiss = onDismiss)
         "menu" -> NitrateDialog(
@@ -215,26 +242,26 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
                 Column {
                     Text(account.serverName, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(12.dp))
-                    TextButton(onClick = { step = "new" }) { Text(if (hasPin) "Change PIN" else "Lock with a PIN") }
-                    if (hasPin) TextButton(onClick = { scope.launch { c.profiles.setPin(account.key, null); onChanged() } }) { Text("Remove PIN") }
-                    TextButton(onClick = { then = "remove"; step = "confirm" }) { Text("Remove from this device", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { step = "new" }) { Text(if (hasPin) stringResource(Res.string.profiles_change_pin) else stringResource(Res.string.profiles_lock_pin)) }
+                    if (hasPin) TextButton(onClick = { scope.launch { c.profiles.setPin(account.key, null); onChanged() } }) { Text(stringResource(Res.string.profiles_remove_pin)) }
+                    TextButton(onClick = { then = "remove"; step = "confirm" }) { Text(stringResource(Res.string.profiles_remove_from_device), color = MaterialTheme.colorScheme.error) }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
         )
         "confirm" -> NitrateDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Remove ${account.userName}?") },
-            text = { Text("You will need the password to add it again.") },
+            title = { Text(stringResource(Res.string.profiles_remove_title, account.userName)) },
+            text = { Text(stringResource(Res.string.profiles_remove_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
                         if (account.key == c.server.currentAccountKey) c.signOut() else c.forgetAccount(account.key)
                         onChanged()
                     }
-                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.profiles_remove), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -253,9 +280,11 @@ fun PinDialog(
     var pin by remember { mutableStateOf("") }
     var again by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val badLength = stringResource(Res.string.profiles_pin_length)
+    val mismatch = stringResource(Res.string.profiles_pin_mismatch)
     fun submit() {
         if (!ProfileStore.isValid(pin)) {
-            error = "Use 4 to 8 digits"
+            error = badLength
             return
         }
         if (confirm) {
@@ -263,28 +292,28 @@ fun PinDialog(
             when {
                 first == null -> { again = pin; pin = ""; error = null }
                 first == pin -> onDone(pin)
-                else -> { again = null; pin = ""; error = "Those PINs did not match. Try again." }
+                else -> { again = null; pin = ""; error = mismatch }
             }
             return
         }
         scope.launch {
             if (check(pin)) onDone(pin) else {
                 val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
-                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Incorrect PIN"
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else getString(Res.string.profiles_pin_incorrect)
                 pin = ""
             }
         }
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (confirm && again != null) "Type it again" else title) },
+        title = { Text(if (confirm && again != null) stringResource(Res.string.profiles_pin_again) else title) },
         text = {
             Column {
                 OutlinedTextField(
                     pin,
                     { pin = it.filter(Char::isDigit).take(8); error = null },
                     singleLine = true,
-                    label = { Text("PIN") },
+                    label = { Text(stringResource(Res.string.profiles_pin_label)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.width(200.dp),
@@ -292,7 +321,7 @@ fun PinDialog(
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp)) }
             }
         },
-        confirmButton = { TextButton(onClick = ::submit) { Text("OK") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = ::submit) { Text(stringResource(Res.string.profiles_ok)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }

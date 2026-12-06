@@ -34,6 +34,15 @@ import dev.nitrate.android.comics.OpenedBook
 import dev.nitrate.core.books.Epub
 import dev.nitrate.core.books.EpubPackage
 import dev.nitrate.core.books.EpubPlace
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.epub_back
+import dev.nitrate.mobile.ui.res.epub_cannot_open
+import dev.nitrate.mobile.ui.res.epub_done
+import dev.nitrate.mobile.ui.res.epub_next
+import dev.nitrate.mobile.ui.res.epub_no_chapters
+import dev.nitrate.mobile.ui.res.epub_no_package
+import dev.nitrate.mobile.ui.res.epub_previous
+import dev.nitrate.mobile.ui.res.epub_progress
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.readValue
 import kotlinx.coroutines.Dispatchers
@@ -46,6 +55,8 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import okio.openZip
 import okio.use
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import platform.CoreGraphics.CGRectZero
 import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
@@ -54,7 +65,7 @@ import platform.WebKit.WKWebView
 import platform.WebKit.WKWebViewConfiguration
 
 /** The book taken out of its file once, beside it, and its package read. */
-private fun unpack(path: String): Pair<EpubPackage, String> {
+private suspend fun unpack(path: String): Pair<EpubPackage, String> {
     val fs = FileSystem.SYSTEM
     val file = path.toPath()
     val dir = (file.parent ?: "/".toPath()) / "epub"
@@ -72,9 +83,9 @@ private fun unpack(path: String): Pair<EpubPackage, String> {
         }
         fs.write(done) { writeUtf8("1") }
     }
-    val opfPath = Epub.packagePath(fs.read(dir / "META-INF" / "container.xml") { readUtf8() }) ?: error("This EPUB has no package file.")
+    val opfPath = Epub.packagePath(fs.read(dir / "META-INF" / "container.xml") { readUtf8() }) ?: error(getString(Res.string.epub_no_package))
     val book = Epub.parsePackage(fs.read(dir / opfPath) { readUtf8() }, opfPath) { p -> fs.metadataOrNull(dir / p)?.size ?: 1 }
-    if (book.chapters.isEmpty()) error("This EPUB has no chapters.")
+    if (book.chapters.isEmpty()) error(getString(Res.string.epub_no_chapters))
     return book to dir.toString()
 }
 
@@ -94,8 +105,8 @@ actual fun EpubScreen(book: OpenedBook.Epub, onExit: () -> Unit) {
         when {
             result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             result.isFailure -> Column(Modifier.align(Alignment.Center).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(result.exceptionOrNull()?.message ?: "This EPUB cannot be opened.", color = Color.White)
-                TextButton(onClick = onExit) { Text("Back") }
+                Text(result.exceptionOrNull()?.message ?: stringResource(Res.string.epub_cannot_open), color = Color.White)
+                TextButton(onClick = onExit) { Text(stringResource(Res.string.epub_back)) }
             }
             else -> {
                 val (pkg, root) = result.getOrThrow()
@@ -143,17 +154,17 @@ private fun Chapters(book: OpenedBook.Epub, pkg: EpubPackage, root: String, onEx
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { save(); onExit() }) { Text("Done") }
+            TextButton(onClick = { save(); onExit() }) { Text(stringResource(Res.string.epub_done)) }
             Text(pkg.title ?: book.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         UIKitView(factory = { web }, modifier = Modifier.weight(1f).fillMaxWidth())
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(enabled = chapter > 0, onClick = { fraction = 0.0; chapter-- }) { Text("‹ Previous") }
+            TextButton(enabled = chapter > 0, onClick = { fraction = 0.0; chapter-- }) { Text(stringResource(Res.string.epub_previous)) }
             Text(
-                "Chapter ${chapter + 1} of ${pkg.chapters.size} · ${(Epub.progression(pkg, EpubPlace(chapter, fraction)) * 100).toInt()}%",
+                stringResource(Res.string.epub_progress, chapter + 1, pkg.chapters.size, (Epub.progression(pkg, EpubPlace(chapter, fraction)) * 100).toInt()),
                 color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1,
             )
-            TextButton(enabled = chapter < pkg.chapters.lastIndex, onClick = { fraction = 0.0; chapter++ }) { Text("Next ›") }
+            TextButton(enabled = chapter < pkg.chapters.lastIndex, onClick = { fraction = 0.0; chapter++ }) { Text(stringResource(Res.string.epub_next)) }
         }
     }
 }

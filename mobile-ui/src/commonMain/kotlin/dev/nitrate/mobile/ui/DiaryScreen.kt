@@ -39,7 +39,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.diary.Diary
 import dev.nitrate.core.diary.DiaryEntry
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.diary_back
+import dev.nitrate.mobile.ui.res.diary_empty
+import dev.nitrate.mobile.ui.res.diary_export
+import dev.nitrate.mobile.ui.res.diary_not_rated
+import dev.nitrate.mobile.ui.res.diary_note
+import dev.nitrate.mobile.ui.res.diary_open_failed
+import dev.nitrate.mobile.ui.res.diary_opening
+import dev.nitrate.mobile.ui.res.diary_remove
+import dev.nitrate.mobile.ui.res.diary_remove_ask
+import dev.nitrate.mobile.ui.res.diary_remove_confirm
+import dev.nitrate.mobile.ui.res.diary_remove_failed
+import dev.nitrate.mobile.ui.res.diary_rewatch
+import dev.nitrate.mobile.ui.res.diary_save
+import dev.nitrate.mobile.ui.res.diary_title
+import dev.nitrate.mobile.ui.res.save_failed
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The watch diary (Companion plugin): every film and episode finished, newest first by month,
@@ -70,19 +89,19 @@ fun DiaryScreen(actions: AppActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Text("Watch diary", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.diary_back)) }
+                Text(stringResource(Res.string.diary_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 if (!list.isNullOrEmpty()) TextButton(onClick = {
                     val offset = dev.nitrate.mobile.platform.timeZoneOffsetMs()
                     files.save("nitrate-diary-letterboxd.csv", "text/csv", Diary.letterboxdCsv(list, offset).encodeToByteArray())
-                }) { Text("Export") }
+                }) { Text(stringResource(Res.string.diary_export)) }
             }
             message?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         when {
-            entries == null -> item { Text("Opening your diary…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            entries?.isFailure == true -> item { Text("Could not open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            list.isNullOrEmpty() -> item { Text("No entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            entries == null -> item { Text(stringResource(Res.string.diary_opening), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            entries?.isFailure == true -> item { Text(stringResource(Res.string.diary_open_failed, entries?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error) }
+            list.isNullOrEmpty() -> item { Text(stringResource(Res.string.diary_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> list.groupBy { dev.nitrate.mobile.platform.formatPattern(it.watchedAtMs, "MMMM yyyy") }.forEach { (name, inMonth) ->
                 item(key = name) { Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)) }
                 items(inMonth, key = { it.id }) { e ->
@@ -91,7 +110,7 @@ fun DiaryScreen(actions: AppActions) {
                         Column(Modifier.weight(1f)) {
                             Text(e.title + (e.year?.takeIf { e.episodeLabel == null }?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             // A group watch says who with: it's kept apart from the user's own watching.
-                            val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName), Diary.inLabel(e, playlistNames::get), "Rewatch".takeIf { e.id in rewatches })
+                            val sub = listOfNotNull(e.episodeLabel, Diary.withLabel(e, ::groupName), Diary.inLabel(e, playlistNames::get), stringResource(Res.string.diary_rewatch).takeIf { e.id in rewatches })
                             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             e.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                         }
@@ -108,14 +127,14 @@ fun DiaryScreen(actions: AppActions) {
             onSave = { rating, note ->
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = "Could not save: ${it.message}" }
+                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = getString(Res.string.save_failed, it.message.toString()) }
                     reload++
                 }
             },
             onDelete = {
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = "Could not remove it: ${it.message}" }
+                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = getString(Res.string.diary_remove_failed, it.message.toString()) }
                     reload++
                 }
             },
@@ -137,19 +156,19 @@ private fun DiaryEditDialog(e: DiaryEntry, onSave: (rating: Int?, note: String) 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 e.episodeLabel?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(
-                    if (rating.toInt() == 0) "Not rated" else Diary.stars(rating.toInt()),
+                    if (rating.toInt() == 0) stringResource(Res.string.diary_not_rated) else Diary.stars(rating.toInt()),
                     style = MaterialTheme.typography.headlineSmall, color = accentColor(),
                 )
                 Slider(value = rating, onValueChange = { rating = it }, valueRange = 0f..10f, steps = 9)
-                OutlinedTextField(note, { note = it }, label = { Text("Note") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                if (confirmDelete) Text("Remove this watch from your diary?", color = MaterialTheme.colorScheme.error)
+                OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.diary_note)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (confirmDelete) Text(stringResource(Res.string.diary_remove_confirm), color = MaterialTheme.colorScheme.error)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(rating.toInt().takeIf { it > 0 }, note) }) { Text("Save") } },
+        confirmButton = { TextButton(onClick = { onSave(rating.toInt().takeIf { it > 0 }, note) }) { Text(stringResource(Res.string.diary_save)) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text(if (confirmDelete) "Remove" else "Remove…", color = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = { if (confirmDelete) onDelete() else confirmDelete = true }) { Text(if (confirmDelete) stringResource(Res.string.diary_remove) else stringResource(Res.string.diary_remove_ask), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )

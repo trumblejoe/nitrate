@@ -35,6 +35,24 @@ import dev.nitrate.core.family.ScreenTime
 import dev.nitrate.core.family.StopReason
 import dev.nitrate.mobile.ui.NitrateDialog
 import dev.nitrate.mobile.ui.PinDialog
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.child_time_host_all_today
+import dev.nitrate.mobile.ui.res.child_time_host_all_today_name
+import dev.nitrate.mobile.ui.res.child_time_host_all_tonight
+import dev.nitrate.mobile.ui.res.child_time_host_ask_grown_up
+import dev.nitrate.mobile.ui.res.child_time_host_bedtime_in
+import dev.nitrate.mobile.ui.res.child_time_host_goodnight
+import dev.nitrate.mobile.ui.res.child_time_host_goodnight_name
+import dev.nitrate.mobile.ui.res.child_time_host_last_one
+import dev.nitrate.mobile.ui.res.child_time_host_minutes_left
+import dev.nitrate.mobile.ui.res.child_time_host_more_time
+import dev.nitrate.mobile.ui.res.child_time_host_one_more
+import dev.nitrate.mobile.ui.res.child_time_host_parent_pin
+import dev.nitrate.mobile.ui.res.child_time_host_see_you_morning
+import dev.nitrate.mobile.ui.res.child_time_host_see_you_tomorrow
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A child's profile on this phone or tablet (`ChildTime`): the note ten minutes before, the
@@ -53,7 +71,7 @@ fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false)
     if (s != null && s.goodnight && ask == null) Goodnight(s, onAsk = child::askGrownUp)
     ask?.let { AskGrownUp(child, family, it) }
     val leaving by child.leaving.collectAsState()
-    if (leaving != null) PinDialog("Parent PIN", check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
+    if (leaving != null) PinDialog(stringResource(Res.string.child_time_host_parent_pin), check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
 }
 
 /** On Home: the time left today and tonight's bedtime, at the top (nothing to tap). */
@@ -76,9 +94,9 @@ fun WarnNote(s: ChildTime.State) {
     val minutes = s.status.minutesToStop ?: return
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 420.dp).background(Color(0xEE1C2236), RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text(if (s.status.reason == StopReason.BEDTIME) "Bedtime in $minutes minutes" else "$minutes minutes left today",
+            Text(if (s.status.reason == StopReason.BEDTIME) pluralStringResource(Res.plurals.child_time_host_bedtime_in, minutes, minutes) else pluralStringResource(Res.plurals.child_time_host_minutes_left, minutes, minutes),
                 style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text("This is the last one.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C0D6))
+            Text(stringResource(Res.string.child_time_host_last_one), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C0D6))
         }
     }
 }
@@ -93,10 +111,10 @@ fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
                 drawCircle(Color(0xFF141B37), radius = size.minDimension * 0.44f, center = Offset(size.width * 0.68f, size.height * 0.38f))
             }
             val bedtime = s.status.reason == StopReason.BEDTIME
-            Text(if (bedtime) "Goodnight, ${s.name}" else "That's all for today, ${s.name}", style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
-            Text(if (bedtime) "See you in the morning at ${ScreenTime.clockLabel(s.limits.wakeUp)}." else "See you tomorrow.",
+            Text(if (bedtime) stringResource(Res.string.child_time_host_goodnight_name, s.name) else stringResource(Res.string.child_time_host_all_today_name, s.name), style = MaterialTheme.typography.headlineMedium, color = Color.White, textAlign = TextAlign.Center)
+            Text(if (bedtime) stringResource(Res.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp)) else stringResource(Res.string.child_time_host_see_you_tomorrow),
                 style = MaterialTheme.typography.bodyLarge, color = Color(0xFFB9C0D6), textAlign = TextAlign.Center)
-            Button(onClick = onAsk, modifier = Modifier.padding(top = 16.dp)) { Text("Ask a grown-up") }
+            Button(onClick = onAsk, modifier = Modifier.padding(top = 16.dp)) { Text(stringResource(Res.string.child_time_host_ask_grown_up)) }
         }
     }
 }
@@ -108,29 +126,29 @@ fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask) {
     when (step) {
         "ask" -> NitrateDialog(
             onDismissRequest = { child.decline(ask) },
-            title = { Text(if (bedtime) "That's all for tonight" else "That's all for today") },
+            title = { Text(if (bedtime) stringResource(Res.string.child_time_host_all_tonight) else stringResource(Res.string.child_time_host_all_today)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     ask.oneMore?.let { more ->
                         TextButton(onClick = { child.takeOneMore(ask) }) {
-                            Text("One more: ${more.spokenTitle}" + (more.runtimeMs?.let { " (${ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))})" } ?: ""))
+                            Text(stringResource(Res.string.child_time_host_one_more, more.spokenTitle) + (more.runtimeMs?.let { " (${ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))})" } ?: ""))
                         }
                     }
-                    TextButton(onClick = { step = "pin" }) { Text("Ask a grown-up") }
-                    TextButton(onClick = { child.decline(ask) }) { Text("Goodnight") }
+                    TextButton(onClick = { step = "pin" }) { Text(stringResource(Res.string.child_time_host_ask_grown_up)) }
+                    TextButton(onClick = { child.decline(ask) }) { Text(stringResource(Res.string.child_time_host_goodnight)) }
                 }
             },
         )
-        "pin" -> PinDialog("Parent PIN", check = family::checkParent, onDone = { step = "more" }, onDismiss = { step = "ask" }, tryAgainAt = family.tryAgainAt)
+        "pin" -> PinDialog(stringResource(Res.string.child_time_host_parent_pin), check = family::checkParent, onDone = { step = "more" }, onDismiss = { step = "ask" }, tryAgainAt = family.tryAgainAt)
         else -> NitrateDialog(
             onDismissRequest = { child.decline(ask) },
-            title = { Text("More time for ${ask.state.name}") },
+            title = { Text(stringResource(Res.string.child_time_host_more_time, ask.state.name)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
                     ChildTime.More.entries.forEach { more -> TextButton(onClick = { child.give(ask, more) }) { Text(more.label) } }
                 }
             },
-            dismissButton = { TextButton(onClick = { child.decline(ask) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { child.decline(ask) }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
