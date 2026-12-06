@@ -28,8 +28,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.partners.GroupWatchSession
 import dev.nitrate.core.partners.SessionStatus
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.remote_session_choose
+import dev.nitrate.mobile.ui.res.remote_session_end_for_everyone
+import dev.nitrate.mobile.ui.res.remote_session_end_it
+import dev.nitrate.mobile.ui.res.remote_session_end_question
+import dev.nitrate.mobile.ui.res.remote_session_failed
+import dev.nitrate.mobile.ui.res.remote_session_keep_going
+import dev.nitrate.mobile.ui.res.remote_session_start
+import dev.nitrate.mobile.ui.res.remote_session_start_now
+import dev.nitrate.mobile.ui.res.remote_session_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** How often the remote looks at the Group Watch Session again. */
 private const val SESSION_LOOK_MS = 3_000L
@@ -59,7 +72,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
     var ending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     fun act(block: suspend () -> Unit) = scope.launch {
-        problem = runCatching { block() }.exceptionOrNull()?.let { it.message ?: "That did not work" }
+        problem = runCatching { block() }.exceptionOrNull()?.let { it.message ?: getString(Res.string.remote_session_failed) }
         tick++
     }
 
@@ -67,13 +80,13 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
         Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Group Watch Session", style = MaterialTheme.typography.labelLarge, color = accentColor())
+        Text(stringResource(Res.string.remote_session_title), style = MaterialTheme.typography.labelLarge, color = accentColor())
         val s = live
         if (s == null) {
             if (!picking) {
-                Button(onClick = { picking = true }) { Text("Start a Group Watch Session") }
+                Button(onClick = { picking = true }) { Text(stringResource(Res.string.remote_session_start)) }
             } else {
-                Text("Choose who to watch with", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.remote_session_choose), fontWeight = FontWeight.SemiBold)
                 groups.forEach { g ->
                     OutlinedButton(onClick = {
                         picking = false
@@ -81,22 +94,22 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
                         actions.nav.popBackStack()
                     }, modifier = Modifier.fillMaxWidth()) { Text("${g.label} · ${g.seriesName}") }
                 }
-                TextButton(onClick = { picking = false }) { Text("Cancel") }
+                TextButton(onClick = { picking = false }) { Text(stringResource(Res.string.cancel)) }
             }
         } else {
             val group = groups.firstOrNull { it.id == s.groupId }
             Text(s.what, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(SessionStatus.line(s, group), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ending) {
-                Text("End it for everyone?", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.remote_session_end_question), fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { ending = false; act { container.server.endWatchSession(s.id) } }) { Text("End it") }
-                    TextButton(onClick = { ending = false }) { Text("Keep it going") }
+                    Button(onClick = { ending = false; act { container.server.endWatchSession(s.id) } }) { Text(stringResource(Res.string.remote_session_end_it)) }
+                    TextButton(onClick = { ending = false }) { Text(stringResource(Res.string.remote_session_keep_going)) }
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (SessionStatus.canStartNow(s)) Button(onClick = { act { container.server.startWatchSessionNow(s.id) } }) { Text("Start now") }
-                    if (SessionStatus.canEnd(s)) OutlinedButton(onClick = { ending = true }) { Text("End for everyone") }
+                    if (SessionStatus.canStartNow(s)) Button(onClick = { act { container.server.startWatchSessionNow(s.id) } }) { Text(stringResource(Res.string.remote_session_start_now)) }
+                    if (SessionStatus.canEnd(s)) OutlinedButton(onClick = { ending = true }) { Text(stringResource(Res.string.remote_session_end_for_everyone)) }
                 }
             }
         }

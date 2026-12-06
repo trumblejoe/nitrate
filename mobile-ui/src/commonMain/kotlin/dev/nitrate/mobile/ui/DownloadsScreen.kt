@@ -68,7 +68,111 @@ import dev.nitrate.core.downloads.SmartRule
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.downloads_action_download
+import dev.nitrate.mobile.ui.res.downloads_action_downloaded
+import dev.nitrate.mobile.ui.res.downloads_action_downloading
+import dev.nitrate.mobile.ui.res.downloads_add_show
+import dev.nitrate.mobile.ui.res.downloads_back
+import dev.nitrate.mobile.ui.res.downloads_dialog_about
+import dev.nitrate.mobile.ui.res.downloads_dialog_audio
+import dev.nitrate.mobile.ui.res.downloads_dialog_burn_in
+import dev.nitrate.mobile.ui.res.downloads_dialog_burn_in_detail
+import dev.nitrate.mobile.ui.res.downloads_dialog_burn_in_label
+import dev.nitrate.mobile.ui.res.downloads_dialog_converted
+import dev.nitrate.mobile.ui.res.downloads_dialog_download
+import dev.nitrate.mobile.ui.res.downloads_dialog_full_quality
+import dev.nitrate.mobile.ui.res.downloads_dialog_not_smaller
+import dev.nitrate.mobile.ui.res.downloads_dialog_smaller_audio
+import dev.nitrate.mobile.ui.res.downloads_dialog_subtitles
+import dev.nitrate.mobile.ui.res.downloads_dialog_title
+import dev.nitrate.mobile.ui.res.downloads_dialog_title_episodes
+import dev.nitrate.mobile.ui.res.downloads_dialog_tracks
+import dev.nitrate.mobile.ui.res.downloads_dialog_wifi_note
+import dev.nitrate.mobile.ui.res.downloads_empty
+import dev.nitrate.mobile.ui.res.downloads_follow_any_network
+import dev.nitrate.mobile.ui.res.downloads_follow_groups_too
+import dev.nitrate.mobile.ui.res.downloads_follow_not_now
+import dev.nitrate.mobile.ui.res.downloads_follow_offer
+import dev.nitrate.mobile.ui.res.downloads_follow_options
+import dev.nitrate.mobile.ui.res.downloads_follow_playlists_groups_too
+import dev.nitrate.mobile.ui.res.downloads_follow_playlists_too
+import dev.nitrate.mobile.ui.res.downloads_follow_title
+import dev.nitrate.mobile.ui.res.downloads_follow_turn_on
+import dev.nitrate.mobile.ui.res.downloads_follow_up_to
+import dev.nitrate.mobile.ui.res.downloads_follow_wifi_only
+import dev.nitrate.mobile.ui.res.downloads_group_films
+import dev.nitrate.mobile.ui.res.downloads_group_other
+import dev.nitrate.mobile.ui.res.downloads_group_playlist
+import dev.nitrate.mobile.ui.res.downloads_group_playlist_why
+import dev.nitrate.mobile.ui.res.downloads_kept_change
+import dev.nitrate.mobile.ui.res.downloads_kept_keeps_watched
+import dev.nitrate.mobile.ui.res.downloads_kept_more_need_room
+import dev.nitrate.mobile.ui.res.downloads_kept_need_room
+import dev.nitrate.mobile.ui.res.downloads_kept_next
+import dev.nitrate.mobile.ui.res.downloads_kept_playlist_next
+import dev.nitrate.mobile.ui.res.downloads_kept_stop
+import dev.nitrate.mobile.ui.res.downloads_kept_used
+import dev.nitrate.mobile.ui.res.downloads_options_a_show
+import dev.nitrate.mobile.ui.res.downloads_options_episodes
+import dev.nitrate.mobile.ui.res.downloads_options_follow_again
+import dev.nitrate.mobile.ui.res.downloads_options_groups
+import dev.nitrate.mobile.ui.res.downloads_options_groups_detail
+import dev.nitrate.mobile.ui.res.downloads_options_playlists
+import dev.nitrate.mobile.ui.res.downloads_options_room
+import dev.nitrate.mobile.ui.res.downloads_options_stopped
+import dev.nitrate.mobile.ui.res.downloads_picker_find
+import dev.nitrate.mobile.ui.res.downloads_remove_cancel_title
+import dev.nitrate.mobile.ui.res.downloads_remove_delete
+import dev.nitrate.mobile.ui.res.downloads_remove_delete_title
+import dev.nitrate.mobile.ui.res.downloads_remove_keep
+import dev.nitrate.mobile.ui.res.downloads_remove_note
+import dev.nitrate.mobile.ui.res.downloads_remove_note_kept
+import dev.nitrate.mobile.ui.res.downloads_row_cancel
+import dev.nitrate.mobile.ui.res.downloads_row_delete
+import dev.nitrate.mobile.ui.res.downloads_row_not_synced
+import dev.nitrate.mobile.ui.res.downloads_row_of
+import dev.nitrate.mobile.ui.res.downloads_row_of_about
+import dev.nitrate.mobile.ui.res.downloads_row_pause
+import dev.nitrate.mobile.ui.res.downloads_row_play
+import dev.nitrate.mobile.ui.res.downloads_row_resume
+import dev.nitrate.mobile.ui.res.downloads_row_resume_at
+import dev.nitrate.mobile.ui.res.downloads_row_retry
+import dev.nitrate.mobile.ui.res.downloads_row_watched
+import dev.nitrate.mobile.ui.res.downloads_section_here
+import dev.nitrate.mobile.ui.res.downloads_section_in_progress
+import dev.nitrate.mobile.ui.res.downloads_section_keep
+import dev.nitrate.mobile.ui.res.downloads_section_settings
+import dev.nitrate.mobile.ui.res.downloads_section_trips
+import dev.nitrate.mobile.ui.res.downloads_settings_hevc
+import dev.nitrate.mobile.ui.res.downloads_settings_hevc_detail
+import dev.nitrate.mobile.ui.res.downloads_settings_quality
+import dev.nitrate.mobile.ui.res.downloads_settings_wifi_only
+import dev.nitrate.mobile.ui.res.downloads_smart_episodes
+import dev.nitrate.mobile.ui.res.downloads_smart_keep_watched
+import dev.nitrate.mobile.ui.res.downloads_smart_quality
+import dev.nitrate.mobile.ui.res.downloads_smart_save
+import dev.nitrate.mobile.ui.res.downloads_smart_title
+import dev.nitrate.mobile.ui.res.downloads_smart_turn_off
+import dev.nitrate.mobile.ui.res.downloads_smart_turn_on
+import dev.nitrate.mobile.ui.res.downloads_space
+import dev.nitrate.mobile.ui.res.downloads_state_failed
+import dev.nitrate.mobile.ui.res.downloads_state_paused
+import dev.nitrate.mobile.ui.res.downloads_state_queued
+import dev.nitrate.mobile.ui.res.downloads_title
+import dev.nitrate.mobile.ui.res.downloads_trip_device
+import dev.nitrate.mobile.ui.res.downloads_trip_past
+import dev.nitrate.mobile.ui.res.downloads_trip_plan
+import dev.nitrate.mobile.ui.res.downloads_trip_this_device
+import dev.nitrate.mobile.ui.res.downloads_why_kept
+import dev.nitrate.mobile.ui.res.downloads_why_past_trip
+import dev.nitrate.mobile.ui.res.downloads_why_trip
+import dev.nitrate.mobile.ui.res.downloads_why_you
+import dev.nitrate.mobile.ui.res.server_unreachable
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Everything kept on this device, in one place (works without a connection): what's downloading,
@@ -94,7 +198,11 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
 
     val active = records.filter { it.state != DownloadState.COMPLETED }
     val done = records.filter { it.state == DownloadState.COMPLETED }
-    val groups = remember(done, status) { hereGroups(done, status) }
+    val groupPlaylist = stringResource(Res.string.downloads_group_playlist)
+    val groupPlaylistWhy = stringResource(Res.string.downloads_group_playlist_why)
+    val groupOther = stringResource(Res.string.downloads_group_other)
+    val groupFilms = stringResource(Res.string.downloads_group_films)
+    val groups = remember(done, status) { hereGroups(done, status, groupPlaylist, groupPlaylistWhy, groupOther, groupFilms) }
     // Read once per change: the files aren't large in number.
     val used = remember(records) { downloads.bytesUsed() }
     val free = remember(records) { actions.container.downloadSpaceFree() }
@@ -105,11 +213,11 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
         item {
             Row(Modifier.padding(start = if (onBack != null) 4.dp else ScreenPadding, end = ScreenPadding, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.downloads_back)) }
                 Column(Modifier.weight(1f)) {
-                    Text("Downloads", style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
+                    Text(stringResource(Res.string.downloads_title), style = MaterialTheme.typography.headlineMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Black)
                     Text(
-                        "${DownloadSizing.formatBytes(used)} used · ${DownloadSizing.formatBytes(free)} free",
+                        stringResource(Res.string.downloads_space, DownloadSizing.formatBytes(used), DownloadSizing.formatBytes(free)),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -124,30 +232,30 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(NitrateIcons.Auto, null, tint = accentColor(), modifier = Modifier.padding(end = 8.dp))
-                    Text("Shows you are watching", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(stringResource(Res.string.downloads_follow_title), style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
                 Text(
-                    "Next ${settings.followCount} episodes of each, kept here · ${if (settings.wifiOnly) "Wi-Fi only" else "any network"} · up to ${DownloadSizing.formatBytes(settings.keepLimitBytes)}",
+                    pluralStringResource(Res.plurals.downloads_follow_offer, settings.followCount, settings.followCount, if (settings.wifiOnly) stringResource(Res.string.downloads_follow_wifi_only) else stringResource(Res.string.downloads_follow_any_network), DownloadSizing.formatBytes(settings.keepLimitBytes)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Button(onClick = { scope.launch { downloads.setFollow(true) } }) { Text("Turn on") }
-                    TextButton(onClick = { scope.launch { downloads.declineFollow() } }) { Text("Not now") }
+                    androidx.compose.material3.Button(onClick = { scope.launch { downloads.setFollow(true) } }) { Text(stringResource(Res.string.downloads_follow_turn_on)) }
+                    TextButton(onClick = { scope.launch { downloads.declineFollow() } }) { Text(stringResource(Res.string.downloads_follow_not_now)) }
                 }
             }
         }
         if (active.isNotEmpty()) {
-            item { SectionTitle("In progress", Modifier.padding(top = 16.dp)) }
+            item { SectionTitle(stringResource(Res.string.downloads_section_in_progress), Modifier.padding(top = 16.dp)) }
             items(active, key = { "a-${it.itemId}" }) { r ->
                 ActiveRow(r, actions, onRemove = { removing = r }, onPause = { scope.launch { downloads.pause(r.itemId) } }, onResume = { scope.launch { downloads.resume(r.itemId) } })
             }
         }
 
         // Kept automatically.
-        item { SectionTitle("Keep downloaded", Modifier.padding(top = 16.dp)) }
+        item { SectionTitle(stringResource(Res.string.downloads_section_keep), Modifier.padding(top = 16.dp)) }
         item {
             SwitchRow(
-                "Shows you are watching",
+                stringResource(Res.string.downloads_follow_title),
                 if (settings.follow) followWords(settings) else null,
                 settings.follow,
                 Modifier.padding(horizontal = ScreenPadding),
@@ -155,8 +263,8 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         }
         if (settings.follow || rules.isNotEmpty()) item {
             Text(
-                "${DownloadSizing.formatBytes(keptUsed)} of ${DownloadSizing.formatBytes(settings.keepLimitBytes)} used" +
-                    (status?.heldBack?.takeIf { it > 0 }?.let { " · $it more need room" } ?: ""),
+                stringResource(Res.string.downloads_kept_used, DownloadSizing.formatBytes(keptUsed), DownloadSizing.formatBytes(settings.keepLimitBytes)) +
+                    (status?.heldBack?.takeIf { it > 0 }?.let { " · " + pluralStringResource(Res.plurals.downloads_kept_more_need_room, it, it) } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding),
             )
@@ -168,8 +276,8 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
             val src = sources.firstOrNull { it.key == dev.nitrate.core.downloads.Keeping.showKey(rule.seriesId) }
             KeptLine(
                 rule.seriesName,
-                listOfNotNull("Next ${rule.keep}", rule.quality.label, "keeps watched ones".takeIf { !rule.deleteWatched }, src?.heldBack?.takeIf { it > 0 }?.let { "$it need room" }).joinToString(" · "),
-                action = "Change",
+                listOfNotNull(stringResource(Res.string.downloads_kept_next, rule.keep), rule.quality.label, stringResource(Res.string.downloads_kept_keeps_watched).takeIf { !rule.deleteWatched }, src?.heldBack?.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.downloads_kept_need_room, it, it) }).joinToString(" · "),
+                action = stringResource(Res.string.downloads_kept_change),
             ) { changing = MediaItem(rule.seriesId, rule.seriesName, ItemKind.SERIES) }
         }
         if (settings.follow) items(sources.filter { !it.chosen && it.key !in chosenKeys }, key = { "src-${it.key}" }) { src ->
@@ -177,25 +285,25 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 src.name,
                 listOfNotNull(
                     when (src.kind) {
-                        dev.nitrate.core.downloads.KeepKind.SHOW -> "Next ${src.wanted}"
-                        dev.nitrate.core.downloads.KeepKind.PLAYLIST -> "Playlist · next ${src.wanted}"
+                        dev.nitrate.core.downloads.KeepKind.SHOW -> stringResource(Res.string.downloads_kept_next, src.wanted)
+                        dev.nitrate.core.downloads.KeepKind.PLAYLIST -> stringResource(Res.string.downloads_kept_playlist_next, src.wanted)
                         // Its name already says the group ("… · Group · Sam").
-                        dev.nitrate.core.downloads.KeepKind.GROUP -> "Next ${src.wanted}"
+                        dev.nitrate.core.downloads.KeepKind.GROUP -> stringResource(Res.string.downloads_kept_next, src.wanted)
                     },
-                    src.heldBack.takeIf { it > 0 }?.let { "$it need room" },
+                    src.heldBack.takeIf { it > 0 }?.let { pluralStringResource(Res.plurals.downloads_kept_need_room, it, it) },
                 ).joinToString(" · "),
-                action = if (src.kind == dev.nitrate.core.downloads.KeepKind.SHOW) "Stop" else null,
+                action = if (src.kind == dev.nitrate.core.downloads.KeepKind.SHOW) stringResource(Res.string.downloads_kept_stop) else null,
             ) { scope.launch { downloads.skipFollowing(src.key.removePrefix("show:"), skip = true) } }
         }
         item {
             Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { addShow = true }) { Text("Add a show") }
-                if (settings.follow) TextButton(onClick = { followOptions = true }) { Text("Options") }
+                TextButton(onClick = { addShow = true }) { Text(stringResource(Res.string.downloads_add_show)) }
+                if (settings.follow) TextButton(onClick = { followOptions = true }) { Text(stringResource(Res.string.downloads_follow_options)) }
             }
         }
 
         // Trips this device packs for.
-        item { SectionTitle("Trips", Modifier.padding(top = 8.dp)) }
+        item { SectionTitle(stringResource(Res.string.downloads_section_trips), Modifier.padding(top = 8.dp)) }
         items(trips.filter { it.returnMs > now }, key = { "trip-${it.id}" }) { trip ->
             val ready = actions.container.trips.readinessHere(trip)
             ListItem(
@@ -205,24 +313,24 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 supportingContent = {
                     Column {
                         Text(tripDates(trip))
-                        ready?.let { Text(it.describe(now, "this ${actions.container.trips.here?.kind ?: "device"}"), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
+                        ready?.let { Text(it.describe(now, stringResource(Res.string.downloads_trip_this_device, actions.container.trips.here?.kind ?: stringResource(Res.string.downloads_trip_device))), color = if (it.late) MaterialTheme.colorScheme.error else accentColor()) }
                     }
                 },
             )
         }
         item {
             Row(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = { actions.nav.navigate(TripRoute()) }) { Text("Plan a trip") }
-                if (trips.any { it.returnMs <= now }) TextButton(onClick = { actions.nav.navigate(TripsRoute) }) { Text("Past trips") }
+                TextButton(onClick = { actions.nav.navigate(TripRoute()) }) { Text(stringResource(Res.string.downloads_trip_plan)) }
+                if (trips.any { it.returnMs <= now }) TextButton(onClick = { actions.nav.navigate(TripsRoute) }) { Text(stringResource(Res.string.downloads_trip_past)) }
             }
         }
 
         // What's on this device.
-        item { SectionTitle("On this device", Modifier.padding(top = 8.dp)) }
+        item { SectionTitle(stringResource(Res.string.downloads_section_here), Modifier.padding(top = 8.dp)) }
         if (records.isEmpty()) {
             item {
                 Text(
-                    "Nothing downloaded yet",
+                    stringResource(Res.string.downloads_empty),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(ScreenPadding),
                 )
@@ -243,17 +351,17 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
                 }, onRemove = { removing = r })
             }
         }
-        item { SectionTitle("Settings", Modifier.padding(top = 16.dp)) }
+        item { SectionTitle(stringResource(Res.string.downloads_section_settings), Modifier.padding(top = 16.dp)) }
         item { DownloadSettingsCard(actions, settings) }
     }
 
     removing?.let { r ->
         NitrateDialog(
             onDismissRequest = { removing = null },
-            title = { Text(if (r.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text(if (r.keptFor != null) "It stays on your server. Kept downloads may download it again while it is next." else "It stays on your server.") },
-            confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(r.itemId) }; removing = null }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } },
+            title = { Text(if (r.state == DownloadState.COMPLETED) stringResource(Res.string.downloads_remove_delete_title) else stringResource(Res.string.downloads_remove_cancel_title)) },
+            text = { Text(if (r.keptFor != null) stringResource(Res.string.downloads_remove_note_kept) else stringResource(Res.string.downloads_remove_note)) },
+            confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(r.itemId) }; removing = null }) { Text(stringResource(Res.string.downloads_remove_delete)) } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(Res.string.downloads_remove_keep)) } },
         )
     }
     if (followOptions) FollowOptionsSheet(actions, settings) { followOptions = false }
@@ -262,13 +370,14 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
 }
 
 /** "Next 3 · up to 10 GB · playlists and groups too". */
+@Composable
 private fun followWords(s: DownloadSettings) = listOfNotNull(
-    "Next ${s.followCount}",
-    "up to ${DownloadSizing.formatBytes(s.keepLimitBytes)}",
+    stringResource(Res.string.downloads_kept_next, s.followCount),
+    stringResource(Res.string.downloads_follow_up_to, DownloadSizing.formatBytes(s.keepLimitBytes)),
     when {
-        s.followPlaylists && s.followGroups -> "playlists and groups too"
-        s.followPlaylists -> "playlists too"
-        s.followGroups -> "groups too"
+        s.followPlaylists && s.followGroups -> stringResource(Res.string.downloads_follow_playlists_groups_too)
+        s.followPlaylists -> stringResource(Res.string.downloads_follow_playlists_too)
+        s.followGroups -> stringResource(Res.string.downloads_follow_groups_too)
         else -> null
     },
 ).joinToString(" · ")
@@ -289,29 +398,30 @@ private fun KeptLine(name: String, detail: String, action: String?, onAction: ()
 private data class HereGroup(val key: String, val title: String, val why: String?, val records: List<DownloadRecord>, val playlistId: String? = null)
 
 /** What's here grouped: playlists kept for (their entries in order), each show's episodes, then films. */
-private fun hereGroups(done: List<DownloadRecord>, status: dev.nitrate.core.downloads.KeepStatus?): List<HereGroup> {
+private fun hereGroups(done: List<DownloadRecord>, status: dev.nitrate.core.downloads.KeepStatus?, playlist: String, playlistWhy: String, other: String, films: String): List<HereGroup> {
     val byKey = status?.sources.orEmpty().associateBy { it.key }
     val (inPlaylists, rest) = done.partition { it.keptFor?.startsWith("playlist:") == true }
     val out = mutableListOf<HereGroup>()
     inPlaylists.groupBy { it.keptFor!! }.forEach { (key, list) ->
-        out += HereGroup(key, byKey[key]?.name ?: "Playlist", "Kept: a playlist you are part-way through", list.sortedBy { it.createdAtMs }, playlistId = key.removePrefix("playlist:"))
+        out += HereGroup(key, byKey[key]?.name ?: playlist, playlistWhy, list.sortedBy { it.createdAtMs }, playlistId = key.removePrefix("playlist:"))
     }
     rest.filter { it.item.kind == ItemKind.EPISODE }
-        .groupBy { it.item.seriesName ?: "Other" }
+        .groupBy { it.item.seriesName ?: other }
         .toList().sortedBy { it.first.lowercase() }
         .forEach { (series, eps) ->
             out += HereGroup("s-$series", series, null, eps.sortedWith(compareBy({ it.item.seasonNumber ?: 0 }, { it.item.indexNumber ?: 0 })))
         }
-    rest.filter { it.item.kind != ItemKind.EPISODE }.sortedBy { it.item.name }.takeIf { it.isNotEmpty() }?.let { out += HereGroup("films", "Films and videos", null, it) }
+    rest.filter { it.item.kind != ItemKind.EPISODE }.sortedBy { it.item.name }.takeIf { it.isNotEmpty() }?.let { out += HereGroup("films", films, null, it) }
     return out
 }
 
 /** Why one download is here, in a few words: "Kept", "Trip: Italy", "You downloaded" (null where its heading says it). */
+@Composable
 private fun why(r: DownloadRecord, trips: List<dev.nitrate.core.downloads.Trip>, group: HereGroup): String? = when {
     group.why != null -> null
-    r.tripId != null -> "Trip: " + (trips.firstOrNull { it.id == r.tripId }?.name ?: "past trip")
-    r.keptFor != null || r.auto -> "Kept"
-    else -> "You downloaded"
+    r.tripId != null -> stringResource(Res.string.downloads_why_trip, trips.firstOrNull { it.id == r.tripId }?.name ?: stringResource(Res.string.downloads_why_past_trip))
+    r.keptFor != null || r.auto -> stringResource(Res.string.downloads_why_kept)
+    else -> stringResource(Res.string.downloads_why_you)
 }
 
 /** "Shows you're watching": how many next parts, the room, and whether playlists and groups count. */
@@ -324,24 +434,24 @@ private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, 
     fun save(change: (DownloadSettings) -> DownloadSettings) = scope.launch { downloads.updateSettings(change); runCatching { downloads.refreshSmart(force = true) } }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Shows you are watching", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-            Text("Episodes kept · ${settings.followCount}", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.downloads_follow_title), style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text(stringResource(Res.string.downloads_options_episodes, settings.followCount), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.forEach { n -> FilterChip(selected = settings.followCount == n, onClick = { save { it.copy(followCount = n) } }, label = { Text("$n") }) }
             }
-            Text("Room · ${DownloadSizing.formatBytes(settings.keepLimitBytes)}", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.downloads_options_room, DownloadSizing.formatBytes(settings.keepLimitBytes)), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b)) }) }
             }
-            SwitchRow("Playlists you are part-way through", null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
-            if (groupsThere) SwitchRow("Your watch groups' titles", "Counted for the group", settings.followGroups) { on -> save { it.copy(followGroups = on) } }
+            SwitchRow(stringResource(Res.string.downloads_options_playlists), null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
+            if (groupsThere) SwitchRow(stringResource(Res.string.downloads_options_groups), stringResource(Res.string.downloads_options_groups_detail), settings.followGroups) { on -> save { it.copy(followGroups = on) } }
             if (settings.followSkip.isNotEmpty()) {
-                Text("Stopped", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(Res.string.downloads_options_stopped), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 settings.followSkip.forEach { id ->
                     val name by androidx.compose.runtime.produceState<String?>(null, id) { value = runCatching { actions.server.getItem(id).name }.getOrNull() }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(name ?: "A show", Modifier.weight(1f))
-                        TextButton(onClick = { scope.launch { downloads.skipFollowing(id, skip = false) } }) { Text("Follow again") }
+                        Text(name ?: stringResource(Res.string.downloads_options_a_show), Modifier.weight(1f))
+                        TextButton(onClick = { scope.launch { downloads.skipFollowing(id, skip = false) } }) { Text(stringResource(Res.string.downloads_options_follow_again)) }
                     }
                 }
             }
@@ -361,7 +471,7 @@ private fun ShowPickerSheet(actions: AppActions, onDismiss: () -> Unit, onPick: 
     }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            androidx.compose.material3.OutlinedTextField(query, { query = it }, label = { Text("Find a show") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            androidx.compose.material3.OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.downloads_picker_find)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             LazyColumn(Modifier.padding(top = 8.dp)) {
                 items(results.orEmpty().take(30), key = { it.id }) { show ->
                     ListItem(
@@ -385,15 +495,15 @@ private fun DownloadSettingsCard(actions: AppActions, settings: DownloadSettings
         Modifier.padding(ScreenPadding).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Default quality", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.downloads_settings_quality), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DownloadQuality.entries.forEach { q ->
                 FilterChip(selected = settings.quality == q, onClick = { scope.launch { downloads.updateSettings { it.copy(quality = q) } } }, label = { Text(q.label) })
             }
         }
-        SwitchRow("Download on Wi-Fi only", null, settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
+        SwitchRow(stringResource(Res.string.downloads_settings_wifi_only), null, settings.wifiOnly) { on -> scope.launch { downloads.updateSettings { it.copy(wifiOnly = on) } } }
         if (hevcCapable) {
-            SwitchRow("Smaller files (HEVC)", "About 40% smaller · slower to make", settings.hevc) { on ->
+            SwitchRow(stringResource(Res.string.downloads_settings_hevc), stringResource(Res.string.downloads_settings_hevc_detail), settings.hevc) { on ->
                 scope.launch { downloads.updateSettings { it.copy(hevc = on) } }
             }
         }
@@ -434,13 +544,13 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay
         r.watchGroupId != null -> listOfNotNull(
             group?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.GROUP,
             when {
-                r.groupPlayed -> "Watched"
-                r.groupPositionMs > 0 -> "Resume at ${formatClock(r.groupPositionMs)}"
+                r.groupPlayed -> stringResource(Res.string.downloads_row_watched)
+                r.groupPositionMs > 0 -> stringResource(Res.string.downloads_row_resume_at, formatClock(r.groupPositionMs))
                 else -> null
             },
         ).joinToString(" · ")
-        user.played -> "Watched"
-        user.positionMs > 0 -> "Resume at ${formatClock(user.positionMs)}"
+        user.played -> stringResource(Res.string.downloads_row_watched)
+        user.positionMs > 0 -> stringResource(Res.string.downloads_row_resume_at, formatClock(user.positionMs))
         else -> null
     }
     ListItem(
@@ -451,13 +561,13 @@ private fun DoneRow(r: DownloadRecord, actions: AppActions, why: String?, onPlay
         supportingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (r.watchGroupId != null) Icon(NitrateIcons.Group, null, Modifier.padding(end = 4.dp).size(14.dp), tint = accentColor())
-                Text(listOfNotNull(why, r.quality.label, r.totalBytes?.let(DownloadSizing::formatBytes), status, "Not synced".takeIf { r.unsent }).joinToString(" · "))
+                Text(listOfNotNull(why, r.quality.label, r.totalBytes?.let(DownloadSizing::formatBytes), status, stringResource(Res.string.downloads_row_not_synced).takeIf { r.unsent }).joinToString(" · "))
             }
         },
         trailingContent = {
             Row {
-                IconButton(onClick = onPlay) { Icon(Icons.Default.PlayArrow, "Play") }
-                IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, "Delete") }
+                IconButton(onClick = onPlay) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.downloads_row_play)) }
+                IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, stringResource(Res.string.downloads_row_delete)) }
             }
         },
     )
@@ -468,11 +578,11 @@ private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Un
     val status = when (r.state) {
         DownloadState.DOWNLOADING -> listOfNotNull(
             DownloadSizing.formatBytes(r.bytesDownloaded),
-            r.totalBytes?.let { (if (r.quality.isOriginal) "of " else "of about ") + DownloadSizing.formatBytes(it) },
+            r.totalBytes?.let { if (r.quality.isOriginal) stringResource(Res.string.downloads_row_of, DownloadSizing.formatBytes(it)) else stringResource(Res.string.downloads_row_of_about, DownloadSizing.formatBytes(it)) },
         ).joinToString(" ")
-        DownloadState.QUEUED -> r.error ?: "Queued"
-        DownloadState.PAUSED -> "Paused"
-        DownloadState.FAILED -> r.error ?: "Failed"
+        DownloadState.QUEUED -> r.error ?: stringResource(Res.string.downloads_state_queued)
+        DownloadState.PAUSED -> stringResource(Res.string.downloads_state_paused)
+        DownloadState.FAILED -> r.error ?: stringResource(Res.string.downloads_state_failed)
         DownloadState.COMPLETED -> ""
     }
     ListItem(
@@ -493,12 +603,12 @@ private fun ActiveRow(r: DownloadRecord, actions: AppActions, onRemove: () -> Un
         trailingContent = {
             Row {
                 when (r.state) {
-                    DownloadState.DOWNLOADING, DownloadState.QUEUED -> IconButton(onClick = onPause) { Icon(NitrateIcons.Pause, "Pause") }
-                    DownloadState.PAUSED -> IconButton(onClick = onResume) { Icon(NitrateIcons.Download, "Resume") }
-                    DownloadState.FAILED -> IconButton(onClick = onResume) { Icon(Icons.Default.Refresh, "Retry") }
+                    DownloadState.DOWNLOADING, DownloadState.QUEUED -> IconButton(onClick = onPause) { Icon(NitrateIcons.Pause, stringResource(Res.string.downloads_row_pause)) }
+                    DownloadState.PAUSED -> IconButton(onClick = onResume) { Icon(NitrateIcons.Download, stringResource(Res.string.downloads_row_resume)) }
+                    DownloadState.FAILED -> IconButton(onClick = onResume) { Icon(Icons.Default.Refresh, stringResource(Res.string.downloads_row_retry)) }
                     DownloadState.COMPLETED -> Unit
                 }
-                IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, "Cancel") }
+                IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, stringResource(Res.string.downloads_row_cancel)) }
             }
         },
     )
@@ -519,11 +629,11 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
     val accent = accentColor()
 
     val label = when (record?.state) {
-        null -> "Download"
-        DownloadState.COMPLETED -> "Downloaded"
-        DownloadState.DOWNLOADING -> record.progress?.let { "${(it * 100).toInt()}%" } ?: "Downloading"
-        DownloadState.FAILED -> "Failed"
-        else -> "Queued"
+        null -> stringResource(Res.string.downloads_action_download)
+        DownloadState.COMPLETED -> stringResource(Res.string.downloads_action_downloaded)
+        DownloadState.DOWNLOADING -> record.progress?.let { "${(it * 100).toInt()}%" } ?: stringResource(Res.string.downloads_action_downloading)
+        DownloadState.FAILED -> stringResource(Res.string.downloads_state_failed)
+        else -> stringResource(Res.string.downloads_state_queued)
     }
     // Sound (an audiobook, a song) is kept as it is: no quality or tracks to choose.
     val sound = item.kind == dev.nitrate.core.model.ItemKind.AUDIOBOOK || item.kind == dev.nitrate.core.model.ItemKind.AUDIO
@@ -549,10 +659,10 @@ fun DownloadAction(actions: AppActions, item: MediaItem) {
     if (confirmRemove && record != null) {
         NitrateDialog(
             onDismissRequest = { confirmRemove = false },
-            title = { Text(if (record.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text("It stays on your server.") },
-            confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(item.id) }; confirmRemove = false }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text("Keep") } },
+            title = { Text(if (record.state == DownloadState.COMPLETED) stringResource(Res.string.downloads_remove_delete_title) else stringResource(Res.string.downloads_remove_cancel_title)) },
+            text = { Text(stringResource(Res.string.downloads_remove_note)) },
+            confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(item.id) }; confirmRemove = false }) { Text(stringResource(Res.string.downloads_remove_delete)) } },
+            dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(stringResource(Res.string.downloads_remove_keep)) } },
         )
     }
 }
@@ -573,18 +683,18 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
 
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Keep ${series.name}") },
+        title = { Text(stringResource(Res.string.downloads_smart_title, series.name)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Episodes to keep", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.downloads_smart_episodes), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(1, 2, 3, 5, 10).forEach { n -> FilterChip(selected = keep == n, onClick = { keep = n }, label = { Text("$n") }) }
                 }
-                Text("Quality", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.downloads_smart_quality), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     DownloadQuality.entries.forEach { q -> FilterChip(selected = quality == q, onClick = { quality = q }, label = { Text(q.label) }) }
                 }
-                SwitchRow("Keep watched ones", null, keepWatched) { keepWatched = it }
+                SwitchRow(stringResource(Res.string.downloads_smart_keep_watched), null, keepWatched) { keepWatched = it }
             }
         },
         confirmButton = {
@@ -597,13 +707,13 @@ fun SmartDownloadDialog(actions: AppActions, series: MediaItem, rule: SmartRule?
                     runCatching { downloads.setSmartRule(series, keep, quality, settings.hevc && !quality.isOriginal, deleteWatched = !keepWatched) }
                     onDismiss()
                 }
-            }) { Text(if (rule == null) "Turn on" else "Save") }
+            }) { Text(if (rule == null) stringResource(Res.string.downloads_smart_turn_on) else stringResource(Res.string.downloads_smart_save)) }
         },
         dismissButton = {
             if (rule != null) {
-                TextButton(onClick = { scope.launch { downloads.removeSmartRule(series.id); onDismiss() } }) { Text("Turn off") }
+                TextButton(onClick = { scope.launch { downloads.removeSmartRule(series.id); onDismiss() } }) { Text(stringResource(Res.string.downloads_smart_turn_off)) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
             }
         },
     )
@@ -644,19 +754,19 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
 
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (items.size > 1) "Download ${items.size} episodes" else "Download") },
+        title = { Text(if (items.size > 1) pluralStringResource(Res.plurals.downloads_dialog_title_episodes, items.size, items.size) else stringResource(Res.string.downloads_dialog_title)) },
         text = {
             Column {
                 Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 when {
                     options == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
-                    list == null -> Text("Could not reach the server: ${options?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
+                    list == null -> Text(stringResource(Res.string.server_unreachable, options?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
                     else -> list.forEach { o ->
-                        val size = o.estimatedBytes?.let { (if (o.quality.isOriginal) "" else "about ") + DownloadSizing.formatBytes(it) }
+                        val size = o.estimatedBytes?.let { if (o.quality.isOriginal) DownloadSizing.formatBytes(it) else stringResource(Res.string.downloads_dialog_about, DownloadSizing.formatBytes(it)) }
                         val detail = when {
-                            !o.worthwhile -> "Not smaller than the original"
-                            o.quality.isOriginal -> listOfNotNull(size, "full quality").joinToString(" · ")
-                            else -> listOfNotNull(size, "converted by your server").joinToString(" · ")
+                            !o.worthwhile -> stringResource(Res.string.downloads_dialog_not_smaller)
+                            o.quality.isOriginal -> listOfNotNull(size, stringResource(Res.string.downloads_dialog_full_quality)).joinToString(" · ")
+                            else -> listOfNotNull(size, stringResource(Res.string.downloads_dialog_converted)).joinToString(" · ")
                         }
                         Row(
                             Modifier.fillMaxWidth().selectable(o.quality == selected, enabled = o.worthwhile, role = Role.RadioButton) { chosen = o.quality }.padding(vertical = 6.dp),
@@ -671,30 +781,30 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                     }
                 }
                 tracks?.takeIf { it.hasChoices }?.let { t ->
-                    Text("Tracks", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                    Text(stringResource(Res.string.downloads_dialog_tracks), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TrackPill("Audio", t.audioName) { picking = dev.nitrate.core.model.StreamKind.AUDIO }
-                        TrackPill("Subtitles", t.subtitleName) { picking = dev.nitrate.core.model.StreamKind.SUBTITLE }
+                        TrackPill(stringResource(Res.string.downloads_dialog_audio), t.audioName) { picking = dev.nitrate.core.model.StreamKind.AUDIO }
+                        TrackPill(stringResource(Res.string.downloads_dialog_subtitles), t.subtitleName) { picking = dev.nitrate.core.model.StreamKind.SUBTITLE }
                     }
                     if (!selected.isOriginal) {
                         Text(
-                            "A smaller copy keeps only this audio.",
+                            stringResource(Res.string.downloads_dialog_smaller_audio),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                         )
                         if (t.subtitleIndex >= 0) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Burn in subtitles", style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(Res.string.downloads_dialog_burn_in), style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Drawn into the picture · cannot be turned off",
+                                    stringResource(Res.string.downloads_dialog_burn_in_detail),
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            androidx.compose.material3.Switch(checked = burnIn, onCheckedChange = { burnIn = it }, modifier = Modifier.labelled("Burn-in subtitles"))
+                            androidx.compose.material3.Switch(checked = burnIn, onCheckedChange = { burnIn = it }, modifier = Modifier.labelled(stringResource(Res.string.downloads_dialog_burn_in_label)))
                         }
                     }
                 }
                 if (settings.wifiOnly) {
-                    Text("Starts when connected to Wi-Fi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(Res.string.downloads_dialog_wifi_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },
@@ -716,15 +826,15 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                         onDismiss()
                     }
                 },
-            ) { Text("Download") }
+            ) { Text(stringResource(Res.string.downloads_dialog_download)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
     picking?.let { kind ->
         val t = tracks ?: return@let
         val audio = kind == dev.nitrate.core.model.StreamKind.AUDIO
         TrackPicker(
-            if (audio) "Audio" else "Subtitles",
+            if (audio) stringResource(Res.string.downloads_dialog_audio) else stringResource(Res.string.downloads_dialog_subtitles),
             if (audio) t.audioChoices() else t.subtitleChoices(),
             if (audio) t.audioIndex else t.subtitleIndex,
             onSelect = { index ->

@@ -4,11 +4,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.platform_ios_export_failed
+import dev.nitrate.mobile.ui.res.platform_ios_on_device
+import dev.nitrate.mobile.ui.res.platform_ios_unreadable
+import dev.nitrate.mobile.ui.res.platform_ios_your_tv
 import kotlinx.coroutines.launch
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.asComposeImageBitmap
 import coil3.toBitmap
 import dev.nitrate.core.playback.SoundOutput
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import platform.Foundation.NSDate
 import platform.Foundation.NSDateFormatter
 import platform.Foundation.NSDateFormatterLongStyle
@@ -175,12 +182,14 @@ actual fun rememberImagePicker(onPicked: (bytes: ByteArray, mime: String) -> Uni
 actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String) -> Unit): FilePickers {
     val opened = androidx.compose.runtime.rememberUpdatedState(onOpened)
     val result = androidx.compose.runtime.rememberUpdatedState(onResult)
+    val unreadable = stringResource(Res.string.platform_ios_unreadable)
+    val exportFailed = stringResource(Res.string.platform_ios_export_failed)
     val delegate = remember {
         object : platform.darwin.NSObject(), platform.UIKit.UIDocumentPickerDelegateProtocol {
             override fun documentPicker(controller: platform.UIKit.UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
                 val url = didPickDocumentsAtURLs.firstOrNull() as? NSURL ?: return
                 val data = platform.Foundation.NSData.create(contentsOfURL = url)
-                if (data == null) result.value("Could not read that file") else opened.value(data.toByteArray())
+                if (data == null) result.value(unreadable) else opened.value(data.toByteArray())
             }
         }
     }
@@ -189,7 +198,7 @@ actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
             save = { fileName, _, bytes ->
                 val path = platform.Foundation.NSTemporaryDirectory() + fileName
                 if (!bytes.toNSData().writeToFile(path, atomically = true)) {
-                    result.value("Export failed")
+                    result.value(exportFailed)
                 } else {
                     val share = platform.UIKit.UIActivityViewController(activityItems = listOf(NSURL.fileURLWithPath(path)), applicationActivities = null)
                     val top = topController()
@@ -321,7 +330,7 @@ object RemoteFollowing {
                 val item = s?.nowPlaying ?: return@collect
                 NowPlaying.update(f, NowPlaying.Info(
                     title = item.displayTitle,
-                    artist = listOfNotNull(item.episodeLabel, "On ${s.deviceName ?: "your TV"}").joinToString(" · "),
+                    artist = listOfNotNull(item.episodeLabel, getString(Res.string.platform_ios_on_device, s.deviceName ?: getString(Res.string.platform_ios_your_tv))).joinToString(" · "),
                     durationMs = item.runtimeMs ?: 0,
                     positionMs = f.positionMs(),
                     playing = !s.isPaused,

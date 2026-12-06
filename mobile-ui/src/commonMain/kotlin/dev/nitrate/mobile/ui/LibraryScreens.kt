@@ -7,6 +7,47 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Close
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.library_screens_all_watched
+import dev.nitrate.mobile.ui.res.library_screens_back
+import dev.nitrate.mobile.ui.res.library_screens_change_failed
+import dev.nitrate.mobile.ui.res.library_screens_continue
+import dev.nitrate.mobile.ui.res.library_screens_customize
+import dev.nitrate.mobile.ui.res.library_screens_delete
+import dev.nitrate.mobile.ui.res.library_screens_delete_failed
+import dev.nitrate.mobile.ui.res.library_screens_delete_playlist
+import dev.nitrate.mobile.ui.res.library_screens_delete_text
+import dev.nitrate.mobile.ui.res.library_screens_delete_title
+import dev.nitrate.mobile.ui.res.library_screens_done_editing
+import dev.nitrate.mobile.ui.res.library_screens_edit_order
+import dev.nitrate.mobile.ui.res.library_screens_edit_page
+import dev.nitrate.mobile.ui.res.library_screens_from_start
+import dev.nitrate.mobile.ui.res.library_screens_load_failed
+import dev.nitrate.mobile.ui.res.library_screens_mark_unwatched_from
+import dev.nitrate.mobile.ui.res.library_screens_mark_watched_up_to
+import dev.nitrate.mobile.ui.res.library_screens_more
+import dev.nitrate.mobile.ui.res.library_screens_more_for
+import dev.nitrate.mobile.ui.res.library_screens_move_down
+import dev.nitrate.mobile.ui.res.library_screens_move_up
+import dev.nitrate.mobile.ui.res.library_screens_next_badge
+import dev.nitrate.mobile.ui.res.library_screens_no_collections
+import dev.nitrate.mobile.ui.res.library_screens_no_music_playlists
+import dev.nitrate.mobile.ui.res.library_screens_open
+import dev.nitrate.mobile.ui.res.library_screens_play_all
+import dev.nitrate.mobile.ui.res.library_screens_play_from_here
+import dev.nitrate.mobile.ui.res.library_screens_play_from_start
+import dev.nitrate.mobile.ui.res.library_screens_playlist_more
+import dev.nitrate.mobile.ui.res.library_screens_remove
+import dev.nitrate.mobile.ui.res.library_screens_remove_title
+import dev.nitrate.mobile.ui.res.library_screens_rename
+import dev.nitrate.mobile.ui.res.library_screens_rename_title
+import dev.nitrate.mobile.ui.res.library_screens_save
+import dev.nitrate.mobile.ui.res.library_screens_shuffle
+import dev.nitrate.mobile.ui.res.library_screens_story_order_off
+import dev.nitrate.mobile.ui.res.library_screens_story_order_on
+import dev.nitrate.mobile.ui.res.library_screens_unwatched
+import dev.nitrate.mobile.ui.res.library_screens_watched
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -88,6 +129,8 @@ import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaKind
 import dev.nitrate.core.model.formatRuntime
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,7 +144,7 @@ fun BackScaffold(
         topBar = {
             TopAppBar(
                 title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back)) } },
                 actions = topActions,
             )
         },
@@ -166,9 +209,9 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
                 Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = onPage()) }
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
                 SectionTitle(lib?.name ?: "", section?.label?.takeIf { sections.size > 1 }, choose, Modifier.weight(1f).padding(start = 4.dp))
-                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, "Customize this page", tint = onPage()) }
+                if (listKey != null) IconButton(onClick = { customizing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.library_screens_customize), tint = onPage()) }
             }
             if (choosing && section != null) SectionSheet(
                 lib?.name ?: "", sections, section.id, onChoose = { sectionId = it }, onEdit = if (easy) null else ({ editingSections = true }), onDismiss = { choosing = false },
@@ -176,7 +219,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
             if (editingSections && lib != null) EditSectionsSheet(actions, lib, saved, hasRecommended, music) { editingSections = false }
             when {
                 library == null -> Loading()
-                lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: "Could not load the library")
+                lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: stringResource(Res.string.library_screens_load_failed))
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
                 lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
                 section == null || tab == null -> Loading()
@@ -227,8 +270,8 @@ private fun SectionPage(actions: AppActions, lib: MediaItem, tab: dev.nitrate.co
             actions, "section-rows-${lib.id}-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), "${lib.name} · ${tab.label}", lib.id,
             loadBuiltIn = { emptyList() }, loadProgress = null,
         )
-        dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> ItemsGrid(actions, "collections-${lib.id}", empty = "No collections on this server yet.") { server.collections() }
-        dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> ItemsGrid(actions, "music-playlists-${lib.id}", square = true, empty = "No music playlists yet.") {
+        dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> ItemsGrid(actions, "collections-${lib.id}", empty = stringResource(Res.string.library_screens_no_collections)) { server.collections() }
+        dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> ItemsGrid(actions, "music-playlists-${lib.id}", square = true, empty = stringResource(Res.string.library_screens_no_music_playlists)) {
             server.playlists().filter { it.mediaKind == MediaKind.AUDIO }
         }
     }
@@ -241,7 +284,7 @@ fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable androidx.
         Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = onPage()) }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.library_screens_back), tint = onPage()) }
         Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = onPage(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp))
         actions()
     }
@@ -265,7 +308,7 @@ private fun LibraryRows(actions: AppActions, library: MediaItem) {
             items(s.rows, key = { it.key }) { row -> Box(Modifier.animateItem()) { androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(library.name, vm, library.id) }) { CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) }) } } }
             item(key = "edit") {
                 Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), Alignment.Center) {
-                    PillButton("Edit this page", Icons.Default.Edit, primary = false, onClick = { editing = true })
+                    PillButton(stringResource(Res.string.library_screens_edit_page), Icons.Default.Edit, primary = false, onClick = { editing = true })
                 }
             }
             }
@@ -302,7 +345,7 @@ private fun LibraryGrid(actions: AppActions, library: MediaItem) {
                 imageUrl = actions.server.cardImage(item, shape),
                 shape = shape,
                 title = item.name,
-                subtitle = if (playlists) item.user.unplayedCount?.let { if (it == 0) "All watched" else "$it unwatched" } else item.productionYear?.toString(),
+                subtitle = if (playlists) item.user.unplayedCount?.let { if (it == 0) stringResource(Res.string.library_screens_all_watched) else stringResource(Res.string.library_screens_unwatched, it) } else item.productionYear?.toString(),
                 onClick = { actions.open(item) },
                 onPlay = actions.cardPlay(item),
             )
@@ -349,7 +392,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     var error by remember { mutableStateOf<String?>(null) }
     fun change(block: suspend () -> Unit) {
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Could not change the playlist" }
+            runCatching { block() }.onFailure { error = it.message ?: getString(Res.string.library_screens_change_failed) }
             refresh++
         }
     }
@@ -418,21 +461,21 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     val canContinue = !editing && playlist != null && next != null && notTheStart && (video || inOrder)
                     fun fromStart() { if (video) playFrom(list.first()) else actions.playItems(list) }
                     when {
-                        editing -> PillButton("Done editing", Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
-                        canContinue -> PillButton("Continue: ${dev.nitrate.core.recap.Recaps.label(next!!)}", Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
+                        editing -> PillButton(stringResource(Res.string.library_screens_done_editing), Icons.Default.Check, primary = true, onClick = { editing = false }, modifier = Modifier.fillMaxWidth())
+                        canContinue -> PillButton(stringResource(Res.string.library_screens_continue, dev.nitrate.core.recap.Recaps.label(next!!)), Icons.Default.PlayArrow, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
                             if (video) playFrom(next) else scope.launch {
                                 val recap = actions.container.recapBefore(next, playlist)
                                 if (recap != null) actions.nav.navigate(RecapRoute)
                                 else actions.playQueue(list.dropWhile { it.id != next.id }.map { it.id })
                             }
                         })
-                        list.isNotEmpty() -> PillButton(if (video) "Play from the start" else "Play all", Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
+                        list.isNotEmpty() -> PillButton(if (video) stringResource(Res.string.library_screens_play_from_start) else stringResource(Res.string.library_screens_play_all), Icons.Default.PlayArrow, primary = true, onClick = ::fromStart, modifier = Modifier.fillMaxWidth())
                     }
                     if (!editing) FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (canContinue) RoundAction(Icons.Default.Refresh, "From the start", onClick = ::fromStart)
-                        if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, "Shuffle", onClick = { actions.playItems(list, shuffle = true) })
+                        if (canContinue) RoundAction(Icons.Default.Refresh, stringResource(Res.string.library_screens_from_start), onClick = ::fromStart)
+                        if (list.isNotEmpty()) RoundAction(NitrateIcons.Shuffle, stringResource(Res.string.library_screens_shuffle), onClick = { actions.playItems(list, shuffle = true) })
                         var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, "More", onClick = { more = true })
+                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more), onClick = { more = true })
                         if (more) PlaylistMoreSheet(
                             storyOrder = inOrder,
                             onStoryOrder = { on -> playlist?.let { pl -> scope.launch { actions.container.setRecapPlaylist(pl.id, on) } } },
@@ -467,32 +510,32 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
                     trailingContent = {
                         if (editing && entry != null) {
                             Row {
-                                IconButton(onClick = { change { server.movePlaylistItem(playlistId, entry, index - 1) } }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move up") }
-                                IconButton(onClick = { change { server.movePlaylistItem(playlistId, entry, index + 1) } }, enabled = index < list.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Move down") }
+                                IconButton(onClick = { change { server.movePlaylistItem(playlistId, entry, index - 1) } }, enabled = index > 0) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.library_screens_move_up)) }
+                                IconButton(onClick = { change { server.movePlaylistItem(playlistId, entry, index + 1) } }, enabled = index < list.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.library_screens_move_down)) }
                                 // Easy mode asks first.
                                 var asking by remember { mutableStateOf(false) }
                                 val easy = LocalDisplayPrefs.current.easyMode
-                                IconButton(onClick = { if (easy) asking = true else change { server.removeFromPlaylist(playlistId, listOf(entry)) } }) { Icon(Icons.Default.Close, "Remove") }
+                                IconButton(onClick = { if (easy) asking = true else change { server.removeFromPlaylist(playlistId, listOf(entry)) } }) { Icon(Icons.Default.Close, stringResource(Res.string.library_screens_remove)) }
                                 if (asking) NitrateDialog(
                                     onDismissRequest = { asking = false },
-                                    title = { Text("Remove from the playlist?") },
+                                    title = { Text(stringResource(Res.string.library_screens_remove_title)) },
                                     text = { Text(item.displayTitle) },
-                                    confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; change { server.removeFromPlaylist(playlistId, listOf(entry)) } }) { Text("Remove") } },
-                                    dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text("Cancel") } },
+                                    confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; change { server.removeFromPlaylist(playlistId, listOf(entry)) } }) { Text(stringResource(Res.string.library_screens_remove)) } },
+                                    dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.cancel)) } },
                                 )
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (index == nextEntry) Text(
-                                    "NEXT", style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.Black,
+                                    stringResource(Res.string.library_screens_next_badge), style = MaterialTheme.typography.labelSmall, color = androidx.compose.ui.graphics.Color.Black,
                                     modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(androidx.compose.ui.graphics.Color.White).padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                                 // Group: the people mark; Individual: the check. Never both.
                                 if (groupMarkFor(actions, item) != null) GroupMarkToggle(actions, item, marker)
-                                else if (item.user.played && LocalDisplayPrefs.current.watchedMarks) Icon(Icons.Default.Check, "Watched", tint = MaterialTheme.colorScheme.primary)
+                                else if (item.user.played && LocalDisplayPrefs.current.watchedMarks) Icon(Icons.Default.Check, stringResource(Res.string.library_screens_watched), tint = MaterialTheme.colorScheme.primary)
                                 item.runtimeMs?.takeIf { LocalDisplayPrefs.current.runtime }?.let { Text(formatRuntime(it), style = MaterialTheme.typography.labelMedium) }
                                 // The visible way to what a long press offers (play from here, mark watched up to here…).
-                                if (!audio && video) IconButton(onClick = { menuFor = item }) { Icon(Icons.Default.MoreVert, "More for ${item.spokenTitle}") }
+                                if (!audio && video) IconButton(onClick = { menuFor = item }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.library_screens_more_for, item.spokenTitle)) }
                             }
                         }
                     },
@@ -503,38 +546,38 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     menuFor?.let { item ->
         val playing = actions.container.playlists
         ChoiceSheet(item.displayTitle, onDismiss = { menuFor = null }) { choice ->
-            choice("Play from here", null) { scope.launch { playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
-            choice("Open", null) { actions.open(item.copy(playlistId = playlistId)) }
-            choice("Mark watched up to here", null) { change { playing.markUpTo(playlistId, item.id, true) } }
-            choice("Mark unwatched from here on", null) { change { playing.markUpTo(playlistId, item.id, false) } }
+            choice(stringResource(Res.string.library_screens_play_from_here), null) { scope.launch { playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
+            choice(stringResource(Res.string.library_screens_open), null) { actions.open(item.copy(playlistId = playlistId)) }
+            choice(stringResource(Res.string.library_screens_mark_watched_up_to), null) { change { playing.markUpTo(playlistId, item.id, true) } }
+            choice(stringResource(Res.string.library_screens_mark_unwatched_from), null) { change { playing.markUpTo(playlistId, item.id, false) } }
         }
     }
     if (renaming) {
         var name by remember { mutableStateOf(playlist?.name.orEmpty()) }
         NitrateDialog(
             onDismissRequest = { renaming = false },
-            title = { Text("Rename playlist") },
+            title = { Text(stringResource(Res.string.library_screens_rename_title)) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { renaming = false; change { server.renamePlaylist(playlistId, name.trim()) } }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { renaming = false; change { server.renamePlaylist(playlistId, name.trim()) } }) { Text(stringResource(Res.string.library_screens_save)) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
     if (deleting) {
         NitrateDialog(
             onDismissRequest = { deleting = false },
-            title = { Text("Delete “${playlist?.name}”?") },
-            text = { Text("The playlist is deleted; the movies and episodes in it remain.") },
+            title = { Text(stringResource(Res.string.library_screens_delete_title, playlist?.name.toString())) },
+            text = { Text(stringResource(Res.string.library_screens_delete_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = false
                     scope.launch {
                         runCatching { server.deleteList(playlistId) }
                             .onSuccess { actions.nav.popBackStack() }
-                            .onFailure { error = it.message ?: "Could not delete it" }
+                            .onFailure { error = it.message ?: getString(Res.string.library_screens_delete_failed) }
                     }
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(Res.string.library_screens_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -549,10 +592,10 @@ private fun PlaylistMoreSheet(
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ChoiceSheet("Playlist", onDismiss) { choice ->
-        choice("Edit order", null, onEdit)
-        choice(if (storyOrder) "In story order: on" else "In story order: off", null) { onStoryOrder(!storyOrder) }
-        choice("Rename", null, onRename)
-        choice("Delete playlist", null, onDelete)
+    ChoiceSheet(stringResource(Res.string.library_screens_playlist_more), onDismiss) { choice ->
+        choice(stringResource(Res.string.library_screens_edit_order), null, onEdit)
+        choice(if (storyOrder) stringResource(Res.string.library_screens_story_order_on) else stringResource(Res.string.library_screens_story_order_off), null) { onStoryOrder(!storyOrder) }
+        choice(stringResource(Res.string.library_screens_rename), null, onRename)
+        choice(stringResource(Res.string.library_screens_delete_playlist), null, onDelete)
     }
 }

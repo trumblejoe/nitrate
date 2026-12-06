@@ -37,8 +37,51 @@ import dev.nitrate.mobile.platform.KeepScreenOn
 import dev.nitrate.mobile.platform.SyncMeter
 import dev.nitrate.mobile.platform.rememberCameraAndMicPermission
 import dev.nitrate.mobile.platform.rememberOpenAppSettings
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.companion_required
+import dev.nitrate.mobile.ui.res.phone_check_ask_again
+import dev.nitrate.mobile.ui.res.phone_check_audio_sync_how
+import dev.nitrate.mobile.ui.res.phone_check_copy_measurements
+import dev.nitrate.mobile.ui.res.phone_check_new_only
+import dev.nitrate.mobile.ui.res.phone_check_next_part
+import dev.nitrate.mobile.ui.res.phone_check_not_allowed
+import dev.nitrate.mobile.ui.res.phone_check_not_allowed_settings
+import dev.nitrate.mobile.ui.res.phone_check_not_available
+import dev.nitrate.mobile.ui.res.phone_check_offer_not_now
+import dev.nitrate.mobile.ui.res.phone_check_offer_open
+import dev.nitrate.mobile.ui.res.phone_check_on
+import dev.nitrate.mobile.ui.res.phone_check_open_on_phone
+import dev.nitrate.mobile.ui.res.phone_check_open_on_tv
+import dev.nitrate.mobile.ui.res.phone_check_open_settings
+import dev.nitrate.mobile.ui.res.phone_check_point_camera
+import dev.nitrate.mobile.ui.res.phone_check_private
+import dev.nitrate.mobile.ui.res.phone_check_run_again
+import dev.nitrate.mobile.ui.res.phone_check_run_again_on
+import dev.nitrate.mobile.ui.res.phone_check_search_again
+import dev.nitrate.mobile.ui.res.phone_check_searching
+import dev.nitrate.mobile.ui.res.phone_check_server_unreachable
+import dev.nitrate.mobile.ui.res.phone_check_start
+import dev.nitrate.mobile.ui.res.phone_check_start_on
+import dev.nitrate.mobile.ui.res.phone_check_step_new_only
+import dev.nitrate.mobile.ui.res.phone_check_stop
+import dev.nitrate.mobile.ui.res.phone_check_summary
+import dev.nitrate.mobile.ui.res.phone_check_sync_not_run
+import dev.nitrate.mobile.ui.res.phone_check_sync_nothing_timed
+import dev.nitrate.mobile.ui.res.phone_check_sync_stopped
+import dev.nitrate.mobile.ui.res.phone_check_the_tv
+import dev.nitrate.mobile.ui.res.phone_check_tv_check_how
+import dev.nitrate.mobile.ui.res.phone_check_warning_short
+import dev.nitrate.mobile.ui.res.phone_check_warning_text
+import dev.nitrate.mobile.ui.res.phone_check_warning_title
+import dev.nitrate.mobile.ui.res.phone_check_which_audio_sync
+import dev.nitrate.mobile.ui.res.phone_check_which_both
+import dev.nitrate.mobile.ui.res.phone_check_which_tv_check
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** A sitting as the screenshot tests show it: its plan, the part running (null: done), and what each part found. */
 data class PhoneCheckShown(
@@ -56,10 +99,10 @@ data class PhoneCheckShown(
 )
 
 /** Which parts the person chose to run. */
-private enum class Which(val label: String) {
-    BOTH("Both"),
-    TV_CHECK("Only the TV & receiver check"),
-    AUDIO_SYNC("Only audio sync"),
+private enum class Which(val label: StringResource) {
+    BOTH(Res.string.phone_check_which_both),
+    TV_CHECK(Res.string.phone_check_which_tv_check),
+    AUDIO_SYNC(Res.string.phone_check_which_audio_sync),
 }
 
 /**
@@ -92,7 +135,7 @@ fun PhoneCheckScreen(
         value = null
         lookError = null
         value = runCatching { AvSync.tvCandidates(server.controllableSessions(), server.deviceId, server.userId) }
-            .onFailure { lookError = it.message ?: "Could not reach the server" }
+            .onFailure { lookError = it.message ?: getString(Res.string.phone_check_server_unreachable) }
             .getOrDefault(emptyList())
     }
     // The Companion's clips (none: no Companion), the sync clips by format, and which lossless and
@@ -104,7 +147,7 @@ fun PhoneCheckScreen(
     }
     var tv by remember { mutableStateOf<ServerSession?>(null) }
     val chosen = tv ?: tvs?.let { list -> list.firstOrNull { tvDevice != null && it.deviceId == tvDevice } ?: list.firstOrNull() }
-    val name = chosen?.let { RemoteDevices.name(it) } ?: "the TV"
+    val name = chosen?.let { RemoteDevices.name(it) } ?: stringResource(Res.string.phone_check_the_tv)
 
     val watch = remember { WatchPart(container, shown?.seen.orEmpty(), shown?.now, shown?.live, shown?.ended) }
     val sync = remember(meter) { meter?.let { SyncPart(container, it, shown?.results, shown?.untimed.orEmpty(), shown?.device) } }
@@ -183,10 +226,10 @@ fun PhoneCheckScreen(
     var warning by remember { mutableStateOf(false) }
     if (warning) NitrateDialog(
         onDismissRequest = { warning = false },
-        title = { Text("Flashing light and loud beeps") },
-        text = { Text("For audio sync the TV flashes bright white and beeps about every 2 seconds for several minutes. If anyone watching has photosensitive epilepsy, or is sensitive to flashing light or loud sound, do not run it with them in the room.") },
-        confirmButton = { TextButton(onClick = { warning = false; askFirst { chosen?.let { start(it, plan) } } }) { Text("Start") } },
-        dismissButton = { TextButton(onClick = { warning = false }) { Text("Cancel") } },
+        title = { Text(stringResource(Res.string.phone_check_warning_title)) },
+        text = { Text(stringResource(Res.string.phone_check_warning_text)) },
+        confirmButton = { TextButton(onClick = { warning = false; askFirst { chosen?.let { start(it, plan) } } }) { Text(stringResource(Res.string.phone_check_start)) } },
+        dismissButton = { TextButton(onClick = { warning = false }) { Text(stringResource(Res.string.cancel)) } },
     )
 
     Column(
@@ -197,14 +240,14 @@ fun PhoneCheckScreen(
         val list = tvs
         when {
             watcher == null && meter == null -> {
-                Text("Not available on this device: it requires a phone's camera and microphone", style = MaterialTheme.typography.titleMedium)
-                Text("Open it in Nitrate on your phone · Settings › Tools", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.phone_check_not_available), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(Res.string.phone_check_open_on_phone), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            list == null || clips == null -> Text("Searching for your TVs…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            clips!!.isEmpty() -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list == null || clips == null -> Text(stringResource(Res.string.phone_check_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            clips!!.isEmpty() -> Text(stringResource(Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
             list.isEmpty() -> {
-                Text(lookError ?: "Open Nitrate on your TV, signed in as you", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { looked++ }) { Text("Search again") }
+                Text(lookError ?: stringResource(Res.string.phone_check_open_on_tv), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { looked++ }) { Text(stringResource(Res.string.phone_check_search_again)) }
             }
             else -> {
                 val s = sitting
@@ -223,31 +266,31 @@ fun PhoneCheckScreen(
                     } else if (!running && PhonePart.AUDIO_SYNC in ran && sync?.results != null) {
                         // Stopped part way (or nothing timed): said, as part 1 says how it ended.
                         Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                        Text(if (sync.stopped) "Stopped · nothing timed or saved" else "Nothing timed", style = MaterialTheme.typography.titleSmall)
+                        Text(if (sync.stopped) stringResource(Res.string.phone_check_sync_stopped) else stringResource(Res.string.phone_check_sync_nothing_timed), style = MaterialTheme.typography.titleSmall)
                     } else if (!running && s.audioSync && PhonePart.AUDIO_SYNC !in ran) {
                         Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                        Text("Not run: the TV & receiver check did not finish", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.phone_check_sync_not_run), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
                 if (running && s != null && part != null) {
                     // Where the sitting is, what to point at, and the part's own progress.
-                    Text("On $name", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.phone_check_on, name), style = MaterialTheme.typography.titleMedium)
                     Text(PhoneCheck.step(s, part), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
                     when (part) {
                         PhonePart.TV_CHECK -> WatchRunning(watch, name)
                         PhonePart.AUDIO_SYNC -> {
-                            Text("Point the camera at $name from where you sit", style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(Res.string.phone_check_point_camera, name), style = MaterialTheme.typography.titleMedium)
                             sync?.let { SyncRunning(it) }
                         }
                     }
-                    if (s.parts.lastOrNull() != part) Text("Next: ${s.parts.last().title} · it starts by itself", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = { job?.cancel() }) { Text("Stop") }
+                    if (s.parts.lastOrNull() != part) Text(stringResource(Res.string.phone_check_next_part, s.parts.last().title), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = { job?.cancel() }) { Text(stringResource(Res.string.phone_check_stop)) }
                     Results(s)
                 } else {
                     // The sitting done: its summary first, then the way to run it again.
                     if (s != null && ran.isNotEmpty()) {
-                        Text("Summary", style = MaterialTheme.typography.titleLarge)
+                        Text(stringResource(Res.string.phone_check_summary), style = MaterialTheme.typography.titleLarge)
                         Results(s)
                         // The numbers behind the answers (no pictures or sound), to send for tuning the check.
                         val platformActions = dev.nitrate.mobile.platform.rememberPlatformActions()
@@ -262,46 +305,46 @@ fun PhoneCheckScreen(
                                 },
                             )
                             platformActions.copy(text, "Measurements")
-                        }) { Text("Copy measurements") }
-                        Text("Run again", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
+                        }) { Text(stringResource(Res.string.phone_check_copy_measurements)) }
+                        Text(stringResource(Res.string.phone_check_run_again), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
                     }
                     if (list.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         list.forEach { t -> FilterChip(chosen?.id == t.id, { tv = t }, label = { Text(RemoteDevices.name(t)) }) }
                     }
-                    TextButton(onClick = { looked++ }) { Text("Search again") }
-                    Text("On $name", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { looked++ }) { Text(stringResource(Res.string.phone_check_search_again)) }
+                    Text(stringResource(Res.string.phone_check_on, name), style = MaterialTheme.typography.titleMedium)
                     // Both parts, or one alone (where this phone can do both).
                     if (watcher != null && meter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Which.entries.forEach { w -> FilterChip(which == w, { picked = w }, label = { Text(w.label) }) }
+                        Which.entries.forEach { w -> FilterChip(which == w, { picked = w }, label = { Text(stringResource(w.label)) }) }
                     }
                     if (offerNew || newOnly == true) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(plan.onlyNew, { newOnly = !plan.onlyNew }, label = { Text("New ones only") })
+                        FilterChip(plan.onlyNew, { newOnly = !plan.onlyNew }, label = { Text(stringResource(Res.string.phone_check_new_only)) })
                     }
                     plan.parts.forEach { p ->
                         Column {
-                            Text(PhoneCheck.step(plan, p) + if (p == PhonePart.TV_CHECK && plan.onlyNew) " · new ones only" else "", style = MaterialTheme.typography.titleSmall)
+                            Text(if (p == PhonePart.TV_CHECK && plan.onlyNew) stringResource(Res.string.phone_check_step_new_only, PhoneCheck.step(plan, p)) else PhoneCheck.step(plan, p), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 when (p) {
-                                    PhonePart.TV_CHECK -> "The phone at the TV, or near the speakers for sound · answer the rest on the TV"
-                                    PhonePart.AUDIO_SYNC -> "The camera at the TV from where you sit · about ${syncClips.size * 40 / 60 + 1} min"
+                                    PhonePart.TV_CHECK -> stringResource(Res.string.phone_check_tv_check_how)
+                                    PhonePart.AUDIO_SYNC -> stringResource(Res.string.phone_check_audio_sync_how, syncClips.size * 40 / 60 + 1)
                                 },
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    if (plan.audioSync) Text("Warning: flashing light and loud beeps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
-                    Text("Nothing seen or heard leaves the phone", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (plan.audioSync) Text(stringResource(Res.string.phone_check_warning_short), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.phone_check_private), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Start refused the camera or microphone: said, with the way to allow them.
                     refused?.let { askAgain ->
                         Text(
-                            "Warning: camera and microphone not allowed" + if (askAgain) "" else " · allow them in the phone's settings for Nitrate",
+                            if (askAgain) stringResource(Res.string.phone_check_not_allowed) else stringResource(Res.string.phone_check_not_allowed_settings),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error,
                         )
-                        if (askAgain) OutlinedButton(onClick = { askFirst { chosen?.let { start(it, plan) } } }) { Text("Ask again") }
-                        else openSettings?.let { open -> OutlinedButton(onClick = open) { Text("Open settings") } }
+                        if (askAgain) OutlinedButton(onClick = { askFirst { chosen?.let { start(it, plan) } } }) { Text(stringResource(Res.string.phone_check_ask_again)) }
+                        else openSettings?.let { open -> OutlinedButton(onClick = open) { Text(stringResource(Res.string.phone_check_open_settings)) } }
                     }
                     if (!plan.isEmpty) Button(onClick = { if (plan.audioSync) warning = true else askFirst { chosen?.let { start(it, plan) } } }) {
-                        Text((if (ran.isEmpty()) "Start on " else "Run again on ") + name)
+                        Text(if (ran.isEmpty()) stringResource(Res.string.phone_check_start_on, name) else stringResource(Res.string.phone_check_run_again_on, name))
                     }
                 }
             }
@@ -342,10 +385,10 @@ fun PhoneCheckPrompt(actions: AppActions, hidden: Boolean, shown: RemotePrompt? 
                 answer(PhoneCheck.CHOICE_OPEN)
                 val plan = p.check ?: PhoneCheckPlan()
                 actions.nav.navigate(PhoneCheckRoute(tv = p.deviceId, asked = true, tvCheck = plan.tvCheck, onlyNew = plan.onlyNew, audioSync = plan.audioSync))
-            }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_OPEN }?.label ?: "Open") }
+            }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_OPEN }?.label ?: stringResource(Res.string.phone_check_offer_open)) }
         },
         dismissButton = {
-            TextButton(onClick = { answer(PhoneCheck.CHOICE_LATER) }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_LATER }?.label ?: "Not now") }
+            TextButton(onClick = { answer(PhoneCheck.CHOICE_LATER) }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_LATER }?.label ?: stringResource(Res.string.phone_check_offer_not_now)) }
         },
     )
 }

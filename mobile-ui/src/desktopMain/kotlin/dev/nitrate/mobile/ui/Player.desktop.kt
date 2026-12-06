@@ -87,7 +87,52 @@ import dev.nitrate.core.playback.subtitleChoices
 import dev.nitrate.mobile.platform.DesktopVolume
 import dev.nitrate.mobile.platform.DesktopWindow
 import dev.nitrate.mobile.platform.PlatformBackHandler
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.player_desktop_audio
+import dev.nitrate.mobile.ui.res.player_desktop_back
+import dev.nitrate.mobile.ui.res.player_desktop_cannot_play
+import dev.nitrate.mobile.ui.res.player_desktop_chapters
+import dev.nitrate.mobile.ui.res.player_desktop_copied_log
+import dev.nitrate.mobile.ui.res.player_desktop_copy
+import dev.nitrate.mobile.ui.res.player_desktop_exit_full_screen
+import dev.nitrate.mobile.ui.res.player_desktop_full_screen
+import dev.nitrate.mobile.ui.res.player_desktop_full_size
+import dev.nitrate.mobile.ui.res.player_desktop_hide_lyrics
+import dev.nitrate.mobile.ui.res.player_desktop_info
+import dev.nitrate.mobile.ui.res.player_desktop_info_audio_processing
+import dev.nitrate.mobile.ui.res.player_desktop_info_downloaded
+import dev.nitrate.mobile.ui.res.player_desktop_info_graphics_card
+import dev.nitrate.mobile.ui.res.player_desktop_info_path
+import dev.nitrate.mobile.ui.res.player_desktop_info_player
+import dev.nitrate.mobile.ui.res.player_desktop_info_playing
+import dev.nitrate.mobile.ui.res.player_desktop_info_source
+import dev.nitrate.mobile.ui.res.player_desktop_info_streaming
+import dev.nitrate.mobile.ui.res.player_desktop_info_stuttering
+import dev.nitrate.mobile.ui.res.player_desktop_info_this_computer
+import dev.nitrate.mobile.ui.res.player_desktop_info_why_converting
+import dev.nitrate.mobile.ui.res.player_desktop_loading
+import dev.nitrate.mobile.ui.res.player_desktop_lyrics
+import dev.nitrate.mobile.ui.res.player_desktop_more
+import dev.nitrate.mobile.ui.res.player_desktop_mute
+import dev.nitrate.mobile.ui.res.player_desktop_muted
+import dev.nitrate.mobile.ui.res.player_desktop_pause
+import dev.nitrate.mobile.ui.res.player_desktop_pip
+import dev.nitrate.mobile.ui.res.player_desktop_play
+import dev.nitrate.mobile.ui.res.player_desktop_send_failed
+import dev.nitrate.mobile.ui.res.player_desktop_send_log
+import dev.nitrate.mobile.ui.res.player_desktop_sending
+import dev.nitrate.mobile.ui.res.player_desktop_sent
+import dev.nitrate.mobile.ui.res.player_desktop_subtitles
+import dev.nitrate.mobile.ui.res.player_desktop_timeline
+import dev.nitrate.mobile.ui.res.player_desktop_timeline_state
+import dev.nitrate.mobile.ui.res.player_desktop_unmute
+import dev.nitrate.mobile.ui.res.player_desktop_volume
+import dev.nitrate.mobile.ui.res.player_desktop_write
+import dev.nitrate.mobile.ui.res.player_overlays_buffering
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The desktop player: libmpv (LGPL build) for the picture and sound, Nitrate's own controls over
@@ -160,9 +205,9 @@ private fun NoPlayer(onExit: () -> Unit) {
     PlatformBackHandler(onBack = onExit)
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
-            Text("Cannot play here yet", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(Res.string.player_desktop_cannot_play), color = Color.White, style = MaterialTheme.typography.headlineSmall)
             Text(DesktopMpv.missing, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
-            Button(onClick = onExit) { Text("Back") }
+            Button(onClick = onExit) { Text(stringResource(Res.string.player_desktop_back)) }
         }
     }
 }
@@ -437,9 +482,9 @@ fun DesktopPlayer(
                     Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
                         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                             IconButton(onClick = { session.togglePlay(); pressed() }) {
-                                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) "Play" else "Pause", tint = Color.White, modifier = Modifier.size(36.dp))
+                                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) stringResource(Res.string.player_desktop_play) else stringResource(Res.string.player_desktop_pause), tint = Color.White, modifier = Modifier.size(36.dp))
                             }
-                            TextButton(onClick = { DesktopWindow.pip.value = false; pressed() }) { Text("Full size", color = Color.White) }
+                            TextButton(onClick = { DesktopWindow.pip.value = false; pressed() }) { Text(stringResource(Res.string.player_desktop_full_size), color = Color.White) }
                         }
                     }
                 }
@@ -463,7 +508,7 @@ fun DesktopPlayer(
                 val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
                 val lowerOffer by session.travel.offer.collectAsState()
                 val lowerWhy by session.travel.why.collectAsState()
-                LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: "It keeps buffering")
+                LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: stringResource(Res.string.player_overlays_buffering))
                 val skipOffer by session.skipOffer.collectAsState()
                 RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
                 session.notice.collectAsState().value?.let {
@@ -503,15 +548,16 @@ fun DesktopPlayer(
                 if (groupChat != null && chatAvailable && panel != Panel.CHAT) NoteToasts(groupChat.popups, Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
                 SessionOverlay(sessionPlayback, container, Modifier.matchParentSize())
 
+                val loadingLabel = stringResource(Res.string.player_desktop_loading)
                 when {
                     error != null -> Column(
                         Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(24.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(error!!, color = MaterialTheme.colorScheme.error)
-                        Button(onClick = onExit) { Text("Back") }
+                        Button(onClick = onExit) { Text(stringResource(Res.string.player_desktop_back)) }
                     }
-                    plan == null || buffering -> CircularProgressIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = "Loading" }, color = accentColor())
+                    plan == null || buffering -> CircularProgressIndicator(Modifier.align(Alignment.Center).semantics { contentDescription = loadingLabel }, color = accentColor())
                 }
 
                 stillAsk?.let { nextUp ->
@@ -542,8 +588,8 @@ fun DesktopPlayer(
                 val close = { panel = null; runCatching { focus.requestFocus() }; Unit }
                 when (panel) {
                     null -> Unit
-                    Panel.AUDIO -> if (p != null) TrackPicker("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); close() }, close)
-                    Panel.SUBTITLES -> if (p != null) TrackPicker("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); close() }, close)
+                    Panel.AUDIO -> if (p != null) TrackPicker(stringResource(Res.string.player_desktop_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); close() }, close)
+                    Panel.SUBTITLES -> if (p != null) TrackPicker(stringResource(Res.string.player_desktop_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); close() }, close)
                     Panel.CHAPTERS -> item?.let { ChapterSheet(it, container.server, session.currentMs(), onSeek = { at -> session.seekTo(at); close() }, onDismiss = close) }
                     Panel.INFO -> if (p != null) PlayerInfoDialog(session, p, local, onDismiss = close)
                     Panel.MORE -> if (p != null) DesktopPlayerMore(
@@ -703,7 +749,7 @@ private fun BoxScope.TopBar(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_desktop_back), tint = Color.White) }
         Text(
             listOfNotNull(item?.displayTitle, item?.episodeLabel).joinToString(" · "),
             color = Color.White, style = MaterialTheme.typography.titleMedium,
@@ -712,15 +758,15 @@ private fun BoxScope.TopBar(
         // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said); the chat its own button.
         GroupButton(withChip, easy, onOpen = { onPanel(Panel.GROUP) }, modifier = Modifier.padding(horizontal = 4.dp))
         if (chat != null && !easy) ChatButton(chat, onOpen = { onPanel(Panel.CHAT) })
-        if (lyricsShown != null) TextButton(onClick = onLyrics) { Text(if (lyricsShown) "Hide lyrics" else "Lyrics", color = Color.White) }
-        if (onWrite != null) IconButton(onClick = onWrite) { Icon(Icons.Default.Edit, "Write beside the video (Ctrl+E)", tint = Color.White) }
+        if (lyricsShown != null) TextButton(onClick = onLyrics) { Text(if (lyricsShown) stringResource(Res.string.player_desktop_hide_lyrics) else stringResource(Res.string.player_desktop_lyrics), color = Color.White) }
+        if (onWrite != null) IconButton(onClick = onWrite) { Icon(Icons.Default.Edit, stringResource(Res.string.player_desktop_write), tint = Color.White) }
         if (plan) {
-            TextButton(onClick = { onPanel(Panel.AUDIO) }) { Text("Audio", color = Color.White) }
-            TextButton(onClick = { onPanel(Panel.SUBTITLES) }) { Text("Subtitles", color = Color.White) }
-            if (chapters) TextButton(onClick = { onPanel(Panel.CHAPTERS) }) { Text("Chapters", color = Color.White) }
+            TextButton(onClick = { onPanel(Panel.AUDIO) }) { Text(stringResource(Res.string.player_desktop_audio), color = Color.White) }
+            TextButton(onClick = { onPanel(Panel.SUBTITLES) }) { Text(stringResource(Res.string.player_desktop_subtitles), color = Color.White) }
+            if (chapters) TextButton(onClick = { onPanel(Panel.CHAPTERS) }) { Text(stringResource(Res.string.player_desktop_chapters), color = Color.White) }
             if (!easy) {
-                TextButton(onClick = { onPanel(Panel.INFO) }) { Text("Info", color = Color.White) }
-                TextButton(onClick = { onPanel(Panel.MORE) }) { Text("More", color = Color.White) }
+                TextButton(onClick = { onPanel(Panel.INFO) }) { Text(stringResource(Res.string.player_desktop_info), color = Color.White) }
+                TextButton(onClick = { onPanel(Panel.MORE) }) { Text(stringResource(Res.string.player_desktop_more), color = Color.White) }
             }
         }
     }
@@ -742,6 +788,10 @@ private fun BoxScope.BottomBar(
     val volume by session.volume.collectAsState()
     val muted by session.muted.collectAsState()
     val duration = durationMs.coerceAtLeast(1)
+    val timelineLabel = stringResource(Res.string.player_desktop_timeline)
+    val timelineState = stringResource(Res.string.player_desktop_timeline_state, formatClock(positionMs), formatClock(durationMs))
+    val volumeLabel = stringResource(Res.string.player_desktop_volume)
+    val mutedLabel = stringResource(Res.string.player_desktop_muted)
     // Where the scrub preview points: the dragged spot, else the one under the mouse.
     (drag ?: hover)?.let { f ->
         item?.let { TrickplayPreview(actions.server, it.id, trickplay, (f * duration).toLong(), barX + f * barWidth, barTop) }
@@ -759,11 +809,11 @@ private fun BoxScope.BottomBar(
                 .onGloballyPositioned { c -> barX = c.positionInRoot().x; barWidth = c.size.width.toFloat().coerceAtLeast(1f); barTop = c.positionInRoot().y }
                 .onPointerEvent(PointerEventType.Move) { e -> hover = (e.changes.first().position.x / barWidth).coerceIn(0f, 1f) }
                 .onPointerEvent(PointerEventType.Exit) { hover = null }
-                .semantics { contentDescription = "Timeline"; stateDescription = "${formatClock(positionMs)} of ${formatClock(durationMs)}" },
+                .semantics { contentDescription = timelineLabel; stateDescription = timelineState },
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { session.togglePlay(); onPressed() }) {
-                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) "Play" else "Pause", tint = Color.White, modifier = Modifier.size(32.dp))
+                Icon(if (paused) Icons.Default.PlayArrow else PauseIcon, if (paused) stringResource(Res.string.player_desktop_play) else stringResource(Res.string.player_desktop_pause), tint = Color.White, modifier = Modifier.size(32.dp))
             }
             TextButton(onClick = { session.seekBy(-10_000); onPressed() }) { Text("−10 s", color = Color.White) }
             TextButton(onClick = { session.seekBy(10_000); onPressed() }) { Text("+10 s", color = Color.White) }
@@ -772,15 +822,15 @@ private fun BoxScope.BottomBar(
                 color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp),
             )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = { session.setMuted(!muted); onPressed() }) { Text(if (muted) "Unmute" else "Mute", color = Color.White) }
+            TextButton(onClick = { session.setMuted(!muted); onPressed() }) { Text(if (muted) stringResource(Res.string.player_desktop_unmute) else stringResource(Res.string.player_desktop_mute), color = Color.White) }
             Slider(
                 value = if (muted) 0f else volume / 130f,
                 onValueChange = { session.setVolume((it * 130).toInt()); onPressed() },
-                modifier = Modifier.width(120.dp).semantics { contentDescription = "Volume"; stateDescription = if (muted) "Muted" else "$volume%" },
+                modifier = Modifier.width(120.dp).semantics { contentDescription = volumeLabel; stateDescription = if (muted) mutedLabel else "$volume%" },
             )
-            TextButton(onClick = { DesktopWindow.pip.value = true; onPressed() }) { Text("Picture in picture", color = Color.White) }
+            TextButton(onClick = { DesktopWindow.pip.value = true; onPressed() }) { Text(stringResource(Res.string.player_desktop_pip), color = Color.White) }
             TextButton(onClick = { DesktopWindow.toggleFullscreen(); onPressed() }) {
-                Text(if (fullscreen) "Exit full screen" else "Full screen", color = Color.White)
+                Text(if (fullscreen) stringResource(Res.string.player_desktop_exit_full_screen) else stringResource(Res.string.player_desktop_full_screen), color = Color.White)
             }
         }
     }
@@ -823,15 +873,17 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
         }
     }
     // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
-    val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
+    val thisComputer = stringResource(Res.string.player_desktop_info_this_computer)
+    val audioProcessing = stringResource(Res.string.player_desktop_info_audio_processing)
+    val sections = listOf(dev.nitrate.core.playback.InfoSection(stringResource(Res.string.player_desktop_info_playing), listOf(stringResource(Res.string.player_desktop_info_player) to "mpv", stringResource(Res.string.player_desktop_info_source) to (if (local) stringResource(Res.string.player_desktop_info_downloaded) else stringResource(Res.string.player_desktop_info_streaming))))) +
         plan.infoSections(
-            null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+            null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, stringResource(Res.string.player_desktop_info_graphics_card)), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
             serverReport = session.serverReport.collectAsState().value,
-        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + listOfNotNull(processing?.let { p -> "Audio processing" to p }) + mpvRows) else it }
+        ).map { if (it.title == "This device") it.copy(title = thisComputer, rows = it.rows + listOfNotNull(processing?.let { p -> audioProcessing to p }) + mpvRows) else it }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Info") },
+        title = { Text(stringResource(Res.string.player_desktop_info)) },
         text = {
             Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 sections.forEachIndexed { i, section ->
@@ -844,38 +896,39 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                     }
                 }
                 trail?.let {
-                    Text("Path: from the file to the screen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    Text(stringResource(Res.string.player_desktop_info_path), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                     TrailView(it)
                 }
                 // Converting, or playing on the processor here: why, and what would change it.
                 if (!local && (plan.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY || dev.nitrate.core.playback.PlaybackDoctor.softwarePicture(plan, session.container.capabilities))) {
                     androidx.compose.material3.OutlinedButton(onClick = { fixing = true }, modifier = Modifier.padding(top = 12.dp)) {
-                        Text(if (plan.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY) "Stuttering? Convert" else "Why is it converting? Fix it")
+                        Text(if (plan.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY) stringResource(Res.string.player_desktop_info_stuttering) else stringResource(Res.string.player_desktop_info_why_converting))
                     }
                 }
                 logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
         dismissButton = {
+            val sending = stringResource(Res.string.player_desktop_sending)
             Row {
                 // To the Jellyfin server's logs (Dashboard → Logs), as the phone's Send log.
                 TextButton(onClick = {
-                    logMessage = "Sending…"
+                    logMessage = sending
                     scope.launch {
                         logMessage = session.container.sendPlaybackReport(session.report()).fold(
-                            { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                            { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
+                            { name -> getString(Res.string.player_desktop_sent, name) },
+                            { e -> getString(Res.string.player_desktop_send_failed, (e.message ?: e::class.simpleName).toString()) },
                         )
                     }
-                }) { Text("Send log") }
+                }) { Text(stringResource(Res.string.player_desktop_send_log)) }
                 // A PC's share sheet: the clipboard.
                 TextButton(onClick = {
                     scope.launch {
                         platform.copy(session.container.playbackReport(session.report()), "Nitrate playback log")
-                        logMessage = "Copied the playback log"
+                        logMessage = getString(Res.string.player_desktop_copied_log)
                     }
-                }) { Text("Copy") }
+                }) { Text(stringResource(Res.string.player_desktop_copy)) }
             }
         },
     )

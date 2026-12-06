@@ -67,8 +67,31 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.TrickplayInfo
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.player_overlays_brightness
+import dev.nitrate.mobile.ui.res.player_overlays_buffering
+import dev.nitrate.mobile.ui.res.player_overlays_cannot_skip
+import dev.nitrate.mobile.ui.res.player_overlays_fill
+import dev.nitrate.mobile.ui.res.player_overlays_fit
+import dev.nitrate.mobile.ui.res.player_overlays_go_back
+import dev.nitrate.mobile.ui.res.player_overlays_hide
+import dev.nitrate.mobile.ui.res.player_overlays_keep_watching
+import dev.nitrate.mobile.ui.res.player_overlays_last_pressed
+import dev.nitrate.mobile.ui.res.player_overlays_last_pressed_unmarks
+import dev.nitrate.mobile.ui.res.player_overlays_lower_to
+import dev.nitrate.mobile.ui.res.player_overlays_not_now
+import dev.nitrate.mobile.ui.res.player_overlays_play_now
+import dev.nitrate.mobile.ui.res.player_overlays_repackage
+import dev.nitrate.mobile.ui.res.player_overlays_set_middle
+import dev.nitrate.mobile.ui.res.player_overlays_skip_to_it
+import dev.nitrate.mobile.ui.res.player_overlays_still_watching
+import dev.nitrate.mobile.ui.res.player_overlays_stop
+import dev.nitrate.mobile.ui.res.player_overlays_up_next
+import dev.nitrate.mobile.ui.res.player_overlays_volume
+import dev.nitrate.mobile.ui.res.player_overlays_watch_credits
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 /** What a gesture just did, shown briefly in the middle or at the side of the picture. */
 sealed interface GestureFeedback {
@@ -97,7 +120,7 @@ fun BoxScope.GestureFeedbackView(feedback: GestureFeedback?, onMiddle: (brightne
             Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(horizontal = 22.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(if (feedback.brightness) "Brightness" else "Volume", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(if (feedback.brightness) stringResource(Res.string.player_overlays_brightness) else stringResource(Res.string.player_overlays_volume), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Box(Modifier.padding(top = 10.dp).width(160.dp).height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.2f))) {
                 Box(Modifier.fillMaxWidth(feedback.level).height(6.dp).background(accentColor()))
             }
@@ -107,11 +130,11 @@ fun BoxScope.GestureFeedbackView(feedback: GestureFeedback?, onMiddle: (brightne
                 androidx.compose.material3.FilledTonalButton(
                     onClick = { onMiddle(feedback.brightness) },
                     modifier = Modifier.padding(top = 12.dp).heightIn(min = 48.dp),
-                ) { Text("Set to 50%") }
+                ) { Text(stringResource(Res.string.player_overlays_set_middle)) }
             }
         }
         is GestureFeedback.Zoom -> Text(
-            if (feedback.fill) "Fill screen" else "Fit picture",
+            if (feedback.fill) stringResource(Res.string.player_overlays_fill) else stringResource(Res.string.player_overlays_fit),
             color = Color.White,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(20.dp)).background(Color(0xCC000000)).padding(horizontal = 18.dp, vertical = 10.dp),
@@ -145,7 +168,7 @@ fun BoxScope.SkipButton(segment: MediaSegment?, onSkip: (MediaSegment) -> Unit) 
  * from here at that quality for this title; ✕ puts it aside (it comes back if the buffering does).
  */
 @Composable
-fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: () -> Unit, headline: String = "It keeps buffering") {
+fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: () -> Unit, headline: String = stringResource(Res.string.player_overlays_buffering)) {
     AnimatedVisibility(
         toBps != null,
         enter = slideInHorizontally { it / 2 } + fadeIn(),
@@ -160,12 +183,12 @@ fun BoxScope.LowerQualityPrompt(toBps: Int?, onLower: (Int) -> Unit, onDismiss: 
             Text(headline, color = Color.White, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(12.dp))
             Text(
-                "Lower to ${dev.nitrate.core.playback.formatBitrate(to)}",
+                stringResource(Res.string.player_overlays_lower_to, dev.nitrate.core.playback.formatBitrate(to)),
                 color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable({ onLower(to) }).padding(horizontal = 16.dp, vertical = 10.dp),
             )
             androidx.compose.material3.IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, "Not now", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -188,15 +211,15 @@ fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: 
             Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Cannot skip in this file", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.player_overlays_cannot_skip), color = Color.White, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(12.dp))
             Text(
-                "Repackage",
+                stringResource(Res.string.player_overlays_repackage),
                 color = Color.Black, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge, maxLines = 1,
                 modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).pressable(onRepackage).padding(horizontal = 16.dp, vertical = 10.dp),
             )
             androidx.compose.material3.IconButton(onClick = onDismiss) {
-                Icon(Icons.Default.Close, "Not now", tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Close, stringResource(Res.string.player_overlays_not_now), tint = Color.White, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -240,15 +263,15 @@ fun BoxScope.UpNextCard(
                     drawCircle(Color.White.copy(alpha = 0.25f), style = Stroke(stroke))
                     if (seconds != null) drawArc(accent, -90f, 360f * left / seconds, false, style = Stroke(stroke, cap = StrokeCap.Round))
                 }
-                Icon(Icons.Default.PlayArrow, "Play now", tint = Color.White)
+                Icon(Icons.Default.PlayArrow, stringResource(Res.string.player_overlays_play_now), tint = Color.White)
             }
             Column(Modifier.padding(start = 14.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(dev.nitrate.core.playlists.upNextHeading(seconds?.let { left }, playlist, next), color = accent, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                 Text(next.episodeLabel ?: (next.name + (next.productionYear?.let { " ($it)" } ?: "")), color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    Text("Play now", color = contentOn(accent), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
+                    Text(stringResource(Res.string.player_overlays_play_now), color = contentOn(accent), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(accent).pressable(onPlay).padding(horizontal = 12.dp, vertical = 6.dp))
-                    Text("Hide", color = Color.White, style = MaterialTheme.typography.labelLarge,
+                    Text(stringResource(Res.string.player_overlays_hide), color = Color.White, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.14f)).pressable(onHide).padding(horizontal = 12.dp, vertical = 6.dp))
                 }
             }
@@ -319,8 +342,8 @@ fun BoxScope.CreditSceneBanner(action: dev.nitrate.core.playback.CreditSkipper.A
     ) {
         val a = action ?: return@AnimatedVisibility
         val button = when (a) {
-            is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> "Watch credits"
-            is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> "Skip to it"
+            is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(Res.string.player_overlays_watch_credits)
+            is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(Res.string.player_overlays_skip_to_it)
             is dev.nitrate.core.playback.CreditSkipper.Action.HeadsUp -> null
         }
         Row(
@@ -360,22 +383,22 @@ fun StillWatchingPrompt(
     }
     NitrateDialog(
         onDismissRequest = {},
-        title = { Text("Still watching?") },
+        title = { Text(stringResource(Res.string.player_overlays_still_watching)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Up next: ${next.displayTitle}" + (if (next.isEpisode) " · S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}" else ""))
+                Text(stringResource(Res.string.player_overlays_up_next, next.displayTitle) + (if (next.isEpisode) " · S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}" else ""))
                 if (rewind != null) Text(
-                    "Last pressed ${dev.nitrate.core.model.formatClock(rewind.back.positionMs)} into an earlier episode" +
-                        if (rewind.unwatch.isNotEmpty()) " · going back unmarks what played since" else "",
+                    if (rewind.unwatch.isNotEmpty()) stringResource(Res.string.player_overlays_last_pressed_unmarks, dev.nitrate.core.model.formatClock(rewind.back.positionMs))
+                    else stringResource(Res.string.player_overlays_last_pressed, dev.nitrate.core.model.formatClock(rewind.back.positionMs)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = onKeepWatching) { Text("Keep watching") } },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = onKeepWatching) { Text(stringResource(Res.string.player_overlays_keep_watching)) } },
         dismissButton = {
             Row {
-                if (rewind != null) androidx.compose.material3.TextButton(onClick = onGoBack) { Text("Go back") }
-                androidx.compose.material3.TextButton(onClick = onStop) { Text("Stop") }
+                if (rewind != null) androidx.compose.material3.TextButton(onClick = onGoBack) { Text(stringResource(Res.string.player_overlays_go_back)) }
+                androidx.compose.material3.TextButton(onClick = onStop) { Text(stringResource(Res.string.player_overlays_stop)) }
             }
         },
     )

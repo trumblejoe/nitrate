@@ -31,6 +31,35 @@ import dev.nitrate.core.playback.AvSync
 import dev.nitrate.core.remote.RemoteDevices
 import dev.nitrate.core.remote.RemoteSync
 import dev.nitrate.mobile.platform.SyncMeter
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.av_sync_part_again
+import dev.nitrate.mobile.ui.res.av_sync_part_audio_earlier
+import dev.nitrate.mobile.ui.res.av_sync_part_audio_later
+import dev.nitrate.mobile.ui.res.av_sync_part_beep
+import dev.nitrate.mobile.ui.res.av_sync_part_calibrated
+import dev.nitrate.mobile.ui.res.av_sync_part_checked
+import dev.nitrate.mobile.ui.res.av_sync_part_decode_on
+import dev.nitrate.mobile.ui.res.av_sync_part_decoded_on
+import dev.nitrate.mobile.ui.res.av_sync_part_from_library
+import dev.nitrate.mobile.ui.res.av_sync_part_heard
+import dev.nitrate.mobile.ui.res.av_sync_part_in_sync
+import dev.nitrate.mobile.ui.res.av_sync_part_light
+import dev.nitrate.mobile.ui.res.av_sync_part_no_answer
+import dev.nitrate.mobile.ui.res.av_sync_part_no_response
+import dev.nitrate.mobile.ui.res.av_sync_part_not_calibrated
+import dev.nitrate.mobile.ui.res.av_sync_part_not_checked
+import dev.nitrate.mobile.ui.res.av_sync_part_not_reliable
+import dev.nitrate.mobile.ui.res.av_sync_part_not_timed
+import dev.nitrate.mobile.ui.res.av_sync_part_on
+import dev.nitrate.mobile.ui.res.av_sync_part_picture
+import dev.nitrate.mobile.ui.res.av_sync_part_save_on
+import dev.nitrate.mobile.ui.res.av_sync_part_saved_on
+import dev.nitrate.mobile.ui.res.av_sync_part_saving
+import dev.nitrate.mobile.ui.res.av_sync_part_sound
+import dev.nitrate.mobile.ui.res.av_sync_part_speakers
+import dev.nitrate.mobile.ui.res.av_sync_part_speakers_opus
+import dev.nitrate.mobile.ui.res.av_sync_part_starting
+import dev.nitrate.mobile.ui.res.av_sync_part_step
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -40,6 +69,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Check with your phone, part 2 (core [AvSync]): the audio sync check. A Nitrate TV of the user's
@@ -147,20 +178,20 @@ class SyncPart(
     }
 
     /** Ways out the phone heard nothing (or noise) from, decoded on the TV from now on, when the user says. */
-    fun decodeOnTv(scope: CoroutineScope, target: ServerSession, codecs: List<String>) {
-        decodeNote = "Saving…"
+    fun decodeOnTv(scope: CoroutineScope, target: ServerSession, codecs: List<String>, saving: String) {
+        decodeNote = saving
         scope.launch {
             val run = "decode-" + dev.nitrate.android.nowMs()
             val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
             runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, decode = codecs)) }
-            decodeNote = if (answer.await() != null) "Decoded on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} did not respond. Is Nitrate open on it?"
+            decodeNote = if (answer.await() != null) getString(Res.string.av_sync_part_decoded_on, RemoteDevices.name(target)) else getString(Res.string.av_sync_part_no_response, RemoteDevices.name(target))
         }
     }
 
     /** Puts the corrections [measured] on [target] (the TV keeps them for the output measured) and says how it went. */
-    fun save(scope: CoroutineScope, target: ServerSession, measured: List<AvSync.Result>) {
+    fun save(scope: CoroutineScope, target: ServerSession, measured: List<AvSync.Result>, saving: String) {
         val corrections = AvSync.corrections(measured)
-        saved = "Saving…"
+        saved = saving
         scope.launch {
             // An iPhone takes its calibration off first (learned from a TV, else the built-in table for its model).
             val own = dev.nitrate.core.playback.MeterCalibration.takeIf { it.isIphone(meter.identity) }?.let {
@@ -180,9 +211,9 @@ class SyncPart(
             // The TV worked out (or knew) this iPhone's offset against an Android phone: kept here for every TV.
             reply?.calibration?.let { c -> container.playbackSettings.update { it.copy(ownMeterCorrection = c) } }
             saved = when {
-                reply == null -> "${RemoteDevices.name(target)} did not respond. Is Nitrate open on it?"
-                reply.calibration != null && own == null -> "Calibrated against an Android phone's check · ${dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0)} off, corrected from now on"
-                else -> "Saved on ${RemoteDevices.name(target)}"
+                reply == null -> getString(Res.string.av_sync_part_no_response, RemoteDevices.name(target))
+                reply.calibration != null && own == null -> getString(Res.string.av_sync_part_calibrated, dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0))
+                else -> getString(Res.string.av_sync_part_saved_on, RemoteDevices.name(target))
             }
         }
     }
@@ -193,11 +224,11 @@ class SyncPart(
 fun SyncRunning(part: SyncPart) {
     val s = part.step
     Text(
-        if (s == null) "Starting…" else formatLabel(s.format) + " · ${s.index + 1} of ${s.count}",
+        if (s == null) stringResource(Res.string.av_sync_part_starting) else stringResource(Res.string.av_sync_part_step, formatLabel(s.format), s.index + 1, s.count),
         style = MaterialTheme.typography.titleLarge,
     )
-    Level("Light", part.levels.first / 255f)
-    Level("Beep", part.levels.second)
+    Level(stringResource(Res.string.av_sync_part_light), part.levels.first / 255f)
+    Level(stringResource(Res.string.av_sync_part_beep), part.levels.second)
 }
 
 /**
@@ -210,28 +241,29 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     val done = part.results?.takeIf { it.isNotEmpty() } ?: return
     val c = AvSync.corrections(done)
     // What these numbers are for: the sound output measured (they're kept for it alone).
-    part.device?.let { Text("On ${it.second}", style = MaterialTheme.typography.titleMedium) }
+    part.device?.let { Text(stringResource(Res.string.av_sync_part_on, it.second.toString()), style = MaterialTheme.typography.titleMedium) }
     if (c.sound.isNotEmpty()) {
-        Text("Sound", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(Res.string.av_sync_part_sound), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         c.sound.entries.sortedBy { AvSync.FORMATS.indexOf(it.key) }.forEach { (k, v) -> Line(AvSync.outputLabel(k), v) }
     }
     if (c.picture.isNotEmpty()) {
-        Text("Picture", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(Res.string.av_sync_part_picture), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
         c.picture.entries.sortedBy { it.key }.forEach { (k, v) -> Line(AvSync.pictureLabel(k), v) }
     }
-    done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+    done.filter { it.measure == null && AvSync.isTimed(it.format) }.forEach { r -> Line(formatLabel(r.format), null, r.why ?: stringResource(Res.string.av_sync_part_no_answer)) }
     // What was only listened for: each speaker in turn, and the formats no clip times.
     val heard = done.filter { !AvSync.isTimed(it.format) }
     if (heard.isNotEmpty()) {
-        Text("Heard", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-        heard.forEach { r -> Line(formatLabel(r.format), null, r.why ?: "No answer") }
+        Text(stringResource(Res.string.av_sync_part_heard), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        heard.forEach { r -> Line(formatLabel(r.format), null, r.why ?: stringResource(Res.string.av_sync_part_no_answer)) }
     }
     // Sent untouched and heard nothing (or noise): the receiver can't play it as it is.
     val unheard = AvSync.unheard(done)
     if (unheard.isNotEmpty() && target != null) {
         val note = part.decodeNote
-        if (note == null) Button(onClick = { part.decodeOnTv(scope, target, unheard) }) {
-            Text("Decode ${unheard.joinToString(", ") { dev.nitrate.core.playback.codecLabel(it) }} on ${RemoteDevices.name(target)}")
+        val saving = stringResource(Res.string.av_sync_part_saving)
+        if (note == null) Button(onClick = { part.decodeOnTv(scope, target, unheard, saving) }) {
+            Text(stringResource(Res.string.av_sync_part_decode_on, unheard.joinToString(", ") { dev.nitrate.core.playback.codecLabel(it) }, RemoteDevices.name(target)))
         } else Text(note, style = MaterialTheme.typography.titleMedium)
     }
     // The first sound clip timed again at the end: the run is trusted only if they agree.
@@ -239,9 +271,9 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     val gap = check.gapMs
     Text(
         when {
-            check.reliable -> "Checked: the first clip timed again within $gap ms"
-            gap != null -> "Not reliable: the first clip timed again ${gap} ms apart. Hold the phone still and check again."
-            else -> "Not checked: the first clip could not be timed again. Check again."
+            check.reliable -> stringResource(Res.string.av_sync_part_checked, gap.toString())
+            gap != null -> stringResource(Res.string.av_sync_part_not_reliable, gap)
+            else -> stringResource(Res.string.av_sync_part_not_checked)
         },
         style = MaterialTheme.typography.titleSmall,
         color = if (check.reliable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -250,31 +282,33 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     // Ways out no clip can be made for: none is corrected, said once at the end.
     val untimed = AvSync.untimedInLibrary(part.untimedTv, library)
     if (untimed.isNotEmpty()) Text(
-        "Not timed: " + untimed.joinToString(", ") { AvSync.outputLabel(it).removeSuffix(" untouched") } + ". No test clip can be made for these, so they get no correction.",
+        stringResource(Res.string.av_sync_part_not_timed, untimed.joinToString(", ") { AvSync.outputLabel(it).removeSuffix(" untouched") }),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 8.dp),
     )
     if (c.sound.isNotEmpty() && target != null && check.reliable) {
         val note = part.saved
-        if (note == null) Button(onClick = { part.save(scope, target, done) }) { Text("Save on ${RemoteDevices.name(target)}") }
+        val saving = stringResource(Res.string.av_sync_part_saving)
+        if (note == null) Button(onClick = { part.save(scope, target, done, saving) }) { Text(stringResource(Res.string.av_sync_part_save_on, RemoteDevices.name(target))) }
         else Text(note, style = MaterialTheme.typography.titleMedium)
     }
     // An iPhone not yet calibrated: the way to make its timing exact.
     val ownCorrection by produceState<Int?>(null) { value = container.playbackSettings.current().ownMeterCorrection }
     if (dev.nitrate.core.playback.MeterCalibration.isIphone(part.meter.identity) && ownCorrection == null && dev.nitrate.core.playback.MeterCalibration.KNOWN[part.meter.identity] == null) {
         Text(
-            "Not calibrated · run the check with an Android phone on this TV, then with this iPhone within two hours",
+            stringResource(Res.string.av_sync_part_not_calibrated),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 /** A clip's format in words: its picture, or its way out (the end's repeat as "… again"). */
+@Composable
 private fun formatLabel(format: String): String = when {
-    AvSync.isRepeat(format) -> formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)) + " again"
-    AvSync.isWalk(format) -> "Speakers · " + (if (format == AvSync.OPUS_WALK) "Opus " else "") + if (AvSync.walkChannels(format) == 8) "7.1" else "5.1"
-    AvSync.isLibrary(format) -> AvSync.outputLabel(format.removePrefix(AvSync.LIBRARY_PREFIX)).removeSuffix(" untouched") + " · from your library"
+    AvSync.isRepeat(format) -> stringResource(Res.string.av_sync_part_again, formatLabel(format.removePrefix(AvSync.REPEAT_PREFIX)))
+    AvSync.isWalk(format) -> if (format == AvSync.OPUS_WALK) stringResource(Res.string.av_sync_part_speakers_opus, if (AvSync.walkChannels(format) == 8) "7.1" else "5.1") else stringResource(Res.string.av_sync_part_speakers, if (AvSync.walkChannels(format) == 8) "7.1" else "5.1")
+    AvSync.isLibrary(format) -> stringResource(Res.string.av_sync_part_from_library, AvSync.outputLabel(format.removePrefix(AvSync.LIBRARY_PREFIX)).removeSuffix(" untouched"))
     AvSync.isPicture(format) -> AvSync.pictureLabel(format.removePrefix("picture:"))
     format == "pcm" -> AvSync.outputLabel(AvSync.pcm(2))
     else -> AvSync.outputLabel(format)
@@ -287,9 +321,9 @@ private fun Line(what: String, correction: Int?, why: String? = null) {
         Text(what, style = MaterialTheme.typography.titleSmall)
         Text(
             when {
-                correction == null -> why ?: "No answer"
-                correction == 0 -> "In sync"
-                else -> "${AvSync.signed(correction)} (audio ${if (correction < 0) "earlier" else "later"})"
+                correction == null -> why ?: stringResource(Res.string.av_sync_part_no_answer)
+                correction == 0 -> stringResource(Res.string.av_sync_part_in_sync)
+                else -> if (correction < 0) stringResource(Res.string.av_sync_part_audio_earlier, AvSync.signed(correction)) else stringResource(Res.string.av_sync_part_audio_later, AvSync.signed(correction))
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

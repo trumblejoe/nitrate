@@ -2,6 +2,13 @@
 
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.mobile_app_message
+import dev.nitrate.mobile.ui.res.mobile_app_ok
+import dev.nitrate.mobile.ui.res.mobile_app_play_on_failed
+import dev.nitrate.mobile.ui.res.mobile_app_play_on_failed_hint
+import dev.nitrate.mobile.ui.res.mobile_app_start_failed
+import dev.nitrate.mobile.ui.res.mobile_app_start_failed_hint
 import kotlinx.coroutines.flow.first
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
@@ -51,6 +58,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 @Serializable object ConnectRoute
 
@@ -394,8 +403,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         if (!sent) {
                             val ok = CompletableDeferred<GuardAction>()
                             pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                "Could not play on ${t.deviceName}", "Check that Nitrate is open on it, then try again.",
-                                listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel)),
+                                getString(Res.string.mobile_app_play_on_failed, t.deviceName), getString(Res.string.mobile_app_play_on_failed_hint),
+                                listOf(dev.nitrate.core.plugins.GuardChoice(getString(Res.string.mobile_app_ok), GuardAction.Cancel)),
                             ) to ok
                             ok.await().also { pending = null }
                         }
@@ -427,8 +436,8 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 container.playTurnedDown(item)
                                 val ok = CompletableDeferred<GuardAction>()
                                 pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                    "Could not start", failed.message ?: "Something went wrong. Try again in a moment.",
-                                    listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel)),
+                                    getString(Res.string.mobile_app_start_failed), failed.message ?: getString(Res.string.mobile_app_start_failed_hint),
+                                    listOf(dev.nitrate.core.plugins.GuardChoice(getString(Res.string.mobile_app_ok), GuardAction.Cancel)),
                                 ) to ok
                                 ok.await().also { pending = null }
                                 return@launch
@@ -714,7 +723,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         }
                     }
                     is dev.nitrate.core.events.ServerEvent.General -> when (e.name) {
-                        "DisplayMessage" -> message = (e.arguments["Header"] ?: "Message") to e.arguments["Text"].orEmpty()
+                        "DisplayMessage" -> message = (e.arguments["Header"] ?: getString(Res.string.mobile_app_message)) to e.arguments["Text"].orEmpty()
                         "VolumeUp", "VolumeDown", "ToggleMute", "Mute", "Unmute" -> platformActions.adjustVolume(e.name)
                         else -> Unit
                     }
@@ -724,7 +733,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
         }
         message?.let { (header, text) ->
             NitrateDialog(onDismissRequest = { message = null }, title = { Text(header) }, text = { Text(text) },
-                confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } })
+                confirmButton = { TextButton(onClick = { message = null }) { Text(stringResource(Res.string.mobile_app_ok)) } })
             LaunchedEffect(header, text) { kotlinx.coroutines.delay(10_000); message = null }
         }
 

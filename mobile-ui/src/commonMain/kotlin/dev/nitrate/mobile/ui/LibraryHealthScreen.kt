@@ -41,6 +41,18 @@ import dev.nitrate.core.diagnostics.TrackFixes
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.library_health_all
+import dev.nitrate.mobile.ui.res.library_health_check
+import dev.nitrate.mobile.ui.res.library_health_check_again
+import dev.nitrate.mobile.ui.res.library_health_merge
+import dev.nitrate.mobile.ui.res.library_health_merge_text
+import dev.nitrate.mobile.ui.res.library_health_merge_title
+import dev.nitrate.mobile.ui.res.library_health_no_problems
+import dev.nitrate.mobile.ui.res.library_health_open
+import dev.nitrate.mobile.ui.res.library_health_read_failed
+import dev.nitrate.mobile.ui.res.library_health_reading
+import dev.nitrate.mobile.ui.res.library_health_request_sent
+import dev.nitrate.mobile.ui.res.library_health_title
 import dev.nitrate.mobile.ui.res.track_change_line
 import dev.nitrate.mobile.ui.res.track_change_undo
 import dev.nitrate.mobile.ui.res.track_changes
@@ -114,7 +126,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done.value = emptySet() }
-                .onFailure { error = it.message ?: "Could not read the library" }
+                .onFailure { error = it.message ?: getString(Res.string.library_health_read_failed) }
             checking = false
         }
     }
@@ -135,17 +147,17 @@ fun LibraryHealthScreen(actions: AppActions) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Library health", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.library_health_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text("All") })
+                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.library_health_all)) })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = ::check, enabled = !checking) { Text(if (found == null) "Check" else "Check again") }
-                    if (checking) { CircularProgressIndicator(Modifier.padding(4.dp)); Text("Reading the library…", style = MaterialTheme.typography.bodySmall) }
+                    Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(Res.string.library_health_check) else stringResource(Res.string.library_health_check_again)) }
+                    if (checking) { CircularProgressIndicator(Modifier.padding(4.dp)); Text(stringResource(Res.string.library_health_reading), style = MaterialTheme.typography.bodySmall) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (found?.isEmpty() == true) Text("No problems found.", color = accentColor())
+                if (found?.isEmpty() == true) Text(stringResource(Res.string.library_health_no_problems), color = accentColor())
                 if (fixesFiles) TextButton(onClick = {
                     showChanges = true
                     scope.launch { changes = runCatching { container.trackFixes() }.getOrDefault(emptyList()) }
@@ -178,14 +190,14 @@ fun LibraryHealthScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding + 8.dp, vertical = 6.dp)) {
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
                     Text(f.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(if (fixed) "Request sent to the server. It will update shortly." else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (fixed) stringResource(Res.string.library_health_request_sent) else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
                     f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                     results.value["${f.check}:${f.item.id}"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) { Text(x.label) }
                         }
-                        if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) TextButton(onClick = { fix(f, HealthFix.OPEN) }) { Text("Open") }
+                        if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) TextButton(onClick = { fix(f, HealthFix.OPEN) }) { Text(stringResource(Res.string.library_health_open)) }
                     }
                 }
             }
@@ -261,8 +273,8 @@ fun LibraryHealthScreen(actions: AppActions) {
     merging?.let { f ->
         NitrateDialog(
             onDismissRequest = { merging = null },
-            title = { Text("Merge ${f.related.size + 1} copies?") },
-            text = { Text("“${f.item.name}” becomes one title with ${f.related.size + 1} versions.") },
+            title = { Text(pluralStringResource(Res.plurals.library_health_merge_title, f.related.size + 1, f.related.size + 1)) },
+            text = { Text(pluralStringResource(Res.plurals.library_health_merge_text, f.related.size + 1, f.item.name, f.related.size + 1)) },
             confirmButton = {
                 TextButton(onClick = {
                     merging = null
@@ -271,9 +283,9 @@ fun LibraryHealthScreen(actions: AppActions) {
                             .onSuccess { done.value = done.value + "${f.check}:${f.item.id}" }
                             .onFailure { e -> error = e.message }
                     }
-                }) { Text("Merge") }
+                }) { Text(stringResource(Res.string.library_health_merge)) }
             },
-            dismissButton = { TextButton(onClick = { merging = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { merging = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
