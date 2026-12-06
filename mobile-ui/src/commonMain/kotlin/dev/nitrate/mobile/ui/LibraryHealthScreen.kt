@@ -61,6 +61,7 @@ import dev.nitrate.mobile.ui.res.track_changes_flagged
 import dev.nitrate.mobile.ui.res.track_change_tags
 import dev.nitrate.mobile.ui.res.track_change_signs
 import dev.nitrate.mobile.ui.res.track_change_styled
+import dev.nitrate.mobile.ui.res.track_change_forced
 import dev.nitrate.mobile.ui.res.track_change_foreign
 import dev.nitrate.mobile.ui.res.track_change_undone
 import dev.nitrate.mobile.ui.res.track_problem_gone
@@ -333,6 +334,7 @@ private fun trackFixSummary(fix: dev.nitrate.core.diagnostics.TrackFix): String 
         "tags" -> pluralStringResource(Res.plurals.track_change_tags, fix.changes.size, fix.changes.size)
         dev.nitrate.core.diagnostics.TrackFixes.SIGNS -> pluralStringResource(Res.plurals.track_change_signs, fix.lines, fix.lines)
         dev.nitrate.core.diagnostics.TrackFixes.STYLED -> pluralStringResource(Res.plurals.track_change_styled, fix.lines, fix.lines)
+        dev.nitrate.core.diagnostics.TrackFixes.FORCED -> pluralStringResource(Res.plurals.track_change_forced, fix.lines, fix.lines)
         else -> pluralStringResource(Res.plurals.track_change_foreign, fix.lines, fix.lines)
     }
     return if (fix.undone) stringResource(Res.string.track_change_undone, what) else what

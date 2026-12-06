@@ -1346,7 +1346,9 @@ class AppContainer(
         // Each server ask waits a few seconds at most (a download may be playing with no network).
         suspend fun <T> soon(block: suspend () -> T): T? = if (offline) null else kotlinx.coroutines.withTimeoutOrNull(TRACK_ASK_MS) { block() }
         val originalLanguage = original ?: soon { originalLanguage(item) }
-        val readings = facts ?: soon { runCatching { server.trackFacts(item.id) }.getOrNull() }
+        // Another version of the title (another file) has its own tracks, so its own readings.
+        val readingsId = source.id?.takeIf { it.replace("-", "").lowercase() != item.id.replace("-", "").lowercase() } ?: item.id
+        val readings = facts ?: soon { runCatching { server.trackFacts(readingsId) }.getOrNull() }
         val household = soon { householdWays() } ?: householdKept?.second
         val languages = soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
         val inputs = dev.nitrate.core.playback.TrackInputs(
@@ -1932,6 +1934,29 @@ class AppContainer(
         )
         return server.saveStyledTrack(item.id, index, script)
     }
+
+    /** The episodes of [item] (a show or a season) that have a file, for making tracks for them all. */
+    suspend fun episodesOf(item: MediaItem): List<MediaItem> = when (item.kind) {
+        dev.nitrate.core.model.ItemKind.SEASON -> server.episodes(item.seriesId ?: item.parentId ?: item.id, item.id)
+        dev.nitrate.core.model.ItemKind.SERIES -> server.seasons(item.id).flatMap { server.episodes(item.id, it.id) }
+        else -> listOf(item)
+    }.filter { it.kind == dev.nitrate.core.model.ItemKind.EPISODE && !it.isMissing }
+
+    /** The languages [episodes]' first one has full text subtitles in, to make a season's tracks from. */
+    suspend fun batchLanguages(episodes: List<MediaItem>): List<String> {
+        val first = episodes.firstOrNull() ?: return emptyList()
+        val setup = runCatching { trackSetup(first) }.getOrNull() ?: return emptyList()
+        return setup.labels?.kinds?.values.orEmpty()
+            .filter { it.kind.dialogue && !it.made && !dev.nitrate.core.diagnostics.TrackFixes.isPgs(it.stream.codec) && it.stream.codec?.lowercase() !in setOf("dvdsub", "dvd_subtitle", "dvbsub", "dvb_subtitle") }
+            .mapNotNull { it.stream.language?.let { l -> dev.nitrate.core.playback.Languages.normal(l) } }.distinct()
+    }
+
+    /** Starts making a [kind] track for each of [episodes] on the Companion, from its full text subtitles in [language] (admins). */
+    suspend fun startTrackBatch(episodes: List<MediaItem>, kind: String, language: String?): dev.nitrate.core.diagnostics.TrackBatch =
+        server.startTrackBatch(episodes.map { it.id }, kind, language)
+
+    /** How the last batch of tracks is going. */
+    suspend fun trackBatch(): dev.nitrate.core.diagnostics.TrackBatch? = server.trackBatch()
 
     /** The lines a track would have, for the admin to look over before it is written. */
     suspend fun previewTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =

@@ -33,6 +33,7 @@ public record TagChangeOut(int Index, bool DefaultBefore, bool ForcedBefore, boo
 /// <param name="FileWritten">The video file's last write after the change (Unix ms).</param>
 /// <param name="Undone">Undone since.</param>
 /// <param name="SourceLines">For a made track: how many lines the full track it was made from has.</param>
+/// <param name="Copies">For a made track: the same track beside the title's other versions (those with the same running time).</param>
 /// <param name="Problems">For a made track still there, when listed: what is wrong with it ("gone": the file is no longer there; "copy": it holds most of the full track's lines; "duplicate": a newer one of the same kind and language is beside it).</param>
 public record TrackFixOut(
     string Id,
@@ -49,7 +50,17 @@ public record TrackFixOut(
     long FileWritten = 0,
     bool Undone = false,
     int SourceLines = 0,
-    IReadOnlyList<string>? Problems = null);
+    IReadOnlyList<string>? Problems = null,
+    IReadOnlyList<string>? Copies = null);
+
+/// <summary>
+/// A run of tracks made for many titles at once (a season or a show), one title at a time on the
+/// server: how far it has got, which title it is on, and each title refused with why.
+/// </summary>
+public record TrackBatchOut(bool Running, string Kind, string? Language, int Total, int Done, int Made, string? Current, IReadOnlyList<BatchRefusalOut> Refused, long StartedAt);
+
+/// <summary>A title a batch made no track for, and why (as the admin is told).</summary>
+public record BatchRefusalOut(string ItemId, string Message);
 
 /// <summary>A subtitle track of a title that Nitrate made: its stream index, kind ("signs", "foreign" or "styled"), and the change that made it (null for a file known only by its name; undoing the change removes it).</summary>
 public record MadeTrackOut(int Index, string Kind, string? FixId = null);
@@ -144,6 +155,100 @@ public class TrackFixer
         _listening = listening;
     }
 
+    private readonly object _batchLock = new();
+    private TrackBatchOut? _batch;
+
+    /// <summary>The last batch started (running or finished), or null.</summary>
+    public TrackBatchOut? Batch()
+    {
+        lock (_batchLock)
+        {
+            return _batch;
+        }
+    }
+
+    /// <summary>
+    /// Starts making a [kind] track ("signs" or "foreign") for each of [items] from its full text
+    /// subtitle track in [language] (the fullest one not for the hearing-impaired; null: any), one
+    /// at a time, in the background; a title with a track made already, or none to make it from,
+    /// is refused and the batch goes on. One batch at a time.
+    /// </summary>
+    public TrackBatchOut StartBatch(string user, IReadOnlyList<Guid> items, string kind, string? language)
+    {
+        if (kind is not ("signs" or "foreign"))
+        {
+            throw new TrackFixException("Unknown kind of track.");
+        }
+
+        lock (_batchLock)
+        {
+            if (_batch is { Running: true })
+            {
+                throw new TrackFixException("Tracks are already being made for other titles. Wait for those to finish first.");
+            }
+
+            _batch = new TrackBatchOut(true, kind, language, items.Count, 0, 0, null, Array.Empty<BatchRefusalOut>(), _time.GetUtcNow().ToUnixTimeMilliseconds());
+        }
+
+        _ = Task.Run(async () =>
+        {
+            foreach (var itemId in items)
+            {
+                var id = itemId.ToString("N", CultureInfo.InvariantCulture);
+                Update(b => b with { Current = id });
+                string? refused = null;
+                try
+                {
+                    var source = SourceFor(itemId, language) ?? throw new TrackFixException("It has no full text subtitle track in that language.");
+                    using var limit = new CancellationTokenSource(MakeTrackLimit);
+                    await MakeTrackAsync(user, itemId, kind, source, limit.Token).ConfigureAwait(false);
+                }
+                catch (TrackFixException e)
+                {
+                    refused = e.Message;
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    refused = e.Message;
+                    _log.LogWarning("Track fixes: a batch could not make a track for {Id}: {Message}", id, e.Message);
+                }
+
+                Update(b => b with
+                {
+                    Done = b.Done + 1,
+                    Made = refused == null ? b.Made + 1 : b.Made,
+                    Refused = refused == null ? b.Refused : b.Refused.Append(new BatchRefusalOut(id, refused)).ToList(),
+                });
+            }
+
+            Update(b => b with { Running = false, Current = null });
+        });
+        return Batch()!;
+    }
+
+    private void Update(Func<TrackBatchOut, TrackBatchOut> change)
+    {
+        lock (_batchLock)
+        {
+            if (_batch != null)
+            {
+                _batch = change(_batch);
+            }
+        }
+    }
+
+    /// <summary>The full text subtitle track of [itemId] to make from: in [language], not forced or made by Nitrate, plain before hearing-impaired, the fullest first.</summary>
+    private int? SourceFor(Guid itemId, string? language)
+    {
+        var lines = _facts?.Get(itemId)?.Subtitles.ToDictionary(f => f.Index, f => f.Lines);
+        return _sources.GetMediaStreams(itemId)
+            .Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsForced && !IsMade(s) && (language == null || Language3(s.Language) == Language3(language)))
+            .OrderBy(s => s.IsHearingImpaired)
+            .ThenByDescending(s => lines != null && lines.TryGetValue(s.Index, out var n) ? n : 0)
+            .Select(s => (int?)s.Index)
+            .FirstOrDefault();
+    }
+
     /// <summary>Every change kept, newest first.</summary>
     public IReadOnlyList<TrackFixOut> All() =>
         _db.Records(Kind, Owner).Select(r => JsonSerializer.Deserialize<TrackFixOut>(r.Value, Json)!).OrderByDescending(f => f.At).ToList();
@@ -165,7 +270,7 @@ public class TrackFixer
         }
         else
         {
-            if (fix.Kind is "signs" or "foreign" && (fix.SourceLines > 0 ? fix.SourceLines : FullLinesBeside(fix)) is var full && full > 0 && !TrackPicking.Partial(fix.Lines, full))
+            if (fix.Kind is "signs" or "foreign" or "forced" && (fix.SourceLines > 0 ? fix.SourceLines : FullLinesBeside(fix)) is var full && full > 0 && !TrackPicking.Partial(fix.Lines, full))
             {
                 problems.Add("copy");
             }
@@ -209,7 +314,9 @@ public class TrackFixer
     /// </summary>
     public IReadOnlyList<MadeTrackOut> MadeIn(Guid itemId)
     {
-        var kept = All().Where(f => !f.Undone && f.MadeFile != null).GroupBy(f => f.MadeFile!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+        var kept = All().Where(f => !f.Undone && f.MadeFile != null)
+            .SelectMany(f => new[] { f.MadeFile! }.Concat(f.Copies ?? Array.Empty<string>()).Select(path => (path, f)))
+            .GroupBy(p => p.path, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().f, StringComparer.Ordinal);
         return _sources.GetMediaStreams(itemId)
             .Where(s => s.Type == MediaStreamType.Subtitle && s.IsExternal && !string.IsNullOrEmpty(s.Path))
             .Select(s => kept.TryGetValue(s.Path!, out var f) ? new MadeTrackOut(s.Index, f.Kind, f.Id) : TrackPicking.MadeKind(s.Path) is { } k ? new MadeTrackOut(s.Index, k) : null)
@@ -338,7 +445,9 @@ public class TrackFixer
             ? kept
             : await PickAsync(itemId, kind, sourceIndex, cancellationToken).ConfigureAwait(false);
         var (item, path, full, picked, listeningNote) = (picking.Item, picking.Path, picking.Full, picking.Picked, picking.Note);
-        var made = MadePath(path, picking.SourceLanguage, kind, full.IsAss);
+        var made = picking.Sup != null
+            ? TrackPicking.MadeNames(path, MadeLanguage(picking.SourceLanguage), kind, "sup")[0]
+            : MadePath(path, picking.SourceLanguage, kind, full.IsAss);
         if (MadeAlready(path, picking.SourceLanguage, kind))
         {
             throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
@@ -346,16 +455,24 @@ public class TrackFixer
 
         try
         {
+            if (picking.Sup is { } sup)
+            {
+                await File.WriteAllBytesAsync(made, sup, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
             await using var file = new FileStream(made, FileMode.CreateNew, FileAccess.Write);
             await using var writer = new StreamWriter(file, new System.Text.UTF8Encoding(false));
             var script = TrackPicking.Write(full, picked.Select(p => p.Cue));
             await writer.WriteAsync(full.IsAss ? TrackPicking.MarkMade(script, kind == "signs" ? TrackPicking.MadeSigns : TrackPicking.MadeForeign) : script).ConfigureAwait(false);
+            }
         }
         catch (UnauthorizedAccessException)
         {
             throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
         }
 
+        var (copies, copyNote) = CopyToVersions(item, path, made, picking.SourceLanguage, kind);
         var evidence = picked.GroupBy(p => p.Why).ToDictionary(g => g.Key, g => g.Count());
         var fix = new TrackFixOut(
             Guid.NewGuid().ToString("N"),
@@ -368,11 +485,12 @@ public class TrackFixer
             MadeFile: made,
             Lines: picked.Count,
             Evidence: evidence,
-            SourceLines: full.Cues.Count);
+            SourceLines: picking.SourceLines,
+            Copies: copies.Count == 0 ? null : copies);
         Keep(fix);
         Rescan(item);
         RereadAfterRescan(item.Id, made, present: true);
-        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
+        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}{Copies}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote, copyNote == null ? string.Empty : "; " + copyNote);
         return fix;
     }
 
@@ -454,14 +572,89 @@ public class TrackFixer
 
     /// <summary>Whether a [kind] track in [language] made earlier (under any name it has had, SRT or ASS) is beside [video].</summary>
     private static bool MadeAlready(string video, string? language, string kind) =>
-        TrackPicking.MadeNames(video, MadeLanguage(language), kind, "srt").Any(File.Exists);
+        TrackPicking.MadeNames(video, MadeLanguage(language), kind, kind == "forced" ? "sup" : "srt").Any(File.Exists);
 
     /// <summary>The lines picked for a track, kept between a preview and making it.</summary>
-    private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, string? Note, string? SourceLanguage, DateTimeOffset At);
+    private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, string? Note, string? SourceLanguage, DateTimeOffset At, int SourceLines, byte[]? Sup = null);
+
+    /// <summary>Picture subtitle codecs a forced track can be taken from (Blu-ray PGS).</summary>
+    private static readonly HashSet<string> PgsCodecs = new(StringComparer.OrdinalIgnoreCase) { "pgssub", "hdmv_pgs_subtitle", "pgs", "sup" };
+
+    /// <summary>The words a made forced track's lines have in the preview (pictures, not text).</summary>
+    public const string ForcedPicture = "marked forced in the track";
+
+    /// <summary>
+    /// A forced track from [source], a Blu-ray picture track that marks its own forced subtitles:
+    /// only those, as a <c>.sup</c> of their own (<see cref="PgsForced.ForcedOnly"/>).
+    /// </summary>
+    private async Task<Picking> PickForcedAsync(Guid itemId, BaseItem item, string path, MediaStream source, CancellationToken cancellationToken)
+    {
+        if (!PgsCodecs.Contains(source.Codec ?? string.Empty))
+        {
+            throw new TrackFixException("Forced subtitles can only be taken from a Blu-ray picture track (PGS).");
+        }
+
+        if (MadeAlready(path, source.Language, "forced"))
+        {
+            throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
+        }
+
+        byte[] sup;
+        if (source.IsExternal && !string.IsNullOrEmpty(source.Path) && File.Exists(source.Path))
+        {
+            sup = await File.ReadAllBytesAsync(source.Path, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            sup = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ExtractSupAsync(path, source.Index, cancellationToken), cancellationToken, priority: true).ConfigureAwait(false)
+                ?? throw new TrackFixException("The picture subtitles could not be read from the file.");
+        }
+
+        var (forced, shown) = PgsForced.ForcedOnly(sup);
+        if (shown.Count == 0)
+        {
+            throw new TrackFixException("This track marks none of its subtitles as forced.");
+        }
+
+        var all = PgsForced.Read(sup).Count(s => s.Type == PgsForced.Pcs && PgsForced.Objects(s.Payload).Count > 0);
+        var picked = shown.Select(s => new PickedCue(new RawCue(s.StartMs, s.EndMs, string.Empty), ForcedPicture)).ToList();
+        var note = TrackPicking.Partial(picked.Count, all)
+            ? null
+            : $"The track marks {(int)Math.Round(100.0 * picked.Count / Math.Max(1, all))}% of its subtitles as forced, so this is close to a copy of it. Check it before making it.";
+        return new Picking(itemId, "forced", source.Index, item, path, new RawSubtitles(Array.Empty<RawCue>(), null), picked, note, source.Language, _time.GetUtcNow(), all, forced);
+    }
+
+    /// <summary>Picture subtitle stream [index] of [path] as a <c>.sup</c> (copied, not converted).</summary>
+    private async Task<byte[]?> ExtractSupAsync(string path, int index, CancellationToken cancellationToken)
+    {
+        if (_encoder == null)
+        {
+            return null;
+        }
+
+        var info = new System.Diagnostics.ProcessStartInfo(_encoder.EncoderPath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in new[] { "-v", "error", "-i", path, "-map", "0:" + index.ToString(CultureInfo.InvariantCulture), "-c", "copy", "-f", "sup", "-" })
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("ffmpeg did not start");
+        _ = process.StandardError.ReadToEndAsync(cancellationToken);
+        using var memory = new MemoryStream();
+        await process.StandardOutput.BaseStream.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        return process.ExitCode == 0 && memory.Length > 0 ? memory.ToArray() : null;
+    }
 
     private async Task<Picking> PickAsync(Guid itemId, string kind, int sourceIndex, CancellationToken cancellationToken)
     {
-        if (kind is not ("signs" or "foreign"))
+        if (kind is not ("signs" or "foreign" or "forced"))
         {
             throw new TrackFixException("Unknown kind of track.");
         }
@@ -470,6 +663,10 @@ public class TrackFixer
         var streams = _sources.GetMediaStreams(itemId).ToList();
         var source = streams.FirstOrDefault(s => s.Index == sourceIndex && s.Type == MediaStreamType.Subtitle)
             ?? throw new TrackFixException("The title has no such subtitle track.");
+        if (kind == "forced")
+        {
+            return await PickForcedAsync(itemId, item, path, source, cancellationToken).ConfigureAwait(false);
+        }
         if (!source.IsTextSubtitleStream)
         {
             throw new TrackFixException("Tracks can only be made from text subtitles, not picture-based ones.");
@@ -602,7 +799,7 @@ public class TrackFixer
             KeepHeard(itemId, sourceIndex, picked);
         }
 
-        return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note.Length == 0 ? null : note, source.Language, _time.GetUtcNow());
+        return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note.Length == 0 ? null : note, source.Language, _time.GetUtcNow(), full.Cues.Count);
     }
 
     /// <summary>The longest styled script accepted from an app (a feature film's is well under a megabyte).</summary>
@@ -685,11 +882,14 @@ public class TrackFixer
                 cancellationToken,
                 priority: true).ConfigureAwait(false);
         }
-        else if (fix.MadeFile != null && File.Exists(fix.MadeFile))
+        else if (fix.MadeFile != null)
         {
             try
             {
-                File.Delete(fix.MadeFile);
+                foreach (var file in new[] { fix.MadeFile }.Concat(fix.Copies ?? Array.Empty<string>()).Where(File.Exists))
+                {
+                    File.Delete(file);
+                }
             }
             catch (UnauthorizedAccessException)
             {
@@ -705,6 +905,20 @@ public class TrackFixer
             if (fix.MadeFile != null)
             {
                 RereadAfterRescan(itemId, fix.MadeFile, present: false);
+            }
+
+            // The copies beside the title's other versions: each version is rescanned and read again.
+            if (fix.Copies is { Count: > 0 } copies)
+            {
+                foreach (var (version, versionPath) in OtherVersions(item, fix.Path))
+                {
+                    var stem = System.IO.Path.GetFileNameWithoutExtension(versionPath) + ".";
+                    if (copies.FirstOrDefault(c => System.IO.Path.GetFileName(c).StartsWith(stem, StringComparison.Ordinal)) is { } copy)
+                    {
+                        Rescan(version);
+                        RereadAfterRescan(version.Id, copy, present: false);
+                    }
+                }
             }
         }
 
@@ -908,6 +1122,84 @@ public class TrackFixer
     }
 
     private void Keep(TrackFixOut fix) => _db.PutRecord(Kind, Owner, fix.Id, JsonSerializer.Serialize(fix, Json), fix.At);
+
+    /// <summary>[item]'s other versions (other files of the same title) and their files, apart from [path].</summary>
+    private IEnumerable<(BaseItem Item, string Path)> OtherVersions(BaseItem item, string path)
+    {
+        IReadOnlyList<MediaBrowser.Model.Dto.MediaSourceInfo> versions;
+        try
+        {
+            versions = _sources.GetStaticMediaSources(item, false, null);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            yield break;
+        }
+
+        foreach (var v in versions.Where(v => !string.IsNullOrEmpty(v.Path) && !string.Equals(v.Path, path, StringComparison.Ordinal)))
+        {
+            if (Guid.TryParse(v.Id, out var id) && _library.GetItemById(id) is { } versionItem)
+            {
+                yield return (versionItem, v.Path!);
+            }
+        }
+    }
+
+    /// <summary>The longest two versions' running times may differ for a made track to be copied between them.</summary>
+    public static readonly TimeSpan SameCut = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Copies [made] beside [item]'s other versions (another file of the same title, a 4K copy say)
+    /// whose running time matches within <see cref="SameCut"/>, so each version has the track; a
+    /// version of another length (another cut) is left out, said in the returned note.
+    /// </summary>
+    private (List<string> Copies, string? Note) CopyToVersions(BaseItem item, string path, string made, string? language, string kind)
+    {
+        var copies = new List<string>();
+        var skipped = new List<string>();
+        IReadOnlyList<MediaBrowser.Model.Dto.MediaSourceInfo> versions;
+        try
+        {
+            versions = _sources.GetStaticMediaSources(item, false, null);
+        }
+        catch (Exception e) when (e is InvalidOperationException or ArgumentException)
+        {
+            return (copies, null);
+        }
+
+        var own = versions.FirstOrDefault(v => string.Equals(v.Path, path, StringComparison.Ordinal));
+        foreach (var version in versions.Where(v => !string.IsNullOrEmpty(v.Path) && !string.Equals(v.Path, path, StringComparison.Ordinal) && File.Exists(v.Path)))
+        {
+            if (own?.RunTimeTicks is not { } mine || version.RunTimeTicks is not { } theirs || Math.Abs(mine - theirs) > SameCut.Ticks)
+            {
+                skipped.Add(System.IO.Path.GetFileName(version.Path!));
+                continue;
+            }
+
+            var copy = TrackPicking.MadeNames(version.Path!, MadeLanguage(language), kind, System.IO.Path.GetExtension(made).TrimStart('.'))[0];
+            if (File.Exists(copy))
+            {
+                continue;
+            }
+
+            try
+            {
+                File.Copy(made, copy);
+                copies.Add(copy);
+                if (Guid.TryParse(version.Id, out var versionId) && _library.GetItemById(versionId) is { } versionItem)
+                {
+                    Rescan(versionItem);
+                    RereadAfterRescan(versionId, copy, present: true);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                skipped.Add(System.IO.Path.GetFileName(version.Path!));
+            }
+        }
+
+        return (copies, skipped.Count == 0 ? null : $"not copied beside {string.Join(", ", skipped)} (another length, or not writable)");
+    }
 
     /// <summary>
     /// Whether [facts] still describe [itemId]'s subtitle streams: a track made or removed beside the

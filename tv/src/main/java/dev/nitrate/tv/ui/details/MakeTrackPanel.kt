@@ -58,6 +58,11 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
     var sources by remember { mutableStateOf<List<TrackChoice>?>(null) }
     var source by remember { mutableStateOf<Int?>(null) }
     var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var pictures by remember { mutableStateOf(emptySet<Int>()) }
+    // A picture track gives only its forced subtitles; a text track signs and songs or foreign lines.
+    LaunchedEffect(source, pictures) {
+        kind = if (source in pictures) TrackFixes.FORCED else if (kind == TrackFixes.FORCED) TrackFixes.SIGNS else kind
+    }
     var finding by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<dev.nitrate.core.diagnostics.TrackPreview?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -65,10 +70,11 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
     val first = remember { FocusRequester() }
     LaunchedEffect(item.id) {
         val setup = runCatching { container.trackSetup(item) }.getOrNull()
-        val full = setup?.labels?.kinds?.values.orEmpty()
-            .filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }
-            .map { it.stream.index }.toSet()
-        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full }
+        val kinds = setup?.labels?.kinds?.values.orEmpty().filter { !it.made }
+        val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()
+        // Blu-ray picture tracks (PGS): their own forced subtitles can be taken out as a track.
+        pictures = kinds.filter { it.kind.dialogue && TrackFixes.isPgs(it.stream.codec) }.map { it.stream.index }.toSet()
+        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
         source = sources?.firstOrNull()?.index
     }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 560) {
@@ -111,17 +117,18 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
                 else -> {
-                    listOf(
+                    (if (source in pictures) listOf(Triple(TrackFixes.FORCED, R.string.make_track_forced, R.string.make_track_forced_detail))
+                    else listOf(
                         Triple(TrackFixes.SIGNS, R.string.make_track_signs, R.string.make_track_signs_detail),
                         Triple(TrackFixes.FOREIGN, R.string.make_track_foreign, R.string.make_track_foreign_detail),
-                    ).forEach { (k, title, detail) ->
+                    )).forEach { (k, title, detail) ->
                         ListItem(
                             selected = kind == k,
                             onClick = { kind = k },
                             headlineContent = { Text(stringResource(title)) },
                             supportingContent = { Text(stringResource(detail)) },
                             trailingContent = if (kind == k) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
-                            modifier = if (k == TrackFixes.SIGNS) Modifier.focusRequester(first) else Modifier,
+                            modifier = if (k == TrackFixes.SIGNS || k == TrackFixes.FORCED) Modifier.focusRequester(first) else Modifier,
                         )
                     }
                     list.forEach { choice ->

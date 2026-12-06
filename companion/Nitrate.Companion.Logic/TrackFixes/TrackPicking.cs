@@ -54,6 +54,9 @@ public static partial class TrackPicking
     /// <summary>See <see cref="MadeSigns"/>.</summary>
     public const string MadeForeign = "Nitrate foreign lines";
 
+    /// <summary>See <see cref="MadeSigns"/>: the forced subtitles a picture track marks inside itself.</summary>
+    public const string MadeForced = "Nitrate forced subtitles";
+
     /// <summary>What earlier releases named made tracks (still found as made, never made twice).</summary>
     private static readonly string[] EarlierMade = ["Signs and songs", "Foreign lines"];
 
@@ -68,7 +71,7 @@ public static partial class TrackPicking
     public static string? MadeKind(string? path)
     {
         var name = System.IO.Path.GetFileName(path ?? string.Empty);
-        foreach (var (label, kind) in new[] { (MadeSigns, "signs"), (MadeForeign, "foreign"), (EarlierMade[0], "signs"), (EarlierMade[1], "foreign") })
+        foreach (var (label, kind) in new[] { (MadeSigns, "signs"), (MadeForeign, "foreign"), (MadeForced, "forced"), (EarlierMade[0], "signs"), (EarlierMade[1], "foreign") })
         {
             if (name.Contains("." + label + ".forced.", StringComparison.OrdinalIgnoreCase))
             {
@@ -84,8 +87,14 @@ public static partial class TrackPicking
     {
         var folder = System.IO.Path.GetDirectoryName(video) ?? string.Empty;
         var stem = System.IO.Path.GetFileNameWithoutExtension(video);
-        var labels = kind == "signs" ? new[] { MadeSigns, EarlierMade[0] } : new[] { MadeForeign, EarlierMade[1] };
-        return labels.SelectMany(l => new[] { ext, ext == "ass" ? "srt" : "ass" }.Select(e => System.IO.Path.Combine(folder, $"{stem}.{language3}.{l}.forced.{e}"))).ToList();
+        var labels = kind switch
+        {
+            "signs" => new[] { MadeSigns, EarlierMade[0] },
+            "forced" => new[] { MadeForced },
+            _ => new[] { MadeForeign, EarlierMade[1] },
+        };
+        var exts = ext == "sup" ? new[] { "sup" } : new[] { ext, ext == "ass" ? "srt" : "ass" };
+        return labels.SelectMany(l => exts.Select(e => System.IO.Path.Combine(folder, $"{stem}.{language3}.{l}.forced.{e}"))).ToList();
     }
 
     /// <summary>A made ASS script marked as Nitrate's in its header (a comment line other programs skip); SRT has no place for one.</summary>

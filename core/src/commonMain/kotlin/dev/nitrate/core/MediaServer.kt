@@ -488,6 +488,12 @@ interface MediaServer {
     /** Undoes a track fix: the tags put back, or the made track removed. */
     suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
+    /** Starts making a [kind] track for each of [itemIds] on the Companion (`trackbatch`, admins), from its full text track in [language]. */
+    suspend fun startTrackBatch(itemIds: List<String>, kind: String, language: String?): dev.nitrate.core.diagnostics.TrackBatch = throw UnsupportedOperationException()
+
+    /** How the last batch is going, or null when none was started. */
+    suspend fun trackBatch(): dev.nitrate.core.diagnostics.TrackBatch? = null
+
     /** The account's language settings (Jellyfin's profile → Playback and Subtitles). */
     suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages = dev.nitrate.core.playback.AccountLanguages()
 

@@ -108,6 +108,7 @@ internal fun MorePanel(
     val year = item.productionYear
     val easyMode = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
     val makeTrackLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.make_track_entry)
+    val makeTracksLabel = androidx.compose.ui.res.stringResource(if (item.kind == ItemKind.SEASON) dev.nitrate.tv.R.string.make_tracks_entry_season else dev.nitrate.tv.R.string.make_tracks_entry_show)
     val fromYear = year?.let { stringResource(R.string.details_more_from_year, it.toString()) }
     if (open == null) {
         val first = remember { FocusRequester() }
@@ -129,6 +130,10 @@ internal fun MorePanel(
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(Triple(makeTrackLabel, null, { open = "maketrack" }))
                 }
+                // The same for every episode of a show or season, made on the server.
+                if (makesTracksFor(item) && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE in features && !easyMode) {
+                    add(Triple(makeTracksLabel, null, { open = "maketracks" }))
+                }
             }
             entries.forEachIndexed { i, (label, note, action) ->
                 ListItem(
@@ -144,6 +149,7 @@ internal fun MorePanel(
     }
     when (open) {
         "maketrack" -> if (container != null) MakeTrackPanel(container, item, onDismiss)
+        "maketracks" -> if (container != null) MakeTracksPanel(container, item, onDismiss)
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
         "chat" -> EarlierChatDialog(repository, item.id, onDismiss)

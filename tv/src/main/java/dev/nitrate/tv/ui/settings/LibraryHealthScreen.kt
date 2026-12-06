@@ -286,6 +286,7 @@ private fun trackFixSummary(fix: TrackFix): String {
         "tags" -> pluralStringResource(R.plurals.track_change_tags, fix.changes.size, fix.changes.size)
         TrackFixes.SIGNS -> pluralStringResource(R.plurals.track_change_signs, fix.lines, fix.lines)
         TrackFixes.STYLED -> pluralStringResource(R.plurals.track_change_styled, fix.lines, fix.lines)
+        TrackFixes.FORCED -> pluralStringResource(R.plurals.track_change_forced, fix.lines, fix.lines)
         else -> pluralStringResource(R.plurals.track_change_foreign, fix.lines, fix.lines)
     }
     return if (fix.undone) stringResource(R.string.track_change_undone, what) else what

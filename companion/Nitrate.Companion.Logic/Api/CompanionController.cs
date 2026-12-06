@@ -105,6 +105,8 @@ public class CompanionController : ControllerBase
         features.Add("tracks");
         // Admin tools that change files: POST /Nitrate/TrackFixes/Tags and /Track, GET /Nitrate/TrackFixes, POST /Nitrate/TrackFixes/{id}/Undo.
         features.Add("trackfixes");
+        // Tracks made for many titles at once (a season), on the server (TrackFixes/Batch).
+        features.Add("trackbatch");
         // Smart subtitle styling: GET /Nitrate/Tracks/{itemId}/Lines/{index} (a track's foreign-language stretches).
         features.Add("smartlines");
         features.Add("intros");

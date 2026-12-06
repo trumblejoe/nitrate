@@ -82,6 +82,8 @@ import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.mobile.platform.rememberArtworkColor
 import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.make_tracks_entry_season
+import dev.nitrate.mobile.ui.res.make_tracks_entry_show
 import dev.nitrate.mobile.ui.res.details_screen_add_to_list
 import dev.nitrate.mobile.ui.res.details_screen_albums
 import dev.nitrate.mobile.ui.res.details_screen_back
@@ -819,6 +821,11 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
             entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
         }
+        // The same for every episode of a show or season, made on the server.
+        if ((item.kind == ItemKind.SERIES || item.kind == ItemKind.SEASON) && container.account.value?.isAdmin == true &&
+            container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE) && !LocalDisplayPrefs.current.easyMode) {
+            entry(org.jetbrains.compose.resources.stringResource(if (item.kind == ItemKind.SEASON) dev.nitrate.mobile.ui.res.Res.string.make_tracks_entry_season else dev.nitrate.mobile.ui.res.Res.string.make_tracks_entry_show), null) { open = "maketracks" }
+        }
     }
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
@@ -827,6 +834,7 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
         "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
+        "maketracks" -> MakeTracksDialog(actions, item, onDismiss)
     }
 }
 

@@ -2221,6 +2221,8 @@ class JellyfinClient(
     override suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
         if (companionHas(dev.nitrate.core.diagnostics.TrackFixes.FEATURE)) companionApi.trackFixes() else emptyList()
     override suspend fun undoTrackFix(id: String) = companionApi.undoTrackFix(id)
+    override suspend fun startTrackBatch(itemIds: List<String>, kind: String, language: String?) = companionApi.startTrackBatch(itemIds, kind, language)
+    override suspend fun trackBatch() = if (companionHas(dev.nitrate.core.diagnostics.TrackFixes.BATCH_FEATURE)) runCatching { companionApi.trackBatch() }.getOrNull() else null
     override suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages {
         val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: return dev.nitrate.core.playback.AccountLanguages()
         fun text(key: String) = (config[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }

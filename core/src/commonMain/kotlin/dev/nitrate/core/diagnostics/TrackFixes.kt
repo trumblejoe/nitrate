@@ -15,7 +15,35 @@ object TrackFixes {
     const val FOREIGN = "foreign"
     /** A smart-styled track saved beside a title (Save as a track). */
     const val STYLED = "styled"
+    /** The forced subtitles a Blu-ray picture track (PGS) marks inside itself, as a track of their own. */
+    const val FORCED = "forced"
+    /** The Companion makes tracks for many titles at once (`TrackFixes/Batch`). */
+    const val BATCH_FEATURE = "trackbatch"
+
+    /** Picture subtitle codecs the forced subtitles can be taken from. */
+    fun isPgs(codec: String?): Boolean = codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup")
 }
+
+/**
+ * Tracks being made for many titles at once (a season or a show) on the Companion: how far it has
+ * got ([done] of [total], [made] of them), the title it is on ([current]), and each title refused
+ * with the Companion's reason.
+ */
+@kotlinx.serialization.Serializable
+data class TrackBatch(
+    val running: Boolean,
+    val kind: String,
+    val language: String? = null,
+    val total: Int = 0,
+    val done: Int = 0,
+    val made: Int = 0,
+    val current: String? = null,
+    val refused: List<BatchRefusal> = emptyList(),
+)
+
+/** A title a batch made no track for, and the Companion's reason. */
+@kotlinx.serialization.Serializable
+data class BatchRefusal(val itemId: String, val message: String)
 
 /** One track's new tags (null: unchanged), with its name for the confirmation ("English · Full"). */
 @Serializable

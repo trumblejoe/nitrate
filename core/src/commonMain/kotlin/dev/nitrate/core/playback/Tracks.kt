@@ -43,6 +43,12 @@ enum class TrackMark {
 
     /** A file beside the video (Jellyfin's word), whoever made it. */
     EXTERNAL,
+
+    /** An audio track of commentary. */
+    COMMENTARY,
+
+    /** An audio track describing the picture, for people who are blind or have low vision. */
+    AUDIO_DESCRIPTION,
 }
 
 /**
@@ -64,7 +70,11 @@ fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
         val base = s.toChoice()
         val original = soundChoice && TrackKinds.isOriginal(s, labels.originalLanguage) && !TrackKinds.isCommentary(s) && !AudioDescription.isDescribed(s)
         base.copy(
-            marks = listOfNotNull(TrackMark.ORIGINAL.takeIf { original }) + base.marks,
+            marks = listOfNotNull(
+                TrackMark.ORIGINAL.takeIf { original },
+                TrackMark.COMMENTARY.takeIf { TrackKinds.isCommentary(s) },
+                TrackMark.AUDIO_DESCRIPTION.takeIf { AudioDescription.isDescribed(s) },
+            ) + base.marks,
             recommended = labels.recommendedAudio == s.index,
         )
     }

@@ -47,11 +47,12 @@ data class TrackFacts(
 /** A subtitle track Nitrate made: its stream index, [kind] ("signs", "foreign" or "styled"), and the change that made it ([fixId]: undoing it removes the track; null when known only by its file's name). */
 @Serializable
 data class MadeTrack(val index: Int, val kind: String, val fixId: String? = null) {
-    /** What it was made to hold. */
-    val content: SubtitleContent
+    /** What it was made to hold; null for forced subtitles taken from a picture track (signs or foreign lines, by its language). */
+    val content: SubtitleContent?
         get() = when (kind) {
             "signs" -> SubtitleContent.SIGNS
             "foreign" -> SubtitleContent.FOREIGN_LINES
+            "forced" -> null
             else -> SubtitleContent.FULL
         }
 }
@@ -154,7 +155,7 @@ object TrackKinds {
             s.index to when {
                 made == null -> known
                 known.fromContents -> known.copy(made = true, madeFix = made.fixId)
-                else -> KnownSubtitle(s, made.content, fromContents = false, made = true, madeFix = made.fixId)
+                else -> KnownSubtitle(s, made.content ?: known.kind, fromContents = false, made = true, madeFix = made.fixId)
             }
         }
     }

@@ -291,6 +291,19 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
         call { client.get("Nitrate", "TrackFixes") }.decode<List<dev.nitrate.core.diagnostics.TrackFix>>().map { it.copy(itemId = normalizeId(it.itemId)) }
 
+    /** Starts making tracks for many titles on the server. */
+    suspend fun startTrackBatch(itemIds: List<String>, kind: String, language: String?): dev.nitrate.core.diagnostics.TrackBatch =
+        JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackBatch>(refusable {
+            client.http.post(client.url("Nitrate", "TrackFixes", "Batch")) { json(TrackBatchDto(itemIds.map { it.replace("-", "") }, kind, language)) }
+        }.bodyAsText()).let { b -> b.copy(current = b.current?.let(::normalizeId), refused = b.refused.map { it.copy(itemId = normalizeId(it.itemId)) }) }
+
+    /** How the last batch is going; null when none was started. */
+    suspend fun trackBatch(): dev.nitrate.core.diagnostics.TrackBatch? {
+        val response = call { client.get("Nitrate", "TrackFixes", "Batch") }
+        if (response.status.value == 204) return null
+        return response.decode<dev.nitrate.core.diagnostics.TrackBatch>().let { b -> b.copy(current = b.current?.let(::normalizeId), refused = b.refused.map { it.copy(itemId = normalizeId(it.itemId)) }) }
+    }
+
     /** Undoes change [id]. */
     suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = trackFix {
         client.http.post(client.url("Nitrate", "TrackFixes", id, "Undo")) { with(client) { auth() } }
@@ -923,6 +936,9 @@ internal data class SaveStyledDto(val itemId: String, val sourceIndex: Int, val 
 
 @kotlinx.serialization.Serializable
 internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int, val previewId: String? = null)
+
+@kotlinx.serialization.Serializable
+internal data class TrackBatchDto(val itemIds: List<String>, val kind: String, val language: String? = null)
 
 @kotlinx.serialization.Serializable
 internal data class TrackFixProblemDto(val message: String? = null)

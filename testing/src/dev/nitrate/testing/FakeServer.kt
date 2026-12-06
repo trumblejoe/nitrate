@@ -236,6 +236,14 @@ class FakeServer : MediaServer {
     override suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String) =
         dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_400_000L, "joe", itemId, "styled", madeFile = "Styled.ass",
             lines = script.lines().count { it.startsWith("Dialogue:") }).also { trackFixesMade.add(0, it) }
+    /** The last batch started: every title but the first made, the first refused. */
+    var lastBatch: dev.nitrate.core.diagnostics.TrackBatch? = null
+    override suspend fun startTrackBatch(itemIds: List<String>, kind: String, language: String?) =
+        dev.nitrate.core.diagnostics.TrackBatch(
+            running = false, kind = kind, language = language, total = itemIds.size, done = itemIds.size, made = (itemIds.size - 1).coerceAtLeast(0),
+            refused = itemIds.take(1).map { dev.nitrate.core.diagnostics.BatchRefusal(it, "It has no full text subtitle track in that language.") },
+        ).also { lastBatch = it }
+    override suspend fun trackBatch() = lastBatch
     override suspend fun undoTrackFix(id: String) = trackFixesMade.first { it.id == id }.copy(undone = true).also { u -> trackFixesMade.replaceAll { if (it.id == id) u else it } }
 
 

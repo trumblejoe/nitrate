@@ -495,11 +495,13 @@ class DownloadManager(
      * Image subtitles (PGS, VobSub) only survive in originals.
      */
     private suspend fun downloadSubtitles(record: DownloadRecord, source: MediaSource, dir: Path, transcoded: Boolean): List<LocalSubtitle> =
-        source.streams.filter { it.kind == StreamKind.SUBTITLE && subtitleMimeType(it.codec) != null && (transcoded || it.isExternal) }
+        source.streams.filter { it.kind == StreamKind.SUBTITLE && (subtitleMimeType(it.codec) != null && (transcoded || it.isExternal) || it.isExternal && isPgs(it.codec)) }
             .mapNotNull { s ->
                 val format = when (s.codec?.lowercase()) {
                     "ass", "ssa" -> "ass"
                     "vtt", "webvtt" -> "vtt"
+                    // A picture subtitle file beside the video (a forced track Nitrate made, say): the server hands it over as it is.
+                    "pgssub", "pgs", "hdmv_pgs_subtitle", "sup" -> "sup"
                     else -> "srt"
                 }
                 val file = "sub-${s.index}.$format"
@@ -637,7 +639,7 @@ class DownloadManager(
         val source = record.source ?: return null
         val dir = dirFor(record)
         val subtitles = record.subtitles.mapNotNull { s ->
-            val mime = subtitleMimeType(s.codec) ?: return@mapNotNull null
+            val mime = subtitleMimeType(s.codec) ?: "application/pgs".takeIf { isPgs(s.codec) } ?: return@mapNotNull null
             ExternalSubtitle(s.streamIndex, Path(dir, s.file).toString(), mime, s.language, s.title ?: s.language ?: "Subtitle ${s.streamIndex}")
         }
         val (audioIndex, subtitleIndex) = DownloadTracks.pick(source)
@@ -850,3 +852,6 @@ internal fun fontFileName(name: String?, index: Int): String {
     val base = name?.substringAfterLast('/')?.substringAfterLast('\\')?.replace(Regex("[^A-Za-z0-9._ -]"), "_")?.trim('.', ' ')
     return base?.takeIf { it.isNotEmpty() }?.take(100) ?: "font-$index.ttf"
 }
+
+/** A PGS (Blu-ray picture) subtitle codec, as the server or a downloaded file names it. */
+internal fun isPgs(codec: String?): Boolean = codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup")

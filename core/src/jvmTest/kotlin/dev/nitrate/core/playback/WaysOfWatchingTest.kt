@@ -289,6 +289,23 @@ class WaysOfWatchingTest {
         assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), read8.marks)
     }
 
+    @Test fun `audio lists mark commentary and audio description`() {
+        val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), audio(3, "eng", "Director's Commentary"), audio(4, "eng", "Audio Description")), emptyList())
+        val audio = source.audioChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
+        assertEquals(listOf(TrackMark.ORIGINAL), audio.single { it.index == 1 }.marks)
+        assertEquals(listOf(TrackMark.COMMENTARY), audio.single { it.index == 3 }.marks)
+        assertEquals(listOf(TrackMark.AUDIO_DESCRIPTION), audio.single { it.index == 4 }.marks)
+    }
+
+    @Test fun `forced subtitles taken from a picture track are named by their language until read`() {
+        // An English forced track beside a Japanese show translates its signs.
+        val made = MediaStream(9, StreamKind.SUBTITLE, language = "eng", title = "Nitrate forced subtitles", isForced = true, isExternal = true, codec = "PGSSUB")
+        val (source, read, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), made), emptyList())
+        val kinds = TrackKinds.subtitles(source, read.copy(made = listOf(MadeTrack(9, "forced", "fx9"))), original)
+        assertEquals(SubtitleContent.SIGNS, kinds.getValue(9).kind)
+        assertEquals("fx9", kinds.getValue(9).madeFix)
+    }
+
     @Test fun `the admin page lists each language with counts of people, never names`() {
         val lines = HouseholdLines.lines(HouseholdWays(listOf(
             HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES, mapOf(WayOfWatching.ORIGINAL_SUBTITLES to 4, WayOfWatching.DUB to 1)),

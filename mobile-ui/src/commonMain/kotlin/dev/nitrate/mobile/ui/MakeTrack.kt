@@ -32,6 +32,18 @@ import dev.nitrate.core.diagnostics.TrackFixes
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.SubtitleContent
 import dev.nitrate.core.playback.TrackChoice
+import dev.nitrate.mobile.ui.res.make_track_forced
+import dev.nitrate.mobile.ui.res.make_track_forced_detail
+import dev.nitrate.mobile.ui.res.make_tracks_title
+import dev.nitrate.mobile.ui.res.make_tracks_progress
+import dev.nitrate.mobile.ui.res.make_tracks_note
+import dev.nitrate.mobile.ui.res.make_tracks_now
+import dev.nitrate.mobile.ui.res.make_tracks_refused
+import dev.nitrate.mobile.ui.res.make_tracks_no_episodes
+import dev.nitrate.mobile.ui.res.make_tracks_no_language
+import dev.nitrate.mobile.ui.res.make_tracks_language
+import dev.nitrate.mobile.ui.res.make_tracks_count
+import dev.nitrate.mobile.ui.res.make_tracks_start
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
@@ -79,6 +91,11 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
     var sources by remember { mutableStateOf<List<TrackChoice>?>(null) }
     var source by remember { mutableStateOf<Int?>(null) }
     var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var pictures by remember { mutableStateOf(emptySet<Int>()) }
+    // A picture track gives only its forced subtitles; a text track signs and songs or foreign lines.
+    LaunchedEffect(source, pictures) {
+        kind = if (source in pictures) TrackFixes.FORCED else if (kind == TrackFixes.FORCED) TrackFixes.SIGNS else kind
+    }
     var finding by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<TrackPreview?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -86,10 +103,11 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
     LaunchedEffect(item.id) {
         val setup = runCatching { actions.container.trackSetup(item) }.getOrNull()
         // The full text subtitle tracks, named by language and kind.
-        val full = setup?.labels?.kinds?.values.orEmpty()
-            .filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }
-            .map { it.stream.index }.toSet()
-        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full }
+        val kinds = setup?.labels?.kinds?.values.orEmpty().filter { !it.made }
+        val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()
+        // Blu-ray picture tracks (PGS): their own forced subtitles can be taken out as a track.
+        pictures = kinds.filter { it.kind.dialogue && TrackFixes.isPgs(it.stream.codec) }.map { it.stream.index }.toSet()
+        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
         source = sources?.firstOrNull()?.index
     }
     NitrateDialog(
@@ -116,10 +134,11 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     list == null -> CircularProgressIndicator()
                     list.isEmpty() -> Text(stringResource(Res.string.make_track_no_source))
                     else -> {
-                        listOf(
+                        (if (source in pictures) listOf(Triple(TrackFixes.FORCED, Res.string.make_track_forced, Res.string.make_track_forced_detail))
+                        else listOf(
                             Triple(TrackFixes.SIGNS, Res.string.make_track_signs, Res.string.make_track_signs_detail),
                             Triple(TrackFixes.FOREIGN, Res.string.make_track_foreign, Res.string.make_track_foreign_detail),
-                        ).forEach { (k, title, detail) ->
+                        )).forEach { (k, title, detail) ->
                             ListItem(
                                 modifier = Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
                                 leadingContent = { RadioButton(selected = kind == k, onClick = null) },
@@ -163,5 +182,91 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
             }
         },
         dismissButton = if (result == null && !sources.isNullOrEmpty()) ({ TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }) else null,
+    )
+}
+
+/**
+ * Show or season details → More → Make subtitle tracks for this season… (admins, Companion
+ * `trackbatch`): signs and songs or foreign-language lines for every episode, from its full text
+ * subtitles in one language, made one at a time on the server (it goes on if this is closed); how
+ * far it has got, and each episode refused with why.
+ */
+@Composable
+fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
+    val container = actions.container
+    val scope = rememberCoroutineScope()
+    var episodes by remember { mutableStateOf<List<MediaItem>?>(null) }
+    var languages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var language by remember { mutableStateOf<String?>(null) }
+    var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var batch by remember { mutableStateOf<dev.nitrate.core.diagnostics.TrackBatch?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(item.id) {
+        val list = runCatching { container.episodesOf(item) }.getOrDefault(emptyList())
+        languages = container.batchLanguages(list)
+        language = languages.firstOrNull()
+        episodes = list
+        batch = container.trackBatch()?.takeIf { it.running }
+    }
+    LaunchedEffect(batch?.running) {
+        while (batch?.running == true) {
+            kotlinx.coroutines.delay(3_000)
+            container.trackBatch()?.let { batch = it }
+        }
+    }
+    val numbers = remember(episodes) { episodes.orEmpty().associate { it.id to dev.nitrate.core.diagnostics.HealthLabels.of(it) } }
+    NitrateDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.make_tracks_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val list = episodes
+                val b = batch
+                when {
+                    b != null -> {
+                        Text(stringResource(Res.string.make_tracks_progress, b.done, b.total, b.made))
+                        if (b.running) Text(stringResource(Res.string.make_tracks_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        b.current?.let { id -> numbers[id]?.let { Text(stringResource(Res.string.make_tracks_now, it), style = MaterialTheme.typography.bodySmall) } }
+                        b.refused.forEach { r -> Text(stringResource(Res.string.make_tracks_refused, numbers[r.itemId] ?: r.itemId, r.message), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    }
+                    list == null -> CircularProgressIndicator()
+                    list.isEmpty() || languages.isEmpty() -> Text(stringResource(if (list.isEmpty()) Res.string.make_tracks_no_episodes else Res.string.make_tracks_no_language))
+                    else -> {
+                        listOf(
+                            Triple(TrackFixes.SIGNS, Res.string.make_track_signs, Res.string.make_track_signs_detail),
+                            Triple(TrackFixes.FOREIGN, Res.string.make_track_foreign, Res.string.make_track_foreign_detail),
+                        ).forEach { (k, title, detail) ->
+                            ListItem(
+                                modifier = Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
+                                leadingContent = { RadioButton(selected = kind == k, onClick = null) },
+                                headlineContent = { Text(stringResource(title)) },
+                                supportingContent = { Text(stringResource(detail)) },
+                            )
+                        }
+                        languages.forEach { l ->
+                            ListItem(
+                                modifier = Modifier.selectable(selected = language == l, role = Role.RadioButton) { language = l },
+                                leadingContent = { RadioButton(selected = language == l, onClick = null) },
+                                headlineContent = { Text(stringResource(Res.string.make_tracks_language, dev.nitrate.core.playback.languageName(l))) },
+                            )
+                        }
+                        Text(pluralStringResource(Res.plurals.make_tracks_count, list.size, list.size), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val list = episodes
+            if (batch == null && !list.isNullOrEmpty() && languages.isNotEmpty()) TextButton(onClick = {
+                scope.launch {
+                    runCatching { container.startTrackBatch(list, kind, language) }
+                        .onSuccess { batch = it }
+                        .onFailure { error = it.message }
+                }
+            }) { Text(stringResource(Res.string.make_tracks_start)) }
+            else TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+        },
+        dismissButton = if (batch == null && !episodes.isNullOrEmpty() && languages.isNotEmpty()) ({ TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }) else null,
     )
 }

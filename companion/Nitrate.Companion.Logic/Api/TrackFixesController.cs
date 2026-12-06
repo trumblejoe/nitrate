@@ -33,6 +33,9 @@ public record SaveStyledIn(Guid ItemId, int SourceIndex, string? Script);
 /// <param name="PreviewId">A preview's id: the track is made from its lines.</param>
 public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? PreviewId = null);
 
+/// <summary>Tracks to make for many titles at once: their ids, the kind, and the subtitles' language (null: any).</summary>
+public record TrackBatchIn(IReadOnlyList<Guid>? ItemIds, string? Kind, string? Language);
+
 /// <summary>Why a fix could not be made, in words for the admin.</summary>
 /// <param name="Message">The reason.</param>
 public record TrackFixProblem(string Message);
@@ -97,6 +100,37 @@ public class TrackFixesController : ControllerBase
         _ = cancellationToken;
         using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
         return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.PreviewId)).ConfigureAwait(false);
+    }
+
+    /// <summary>Starts making a kind of track for many titles (a season), one at a time on the server; 409 while another batch runs.</summary>
+    [HttpPost("Batch")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackBatchOut>> StartBatch([FromBody] TrackBatchIn body)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        var items = (body?.ItemIds ?? Array.Empty<Guid>()).Distinct().Take(500).ToList();
+        return await Run(() => Task.FromResult(_fixer.StartBatch(user.Username, items, body?.Kind ?? string.Empty, body?.Language))).ConfigureAwait(false);
+    }
+
+    /// <summary>How the last batch is going (204 when none was started).</summary>
+    [HttpGet("Batch")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<TrackBatchOut> Batch()
+    {
+        if (Admin() is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return _fixer.Batch() is { } batch ? Ok(batch) : NoContent();
     }
 
     /// <summary>Saves an app's smart-styled script beside the title as a new subtitle file (Save as a track).</summary>
