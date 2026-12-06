@@ -25,8 +25,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.MediaServer
-import dev.nitrate.core.notifications.NewEpisodes
-import dev.nitrate.core.notifications.NewSeasons
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -49,6 +47,30 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     private val requestsKey = booleanPreferencesKey("partner_requests")
     private fun notifiedKey(account: String) = androidx.datastore.preferences.core.stringSetPreferencesKey("notified:$account")
     private val partyKey = booleanPreferencesKey("party_reminders")
+
+    /** What's looked for, shared with the PC ([NotificationChecks]); said here as Android notifications. */
+    private val checks = NotificationChecks(
+        server,
+        memory = object : NotificationMemory {
+            override suspend fun seen(account: String) = context.notificationPrefs.data.first()[seenKey(account)]
+            override suspend fun setSeen(account: String, addedMs: Long) { context.notificationPrefs.edit { it[seenKey(account)] = addedMs } }
+            override suspend fun notified(account: String) = context.notificationPrefs.data.first()[notifiedKey(account)].orEmpty()
+            override suspend fun setNotified(account: String, keys: Set<String>) { context.notificationPrefs.edit { it[notifiedKey(account)] = keys } }
+        },
+        show = object : NotificationShow {
+            override fun newEpisodes(seriesId: String, title: String, text: String, openItemId: String, seasons: Boolean) =
+                if (seasons) post(seriesId, title, text, openItemId, SEASONS_CHANNEL, "New seasons") else post(seriesId, title, text, openItemId, CHANNEL, "New episodes")
+            override fun social(key: String, title: String, text: String, kind: SocialKind, openInvites: Boolean) = when (kind) {
+                SocialKind.INVITE -> postSocial(key, title, text, INVITES_CHANNEL, "Invites to watch", openInvites)
+                SocialKind.REQUEST -> postSocial(key, title, text, REQUESTS_CHANNEL, REQUESTS_NAME, openInvites)
+                SocialKind.TRIP -> postSocial(key, title, text, TRIPS_CHANNEL, "Packing for a trip", openInvites)
+            }
+            override fun scheduleAsk(ask: dev.nitrate.core.partners.ScheduleNews) = postScheduleAsk(ask)
+            override fun partyAsk(group: dev.nitrate.core.partners.WatchGroup, ask: dev.nitrate.core.partners.PartyAsk) = postPartyAsk(group, ask)
+            override fun party(groupId: String, title: String, text: String, party: dev.nitrate.core.partners.WatchParty) = postParty(groupId, title, text, party)
+        },
+        clock = { ms -> java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(ms)) },
+    )
 
     /** Watch party reminders: on until switched off (they're for you). */
     override val partyRemindersEnabled: Flow<Boolean> = context.notificationPrefs.data.map { it[partyKey] ?: true }
@@ -91,19 +113,9 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
      */
     suspend fun remindParty(groupId: String, title: String, with: String) {
         if (!partyRemindersEnabled.first()) return
-        val party = server.watchParty(groupId) ?: return
-        val work = runCatching { WorkManager.getInstance(context) }.getOrNull()
         val now = System.currentTimeMillis()
-        if (party.going && party.reminderAtMs > now + 2 * 60_000L) {
-            // Pushed back since this wake-up was set: wake again in time for the new start.
-            work?.let { scheduleParty(it, groupId, title, with, party.reminderAtMs - now) }
-            return
-        }
-        if (party.going && !party.started && now < party.startsAtMs + 10 * 60_000L) {
-            val prompt = dev.nitrate.core.partners.PartyPrompt.reminder(groupId, with, title, party)
-            postParty(groupId, title, prompt.text.lineSequence().first(), party)
-        }
-        party.nextReminderAt(maxOf(now, party.startsAtMs))?.let { at -> work?.let { scheduleParty(it, groupId, title, with, at - now) } }
+        val next = checks.partyDue(groupId, title, with, now) ?: return
+        runCatching { WorkManager.getInstance(context) }.getOrNull()?.let { scheduleParty(it, groupId, title, with, next - now) }
     }
 
     private fun partyAction(groupId: String, action: String, requestId: String? = null, yes: Boolean = false): PendingIntent {
@@ -230,44 +242,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     }
 
     /** Posts each invite and request once (remembered per account, so a later check doesn't repeat it). */
-    override suspend fun checkInvites() {
-        val invitesOn = invitesEnabled.first()
-        val requestsOn = partnerRequestsEnabled.first()
-        val partyOn = partyRemindersEnabled.first()
-        if (!invitesOn && !requestsOn && !partyOn) return
-        val account = server.currentAccountKey ?: return
-        val notified = context.notificationPrefs.data.first()[notifiedKey(account)].orEmpty()
-        val fresh = mutableSetOf<String>()
-        if (invitesOn) runCatching { server.watchInvites() }.getOrDefault(emptyList()).forEach { inv ->
-            fresh += "i:" + inv.id
-            if ("i:" + inv.id !in notified) postSocial("i:" + inv.id, "Watch with them?", inv.text, INVITES_CHANNEL, "Invites to watch")
-        }
-        // One look at the groups for both: invites into them, and watch party requests waiting for a yes or no.
-        val partners = if (requestsOn || partyOn) runCatching { server.partners() }.getOrNull() else null
-        if (requestsOn) partners?.incoming.orEmpty().forEach { r ->
-            fresh += "r:" + r.id
-            if ("r:" + r.id !in notified) postSocial("r:" + r.id, "Watch ${r.titleNames} together?", "${r.fromName} would like to watch ${r.titleNames} with you. Tap to accept or decline.", REQUESTS_CHANNEL, REQUESTS_NAME, openInvites = true)
-        }
-        // Asks to watch together from someone in a group (never the user's own), with the watch group requests.
-        if (requestsOn) runCatching { server.watchAsks() }.getOrDefault(emptyList()).filter { it.open && !it.fromMe }.forEach { a ->
-            fresh += "a:" + a.id
-            val (title, text) = dev.nitrate.core.partners.AskPrompt.question(a) { ms -> java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(ms)) }
-            if ("a:" + a.id !in notified) postSocial("a:" + a.id, title, "$text Tap to answer.", REQUESTS_CHANNEL, REQUESTS_NAME, openInvites = true)
-        }
-        // Schedule changes waiting for the user's yes or no (never their own: the asker counts as a yes).
-        if (requestsOn) partners?.groups.orEmpty().forEach { g ->
-            val ask = dev.nitrate.core.partners.ScheduleNews.askOf(g) ?: return@forEach
-            fresh += "s:" + ask.changeId
-            if ("s:" + ask.changeId !in notified) postScheduleAsk(ask)
-        }
-        if (partyOn) partners?.groups.orEmpty().forEach { g ->
-            val ask = g.party?.ask?.takeIf { !it.voted && !it.mine } ?: return@forEach
-            fresh += "p:" + ask.id
-            if ("p:" + ask.id !in notified) postPartyAsk(g, ask)
-        }
-        // Keep only what's still open, so the list doesn't grow.
-        context.notificationPrefs.edit { it[notifiedKey(account)] = fresh }
-    }
+    override suspend fun checkInvites() = checks.invites(invitesEnabled.first(), partnerRequestsEnabled.first(), partyRemindersEnabled.first())
 
     override fun tripNews(tripId: String, title: String, text: String) =
         postSocial("trip:$tripId", title, text, TRIPS_CHANNEL, "Packing for a trip")
@@ -338,29 +313,7 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     }
 
     /** Looks for new seasons and new episodes and posts a notification per show. */
-    override suspend fun check() {
-        val episodesOn = enabled.first()
-        val seasonsOn = seasonsEnabled.first()
-        if (!episodesOn && !seasonsOn) return
-        val account = server.currentAccountKey ?: return
-        // A whole season added at once is many episodes: look far enough back to see its first.
-        val recent = server.recentEpisodes(RECENT)
-        val seen = context.notificationPrefs.data.first()[seenKey(account)]
-        val newest = NewEpisodes.newestAdded(recent, seen ?: 0)
-        // The first check only notes where things stand: no flood of old episodes.
-        if (seen != null) {
-            val followed = server.followedSeries()
-            val seasons = if (seasonsOn) NewSeasons.alerts(recent, followed + server.watchedSeries(), seen) else emptyList()
-            seasons.forEach { post(it.seriesId, it.title, it.text, it.openItemId, SEASONS_CHANNEL, "New seasons") }
-            // A show that just started a season gets that notification, not one for its episodes.
-            val announced = seasons.map { it.seriesId }.toSet()
-            if (episodesOn) {
-                NewEpisodes.alerts(recent, followed, seen).filter { it.seriesId !in announced }
-                    .forEach { post(it.seriesId, it.title, it.text, it.openItemId, CHANNEL, "New episodes") }
-            }
-        }
-        context.notificationPrefs.edit { it[seenKey(account)] = newest }
-    }
+    override suspend fun check() = checks.newEpisodes(enabled.first(), seasonsEnabled.first())
 
     private fun post(seriesId: String, title: String, text: String, openItemId: String, channel: String, channelName: String) {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -393,7 +346,6 @@ class AndroidNewEpisodeNotifier(private val context: Context, private val server
     companion object {
         private const val CHANNEL = "new_episodes"
         private const val SEASONS_CHANNEL = "new_seasons"
-        private const val RECENT = 150
         private const val PERIODIC = "new-episodes"
         private const val SOON = "new-episodes-soon"
         private const val INVITES = "watch-invites"

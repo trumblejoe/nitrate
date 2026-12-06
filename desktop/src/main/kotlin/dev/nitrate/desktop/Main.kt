@@ -52,7 +52,19 @@ object DesktopApp {
 
     val platform: DesktopPlatform by lazy {
         val folders = DesktopFolders.system()
-        DesktopPlatform(version, folders, bitstream = { dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(folders.data.absolutePath).bitstream })
+        DesktopPlatform(
+            version, folders,
+            bitstream = { dev.nitrate.mobile.ui.DesktopPlayerSettings.shared(folders.data.absolutePath).bitstream },
+            // A clicked notification: Nitrate comes forward on what it was about.
+            tray = DesktopTray { open ->
+                if (open != null) openItem.value = open
+                DesktopWindow.frame?.let { w ->
+                    (w as? java.awt.Frame)?.let { f -> f.extendedState = f.extendedState and java.awt.Frame.ICONIFIED.inv() }
+                    w.toFront()
+                    w.requestFocus()
+                }
+            },
+        )
     }
 
     val container: AppContainer by lazy { AppContainer(platform, clientName = "Nitrate", version = version.name) }
@@ -99,7 +111,10 @@ fun main() {
             FollowFullscreen(state)
             FollowPip(state, window)
             DesktopContent(DesktopApp.container, DesktopApp.openItem, cacheDir = DesktopApp.platform.cacheDir, onMouseBack = { mouseBack(window) })
-            LaunchedEffect(Unit) { DesktopApp.downloads.resume() }
+            LaunchedEffect(Unit) {
+                DesktopApp.container.newEpisodes.ensureScheduled()
+                DesktopApp.downloads.resume()
+            }
         }
         }
     }

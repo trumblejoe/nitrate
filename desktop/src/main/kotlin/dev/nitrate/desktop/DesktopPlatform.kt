@@ -91,6 +91,8 @@ class DesktopPlatform(
     val folders: DesktopFolders = DesktopFolders.system(),
     /** What the player passes through to a receiver (the desktop player settings), read when the profile is built. */
     private val bitstream: () -> Set<String> = { emptySet() },
+    /** Where notifications are said (Windows' notification area); null: none (tests). */
+    private val tray: TrayMessages? = null,
 ) : AppPlatform {
     init {
         listOf(folders.data, folders.cache).forEach { it.mkdirs() }
@@ -149,9 +151,12 @@ class DesktopPlatform(
     // The displays' EDIDs: every desktop system lets a program read them (Windows' registry, Linux's DRM files, macOS' ioreg).
     override fun hdmiReport(): dev.nitrate.core.playback.EdidFacts? = DisplayEdid.cached()
 
-    // Theme songs and new-episode notifications aren't on the desktop yet.
+    // Theme songs aren't on the desktop yet.
     override fun themeMusic(server: MediaServer): ThemeMusic = ThemeMusic.None
-    override fun newEpisodes(server: MediaServer): NewEpisodeNotifier = NewEpisodeNotifier.None
+
+    // Notifications in Windows' notification area while Nitrate runs, their switches in notifications.properties.
+    override fun newEpisodes(server: MediaServer): NewEpisodeNotifier =
+        tray?.let { DesktopNotifier(server, FileKeyValues(File(folders.data, "notifications.properties")), it) } ?: NewEpisodeNotifier.None
 
     override fun updater(): AppUpdater = DesktopUpdater(version, File(folders.data, "updates.properties"), File(folders.cache, "updates"))
 
