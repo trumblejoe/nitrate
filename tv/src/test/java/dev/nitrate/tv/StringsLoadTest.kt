@@ -34,7 +34,9 @@ class StringsLoadTest {
             runCatching {
                 val raw = context.resources.getString(id)
                 check(raw.isNotEmpty()) { "empty" }
-                context.getString(id, *argsFor(raw))
+                // A string without placeholders is shown as written (formatted="false" ones may hold a plain %).
+                val args = argsFor(raw)
+                if (args.isNotEmpty()) context.getString(id, *args)
             }.onFailure { bad += "${f.name}: ${it.message}" }
         }
         R.plurals::class.java.fields.forEach { f ->

@@ -2355,7 +2355,8 @@ class TvScreenshotTest {
         press("down")
         check(focusedHasText("Foreign-language lines")) { "Foreign-language lines below; focused: ${focusedNodes()}" }
         press("ok")
-        repeat(6) { if (!focusedHasText("Find lines")) press("down") }
+        // Down reaches the buttons' row (whichever button is nearest); Find lines is its first.
+        repeat(6) { if (!focusedHasText("Find lines")) press(if (focusedHasText("Cancel")) "left" else "down") }
         check(focusedHasText("Find lines")) { "Find lines is reachable; focused: ${focusedNodes()}" }
         press("ok")
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Make track") } }

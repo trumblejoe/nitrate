@@ -973,6 +973,39 @@ class PlaybackSession(
         notes.forEach { log("HDMI device and this box disagree: $it") }
     }
 
+    // Declared before init: its settings collector runs at once and sets these.
+    /** The device's subtitle style, as last read from the settings. */
+    @Volatile private var subtitleStyleNow = dev.nitrate.core.playback.SubtitleStyle()
+
+    /** Whether the current title's show has its own subtitle look picked in the player. */
+    @Volatile private var showHasLook = false
+
+    /** The current title's show's own look (its artwork's accent and genres). */
+    @Volatile private var showLookNow = dev.nitrate.core.playback.ShowLook.PLAIN
+
+    /** Whether libass is drawing a styled file with its dialogue restyled (hard to read as made). */
+    @Volatile private var assRestyled = false
+
+    private val _subtitleLook = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
+
+    /** The subtitle look in use for this title: the show's own when picked in the player, else the device's. */
+    val subtitleLook: StateFlow<dev.nitrate.core.playback.SubtitleLook> = _subtitleLook
+
+    /** The fonts shipped with the app for smart subtitles, read once. */
+    private val bundledFonts: List<Pair<String, ByteArray>> by lazy {
+        dev.nitrate.core.playback.SubtitleFont.allFiles.mapNotNull { f -> runCatching { f to appContext.assets.open("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$f").use { it.readBytes() } }.getOrNull() }
+    }
+
+    private val _subtitleAccent = MutableStateFlow<Long?>(null)
+
+    /** The colour picked for this show's foreign lines and songs (ARGB), or null for the household's or the artwork's. */
+    val subtitleAccent: StateFlow<Long?> = _subtitleAccent
+
+    private val _lookFromHousehold = MutableStateFlow(false)
+
+    /** Whether this show's look is the household's (this person hasn't picked one; someone else has). */
+    val lookFromHousehold: StateFlow<Boolean> = _lookFromHousehold
+
     init {
         // The HDMI setup changing under a play (a receiver switching inputs, the TV turning on): read it again.
         scope.launch { EdidReader.changes(appContext).collect { logHdmiReport(soundOutput.value) } }
@@ -2252,38 +2285,6 @@ class PlaybackSession(
     private var assJob: Job? = null
 
     // ---- Smart subtitle styling ----
-
-    /** The device's subtitle style, as last read from the settings. */
-    @Volatile private var subtitleStyleNow = dev.nitrate.core.playback.SubtitleStyle()
-
-    /** Whether the current title's show has its own subtitle look picked in the player. */
-    @Volatile private var showHasLook = false
-
-    /** The current title's show's own look (its artwork's accent and genres). */
-    @Volatile private var showLookNow = dev.nitrate.core.playback.ShowLook.PLAIN
-
-    /** Whether libass is drawing a styled file with its dialogue restyled (hard to read as made). */
-    @Volatile private var assRestyled = false
-
-    private val _subtitleLook = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
-
-    /** The subtitle look in use for this title: the show's own when picked in the player, else the device's. */
-    val subtitleLook: StateFlow<dev.nitrate.core.playback.SubtitleLook> = _subtitleLook
-
-    /** The fonts shipped with the app for smart subtitles, read once. */
-    private val bundledFonts: List<Pair<String, ByteArray>> by lazy {
-        dev.nitrate.core.playback.SubtitleFont.allFiles.mapNotNull { f -> runCatching { f to appContext.assets.open("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$f").use { it.readBytes() } }.getOrNull() }
-    }
-
-    private val _subtitleAccent = MutableStateFlow<Long?>(null)
-
-    /** The colour picked for this show's foreign lines and songs (ARGB), or null for the household's or the artwork's. */
-    val subtitleAccent: StateFlow<Long?> = _subtitleAccent
-
-    private val _lookFromHousehold = MutableStateFlow(false)
-
-    /** Whether this show's look is the household's (this person hasn't picked one; someone else has). */
-    val lookFromHousehold: StateFlow<Boolean> = _lookFromHousehold
 
     /** Reads [item]'s show's subtitle look and own look, then redraws its subtitles if they changed. */
     private suspend fun refreshLook(item: dev.nitrate.core.model.MediaItem) {
