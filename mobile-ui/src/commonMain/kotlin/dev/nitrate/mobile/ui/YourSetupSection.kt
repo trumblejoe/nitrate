@@ -15,6 +15,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.YourSetup
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.your_setup_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Your setup on a computer (Picture & Sound, first): where it can read the display's HDMI report,
@@ -34,7 +37,7 @@ internal fun YourSetupSection(c: dev.nitrate.android.AppContainer, playback: Pla
     val display = dev.nitrate.mobile.platform.readDisplaySeen(report.hdr.map(dev.nitrate.core.playback.Baseline::pictureName).toSet())
     val verdicts = YourSetup.verdicts(display, output, playback, report, { dev.nitrate.mobile.platform.formatDate(it) }, computer = true, caps = c.capabilities)
     Column {
-        Text("Your setup", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+        Text(stringResource(Res.string.your_setup_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
         verdicts.forEach { v ->
             ListItem(
                 leadingContent = {

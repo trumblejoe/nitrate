@@ -79,6 +79,64 @@ import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.model.formatOneDecimal
 import dev.nitrate.core.model.formatRuntime
 import dev.nitrate.mobile.platform.rememberArtworkColor
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.details_screen_add_to_list
+import dev.nitrate.mobile.ui.res.details_screen_albums
+import dev.nitrate.mobile.ui.res.details_screen_back
+import dev.nitrate.mobile.ui.res.details_screen_by_artist
+import dev.nitrate.mobile.ui.res.details_screen_cast_and_crew
+import dev.nitrate.mobile.ui.res.details_screen_cast_so_far
+import dev.nitrate.mobile.ui.res.details_screen_done
+import dev.nitrate.mobile.ui.res.details_screen_download_more
+import dev.nitrate.mobile.ui.res.details_screen_download_season
+import dev.nitrate.mobile.ui.res.details_screen_downloaded
+import dev.nitrate.mobile.ui.res.details_screen_earlier_chat
+import dev.nitrate.mobile.ui.res.details_screen_edit
+import dev.nitrate.mobile.ui.res.details_screen_episodes
+import dev.nitrate.mobile.ui.res.details_screen_extras
+import dev.nitrate.mobile.ui.res.details_screen_favourite
+import dev.nitrate.mobile.ui.res.details_screen_from_year
+import dev.nitrate.mobile.ui.res.details_screen_go_to_season
+import dev.nitrate.mobile.ui.res.details_screen_go_to_show
+import dev.nitrate.mobile.ui.res.details_screen_group_notes
+import dev.nitrate.mobile.ui.res.details_screen_how_it_plays
+import dev.nitrate.mobile.ui.res.details_screen_in_this_collection
+import dev.nitrate.mobile.ui.res.details_screen_in_this_episode
+import dev.nitrate.mobile.ui.res.details_screen_in_this_season
+import dev.nitrate.mobile.ui.res.details_screen_in_this_series
+import dev.nitrate.mobile.ui.res.details_screen_instant_mix
+import dev.nitrate.mobile.ui.res.details_screen_manage
+import dev.nitrate.mobile.ui.res.details_screen_more
+import dev.nitrate.mobile.ui.res.details_screen_more_from
+import dev.nitrate.mobile.ui.res.details_screen_more_like_this
+import dev.nitrate.mobile.ui.res.details_screen_not_started
+import dev.nitrate.mobile.ui.res.details_screen_not_watched_in_group
+import dev.nitrate.mobile.ui.res.details_screen_play
+import dev.nitrate.mobile.ui.res.details_screen_play_on
+import dev.nitrate.mobile.ui.res.details_screen_plot_hidden
+import dev.nitrate.mobile.ui.res.details_screen_read
+import dev.nitrate.mobile.ui.res.details_screen_reading
+import dev.nitrate.mobile.ui.res.details_screen_remove
+import dev.nitrate.mobile.ui.res.details_screen_restart
+import dev.nitrate.mobile.ui.res.details_screen_resume_from
+import dev.nitrate.mobile.ui.res.details_screen_season_number
+import dev.nitrate.mobile.ui.res.details_screen_seasons
+import dev.nitrate.mobile.ui.res.details_screen_shuffle
+import dev.nitrate.mobile.ui.res.details_screen_special
+import dev.nitrate.mobile.ui.res.details_screen_the_collection
+import dev.nitrate.mobile.ui.res.details_screen_the_show
+import dev.nitrate.mobile.ui.res.details_screen_this_one
+import dev.nitrate.mobile.ui.res.details_screen_tracks
+import dev.nitrate.mobile.ui.res.details_screen_trailer
+import dev.nitrate.mobile.ui.res.details_screen_version
+import dev.nitrate.mobile.ui.res.details_screen_version_auto
+import dev.nitrate.mobile.ui.res.details_screen_version_auto_best
+import dev.nitrate.mobile.ui.res.details_screen_watch_group
+import dev.nitrate.mobile.ui.res.details_screen_watched
+import dev.nitrate.mobile.ui.res.details_screen_watched_in_group
+import dev.nitrate.mobile.ui.res.details_screen_watching_with
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun DetailsScreen(actions: AppActions, itemId: String, seasonId: String?, artKey: String? = null, group: String? = null, playlist: String? = null) {
@@ -195,7 +253,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
                 if (!descriptionHidden(season ?: item) || revealed) ExpandableText(overview)
                 else Text(
-                    "Plot hidden · Show",
+                    stringResource(Res.string.details_screen_plot_hidden),
                     style = MaterialTheme.typography.bodyMedium, color = accentTextColor(),
                     modifier = Modifier.pressable({ revealed = true }).padding(vertical = 6.dp),
                 )
@@ -216,7 +274,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { artist ->
                         val artistId = item.albumArtistId
                         Text(
-                            "by $artist",
+                            stringResource(Res.string.details_screen_by_artist, artist),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             modifier = if (artistId != null) Modifier.pressable({ actions.nav.navigate(DetailsRoute(artistId)) }) else Modifier,
@@ -225,9 +283,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // Group or Individual: the page's pill (a title in one of the user's groups), and where the others are.
                     ViewingPill(actions, item)
                     val enteredGroup = LocalViewing.current?.groupId
+                    val notStarted = stringResource(Res.string.details_screen_not_started)
                     partnerProgress.filter { enteredGroup == null || it.groupId == enteredGroup }.groupBy { it.groupId }.values.forEach { group ->
                         Text(
-                            "Watching with " + group.joinToString(", ") { "${it.userName} (${it.last ?: "not started"})" },
+                            stringResource(Res.string.details_screen_watching_with, group.joinToString(", ") { "${it.userName} (${it.last ?: notStarted})" }),
                             style = MaterialTheme.typography.labelLarge, color = accentTextColor(),
                         )
                     }
@@ -241,22 +300,22 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     // One short row: watched, favourite, the trailer, downloading, playing elsewhere; the rest under More.
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
-                        if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, "Watched", onClick = vm::togglePlayed, active = item.user.played)
+                        if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, stringResource(Res.string.details_screen_watched), onClick = vm::togglePlayed, active = item.user.played)
                         if (!music) GroupMarkAction(actions, item, marker)
-                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", onClick = vm::toggleFavorite, active = item.user.isFavorite)
+                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, stringResource(Res.string.details_screen_favourite), onClick = vm::toggleFavorite, active = item.user.isFavorite)
                         val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
-                        if (trailer != null || item.remoteTrailers.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, "Trailer", onClick = {
+                        if (trailer != null || item.remoteTrailers.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_trailer), onClick = {
                             if (trailer != null) actions.play(trailer, true) else runCatching { uri.openUri(item.remoteTrailers.first().url) }
                         })
                         if (item.isPlayable) DownloadAction(actions, item)
                         // Send it to the TV (or another of your devices) and control it from here.
                         var playingOn by remember { mutableStateOf(false) }
                         val sendable = if (item.kind == ItemKind.SERIES) playTarget else item.takeIf { it.isPlayable }
-                        if (sendable != null) RoundAction(NitrateIcons.Tv, "Play on…", onClick = { playingOn = true })
+                        if (sendable != null) RoundAction(NitrateIcons.Tv, stringResource(Res.string.details_screen_play_on), onClick = { playingOn = true })
                         if (playingOn && sendable != null) PlayOnDialog(actions, sendable, sendable.user.positionMs, onDismiss = { playingOn = false })
                         var more by remember { mutableStateOf(false) }
-                        RoundAction(Icons.Default.MoreVert, "More", onClick = { more = true })
+                        RoundAction(Icons.Default.MoreVert, stringResource(Res.string.details_screen_more), onClick = { more = true })
                         // Manage: admins, and metadata editors for titles in their libraries (the Companion says).
                         val canManage by produceState(account?.isAdmin == true, item.id, account) { value = actions.container.canManageMetadata(item.id) }
                         if (more) DetailsMoreSheet(actions, item, canManage = canManage, music = music, places = placesOf(actions, item, season, state.seasons)) { more = false }
@@ -279,15 +338,16 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (item.kind == ItemKind.SERIES && season == null && state.seasons.isNotEmpty()) {
                 item(key = "season-cards") {
                     Column(Modifier.padding(top = 12.dp)) {
-                        SectionHeader("Seasons")
+                        SectionHeader(stringResource(Res.string.details_screen_seasons))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             // How far through each season goes with "Watched so far" (off: just its size).
                             val progress = prefs.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
                             items(state.seasons, key = { it.id }) { s ->
+                                val seasonNumbered = stringResource(Res.string.details_screen_season_number, s.indexNumber.toString())
                                 MediaCard(
                                     dev.nitrate.core.details.ShowPages.seasonCard(s, withProgress = progress), server.cardImage(s, CardShape.POSTER) ?: server.cardImage(item, CardShape.POSTER), CardShape.POSTER,
                                     onClick = { actions.nav.navigate(DetailsRoute(item.id, seasonId = s.id, group = actions.groupOf(item))) }, width = 116.dp,
-                                    title = s.name.ifBlank { "Season ${s.indexNumber}" },
+                                    title = s.name.ifBlank { seasonNumbered },
                                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(s) else dev.nitrate.core.details.ShowPages.seasonSize(s)).ifEmpty { null },
                                     onPlay = actions.cardPlay(s),
                                 )
@@ -300,7 +360,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if ((season != null || item.kind == ItemKind.EPISODE) && state.seasons.isNotEmpty()) {
                 item(key = "seasons") {
                     Column(Modifier.padding(top = 12.dp)) {
-                        SectionHeader(if (item.kind == ItemKind.EPISODE) "In this season" else "Episodes")
+                        SectionHeader(if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_season) else stringResource(Res.string.details_screen_episodes))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(state.seasons.size) { i ->
                                 val selected = i == state.selectedSeason
@@ -328,7 +388,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         ) {
                             Icon(NitrateIcons.Download, null, tint = accentColor(), modifier = Modifier.size(20.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text(if (missing.size == state.episodes.size) "Download season" else "Download ${missing.size} more episodes", color = accentTextColor(), style = MaterialTheme.typography.labelLarge)
+                            Text(if (missing.size == state.episodes.size) stringResource(Res.string.details_screen_download_season) else pluralStringResource(Res.plurals.details_screen_download_more, missing.size, missing.size), color = accentTextColor(), style = MaterialTheme.typography.labelLarge)
                         }
                     }
                     if (picking) {
@@ -344,7 +404,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (state.collection.isNotEmpty()) {
                 item(key = "collection") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("The collection")
+                        SectionHeader(stringResource(Res.string.details_screen_the_collection))
                         val start = state.collection.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                         LazyRow(
                             state = rememberLazyListState((start - 1).coerceAtLeast(0)),
@@ -354,7 +414,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 val key = "collection-${item.id}-${f.id}"
                                 MediaCard(
                                     f, server.cardImage(f, CardShape.POSTER), CardShape.POSTER, onClick = { if (f.id != item.id) actions.open(f, key) }, width = 116.dp, sharedKey = key,
-                                    title = f.name, subtitle = if (f.id == item.id) "This one" else f.productionYear?.toString(),
+                                    title = f.name, subtitle = if (f.id == item.id) stringResource(Res.string.details_screen_this_one) else f.productionYear?.toString(),
                                     onPlay = actions.cardPlay(f),
                                 )
                             }
@@ -370,7 +430,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (people.isNotEmpty()) {
                 item(key = "cast") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader(if (castSoFar != null) "Cast so far" else if (item.kind == ItemKind.EPISODE) "In this episode" else "Cast & crew")
+                        SectionHeader(if (castSoFar != null) stringResource(Res.string.details_screen_cast_so_far) else if (item.kind == ItemKind.EPISODE) stringResource(Res.string.details_screen_in_this_episode) else stringResource(Res.string.details_screen_cast_and_crew))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             itemsIndexed(people, key = { i, it -> "$i:${it.id}" }) { _, person ->
                                 PersonBubble(person, actions) { actions.nav.navigate(PersonRoute(person.id, person.name)) }
@@ -385,10 +445,10 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                     val tracks = state.tracks
                     androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (tracks.isNotEmpty()) {
-                            PillButton("Play", Icons.Default.PlayArrow, primary = true, onClick = { actions.playItems(tracks) })
-                            PillButton("Shuffle", null, primary = false, onClick = { actions.playItems(tracks, shuffle = true) })
+                            PillButton(stringResource(Res.string.details_screen_play), Icons.Default.PlayArrow, primary = true, onClick = { actions.playItems(tracks) })
+                            PillButton(stringResource(Res.string.details_screen_shuffle), null, primary = false, onClick = { actions.playItems(tracks, shuffle = true) })
                         }
-                        PillButton("Instant mix", null, primary = tracks.isEmpty(), onClick = {
+                        PillButton(stringResource(Res.string.details_screen_instant_mix), null, primary = tracks.isEmpty(), onClick = {
                             scope.launch { vm.instantMix().takeIf { it.isNotEmpty() }?.let { mix -> actions.playItems(mix) } }
                         })
                         // The album's songs as they are, to play with no connection.
@@ -397,7 +457,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 }
             }
             if (state.tracks.isNotEmpty()) {
-                item(key = "tracks-header") { Column(Modifier.padding(top = 20.dp)) { SectionHeader("${state.tracks.size} tracks") } }
+                item(key = "tracks-header") { Column(Modifier.padding(top = 20.dp)) { SectionHeader(pluralStringResource(Res.plurals.details_screen_tracks, state.tracks.size, state.tracks.size)) } }
                 items(state.tracks.size, key = { "track-" + state.tracks[it].id }) { i ->
                     val t = state.tracks[i]
                     Row(
@@ -418,7 +478,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (state.albums.isNotEmpty()) {
                 item(key = "albums") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("Albums")
+                        SectionHeader(stringResource(Res.string.details_screen_albums))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.albums, key = { it.id }) { a ->
                                 val key = "albums-${item.id}-${a.id}"
@@ -431,7 +491,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (state.issues.isNotEmpty()) {
                 item(key = "issues") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("In this series")
+                        SectionHeader(stringResource(Res.string.details_screen_in_this_series))
                         val start = state.issues.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
                         LazyRow(
                             state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)),
@@ -442,7 +502,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                                 MediaCard(
                                     b, server.cardImage(b, CardShape.POSTER), CardShape.POSTER, onClick = { if (b.id != item.id) actions.open(b, key) }, width = 110.dp, sharedKey = key,
                                     title = dev.nitrate.core.comics.ComicSeries.label(b),
-                                    subtitle = when { b.id == item.id -> "This one"; b.user.played -> "Read"; dev.nitrate.core.comics.ComicSeries.inProgress(b) -> "Reading"; else -> null },
+                                    subtitle = when { b.id == item.id -> stringResource(Res.string.details_screen_this_one); b.user.played -> stringResource(Res.string.details_screen_read); dev.nitrate.core.comics.ComicSeries.inProgress(b) -> stringResource(Res.string.details_screen_reading); else -> null },
                                 )
                             }
                         }
@@ -453,15 +513,15 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                 item(key = "contents") {
                     var removing by remember { mutableStateOf(false) }
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("In this collection") {
-                            if (account?.canManageCollections == true) androidx.compose.material3.TextButton(onClick = { removing = !removing }) { Text(if (removing) "Done" else "Edit") }
+                        SectionHeader(stringResource(Res.string.details_screen_in_this_collection)) {
+                            if (account?.canManageCollections == true) androidx.compose.material3.TextButton(onClick = { removing = !removing }) { Text(if (removing) stringResource(Res.string.details_screen_done) else stringResource(Res.string.details_screen_edit)) }
                         }
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.contents, key = { it.id }) { m ->
                                 val key = "contents-${item.id}-${m.id}"
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     MediaCard(m, server.cardImage(m, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(m, key) }, width = 116.dp, sharedKey = key, onPlay = actions.cardPlay(m))
-                                    if (removing) androidx.compose.material3.TextButton(onClick = { vm.removeFromCollection(m) }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+                                    if (removing) androidx.compose.material3.TextButton(onClick = { vm.removeFromCollection(m) }) { Text(stringResource(Res.string.details_screen_remove), color = MaterialTheme.colorScheme.error) }
                                 }
                             }
                         }
@@ -471,7 +531,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (state.extras.isNotEmpty()) {
                 item(key = "extras") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("Extras")
+                        SectionHeader(stringResource(Res.string.details_screen_extras))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.extras, key = { it.id }) { x ->
                                 MediaCard(
@@ -487,7 +547,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             if (state.similar.isNotEmpty() && prefs.similar) {
                 item(key = "similar") {
                     Column(Modifier.padding(top = 28.dp)) {
-                        SectionHeader("More like this")
+                        SectionHeader(stringResource(Res.string.details_screen_more_like_this))
                         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(state.similar, key = { it.id }) { s ->
                                 val key = "similar-${item.id}-${s.id}"
@@ -524,7 +584,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
             onClick = { actions.nav.popBackStack() },
             colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x66000000), contentColor = Color.White),
             modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).padding(start = 8.dp, top = 4.dp),
-        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+        ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.details_screen_back)) }
     }
 }
 }
@@ -545,16 +605,16 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
     val target = if (item.kind == ItemKind.SERIES) seriesTarget else item.takeIf { it.isPlayable }
     val resumeMs = target?.user?.positionMs ?: 0L
     val label = when {
-        target == null -> "Play"
+        target == null -> stringResource(Res.string.details_screen_play)
         // A show or season: "Play S2:E4", or "Continue S2:E4" part-way through it.
         item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(target)
-        resumeMs > 0 -> "Resume from ${formatClock(resumeMs)}"
-        else -> "Play"
+        resumeMs > 0 -> stringResource(Res.string.details_screen_resume_from, formatClock(resumeMs))
+        else -> stringResource(Res.string.details_screen_play)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             PillButton(label, Icons.Default.PlayArrow, primary = true, onClick = { target?.let { actions.playFromDetails(it, false) } }, modifier = Modifier.weight(1f))
-            if (resumeMs > 0 && target != null) PillButton("Restart", Icons.Default.Refresh, primary = false, onClick = { actions.playFromDetails(target, true) })
+            if (resumeMs > 0 && target != null) PillButton(stringResource(Res.string.details_screen_restart), Icons.Default.Refresh, primary = false, onClick = { actions.playFromDetails(target, true) })
         }
         val pct = target?.user?.playedPercentage?.toFloat()?.div(100f)
         if (pct != null && pct > 0f && !target.user.played) {
@@ -604,7 +664,7 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                 if (episode.isPlayable) Box(
                     Modifier.align(Alignment.Center).size(36.dp).clip(CircleShape).background(Color(0x88000000)).pressable({ actions.playFromDetails(episode, false) }),
                     Alignment.Center,
-                ) { Icon(Icons.Default.PlayArrow, "Play", tint = Color.White) }
+                ) { Icon(Icons.Default.PlayArrow, stringResource(Res.string.details_screen_play), tint = Color.White) }
                 // Entered from a watch group: the tick and progress are the group's, not the user's own.
                 val shown = groupMarkFor(actions, episode)?.let { dev.nitrate.core.partners.GroupMarks.asGroupSees(it, episode) } ?: episode
                 val pct = shown.user.playedPercentage?.toFloat()?.div(100f)
@@ -614,10 +674,10 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                     }
                 }
                 Row(Modifier.align(Alignment.TopEnd).padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (downloaded) Badge(NitrateIcons.DownloadDone, "Downloaded")
+                    if (downloaded) Badge(NitrateIcons.DownloadDone, stringResource(Res.string.details_screen_downloaded))
                     // Group: the people mark (lit when watched in the group); Individual: the check.
-                    if (shown !== episode) Badge(NitrateIcons.Group, if (shown.user.played) "Watched in the group" else "Not watched in the group", lit = shown.user.played)
-                    else if (episode.user.played && LocalDisplayPrefs.current.watchedMarks) Badge(Icons.Default.Check, "Watched")
+                    if (shown !== episode) Badge(NitrateIcons.Group, if (shown.user.played) stringResource(Res.string.details_screen_watched_in_group) else stringResource(Res.string.details_screen_not_watched_in_group), lit = shown.user.played)
+                    else if (episode.user.played && LocalDisplayPrefs.current.watchedMarks) Badge(Icons.Default.Check, stringResource(Res.string.details_screen_watched))
                 }
             }
             Column(Modifier.padding(start = 14.dp).weight(1f)) {
@@ -627,14 +687,14 @@ private fun EpisodeCard(actions: AppActions, episode: MediaItem, downloaded: Boo
                 Text(
                     when {
                         // A special placed in this season: marked, by its own number.
-                        special -> listOfNotNull("Special", episode.name.takeIf { !safe.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
+                        special -> listOfNotNull(stringResource(Res.string.details_screen_special), episode.name.takeIf { !safe.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
                         safe.spoiler -> safe.name
                         else -> "${episode.indexNumber ?: "–"}. ${episode.name}"
                     },
                     style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 val now = dev.nitrate.android.nowMs()
-                val status = if (thisOne) "This one" else dev.nitrate.core.model.AirDates.status(episode, now)
+                val status = if (thisOne) stringResource(Res.string.details_screen_this_one) else dev.nitrate.core.model.AirDates.status(episode, now)
                 if (status != null) Text(status, style = MaterialTheme.typography.labelMedium, color = accentTextColor(), modifier = Modifier.padding(top = 2.dp))
                 else {
                     // Runtime, the air date and its own rating, each only when wanted; no rating on a spoiler.
@@ -669,16 +729,16 @@ private fun Badge(icon: androidx.compose.ui.graphics.vector.ImageVector, label: 
 private fun VersionChooser(item: MediaItem) {
     var chosen by remember(item.id) { mutableStateOf(dev.nitrate.android.playback.VersionChoices[item.id]) }
     var open by remember { mutableStateOf(false) }
-    val label = item.versions.firstOrNull { it.id == chosen }?.name ?: "Auto"
+    val label = item.versions.firstOrNull { it.id == chosen }?.name ?: stringResource(Res.string.details_screen_version_auto)
     Box {
         Text(
-            "Version: $label  ▾",
+            stringResource(Res.string.details_screen_version, label),
             style = MaterialTheme.typography.labelLarge,
             color = accentTextColor(),
             modifier = Modifier.clip(RoundedCornerShape(20.dp)).pressable({ open = true }).padding(horizontal = 4.dp, vertical = 6.dp),
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            (listOf<Pair<String?, String>>(null to "Auto — the best for this device") + item.versions.map { it.id to it.name }).forEach { (id, name) ->
+            (listOf<Pair<String?, String>>(null to stringResource(Res.string.details_screen_version_auto_best)) + item.versions.map { it.id to it.name }).forEach { (id, name) ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(name) },
                     trailingIcon = if (id == chosen) ({ Icon(Icons.Default.Check, null) }) else null,
@@ -693,9 +753,9 @@ private fun VersionChooser(item: MediaItem) {
 @Composable
 private fun WhereItBelongs(actions: AppActions, item: MediaItem, seasonName: String?) {
     val seriesId = item.seriesId ?: return
-    val season = seasonName ?: item.seasonNumber?.let { "Season $it" }
+    val season = seasonName ?: item.seasonNumber?.let { stringResource(Res.string.details_screen_season_number, it) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        PlaceButton(item.seriesName ?: "The show", Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
+        PlaceButton(item.seriesName ?: stringResource(Res.string.details_screen_the_show), Modifier.weight(1f, fill = false)) { actions.nav.navigate(DetailsRoute(seriesId, group = actions.groupOf(item))) }
         if (season != null) {
             Text("›", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.7f))
             PlaceButton(season) { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = actions.groupOf(item))) }
@@ -716,14 +776,15 @@ private fun PlaceButton(text: String, modifier: Modifier = Modifier, onClick: ()
 }
 
 /** More's "Go to show" and "Go to season": an episode's show and season, a season's show. */
+@Composable
 private fun placesOf(actions: AppActions, item: MediaItem, season: MediaItem?, seasons: List<MediaItem>): List<Triple<String, String, () -> Unit>> {
     val group = actions.groupOf(item)
-    if (season != null) return listOf(Triple("Go to show", item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group)) }))
+    if (season != null) return listOf(Triple(stringResource(Res.string.details_screen_go_to_show), item.displayTitle, { actions.nav.navigate(DetailsRoute(item.id, group = group)) }))
     val seriesId = item.seriesId?.takeIf { item.kind == ItemKind.EPISODE } ?: return emptyList()
-    val seasonName = seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { "Season $it" }
+    val seasonName = seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { stringResource(Res.string.details_screen_season_number, it) }
     return listOfNotNull(
-        Triple("Go to show", item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group)) }),
-        seasonName?.let { Triple("Go to season", it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group)) }) },
+        Triple(stringResource(Res.string.details_screen_go_to_show), item.seriesName.orEmpty(), { actions.nav.navigate(DetailsRoute(seriesId, group = group)) }),
+        seasonName?.let { Triple(stringResource(Res.string.details_screen_go_to_season), it, { actions.nav.navigate(DetailsRoute(seriesId, seasonId = item.seasonId, group = group)) }) },
     )
 }
 
@@ -741,15 +802,15 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
     if (open == null) ChoiceSheet(item.displayTitle, onDismiss, onChoose = {}) { entry ->
         // Where it belongs: "Go to show", "Go to season".
         places.forEach { (label, name, go) -> entry(label, name) { onDismiss(); go() } }
-        if (video) entry("How it plays", null) { open = "plays" }
-        if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry("Group notes", null) { open = "moments" }
-        if (video && container.companionOffers("chathistory")) entry("Earlier chat", null) { open = "chat" }
+        if (video) entry(stringResource(Res.string.details_screen_how_it_plays), null) { open = "plays" }
+        if (video && (container.companionOffers("notes") || container.companionOffers("moments"))) entry(stringResource(Res.string.details_screen_group_notes), null) { open = "moments" }
+        if (video && container.companionOffers("chathistory")) entry(stringResource(Res.string.details_screen_earlier_chat), null) { open = "chat" }
         // In one of the user's watch groups: the same choices as a long press on its Watching together card.
-        if (together) entry("Watch group…", null) { open = "together" }
-        if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry("Add to a playlist or collection", null) { open = "add" }
-        studio?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
-        year?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", "From $it", year = it)) } }
-        if (canManage) entry("Manage", null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
+        if (together) entry(stringResource(Res.string.details_screen_watch_group), null) { open = "together" }
+        if (item.isPlayable || item.kind == ItemKind.SERIES || item.kind == ItemKind.MUSIC_ALBUM) entry(stringResource(Res.string.details_screen_add_to_list), null) { open = "add" }
+        studio?.let { entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
+        year?.let { val fromYear = stringResource(Res.string.details_screen_from_year, it); entry(stringResource(Res.string.details_screen_more_from, it), null) { onDismiss(); actions.nav.navigate(PersonRoute("", fromYear, year = it)) } }
+        if (canManage) entry(stringResource(Res.string.details_screen_manage), null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
         // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
         if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
             entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }

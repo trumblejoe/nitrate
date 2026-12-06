@@ -25,6 +25,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.account.ServerSettings
 import dev.nitrate.core.account.SettingReach
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.server_settings_change_in
+import dev.nitrate.mobile.ui.res.server_settings_contacting
+import dev.nitrate.mobile.ui.res.server_settings_copied
+import dev.nitrate.mobile.ui.res.server_settings_copy
+import dev.nitrate.mobile.ui.res.server_settings_failed
+import dev.nitrate.mobile.ui.res.server_settings_row_detail
+import dev.nitrate.mobile.ui.res.server_settings_title
+import org.jetbrains.compose.resources.stringResource
 
 /** Settings row (Account): what's set for this account on the Jellyfin server. */
 @Composable
@@ -32,8 +42,8 @@ fun ServerSettingsRow(actions: AppActions) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         modifier = Modifier.clickable { open = true },
-        headlineContent = { Text("Server-side settings") },
-        supportingContent = { Text("Languages, subtitles, permissions") },
+        headlineContent = { Text(stringResource(Res.string.server_settings_title)) },
+        supportingContent = { Text(stringResource(Res.string.server_settings_row_detail)) },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) ServerSettingsDialog(actions) { open = false }
@@ -52,27 +62,27 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Server-side settings", modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.server_settings_title), modifier = Modifier.weight(1f))
                 val settings = result?.getOrNull()
                 IconButton(onClick = { settings?.let { platformActions.copy(it.render(), "Nitrate server-side settings"); copied = true } }, enabled = settings != null) {
-                    Icon(CopyIcon, "Copy")
+                    Icon(CopyIcon, stringResource(Res.string.server_settings_copy))
                 }
             }
         },
         text = {
             val r = result
             when {
-                r == null -> Text("Contacting your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                r.isFailure -> Text("Could not contact your server: ${r.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
+                r == null -> Text(stringResource(Res.string.server_settings_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                r.isFailure -> Text(stringResource(Res.string.server_settings_failed, r.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
                 else -> FadingLazyColumn(Modifier.heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (copied) item {
-                        Text("Copied", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.server_settings_copied), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     r.getOrThrow().groups.forEach { g ->
                         item(key = g.title) {
                             Column(Modifier.padding(top = 14.dp)) {
                                 Text(g.title, style = MaterialTheme.typography.titleSmall, color = accentColor())
-                                g.where?.let { Text("Change in: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                g.where?.let { Text(stringResource(Res.string.server_settings_change_in, it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
                         }
                         g.settings.forEach { s ->
@@ -94,6 +104,6 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }

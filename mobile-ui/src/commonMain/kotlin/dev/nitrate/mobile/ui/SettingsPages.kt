@@ -72,6 +72,182 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.companion_required
+import dev.nitrate.mobile.ui.res.settings_pages_accent_colour
+import dev.nitrate.mobile.ui.res.settings_pages_advanced
+import dev.nitrate.mobile.ui.res.settings_pages_advanced_detail
+import dev.nitrate.mobile.ui.res.settings_pages_allow_direct_play
+import dev.nitrate.mobile.ui.res.settings_pages_allow_direct_stream
+import dev.nitrate.mobile.ui.res.settings_pages_another_server
+import dev.nitrate.mobile.ui.res.settings_pages_audio_description
+import dev.nitrate.mobile.ui.res.settings_pages_audio_sync
+import dev.nitrate.mobile.ui.res.settings_pages_audio_sync_reset
+import dev.nitrate.mobile.ui.res.settings_pages_auto_lower_quality
+import dev.nitrate.mobile.ui.res.settings_pages_back
+import dev.nitrate.mobile.ui.res.settings_pages_background_audio
+import dev.nitrate.mobile.ui.res.settings_pages_backup_screenplays
+import dev.nitrate.mobile.ui.res.settings_pages_beta_note
+import dev.nitrate.mobile.ui.res.settings_pages_beta_note_on_beta
+import dev.nitrate.mobile.ui.res.settings_pages_beta_updates
+import dev.nitrate.mobile.ui.res.settings_pages_card_titles
+import dev.nitrate.mobile.ui.res.settings_pages_change_it
+import dev.nitrate.mobile.ui.res.settings_pages_check_automatically
+import dev.nitrate.mobile.ui.res.settings_pages_check_now
+import dev.nitrate.mobile.ui.res.settings_pages_checking
+import dev.nitrate.mobile.ui.res.settings_pages_codec_decoded_here
+import dev.nitrate.mobile.ui.res.settings_pages_codec_drifted
+import dev.nitrate.mobile.ui.res.settings_pages_codec_pass_through_again
+import dev.nitrate.mobile.ui.res.settings_pages_combine_continue
+import dev.nitrate.mobile.ui.res.settings_pages_combine_continue_detail
+import dev.nitrate.mobile.ui.res.settings_pages_companion_title
+import dev.nitrate.mobile.ui.res.settings_pages_companion_version
+import dev.nitrate.mobile.ui.res.settings_pages_convert_profile7
+import dev.nitrate.mobile.ui.res.settings_pages_convert_size
+import dev.nitrate.mobile.ui.res.settings_pages_count_again
+import dev.nitrate.mobile.ui.res.settings_pages_credit_scenes
+import dev.nitrate.mobile.ui.res.settings_pages_decoded_by
+import dev.nitrate.mobile.ui.res.settings_pages_deinterlace
+import dev.nitrate.mobile.ui.res.settings_pages_deinterlace_detail
+import dev.nitrate.mobile.ui.res.settings_pages_details_pages
+import dev.nitrate.mobile.ui.res.settings_pages_details_pages_own
+import dev.nitrate.mobile.ui.res.settings_pages_device_does_not_report
+import dev.nitrate.mobile.ui.res.settings_pages_device_supports
+import dev.nitrate.mobile.ui.res.settings_pages_easy_mode
+import dev.nitrate.mobile.ui.res.settings_pages_easy_mode_detail
+import dev.nitrate.mobile.ui.res.settings_pages_episode_pictures
+import dev.nitrate.mobile.ui.res.settings_pages_episode_pictures_detail
+import dev.nitrate.mobile.ui.res.settings_pages_group_chat
+import dev.nitrate.mobile.ui.res.settings_pages_group_chat_detail
+import dev.nitrate.mobile.ui.res.settings_pages_hdmi_report
+import dev.nitrate.mobile.ui.res.settings_pages_heading_all_devices
+import dev.nitrate.mobile.ui.res.settings_pages_heading_audio
+import dev.nitrate.mobile.ui.res.settings_pages_heading_burn_in
+import dev.nitrate.mobile.ui.res.settings_pages_heading_formats
+import dev.nitrate.mobile.ui.res.settings_pages_heading_picture
+import dev.nitrate.mobile.ui.res.settings_pages_heading_player
+import dev.nitrate.mobile.ui.res.settings_pages_heading_server_account
+import dev.nitrate.mobile.ui.res.settings_pages_heading_streaming
+import dev.nitrate.mobile.ui.res.settings_pages_heading_suggestions
+import dev.nitrate.mobile.ui.res.settings_pages_heading_sync
+import dev.nitrate.mobile.ui.res.settings_pages_heading_this_device
+import dev.nitrate.mobile.ui.res.settings_pages_heading_troubleshooting
+import dev.nitrate.mobile.ui.res.settings_pages_hide_spoilers
+import dev.nitrate.mobile.ui.res.settings_pages_include_specials
+import dev.nitrate.mobile.ui.res.settings_pages_install_automatically
+import dev.nitrate.mobile.ui.res.settings_pages_install_note_asks_once
+import dev.nitrate.mobile.ui.res.settings_pages_install_note_desktop
+import dev.nitrate.mobile.ui.res.settings_pages_install_note_desktop_copy
+import dev.nitrate.mobile.ui.res.settings_pages_install_note_quietly
+import dev.nitrate.mobile.ui.res.settings_pages_keep_audio_in_sync
+import dev.nitrate.mobile.ui.res.settings_pages_max_resolution
+import dev.nitrate.mobile.ui.res.settings_pages_music_loudness
+import dev.nitrate.mobile.ui.res.settings_pages_no_atmos
+import dev.nitrate.mobile.ui.res.settings_pages_not_now
+import dev.nitrate.mobile.ui.res.settings_pages_notify_blocked
+import dev.nitrate.mobile.ui.res.settings_pages_notify_group_requests
+import dev.nitrate.mobile.ui.res.settings_pages_notify_group_requests_detail
+import dev.nitrate.mobile.ui.res.settings_pages_notify_invites
+import dev.nitrate.mobile.ui.res.settings_pages_notify_invites_detail
+import dev.nitrate.mobile.ui.res.settings_pages_notify_new_episodes
+import dev.nitrate.mobile.ui.res.settings_pages_notify_new_episodes_detail
+import dev.nitrate.mobile.ui.res.settings_pages_notify_new_seasons
+import dev.nitrate.mobile.ui.res.settings_pages_notify_new_seasons_detail
+import dev.nitrate.mobile.ui.res.settings_pages_notify_session_reminders
+import dev.nitrate.mobile.ui.res.settings_pages_notify_session_reminders_detail
+import dev.nitrate.mobile.ui.res.settings_pages_on_details_pages
+import dev.nitrate.mobile.ui.res.settings_pages_open_channels
+import dev.nitrate.mobile.ui.res.settings_pages_picture_in_picture
+import dev.nitrate.mobile.ui.res.settings_pages_primary_server
+import dev.nitrate.mobile.ui.res.settings_pages_progress_on_cards
+import dev.nitrate.mobile.ui.res.settings_pages_quality_away
+import dev.nitrate.mobile.ui.res.settings_pages_quality_away_detail
+import dev.nitrate.mobile.ui.res.settings_pages_quality_home
+import dev.nitrate.mobile.ui.res.settings_pages_quality_mobile
+import dev.nitrate.mobile.ui.res.settings_pages_recap_detail
+import dev.nitrate.mobile.ui.res.settings_pages_recap_playlists
+import dev.nitrate.mobile.ui.res.settings_pages_recap_shows
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_none
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_not_set
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_on_network
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_search
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_searching
+import dev.nitrate.mobile.ui.res.settings_pages_receiver_model_use
+import dev.nitrate.mobile.ui.res.settings_pages_remote_device
+import dev.nitrate.mobile.ui.res.settings_pages_remote_none
+import dev.nitrate.mobile.ui.res.settings_pages_remote_none_detail
+import dev.nitrate.mobile.ui.res.settings_pages_remote_playing
+import dev.nitrate.mobile.ui.res.settings_pages_remote_searching
+import dev.nitrate.mobile.ui.res.settings_pages_restart
+import dev.nitrate.mobile.ui.res.settings_pages_restart_confirm_text
+import dev.nitrate.mobile.ui.res.settings_pages_restart_confirm_title
+import dev.nitrate.mobile.ui.res.settings_pages_restart_now
+import dev.nitrate.mobile.ui.res.settings_pages_restart_playing
+import dev.nitrate.mobile.ui.res.settings_pages_restart_server
+import dev.nitrate.mobile.ui.res.settings_pages_restart_starts_version
+import dev.nitrate.mobile.ui.res.settings_pages_restarting
+import dev.nitrate.mobile.ui.res.settings_pages_show_missing_episodes
+import dev.nitrate.mobile.ui.res.settings_pages_shown_age_rating
+import dev.nitrate.mobile.ui.res.settings_pages_shown_age_rating_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_cast
+import dev.nitrate.mobile.ui.res.settings_pages_shown_community_rating
+import dev.nitrate.mobile.ui.res.settings_pages_shown_community_rating_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_critic_rating
+import dev.nitrate.mobile.ui.res.settings_pages_shown_critic_rating_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_end_time
+import dev.nitrate.mobile.ui.res.settings_pages_shown_end_time_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_genres
+import dev.nitrate.mobile.ui.res.settings_pages_shown_genres_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_logos
+import dev.nitrate.mobile.ui.res.settings_pages_shown_logos_detail
+import dev.nitrate.mobile.ui.res.settings_pages_shown_overviews
+import dev.nitrate.mobile.ui.res.settings_pages_shown_overviews_detail
+import dev.nitrate.mobile.ui.res.settings_pages_shown_quality_labels
+import dev.nitrate.mobile.ui.res.settings_pages_shown_quality_labels_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_runtime
+import dev.nitrate.mobile.ui.res.settings_pages_shown_runtime_example
+import dev.nitrate.mobile.ui.res.settings_pages_shown_similar
+import dev.nitrate.mobile.ui.res.settings_pages_shown_taglines
+import dev.nitrate.mobile.ui.res.settings_pages_shown_unwatched_counts
+import dev.nitrate.mobile.ui.res.settings_pages_shown_unwatched_counts_detail
+import dev.nitrate.mobile.ui.res.settings_pages_shown_watched_ticks
+import dev.nitrate.mobile.ui.res.settings_pages_shown_watched_ticks_detail
+import dev.nitrate.mobile.ui.res.settings_pages_shown_year
+import dev.nitrate.mobile.ui.res.settings_pages_sound
+import dev.nitrate.mobile.ui.res.settings_pages_spot_missing_episodes
+import dev.nitrate.mobile.ui.res.settings_pages_still_watching
+import dev.nitrate.mobile.ui.res.settings_pages_still_watching_detail
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_background
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_colour
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_edges
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_height
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_preview
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_size
+import dev.nitrate.mobile.ui.res.settings_pages_subtitle_styled
+import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls
+import dev.nitrate.mobile.ui.res.settings_pages_swipe_controls_detail
+import dev.nitrate.mobile.ui.res.settings_pages_sync_scripts_with
+import dev.nitrate.mobile.ui.res.settings_pages_theme_music
+import dev.nitrate.mobile.ui.res.settings_pages_three_d
+import dev.nitrate.mobile.ui.res.settings_pages_tone_mapping
+import dev.nitrate.mobile.ui.res.settings_pages_true_black
+import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check
+import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check_previous
+import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check_season
+import dev.nitrate.mobile.ui.res.settings_pages_unwatched_check_series
+import dev.nitrate.mobile.ui.res.settings_pages_up_to_date
+import dev.nitrate.mobile.ui.res.settings_pages_update_available
+import dev.nitrate.mobile.ui.res.settings_pages_update_channel_beta
+import dev.nitrate.mobile.ui.res.settings_pages_update_channel_stable
+import dev.nitrate.mobile.ui.res.settings_pages_update_downloading
+import dev.nitrate.mobile.ui.res.settings_pages_update_installing
+import dev.nitrate.mobile.ui.res.settings_pages_update_local_build
+import dev.nitrate.mobile.ui.res.settings_pages_warning
+import dev.nitrate.mobile.ui.res.settings_pages_watch_groups
+import dev.nitrate.mobile.ui.res.settings_pages_whats_shown
+import org.jetbrains.compose.resources.stringResource
 
 /** One settings page, with a back arrow. */
 @Composable
@@ -86,13 +262,25 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
     val profile by remember(user) { user?.let { c.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsState(null)
     val caps = c.capabilities
     val pane = LocalSettingsPane.current
+    val headingSuggestions = stringResource(Res.string.settings_pages_heading_suggestions)
+    val headingAudio = stringResource(Res.string.settings_pages_heading_audio)
+    val headingSync = stringResource(Res.string.settings_pages_heading_sync)
+    val headingPlayer = stringResource(Res.string.settings_pages_heading_player)
+    val headingStreaming = stringResource(Res.string.settings_pages_heading_streaming)
+    val headingPicture = stringResource(Res.string.settings_pages_heading_picture)
+    val headingTroubleshooting = stringResource(Res.string.settings_pages_heading_troubleshooting)
+    val headingFormats = stringResource(Res.string.settings_pages_heading_formats)
+    val headingBurnIn = stringResource(Res.string.settings_pages_heading_burn_in)
+    val headingServerAccount = stringResource(Res.string.settings_pages_heading_server_account)
+    val headingAllDevices = stringResource(Res.string.settings_pages_heading_all_devices)
+    val headingThisDevice = stringResource(Res.string.settings_pages_heading_this_device)
 
     LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentPadding = PaddingValues(bottom = 32.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)) {
                 // Beside the list (two-pane Settings) there's nothing to go back to.
                 if (!LocalInSettingsPane.current) androidx.compose.material3.IconButton(onClick = { actions.nav.popBackStack() }) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.settings_pages_back))
                 } else androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 12.dp))
                 Text(page.title, style = MaterialTheme.typography.headlineSmall)
             }
@@ -105,19 +293,19 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 // Suggestions first, only when there are some: what real plays showed (PlayTrouble), a fix
                 // offered, never applied by itself.
                 val troubles = dev.nitrate.core.playback.PlayTrouble.suggestions(playback, caps.nitrateDecodes)
-                if (troubles.isNotEmpty()) heading("Suggestions")
+                if (troubles.isNotEmpty()) heading(headingSuggestions)
                 troubles.forEach { t ->
                     item {
                         ListItem(
-                            headlineContent = { Text("Warning: ${t.headline}") },
+                            headlineContent = { Text(stringResource(Res.string.settings_pages_warning, t.headline)) },
                             supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
                             trailingContent = {
                                 androidx.compose.foundation.layout.Row {
-                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) "Not now" else "Count again") }
+                                    androidx.compose.material3.TextButton(onClick = { updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }) { Text(if (t.fix != null) stringResource(Res.string.settings_pages_not_now) else stringResource(Res.string.settings_pages_count_again)) }
                                     t.fix?.let { fix ->
                                         androidx.compose.material3.TextButton(onClick = {
                                             updatePlayback { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
-                                        }) { Text(t.fixLabel ?: "Change it") }
+                                        }) { Text(t.fixLabel ?: stringResource(Res.string.settings_pages_change_it)) }
                                     }
                                 }
                             },
@@ -134,7 +322,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     }
                     Column {
                         if (offers.isNotEmpty() && dev.nitrate.core.playback.PlayTrouble.suggestions(playback, caps.nitrateDecodes).isEmpty()) {
-                            Text("Suggestions", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
+                            Text(headingSuggestions, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp))
                         }
                         offers.forEach { o ->
                             ListItem(
@@ -144,16 +332,16 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         }
                     }
                 }
-                heading("Audio")
+                heading(headingAudio)
                 item {
                     ListItem(
-                        headlineContent = { Text("Sound") },
+                        headlineContent = { Text(stringResource(Res.string.settings_pages_sound)) },
                         supportingContent = {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SoundMode.entries.forEach { m -> FilterChip(selected = playback.soundMode == m, onClick = { updatePlayback { it.withSoundMode(m) } }, label = { Text(m.label) }) }
                                 }
-                                if (playback.soundMode != SoundMode.NORMAL) Text("No Atmos while on")
+                                if (playback.soundMode != SoundMode.NORMAL) Text(stringResource(Res.string.settings_pages_no_atmos))
                             }
                         },
                     )
@@ -170,7 +358,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item {
                     // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
                     ListItem(
-                        headlineContent = { Text("Music loudness") },
+                        headlineContent = { Text(stringResource(Res.string.settings_pages_music_loudness)) },
                         supportingContent = {
                             Column {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,10 +370,10 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         },
                     )
                 }
-                heading("Sync")
+                heading(headingSync)
                 item {
                     ListItem(
-                        headlineContent = { Text("Audio sync") },
+                        headlineContent = { Text(stringResource(Res.string.settings_pages_audio_sync)) },
                         supportingContent = {
                             Column {
                                 Text(dev.nitrate.core.playback.AudioSync.label(playback.audioDelayMs))
@@ -195,13 +383,13 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                                             Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms")
                                         }
                                     }
-                                    if (playback.audioDelayMs != 0) androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(audioDelayMs = 0) } }) { Text("Reset") }
+                                    if (playback.audioDelayMs != 0) androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(audioDelayMs = 0) } }) { Text(stringResource(Res.string.settings_pages_audio_sync_reset)) }
                                 }
                             }
                         },
                     )
                 }
-                item { Toggle("Keep audio in sync", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_keep_audio_in_sync), null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
                 // What the HDMI device or display says of itself, where this device can read its EDID (computers; some boxes).
                 item {
                     val platform = c.platform
@@ -212,8 +400,8 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     }
                     report?.let { (r, notes) ->
                         ListItem(
-                            headlineContent = { Text("HDMI device report") },
-                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text("Warning: $it", color = accentColor()) } } },
+                            headlineContent = { Text(stringResource(Res.string.settings_pages_hdmi_report)) },
+                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text(stringResource(Res.string.settings_pages_warning, it), color = accentColor()) } } },
                         )
                     }
                 }
@@ -227,69 +415,69 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 (playback.decodeHere - "dts").sorted().forEach { codec ->
                     item {
                         ListItem(
-                            headlineContent = { Text("${dev.nitrate.core.playback.codecLabel(codec)} decoded here") },
-                            supportingContent = { Text("Drifted when passed through") },
-                            trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(decodeHere = it.decodeHere - codec) } }) { Text("Pass through again") } },
+                            headlineContent = { Text(stringResource(Res.string.settings_pages_codec_decoded_here, dev.nitrate.core.playback.codecLabel(codec))) },
+                            supportingContent = { Text(stringResource(Res.string.settings_pages_codec_drifted)) },
+                            trailingContent = { androidx.compose.material3.TextButton(onClick = { updatePlayback { it.copy(decodeHere = it.decodeHere - codec) } }) { Text(stringResource(Res.string.settings_pages_codec_pass_through_again)) } },
                         )
                     }
                 }
-                heading("Player")
-                item { Toggle("Keep playing in the background", null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
-                item { Toggle("Picture-in-picture", null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
-                item { Toggle("Swipe for brightness and volume", "Left: brightness · Right: volume", playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
-                heading("Streaming")
+                heading(headingPlayer)
+                item { Toggle(stringResource(Res.string.settings_pages_background_audio), null, playback.backgroundAudio) { v -> updatePlayback { it.copy(backgroundAudio = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_picture_in_picture), null, playback.pictureInPicture) { v -> updatePlayback { it.copy(pictureInPicture = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_swipe_controls), stringResource(Res.string.settings_pages_swipe_controls_detail), playback.swipeControls) { v -> updatePlayback { it.copy(swipeControls = v) } } }
+                heading(headingStreaming)
                 item {
-                    Choice("Quality at home", formatBitrate(playback.maxBitrate)) {
+                    Choice(stringResource(Res.string.settings_pages_quality_home), formatBitrate(playback.maxBitrate)) {
                         val list = PlaybackSettings.BITRATES
                         updatePlayback { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 item {
-                    Choice("Quality away from home", formatBitrate(playback.awayMaxBitrate), "A VPN counts as away") {
+                    Choice(stringResource(Res.string.settings_pages_quality_away), formatBitrate(playback.awayMaxBitrate), stringResource(Res.string.settings_pages_quality_away_detail)) {
                         val list = PlaybackSettings.AWAY_BITRATES
                         updatePlayback { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
                     }
                 }
                 if (dev.nitrate.mobile.platform.hasMobileData) item {
-                    Choice("Quality on mobile data", formatBitrate(playback.mobileMaxBitrate)) {
+                    Choice(stringResource(Res.string.settings_pages_quality_mobile), formatBitrate(playback.mobileMaxBitrate)) {
                         val list = PlaybackSettings.MOBILE_BITRATES
                         updatePlayback { it.copy(mobileMaxBitrate = list[(list.indexOf(it.mobileMaxBitrate) + 1).mod(list.size)]) }
                     }
                 }
-                item { Toggle("Lower the quality automatically", null, playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
-                item { Link("Advanced", "Dolby Vision 7, 3D, formats") { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
+                item { Toggle(stringResource(Res.string.settings_pages_auto_lower_quality), null, playback.autoLowerQuality) { v -> updatePlayback { it.copy(autoLowerQuality = v) } } }
+                item { Link(stringResource(Res.string.settings_pages_advanced), stringResource(Res.string.settings_pages_advanced_detail)) { pane?.invoke(SettingsPage.ADVANCED) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.ADVANCED.name)) } }
             }
             SettingsPage.ADVANCED -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
-                heading("Picture")
+                heading(headingPicture)
                 item {
-                    Toggle("Dolby Vision profile 7 as 8.1", null, playback.convertProfile7) { v ->
+                    Toggle(stringResource(Res.string.settings_pages_convert_profile7), null, playback.convertProfile7) { v ->
                         updatePlayback { it.copy(convertProfile7 = v) }
                     }
                 }
                 item {
                     val t = playback.threeD
-                    Choice("3D films", t.label) {
+                    Choice(stringResource(Res.string.settings_pages_three_d), t.label) {
                         val all = dev.nitrate.core.playback.ThreeDMode.entries
                         updatePlayback { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
                     }
                 }
                 item {
-                    Choice("Maximum resolution", playback.maxResolution.label) {
+                    Choice(stringResource(Res.string.settings_pages_max_resolution), playback.maxResolution.label) {
                         updatePlayback { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
                     }
                 }
-                heading("Troubleshooting")
-                item { Toggle("Allow direct play", null, playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
-                item { Toggle("Allow direct stream", null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
-                item { Toggle("Server deinterlaces", "For screens that show 1080i combed", playback.deinterlaceOnServer) { v -> updatePlayback { it.copy(deinterlaceOnServer = v) } } }
+                heading(headingTroubleshooting)
+                item { Toggle(stringResource(Res.string.settings_pages_allow_direct_play), null, playback.allowDirectPlay) { v -> updatePlayback { it.copy(allowDirectPlay = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_allow_direct_stream), null, playback.allowDirectStream) { v -> updatePlayback { it.copy(allowDirectStream = v) } } }
+                item { Toggle(stringResource(Res.string.settings_pages_deinterlace), stringResource(Res.string.settings_pages_deinterlace_detail), playback.deinterlaceOnServer) { v -> updatePlayback { it.copy(deinterlaceOnServer = v) } } }
                 item {
-                    Choice("Server converts at", playback.convertSize.label) {
+                    Choice(stringResource(Res.string.settings_pages_convert_size), playback.convertSize.label) {
                         val all = dev.nitrate.core.playback.ConvertSize.entries
                         updatePlayback { it.copy(convertSize = all[(it.convertSize.ordinal + 1) % all.size]) }
                     }
                 }
-                heading("Formats")
+                heading(headingFormats)
                 items(CapabilityRules.videoCodecs(caps, playback) + CapabilityRules.hdrFormats(caps, playback) + listOfNotNull(dev.nitrate.core.playback.ToneMapping.capability(caps, playback)) + CapabilityRules.audioCodecs(caps, playback), key = { it.id }) { cap ->
                     Capability(cap, playback, updatePlayback, dev.nitrate.core.playback.Decoders.decodedBy(caps, cap.id), caps)
                 }
@@ -298,7 +486,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
                 item { SubtitleStyleEditor(playback.subtitleStyle) { st -> updatePlayback { it.copy(subtitleStyle = st) } } }
                 // A kind this device doesn't draw: the server draws it into the picture (the TV's playback test offers it).
-                heading("Server burns it in")
+                heading(headingBurnIn)
                 items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
                     Toggle(kind.label, null, kind.id in playback.burnInSubtitles) { on ->
                         updatePlayback { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
@@ -309,9 +497,9 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profile) }
                 item { DisplayProfileRow(actions) }
                 displayLook(prefs, updatePrefs)
-                item { Link("What's shown", null) { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
-                item { Link("Details pages", dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: "Your own") { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
-                heading("Your server account", dev.nitrate.core.settings.SettingScope.EVERYWHERE)
+                item { Link(stringResource(Res.string.settings_pages_whats_shown), null) { pane?.invoke(SettingsPage.SHOWN) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) } }
+                item { Link(stringResource(Res.string.settings_pages_details_pages), dev.nitrate.core.details.DetailsPreset.matching(prefs.detailsOff)?.label ?: stringResource(Res.string.settings_pages_details_pages_own)) { pane?.invoke(SettingsPage.DETAILS) ?: actions.nav.navigate(SettingsPageRoute(SettingsPage.DETAILS.name)) } }
+                heading(headingServerAccount, dev.nitrate.core.settings.SettingScope.EVERYWHERE)
                 item { MissingEpisodesToggle(actions) }
             }
             SettingsPage.SHOWN -> {
@@ -326,10 +514,10 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 // Each heading names where its settings apply, so no tag repeating it underneath.
                 heading(dev.nitrate.core.settings.SettingScope.PROFILE.label("phone", profile))
                 watchingSettings(prefs, updatePrefs)
-                heading("All your devices")
-                item { Toggle("Hide spoilers", null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
-                heading("This device only")
-                item { Toggle("Ask \"Still watching?\"", "After 2 episodes untouched", playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
+                heading(headingAllDevices)
+                item { Toggle(stringResource(Res.string.settings_pages_hide_spoilers), null, prefs.hideSpoilers) { v -> updatePrefs { it.copy(hideSpoilers = v) } } }
+                heading(headingThisDevice)
+                item { Toggle(stringResource(Res.string.settings_pages_still_watching), stringResource(Res.string.settings_pages_still_watching_detail), playback.askStillWatching) { v -> updatePlayback { it.copy(askStillWatching = v) } } }
             }
             SettingsPage.NOTIFICATIONS -> {
                 item { ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE) }
@@ -372,34 +560,34 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                     when (plugin.id) {
                         PreviousEpisodePlugin.id -> {
                             Choice(
-                                "Unwatched episode check",
+                                stringResource(Res.string.settings_pages_unwatched_check),
                                 when (previous.scope) {
-                                    Scope.PREVIOUS -> "The one before"
-                                    Scope.SEASON -> "Whole season"
-                                    Scope.SERIES -> "Whole series"
+                                    Scope.PREVIOUS -> stringResource(Res.string.settings_pages_unwatched_check_previous)
+                                    Scope.SEASON -> stringResource(Res.string.settings_pages_unwatched_check_season)
+                                    Scope.SERIES -> stringResource(Res.string.settings_pages_unwatched_check_series)
                                 },
                             ) { scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(scope = Scope.entries[(it.scope.ordinal + 1) % Scope.entries.size]) } } }
-                            Toggle("Include specials", null, previous.includeSpecials) { v ->
+                            Toggle(stringResource(Res.string.settings_pages_include_specials), null, previous.includeSpecials) { v ->
                                 scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(includeSpecials = v) } }
                             }
-                            Toggle("Spot missing episodes", null, previous.detectGaps) { v ->
+                            Toggle(stringResource(Res.string.settings_pages_spot_missing_episodes), null, previous.detectGaps) { v ->
                                 scope.launch { store.update(PreviousEpisodePlugin.id, PreviousEpisodeSettings()) { it.copy(detectGaps = v) } }
                             }
                         }
                         WritingPlugin.id -> {
-                            Toggle("Back up screenplays to the server", null, writing.backupToServer) { v ->
+                            Toggle(stringResource(Res.string.settings_pages_backup_screenplays), null, writing.backupToServer) { v ->
                                 scope.launch { store.update(WritingPlugin.id, WritingSettings()) { it.copy(backupToServer = v) } }
                             }
                             ScriptSyncSettings(actions)
                         }
-                        dev.nitrate.core.partners.WatchPartnersPlugin.ID -> if (partnersAvailable(actions)) PluginLink("Watch groups", null) {
+                        dev.nitrate.core.partners.WatchPartnersPlugin.ID -> if (partnersAvailable(actions)) PluginLink(stringResource(Res.string.settings_pages_watch_groups), null) {
                             actions.nav.navigate(WatchPartnersRoute)
-                        } else PluginNote("Requires the Nitrate Companion on your server")
+                        } else PluginNote(stringResource(Res.string.companion_required))
                         dev.nitrate.core.channels.ChannelsPlugin.id -> {
                             val companion by c.companion.collectAsState()
-                            if (companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true) PluginLink("Open Channels", null) {
+                            if (companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true) PluginLink(stringResource(Res.string.settings_pages_open_channels), null) {
                                 actions.nav.navigate(ChannelsRoute)
-                            } else PluginNote("Requires the Nitrate Companion on your server")
+                            } else PluginNote(stringResource(Res.string.companion_required))
                         }
                         else -> Unit
                     }
@@ -433,13 +621,13 @@ internal fun PluginNote(text: String) = ListItem(headlineContent = { Text(text, 
 internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
     item(key = "easy") {
         Toggle(
-            "Easy mode", "Bigger text, fewer buttons",
+            stringResource(Res.string.settings_pages_easy_mode), stringResource(Res.string.settings_pages_easy_mode_detail),
             prefs.easyMode,
         ) { v -> update { it.withEasyMode(v) } }
     }
     item(key = "accent") {
         ListItem(
-            headlineContent = { Text("Accent colour") },
+            headlineContent = { Text(stringResource(Res.string.settings_pages_accent_colour)) },
             supportingContent = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     AccentMode.entries.forEach { m ->
@@ -454,21 +642,21 @@ internal fun LazyListScope.displayLook(prefs: DisplayPrefs, update: ((DisplayPre
             },
         )
     }
-    item(key = "black") { Toggle("True black", null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
+    item(key = "black") { Toggle(stringResource(Res.string.settings_pages_true_black), null, prefs.trueBlack) { v -> update { it.copy(trueBlack = v) } } }
     item(key = "titles") {
-        Choice("Titles under cards", prefs.cardTitles.label) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
+        Choice(stringResource(Res.string.settings_pages_card_titles), prefs.cardTitles.label) { update { it.copy(cardTitles = CardTitles.entries[(it.cardTitles.ordinal + 1) % CardTitles.entries.size]) } }
     }
     // A Home layout choice (it was in What's shown).
-    item(key = "combine") { Toggle("Continue and Next Up together", "One row on Home", prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
+    item(key = "combine") { Toggle(stringResource(Res.string.settings_pages_combine_continue), stringResource(Res.string.settings_pages_combine_continue_detail), prefs.combineContinueNextUp) { v -> update { it.copy(combineContinueNextUp = v) } } }
 }
 
 /** What Nitrate does around what you play (display profile settings). */
 internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
     // The group's conversation in the player (it was in What's shown).
-    item(key = "group_chat") { Toggle("Group chat", "A watch group's conversation in the player", prefs.chatOn) { v -> update { it.copy(chatOn = v) } } }
+    item(key = "group_chat") { Toggle(stringResource(Res.string.settings_pages_group_chat), stringResource(Res.string.settings_pages_group_chat_detail), prefs.chatOn) { v -> update { it.copy(chatOn = v) } } }
     item(key = "credit_scenes") {
         Toggle(
-            "Skip to scenes in the credits", null,
+            stringResource(Res.string.settings_pages_credit_scenes), null,
             prefs.creditScenes,
         ) { v -> update { it.copy(creditScenes = v) } }
     }
@@ -476,20 +664,20 @@ internal fun LazyListScope.watchingSettings(prefs: DisplayPrefs, update: ((Displ
         // Cycles Never → 3 days → 1 week → 2 weeks → 1 month.
         val choices = dev.nitrate.core.recap.RECAP_CHOICES
         val i = choices.indexOfFirst { it.first == prefs.recapAfterDays }.coerceAtLeast(0)
-        Choice("\"Last time\" recap for shows", choices[i].second, "After a break this long") { update { it.copy(recapAfterDays = choices[(i + 1) % choices.size].first) } }
+        Choice(stringResource(Res.string.settings_pages_recap_shows), choices[i].second, stringResource(Res.string.settings_pages_recap_detail)) { update { it.copy(recapAfterDays = choices[(i + 1) % choices.size].first) } }
     }
     item(key = "recap-playlists") {
         val choices = dev.nitrate.core.recap.RECAP_CHOICES
         val i = choices.indexOfFirst { it.first == prefs.playlistRecapAfterDays }.coerceAtLeast(0)
-        Choice("Recap for playlists in story order", choices[i].second, "After a break this long") { update { it.copy(playlistRecapAfterDays = choices[(i + 1) % choices.size].first) } }
+        Choice(stringResource(Res.string.settings_pages_recap_playlists), choices[i].second, stringResource(Res.string.settings_pages_recap_detail)) { update { it.copy(playlistRecapAfterDays = choices[(i + 1) % choices.size].first) } }
     }
     item(key = "described") {
         Toggle(
-            "Audio description", null,
+            stringResource(Res.string.settings_pages_audio_description), null,
             prefs.describedAudio,
         ) { v -> update { it.copy(describedAudio = v) } }
     }
-    item(key = "theme") { Toggle("Theme music", "On details pages", prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
+    item(key = "theme") { Toggle(stringResource(Res.string.settings_pages_theme_music), stringResource(Res.string.settings_pages_on_details_pages), prefs.themeMusic ?: false) { v -> update { it.copy(themeMusic = v) } } }
 }
 
 /** Display → Details pages: three ready-made sets, then each part on its own, grouped by page. */
@@ -520,35 +708,35 @@ internal fun LazyListScope.detailsSettings(prefs: DisplayPrefs, update: ((Displa
 
 /** What's shown about titles on cards and pages. */
 internal fun LazyListScope.shownSettings(prefs: DisplayPrefs, update: ((DisplayPrefs) -> DisplayPrefs) -> Unit) {
-    val toggles: List<Triple<String, String?, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
-        Triple("Community rating", "★ 7.8", Pair({ p -> p.communityRating }, { p, v -> p.copy(communityRating = v) })),
-        Triple("Critic rating", "92% critics", Pair({ p -> p.criticRating }, { p, v -> p.copy(criticRating = v) })),
-        Triple("Age rating", "PG-13, TV-14", Pair({ p -> p.officialRating }, { p, v -> p.copy(officialRating = v) })),
-        Triple("Year", null, Pair({ p -> p.year }, { p, v -> p.copy(year = v) })),
-        Triple("Runtime", "1h 56m", Pair({ p -> p.runtime }, { p, v -> p.copy(runtime = v) })),
-        Triple("End time", "Ends at 9:55 PM", Pair({ p -> p.endTime }, { p, v -> p.copy(endTime = v) })),
-        Triple("Genres", "Drama • Mystery", Pair({ p -> p.genres }, { p, v -> p.copy(genres = v) })),
-        Triple("Plot overviews", "Wherever a title's story is shown", Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
-        Triple("Taglines", "On details pages", Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),
-        Triple("Quality labels", "4K, HDR, Dolby Vision, Atmos, 5.1", Pair({ p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) })),
-        Triple("Watched ticks", "On cards and episodes", Pair({ p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) })),
-        Triple("Unwatched counts", "On shows", Pair({ p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) })),
-        Triple("Logos", "Title art instead of text", Pair({ p -> p.logos }, { p, v -> p.copy(logos = v) })),
-        Triple("Cast & crew", "On details pages", Pair({ p -> p.cast }, { p, v -> p.copy(cast = v) })),
-        Triple("More like this", "On details pages", Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
+    val toggles: List<Triple<StringResource, StringResource?, Pair<(DisplayPrefs) -> Boolean, (DisplayPrefs, Boolean) -> DisplayPrefs>>> = listOf(
+        Triple(Res.string.settings_pages_shown_community_rating, Res.string.settings_pages_shown_community_rating_example, Pair({ p -> p.communityRating }, { p, v -> p.copy(communityRating = v) })),
+        Triple(Res.string.settings_pages_shown_critic_rating, Res.string.settings_pages_shown_critic_rating_example, Pair({ p -> p.criticRating }, { p, v -> p.copy(criticRating = v) })),
+        Triple(Res.string.settings_pages_shown_age_rating, Res.string.settings_pages_shown_age_rating_example, Pair({ p -> p.officialRating }, { p, v -> p.copy(officialRating = v) })),
+        Triple(Res.string.settings_pages_shown_year, null, Pair({ p -> p.year }, { p, v -> p.copy(year = v) })),
+        Triple(Res.string.settings_pages_shown_runtime, Res.string.settings_pages_shown_runtime_example, Pair({ p -> p.runtime }, { p, v -> p.copy(runtime = v) })),
+        Triple(Res.string.settings_pages_shown_end_time, Res.string.settings_pages_shown_end_time_example, Pair({ p -> p.endTime }, { p, v -> p.copy(endTime = v) })),
+        Triple(Res.string.settings_pages_shown_genres, Res.string.settings_pages_shown_genres_example, Pair({ p -> p.genres }, { p, v -> p.copy(genres = v) })),
+        Triple(Res.string.settings_pages_shown_overviews, Res.string.settings_pages_shown_overviews_detail, Pair({ p -> p.overview }, { p, v -> p.copy(overview = v) })),
+        Triple(Res.string.settings_pages_shown_taglines, Res.string.settings_pages_on_details_pages, Pair({ p -> p.tagline }, { p, v -> p.copy(tagline = v) })),
+        Triple(Res.string.settings_pages_shown_quality_labels, Res.string.settings_pages_shown_quality_labels_example, Pair({ p -> p.qualityBadges }, { p, v -> p.copy(qualityBadges = v) })),
+        Triple(Res.string.settings_pages_shown_watched_ticks, Res.string.settings_pages_shown_watched_ticks_detail, Pair({ p -> p.watchedMarks }, { p, v -> p.copy(watchedMarks = v) })),
+        Triple(Res.string.settings_pages_shown_unwatched_counts, Res.string.settings_pages_shown_unwatched_counts_detail, Pair({ p -> p.unwatchedCounts }, { p, v -> p.copy(unwatchedCounts = v) })),
+        Triple(Res.string.settings_pages_shown_logos, Res.string.settings_pages_shown_logos_detail, Pair({ p -> p.logos }, { p, v -> p.copy(logos = v) })),
+        Triple(Res.string.settings_pages_shown_cast, Res.string.settings_pages_on_details_pages, Pair({ p -> p.cast }, { p, v -> p.copy(cast = v) })),
+        Triple(Res.string.settings_pages_shown_similar, Res.string.settings_pages_on_details_pages, Pair({ p -> p.similar }, { p, v -> p.copy(similar = v) })),
     )
     toggles.forEach { (label, detail, get) ->
-        item(key = "pref-$label") { Toggle(label, detail, get.first(prefs)) { v -> update { get.second(it, v) } } }
+        item(key = "pref-${label.key}") { Toggle(stringResource(label), detail?.let { stringResource(it) }, get.first(prefs)) { v -> update { get.second(it, v) } } }
     }
     item(key = "pref-progress") {
         // A bar along the card, a small circle in its corner, or nothing: three choices, so a choice, not a switch.
-        Choice("Progress on cards", prefs.progress.label) {
+        Choice(stringResource(Res.string.settings_pages_progress_on_cards), prefs.progress.label) {
             update { it.withProgress(dev.nitrate.core.pages.ProgressStyle.entries[(it.progress.ordinal + 1) % dev.nitrate.core.pages.ProgressStyle.entries.size]) }
         }
     }
     item(key = "pref-episode-pictures") {
         // An episode's card: its show's poster (its own picture where the show has none), or its own picture.
-        Choice("Episode pictures", prefs.episodePictures.label, detail = "On cards in rows") {
+        Choice(stringResource(Res.string.settings_pages_episode_pictures), prefs.episodePictures.label, detail = stringResource(Res.string.settings_pages_episode_pictures_detail)) {
             update { it.copy(episodePictures = dev.nitrate.core.pages.EpisodePictures.entries[(it.episodePictures.ordinal + 1) % dev.nitrate.core.pages.EpisodePictures.entries.size]) }
         }
     }
@@ -588,8 +776,8 @@ internal fun Capability(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) "Device supports it" else "Device does not report it") +
-                    (decodedBy?.let { " · decoded by $it" } ?: "") +
+                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) stringResource(Res.string.settings_pages_tone_mapping) + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) stringResource(Res.string.settings_pages_device_supports) else stringResource(Res.string.settings_pages_device_does_not_report)) +
+                    (decodedBy?.let { " · " + stringResource(Res.string.settings_pages_decoded_by, it) } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · $it" } ?: ""),
             )
         },
@@ -617,7 +805,7 @@ internal fun NotifyToggle(label: String, detail: String?, on: Boolean, set: susp
     val openSettings = dev.nitrate.mobile.platform.rememberOpenNotificationSettings()
     val askPermission = dev.nitrate.mobile.platform.rememberNotificationPermission { allowed = true; scope.launch { set(true) } }
     val blocked = on && !allowed
-    Toggle(label, if (blocked) "Blocked by the phone · tap to allow" else detail, on && allowed) { want ->
+    Toggle(label, if (blocked) stringResource(Res.string.settings_pages_notify_blocked) else detail, on && allowed) { want ->
         when {
             blocked -> openSettings()
             want -> askPermission { scope.launch { set(true) } }
@@ -631,7 +819,7 @@ internal fun NotifyToggle(label: String, detail: String?, on: Boolean, set: susp
 internal fun NewEpisodesToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.enabled.collectAsState(false)
-    NotifyToggle("New episodes", "Shows you follow", on) { notifier.setEnabled(it) }
+    NotifyToggle(stringResource(Res.string.settings_pages_notify_new_episodes), stringResource(Res.string.settings_pages_notify_new_episodes_detail), on) { notifier.setEnabled(it) }
 }
 
 /** New seasons of shows followed or watched before. */
@@ -639,7 +827,7 @@ internal fun NewEpisodesToggle(actions: AppActions) {
 internal fun NewSeasonsToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.seasonsEnabled.collectAsState(false)
-    NotifyToggle("New seasons", "Shows you follow or have watched", on) { notifier.setSeasonsEnabled(it) }
+    NotifyToggle(stringResource(Res.string.settings_pages_notify_new_seasons), stringResource(Res.string.settings_pages_notify_new_seasons_detail), on) { notifier.setSeasonsEnabled(it) }
 }
 
 /** Watch-together invites from older apps (on until switched off). */
@@ -647,7 +835,7 @@ internal fun NewSeasonsToggle(actions: AppActions) {
 internal fun InvitesToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.invitesEnabled.collectAsState(false)
-    NotifyToggle("Invites to watch", "From older Nitrate versions", on) { notifier.setInvitesEnabled(it) }
+    NotifyToggle(stringResource(Res.string.settings_pages_notify_invites), stringResource(Res.string.settings_pages_notify_invites_detail), on) { notifier.setInvitesEnabled(it) }
 }
 
 /** Watch group requests: invites into a group and schedule changes to answer (on until switched off). */
@@ -655,7 +843,7 @@ internal fun InvitesToggle(actions: AppActions) {
 internal fun PartnerRequestsToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.partnerRequestsEnabled.collectAsState(false)
-    NotifyToggle("Watch group requests", "Invites and schedule changes", on) { notifier.setPartnerRequestsEnabled(it) }
+    NotifyToggle(stringResource(Res.string.settings_pages_notify_group_requests), stringResource(Res.string.settings_pages_notify_group_requests_detail), on) { notifier.setPartnerRequestsEnabled(it) }
 }
 
 /** Watch party reminders, 15 minutes before each group's party (on until switched off). */
@@ -663,7 +851,7 @@ internal fun PartnerRequestsToggle(actions: AppActions) {
 internal fun PartyRemindersToggle(actions: AppActions) {
     val notifier = actions.container.newEpisodes
     val on by notifier.partyRemindersEnabled.collectAsState(false)
-    NotifyToggle("Group Watch Session reminders", "15 minutes before", on) { want ->
+    NotifyToggle(stringResource(Res.string.settings_pages_notify_session_reminders), stringResource(Res.string.settings_pages_notify_session_reminders_detail), on) { want ->
         notifier.setPartyRemindersEnabled(want)
         if (want) actions.container.refreshPartners()
     }
@@ -674,13 +862,13 @@ internal fun RemoteTargets(actions: AppActions) {
     val list = rememberRemoteDevices(actions)?.let { it.getOrNull() ?: emptyList() }
     Column {
         when {
-            list == null -> ListItem(headlineContent = { Text("Searching for devices…") })
-            list.isEmpty() -> ListItem(headlineContent = { Text("No devices to control") }, supportingContent = { Text("Open Nitrate or Jellyfin on your TV") })
+            list == null -> ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_remote_searching)) })
+            list.isEmpty() -> ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_remote_none)) }, supportingContent = { Text(stringResource(Res.string.settings_pages_remote_none_detail)) })
             else -> list.forEach { t ->
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(RemoteRoute(t.id)) },
-                    headlineContent = { Text(t.deviceName ?: t.client ?: "Device") },
-                    supportingContent = { Text(listOfNotNull(t.userName, t.nowPlaying?.let { "Playing ${it.episodeLabel ?: it.name}" } ?: t.client).joinToString(" · ")) },
+                    headlineContent = { Text(t.deviceName ?: t.client ?: stringResource(Res.string.settings_pages_remote_device)) },
+                    supportingContent = { val playingNow = t.nowPlaying?.let { stringResource(Res.string.settings_pages_remote_playing, it.episodeLabel ?: it.name) }; Text(listOfNotNull(t.userName, playingNow ?: t.client).joinToString(" · ")) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -699,7 +887,7 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
                 dev.nitrate.core.playback.SubtitleBackground.SOLID -> Color.Black
             }
             Text(
-                "This is how subtitles will look.",
+                stringResource(Res.string.settings_pages_subtitle_preview),
                 color = Color(style.textColor),
                 fontSize = (16 * style.scale).sp,
                 style = MaterialTheme.typography.bodyLarge.copy(
@@ -708,28 +896,28 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
                 modifier = Modifier.padding(bottom = (style.bottomMargin * 90).dp).background(bg).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        Text("Size", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_size), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.SubtitleStyle.SCALES.forEach { sc -> FilterChip(selected = style.scale == sc, onClick = { onChange(style.copy(scale = sc)) }, label = { Text("${(sc * 100).toInt()}%") }) }
         }
-        Text("Colour", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_colour), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.SubtitleStyle.COLORS.forEach { (c, name) ->
                 FilterChip(selected = style.textColor == c, onClick = { onChange(style.copy(textColor = c)) }, label = { Text(name) },
                     leadingIcon = { Box(Modifier.size(12.dp).clip(CircleShape).background(Color(c))) })
             }
         }
-        Text("Background", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_background), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.SubtitleBackground.entries.forEach { b -> FilterChip(selected = style.background == b, onClick = { onChange(style.copy(background = b)) }, label = { Text(b.label) }) }
         }
-        Text("Edges", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_edges), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.SubtitleEdge.entries.forEach { e -> FilterChip(selected = style.edge == e, onClick = { onChange(style.copy(edge = e)) }, label = { Text(e.label) }) }
         }
-        Text("Height from bottom", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_height), style = MaterialTheme.typography.titleSmall)
         androidx.compose.material3.Slider(value = style.bottomMargin, onValueChange = { onChange(style.copy(bottomMargin = it)) }, valueRange = 0f..0.3f)
-        Text("Styled subtitles (ASS/SSA)", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_subtitle_styled), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label) }) }
         }
@@ -747,43 +935,45 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater, desk
             supportingContent = {
                 Text(
                     when (val s = state) {
-                        dev.nitrate.android.update.UpdateState.Checking -> "Checking…"
-                        dev.nitrate.android.update.UpdateState.UpToDate -> "Nitrate is up to date"
-                        is dev.nitrate.android.update.UpdateState.Available -> "${s.release.title} is available"
-                        is dev.nitrate.android.update.UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
-                        is dev.nitrate.android.update.UpdateState.Installing -> "Installing…"
-                        else -> if (channel == dev.nitrate.core.update.UpdateChannel.NONE) "Local build; does not update" else if (channel == dev.nitrate.core.update.UpdateChannel.BETA) "Stable and beta updates" else "Stable updates"
+                        dev.nitrate.android.update.UpdateState.Checking -> stringResource(Res.string.settings_pages_checking)
+                        dev.nitrate.android.update.UpdateState.UpToDate -> stringResource(Res.string.settings_pages_up_to_date)
+                        is dev.nitrate.android.update.UpdateState.Available -> stringResource(Res.string.settings_pages_update_available, s.release.title)
+                        is dev.nitrate.android.update.UpdateState.Downloading -> stringResource(Res.string.settings_pages_update_downloading, (s.progress * 100).toInt())
+                        is dev.nitrate.android.update.UpdateState.Installing -> stringResource(Res.string.settings_pages_update_installing)
+                        else -> if (channel == dev.nitrate.core.update.UpdateChannel.NONE) stringResource(Res.string.settings_pages_update_local_build) else if (channel == dev.nitrate.core.update.UpdateChannel.BETA) stringResource(Res.string.settings_pages_update_channel_beta) else stringResource(Res.string.settings_pages_update_channel_stable)
                     },
                 )
             },
             trailingContent = {
-                OutlinedButton(onClick = { updater.check() }, enabled = state !is dev.nitrate.android.update.UpdateState.Checking) { Text("Check now") }
+                OutlinedButton(onClick = { updater.check() }, enabled = state !is dev.nitrate.android.update.UpdateState.Checking) { Text(stringResource(Res.string.settings_pages_check_now)) }
             },
         )
         if (channel != dev.nitrate.core.update.UpdateChannel.NONE) {
-            Toggle("Get beta updates", betaNote(updater.builtFor), channel == dev.nitrate.core.update.UpdateChannel.BETA) { on ->
+            Toggle(stringResource(Res.string.settings_pages_beta_updates), betaNote(updater.builtFor), channel == dev.nitrate.core.update.UpdateChannel.BETA) { on ->
                 updater.setChannel(if (on) dev.nitrate.core.update.UpdateChannel.BETA else dev.nitrate.core.update.UpdateChannel.STABLE)
             }
         }
-        Toggle("Check automatically", null, auto, updater::setAutoCheck)
+        Toggle(stringResource(Res.string.settings_pages_check_automatically), null, auto, updater::setAutoCheck)
         val autoInstall by updater.autoInstall.collectAsState()
         if (channel != dev.nitrate.core.update.UpdateChannel.NONE && auto) {
-            Toggle("Install updates automatically", installNote(updater.canInstallQuietly, desktop), autoInstall, updater::setAutoInstall)
+            Toggle(stringResource(Res.string.settings_pages_install_automatically), installNote(updater.canInstallQuietly, desktop), autoInstall, updater::setAutoInstall)
         }
     }
 }
 
 /** Under "Install updates automatically": when it happens here, or why this device still asks. */
+@Composable
 internal fun installNote(quietly: Boolean, desktop: Boolean): String = when {
-    !quietly && desktop -> "Only the installed copy updates itself; this one opens the download page"
-    !quietly -> "This device asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no approval"
-    desktop -> "Downloaded quietly, installed as you close Nitrate"
-    else -> "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
+    !quietly && desktop -> stringResource(Res.string.settings_pages_install_note_desktop_copy)
+    !quietly -> stringResource(Res.string.settings_pages_install_note_asks_once)
+    desktop -> stringResource(Res.string.settings_pages_install_note_desktop)
+    else -> stringResource(Res.string.settings_pages_install_note_quietly)
 }
 
 /** Under "Get beta updates": what it means, and that turning it off on a beta build waits for the next stable one. */
+@Composable
 internal fun betaNote(builtFor: dev.nitrate.core.update.UpdateChannel): String =
-    "Fixes to try before everyone gets them" + if (builtFor == dev.nitrate.core.update.UpdateChannel.BETA) ". Off: the next stable release newer than this beta" else ""
+    if (builtFor == dev.nitrate.core.update.UpdateChannel.BETA) stringResource(Res.string.settings_pages_beta_note_on_beta) else stringResource(Res.string.settings_pages_beta_note)
 
 /** Admins: the server's Nitrate Companion plugin, checked now and finished with a server restart. */
 @Composable
@@ -796,28 +986,29 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
     var note by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf(false) }
     Column(Modifier.padding(top = 16.dp)) {
-        Text("Nitrate Companion on your server", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(stringResource(Res.string.settings_pages_companion_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
         ListItem(
-            headlineContent = { Text("Version ${status.running}") },
-            supportingContent = { Text(if (checking) "Checking…" else note ?: status.summary) },
+            headlineContent = { Text(stringResource(Res.string.settings_pages_companion_version, status.running)) },
+            supportingContent = { Text(if (checking) stringResource(Res.string.settings_pages_checking) else note ?: status.summary) },
             trailingContent = {
-                OutlinedButton(onClick = { checking = true; scope.launch { note = c.checkCompanionUpdates(); checking = false } }, enabled = !checking) { Text("Check now") }
+                OutlinedButton(onClick = { checking = true; scope.launch { note = c.checkCompanionUpdates(); checking = false } }, enabled = !checking) { Text(stringResource(Res.string.settings_pages_check_now)) }
             },
         )
         if (status.restartNeeded) ListItem(
-            headlineContent = { Text("Restart the server") },
+            headlineContent = { Text(stringResource(Res.string.settings_pages_restart_server)) },
             supportingContent = {
-                Text(if (status.playing > 0) "Something is playing · restart when it ends" else "Starts version ${status.waiting}")
+                Text(if (status.playing > 0) stringResource(Res.string.settings_pages_restart_playing) else stringResource(Res.string.settings_pages_restart_starts_version, status.waiting.toString()))
             },
-            trailingContent = { androidx.compose.material3.Button(onClick = { confirming = true }, enabled = status.canRestart) { Text("Restart now") } },
+            trailingContent = { androidx.compose.material3.Button(onClick = { confirming = true }, enabled = status.canRestart) { Text(stringResource(Res.string.settings_pages_restart_now)) } },
         )
     }
+    val restartingNote = stringResource(Res.string.settings_pages_restarting)
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Restart the server now?") },
-        text = { Text("Everyone on the server is disconnected for a minute or two.") },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirming = false; scope.launch { note = c.restartForCompanionUpdate() ?: "Restarting the server…" } }) { Text("Restart") } },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text("Not now") } },
+        title = { Text(stringResource(Res.string.settings_pages_restart_confirm_title)) },
+        text = { Text(stringResource(Res.string.settings_pages_restart_confirm_text)) },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { confirming = false; scope.launch { note = c.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(Res.string.settings_pages_restart)) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text(stringResource(Res.string.settings_pages_not_now)) } },
     )
 }
 
@@ -827,7 +1018,7 @@ internal fun MissingEpisodesToggle(actions: AppActions) {
     val scope = rememberCoroutineScope()
     var on by remember { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(Unit) { on = runCatching { actions.server.showsMissingEpisodes() }.getOrNull() }
-    Toggle("Show missing episodes", null, on == true) { next ->
+    Toggle(stringResource(Res.string.settings_pages_show_missing_episodes), null, on == true) { next ->
         if (on == null) return@Toggle
         on = next
         scope.launch { if (runCatching { actions.server.setShowMissingEpisodes(next) }.isFailure) on = !next }
@@ -848,15 +1039,15 @@ internal fun ScriptSyncSettings(actions: AppActions) {
     val available by shared.available.collectAsState(false)
     val syncScope = rememberCoroutineScope()
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text("Sync scripts with", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.settings_pages_sync_scripts_with), style = MaterialTheme.typography.titleSmall)
         if (!available) Text(
-            "Requires the Nitrate Companion on your server",
+            stringResource(Res.string.companion_required),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     options.forEach { o ->
-        Toggle("${o.account.serverName} · ${o.account.userName}", if (o.primary) "Primary server" else "Another server", o.on) { v ->
+        Toggle("${o.account.serverName} · ${o.account.userName}", if (o.primary) stringResource(Res.string.settings_pages_primary_server) else stringResource(Res.string.settings_pages_another_server), o.on) { v ->
             shared.setSync(o.account.key, v)
             refresh++
             syncScope.launch { runCatching { shared.autoSync() } }
@@ -880,7 +1071,7 @@ fun ReceiverModelLine(
 ) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val chosen = playback.receiverModels[output.key]
-    Choice("Receiver model", chosen ?: "Not set", output.label) { open = true }
+    Choice(stringResource(Res.string.settings_pages_receiver_model), chosen ?: stringResource(Res.string.settings_pages_receiver_model_not_set), output.label) { open = true }
     if (open) NitrateSheet(onDismissRequest = { open = false }) {
         val brands = androidx.compose.runtime.remember(output.name) { models(output.name) }
         // Receivers and soundbars announced on the home network, with their full model numbers.
@@ -893,25 +1084,25 @@ fun ReceiverModelLine(
             open = false
         }
         Column(Modifier.padding(horizontal = 20.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Receiver model", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(Res.string.settings_pages_receiver_model), style = MaterialTheme.typography.titleLarge)
             androidx.compose.material3.OutlinedTextField(
                 query, { query = it }, singleLine = true,
-                label = { Text("Search or type the model") },
+                label = { Text(stringResource(Res.string.settings_pages_receiver_model_search)) },
                 modifier = Modifier.fillMaxWidth(),
             )
             val choices = dev.nitrate.core.playback.ReceiverModels.choices(brands, query)
             val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
             if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
-                ListItem(headlineContent = { Text("Use \u201c$typed\u201d") }, modifier = Modifier.clickable { choose(typed) })
+                ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_use, typed)) }, modifier = Modifier.clickable { choose(typed) })
             }
             if (typed.isEmpty()) {
-                if (nearby == null) Text("Searching your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (nearby == null) Text(stringResource(Res.string.settings_pages_receiver_model_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 nearby.orEmpty().forEach { d ->
                     val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, brands, d.brand)
                     val value = series?.model ?: d.model
                     ListItem(
                         headlineContent = { Text(d.label) },
-                        supportingContent = { Text("On your network · ${d.name}") },
+                        supportingContent = { Text(stringResource(Res.string.settings_pages_receiver_model_on_network, d.name)) },
                         trailingContent = if (dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key)) { { Text("✓") } } else null,
                         modifier = Modifier.clickable { choose(value) },
                     )
@@ -925,7 +1116,7 @@ fun ReceiverModelLine(
                     modifier = Modifier.clickable { choose(ch.model) },
                 )
             }
-            if (chosen != null) ListItem(headlineContent = { Text("None") }, modifier = Modifier.clickable { choose("") })
+            if (chosen != null) ListItem(headlineContent = { Text(stringResource(Res.string.settings_pages_receiver_model_none)) }, modifier = Modifier.clickable { choose("") })
         }
     }
 }

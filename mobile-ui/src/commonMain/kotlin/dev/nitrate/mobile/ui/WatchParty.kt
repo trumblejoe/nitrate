@@ -26,6 +26,17 @@ import dev.nitrate.core.partners.PartyChoice
 import dev.nitrate.core.partners.PartyPrompt
 import dev.nitrate.core.partners.PartyTime
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.watch_party_decides
+import dev.nitrate.mobile.ui.res.watch_party_later
+import dev.nitrate.mobile.ui.res.watch_party_no
+import dev.nitrate.mobile.ui.res.watch_party_none
+import dev.nitrate.mobile.ui.res.watch_party_ok
+import dev.nitrate.mobile.ui.res.watch_party_reminder
+import dev.nitrate.mobile.ui.res.watch_party_title
+import dev.nitrate.mobile.ui.res.watch_party_yes
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The schedule picker's watch party: none, or one or more days at a time ("Thursdays 8pm"). It
@@ -35,9 +46,9 @@ import kotlinx.coroutines.launch
 @Composable
 fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) {
     val party = schedule.party
-    Text("Group Watch Session", style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(Res.string.watch_party_title), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(party == null, { onChange(schedule.copy(party = null)) }, label = { Text("None") })
+        FilterChip(party == null, { onChange(schedule.copy(party = null)) }, label = { Text(stringResource(Res.string.watch_party_none)) })
         GroupSchedule.DAYS.forEachIndexed { i, d ->
             val on = party?.days?.contains(i) == true
             FilterChip(on, {
@@ -53,7 +64,7 @@ fun PartyTimePicker(schedule: GroupSchedule, onChange: (GroupSchedule) -> Unit) 
             }
         }
         Text(
-            "${party.label} · reminder 15 minutes before",
+            stringResource(Res.string.watch_party_reminder, party.label),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -117,7 +128,7 @@ fun WatchPartyChoices(prompt: PartyPrompt, onDismiss: () -> Unit, onChoose: (Par
                 if (i == 0) Button(onClick = { onChoose(c) }) { Text(c.label) } else OutlinedButton(onClick = { onChoose(c) }) { Text(c.label) }
             }
         }
-        if (prompt.choices.none { it == PartyChoice.Ok }) TextButton(onClick = onDismiss) { Text("Close") }
+        if (prompt.choices.none { it == PartyChoice.Ok }) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
     }
 }
 
@@ -155,15 +166,15 @@ fun ScheduleChangeChoices(prompt: dev.nitrate.core.partners.SchedulePrompt, onLa
         Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(prompt.text, style = MaterialTheme.typography.bodyLarge)
         if (prompt.asks) Text(
-            "Most of the group decides · expires after 7 days",
+            stringResource(Res.string.watch_party_decides),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (prompt.asks) {
-                Button(onClick = { onAnswer(true) }) { Text("Yes") }
-                OutlinedButton(onClick = { onAnswer(false) }) { Text("No") }
-                TextButton(onClick = onLater) { Text("Later") }
-            } else Button(onClick = onLater) { Text("OK") }
+                Button(onClick = { onAnswer(true) }) { Text(stringResource(Res.string.watch_party_yes)) }
+                OutlinedButton(onClick = { onAnswer(false) }) { Text(stringResource(Res.string.watch_party_no)) }
+                TextButton(onClick = onLater) { Text(stringResource(Res.string.watch_party_later)) }
+            } else Button(onClick = onLater) { Text(stringResource(Res.string.watch_party_ok)) }
         }
     }
 }

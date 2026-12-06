@@ -66,6 +66,27 @@ import dev.nitrate.core.pages.LibraryTabKind
 import dev.nitrate.core.pages.LibraryTabs
 import dev.nitrate.core.pages.PageSection
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.sections_add_own
+import dev.nitrate.mobile.ui.res.sections_change
+import dev.nitrate.mobile.ui.res.sections_edit
+import dev.nitrate.mobile.ui.res.sections_edit_rows
+import dev.nitrate.mobile.ui.res.sections_heading
+import dev.nitrate.mobile.ui.res.sections_move_down
+import dev.nitrate.mobile.ui.res.sections_move_up
+import dev.nitrate.mobile.ui.res.sections_name
+import dev.nitrate.mobile.ui.res.sections_no_rows
+import dev.nitrate.mobile.ui.res.sections_nothing_here
+import dev.nitrate.mobile.ui.res.sections_own_default_name
+import dev.nitrate.mobile.ui.res.sections_own_title
+import dev.nitrate.mobile.ui.res.sections_remove
+import dev.nitrate.mobile.ui.res.sections_rename
+import dev.nitrate.mobile.ui.res.sections_rename_title
+import dev.nitrate.mobile.ui.res.sections_save
+import dev.nitrate.mobile.ui.res.sections_show
+import dev.nitrate.mobile.ui.res.sections_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A page's name as the way to its sections ("Films ⌄", core `PageSections`): tapping it opens the
@@ -78,7 +99,7 @@ fun SectionTitle(name: String, section: String?, onClick: (() -> Unit)?, modifie
     Column(
         modifier
             .clip(RoundedCornerShape(12.dp))
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = "Change section", onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(Res.string.sections_change), onClick = onClick) else Modifier)
             .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(name, section).joinToString(", ") }
             .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
@@ -105,7 +126,7 @@ fun SectionSheet(name: String, sections: List<PageSection>, current: String?, on
         Column(Modifier.fillMaxWidth().fadingScroll().padding(bottom = 24.dp)) {
             Text(name, style = glassTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp))
             Text(
-                "SECTIONS", style = MaterialTheme.typography.labelMedium, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold,
+                stringResource(Res.string.sections_heading), style = MaterialTheme.typography.labelMedium, letterSpacing = 1.6.sp, fontWeight = FontWeight.SemiBold,
                 color = accentColor(), modifier = Modifier.padding(start = 24.dp, top = 2.dp, bottom = 8.dp),
             )
             sections.forEach { s ->
@@ -123,7 +144,7 @@ fun SectionSheet(name: String, sections: List<PageSection>, current: String?, on
                 }
             }
             if (onEdit != null) TextButton(onClick = { onDismiss(); onEdit() }, modifier = Modifier.padding(start = 12.dp, top = 6.dp)) {
-                Text("Edit sections", color = accentTextColor(), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.sections_edit), color = accentTextColor(), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -150,7 +171,7 @@ fun SectionColumn(sections: List<PageSection>, current: String?, onChoose: (Stri
                 if (on) Box(Modifier.size(6.dp).background(accent, CircleShape))
             }
         }
-        if (onEdit != null) TextButton(onClick = onEdit) { Text("Edit sections", color = accentTextColor()) }
+        if (onEdit != null) TextButton(onClick = onEdit) { Text(stringResource(Res.string.sections_edit), color = accentTextColor()) }
     }
 }
 
@@ -167,7 +188,7 @@ fun SectionRows(
     libraryId: String?,
     loadBuiltIn: suspend () -> List<dev.nitrate.core.rows.MediaRow>,
     loadProgress: ((Set<String>) -> kotlinx.coroutines.flow.Flow<dev.nitrate.core.rows.RowsProgress>)?,
-    empty: String = "No rows yet",
+    empty: String = stringResource(Res.string.sections_no_rows),
     contentPadding: PaddingValues = PaddingValues(top = 16.dp, bottom = bottomInset(16.dp)),
     top: (@Composable () -> Unit)? = null,
 ) {
@@ -198,7 +219,7 @@ fun SectionRows(
                 }
                 item(key = "edit") {
                     Box(Modifier.fillMaxWidth().padding(bottom = 24.dp), Alignment.Center) {
-                        PillButton("Edit rows", Icons.Default.Edit, primary = false, onClick = { editing = true })
+                        PillButton(stringResource(Res.string.sections_edit_rows), Icons.Default.Edit, primary = false, onClick = { editing = true })
                     }
                 }
             }
@@ -208,7 +229,7 @@ fun SectionRows(
 
 /** Titles [load]ed once, as a grid of Home's cards (a library's Collections, a music library's Playlists). */
 @Composable
-fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: String = "There is nothing here yet.", load: suspend () -> List<MediaItem>) {
+fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: String = stringResource(Res.string.sections_nothing_here), load: suspend () -> List<MediaItem>) {
     val items by produceState<List<MediaItem>?>(null, key) { value = runCatching { load() }.getOrDefault(emptyList()) }
     val shape = if (square) CardShape.SQUARE else CardShape.POSTER
     val list = items
@@ -246,7 +267,7 @@ fun EditSectionsSheet(actions: AppActions, library: MediaItem, saved: List<Libra
     var editingRows by remember { mutableStateOf<LibraryTab?>(null) }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().fadingScroll().padding(bottom = 24.dp)) {
-            Text("${library.name} sections", style = glassTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
+            Text(stringResource(Res.string.sections_title, library.name), style = glassTitleStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp))
             tabs.forEachIndexed { i, tab ->
                 val shownCount = tabs.count { !it.hidden }
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -254,36 +275,37 @@ fun EditSectionsSheet(actions: AppActions, library: MediaItem, saved: List<Libra
                         Text(tab.label, style = MaterialTheme.typography.titleMedium, color = if (tab.hidden) Color.White.copy(alpha = 0.55f) else Color.White)
                         Text(tab.kind.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, -1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, "Move ${tab.label} up") }
-                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, 1)) }, enabled = i < tabs.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, "Move ${tab.label} down") }
+                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, -1)) }, enabled = i > 0) { Icon(Icons.Default.KeyboardArrowUp, stringResource(Res.string.sections_move_up, tab.label)) }
+                    IconButton(onClick = { save(LibraryTabs.move(tabs, tab.id, 1)) }, enabled = i < tabs.lastIndex) { Icon(Icons.Default.KeyboardArrowDown, stringResource(Res.string.sections_move_down, tab.label)) }
                     Switch(
                         checked = !tab.hidden,
                         // The last one shown stays.
                         onCheckedChange = { on -> if (on || shownCount > 1) save(tabs.map { if (it.id == tab.id) it.copy(hidden = !on) else it }) },
-                        modifier = Modifier.labelled("Show ${tab.label}"),
+                        modifier = Modifier.labelled(stringResource(Res.string.sections_show, tab.label)),
                     )
                 }
                 Row(Modifier.padding(start = 16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TextButton(onClick = { renaming = tab }) { Text("Rename", color = accentTextColor()) }
+                    TextButton(onClick = { renaming = tab }) { Text(stringResource(Res.string.sections_rename), color = accentTextColor()) }
                     if (tab.kind in setOf(LibraryTabKind.OWN, LibraryTabKind.GENRES, LibraryTabKind.STUDIOS, LibraryTabKind.DECADES)) {
-                        TextButton(onClick = { editingRows = tab }) { Text("Edit rows", color = accentTextColor()) }
+                        TextButton(onClick = { editingRows = tab }) { Text(stringResource(Res.string.sections_edit_rows), color = accentTextColor()) }
                     }
-                    if (tab.kind == LibraryTabKind.OWN) TextButton(onClick = { save(tabs.filterNot { it.id == tab.id }) }) { Text("Remove", color = accentTextColor()) }
+                    if (tab.kind == LibraryTabKind.OWN) TextButton(onClick = { save(tabs.filterNot { it.id == tab.id }) }) { Text(stringResource(Res.string.sections_remove), color = accentTextColor()) }
                 }
             }
             TextButton(onClick = { adding = true }, modifier = Modifier.padding(start = 12.dp, top = 8.dp)) {
-                Text("Add your own section", color = accentTextColor(), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(Res.string.sections_add_own), color = accentTextColor(), fontWeight = FontWeight.SemiBold)
             }
         }
     }
     renaming?.let { tab ->
-        SectionNameDialog("Rename section", tab.label, onDismiss = { renaming = null }) { name ->
+        SectionNameDialog(stringResource(Res.string.sections_rename_title), tab.label, onDismiss = { renaming = null }) { name ->
             save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != it.kind.label }) else it })
             renaming = null
         }
     }
-    if (adding) SectionNameDialog("Your own section", "", onDismiss = { adding = false }) { name ->
-        save(tabs + LibraryTabs.newOwn(tabs, name.trim().ifEmpty { "My section" }))
+    val defaultOwnName = stringResource(Res.string.sections_own_default_name)
+    if (adding) SectionNameDialog(stringResource(Res.string.sections_own_title), "", onDismiss = { adding = false }) { name ->
+        save(tabs + LibraryTabs.newOwn(tabs, name.trim().ifEmpty { defaultOwnName }))
         adding = false
     }
     editingRows?.let { tab ->
@@ -300,9 +322,9 @@ private fun SectionNameDialog(title: String, initial: String, onDismiss: () -> U
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Name") }) },
-        confirmButton = { TextButton(onClick = { onSave(name) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text(stringResource(Res.string.sections_name)) }) },
+        confirmButton = { TextButton(onClick = { onSave(name) }) { Text(stringResource(Res.string.sections_save)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

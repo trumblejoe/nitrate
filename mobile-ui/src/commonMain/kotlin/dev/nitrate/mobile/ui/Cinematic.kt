@@ -60,6 +60,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cinematic_play
+import dev.nitrate.mobile.ui.res.cinematic_play_title
+import org.jetbrains.compose.resources.stringResource
 
 // ---- Artwork tint ----
 
@@ -184,11 +188,12 @@ fun HoverPlay(hovered: Boolean, item: dev.nitrate.core.model.MediaItem, onPlay: 
         exit = androidx.compose.animation.fadeOut(tween(120)),
     ) {
         val accent = accentColor()
+        val playTitle = stringResource(Res.string.cinematic_play_title, item.spokenTitle)
         Box(
             Modifier.size(size).clip(androidx.compose.foundation.shape.CircleShape).background(accent)
                 .border(2.dp, Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape)
-                .clickable(role = Role.Button, onClickLabel = "Play") { onPlay() }
-                .semantics { contentDescription = "Play ${item.spokenTitle}" },
+                .clickable(role = Role.Button, onClickLabel = stringResource(Res.string.cinematic_play)) { onPlay() }
+                .semantics { contentDescription = playTitle },
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.PlayArrow, null, tint = contentOn(accent), modifier = Modifier.size(size * 0.58f))

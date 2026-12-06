@@ -28,6 +28,30 @@ import dev.nitrate.core.setup.CheckupPart
 import dev.nitrate.core.setup.CheckupState
 import dev.nitrate.core.setup.SettingsUndo
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.checkup_screen_device_plays
+import dev.nitrate.mobile.ui.res.checkup_screen_disagree
+import dev.nitrate.mobile.ui.res.checkup_screen_group_formats
+import dev.nitrate.mobile.ui.res.checkup_screen_group_new
+import dev.nitrate.mobile.ui.res.checkup_screen_group_outputs
+import dev.nitrate.mobile.ui.res.checkup_screen_group_this_device
+import dev.nitrate.mobile.ui.res.checkup_screen_group_tv
+import dev.nitrate.mobile.ui.res.checkup_screen_group_undo
+import dev.nitrate.mobile.ui.res.checkup_screen_in_use
+import dev.nitrate.mobile.ui.res.checkup_screen_keep_them
+import dev.nitrate.mobile.ui.res.checkup_screen_nothing_to_run
+import dev.nitrate.mobile.ui.res.checkup_screen_only_these
+import dev.nitrate.mobile.ui.res.checkup_screen_phone_check_detail
+import dev.nitrate.mobile.ui.res.checkup_screen_put_back
+import dev.nitrate.mobile.ui.res.checkup_screen_settings_before
+import dev.nitrate.mobile.ui.res.checkup_screen_title
+import dev.nitrate.mobile.ui.res.checkup_screen_to_run
+import dev.nitrate.mobile.ui.res.checkup_screen_tv_other_checks
+import dev.nitrate.mobile.ui.res.checkup_screen_undo_line
+import dev.nitrate.mobile.ui.res.checkup_screen_undo_note
+import dev.nitrate.mobile.ui.res.checkup_screen_undo_title
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Tools → Checkup on a phone, tablet or computer (core `setup/Checkup`): this device's
@@ -47,18 +71,24 @@ fun CheckupScreen(actions: AppActions) {
     }
     val phoneChecks = dev.nitrate.mobile.platform.rememberSyncMeter() != null || dev.nitrate.mobile.platform.rememberCheckWatcher() != null
     var confirmUndo by remember { mutableStateOf(false) }
+    val groupThisDevice = stringResource(Res.string.checkup_screen_group_this_device)
+    val groupFormats = stringResource(Res.string.checkup_screen_group_formats)
+    val groupOutputs = stringResource(Res.string.checkup_screen_group_outputs)
+    val groupTv = stringResource(Res.string.checkup_screen_group_tv)
+    val groupNew = stringResource(Res.string.checkup_screen_group_new)
+    val groupUndo = stringResource(Res.string.checkup_screen_group_undo)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Checkup", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.checkup_screen_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (Checkup.dueCount(items) == 0) "Nothing to run here" else "${Checkup.dueCount(items)} to run",
+                    if (Checkup.dueCount(items) == 0) stringResource(Res.string.checkup_screen_nothing_to_run) else stringResource(Res.string.checkup_screen_to_run, Checkup.dueCount(items)),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        if (items.isNotEmpty()) group("This device")
+        if (items.isNotEmpty()) group(groupThisDevice)
         items(items, key = { it.part.id }) { item ->
             ListItem(
                 modifier = Modifier.clickable { if (item.part == CheckupPart.SPEAKERS) actions.nav.navigate(SettingsPageRoute(SettingsPage.SOUND.name)) },
@@ -70,51 +100,51 @@ fun CheckupScreen(actions: AppActions) {
         // Formats whose sources disagree (What this device plays).
         val disagree = settings?.let { dev.nitrate.core.playback.DevicePlays.disagreements(dev.nitrate.core.playback.DevicePlays.rows(c.capabilities, it)) } ?: 0
         if (disagree > 0) {
-            group("Formats")
+            group(groupFormats)
             item {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
-                    headlineContent = { Text("Warning: $disagree disagree") },
-                    supportingContent = { Text("What this device plays") },
+                    headlineContent = { Text(stringResource(Res.string.checkup_screen_disagree, disagree)) },
+                    supportingContent = { Text(stringResource(Res.string.checkup_screen_device_plays)) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
         }
         val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
         if (outputs.size > 1 || outputs.any { !it.inUse }) {
-            group("Audio outputs")
+            group(groupOutputs)
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
-                    headlineContent = { Text(o.label + if (o.inUse) " · in use" else "") },
+                    headlineContent = { Text(o.label + if (o.inUse) " · " + stringResource(Res.string.checkup_screen_in_use) else "") },
                     supportingContent = { Text(Checkup.outputDetail(o) { ms -> dev.nitrate.mobile.platform.formatDate(ms) }) },
                 )
             }
         }
         if (phoneChecks) {
-            group("Your TV")
+            group(groupTv)
             item {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(PhoneCheckRoute()) },
                     headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) },
-                    supportingContent = { Text("TV and receiver check, then audio sync · with Nitrate open on the TV") },
+                    supportingContent = { Text(stringResource(Res.string.checkup_screen_phone_check_detail)) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
             item {
                 Text(
-                    "The TV's other checks: Settings › Checkup on the TV",
+                    stringResource(Res.string.checkup_screen_tv_other_checks),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
         }
         if (newSteps.isNotEmpty()) {
-            group("New since your setup")
+            group(groupNew)
             item {
                 ListItem(
                     modifier = Modifier.clickable { c.setup.runOnly(newSteps.toSet()) },
                     headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
-                    supportingContent = { Text("Only these · nothing else asked again") },
+                    supportingContent = { Text(stringResource(Res.string.checkup_screen_only_these)) },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -123,12 +153,12 @@ fun CheckupScreen(actions: AppActions) {
         val snap = snapshot
         val undo = if (s != null && snap != null) SettingsUndo.changes(s, snap) else emptyList()
         if (snap != null && undo.isNotEmpty()) {
-            group("Undo")
+            group(groupUndo)
             item {
                 ListItem(
                     modifier = Modifier.clickable { confirmUndo = true },
-                    headlineContent = { Text("Settings from before ${Checkup.partTitle(snap.part)}") },
-                    supportingContent = { Text("${dev.nitrate.mobile.platform.formatDate(snap.atMs)} · ${undo.size} ${if (undo.size == 1) "change" else "changes"}") },
+                    headlineContent = { Text(stringResource(Res.string.checkup_screen_settings_before, Checkup.partTitle(snap.part))) },
+                    supportingContent = { Text(pluralStringResource(Res.plurals.checkup_screen_undo_line, undo.size, dev.nitrate.mobile.platform.formatDate(snap.atMs), undo.size)) },
                 )
             }
         }
@@ -139,14 +169,14 @@ fun CheckupScreen(actions: AppActions) {
     val snap = snapshot
     if (confirmUndo && s != null && snap != null) NitrateDialog(
         onDismissRequest = { confirmUndo = false },
-        title = { Text("Put these back?") },
+        title = { Text(stringResource(Res.string.checkup_screen_undo_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsUndo.changes(s, snap).forEach { d -> Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyMedium) }
-                Text("Check results are kept", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.checkup_screen_undo_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = { confirmUndo = false; scope.launch { c.playbackSettings.undoChecks() } }) { Text("Put back") } },
-        dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text("Keep them") } },
+        confirmButton = { TextButton(onClick = { confirmUndo = false; scope.launch { c.playbackSettings.undoChecks() } }) { Text(stringResource(Res.string.checkup_screen_put_back)) } },
+        dismissButton = { TextButton(onClick = { confirmUndo = false }) { Text(stringResource(Res.string.checkup_screen_keep_them)) } },
     )
 }

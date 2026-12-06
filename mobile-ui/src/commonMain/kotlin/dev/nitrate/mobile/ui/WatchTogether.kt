@@ -36,6 +36,17 @@ import dev.nitrate.core.partners.SessionChoice
 import dev.nitrate.core.partners.SessionNotice
 import dev.nitrate.core.partners.SessionPrompt
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.watch_together_invite_title
+import dev.nitrate.mobile.ui.res.watch_together_join
+import dev.nitrate.mobile.ui.res.watch_together_not_now
+import dev.nitrate.mobile.ui.res.watch_together_ok
+import dev.nitrate.mobile.ui.res.watch_together_session
+import dev.nitrate.mobile.ui.res.watch_together_start_failed
+import dev.nitrate.mobile.ui.res.watch_together_start_it_now
+import dev.nitrate.mobile.ui.res.watch_together_start_now
+import dev.nitrate.mobile.ui.res.watch_together_starting_in
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Tommy started a Group Watch Session · S1:E4 of The Bear": someone in a group started a Group Watch
@@ -137,13 +148,13 @@ fun SessionCountdown(seconds: Int?, waiting: String?, onStartNow: (() -> Unit)? 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Group Watch Session", style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.8f))
+        Text(stringResource(Res.string.watch_together_session), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.8f))
         if (seconds != null) {
-            Text("Starting together in", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(stringResource(Res.string.watch_together_starting_in), style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text("$seconds", fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Color.White)
         } else {
             Text(waiting!!, style = MaterialTheme.typography.titleMedium, color = Color.White, textAlign = TextAlign.Center)
-            onStartNow?.let { TextButton(onClick = it) { Text("Start now") } }
+            onStartNow?.let { TextButton(onClick = it) { Text(stringResource(Res.string.watch_together_start_now)) } }
         }
     }
 }
@@ -159,7 +170,7 @@ fun SessionNoticeCard(notice: SessionNotice?, onAct: () -> Unit, onDismiss: () -
     ) {
         Text(n.text, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.padding(vertical = 10.dp))
         n.action?.let { a -> TextButton(onClick = onAct) { Text(a) } }
-        TextButton(onClick = onDismiss) { Text(if (n.action == null) "OK" else "Not now", color = Color.White.copy(alpha = 0.8f)) }
+        TextButton(onClick = onDismiss) { Text(if (n.action == null) stringResource(Res.string.watch_together_ok) else stringResource(Res.string.watch_together_not_now), color = Color.White.copy(alpha = 0.8f)) }
     }
 }
 
@@ -185,10 +196,10 @@ fun WatchInvitePrompt(actions: AppActions) {
     val invite = invites.firstOrNull() ?: return
     NitrateDialog(
         onDismissRequest = { scope.launch { container.dismissInvite(invite) } },
-        title = { Text("Watch with them?") },
+        title = { Text(stringResource(Res.string.watch_together_invite_title)) },
         text = { Text(invite.text) },
-        confirmButton = { TextButton(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }) { Text("Join") } },
-        dismissButton = { TextButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text("Not now") } },
+        confirmButton = { TextButton(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }) { Text(stringResource(Res.string.watch_together_join)) } },
+        dismissButton = { TextButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text(stringResource(Res.string.watch_together_not_now)) } },
     )
 }
 
@@ -217,9 +228,9 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
     problem?.takeIf { asking == null && due == null }?.let { p ->
         NitrateDialog(
             onDismissRequest = { problem = null },
-            title = { Text("Could not start the Group Watch Session") },
+            title = { Text(stringResource(Res.string.watch_together_start_failed)) },
             text = { Text(p) },
-            confirmButton = { TextButton(onClick = { problem = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { problem = null }) { Text(stringResource(Res.string.watch_together_ok)) } },
         )
     }
     if (inPlayer) return
@@ -229,8 +240,8 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
             onDismissRequest = { asks.startDue(false) },
             title = { Text(title) },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { asks.startDue(true) }) { Text("Start it now") } },
-            dismissButton = { TextButton(onClick = { asks.startDue(false) }) { Text("Not now") } },
+            confirmButton = { TextButton(onClick = { asks.startDue(true) }) { Text(stringResource(Res.string.watch_together_start_it_now)) } },
+            dismissButton = { TextButton(onClick = { asks.startDue(false) }) { Text(stringResource(Res.string.watch_together_not_now)) } },
         )
         return
     }
@@ -253,6 +264,6 @@ fun WatchAskDialog(ask: dev.nitrate.core.partners.WatchAsk, problem: String? = n
             }
         },
         confirmButton = { TextButton(onClick = onStart) { Text(dev.nitrate.core.partners.AskPrompt.startLabel(ask, clock)) } },
-        dismissButton = { TextButton(onClick = onNotNow) { Text("Not now") } },
+        dismissButton = { TextButton(onClick = onNotNow) { Text(stringResource(Res.string.watch_together_not_now)) } },
     )
 }

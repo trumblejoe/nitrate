@@ -66,6 +66,31 @@ import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.SearchResults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.search_screen_albums
+import dev.nitrate.mobile.ui.res.search_screen_artists
+import dev.nitrate.mobile.ui.res.search_screen_audiobooks
+import dev.nitrate.mobile.ui.res.search_screen_back
+import dev.nitrate.mobile.ui.res.search_screen_books
+import dev.nitrate.mobile.ui.res.search_screen_channels
+import dev.nitrate.mobile.ui.res.search_screen_clear
+import dev.nitrate.mobile.ui.res.search_screen_collections
+import dev.nitrate.mobile.ui.res.search_screen_episodes
+import dev.nitrate.mobile.ui.res.search_screen_failed
+import dev.nitrate.mobile.ui.res.search_screen_load_failed
+import dev.nitrate.mobile.ui.res.search_screen_movies
+import dev.nitrate.mobile.ui.res.search_screen_nothing_matches
+import dev.nitrate.mobile.ui.res.search_screen_people
+import dev.nitrate.mobile.ui.res.search_screen_placeholder
+import dev.nitrate.mobile.ui.res.search_screen_play_from_here
+import dev.nitrate.mobile.ui.res.search_screen_playlists
+import dev.nitrate.mobile.ui.res.search_screen_recent
+import dev.nitrate.mobile.ui.res.search_screen_said_in
+import dev.nitrate.mobile.ui.res.search_screen_shows
+import dev.nitrate.mobile.ui.res.search_screen_songs
+import dev.nitrate.mobile.ui.res.search_screen_title
+import dev.nitrate.mobile.ui.res.search_screen_videos
+import org.jetbrains.compose.resources.stringResource
 
 /** Search as you type, across movies, shows, episodes, collections and people. */
 @Composable
@@ -116,7 +141,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
             item {
                 Column(Modifier.padding(horizontal = ScreenPadding)) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                    Text("Search", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
+                    Text(stringResource(Res.string.search_screen_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp, bottom = 14.dp))
                     SearchField(query, { query = it }, focus, loading) { scope.launch { history.add(query) } }
                 }
             }
@@ -124,7 +149,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
             when {
                 query.isBlank() -> if (recent.isNotEmpty()) item {
                     Column {
-                        SectionHeader("Recent", trailing = { TextButton(onClick = { scope.launch { history.clear() } }) { Text("Clear") } })
+                        SectionHeader(stringResource(Res.string.search_screen_recent), trailing = { TextButton(onClick = { scope.launch { history.clear() } }) { Text(stringResource(Res.string.search_screen_clear)) } })
                         FlowRow(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             recent.forEach { q ->
                                 Text(
@@ -137,15 +162,15 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                         }
                     }
                 } else Unit
-                results?.isFailure == true -> item { Text("Could not search: ${results?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+                results?.isFailure == true -> item { Text(stringResource(Res.string.search_screen_failed, results?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 r == null -> Unit
-                r.isEmpty && lines.isEmpty() -> item { Text("Nothing matches “$query”.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+                r.isEmpty && lines.isEmpty() -> item { Text(stringResource(Res.string.search_screen_nothing_matches, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 else -> {
                     // Lines said, first when the search reads like a quote.
                     val quoteFirst = dev.nitrate.core.lines.SpokenLines.looksLikeQuote(query)
                     fun saidIn() {
                         if (lines.isNotEmpty()) {
-                            item { SectionHeader("Said in…", Modifier.padding(bottom = 0.dp)) }
+                            item { SectionHeader(stringResource(Res.string.search_screen_said_in), Modifier.padding(bottom = 0.dp)) }
                             items(lines, key = { "line-${it.itemId}-${it.startMs}" }) { line ->
                                 SaidInResult(line) {
                                     scope.launch { history.add(query) }
@@ -157,15 +182,15 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                         }
                     }
                     if (quoteFirst) saidIn()
-                    if (r.movies.isNotEmpty()) item { PosterResults("Movies", r.movies, actions, ::openFromResults) }
-                    if (r.shows.isNotEmpty()) item { PosterResults("Shows", r.shows, actions, ::openFromResults) }
+                    if (r.movies.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_movies), r.movies, actions, ::openFromResults) }
+                    if (r.shows.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_shows), r.shows, actions, ::openFromResults) }
                     if (r.people.isNotEmpty()) item { PeopleResults(r.people, actions) { scope.launch { history.add(query) } } }
-                    if (r.collections.isNotEmpty()) item { PosterResults("Collections", r.collections, actions, ::openFromResults) }
-                    if (r.playlists.isNotEmpty()) item { PosterResults("Playlists", r.playlists, actions, ::openFromResults, CardShape.SQUARE) }
-                    if (r.artists.isNotEmpty()) item { PosterResults("Artists", r.artists, actions, ::openFromResults, CardShape.SQUARE) }
-                    if (r.albums.isNotEmpty()) item { PosterResults("Albums", r.albums, actions, ::openFromResults, CardShape.SQUARE) }
+                    if (r.collections.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_collections), r.collections, actions, ::openFromResults) }
+                    if (r.playlists.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_playlists), r.playlists, actions, ::openFromResults, CardShape.SQUARE) }
+                    if (r.artists.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_artists), r.artists, actions, ::openFromResults, CardShape.SQUARE) }
+                    if (r.albums.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_albums), r.albums, actions, ::openFromResults, CardShape.SQUARE) }
                     if (r.songs.isNotEmpty()) {
-                        item { SectionHeader("Songs", Modifier.padding(bottom = 0.dp)) }
+                        item { SectionHeader(stringResource(Res.string.search_screen_songs), Modifier.padding(bottom = 0.dp)) }
                         r.songsByArtist.forEach { artist ->
                             artist.albums.forEach { album ->
                                 item(key = "album-${artist.name}-${album.name}") {
@@ -182,12 +207,12 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                             }
                         }
                     }
-                    if (r.audiobooks.isNotEmpty()) item { PosterResults("Audiobooks", r.audiobooks, actions, ::openFromResults, CardShape.SQUARE) }
-                    if (r.books.isNotEmpty()) item { PosterResults("Books", r.books, actions, ::openFromResults) }
-                    if (r.videos.isNotEmpty()) item { PosterResults("Videos", r.videos, actions, ::openFromResults, CardShape.WIDE) }
-                    if (r.channels.isNotEmpty()) item { PosterResults("Channels", r.channels, actions, { item, _ -> scope.launch { history.add(query) }; actions.playOrOpen(item) }, CardShape.WIDE) }
+                    if (r.audiobooks.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_audiobooks), r.audiobooks, actions, ::openFromResults, CardShape.SQUARE) }
+                    if (r.books.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_books), r.books, actions, ::openFromResults) }
+                    if (r.videos.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_videos), r.videos, actions, ::openFromResults, CardShape.WIDE) }
+                    if (r.channels.isNotEmpty()) item { PosterResults(stringResource(Res.string.search_screen_channels), r.channels, actions, { item, _ -> scope.launch { history.add(query) }; actions.playOrOpen(item) }, CardShape.WIDE) }
                     if (r.episodes.isNotEmpty()) {
-                        item { SectionHeader("Episodes", Modifier.padding(bottom = 0.dp)) }
+                        item { SectionHeader(stringResource(Res.string.search_screen_episodes), Modifier.padding(bottom = 0.dp)) }
                         items(r.episodes.take(20), key = { "ep-${it.id}" }) { ep -> EpisodeResult(ep, actions) { openFromResults(ep, "search-${ep.id}") } }
                     }
                     if (!quoteFirst) saidIn()
@@ -209,7 +234,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
         Icon(Icons.Default.Search, null, tint = if (query.isNotEmpty()) accent else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.width(12.dp))
         Box(Modifier.weight(1f)) {
-            if (query.isEmpty()) Text("Titles, people, music, playlists", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+            if (query.isEmpty()) Text(stringResource(Res.string.search_screen_placeholder), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             BasicTextField(
                 query,
                 onChange,
@@ -223,7 +248,7 @@ private fun SearchField(query: String, onChange: (String) -> Unit, focus: FocusR
         }
         when {
             loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = accent)
-            query.isNotEmpty() -> IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, "Clear") }
+            query.isNotEmpty() -> IconButton(onClick = { onChange("") }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Close, stringResource(Res.string.search_screen_clear)) }
         }
     }
 }
@@ -245,7 +270,7 @@ private fun PosterResults(title: String, items: List<MediaItem>, actions: AppAct
 @Composable
 private fun PeopleResults(people: List<Person>, actions: AppActions, onOpen: () -> Unit) {
     Column {
-        SectionHeader("People")
+        SectionHeader(stringResource(Res.string.search_screen_people))
         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             items(people, key = { it.id }) { person -> PersonBubble(person, actions) { onOpen(); actions.nav.navigate(PersonRoute(person.id, person.name)) } }
         }
@@ -322,7 +347,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                        IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                        IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.search_screen_back)) }
                         Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -330,7 +355,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
             val list = items?.getOrNull()
             when {
                 items == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().height(200.dp), Alignment.Center) { CircularProgressIndicator() } }
-                list == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text("Could not load: ${items?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
+                list == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text(stringResource(Res.string.search_screen_load_failed, items?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error) }
                 else -> items(list.size, key = { list[it].id }) { i ->
                     val item = list[i]
                     MediaCard(item, actions.server.cardImage(item, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(item, "person-${item.id}") },
@@ -359,6 +384,6 @@ private fun SaidInResult(line: dev.nitrate.core.lines.SpokenLine, onPlay: () -> 
                 style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.padding(top = 4.dp),
             )
         }
-        Icon(Icons.Default.PlayArrow, "Play from here", tint = accent, modifier = Modifier.padding(start = 10.dp))
+        Icon(Icons.Default.PlayArrow, stringResource(Res.string.search_screen_play_from_here), tint = accent, modifier = Modifier.padding(start = 10.dp))
     }
 }

@@ -28,6 +28,18 @@ import dev.nitrate.core.comics.ComicInfoFields
 import dev.nitrate.core.comics.ComicListing
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.comic_info_editor_cbz_only
+import dev.nitrate.mobile.ui.res.comic_info_editor_open
+import dev.nitrate.mobile.ui.res.comic_info_editor_reading
+import dev.nitrate.mobile.ui.res.comic_info_editor_reading_direction
+import dev.nitrate.mobile.ui.res.comic_info_editor_save
+import dev.nitrate.mobile.ui.res.comic_info_editor_save_failed
+import dev.nitrate.mobile.ui.res.comic_info_editor_saving
+import dev.nitrate.mobile.ui.res.comic_info_editor_title
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** "Edit comic details" on a book's page: admins, with the Companion plugin, for CBZ books. */
 @Composable
@@ -36,7 +48,7 @@ internal fun ComicInfoButton(actions: AppActions, item: MediaItem) {
     val companion by actions.container.companion.collectAsState()
     if (account?.isAdmin != true || companion?.features?.contains(ComicListing.FEATURE) != true) return
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }) { Text("Edit comic details") }
+    TextButton(onClick = { open = true }) { Text(stringResource(Res.string.comic_info_editor_open)) }
     if (open) ComicInfoDialog(actions, item) { open = false }
 }
 
@@ -53,13 +65,13 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
     val editable = l?.getOrNull()?.format == "zip"
     NitrateDialog(
         onDismissRequest = onDone,
-        title = { Text("Comic details") },
+        title = { Text(stringResource(Res.string.comic_info_editor_title)) },
         text = {
             Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    l == null -> Text("Reading the book…")
+                    l == null -> Text(stringResource(Res.string.comic_info_editor_reading))
                     !editable -> Text(
-                        l.exceptionOrNull()?.message ?: "Only CBZ books can be changed here",
+                        l.exceptionOrNull()?.message ?: stringResource(Res.string.comic_info_editor_cbz_only),
                     )
                     else -> {
                         ComicInfoFields.EDITABLE.forEach { f ->
@@ -68,7 +80,7 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                                 label = { Text(f.label) }, singleLine = !f.long, minLines = if (f.long) 3 else 1,
                             )
                         }
-                        Text("Reading direction", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.comic_info_editor_reading_direction), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }, label = { Text(label) }) }
                         }
@@ -85,10 +97,10 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                 scope.launch {
                     runCatching { actions.server.saveComicInfo(item.id, changes) }
                         .onSuccess { onDone() }
-                        .onFailure { message = it.message ?: "Could not save."; saving = false }
+                        .onFailure { message = it.message ?: getString(Res.string.comic_info_editor_save_failed); saving = false }
                 }
-            }) { Text(if (saving) "Saving…" else "Save") }
+            }) { Text(if (saving) stringResource(Res.string.comic_info_editor_saving) else stringResource(Res.string.comic_info_editor_save)) }
         },
-        dismissButton = { TextButton(onClick = onDone) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDone) { Text(stringResource(Res.string.cancel)) } },
     )
 }

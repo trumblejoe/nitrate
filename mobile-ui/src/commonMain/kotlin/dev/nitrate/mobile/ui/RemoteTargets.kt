@@ -9,6 +9,9 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.remote.RemotePrompt
 import dev.nitrate.mobile.platform.CastControl
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.remote_targets_device
+import org.jetbrains.compose.resources.getString
 
 /** What the remote shows of the device it controls. */
 data class RemoteView(
@@ -73,7 +76,7 @@ class SessionTarget(
     override suspend fun view(): RemoteView? {
         val s = server.controllableSessions().firstOrNull { it.id == sessionId } ?: return null
         return RemoteView(
-            deviceName = s.deviceName ?: s.client ?: "Device",
+            deviceName = s.deviceName ?: s.client ?: getString(Res.string.remote_targets_device),
             item = s.nowPlaying,
             positionMs = s.positionMs ?: 0,
             paused = s.isPaused,
