@@ -197,6 +197,17 @@ public class CachedSubtitleTests
     }
 
     [Fact]
+    public void OnlyAssTracksWithAnSrtCopyAloneAreRedone()
+    {
+        var copies = new HashSet<(int, string)> { (2, "srt"), (3, "srt"), (3, "ass"), (4, "srt") };
+        var redo = Nitrate.Companion.Lines.LineIndexJob.SrtOnlyAss(
+            new (int, string?)[] { (2, "ass"), (3, "ass"), (4, "subrip"), (5, "ssa") },
+            (i, ext) => copies.Contains((i, ext)));
+        // 2: ASS with only an SRT copy. 3 already has its ASS copy, 4 is SRT anyway, 5 has no copy yet.
+        Assert.Equal(new[] { 2 }, redo);
+    }
+
+    [Fact]
     public void AnAssTrackIsKeptAsAss()
     {
         // Extracted in its own format, so the server's copy keeps the styles and positions.

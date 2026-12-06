@@ -38,6 +38,7 @@ public class LineIndexJob : IScheduledTask
     private readonly Nitrate.Companion.Scanning.ReadFailures _trackFailures;
     private readonly Nitrate.Companion.Tracks.TrackFactsStore? _facts;
     private readonly IMediaEncoder? _encoder;
+    private readonly Nitrate.Companion.Storage.CompanionDb _db;
 
     /// <summary>Initializes a new instance of the <see cref="LineIndexJob"/> class.</summary>
     public LineIndexJob(LineIndex index, ILibraryManager library, IMediaSourceManager sources, ISubtitleEncoder subtitles, ILogger<LineIndexJob> log, Nitrate.Companion.Storage.CompanionDb db, IPathManager? paths = null, Nitrate.Companion.Tracks.TrackFactsStore? facts = null, IMediaEncoder? encoder = null)
@@ -45,6 +46,7 @@ public class LineIndexJob : IScheduledTask
         _paths = paths;
         _facts = facts;
         _encoder = encoder;
+        _db = db;
         _failures = new Nitrate.Companion.Scanning.ReadFailures(db, "lines");
         _trackFailures = new Nitrate.Companion.Scanning.ReadFailures(db, "trackfacts");
         _index = index;
@@ -99,10 +101,27 @@ public class LineIndexJob : IScheduledTask
         _facts?.KeepOnly(present);
 
         var done = 0;
+        var copiesRedone = 0;
         foreach (var item in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(100.0 * done++ / Math.Max(1, items.Count));
+            try
+            {
+                if (copiesRedone < MaxCopiesRedonePerNight && await TidyCopiesAsync(item, cancellationToken).ConfigureAwait(false))
+                {
+                    copiesRedone++;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Subtitle copies: couldn't tidy {Name}'s: {Message}", item.Name, e.Message);
+            }
+
             if (lines)
             {
                 try
@@ -135,6 +154,70 @@ public class LineIndexJob : IScheduledTask
         }
 
         progress.Report(100);
+    }
+
+    /// <summary>At most this many titles a night have an ASS track read again to replace an SRT copy (the first nights after the change).</summary>
+    public const int MaxCopiesRedonePerNight = 100;
+
+    /// <summary>The record of which format each embedded text track of a title is kept in.</summary>
+    public const string CopiesKind = "subtitlecopies";
+
+    /// <summary>A title's kept copies, as recorded: the version they're for, and each track's format by stream index.</summary>
+    public record CopiesRecord(string Version, IReadOnlyDictionary<int, string> Formats);
+
+    /// <summary>
+    /// The embedded ASS tracks of a title whose server copy is SRT only (made before tracks were kept
+    /// in their own format): [hasCopy] says whether a copy in a format exists for a stream index.
+    /// </summary>
+    public static IReadOnlyList<int> SrtOnlyAss(IEnumerable<(int Index, string? Codec)> embeddedText, Func<int, string, bool> hasCopy) =>
+        embeddedText.Where(s => NativeFormat(s.Codec) == "ass" && hasCopy(s.Index, "srt") && !hasCopy(s.Index, "ass") && !hasCopy(s.Index, "ssa"))
+            .Select(s => s.Index).ToList();
+
+    /// <summary>
+    /// Once per title (and again when its file changes): an embedded ASS track whose server copy is
+    /// SRT only gets an ASS copy (the media file read once more), and the SRT copy, which has lost the
+    /// styles, is removed once the ASS copy is there; then the format of each track's copy is recorded.
+    /// True when the media file was read.
+    /// </summary>
+    public async Task<bool> TidyCopiesAsync(BaseItem item, CancellationToken cancellationToken)
+    {
+        if (_paths == null || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        {
+            return false;
+        }
+
+        var key = item.Id.ToString("N", CultureInfo.InvariantCulture);
+        var embedded = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsExternal).ToList();
+        var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(embedded.Select(s => $"{s.Index}:{s.Codec}")));
+        if (_db.Record(CopiesKind, "server", key) is { } kept && System.Text.Json.JsonSerializer.Deserialize<CopiesRecord>(kept)?.Version == version)
+        {
+            return false;
+        }
+
+        string? Copy(int index, string ext) => CachedCandidates(_paths, key, index, new[] { ext }).FirstOrDefault(File.Exists);
+        var redo = SrtOnlyAss(embedded.Select(s => (s.Index, (string?)s.Codec)), (i, ext) => Copy(i, ext) != null);
+        foreach (var index in redo)
+        {
+            // The server makes and keeps the ASS copy as it extracts it.
+            await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
+                async () =>
+                {
+                    var made = await _subtitles.GetSubtitles(item, key, index, "ass", 0, 0, false, cancellationToken).ConfigureAwait(false);
+                    await made.DisposeAsync().ConfigureAwait(false);
+                    return true;
+                },
+                cancellationToken).ConfigureAwait(false);
+            if (Copy(index, "ass") != null && Copy(index, "srt") is { } srt)
+            {
+                File.Delete(srt);
+                File.Delete(srt + ".meta");
+                _log.LogInformation("Subtitle copies: {Name} track {Index} kept as ASS (its SRT copy had lost the styling)", item.Name, index);
+            }
+        }
+
+        var formats = embedded.ToDictionary(s => s.Index, s => NativeFormat(s.Codec));
+        _db.PutRecord(CopiesKind, "server", key, System.Text.Json.JsonSerializer.Serialize(new CopiesRecord(version, formats)), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        return redo.Count > 0;
     }
 
     /// <summary>Reads one title's subtitles, unless they're unchanged since last time.</summary>
