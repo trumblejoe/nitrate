@@ -46,6 +46,8 @@ import dev.nitrate.tv.ui.components.ItemMetaLine
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.TitleOrLogo
 import dev.nitrate.tv.ui.rows.RowSettingsDialog
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Space kept clear for the menu at each edge (so text never sits under it). */
 data class MenuInsets(val start: Dp = 0.dp, val top: Dp = 0.dp, val end: Dp = 0.dp, val bottom: Dp = 0.dp)
@@ -77,7 +79,7 @@ fun FullArtPage(
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shown = rows.filter { it.items.isNotEmpty() }
     if (shown.isEmpty()) {
-        Box(modifier.fillMaxSize(), Alignment.Center) { Text("No titles yet") }
+        Box(modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(R.string.full_art_page_no_titles)) }
         return
     }
     // Where you are, by row key (rows can come and go on a refresh), kept when you come back

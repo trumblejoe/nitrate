@@ -46,6 +46,8 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.components.fadingEdges
 import dev.nitrate.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * A solid panel down the right edge of the screen, full height, the page still in view beside it (a light
@@ -153,26 +155,26 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
             val done = results
             when {
                 done != null -> {
-                    Text("Added “${item.displayTitle}”", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.lists_added_title, item.displayTitle), style = MaterialTheme.typography.headlineSmall)
                     Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         done.forEach { r ->
                             Text(
-                                (if (r.error == null) "Added: " else "Failed: ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — $it" } ?: ""),
+                                r.error?.let { stringResource(R.string.lists_result_failed, r.target.kind.label.replaceFirstChar(Char::uppercase), r.target.name, it) } ?: stringResource(R.string.lists_result_added, r.target.kind.label.replaceFirstChar(Char::uppercase), r.target.name),
                                 color = if (r.error == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                             )
                         }
                     }
-                    Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Done") }
+                    Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.lists_done)) }
                     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 }
                 reviewing -> {
-                    Text("Add “${item.displayTitle}” to ${dev.nitrate.core.lists.AddToLists.summary(selected)}?", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.lists_review_title, item.displayTitle, dev.nitrate.core.lists.AddToLists.summary(selected)), style = MaterialTheme.typography.headlineSmall)
                     Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         dev.nitrate.core.lists.ListKind.entries.forEach { kind ->
                             val these = selected.filter { it.kind == kind }
                             if (these.isNotEmpty()) {
                                 Text(kind.plural, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-                                these.forEach { t -> Text("•  ${t.name}" + if (t.isNew) "  (new)" else "") }
+                                these.forEach { t -> Text(if (t.isNew) stringResource(R.string.lists_review_line_new, t.name) else stringResource(R.string.lists_review_line, t.name)) }
                             }
                         }
                     }
@@ -180,41 +182,41 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                         Button(enabled = !working, onClick = {
                             working = true
                             scope.launch { results = dev.nitrate.core.lists.AddToLists.apply(server, item, selected.toList(), item.mediaKind == MediaKind.AUDIO); working = false }
-                        }, modifier = Modifier.focusRequester(first)) { Text(if (working) "Adding…" else "Add") }
-                        OutlinedButton(enabled = !working, onClick = { reviewing = false }) { Text("Back") }
+                        }, modifier = Modifier.focusRequester(first)) { Text(if (working) stringResource(R.string.lists_adding) else stringResource(R.string.lists_add)) }
+                        OutlinedButton(enabled = !working, onClick = { reviewing = false }) { Text(stringResource(R.string.lists_back)) }
                     }
                     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 }
                 naming != null -> {
                     val kind = naming!!
                     var name by remember(kind) { mutableStateOf("") }
-                    Text("New ${kind.label}", style = MaterialTheme.typography.headlineSmall)
-                    TvTextField(name, { name = it }, placeholder = "${kind.label.replaceFirstChar(Char::uppercase)} name", modifier = Modifier.focusRequester(first))
+                    Text(stringResource(R.string.lists_new_title, kind.label), style = MaterialTheme.typography.headlineSmall)
+                    TvTextField(name, { name = it }, placeholder = stringResource(R.string.lists_name_placeholder, kind.label.replaceFirstChar(Char::uppercase)), modifier = Modifier.focusRequester(first))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = name.isNotBlank(), onClick = {
                             val t = dev.nitrate.core.lists.ListTarget(kind, null, name.trim())
                             if (created.none { it.key == t.key }) created += t
                             if (selected.none { it.key == t.key }) selected += t
                             naming = null
-                        }) { Text("Add to selection") }
-                        OutlinedButton(onClick = { naming = null }) { Text("Cancel") }
+                        }) { Text(stringResource(R.string.lists_add_to_selection)) }
+                        OutlinedButton(onClick = { naming = null }) { Text(stringResource(R.string.lists_cancel)) }
                     }
                     LaunchedEffect(kind) { runCatching { first.requestFocus() } }
                 }
                 else -> {
-                    Text("Add “${item.displayTitle}” to…", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.lists_choose_title, item.displayTitle), style = MaterialTheme.typography.headlineSmall)
                     Row(Modifier.height(360.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         val kinds = if (canCollect) dev.nitrate.core.lists.ListKind.entries else listOf(dev.nitrate.core.lists.ListKind.PLAYLIST)
                         kinds.forEachIndexed { i, kind ->
                             val existing = choices?.let { if (kind == dev.nitrate.core.lists.ListKind.PLAYLIST) it.playlists else it.collections }
                             Column(Modifier.weight(1f)) {
-                                Text(kind.plural + (existing?.let { " (${it.size})" } ?: ""), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                                Text(existing?.let { stringResource(R.string.lists_kind_count, kind.plural, it.size) } ?: kind.plural, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                                 androidx.compose.foundation.lazy.LazyColumn(Modifier.padding(top = 6.dp)) {
                                     item(key = "new") {
                                         ListItem(
                                             selected = false,
                                             onClick = { naming = kind },
-                                            headlineContent = { Text("＋ New ${kind.label}") },
+                                            headlineContent = { Text(stringResource(R.string.lists_new_entry, kind.label)) },
                                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                                         )
                                     }
@@ -226,13 +228,13 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                                             selected = on,
                                             onClick = { toggle(t) },
                                             leadingContent = { Text(if (on) "☑" else "☐", style = MaterialTheme.typography.titleMedium) },
-                                            headlineContent = { Text(t.name + if (t.isNew) "  (new)" else "") },
+                                            headlineContent = { Text(if (t.isNew) stringResource(R.string.lists_target_new, t.name) else t.name) },
                                         )
                                     }
                                     if (existing == null) item(key = "loading") {
-                                        Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                                        Text(stringResource(R.string.lists_loading), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                                     } else if (existing.isEmpty() && created.none { it.kind == kind }) item(key = "none") {
-                                        Text("None yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                                        Text(stringResource(R.string.lists_none_yet), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                                     }
                                 }
                             }
@@ -240,9 +242,9 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = selected.isNotEmpty(), onClick = { reviewing = true }) {
-                            Text(if (selected.isEmpty()) "Review" else "Review (${selected.size})")
+                            Text(if (selected.isEmpty()) stringResource(R.string.lists_review) else stringResource(R.string.lists_review_count, selected.size))
                         }
-                        OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.lists_cancel)) }
                     }
                     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 }
@@ -268,13 +270,13 @@ fun PlaylistEntryDialog(
     TvDialog(onDismiss, width = 520) {
         Text(item.displayTitle, style = MaterialTheme.typography.headlineSmall)
         item.episodeLabel?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        ListItem(selected = false, enabled = canMoveUp, onClick = { onMove(-1) }, headlineContent = { Text("Move up") }, modifier = Modifier.focusRequester(first))
-        ListItem(selected = false, enabled = canMoveDown, onClick = { onMove(1) }, headlineContent = { Text("Move down") })
-        ListItem(selected = false, onClick = onRemove, headlineContent = { Text("Remove from playlist") })
-        ListItem(selected = false, onClick = onOpen, headlineContent = { Text("Open details") })
+        ListItem(selected = false, enabled = canMoveUp, onClick = { onMove(-1) }, headlineContent = { Text(stringResource(R.string.lists_move_up)) }, modifier = Modifier.focusRequester(first))
+        ListItem(selected = false, enabled = canMoveDown, onClick = { onMove(1) }, headlineContent = { Text(stringResource(R.string.lists_move_down)) })
+        ListItem(selected = false, onClick = onRemove, headlineContent = { Text(stringResource(R.string.lists_remove_from_playlist)) })
+        ListItem(selected = false, onClick = onOpen, headlineContent = { Text(stringResource(R.string.lists_open_details)) })
         if (onMark != null) {
-            ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text("Mark watched up to here") })
-            ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text("Mark unwatched from here on") })
+            ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.lists_mark_watched)) })
+            ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.lists_mark_unwatched)) })
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
@@ -312,7 +314,7 @@ fun ScrollBox(maxHeight: Int = 400, takeFocus: Boolean = false, content: @Compos
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        if (scroll.maxValue > 0) Text("▲▼ to scroll", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (scroll.maxValue > 0) Text(stringResource(R.string.lists_scroll_hint), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         content()
     }
     if (takeFocus) androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

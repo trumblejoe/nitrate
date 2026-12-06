@@ -23,6 +23,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.CreditSkipper
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * A scene during or after the credits: "Skipped the credits" with "Watch credits" (undo), the
@@ -32,8 +34,8 @@ import kotlinx.coroutines.delay
 @Composable
 fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, takeFocus: Boolean = true) {
     val button = when (action) {
-        is CreditSkipper.Action.Skip -> "Watch credits"
-        is CreditSkipper.Action.Offer -> "Skip to it"
+        is CreditSkipper.Action.Skip -> stringResource(R.string.credit_scene_banner_watch_credits)
+        is CreditSkipper.Action.Offer -> stringResource(R.string.credit_scene_banner_skip_to_it)
         is CreditSkipper.Action.HeadsUp -> null
     }
     val focus = rememberPromptFocus(action, button != null && takeFocus)

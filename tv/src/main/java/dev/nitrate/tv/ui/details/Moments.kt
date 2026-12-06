@@ -24,6 +24,8 @@ import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * "Group notes": what the user's watch groups said along this title (group chat pinned to the
@@ -38,13 +40,13 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
     val me = repository.userId
     val upTo = Notes.listableUpTo(item)
     TvDialog(onDismiss = onDismiss, width = 760) {
-        Text("Group notes", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.moments_group_notes_title), style = MaterialTheme.typography.headlineSmall)
         val l = all
         val shown = l?.let { Notes.reached(it, upTo) }
         when {
-            l == null || shown == null -> Text("Loading…")
+            l == null || shown == null -> Text(stringResource(R.string.moments_loading))
             shown.isEmpty() -> Text(
-                if (l.isEmpty()) "No notes yet" else "More notes further on",
+                if (l.isEmpty()) stringResource(R.string.moments_no_notes) else stringResource(R.string.moments_more_further_on),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
@@ -54,18 +56,18 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
                             selected = false,
                             onClick = { onDismiss(); onPlayFrom(n.positionMs) },
                             headlineContent = { Text(Notes.line(n, me)) },
-                            supportingContent = { Text("Play from here") },
+                            supportingContent = { Text(stringResource(R.string.moments_play_from_here)) },
                             modifier = androidx.compose.ui.Modifier.weight(1f),
                         )
                         if (n.userId == me) OutlinedButton(onClick = {
                             scope.launch { runCatching { repository.deleteNote(item.id, n.id) }; all = all?.filterNot { it.id == n.id } }
-                        }) { Text("Remove") }
+                        }) { Text(stringResource(R.string.moments_remove)) }
                     }
                 }
-                if (shown.size < l.size) Text("More notes further on", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (shown.size < l.size) Text(stringResource(R.string.moments_more_further_on), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        OutlinedButton(onClick = onDismiss) { Text("Close") }
+        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.moments_close)) }
     }
 }
 
@@ -74,21 +76,21 @@ internal fun EarlierChatDialog(repository: MediaServer, itemId: String, onDismis
     var list by remember { mutableStateOf<List<ChatRecord>?>(null) }
     LaunchedEffect(itemId) { list = runCatching { repository.chatHistory(itemId) }.getOrDefault(emptyList()) }
     TvDialog(onDismiss = onDismiss, width = 760) {
-        Text("Earlier chat", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.moments_earlier_chat_title), style = MaterialTheme.typography.headlineSmall)
         val l = list
         when {
-            l == null -> Text("Loading…")
-            l.isEmpty() -> Text("No chat saved", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            l == null -> Text(stringResource(R.string.moments_loading))
+            l.isEmpty() -> Text(stringResource(R.string.moments_no_chat), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 420, takeFocus = true) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     l.forEach { m ->
-                        Text(m.name + (m.positionMs?.let { " · at " + Moments.clock(it) } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(m.positionMs?.let { stringResource(R.string.moments_chat_line_at, m.name, Moments.clock(it)) } ?: m.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(m.text, style = if (m.reaction) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
         }
-        OutlinedButton(onClick = onDismiss) { Text("Close") }
+        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.moments_close)) }
     }
 }
 

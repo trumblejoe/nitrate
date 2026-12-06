@@ -28,6 +28,8 @@ import dev.nitrate.core.receiver.ReceiverReader
 import dev.nitrate.core.receiver.ReceiverSignal
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Picture & Sound → Receiver on the network: a Denon, Marantz, Yamaha, Onkyo, Pioneer or Integra
@@ -49,9 +51,9 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("Receiver on the network") },
-        supportingContent = link?.let { { Text(now?.let { "Now: ${it.label}" } ?: "Not responding") } },
-        trailingContent = { Text("${link?.let { it.name.ifBlank { it.brand.label } } ?: "None"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_network_receiver)) },
+        supportingContent = link?.let { { Text(now?.let { stringResource(R.string.receiver_settings_now, it.label) } ?: stringResource(R.string.receiver_settings_not_responding)) } },
+        trailingContent = { Text("${link?.let { it.name.ifBlank { it.brand.label } } ?: stringResource(R.string.receiver_settings_none)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 640) {
         var looked by remember { mutableStateOf(0) }
@@ -61,12 +63,12 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
         }
         val first = remember { FocusRequester() }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            Text("Receiver on the network", style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(onClick = { looked++ }, modifier = Modifier.focusRequester(first)) { Text("Search again") }
+            Text(stringResource(R.string.receiver_settings_network_receiver), style = MaterialTheme.typography.headlineSmall)
+            OutlinedButton(onClick = { looked++ }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.receiver_settings_search_again)) }
             val list = found
             when {
-                list == null -> Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                list.isEmpty() -> Text("None found · Denon, Marantz, Yamaha, Onkyo, Pioneer, Integra", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                list == null -> Text(stringResource(R.string.receiver_settings_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                list.isEmpty() -> Text(stringResource(R.string.receiver_settings_none_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             list.orEmpty().forEach { r ->
                 ListItem(
@@ -86,7 +88,7 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
             if (link != null) ListItem(
                 selected = false,
                 onClick = { update { it.copy(receiver = null) }; open = false },
-                headlineContent = { Text("None") },
+                headlineContent = { Text(stringResource(R.string.receiver_settings_none)) },
             )
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -111,12 +113,12 @@ internal fun ReceiverModelRow(
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("Receiver model") },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_receiver_model)) },
         supportingContent = { Text(output.label) },
-        trailingContent = { Text("${chosen ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) ModelPicker(
-        "Receiver model", output.label, chosen, { models(output.name) },
+        stringResource(R.string.receiver_settings_receiver_model), output.label, chosen, { models(output.name) },
         found = { found().filter { it.kind != dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
     ) { model ->
         update { dev.nitrate.core.playback.ReceiverModels.withModel(it, output.key, model) }
@@ -141,11 +143,11 @@ internal fun TvModelRow(
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("TV model") },
-        trailingContent = { Text("${chosen ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_tv_model)) },
+        trailingContent = { Text("${chosen ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) ModelPicker(
-        "TV model", null, chosen, { models(hdmiName) },
+        stringResource(R.string.receiver_settings_tv_model), null, chosen, { models(hdmiName) },
         found = { found().filter { it.kind == dev.nitrate.core.receiver.DeviceKind.TV } }, onDismiss = { open = false },
     ) { model ->
         update { it.copy(tvModel = dev.nitrate.core.playback.ReceiverModels.tidy(model)) }
@@ -179,16 +181,16 @@ private fun ModelPicker(
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            dev.nitrate.tv.ui.components.TvTextField(query, { query = it }, "Search or type the model", Modifier.fillMaxWidth().focusRequester(first))
+            dev.nitrate.tv.ui.components.TvTextField(query, { query = it }, stringResource(R.string.receiver_settings_search_model), Modifier.fillMaxWidth().focusRequester(first))
             val list = brands
             val choices = dev.nitrate.core.playback.ReceiverModels.choices(list, query)
             val typed = dev.nitrate.core.playback.ReceiverModels.tidy(query)
             if (typed.isNotEmpty() && !dev.nitrate.core.playback.ReceiverModels.listed(choices, typed)) {
-                ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text("Use \u201c$typed\u201d") })
+                ListItem(selected = false, onClick = { choose(typed) }, headlineContent = { Text(stringResource(R.string.receiver_settings_use_typed, typed)) })
             }
             if (typed.isEmpty()) {
                 val here = nearby
-                if (here == null) Text("Searching your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (here == null) Text(stringResource(R.string.receiver_settings_searching_network), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 here.orEmpty().forEach { d ->
                     val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list, d.brand)
                     val value = series?.model ?: d.model
@@ -196,11 +198,11 @@ private fun ModelPicker(
                         selected = dev.nitrate.core.playback.ReceiverModels.key(value) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
                         onClick = { choose(value) },
                         headlineContent = { Text(d.label + (series?.takeIf { dev.nitrate.core.playback.ReceiverModels.key(it.model) != dev.nitrate.core.playback.ReceiverModels.key(d.model) }?.let { " · ${it.model}" } ?: "")) },
-                        supportingContent = { Text("On your network · ${d.name}") },
+                        supportingContent = { Text(stringResource(R.string.receiver_settings_on_network, d.name)) },
                     )
                 }
             }
-            if (list.isEmpty() && typed.isEmpty()) Text("Type the model", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (list.isEmpty() && typed.isEmpty()) Text(stringResource(R.string.receiver_settings_type_model), color = MaterialTheme.colorScheme.onSurfaceVariant)
             choices.forEach { c ->
                 ListItem(
                     selected = dev.nitrate.core.playback.ReceiverModels.key(c.model) == chosen?.let(dev.nitrate.core.playback.ReceiverModels::key),
@@ -209,7 +211,7 @@ private fun ModelPicker(
                     supportingContent = { Text(c.brand) },
                 )
             }
-            if (chosen != null) ListItem(selected = false, onClick = { choose("") }, headlineContent = { Text("None") })
+            if (chosen != null) ListItem(selected = false, onClick = { choose("") }, headlineContent = { Text(stringResource(R.string.receiver_settings_none)) })
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
@@ -231,7 +233,7 @@ internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen
                 Text(
                     listOfNotNull(
                         wiringDetail(w),
-                        found?.takeIf { it.wiring == w }?.let { "Found ${it.source.label}" + (it.why.takeIf { y -> y.isNotBlank() }?.let { y -> " · $y" } ?: "") },
+                        found?.takeIf { it.wiring == w }?.let { listOfNotNull(stringResource(R.string.receiver_settings_found, it.source.label), it.why.takeIf { y -> y.isNotBlank() }).joinToString(" · ") },
                     ).joinToString(" · "),
                 )
             },
@@ -241,10 +243,11 @@ internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen
 }
 
 /** What a wiring means for sound and picture, in a few words. */
+@Composable
 internal fun wiringDetail(w: dev.nitrate.core.playback.Wiring): String = when (w) {
-    dev.nitrate.core.playback.Wiring.TV -> "TV speakers, or audio from the TV"
-    dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER -> "Audio back over the TV's ARC or eARC"
-    dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV -> "Picture passes through the receiver"
+    dev.nitrate.core.playback.Wiring.TV -> stringResource(R.string.receiver_settings_wiring_tv)
+    dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER -> stringResource(R.string.receiver_settings_wiring_arc)
+    dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV -> stringResource(R.string.receiver_settings_wiring_through)
 }
 
 /**
@@ -260,8 +263,8 @@ internal fun WiringGuideRow(settings: PlaybackSettings, outputName: String?) {
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("How to set it up") },
-        supportingContent = { Text("4K HDR to the TV, the best audio to the receiver") },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_guide)) },
+        supportingContent = { Text(stringResource(R.string.receiver_settings_guide_detail)) },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) WiringGuideDialog(settings, outputName) { open = false }
@@ -284,7 +287,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
         // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
         val (reaches, said) = guide.now(rememberDisplayHdr())
         Text(
-            (if (reaches == true) "" else if (reaches == false) "Warning: " else "") + said,
+            if (reaches == false) stringResource(R.string.receiver_settings_warning, said) else said,
             style = MaterialTheme.typography.titleMedium,
             color = when (reaches) { true -> androidx.compose.ui.graphics.Color(0xFF81C784); false -> androidx.compose.ui.graphics.Color(0xFFFFB74D); null -> MaterialTheme.colorScheme.onSurfaceVariant },
         )
@@ -316,14 +319,14 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("Connected") },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_connected)) },
         supportingContent = now?.let { n -> { Text(n.source.label + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
-        trailingContent = { Text("${now?.label ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${now?.label ?: stringResource(R.string.receiver_settings_not_set)}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 720) {
         val first = remember { FocusRequester() }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-            Text("How is it connected?", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.receiver_settings_how_connected), style = MaterialTheme.typography.headlineSmall)
             WiringChoices(settings.wiringFound, settings.wiring, first) { w ->
                 // The one found: follow what's found from now on; another: kept as chosen.
                 update { it.copy(wiring = w.takeIf { c -> c != it.wiringFound?.wiring }) }
@@ -393,14 +396,14 @@ internal fun ScreenSheetRow(
     ListItem(
         selected = false,
         onClick = { open = true },
-        headlineContent = { Text("What the TV tells the box") },
-        supportingContent = { Text(settings.sheetKept?.let { "Kept: ${it.label} · compare it with now" } ?: "Picture, HDR and audio, read live") },
+        headlineContent = { Text(stringResource(R.string.receiver_settings_sheet)) },
+        supportingContent = { Text(settings.sheetKept?.let { stringResource(R.string.receiver_settings_sheet_kept, it.label) } ?: stringResource(R.string.receiver_settings_sheet_detail)) },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (!open) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val output by dev.nitrate.android.playback.SoundOutputs.current(context).collectAsState()
-    val label = settings.wiringNow?.wiring?.label ?: "This setup"
+    val label = settings.wiringNow?.wiring?.label ?: stringResource(R.string.receiver_settings_this_setup)
     // Read again every few seconds: a cable, an input or a setting changed shows here without leaving.
     val sheet by produceState<dev.nitrate.core.playback.ScreenSheet?>(null, output) {
         while (true) {
@@ -412,28 +415,28 @@ internal fun ScreenSheetRow(
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 1000) {
         val first = remember { FocusRequester() }
         val kept = settings.sheetKept
-        Text("What the TV tells the box", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.receiver_settings_sheet), style = MaterialTheme.typography.headlineSmall)
         Text(
-            kept?.let { "Now beside kept: ${it.label} · changed lines marked" } ?: "Read live · Keep this reading, change the setup, and compare",
+            kept?.let { stringResource(R.string.receiver_settings_beside_kept, it.label) } ?: stringResource(R.string.receiver_settings_read_live),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.tv.material3.Button(
                 onClick = { sheet?.let { s -> update { it.copy(sheetKept = s.copy(label = label)) } } },
                 modifier = Modifier.focusRequester(first),
-            ) { Text(if (kept == null) "Keep this reading" else "Keep this one instead") }
-            if (kept != null) OutlinedButton(onClick = { update { it.copy(sheetKept = null) } }) { Text("Forget the kept one") }
+            ) { Text(if (kept == null) stringResource(R.string.receiver_settings_keep_reading) else stringResource(R.string.receiver_settings_keep_instead)) }
+            if (kept != null) OutlinedButton(onClick = { update { it.copy(sheetKept = null) } }) { Text(stringResource(R.string.receiver_settings_forget_kept)) }
             if (sendLog != null) {
                 val scope = androidx.compose.runtime.rememberCoroutineScope()
                 var sent by remember { mutableStateOf<String?>(null) }
                 OutlinedButton(onClick = {
                     val s = sheet ?: return@OutlinedButton
-                    sent = "Sending…"
+                    sent = context.getString(R.string.receiver_settings_sending)
                     scope.launch {
                         sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL)) }
-                            .fold({ "Sent: $it · Dashboard → Logs" }, { "Not sent: ${it.message ?: "the server did not accept it"}" })
+                            .fold({ context.getString(R.string.receiver_settings_sent, it) }, { context.getString(R.string.receiver_settings_not_sent, it.message ?: context.getString(R.string.receiver_settings_not_accepted)) })
                     }
-                }) { Text(sent ?: "Send to the server") }
+                }) { Text(sent ?: stringResource(R.string.receiver_settings_send)) }
             }
         }
         Column(
@@ -441,7 +444,7 @@ internal fun ScreenSheetRow(
             modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),
         ) {
             val rows = sheet?.compare(kept).orEmpty()
-            if (sheet == null) Text("Reading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (sheet == null) Text(stringResource(R.string.receiver_settings_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
             var group = ""
             rows.forEach { r ->
                 if (r.group != group) {
@@ -455,11 +458,11 @@ internal fun ScreenSheetRow(
                     headlineContent = { Text(r.name) },
                     supportingContent = {
                         Text(
-                            if (kept == null) r.now.ifEmpty { "Not reported" }
-                            else "Now: ${r.now.ifEmpty { "not reported" }} · ${kept.label}: ${r.kept?.ifEmpty { "not reported" } ?: "not reported"}",
+                            if (kept == null) r.now.ifEmpty { stringResource(R.string.receiver_settings_not_reported) }
+                            else stringResource(R.string.receiver_settings_compare_line, r.now.ifEmpty { stringResource(R.string.receiver_settings_not_reported_lower) }, kept.label, r.kept?.ifEmpty { stringResource(R.string.receiver_settings_not_reported_lower) } ?: stringResource(R.string.receiver_settings_not_reported_lower)),
                         )
                     },
-                    trailingContent = if (r.changed) { { Text("Changed", color = androidx.compose.ui.graphics.Color(0xFFFFB74D)) } } else null,
+                    trailingContent = if (r.changed) { { Text(stringResource(R.string.receiver_settings_changed), color = androidx.compose.ui.graphics.Color(0xFFFFB74D)) } } else null,
                 )
             }
         }

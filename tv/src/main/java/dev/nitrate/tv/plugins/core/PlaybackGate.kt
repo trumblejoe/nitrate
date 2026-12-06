@@ -29,6 +29,8 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.plugins.GuardAction
 import dev.nitrate.core.plugins.GuardDecision
 import dev.nitrate.core.plugins.PluginRegistry
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 /**
  * Runs enabled playback guards (see [PluginRegistry.checkBeforePlay]) before playback and asks
@@ -45,6 +47,8 @@ class PlaybackGate(
     private val turnedDown: (MediaItem) -> Unit = {},
     /** The lock on grown-up titles, asked before any guard (`FamilyLock.mayPlay`): false leaves it unplayed. */
     private val unlock: suspend (MediaItem) -> Boolean = { true },
+    /** For the on-screen words of the "could not start" question. */
+    private val context: android.content.Context? = null,
 ) {
     internal var pending by mutableStateOf<Pair<GuardDecision.Ask, CompletableDeferred<GuardAction>>?>(null)
         private set
@@ -97,8 +101,8 @@ class PlaybackGate(
                         // Said, not just closed: why it couldn't start.
                         turnedDown(item)
                         val ok = CompletableDeferred<GuardAction>()
-                        pending = GuardDecision.Ask("Could not start", failed.message ?: "Something went wrong. Try again in a moment.",
-                            listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel))) to ok
+                        pending = GuardDecision.Ask(context?.getString(R.string.playback_gate_could_not_start).orEmpty(), failed.message ?: context?.getString(R.string.playback_gate_went_wrong).orEmpty(),
+                            listOf(dev.nitrate.core.plugins.GuardChoice(context?.getString(R.string.playback_gate_ok).orEmpty(), GuardAction.Cancel))) to ok
                         ok.await().also { pending = null }
                     }
                 }
@@ -120,7 +124,8 @@ fun rememberPlaybackGate(
     start: (MediaItem, Boolean, Long?) -> Unit,
 ): PlaybackGate {
     val scope = rememberCoroutineScope()
-    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock) }
+    val context = LocalContext.current
+    return remember(registry) { PlaybackGate(registry, scope, start, groupStart, turnedDown, unlock, context) }
 }
 
 /** Shows a guard's question when there is one. Place once, near the root. */

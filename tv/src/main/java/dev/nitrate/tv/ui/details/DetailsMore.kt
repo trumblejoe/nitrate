@@ -76,6 +76,8 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.ImageKind
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Everything the action row leaves out: how it plays, moments, chat, lists, more like it, managing. */
 @Composable
@@ -106,22 +108,23 @@ internal fun MorePanel(
     val year = item.productionYear
     val easyMode = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
     val makeTrackLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.make_track_entry)
+    val fromYear = year?.let { stringResource(R.string.details_more_from_year, it.toString()) }
     if (open == null) {
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
             Text(if (item.kind == ItemKind.EPISODE) item.name.orEmpty() else item.displayTitle, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val entries = buildList<Triple<String, String?, () -> Unit>> {
                 places.forEach { (label, name, go) -> add(Triple(label, name, { onDismiss(); go() })) }
-                if (item.isPlayable) add(Triple("How it plays", null, { open = "plays" }))
-                if (video && ("notes" in features || "moments" in features)) add(Triple("Group notes", null, { open = "moments" }))
-                if (video && "chathistory" in features) add(Triple("Earlier chat", null, { open = "chat" }))
-                if (together) add(Triple("Watch group…", null, { open = "together" }))
-                if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple("Add to a playlist or collection", null, { open = "add" }))
-                studio?.let { add(Triple("More from $it", null, { onDismiss(); onBrowse(it, it, null) })) }
-                year?.let { add(Triple("More from $it", null, { onDismiss(); onBrowse("From $it", null, it) })) }
-                if (onManage != null) add(Triple("Manage", null, { onDismiss(); onManage(item.id) }))
+                if (item.isPlayable) add(Triple(stringResource(R.string.details_more_how_it_plays), null, { open = "plays" }))
+                if (video && ("notes" in features || "moments" in features)) add(Triple(stringResource(R.string.details_more_group_notes), null, { open = "moments" }))
+                if (video && "chathistory" in features) add(Triple(stringResource(R.string.details_more_earlier_chat), null, { open = "chat" }))
+                if (together) add(Triple(stringResource(R.string.details_more_watch_group), null, { open = "together" }))
+                if (item.isPlayable || item.kind == ItemKind.SERIES) add(Triple(stringResource(R.string.details_more_add_to_list), null, { open = "add" }))
+                studio?.let { add(Triple(stringResource(R.string.details_more_more_from, it), null, { onDismiss(); onBrowse(it, it, null) })) }
+                year?.let { add(Triple(stringResource(R.string.details_more_more_from, it.toString()), null, { onDismiss(); onBrowse(fromYear.orEmpty(), null, it) })) }
+                if (onManage != null) add(Triple(stringResource(R.string.details_more_manage), null, { onDismiss(); onManage(item.id) }))
                 // Comic details (the Companion's ComicInfo editing) stays with admins; metadata editors get Manage only.
-                if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(Triple("Comic details", null, { open = "comic" }))
+                if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(Triple(stringResource(R.string.details_more_comic_details), null, { open = "comic" }))
                 // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
                 if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
                     add(Triple(makeTrackLabel, null, { open = "maketrack" }))
@@ -162,8 +165,8 @@ internal fun PlaybackDecisionDialog(repository: MediaServer, item: MediaItem, on
     Dialog(onDismissRequest = onDismiss) {
         val p = plan
         when {
-            p == null -> Text("Contacting the server…")
-            p.isFailure -> Text(p.exceptionOrNull()?.message ?: "Failed", color = MaterialTheme.colorScheme.error)
+            p == null -> Text(stringResource(R.string.details_more_contacting))
+            p.isFailure -> Text(p.exceptionOrNull()?.message ?: stringResource(R.string.details_more_failed), color = MaterialTheme.colorScheme.error)
             else -> PlaybackInfoPanel(p.getOrThrow(), videoDecoder = null, audioDecoder = null, modifier = Modifier.focusable())
         }
     }

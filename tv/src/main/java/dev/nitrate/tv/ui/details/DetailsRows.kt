@@ -80,6 +80,8 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.ImageKind
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 @Composable
 internal fun SeasonSelector(seasons: List<MediaItem>, selected: Int, onSelect: (Int) -> Unit) {
@@ -101,7 +103,7 @@ internal fun SeasonSelector(seasons: List<MediaItem>, selected: Int, onSelect: (
                     .then(if (index == selected) Modifier.focusRequester(selectedChip) else Modifier)
                     .onFocusChanged { if (it.isFocused && rowEntered) onSelect(index) },
             ) {
-                Text(season.name.ifBlank { "Season ${season.indexNumber}" })
+                Text(season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) })
             }
         }
     }
@@ -145,7 +147,7 @@ internal fun RowTitle(text: String) {
 @Composable
 internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: MediaServer, onOpen: (MediaItem) -> Unit) {
     Column {
-        RowTitle("Seasons")
+        RowTitle(stringResource(R.string.details_rows_seasons))
         // How far through each season goes with "Watched so far" (off: just its size).
         val progress = LocalDisplayPrefs.current.shows(dev.nitrate.core.details.DetailsPart.PROGRESS)
         LazyRow(
@@ -158,7 +160,7 @@ internal fun SeasonsRow(show: MediaItem, seasons: List<MediaItem>, repository: M
                     imageUrl = repository.imageUrl(season, ImageKind.PRIMARY, 360) ?: repository.imageUrl(show, ImageKind.PRIMARY, 360),
                     width = 150.dp,
                     aspectRatio = 2f / 3f,
-                    title = season.name.ifBlank { "Season ${season.indexNumber}" },
+                    title = season.name.ifBlank { stringResource(R.string.details_rows_season_number, season.indexNumber.toString()) },
                     subtitle = (if (progress) dev.nitrate.core.details.ShowPages.seasonLine(season) else dev.nitrate.core.details.ShowPages.seasonSize(season)).ifEmpty { null },
                     onClick = { onOpen(season.copy(kind = ItemKind.SEASON, seriesId = season.seriesId ?: show.id)) },
                 )
@@ -222,7 +224,7 @@ internal fun EpisodeLine(
                 Text(
                     when {
                         // A special placed in this season: marked, by its own number.
-                        special -> listOfNotNull("Special", episode.name.takeIf { !episode.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
+                        special -> listOfNotNull(stringResource(R.string.details_rows_special), episode.name.takeIf { !episode.spoiler && !it.isNullOrBlank() }).joinToString(" · ")
                         episode.spoiler -> episode.name.orEmpty()
                         else -> listOfNotNull(episode.indexNumber?.let { "$it." }, episode.name).joinToString(" ")
                     },

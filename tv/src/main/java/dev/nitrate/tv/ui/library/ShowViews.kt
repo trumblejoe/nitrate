@@ -88,6 +88,8 @@ import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** What every show view gets: the titles loaded so far, how to draw and open them, and more on demand. */
 class ShowArgs(
@@ -427,8 +429,8 @@ private fun Deck(args: ShowArgs, modifier: Modifier) {
                 order = args.items.map { it.id }.shuffled()
                 index.intValue = 0
                 runCatching { viewFocus.requestFocus() }
-            }) { Text(if (order == null) "Shuffle the deck" else "Shuffle again") }
-            if (order != null) androidx.tv.material3.OutlinedButton(onClick = { order = null; index.intValue = 0; runCatching { viewFocus.requestFocus() } }) { Text("In order") }
+            }) { Text(if (order == null) stringResource(R.string.show_views_shuffle_deck) else stringResource(R.string.show_views_shuffle_again)) }
+            if (order != null) androidx.tv.material3.OutlinedButton(onClick = { order = null; index.intValue = 0; runCatching { viewFocus.requestFocus() } }) { Text(stringResource(R.string.show_views_in_order)) }
             ShowLetters(args, vertical = false, onJump = { i -> order = null; index.intValue = i; runCatching { viewFocus.requestFocus() } })
         }
     BoxWithConstraints(
@@ -494,7 +496,7 @@ private fun Deck(args: ShowArgs, modifier: Modifier) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Details(it, args, lines = 6)
-                Text("▶ deals the next card · ◀ takes one back · ${index.intValue + 1} of ${items.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.show_views_deck_hint, index.intValue + 1, items.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -601,7 +603,7 @@ private fun Timeline(args: ShowArgs, modifier: Modifier) {
             val year = byYear[i].productionYear
             if (i > 0 && byYear[i - 1].productionYear == year) continue
             val x = shift + i * spacing
-            Text(year?.toString() ?: "Undated", color = Color(0xFFFFD58A), fontSize = 14.sp, fontWeight = FontWeight.Bold,
+            Text(year?.toString() ?: stringResource(R.string.show_views_undated), color = Color(0xFFFFD58A), fontSize = 14.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.offset { IntOffset((x - 18f).roundToInt(), (line + 16f).roundToInt()) })
         }
         for (i in first..last) {

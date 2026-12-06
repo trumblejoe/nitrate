@@ -34,6 +34,8 @@ import coil3.compose.AsyncImage
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * What plays next, near the end: the next episode (playing by itself after [seconds]) or the
@@ -78,8 +80,8 @@ fun UpNextCard(
             Text(heading, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(name, style = MaterialTheme.typography.titleSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Button(onClick = onPlay, modifier = play.modifier) { Text("Play now") }
-        OutlinedButton(onClick = onHide, modifier = hide.modifier) { Text("Hide") }
+        Button(onClick = onPlay, modifier = play.modifier) { Text(stringResource(R.string.up_next_card_play_now)) }
+        OutlinedButton(onClick = onHide, modifier = hide.modifier) { Text(stringResource(R.string.up_next_card_hide)) }
     }
 }
 

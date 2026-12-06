@@ -68,6 +68,8 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.together.NoteLine
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** A page with written lines: the strip's button for the chat so far. */
 internal val ChatSoFarIcon: ImageVector = ImageVector.Builder("ChatSoFar", 24.dp, 24.dp, 24f, 24f).addPath(
@@ -145,13 +147,15 @@ fun ChatStrip(
     val first = remember { FocusRequester() }
     val turnButton = remember { FocusRequester() }
     val pickerFirst = remember { FocusRequester() }
+    val couldNotSend = stringResource(R.string.chat_strip_could_not_send)
+    val emojiLabel = stringResource(R.string.chat_strip_emoji)
     LaunchedEffect(Unit) { chat.opened() }
     // Open: what pops up meanwhile is seen.
     LaunchedEffect(unread) { if (unread > 0) chat.read() }
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: "Could not send" }
+                .onFailure { sendProblem = it.message ?: couldNotSend }
         }
     }
     Box(
@@ -181,40 +185,40 @@ fun ChatStrip(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
                         if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt)
-                        else "Chat is off",
+                        else stringResource(R.string.chat_strip_off),
                         style = MaterialTheme.typography.titleSmall,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         modifier = Modifier.weight(1f),
                     )
                     if (on) {
-                        OutlinedButton(onClick = { returnTo = turnButton; onTurn(false) }, modifier = Modifier.focusRequester(turnButton)) { Text("Turn off") }
+                        OutlinedButton(onClick = { returnTo = turnButton; onTurn(false) }, modifier = Modifier.focusRequester(turnButton)) { Text(stringResource(R.string.chat_strip_turn_off)) }
                     } else {
-                        Button(onClick = { returnTo = null; onTurn(true) }, modifier = Modifier.focusRequester(first)) { Text("Turn on") }
+                        Button(onClick = { returnTo = null; onTurn(true) }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.chat_strip_turn_on)) }
                     }
                 }
                 if (on) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     // One emoji button opens the whole list, as chat apps do.
                     OutlinedButton(
                         onClick = { returnTo = first; picking = !picking },
-                        modifier = Modifier.focusRequester(first).semantics(mergeDescendants = true) { contentDescription = "Emoji" },
+                        modifier = Modifier.focusRequester(first).semantics(mergeDescendants = true) { contentDescription = emojiLabel },
                     ) { Text("🙂", fontSize = 22.sp) }
                     // Its characters' names and short lines, one press sending each as a message.
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         picks.lines.forEach { line -> OutlinedButton(onClick = { send(line, ChatKind.TEXT) }) { Text(line, maxLines = 1) } }
                     }
                     IconButton(onClick = { onLog(!log) }) {
-                        Icon(ChatSoFarIcon, contentDescription = if (log) "Hide the chat so far" else "Show the chat so far", tint = LocalContentColor.current)
+                        Icon(ChatSoFarIcon, contentDescription = if (log) stringResource(R.string.chat_strip_hide_so_far) else stringResource(R.string.chat_strip_show_so_far), tint = LocalContentColor.current)
                     }
                 }
                 if (on) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TvTextField(
-                        draft, { draft = it.take(500) }, "Type a message",
+                        draft, { draft = it.take(500) }, stringResource(R.string.chat_strip_type_message),
                         modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
                     )
-                    Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) { Text("Send") }
+                    Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.chat_strip_send)) }
                 }
                 sendProblem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
@@ -269,11 +273,11 @@ private fun ChatSoFar(chat: TimelineChat, modifier: Modifier) {
         modifier.width(460.dp).heightIn(max = 260.dp).background(Color(0xE6101014), RoundedCornerShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("The chat so far", style = MaterialTheme.typography.titleSmall, color = Color.White)
-        if (missed.isNotEmpty()) OutlinedButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
+        Text(stringResource(R.string.chat_strip_so_far_title), style = MaterialTheme.typography.titleSmall, color = Color.White)
+        if (missed.isNotEmpty()) OutlinedButton(onClick = { chat.showMissed() }) { Text(stringResource(R.string.chat_strip_show_missed, missed.size)) }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (history.isEmpty()) item {
-                Text("No messages up to this point", color = Color.White.copy(alpha = 0.7f))
+                Text(stringResource(R.string.chat_strip_no_messages), color = Color.White.copy(alpha = 0.7f))
             }
             items(history, key = { it.id }) { NoteLine(it) }
         }

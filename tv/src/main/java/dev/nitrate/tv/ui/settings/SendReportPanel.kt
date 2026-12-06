@@ -23,6 +23,8 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.android.SentReport
 import dev.nitrate.core.diagnostics.ProblemReport
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * The TV's "Send a report to your server": gathered on the TV as the panel opens, an optional
@@ -43,18 +45,20 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { if (!sending) onDismiss() }, width = 720) {
         val done = sent
         if (done != null) {
-            Text(if (done.isSuccess) "Sent · report ${done.getOrNull()?.number}" else "Not sent", style = MaterialTheme.typography.headlineSmall)
-            Text(done.fold({ "It is in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server did not accept it." }))
+            Text(if (done.isSuccess) stringResource(R.string.send_report_panel_sent, done.getOrNull()?.number.toString()) else stringResource(R.string.send_report_panel_not_sent), style = MaterialTheme.typography.headlineSmall)
+            val sentWhere = stringResource(R.string.send_report_panel_sent_where)
+            val notAccepted = stringResource(R.string.send_report_panel_not_accepted)
+            Text(done.fold({ String.format(sentWhere, it.where) }, { e -> e.message ?: notAccepted }))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("OK") }
-                if (done.isFailure) OutlinedButton(onClick = { sent = null }) { Text("Try again") }
+                Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.send_report_panel_ok)) }
+                if (done.isFailure) OutlinedButton(onClick = { sent = null }) { Text(stringResource(R.string.send_report_panel_try_again)) }
             }
             LaunchedEffect(done) { runCatching { first.requestFocus() } }
             return@TvDialog
         }
-        Text("Send a report to your server", style = MaterialTheme.typography.headlineSmall)
-        Text("Logs and this TV's details, for your server's admin. Sign-in details and passwords are removed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        dev.nitrate.tv.ui.components.TvTextField(note, { note = it }, placeholder = "What happened? (optional)", modifier = Modifier.fillMaxWidth())
+        Text(stringResource(R.string.send_report_panel_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.send_report_panel_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        dev.nitrate.tv.ui.components.TvTextField(note, { note = it }, placeholder = stringResource(R.string.send_report_panel_note), modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
                 enabled = report != null && !sending,
@@ -64,9 +68,9 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
                     sending = true
                     scope.launch { sent = container.sendProblemReport(r.copy(note = note)); sending = false }
                 },
-            ) { Text(if (sending) "Sending…" else if (report == null) "Gathering…" else "Send") }
-            if (report != null && !showing) OutlinedButton(onClick = { showing = true }) { Text("See what is sent") }
-            OutlinedButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") }
+            ) { Text(if (sending) stringResource(R.string.send_report_panel_sending) else if (report == null) stringResource(R.string.send_report_panel_gathering) else stringResource(R.string.send_report_panel_send)) }
+            if (report != null && !showing) OutlinedButton(onClick = { showing = true }) { Text(stringResource(R.string.send_report_panel_see_sent)) }
+            OutlinedButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(R.string.send_report_panel_cancel)) }
         }
         report?.takeIf { showing }?.let { r ->
             Text(container.problemReportText(r.copy(note = note)), style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)

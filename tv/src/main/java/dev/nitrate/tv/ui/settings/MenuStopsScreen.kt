@@ -54,6 +54,8 @@ import dev.nitrate.tv.ui.home.MenuCatalog
 import dev.nitrate.tv.ui.home.menuCatalog
 import dev.nitrate.tv.ui.pages.rememberCustomPages
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val SpokeNames = listOf("up", "right", "down", "left")
 
@@ -92,15 +94,15 @@ internal fun MenuStopsEditor(prefs: DisplayPrefs, catalog: MenuCatalog, update: 
     val first = remember { FocusRequester() }
 
     val intro: @Composable () -> Unit = {
-        Text("Menu stops", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.menu_stops_title), style = MaterialTheme.typography.headlineMedium)
         Text(
             dev.nitrate.tv.ui.pages.menuKindName(prefs.tvMenu),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (dial) OutlinedButton(onClick = { placesOpen = true }) { Text("Groups, More and hidden") }
-            OutlinedButton(onClick = { update { p -> if (dial) p.copy(tvDialStops = null) else p.copy(tvMenuStops = null, tvMoreStops = null) } }) { Text("Reset to default") }
+            if (dial) OutlinedButton(onClick = { placesOpen = true }) { Text(stringResource(R.string.menu_stops_places)) }
+            OutlinedButton(onClick = { update { p -> if (dial) p.copy(tvDialStops = null) else p.copy(tvMenuStops = null, tvMoreStops = null) } }) { Text(stringResource(R.string.menu_stops_reset)) }
         }
     }
     if (dial) {
@@ -121,7 +123,7 @@ internal fun MenuStopsEditor(prefs: DisplayPrefs, catalog: MenuCatalog, update: 
     if (placesOpen) dev.nitrate.tv.ui.lists.TvPanel({ placesOpen = false }, width = 620) {
         val panelFirst = remember { FocusRequester() }
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Groups, More and hidden", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.menu_stops_places), style = MaterialTheme.typography.headlineSmall)
             StopsList(prefs, catalog, canMove = false, first = panelFirst, update = update, modifier = Modifier.weight(1f))
         }
         LaunchedEffect(Unit) { repeat(20) { if (runCatching { panelFirst.requestFocus() }.getOrDefault(false)) return@LaunchedEffect; kotlinx.coroutines.delay(32) } }
@@ -166,6 +168,9 @@ private fun StopsList(
     val libraries = catalog.entries.filterKeys { it.startsWith("library:") }.mapValues { it.value.label }
     val suggestions = dev.nitrate.core.pages.MenuGroups.suggest(libraries, prefs.tvMenuGroups, prefs.tvGroupSuggestionsDismissed)
     var choosing by remember { mutableStateOf<String?>(null) }
+    val inMenuTitle = stringResource(R.string.menu_stops_section_menu)
+    val inMoreTitle = stringResource(R.string.menu_stops_section_more)
+    val hiddenTitle = stringResource(R.string.menu_stops_section_hidden)
     // The first suggestion takes focus, else the menu's first stop (fixed, so items composed again keep it).
     fun takeFirst(isFirst: Boolean): Modifier = if (isFirst) Modifier.focusRequester(first) else Modifier
 
@@ -174,11 +179,11 @@ private fun StopsList(
             item(key = "suggest-${s.key}") {
                 Row(Modifier.widthIn(max = 760.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text("Create “${s.name}”", style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.menu_stops_create_suggested, s.name), style = MaterialTheme.typography.titleMedium)
                         Text(s.stops.mapNotNull(libraries::get).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text("Create group") }
-                    OutlinedButton(onClick = { update { p -> p.copy(tvGroupSuggestionsDismissed = p.tvGroupSuggestionsDismissed + s.key) } }) { Text("Not now") }
+                    androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text(stringResource(R.string.menu_stops_create_group)) }
+                    OutlinedButton(onClick = { update { p -> p.copy(tvGroupSuggestionsDismissed = p.tvGroupSuggestionsDismissed + s.key) } }) { Text(stringResource(R.string.menu_stops_not_now)) }
                 }
             }
         }
@@ -192,15 +197,15 @@ private fun StopsList(
                     onClick = { choosing = id },
                     leadingContent = { Icon(entry.icon, contentDescription = null) },
                     headlineContent = { Text((if (numbered) "${i + 1}.  " else "") + entry.label) },
-                    supportingContent = if (entry.children.isNotEmpty()) ({ Text("Group: " + entry.children.joinToString(", ") { it.label }) }) else null,
-                    trailingContent = { Text("Change  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
-                    modifier = Modifier.widthIn(max = 760.dp).then(takeFirst(i == 0 && title == "In the menu" && suggestions.isEmpty())),
+                    supportingContent = if (entry.children.isNotEmpty()) ({ Text(stringResource(R.string.menu_stops_group_members, entry.children.joinToString(", ") { it.label })) }) else null,
+                    trailingContent = { Text(stringResource(R.string.menu_stops_change), color = dev.nitrate.tv.ui.theme.accentText()) },
+                    modifier = Modifier.widthIn(max = 760.dp).then(takeFirst(i == 0 && title == inMenuTitle && suggestions.isEmpty())),
                 )
             }
         }
-        section("In the menu", shown, numbered = true)
-        section("In More", more.filter { it !in notShown }, numbered = false)
-        section("Hidden", hidden, numbered = false)
+        section(inMenuTitle, shown, numbered = true)
+        section(inMoreTitle, more.filter { it !in notShown }, numbered = false)
+        section(hiddenTitle, hidden, numbered = false)
     }
 
     choosing?.let { id ->
@@ -234,11 +239,11 @@ private fun StopChoices(
     if (renaming && group != null) {
         var name by remember { mutableStateOf(group.name) }
         dev.nitrate.tv.ui.lists.TvDialog({ renaming = false }) {
-            Text("Rename “${group.name}”", style = MaterialTheme.typography.headlineSmall)
-            dev.nitrate.tv.ui.components.TvTextField(name, { name = it }, placeholder = "Name")
+            Text(stringResource(R.string.menu_stops_rename_title, group.name), style = MaterialTheme.typography.headlineSmall)
+            dev.nitrate.tv.ui.components.TvTextField(name, { name = it }, placeholder = stringResource(R.string.menu_stops_name))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                androidx.tv.material3.Button(enabled = name.isNotBlank(), onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.rename(p, group.id, name.trim()) }; renaming = false }) { Text("Save") }
-                OutlinedButton(onClick = { renaming = false }) { Text("Cancel") }
+                androidx.tv.material3.Button(enabled = name.isNotBlank(), onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.rename(p, group.id, name.trim()) }; renaming = false }) { Text(stringResource(R.string.menu_stops_save)) }
+                OutlinedButton(onClick = { renaming = false }) { Text(stringResource(R.string.menu_stops_cancel)) }
             }
         }
         return
@@ -247,7 +252,7 @@ private fun StopChoices(
         val libraryIds = catalog.entries.keys.filter { it.startsWith("library:") }
         val inner = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ members = false }) {
-            Text("Libraries in “${group.name}”", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.menu_stops_libraries_title, group.name), style = MaterialTheme.typography.headlineSmall)
             libraryIds.forEachIndexed { i, lib ->
                 val on = lib in group.stops
                 ListItem(
@@ -258,7 +263,7 @@ private fun StopChoices(
                     modifier = if (i == 0) Modifier.focusRequester(inner) else Modifier,
                 )
             }
-            OutlinedButton(onClick = { members = false }) { Text("Done") }
+            OutlinedButton(onClick = { members = false }) { Text(stringResource(R.string.menu_stops_done)) }
         }
         LaunchedEffect(Unit) { runCatching { inner.requestFocus() } }
         return
@@ -270,10 +275,10 @@ private fun StopChoices(
         fun takeFirst(): Modifier = if (!firstUsed) { firstUsed = true; Modifier.focusRequester(first) } else Modifier
         if (canMove && place == dev.nitrate.core.pages.StopPlace.MENU) {
             val at = shown.indexOf(id)
-            if (at > 0) ListItem(selected = false, onClick = { update { p -> p.copy(tvMenuStops = dev.nitrate.core.pages.MenuLayout.move(arranged, p.tvMenuGroups, more, id, -1, notShown)) } }, headlineContent = { Text("Move up") }, modifier = takeFirst())
-            if (at in 0 until shown.lastIndex) ListItem(selected = false, onClick = { update { p -> p.copy(tvMenuStops = dev.nitrate.core.pages.MenuLayout.move(arranged, p.tvMenuGroups, more, id, +1, notShown)) } }, headlineContent = { Text("Move down") }, modifier = takeFirst())
+            if (at > 0) ListItem(selected = false, onClick = { update { p -> p.copy(tvMenuStops = dev.nitrate.core.pages.MenuLayout.move(arranged, p.tvMenuGroups, more, id, -1, notShown)) } }, headlineContent = { Text(stringResource(R.string.menu_stops_move_up)) }, modifier = takeFirst())
+            if (at in 0 until shown.lastIndex) ListItem(selected = false, onClick = { update { p -> p.copy(tvMenuStops = dev.nitrate.core.pages.MenuLayout.move(arranged, p.tvMenuGroups, more, id, +1, notShown)) } }, headlineContent = { Text(stringResource(R.string.menu_stops_move_down)) }, modifier = takeFirst())
         }
-        if (fixed) Text("Always in the menu.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (fixed) Text(stringResource(R.string.menu_stops_always_fixed), color = MaterialTheme.colorScheme.onSurfaceVariant)
         else dev.nitrate.core.pages.StopPlace.entries.forEach { p ->
             ListItem(
                 selected = p == place,
@@ -282,9 +287,9 @@ private fun StopChoices(
                 supportingContent = {
                     Text(
                         when (p) {
-                            dev.nitrate.core.pages.StopPlace.MENU -> "One press"
-                            dev.nitrate.core.pages.StopPlace.MORE -> "On the More page"
-                            dev.nitrate.core.pages.StopPlace.HIDDEN -> "Not shown"
+                            dev.nitrate.core.pages.StopPlace.MENU -> stringResource(R.string.menu_stops_place_menu)
+                            dev.nitrate.core.pages.StopPlace.MORE -> stringResource(R.string.menu_stops_place_more)
+                            dev.nitrate.core.pages.StopPlace.HIDDEN -> stringResource(R.string.menu_stops_place_hidden)
                         },
                     )
                 },
@@ -297,13 +302,13 @@ private fun StopChoices(
             ListItem(
                 selected = false,
                 onClick = { update { p -> p.copy(menuPlaylists = p.menuPlaylists - playlistId, tvMenuStops = p.tvMenuStops?.minus(id), tvMoreStops = p.tvMoreStops?.minus(id)) }; onDismiss() },
-                headlineContent = { Text("Remove from the menu") },
+                headlineContent = { Text(stringResource(R.string.menu_stops_remove_from_menu)) },
             )
         }
         if (group != null) {
-            ListItem(selected = false, onClick = { renaming = true }, headlineContent = { Text("Rename") })
-            ListItem(selected = false, onClick = { members = true }, headlineContent = { Text("Change libraries") }, supportingContent = { Text(entry.children.joinToString(", ") { it.label }) })
-            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text("Ungroup") })
+            ListItem(selected = false, onClick = { renaming = true }, headlineContent = { Text(stringResource(R.string.menu_stops_rename)) })
+            ListItem(selected = false, onClick = { members = true }, headlineContent = { Text(stringResource(R.string.menu_stops_change_libraries)) }, supportingContent = { Text(entry.children.joinToString(", ") { it.label }) })
+            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text(stringResource(R.string.menu_stops_ungroup)) })
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -321,7 +326,7 @@ private fun DialEditor(slots: List<String?>, lookup: (String) -> dev.nitrate.tv.
         rings = rings,
         stop = { s, r -> idAt(s, r)?.let(lookup) },
         at = at.takeIf { focused },
-        centre = "${spotName(at.second * MenuStops.SPOKES + at.first, true)}\n${selected?.label ?: "Empty"}",
+        centre = "${spotName(at.second * MenuStops.SPOKES + at.first, true)}\n${selected?.label ?: stringResource(R.string.menu_stops_empty)}",
         showEmpty = true,
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
@@ -371,7 +376,7 @@ private fun StopPicker(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
-            Text("Choose what goes here", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.menu_stops_choose_here), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn(Modifier.padding(top = 8.dp)) {
                 items(entries, key = { it.id }) { entry ->
                     val where = slots.indexOf(entry.id)
@@ -383,10 +388,10 @@ private fun StopPicker(
                         supportingContent = {
                             Text(
                                 when {
-                                    entry.id == current -> "Here now"
-                                    where >= 0 -> "Now at ${spotName(where, dial).lowercase()}; will move here"
-                                    entry.id == MenuStops.SETTINGS -> "Always in the menu"
-                                    else -> "Not in the menu"
+                                    entry.id == current -> stringResource(R.string.menu_stops_here_now)
+                                    where >= 0 -> stringResource(R.string.menu_stops_will_move, spotName(where, dial).lowercase())
+                                    entry.id == MenuStops.SETTINGS -> stringResource(R.string.menu_stops_always)
+                                    else -> stringResource(R.string.menu_stops_not_in_menu)
                                 },
                             )
                         },
@@ -398,7 +403,7 @@ private fun StopPicker(
                         ListItem(
                             selected = false,
                             onClick = onClear,
-                            headlineContent = { Text(if (dial) "Leave this spot empty" else "Remove from the menu") },
+                            headlineContent = { Text(if (dial) stringResource(R.string.menu_stops_leave_empty) else stringResource(R.string.menu_stops_remove_from_menu)) },
                         )
                     }
                 }

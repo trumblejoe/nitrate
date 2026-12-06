@@ -97,6 +97,8 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** One stop in the side menu. */
 data class NavEntry(
@@ -125,11 +127,12 @@ data class NavEntry(
  */
 @Composable
 internal fun StopIcon(entry: NavEntry, modifier: Modifier, tint: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, contentDescription: String? = null) {
+    val checksToRun = stringResource(R.string.tv_menu_checks_to_run)
     val nudge = if (entry.id == dev.nitrate.core.pages.MenuStops.SETTINGS) {
         dev.nitrate.tv.ui.pages.LocalTvContainer.current?.checkupNudge?.collectAsState()?.value == true
     } else false
     androidx.compose.foundation.layout.Box(
-        if (nudge) Modifier.semantics { stateDescription = "Checks to run" } else Modifier,
+        if (nudge) Modifier.semantics { stateDescription = checksToRun } else Modifier,
     ) {
         if (tint == androidx.compose.ui.graphics.Color.Unspecified) Icon(entry.icon, contentDescription = contentDescription, modifier = modifier)
         else Icon(entry.icon, contentDescription = contentDescription, tint = tint, modifier = modifier)
@@ -381,8 +384,8 @@ fun TvMenu(
                     popup && opensWith == Key.DirectionUp -> Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp) to Key.DirectionUp
                     else -> Modifier.align(Alignment.CenterStart).fillMaxHeight().width(1.dp) to Key.DirectionLeft
                 }
-                EdgeCatcher("Menu", catcher, enabled = !panelOpen, arrows, catchKey, onFocus = toMenu, elsewhere = toContent)
-                if (showCorner) EdgeCatcher("Account and search", Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !panelOpen, arrows, Key.DirectionUp, onFocus = toCorner, elsewhere = toContent)
+                EdgeCatcher(stringResource(R.string.tv_menu_menu), catcher, enabled = !panelOpen, arrows, catchKey, onFocus = toMenu, elsewhere = toContent)
+                if (showCorner) EdgeCatcher(stringResource(R.string.tv_menu_account_search), Modifier.align(Alignment.TopCenter).fillMaxWidth().height(1.dp), enabled = !panelOpen, arrows, Key.DirectionUp, onFocus = toCorner, elsewhere = toContent)
             }
             TvMenuStyle.TOP, TvMenuStyle.FADE -> if (overlay) {
                 // At the top on the first row (and when there's only one), at the bottom on the last.
@@ -498,7 +501,7 @@ fun MainMenu(current: String, overlay: Boolean, content: @Composable (MenuInsets
     // "Customize" (a pencil) just before Settings (at the end where Settings is in the corner) on
     // every page with a layout of its own: the way to change the page without knowing to hold OK
     // on a row. Not in easy mode.
-    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry("Customize this page", NavIcons.customize, id = CUSTOMIZE_STOP, onClick = { customize.openPage() }) else null
+    val customizeStop = if (pageKey != null && !prefs.easyMode) NavEntry(stringResource(R.string.tv_menu_customize_page), NavIcons.customize, id = CUSTOMIZE_STOP, onClick = { customize.openPage() }) else null
     // The overlay's pop-up shows More's stops in a section of their own, so it has no More stop.
     val popup = style == TvMenuStyle.OVERLAY
     // The open page's sections, as the page tells them (which shows, switching in place), over the

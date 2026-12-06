@@ -38,6 +38,8 @@ import dev.nitrate.core.setup.CheckupPart
 import dev.nitrate.core.setup.CheckupState
 import dev.nitrate.core.setup.SettingsUndo
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Checkup → Run what's due: the due checks one after another, in the Checkup's order
@@ -61,7 +63,7 @@ fun CheckupRunScreen(
         if (fixed == null) value = Checkup.runOrder(Checkup.items(container.checkupFacts(tv = true)))
     }
     var at by rememberSaveable { mutableStateOf(0) }
-    val parts = plan ?: return Box(Modifier.fillMaxSize().padding(58.dp)) { Text("Loading…", style = MaterialTheme.typography.titleLarge) }
+    val parts = plan ?: return Box(Modifier.fillMaxSize().padding(58.dp)) { Text(stringResource(R.string.checkup_run_screen_loading), style = MaterialTheme.typography.titleLarge) }
     if (parts.isEmpty() || at >= parts.size) {
         CheckupSummary(container, parts.map { it.part }, onDone)
         return
@@ -74,10 +76,10 @@ fun CheckupRunScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Checkup · ${at + 1} of ${parts.size}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.checkup_run_screen_progress, at + 1, parts.size), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             val next = parts.getOrNull(at + 1)?.part?.title
             OutlinedButton(onClick = { at += 1 }, modifier = Modifier.focusRequester(nextFocus)) {
-                Text(if (next != null) "Next: $next" else "Finish")
+                Text(if (next != null) stringResource(R.string.checkup_run_screen_next, next) else stringResource(R.string.checkup_run_screen_finish))
             }
         }
         Box(Modifier.weight(1f)) {
@@ -95,11 +97,11 @@ fun CheckupRunScreen(
                     // Only a phone times it: the household's phones are asked to open Check with your phone for this TV.
                     val ask = remember { FocusRequester() }
                     var waiting by remember { mutableStateOf(false) }
-                    Text("Audio sync check", style = MaterialTheme.typography.headlineMedium)
-                    Text("On your phone: Nitrate › Settings › Tools › ${dev.nitrate.core.setup.PhoneCheck.TITLE}", style = MaterialTheme.typography.titleLarge)
-                    Text("Keep Nitrate open here · sit where you watch · ${CheckupPart.AUDIO_SYNC.takes}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Once saved on the phone, it arrives here automatically; then choose Finish", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text("Ask my phone") }
+                    Text(stringResource(R.string.checkup_run_screen_audio_sync_title), style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.checkup_run_screen_on_phone, dev.nitrate.core.setup.PhoneCheck.TITLE), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.checkup_run_screen_keep_open, CheckupPart.AUDIO_SYNC.takes), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.checkup_run_screen_arrives), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text(stringResource(R.string.checkup_run_screen_ask_phone)) }
                     if (waiting) PhoneCheckWaiting(
                         container, dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false, audioSync = true), onWithout = null,
                         onClose = { waiting = false; runCatching { ask.requestFocus() } },
@@ -131,17 +133,17 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         item {
-            Text("Checkup done", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.checkup_run_screen_done_title), style = MaterialTheme.typography.headlineMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) {
-                Button(onClick = onDone, modifier = Modifier.focusRequester(done)) { Text("Done") }
+                Button(onClick = onDone, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.checkup_run_screen_done)) }
                 if (changes.isNotEmpty() && !undone) OutlinedButton(onClick = {
                     undone = true
                     scope.launch { container.playbackSettings.undoChecks() }
                     runCatching { done.requestFocus() }
-                }) { Text("Undo these changes") }
+                }) { Text(stringResource(R.string.checkup_run_screen_undo)) }
             }
         }
-        item { Text("Checks", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
+        item { Text(stringResource(R.string.checkup_run_screen_checks), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
         items(now.filter { it.part in ran }, key = { it.part.id }) { i ->
             ListItem(
                 selected = false, onClick = {},
@@ -152,13 +154,13 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
         }
         item {
             Text(
-                if (changes.isEmpty() || undone) "Nothing changed in Picture & Sound" else "Changed in Picture & Sound",
+                if (changes.isEmpty() || undone) stringResource(R.string.checkup_run_screen_nothing_changed) else stringResource(R.string.checkup_run_screen_changed),
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp),
             )
         }
         if (!undone) items(changes, key = { "${it.section}/${it.setting}" }) { d ->
             // Undo's list runs now → before; what changed reads before → now.
-            Text("${d.setting}: ${d.to} → ${d.from}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
+            Text(stringResource(R.string.checkup_run_screen_change_line, d.setting, d.to, d.from), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 2.dp))
         }
     }
 }

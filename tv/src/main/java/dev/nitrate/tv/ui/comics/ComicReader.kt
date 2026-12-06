@@ -60,6 +60,8 @@ import dev.nitrate.core.comics.ReadingDirection
 import dev.nitrate.core.comics.Spreads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Reads a comic on the TV: two pages side by side (the screen is wide; the cover and double-page
@@ -76,8 +78,9 @@ fun ComicReaderScreen(container: AppContainer, itemId: String, onExit: () -> Uni
 /** Reads a book from a comic catalog (OPDS or CLU) the same way. */
 @Composable
 fun CatalogReaderScreen(container: AppContainer, catalogId: String, book: dev.nitrate.core.catalogs.CatalogBook, onExit: () -> Unit) {
+    val catalogRemoved = stringResource(R.string.comic_reader_catalog_removed)
     ComicLoader(container, catalogId + "|" + book.id, { progress ->
-        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException("This catalog was removed.")
+        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(catalogRemoved)
         container.comics.prepareCatalog(container.catalogs.client(catalog), book, progress)
     }, onExit, {})
 }
@@ -87,18 +90,20 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
     var book by remember { mutableStateOf<ComicBook?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
+    val epubUnsupported = stringResource(R.string.comic_reader_epub_unsupported)
+    val couldNotOpen = stringResource(R.string.comic_reader_could_not_open)
     LaunchedEffect(key) {
         runCatching {
             when (val opened = load { progress = it }) {
                 is dev.nitrate.android.comics.OpenedBook.Comic -> book = opened.book
                 // An EPUB opens in the book reader (Readium), and this screen steps aside.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> {
-                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException("EPUB books cannot be read on this device.")
+                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException(epubUnsupported)
                     reader.open(opened)
                     onExit()
                 }
             }
-        }.onFailure { error = it.message ?: "Could not open this book." }
+        }.onFailure { error = it.message ?: couldNotOpen }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val b = book
@@ -107,12 +112,12 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
                 val back = remember { FocusRequester() }
                 Column(Modifier.align(Alignment.Center).width(720.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text(error!!, style = MaterialTheme.typography.titleLarge, color = Color.White)
-                    androidx.tv.material3.Button(onClick = onExit, modifier = Modifier.focusRequester(back)) { Text("Back") }
+                    androidx.tv.material3.Button(onClick = onExit, modifier = Modifier.focusRequester(back)) { Text(stringResource(R.string.comic_reader_back)) }
                 }
                 LaunchedEffect(Unit) { delay(50); runCatching { back.requestFocus() } }
             }
             b == null -> Text(
-                if (progress > 0f) "Downloading the book… ${(progress * 100).toInt()}%" else "Downloading the book…",
+                if (progress > 0f) stringResource(R.string.comic_reader_downloading_percent, (progress * 100).toInt()) else stringResource(R.string.comic_reader_downloading),
                 style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.align(Alignment.Center),
             )
             else -> TvComicPages(container, b, onExit, onNext)
@@ -222,18 +227,18 @@ private fun TvComicPages(container: AppContainer, book: ComicBook, onExit: () ->
             }
         }
         if (!strip) Text(
-            ComicProgress.label(page, book.pageCount) + when {
-                guided -> "   ·   panel ${currentPanel + 1} of ${panels.size}"
-                zoom -> "   ·   arrows move, OK zooms out"
-                else -> ""
+            when {
+                guided -> stringResource(R.string.comic_reader_progress_panel, ComicProgress.label(page, book.pageCount), currentPanel + 1, panels.size)
+                zoom -> stringResource(R.string.comic_reader_progress_zoomed, ComicProgress.label(page, book.pageCount))
+                else -> ComicProgress.label(page, book.pageCount)
             },
             style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.7f),
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).background(Color(0x99000000), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
         )
         val n = nextIssue
         if (!strip && atEnd && n != null) Text(
-            "Next issue: " + (dev.nitrate.core.comics.ComicSeries.label(n)) +
-                (if (direction == ReadingDirection.RIGHT_TO_LEFT) "   ◀" else "   ▶"),
+            if (direction == ReadingDirection.RIGHT_TO_LEFT) stringResource(R.string.comic_reader_next_issue_left, dev.nitrate.core.comics.ComicSeries.label(n))
+            else stringResource(R.string.comic_reader_next_issue_right, dev.nitrate.core.comics.ComicSeries.label(n)),
             style = MaterialTheme.typography.titleMedium, color = Color.White,
             modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).background(Color(0xCC000000), MaterialTheme.shapes.small).padding(horizontal = 14.dp, vertical = 8.dp),
         )
@@ -259,7 +264,7 @@ private fun TvComicPages(container: AppContainer, book: ComicBook, onExit: () ->
 private fun TvPage(book: ComicBook, index: Int, modifier: Modifier, alignment: Alignment) {
     val path by produceState<String?>(null, book, index) { value = runCatching { book.page(index) }.getOrNull() }
     Box(modifier, contentAlignment = Alignment.Center) {
-        path?.let { AsyncImage(model = it, contentDescription = "Page ${index + 1}", contentScale = ContentScale.Fit, alignment = alignment, modifier = Modifier.fillMaxSize()) }
+        path?.let { AsyncImage(model = it, contentDescription = stringResource(R.string.comic_reader_page, index + 1), contentScale = ContentScale.Fit, alignment = alignment, modifier = Modifier.fillMaxSize()) }
     }
 }
 
@@ -288,15 +293,15 @@ private fun PageStrip(
         Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(listOfNotNull(book.info?.series ?: book.title, book.info?.number?.let { "#$it" }).joinToString(" "), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(360.dp))
             ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { onDirection(d) }) { Text(d.label) } }
-            FilterChip(twoUp, { onTwoUp(!twoUp) }) { Text("Two pages") }
-            if (guided != null) FilterChip(guided, { onGuided(!guided) }) { Text("Panel by panel") }
+            FilterChip(twoUp, { onTwoUp(!twoUp) }) { Text(stringResource(R.string.comic_reader_two_pages)) }
+            if (guided != null) FilterChip(guided, { onGuided(!guided) }) { Text(stringResource(R.string.comic_reader_panel_by_panel)) }
         }
         LazyRow(state = list, contentPadding = PaddingValues(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), reverseLayout = direction == ReadingDirection.RIGHT_TO_LEFT) {
             itemsIndexed(book.pages) { i, _ ->
                 val path by produceState<String?>(null, book, i) { value = runCatching { book.page(i) }.getOrNull() }
                 Card(onClick = { onPick(i) }, modifier = Modifier.height(150.dp).aspectRatio(0.66f).then(if (i == current) Modifier.focusRequester(here).border(2.dp, Color.White, MaterialTheme.shapes.small) else Modifier)) {
                     Box(Modifier.fillMaxSize()) {
-                        path?.let { AsyncImage(model = it, contentDescription = "Page ${i + 1}", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
+                        path?.let { AsyncImage(model = it, contentDescription = stringResource(R.string.comic_reader_page, i + 1), contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                         Text("${i + 1}", style = MaterialTheme.typography.labelMedium, color = Color.White, modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(horizontal = 4.dp))
                     }
                 }

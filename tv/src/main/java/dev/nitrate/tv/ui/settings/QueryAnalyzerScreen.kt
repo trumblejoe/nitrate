@@ -33,6 +33,10 @@ import dev.nitrate.core.diagnostics.QueryOutcome
 import dev.nitrate.core.diagnostics.QuerySummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Tools → Query analyzer: every request this TV made to the server this run, which
@@ -44,6 +48,7 @@ import kotlinx.coroutines.launch
 fun QueryAnalyzerScreen(container: AppContainer) {
     val log = container.queryLog
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val all by (log?.records ?: remember { MutableStateFlow(emptyList()) }).collectAsState()
     val recording by (log?.recording ?: remember { MutableStateFlow(null) }).collectAsState()
     var everything by remember { mutableStateOf(false) }
@@ -56,13 +61,13 @@ fun QueryAnalyzerScreen(container: AppContainer) {
     LaunchedEffect(Unit) { trends = container.queryTrends() }
     LaunchedEffect(Unit) {
         names = container.queryNames()
-        if (container.fetchServerQueryTimes()) message = "Server times added (Nitrate Companion)"
+        if (container.fetchServerQueryTimes()) message = context.getString(R.string.query_analyzer_times_added_companion)
     }
 
     val shown = recording?.takeIf { !everything }?.let { r -> all.filter(r::covers) } ?: all
     val readable = remember(shown, names) { shown.map { it.copy(origin = QueryLog.readable(it.origin, names)) } }
     val summary = remember(readable) { QuerySummary.of(readable) }
-    val title = recording?.takeIf { !everything }?.let { "Visit: ${it.label}" } ?: "This run"
+    val title = recording?.takeIf { !everything }?.let { stringResource(R.string.query_analyzer_visit_title, it.label) } ?: stringResource(R.string.query_analyzer_this_run)
 
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 58.dp, vertical = 36.dp),
@@ -71,36 +76,36 @@ fun QueryAnalyzerScreen(container: AppContainer) {
     ) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Query analyzer", style = MaterialTheme.typography.headlineMedium)
-                if (log == null) Text("This server connection does not record requests.")
+                Text(stringResource(R.string.query_analyzer_title), style = MaterialTheme.typography.headlineMedium)
+                if (log == null) Text(stringResource(R.string.query_analyzer_not_recorded))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     val r = recording
                     Button(
                         onClick = {
                             when {
-                                r == null || !r.recording -> { log?.startRecording("visit ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date())}"); everything = false; message = "Recording…" }
+                                r == null || !r.recording -> { log?.startRecording(context.getString(R.string.query_analyzer_visit_label, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date()))); everything = false; message = context.getString(R.string.query_analyzer_recording) }
                                 else -> { log?.stopRecording(); message = null }
                             }
                         },
                         modifier = Modifier.focusRequester(first),
-                    ) { Text(if (r?.recording == true) "Stop recording" else "Record a visit") }
-                    if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) "Show the visit" else "Show everything") }
+                    ) { Text(if (r?.recording == true) stringResource(R.string.query_analyzer_stop_recording) else stringResource(R.string.query_analyzer_record_visit)) }
+                    if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) stringResource(R.string.query_analyzer_show_visit) else stringResource(R.string.query_analyzer_show_everything)) }
                     OutlinedButton(onClick = {
-                        message = "Saving…"
+                        message = context.getString(R.string.query_analyzer_saving)
                         scope.launch {
-                            message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" })
+                            message = container.sendQueryReport(title, shown).fold({ context.getString(R.string.query_analyzer_saved_as, it) }, { context.getString(R.string.query_analyzer_could_not_save, it.message) })
                         }
-                    }) { Text("Save to server logs") }
+                    }) { Text(stringResource(R.string.query_analyzer_save_logs)) }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {
-                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server did not respond" }
-                    }) { Text("Server times") }
-                    OutlinedButton(onClick = { log?.clear(); message = "Cleared" }) { Text("Clear") }
+                        scope.launch { message = if (container.fetchServerQueryTimes()) context.getString(R.string.query_analyzer_times_added) else context.getString(R.string.query_analyzer_no_response) }
+                    }) { Text(stringResource(R.string.query_analyzer_server_times)) }
+                    OutlinedButton(onClick = { log?.clear(); message = context.getString(R.string.query_analyzer_cleared) }) { Text(stringResource(R.string.query_analyzer_clear)) }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                Text("$title: ${summary.headline}", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.query_analyzer_headline, title, summary.headline), style = MaterialTheme.typography.titleMedium)
             }
         }
-        if (summary.groups.isNotEmpty()) item { QueryHeading("Costliest requests") }
+        if (summary.groups.isNotEmpty()) item { QueryHeading(stringResource(R.string.query_analyzer_costliest)) }
         items(summary.groups.take(60), key = { "g" + it.shape }) { g ->
             ListItem(
                 selected = false,
@@ -109,21 +114,21 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                 supportingContent = {
                     Column {
                         Text(g.counts)
-                        Text("From: " + g.origins.take(4).joinToString("; "), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.query_analyzer_from, g.origins.take(4).joinToString("; ")), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         g.hints.forEach { Text("•  $it", color = HintColor) }
                     }
                 },
                 modifier = Modifier.widthIn(max = 1000.dp),
             )
         }
-        if (summary.origins.isNotEmpty()) item { QueryHeading("By page or feature") }
+        if (summary.origins.isNotEmpty()) item { QueryHeading(stringResource(R.string.query_analyzer_by_origin)) }
         items(summary.origins, key = { "o" + it.origin }) { o ->
             ListItem(selected = false, onClick = {}, headlineContent = { Text(o.origin) }, supportingContent = { Text(o.counts) }, modifier = Modifier.widthIn(max = 1000.dp))
         }
         if (household.isNotEmpty()) item {
             Column {
-                QueryHeading("Across the household (last 2 hours)")
-                Text("No names, titles or search words", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                QueryHeading(stringResource(R.string.query_analyzer_household))
+                Text(stringResource(R.string.query_analyzer_household_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(household.take(25), key = { "h" + it.shape }) { h ->
@@ -131,8 +136,8 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         }
         if (trends.isNotEmpty()) item {
             Column {
-                QueryHeading("Over time")
-                Text("Last 7 days compared with the 7 before", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                QueryHeading(stringResource(R.string.query_analyzer_over_time))
+                Text(stringResource(R.string.query_analyzer_over_time_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(trends.take(25), key = { "t" + it.shape }) { t ->
@@ -143,7 +148,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                 modifier = Modifier.widthIn(max = 1000.dp),
             )
         }
-        if (readable.isNotEmpty()) item { QueryHeading("Latest requests") }
+        if (readable.isNotEmpty()) item { QueryHeading(stringResource(R.string.query_analyzer_latest)) }
         items(readable.takeLast(40).reversed(), key = { "r" + it.id }) { r ->
             ListItem(
                 selected = false,
@@ -154,14 +159,14 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                         listOfNotNull(
                             r.origin,
                             r.outcome.label,
-                            "${r.ms} ms",
-                            r.serverMs?.let { "server $it ms" },
+                            stringResource(R.string.query_analyzer_ms, r.ms),
+                            r.serverMs?.let { stringResource(R.string.query_analyzer_server_ms, it) },
                             r.bytes?.let { QuerySummary.size(it) },
-                            r.status?.takeIf { it >= 400 }?.let { "status $it" },
+                            r.status?.takeIf { it >= 400 }?.let { stringResource(R.string.query_analyzer_status, it) },
                         ).joinToString(" · "),
                     )
                 },
-                trailingContent = { if (r.outcome == QueryOutcome.FETCHED && r.hints.isNotEmpty()) Text("${r.hints.size} hint" + if (r.hints.size > 1) "s" else "", color = HintColor) },
+                trailingContent = { if (r.outcome == QueryOutcome.FETCHED && r.hints.isNotEmpty()) Text(pluralStringResource(R.plurals.query_analyzer_hints, r.hints.size, r.hints.size), color = HintColor) },
                 modifier = Modifier.widthIn(max = 1000.dp),
             )
         }

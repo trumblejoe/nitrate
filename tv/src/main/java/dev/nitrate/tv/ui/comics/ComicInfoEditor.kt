@@ -29,6 +29,8 @@ import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** An admin changing a CBZ book's ComicInfo (Companion feature `comics`), saved into the file on the server. */
 @Composable
@@ -42,21 +44,22 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
     val first = remember { FocusRequester() }
     val l = listing
     val editable = l?.getOrNull()?.format == "zip"
+    val couldNotSave = stringResource(R.string.comic_info_editor_could_not_save)
     LaunchedEffect(l) { delay(80); runCatching { first.requestFocus() } }
     TvDialog(onDone, width = 820) {
-        Text("Comic details", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.comic_info_editor_title), style = MaterialTheme.typography.headlineSmall)
         when {
-            l == null -> Text("Reading the book…")
+            l == null -> Text(stringResource(R.string.comic_info_editor_reading))
             !editable -> {
-                Text(l.exceptionOrNull()?.message ?: "Only CBZ books can be changed here. Convert others to CBZ first (CLU can convert a whole library).")
-                Button(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
+                Text(l.exceptionOrNull()?.message ?: stringResource(R.string.comic_info_editor_cbz_only))
+                Button(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.comic_info_editor_back)) }
             }
             else -> {
-                Text("Saved into ComicInfo.xml", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.comic_info_editor_saved_into), style = MaterialTheme.typography.bodySmall)
                 ComicInfoFields.EDITABLE.forEachIndexed { i, f ->
                     TvTextField(values[f.name].orEmpty(), { values[f.name] = it }, f.label, Modifier.fillMaxWidth().let { if (i == 0) it.focusRequester(first) else it })
                 }
-                Text("Reading direction", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.comic_info_editor_direction), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }) { Text(label) } }
                 }
@@ -69,10 +72,10 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
                         scope.launch {
                             runCatching { server.saveComicInfo(item.id, changes) }
                                 .onSuccess { onDone() }
-                                .onFailure { message = it.message ?: "Could not save."; saving = false }
+                                .onFailure { message = it.message ?: couldNotSave; saving = false }
                         }
-                    }) { Text(if (saving) "Saving…" else "Save") }
-                    OutlinedButton(onClick = onDone) { Text("Cancel") }
+                    }) { Text(if (saving) stringResource(R.string.comic_info_editor_saving) else stringResource(R.string.comic_info_editor_save)) }
+                    OutlinedButton(onClick = onDone) { Text(stringResource(R.string.comic_info_editor_cancel)) }
                 }
             }
         }

@@ -63,6 +63,9 @@ import dev.nitrate.core.remote.RemoteSync
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Amber for "No", green for "Yes" (whatever the theme's own colours). */
 private val Amber = Color(0xFFFFB74D)
@@ -227,7 +230,7 @@ fun TvCheckScreen(
     /** The person stopped the run (Back): the phone, if watching it, is told. */
     fun stopRun() {
         queue = emptyList()
-        if (watchedRun) endWatching("Stopped on the TV")
+        if (watchedRun) endWatching(context.getString(R.string.tv_check_stopped_on_tv))
     }
 
     /** A clip that isn't decoded ended: wait for the phone's sighting where it watches, else ask. */
@@ -316,7 +319,7 @@ fun TvCheckScreen(
     }
     // The check closing while a phone watches.
     DisposableEffect(Unit) {
-        onDispose { watcher?.let { w -> container.remote.answerSyncSoon(w.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, w.run, error = "The TV check closed")) } }
+        onDispose { watcher?.let { w -> container.remote.answerSyncSoon(w.deviceId, RemoteSync(RemoteSync.Kind.UNWATCH, w.run, error = context.getString(R.string.tv_check_closed))) } }
     }
 
     LaunchedEffect(clips, settings != null) {
@@ -333,7 +336,7 @@ fun TvCheckScreen(
         if (list.isEmpty()) {
             if (watcher != null) endWatching(
                 when {
-                    all.isEmpty() -> "Requires the Nitrate Companion on your server"
+                    all.isEmpty() -> context.getString(R.string.tv_check_requires_companion)
                     fresh -> dev.nitrate.core.setup.PhoneCheck.NOTHING_NEW
                     else -> dev.nitrate.core.setup.PhoneCheck.NOTHING_HERE
                 },
@@ -349,27 +352,32 @@ fun TvCheckScreen(
     val rgbSelectable by produceState<Boolean?>(null) {
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nitrate.android.playback.EdidReader.read()?.rgbRangeSelectable }
     }
+    val pictureSwitchTitle = stringResource(R.string.tv_check_section_picture_switch)
+    val pictureLookTitle = stringResource(R.string.tv_check_section_picture_look)
+    val audioTitle = stringResource(R.string.tv_check_section_audio)
+    val decodingTitle = stringResource(R.string.tv_check_section_decoding)
+    val phoneTitle = stringResource(R.string.tv_check_section_phone)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("TV & receiver check", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.tv_check_title), style = MaterialTheme.typography.headlineMedium)
                 when {
-                    clips == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    clips!!.isEmpty() -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    clips == null -> Text(stringResource(R.string.tv_check_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    clips!!.isEmpty() -> Text(stringResource(R.string.tv_check_requires_companion), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val all = runList(toRun(questions))
                         Button(onClick = { if (all.isNotEmpty()) { watchedRun = watcher != null; queue = all.drop(1); play(all.first()) } }, modifier = Modifier.focusRequester(first)) {
-                            Text("Check them all (${all.size}, about ${(all.size * 30 + 59) / 60} min)")
+                            Text(stringResource(R.string.tv_check_check_all, all.size, (all.size * 30 + 59) / 60))
                         }
                         // An update brought clips this device hasn't answered: just those.
                         val new = if (seen.isEmpty()) emptyList() else newList(toRun(dev.nitrate.core.setup.Checkup.newTvClips(seen.keys, questions)))
-                        if (new.isNotEmpty()) OutlinedButton(onClick = { watchedRun = watcher != null; queue = new.drop(1); play(new.first()) }) { Text("New ones only (${new.size})") }
+                        if (new.isNotEmpty()) OutlinedButton(onClick = { watchedRun = watcher != null; queue = new.drop(1); play(new.first()) }) { Text(stringResource(R.string.tv_check_new_only, new.size)) }
                     }
                 }
                 watcher?.let {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Your phone is watching" + (phoneName?.let { n -> " · $n" } ?: ""), style = MaterialTheme.typography.titleMedium, color = Green)
-                        OutlinedButton(onClick = { endWatching("Stopped on the TV") }) { Text("Stop watching") }
+                        Text(listOfNotNull(stringResource(R.string.tv_check_phone_watching), phoneName).joinToString(" · "), style = MaterialTheme.typography.titleMedium, color = Green)
+                        OutlinedButton(onClick = { endWatching(context.getString(R.string.tv_check_stopped_on_tv)) }) { Text(stringResource(R.string.tv_check_stop_watching)) }
                     }
                 }
             }
@@ -377,11 +385,11 @@ fun TvCheckScreen(
         // Film motion and the like: questions only a phone answers, shown while one watches or once answered.
         val phoneQuestions = catalog.filter { PhoneWatch.isPhoneOnly(it) && PhoneWatch.isOwnQuestion(it) && (watcher != null || it.id in seen) }
         listOf(
-            "Picture: does the TV switch?" to questions.filter { it.isPicture },
-            "Picture: does it look right?" to questions.filter { it.isLook },
-            "Audio: what does the receiver show?" to questions.filter { !it.isPicture && !it.isDecode && !it.isLook },
-            "Decoding: does it play here?" to questions.filter { it.isDecode },
-            "Measured by your phone" to phoneQuestions,
+            pictureSwitchTitle to questions.filter { it.isPicture },
+            pictureLookTitle to questions.filter { it.isLook },
+            audioTitle to questions.filter { !it.isPicture && !it.isDecode && !it.isLook },
+            decodingTitle to questions.filter { it.isDecode },
+            phoneTitle to phoneQuestions,
         ).forEach { (title, group) ->
             if (group.isNotEmpty()) item { Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
             items(group, key = { it.id }) { clip ->
@@ -399,28 +407,33 @@ fun TvCheckScreen(
                     modifier = if (askedFrom == clip.id) Modifier.focusRequester(askedLine) else Modifier,
                     headlineContent = { Text(clip.title) },
                     supportingContent = {
-                        Text(clip.lookFor + if (watcher == null && PhoneWatch.isPhoneOnly(clip)) " · requires your phone" else "", style = MaterialTheme.typography.bodySmall)
+                        Text(listOfNotNull(clip.lookFor, if (watcher == null && PhoneWatch.isPhoneOnly(clip)) stringResource(R.string.tv_check_requires_phone) else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                     },
                     trailingContent = {
                         s?.let {
                             if (clip.isDecode) Text(
-                                when {
-                                    it.error != null -> "Does not play"
-                                    it.format == TvCheck.INTERLACED -> when (it.answer) { Answer.YES -> "Smooth"; Answer.NO -> "Combed"; Answer.UNSURE -> "Not sure" }
-                                    else -> when (it.answer) { Answer.YES -> "Plays"; Answer.NO -> "Stutters"; Answer.UNSURE -> "Not sure" }
-                                } + (it.decoder?.let { d -> " · ${TvCheck.decoderKind(d)}" } ?: ""),
+                                listOfNotNull(
+                                    when {
+                                        it.error != null -> stringResource(R.string.tv_check_does_not_play)
+                                        it.format == TvCheck.INTERLACED -> when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_smooth); Answer.NO -> stringResource(R.string.tv_check_combed); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) }
+                                        else -> when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_plays); Answer.NO -> stringResource(R.string.tv_check_stutters); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) }
+                                    },
+                                    it.decoder?.let { d -> TvCheck.decoderKind(d) },
+                                ).joinToString(" · "),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             ) else Text(
-                                (if (it.format == TvCheck.CADENCE) when (it.answer) { Answer.YES -> "Smooth"; Answer.NO -> "Judders"; Answer.UNSURE -> "Not sure" }
-                                else if (clip.isLook) when (it.answer) { Answer.YES -> "Looks right"; Answer.NO -> "Looks wrong"; Answer.UNSURE -> "Not sure" }
-                                else when (it.answer) { Answer.YES -> "Seen"; Answer.NO -> "Not seen"; Answer.UNSURE -> "Not sure" }) +
-                                    (it.passthrough?.let { p -> if (p) " · sent untouched" else " · decoded here" } ?: "") +
-                                    (it.receiver?.let { r -> " · Receiver: $r" } ?: "") +
-                                    (it.phone?.let { p -> " · Phone: $p" } ?: ""),
+                                listOfNotNull(
+                                    if (it.format == TvCheck.CADENCE) when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_smooth); Answer.NO -> stringResource(R.string.tv_check_judders); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) }
+                                    else if (clip.isLook) when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_looks_right); Answer.NO -> stringResource(R.string.tv_check_looks_wrong); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) }
+                                    else when (it.answer) { Answer.YES -> stringResource(R.string.tv_check_seen); Answer.NO -> stringResource(R.string.tv_check_not_seen); Answer.UNSURE -> stringResource(R.string.tv_check_not_sure) },
+                                    it.passthrough?.let { p -> if (p) stringResource(R.string.tv_check_sent_untouched) else stringResource(R.string.tv_check_decoded_here) },
+                                    it.receiver?.let { r -> stringResource(R.string.tv_check_receiver, r) },
+                                    it.phone?.let { p -> stringResource(R.string.tv_check_phone, p) },
+                                ).joinToString(" · "),
                                 color = when (it.answer) { Answer.NO -> Amber; Answer.YES -> Green; Answer.UNSURE -> MaterialTheme.colorScheme.onSurfaceVariant },
                             )
                         } ?: Text(
-                            baseline.known(clip, seen)?.let { "Known: $it" } ?: phoneNotes[clip.id]?.let { "Phone: $it" } ?: "Not checked",
+                            baseline.known(clip, seen)?.let { stringResource(R.string.tv_check_known, it) } ?: phoneNotes[clip.id]?.let { stringResource(R.string.tv_check_phone, it) } ?: stringResource(R.string.tv_check_not_checked),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
@@ -429,15 +442,15 @@ fun TvCheckScreen(
         }
         val advice = settings?.let { TvCheck.advice(seen, container.capabilities, it, rgbSelectable) }.orEmpty()
         if (advice.isNotEmpty()) {
-            item { Text("What to do", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+            item { Text(stringResource(R.string.tv_check_what_to_do), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
             items(advice, key = { it.text }) { a ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(vertical = 4.dp)) {
                     Text(a.text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     val change = a.change
                     if (change != null) {
                         val key = a.changeLabel ?: a.text
-                        if (key in applied) Text("Done", color = MaterialTheme.colorScheme.primary)
-                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: "Change it") }
+                        if (key in applied) Text(stringResource(R.string.tv_check_done), color = MaterialTheme.colorScheme.primary)
+                        else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: stringResource(R.string.tv_check_change_it)) }
                     }
                 }
             }
@@ -558,7 +571,7 @@ fun TvCheckScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(
-                    clip.title + (watcher?.takeIf { PhoneWatch.watchKind(clip) != null }?.let { " · ${phoneName ?: "Your phone"} is watching" } ?: "") + " · Back to stop",
+                    listOfNotNull(clip.title, watcher?.takeIf { PhoneWatch.watchKind(clip) != null }?.let { stringResource(R.string.tv_check_named_phone_watching, phoneName ?: stringResource(R.string.tv_check_your_phone)) }, stringResource(R.string.tv_check_back_to_stop)).joinToString(" · "),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.align(Alignment.TopEnd).padding(24.dp).background(Color.Black.copy(alpha = 0.6f), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
@@ -571,12 +584,12 @@ fun TvCheckScreen(
         val question = PhoneWatch.questionOf(clip, catalog)
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { waiting = null; stopRun() }, width = 760) {
             Text(question.title, style = MaterialTheme.typography.headlineSmall)
-            Text("${phoneName ?: "Your phone"} is measuring…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.tv_check_measuring, phoneName ?: stringResource(R.string.tv_check_your_phone)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val mine = remember { FocusRequester() }
             OutlinedButton(onClick = { waiting = null; fallBack(clip) }, modifier = Modifier.focusRequester(mine)) {
-                Text(if (PhoneWatch.isOwnQuestion(clip)) "Skip it" else "Answer it myself")
+                Text(if (PhoneWatch.isOwnQuestion(clip)) stringResource(R.string.tv_check_skip_it) else stringResource(R.string.tv_check_answer_myself))
             }
-            if (queue.isNotEmpty()) Text("${queue.size} more to go", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            if (queue.isNotEmpty()) Text(pluralStringResource(R.plurals.tv_check_more_to_go, queue.size, queue.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
             LaunchedEffect(Unit) { runCatching { mine.requestFocus() } }
         }
     }
@@ -585,34 +598,34 @@ fun TvCheckScreen(
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { asking = null; stopRun() }, width = 760) {
             Text(clip.title, style = MaterialTheme.typography.headlineSmall)
             Text(clip.lookFor, style = MaterialTheme.typography.bodyMedium)
-            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text("Receiver: ${it.label}", style = MaterialTheme.typography.bodyMedium) }
+            receiverSaid?.takeIf { !clip.isPicture && !clip.isDecode && !clip.isLook }?.let { Text(stringResource(R.string.tv_check_receiver, it.label), style = MaterialTheme.typography.bodyMedium) }
             // Why the phone couldn't tell, when it watched.
-            phoneNotes[clip.id]?.let { Text("Phone: $it", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            phoneNotes[clip.id]?.let { Text(stringResource(R.string.tv_check_phone, it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(
                 when {
-                    clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
-                    clip.format == TvCheck.BLACK_LEVEL -> "Did bars 1 to 5 all show, with nothing under the ×?"
-                    clip.format == TvCheck.FILM_GRAIN -> "Was there fine moving grain over the grey?"
-                    clip.isDecode -> "Did it play smoothly?"
-                    clip.isPicture -> "Did the TV show it?"
-                    else -> "Did the receiver show it?"
+                    clip.format == TvCheck.INTERLACED -> stringResource(R.string.tv_check_ask_interlaced)
+                    clip.format == TvCheck.BLACK_LEVEL -> stringResource(R.string.tv_check_ask_black_level)
+                    clip.format == TvCheck.FILM_GRAIN -> stringResource(R.string.tv_check_ask_film_grain)
+                    clip.isDecode -> stringResource(R.string.tv_check_ask_decode)
+                    clip.isPicture -> stringResource(R.string.tv_check_ask_picture)
+                    else -> stringResource(R.string.tv_check_ask_receiver)
                 },
                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp),
             )
             // Where to look: the TV's own word for it, never the clip's words or Nitrate's label in the corner.
             if (clip.isPicture) {
                 val displayHdr = remember { dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr }
-                Text("The TV's own badge or picture info (its remote's Info or Display button) · not the clip's words or the label in the corner", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.tv_check_where_to_look), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 // What the box itself knows, for a TV that shows no badge: what the screen said it takes.
                 val wanted = when (clip.format) { "HDR10" -> "HDR10"; "HLG" -> "HLG"; "HDR10Plus" -> "HDR10+"; "DOVI" -> "Dolby Vision"; else -> null }
                 when {
                     displayHdr == null || wanted == null -> {}
                     displayHdr.isEmpty() ->
-                        Text("This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture & Sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text(stringResource(R.string.tv_check_box_no_hdr), style = MaterialTheme.typography.bodyMedium, color = Amber)
                     wanted in displayHdr ->
-                        Text("This box reports that the TV accepts $wanted: it is sent as $wanted · no badge on this TV? Not sure is fine", style = MaterialTheme.typography.bodyMedium, color = Green)
+                        Text(stringResource(R.string.tv_check_box_accepts, wanted), style = MaterialTheme.typography.bodyMedium, color = Green)
                     else ->
-                        Text("This box reports that the TV accepts ${displayHdr.sorted().joinToString(", ")}, not $wanted: it is sent as ${if ("HDR10" in displayHdr) "HDR10" else "an ordinary picture"}", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text(stringResource(R.string.tv_check_box_accepts_other, displayHdr.sorted().joinToString(", "), wanted, if ("HDR10" in displayHdr) "HDR10" else stringResource(R.string.tv_check_ordinary_picture)), style = MaterialTheme.typography.bodyMedium, color = Amber)
                 }
             }
             val firstAnswer = remember { FocusRequester() }
@@ -620,9 +633,9 @@ fun TvCheckScreen(
                 Answer.entries.forEachIndexed { i, a ->
                     FilterChip(false, { answer(clip, a) }, modifier = if (i == 0) Modifier.focusRequester(firstAnswer) else Modifier) { Text(a.label) }
                 }
-                OutlinedButton(onClick = { asking = null; play(clip) }) { Text("Play it again") }
+                OutlinedButton(onClick = { asking = null; play(clip) }) { Text(stringResource(R.string.tv_check_play_again)) }
             }
-            if (queue.isNotEmpty()) Text("${queue.size} more to go", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
+            if (queue.isNotEmpty()) Text(pluralStringResource(R.plurals.tv_check_more_to_go, queue.size, queue.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.fillMaxWidth())
             LaunchedEffect(Unit) { runCatching { firstAnswer.requestFocus() } }
         }
     }

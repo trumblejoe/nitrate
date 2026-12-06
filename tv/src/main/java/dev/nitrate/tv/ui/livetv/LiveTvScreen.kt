@@ -49,6 +49,8 @@ import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.lists.TvDialog
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 private val ChannelColumn = 150.dp
@@ -72,15 +74,15 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
         item { header() }
         item {
             Row(Modifier.padding(horizontal = PagePadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text("‹ Earlier") }
-                OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text("Later ›") }
+                OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text(stringResource(R.string.live_tv_earlier)) }
+                OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text(stringResource(R.string.live_tv_later)) }
                 Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium)
                 state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
         }
         when {
-            channels == null -> item { Text("Loading…", Modifier.padding(horizontal = PagePadding)) }
-            channels.isEmpty() -> item { Text(state.error ?: "No channels. Live TV requires a tuner to be set up on the server.", Modifier.padding(horizontal = PagePadding)) }
+            channels == null -> item { Text(stringResource(R.string.live_tv_loading), Modifier.padding(horizontal = PagePadding)) }
+            channels.isEmpty() -> item { Text(state.error ?: stringResource(R.string.live_tv_no_channels), Modifier.padding(horizontal = PagePadding)) }
             else -> {
                 item {
                     // Time ruler.
@@ -105,7 +107,7 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
         }
         if (state.recordings.isNotEmpty()) item {
             Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Recordings", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
+                Text(stringResource(R.string.live_tv_recordings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
                 LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                     items(state.recordings, key = { it.id }) { r ->
                         MediaCard(item = r, imageUrl = repository.imageUrl(r, ImageKind.PRIMARY, 240) ?: repository.backdropUrl(r), width = 260.dp, aspectRatio = 16f / 9f, title = r.name, subtitle = r.episodeLabel, onClick = { onPlay(r) })
@@ -124,8 +126,8 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
             p.episodeTitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             p.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let { Text(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { vm.toggleRecording(p); chosen = null }, modifier = Modifier.focusRequester(focus)) { Text(if (p.timerId != null) "Cancel recording" else "Record") }
-                OutlinedButton(onClick = { chosen = null }) { Text("Close") }
+                Button(onClick = { vm.toggleRecording(p); chosen = null }, modifier = Modifier.focusRequester(focus)) { Text(if (p.timerId != null) stringResource(R.string.live_tv_cancel_recording) else stringResource(R.string.live_tv_record)) }
+                OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.live_tv_close)) }
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         }
@@ -157,7 +159,7 @@ private fun GuideRow(
         BoxWithConstraints(Modifier.padding(start = 8.dp).fillMaxSize()) {
             val total = maxWidth
             val cells = Guide.cells(programs, fromMs, toMs)
-            if (cells.isEmpty()) Text("No listings", Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (cells.isEmpty()) Text(stringResource(R.string.live_tv_no_listings), Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
             cells.forEachIndexed { i, cell ->
                 val airing = cell.program.isAiring(nowMs)
                 Surface(

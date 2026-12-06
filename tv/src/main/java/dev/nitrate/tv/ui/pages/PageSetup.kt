@@ -53,6 +53,8 @@ import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.rows.PageEditor
 import dev.nitrate.tv.ui.effects.withTheme
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val Padding = 58.dp
 
@@ -68,9 +70,10 @@ fun PageSetupScreen(container: AppContainer) {
     val prefs = rememberStoredPrefs(container)
     val libraries by produceState(emptyList<MediaItem>()) { value = runCatching { container.server.views() }.getOrDefault(emptyList()) }
     val shown = libraries.filter { it.collection != CollectionKind.LIVE_TV && it.collection != CollectionKind.PLAYLISTS }
+    @Composable
     fun summary(key: String) = listOf(
-        if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, key)) "Its own layout" else "Uses the Default Layout",
-        "Theme: " + (prefs.pageThemes[key] ?: PageTheme.NONE).label,
+        if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, key)) stringResource(R.string.page_setup_own_layout) else stringResource(R.string.page_setup_default_layout),
+        stringResource(R.string.page_setup_theme_line, (prefs.pageThemes[key] ?: PageTheme.NONE).label),
     ).joinToString(" · ")
     var customizing by remember { mutableStateOf<String?>(null) }
     @Composable
@@ -82,11 +85,11 @@ fun PageSetupScreen(container: AppContainer) {
         modifier = modifier,
     )
     LazyColumn(contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxSize()) {
-        item { SetupHeader("Pages", null) }
-        item { PageLine(PageKeys.HOME, "Home", Modifier.focusRequester(first)) }
+        item { SetupHeader(stringResource(R.string.page_setup_pages), null) }
+        item { PageLine(PageKeys.HOME, stringResource(R.string.page_setup_home), Modifier.focusRequester(first)) }
         items(shown, key = { it.id }) { lib -> PageLine(PageKeys.library(lib.id), lib.name) }
         // The pages a title's studio, year or cast open: one look for them all.
-        item { PageLine(PageKeys.MORE_FROM, "More from… pages") }
+        item { PageLine(PageKeys.MORE_FROM, stringResource(R.string.page_setup_more_from)) }
     }
     customizing?.let { key ->
         CustomizePanel(container, key, CustomizeRequest(null, null, CustomizeSection.PAGE), only = setOf(CustomizeSection.PAGE)) { customizing = null }
@@ -119,20 +122,20 @@ fun HomeSetupScreen(container: AppContainer) {
     var adding by remember { mutableStateOf(false) }
     var editingHome by remember { mutableStateOf(false) }
     var editingPage by remember { mutableStateOf<CustomPage?>(null) }
-    if (choosingTheme) ThemeChoice(container, PageKeys.HOME, "Home") { choosingTheme = false }
+    if (choosingTheme) ThemeChoice(container, PageKeys.HOME, stringResource(R.string.page_setup_home)) { choosingTheme = false }
     var choosingBackground by remember { mutableStateOf(false) }
-    if (choosingBackground) BackgroundChoice(container, PageKeys.HOME, "Home") { choosingBackground = false }
+    if (choosingBackground) BackgroundChoice(container, PageKeys.HOME, stringResource(R.string.page_setup_home)) { choosingBackground = false }
 
     // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
-    SetupPage("Home", first) {
+    SetupPage(stringResource(R.string.page_setup_home), first) {
         item { TabsLabel() }
-        item { TabItem("Home", null, shown = null, modifier = Modifier.focusRequester(first)) { actingHome = true } }
+        item { TabItem(stringResource(R.string.page_setup_home), null, shown = null, modifier = Modifier.focusRequester(first)) { actingHome = true } }
         items(pages, key = { it.id }) { page ->
-            TabItem(page.title, "Your page", shown = page.pinned) { acting = page }
+            TabItem(page.title, stringResource(R.string.page_setup_your_page), shown = page.pinned) { acting = page }
         }
         // Playlists pinned to Home from their page's More: unpinned here too.
         items(stored.homePlaylists.entries.toList(), key = { "playlist-" + it.key }) { (id, name) ->
-            TabItem(name, "Playlist", shown = true) {
+            TabItem(name, stringResource(R.string.page_setup_playlist), shown = true) {
                 val u = user ?: return@TabItem
                 scope.launch { container.displaySettings.savePrefs(u, stored.copy(homePlaylists = stored.homePlaylists - id)) }
             }
@@ -140,7 +143,7 @@ fun HomeSetupScreen(container: AppContainer) {
         item { AddTabItem { adding = true } }
     }
 
-    if (actingHome) TabActions("Home", hidden = null, upEnabled = false, downEnabled = false, onDismiss = { actingHome = false },
+    if (actingHome) TabActions(stringResource(R.string.page_setup_home), hidden = null, upEnabled = false, downEnabled = false, onDismiss = { actingHome = false },
         onRows = { actingHome = false; editingHome = true })
     acting?.let { page ->
         val i = pages.indexOfFirst { it.id == page.id }
@@ -151,19 +154,20 @@ fun HomeSetupScreen(container: AppContainer) {
             onMove = { by -> save(movePage(pages, page.id, by)); acting = null },
             onRename = { renaming = page; acting = null },
             onRows = { editingPage = page; acting = null },
-            removeLabel = "Delete this page",
+            removeLabel = stringResource(R.string.page_setup_delete_page),
             onRemove = { user?.let { scope.launch { container.displaySettings.deleteCustomPage(it, page.id) } }; acting = null },
         )
     }
     renaming?.let { page ->
-        NameDialog("Rename section", page.title, onDismiss = { renaming = null }) { name ->
+        NameDialog(stringResource(R.string.page_setup_rename_section), page.title, onDismiss = { renaming = null }) { name ->
             save(pages.map { if (it.id == page.id) it.copy(title = name.trim().ifEmpty { it.title }) else it })
             renaming = null
         }
     }
     if (adding) {
-        NameDialog("Your own section", "", onDismiss = { adding = false }) { name ->
-            val made = CustomPage(dev.nitrate.tv.ui.rows.newId(), name.trim().ifEmpty { "My page" }, pinned = true)
+        val defaultPageName = stringResource(R.string.page_setup_default_page_name)
+        NameDialog(stringResource(R.string.page_setup_own_section), "", onDismiss = { adding = false }) { name ->
+            val made = CustomPage(dev.nitrate.tv.ui.rows.newId(), name.trim().ifEmpty { defaultPageName }, pinned = true)
             save(pages + made)
             adding = false
             // Straight on to its rows: an empty tab shows nothing.
@@ -174,7 +178,7 @@ fun HomeSetupScreen(container: AppContainer) {
         val vm = viewModel(key = "home-setup") {
             RowsViewModel(PageKeys.HOME, server::homeRows, container.displaySettings, server, container.serverChanges, cache = container.dataCache)
         }
-        PageEditor("Home", vm, server, libraryId = null, onDone = { editingHome = false })
+        PageEditor(stringResource(R.string.page_setup_home), vm, server, libraryId = null, onDone = { editingHome = false })
     }
     editingPage?.let { page ->
         val vm = viewModel(key = "custom-setup-${page.id}") {
@@ -223,7 +227,7 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
     val modifier = if (focus != null) Modifier.focusRequester(focus) else Modifier
     ListItem(
         selected = false, onClick = onClick,
-        headlineContent = { Text("Theme") },
+        headlineContent = { Text(stringResource(R.string.page_setup_theme)) },
         trailingContent = { Text("${(theme ?: PageTheme.NONE).label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
         modifier = modifier,
     )
@@ -231,7 +235,7 @@ internal fun ThemeItem(theme: PageTheme?, focus: FocusRequester?, onClick: () ->
 
 @Composable
 private fun TabsLabel() {
-    Text("Sections", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
+    Text(stringResource(R.string.page_setup_sections), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
 }
 
 /** A tab: [shown] is its switch (null for one that always shows). */
@@ -241,7 +245,7 @@ private fun TabItem(label: String, detail: String?, shown: Boolean?, modifier: M
         selected = false, onClick = onClick,
         headlineContent = { Text(label) },
         supportingContent = detail?.let { { Text(it) } },
-        trailingContent = { if (shown != null) Switch(checked = shown, onCheckedChange = null) else Text("Always", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        trailingContent = { if (shown != null) Switch(checked = shown, onCheckedChange = null) else Text(stringResource(R.string.page_setup_always), color = MaterialTheme.colorScheme.onSurfaceVariant) },
         modifier = modifier,
     )
 }
@@ -250,8 +254,8 @@ private fun TabItem(label: String, detail: String?, shown: Boolean?, modifier: M
 private fun AddTabItem(onClick: () -> Unit) {
     ListItem(
         selected = false, onClick = onClick,
-        headlineContent = { Text("Add your own section") },
-        supportingContent = { Text("\"Kids\", \"4K\", \"Unwatched horror\"…") },
+        headlineContent = { Text(stringResource(R.string.page_setup_add_section)) },
+        supportingContent = { Text(stringResource(R.string.page_setup_add_section_examples)) },
         trailingContent = { Text("+", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
 }
@@ -268,7 +272,7 @@ private fun TabActions(
     onMove: ((Int) -> Unit)? = null,
     onRename: (() -> Unit)? = null,
     onRows: (() -> Unit)? = null,
-    removeLabel: String = "Remove this section",
+    removeLabel: String = stringResource(R.string.page_setup_remove_section),
     onRemove: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
@@ -277,13 +281,13 @@ private fun TabActions(
         // The first choice takes focus, whichever it is.
         var focusTaken = false
         fun first(): Modifier = if (focusTaken) Modifier else { focusTaken = true; Modifier.focusRequester(focus) }
-        if (hidden != null && onToggle != null) Button(onClick = onToggle, modifier = first()) { Text(if (hidden) "Show this section" else "Hide this section") }
-        if (onRows != null) OutlinedButton(onClick = onRows, modifier = first()) { Text("Rows: order, hide, add") }
+        if (hidden != null && onToggle != null) Button(onClick = onToggle, modifier = first()) { Text(if (hidden) stringResource(R.string.page_setup_show_section) else stringResource(R.string.page_setup_hide_section)) }
+        if (onRows != null) OutlinedButton(onClick = onRows, modifier = first()) { Text(stringResource(R.string.page_setup_rows)) }
         if (onMove != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onMove(-1) }, enabled = upEnabled, modifier = if (upEnabled) first() else Modifier) { Text("Move up") }
-            OutlinedButton(onClick = { onMove(1) }, enabled = downEnabled, modifier = if (downEnabled) first() else Modifier) { Text("Move down") }
+            OutlinedButton(onClick = { onMove(-1) }, enabled = upEnabled, modifier = if (upEnabled) first() else Modifier) { Text(stringResource(R.string.page_setup_move_up)) }
+            OutlinedButton(onClick = { onMove(1) }, enabled = downEnabled, modifier = if (downEnabled) first() else Modifier) { Text(stringResource(R.string.page_setup_move_down)) }
         }
-        if (onRename != null) OutlinedButton(onClick = onRename, modifier = first()) { Text("Rename") }
+        if (onRename != null) OutlinedButton(onClick = onRename, modifier = first()) { Text(stringResource(R.string.page_setup_rename)) }
         if (onRemove != null) OutlinedButton(onClick = onRemove, modifier = first()) { Text(removeLabel) }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -314,12 +318,12 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     var editingRows by remember { mutableStateOf<LibraryTab?>(null) }
     var choosingTheme by remember { mutableStateOf(false) }
     val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-    if (choosingTheme) ThemeChoice(container, PageKeys.library(libraryId), lib?.name ?: "Library") { choosingTheme = false }
+    if (choosingTheme) ThemeChoice(container, PageKeys.library(libraryId), lib?.name ?: stringResource(R.string.page_setup_library)) { choosingTheme = false }
     var choosingBackground by remember { mutableStateOf(false) }
-    if (choosingBackground) BackgroundChoice(container, PageKeys.library(libraryId), lib?.name ?: "Library") { choosingBackground = false }
+    if (choosingBackground) BackgroundChoice(container, PageKeys.library(libraryId), lib?.name ?: stringResource(R.string.page_setup_library)) { choosingBackground = false }
 
     // Only the sections: the page's theme, background and layout are beside them in Customize → This page.
-    SetupPage(lib?.name ?: "Library", first) {
+    SetupPage(lib?.name ?: stringResource(R.string.page_setup_library), first) {
         item { TabsLabel() }
         items(tabs, key = { it.id }) { tab ->
             TabItem(tab.label, if (tab.title != null && tab.kind != LibraryTabKind.OWN) tab.kind.label else null, shown = !tab.hidden,
@@ -343,14 +347,15 @@ fun LibraryTabsScreen(container: AppContainer, libraryId: String) {
     }
 
     renaming?.let { tab ->
-        NameDialog("Rename section", tab.label, onDismiss = { renaming = null }) { name ->
+        NameDialog(stringResource(R.string.page_setup_rename_section), tab.label, onDismiss = { renaming = null }) { name ->
             save(tabs.map { if (it.id == tab.id) it.copy(title = name.trim().takeIf { n -> n.isNotEmpty() && n != it.kind.label }) else it })
             renaming = null
         }
     }
     if (adding) {
-        NameDialog("Your own section", "", onDismiss = { adding = false }) { name ->
-            val made = LibraryTabs.newOwn(tabs, name.trim().ifEmpty { "My section" })
+        val defaultSectionName = stringResource(R.string.page_setup_default_section_name)
+        NameDialog(stringResource(R.string.page_setup_own_section), "", onDismiss = { adding = false }) { name ->
+            val made = LibraryTabs.newOwn(tabs, name.trim().ifEmpty { defaultSectionName })
             save(tabs + made)
             adding = false
             // Straight on to its rows: an empty tab shows nothing.
@@ -396,7 +401,7 @@ internal fun BackgroundItem(choice: dev.nitrate.core.effects.PageBackdrop?, onCl
     val c = choice ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
     ListItem(
         selected = false, onClick = onClick,
-        headlineContent = { Text("Background") },
+        headlineContent = { Text(stringResource(R.string.page_setup_background)) },
         leadingContent = { Swatch(c) },
         trailingContent = { Text("${c.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
@@ -422,7 +427,7 @@ internal fun BackgroundChoice(container: AppContainer, pageKey: String, name: St
     val now = prefs.pageBackdrops[pageKey] ?: dev.nitrate.core.effects.PageBackdrop.ARTWORK
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss = onDone, width = 640) {
-        Text("$name: background", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.page_setup_background_title, name), style = MaterialTheme.typography.headlineSmall)
         dev.nitrate.core.effects.PageBackdrop.entries.forEach { b ->
             ListItem(
                 selected = b == now,
@@ -447,14 +452,14 @@ internal fun LayoutItem(container: AppContainer, pageKey: String) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         selected = false, onClick = { open = true },
-        headlineContent = { Text("Layout") },
-        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) "Its own" else "Uses the Default Layout") },
+        headlineContent = { Text(stringResource(R.string.page_setup_layout)) },
+        supportingContent = { Text(if (dev.nitrate.core.pages.PageLooks.hasOwn(prefs, pageKey)) stringResource(R.string.page_setup_its_own) else stringResource(R.string.page_setup_default_layout)) },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) {
         val focus = remember { FocusRequester() }
         TvDialog(onDismiss = { open = false }, width = 620) {
-            Text("Layout", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.page_setup_layout), style = MaterialTheme.typography.headlineSmall)
             LazyColumn(Modifier.heightIn(max = 520.dp)) { layoutItems(container, pageKey, focus) }
         }
         LaunchedEffect(Unit) { kotlinx.coroutines.android.awaitFrame(); runCatching { focus.requestFocus() } }

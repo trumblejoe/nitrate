@@ -76,6 +76,8 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.ImageKind
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 internal val PagePadding = 58.dp
 
@@ -236,7 +238,7 @@ fun DetailsScreen(
                                     aspectRatio = 16f / 9f,
                                     title = if (episode.spoiler) episode.name else "${episode.indexNumber ?: "–"}. ${episode.name.orEmpty()}",
                                     subtitle = listOfNotNull(
-                                        if (thisOne) "This one" else dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime),
+                                        if (thisOne) stringResource(R.string.details_screen_this_one) else dev.nitrate.core.model.AirDates.status(episode, System.currentTimeMillis()) ?: episode.runtimeMs?.let(::formatRuntime),
                                     ).joinToString(" · ").ifEmpty { null },
                                     onFocus = { focusedEpisode = episode },
                                     onClick = { if (thisOne) { if (episode.isPlayable) onPlay(episode, false) } else onOpen(episode) },
@@ -264,7 +266,7 @@ fun DetailsScreen(
             if (state.collection.isNotEmpty()) {
                 item(key = "collection") {
                     Column {
-                        RowTitle("The collection")
+                        RowTitle(stringResource(R.string.details_screen_the_collection))
                         val here = remember { FocusRequester() }
                         val start = state.collection.indexOfFirst { it.id == item.id }
                         LazyRow(
@@ -280,7 +282,7 @@ fun DetailsScreen(
                                     width = 140.dp,
                                     aspectRatio = 2f / 3f,
                                     title = film.name,
-                                    subtitle = if (thisOne) "This one" else film.productionYear?.toString(),
+                                    subtitle = if (thisOne) stringResource(R.string.details_screen_this_one) else film.productionYear?.toString(),
                                     onClick = { if (!thisOne) onOpen(film) },
                                     modifier = if (thisOne) Modifier.focusRequester(here) else Modifier,
                                 )
@@ -293,7 +295,7 @@ fun DetailsScreen(
             if (people.isNotEmpty()) {
                 item(key = "cast") {
                     Column {
-                        RowTitle(if (soFar != null) "Cast so far" else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) "In this episode" else "Cast & crew")
+                        RowTitle(if (soFar != null) stringResource(R.string.details_screen_cast_so_far) else if (item.kind == dev.nitrate.core.model.ItemKind.EPISODE) stringResource(R.string.details_screen_in_this_episode) else stringResource(R.string.details_screen_cast_crew))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = PagePadding),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -323,7 +325,7 @@ fun DetailsScreen(
             if (state.albums.isNotEmpty()) {
                 item(key = "albums") {
                     Column {
-                        RowTitle("Albums")
+                        RowTitle(stringResource(R.string.details_screen_albums))
                         LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             items(state.albums, key = { it.id }) { album ->
                                 MediaCard(item = album, imageUrl = repository.imageUrl(album, ImageKind.PRIMARY, 360), width = 180.dp, aspectRatio = 1f, title = album.name, subtitle = album.productionYear?.toString(), onClick = { onOpen(album) })
@@ -335,7 +337,7 @@ fun DetailsScreen(
             if (state.issues.isNotEmpty()) {
                 item(key = "issues") {
                     Column {
-                        RowTitle("In this series")
+                        RowTitle(stringResource(R.string.details_screen_in_this_series))
                         val start = state.issues.indexOfFirst { it.id == state.item?.id }.coerceAtLeast(0)
                         LazyRow(
                             state = androidx.compose.foundation.lazy.rememberLazyListState((start - 1).coerceAtLeast(0)),
@@ -348,7 +350,7 @@ fun DetailsScreen(
                                     width = 140.dp,
                                     aspectRatio = 2f / 3f,
                                     title = dev.nitrate.core.comics.ComicSeries.label(book),
-                                    subtitle = when { book.id == state.item?.id -> "This one"; book.user.played -> "Read"; dev.nitrate.core.comics.ComicSeries.inProgress(book) -> "Reading"; else -> null },
+                                    subtitle = when { book.id == state.item?.id -> stringResource(R.string.details_screen_this_one); book.user.played -> stringResource(R.string.details_screen_read); dev.nitrate.core.comics.ComicSeries.inProgress(book) -> stringResource(R.string.details_screen_reading); else -> null },
                                     onClick = { if (book.id != state.item?.id) onOpen(book) },
                                 )
                             }
@@ -360,7 +362,7 @@ fun DetailsScreen(
                 item(key = "contents") {
                     var removing by remember { mutableStateOf<MediaItem?>(null) }
                     Column {
-                        RowTitle(if (canCollect) "In this collection (hold OK on one to remove it)" else "In this collection")
+                        RowTitle(if (canCollect) stringResource(R.string.details_screen_in_collection_removable) else stringResource(R.string.details_screen_in_collection))
                         LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                             items(state.contents, key = { it.id }) { member ->
                                 MediaCard(
@@ -377,10 +379,10 @@ fun DetailsScreen(
                     removing?.let { member ->
                         val keep = remember { androidx.compose.ui.focus.FocusRequester() }
                         dev.nitrate.tv.ui.lists.TvDialog({ removing = null }, width = 520) {
-                            Text("Remove “${member.name}” from this collection?", style = MaterialTheme.typography.headlineSmall)
+                            Text(stringResource(R.string.details_screen_remove_member, member.name.toString()), style = MaterialTheme.typography.headlineSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedButton(onClick = { removing = null }, modifier = Modifier.focusRequester(keep)) { Text("Keep it") }
-                                Button(onClick = { vm.removeFromCollection(member); removing = null }) { Text("Remove") }
+                                OutlinedButton(onClick = { removing = null }, modifier = Modifier.focusRequester(keep)) { Text(stringResource(R.string.details_screen_keep_it)) }
+                                Button(onClick = { vm.removeFromCollection(member); removing = null }) { Text(stringResource(R.string.details_screen_remove)) }
                             }
                             LaunchedEffect(Unit) { runCatching { keep.requestFocus() } }
                         }
@@ -390,7 +392,7 @@ fun DetailsScreen(
             if (state.extras.isNotEmpty()) {
                 item(key = "extras") {
                     Column {
-                        RowTitle("Extras")
+                        RowTitle(stringResource(R.string.details_screen_extras))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = PagePadding),
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -413,7 +415,7 @@ fun DetailsScreen(
             if (state.similar.isNotEmpty() && prefs.similar) {
                 item(key = "similar") {
                     Column {
-                        RowTitle("More like this")
+                        RowTitle(stringResource(R.string.details_screen_more_like_this))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = PagePadding),
                             horizontalArrangement = Arrangement.spacedBy(18.dp),

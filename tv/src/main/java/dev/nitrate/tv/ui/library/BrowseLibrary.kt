@@ -85,6 +85,10 @@ import dev.nitrate.core.pages.facts
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.MediaCard
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 private val BROWSE_SORTS = listOf(QuerySort.NAME, QuerySort.DATE_ADDED, QuerySort.RELEASE_DATE, QuerySort.RATING, QuerySort.CRITIC_RATING, QuerySort.RUNTIME, QuerySort.DATE_PLAYED)
@@ -110,7 +114,7 @@ fun BrowseLibrary(
     /** The chosen tab: ▲ from the options bar goes straight to it (not whichever tab is nearest). */
     tabFocus: FocusRequester? = null,
     /** The tab's name, for Customize → View. */
-    tabName: String = "All",
+    tabName: String = stringResource(R.string.browse_library_all),
 ) {
     val vm = viewModel(key = "browse-${library.id}-${viewKey.orEmpty()}") {
         if (viewKey == null) BrowseViewModel(repository, displaySettings, library) else BrowseViewModel(repository, displaySettings, library, viewKey, startWith)
@@ -122,6 +126,7 @@ fun BrowseLibrary(
     // as it loads, for the menu's pop-up to show when the library's sections have nothing of their
     // own (a Collections library, which is one list).
     val keeper = dev.nitrate.tv.ui.pages.LocalTvContainer.current
+    val context = LocalContext.current
     LaunchedEffect(library.id, state.items.isNotEmpty(), viewKey == null && state.options.filterCount == 0) {
         val cache = keeper?.dataCache ?: return@LaunchedEffect
         if (viewKey != null || state.options.filterCount > 0 || state.items.isEmpty()) return@LaunchedEffect
@@ -241,7 +246,7 @@ fun BrowseLibrary(
         val n = if (last == digit && now - at < 1_200) presses + 1 else 1
         keypad = Triple(digit, n, now)
         val letter = dev.nitrate.core.pages.JumpBar.keypad(digit, n) ?: return
-        note = "Jump to $letter" to System.nanoTime()
+        note = context.getString(R.string.browse_library_jump_to, letter) to System.nanoTime()
         jumpTo(letter)
     }
     // ▲ from the first titles: to Sort, at the end of the tabs bar (scrolled back into sight first).
@@ -270,23 +275,25 @@ fun BrowseLibrary(
     // Two small buttons at the end of the bar (admins a third): Sort & filter (accented while a filter
     // is on; the count and the sort are inside it) and View. ▲ from them leaves the page for the menu.
     val buttons: @Composable () -> Unit = {
+        val viewDescription = stringResource(R.string.browse_library_view_description, options.view.label)
+        val patternDescription = stringResource(R.string.browse_library_pattern_description, options.composition.label)
         Row(
             Modifier.focusProperties { if (tabFocus != null) up = tabFocus },
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            BarButton("Sort & filter", Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
+            BarButton(stringResource(R.string.browse_library_sort_filter), Modifier.focusRequester(sortButton), accented = options.filterCount > 0) { dialog = "filters" }
             // The view, as ⏪ ⏩ change it: here for remotes without those keys.
-            BarButton(options.view.label, Modifier.semantics { contentDescription = "View: ${options.view.label}" }) { dialog = "view" }
+            BarButton(options.view.label, Modifier.semantics { contentDescription = viewDescription }) { dialog = "view" }
             // Composition's pattern and Collage's lines, beside the view while it's chosen, to switch at once.
-            if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label, Modifier.semantics { contentDescription = "Pattern: ${options.composition.label}" }) { dialog = "pattern" }
-            if (options.view == BrowseView.COLLAGE) BarButton("Lines: ${options.collageLines.label}") { dialog = "lines" }
+            if (options.view == BrowseView.COMPOSITION) BarButton(options.composition.label, Modifier.semantics { contentDescription = patternDescription }) { dialog = "pattern" }
+            if (options.view == BrowseView.COLLAGE) BarButton(stringResource(R.string.browse_library_lines, options.collageLines.label)) { dialog = "lines" }
             if (canBulkEdit) {
-                if (!selecting) BarButton("Select to edit") { selecting = true }
+                if (!selecting) BarButton(stringResource(R.string.browse_library_select_to_edit)) { selecting = true }
                 else {
-                    Text("${selected.size} selected", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    BarButton("All shown") { selected = selected + state.items.map { it.id } }
-                    BarButton("Edit…", enabled = selected.isNotEmpty()) { dialog = "bulk" }
-                    BarButton("Done selecting") { selecting = false; selected = emptySet() }
+                    Text(pluralStringResource(R.plurals.browse_library_selected, selected.size, selected.size), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    BarButton(stringResource(R.string.browse_library_all_shown)) { selected = selected + state.items.map { it.id } }
+                    BarButton(stringResource(R.string.browse_library_edit), enabled = selected.isNotEmpty()) { dialog = "bulk" }
+                    BarButton(stringResource(R.string.browse_library_done_selecting)) { selecting = false; selected = emptySet() }
                 }
             }
         }
@@ -354,9 +361,9 @@ fun BrowseLibrary(
             if (lettersOnTop) JumpRow(stops, currentStop, stripFocus, { stripFocused = it }, jumpTo)
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().focusRequester(viewFocus).onFocusChanged { viewFocused = it.hasFocus }) {
             when {
-                state.error != null && state.items.isEmpty() -> Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text("Try again") } }
+                state.error != null && state.items.isEmpty() -> Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text(stringResource(R.string.browse_library_try_again)) } }
                 state.loading -> dev.nitrate.tv.ui.components.GridPlaceholder()
-                state.items.isEmpty() -> Text(if (options.filterCount > 0) "Nothing matches these filters." else "No titles yet.", style = MaterialTheme.typography.titleMedium)
+                state.items.isEmpty() -> Text(if (options.filterCount > 0) stringResource(R.string.browse_library_no_matches) else stringResource(R.string.browse_library_no_titles), style = MaterialTheme.typography.titleMedium)
                 else -> {
                     val args = ShowArgs(
                         safeItems, repository, music,
@@ -443,11 +450,11 @@ fun BrowseLibrary(
         }
         when {
             state.error != null && state.items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text("Try again") } }
+                Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text(stringResource(R.string.browse_library_try_again)) } }
             }
             state.loading -> item(span = { GridItemSpan(maxLineSpan) }) { dev.nitrate.tv.ui.components.GridPlaceholder() }
             state.items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(if (options.filterCount > 0) "Nothing matches these filters." else "No titles yet.", style = MaterialTheme.typography.titleMedium)
+                Text(if (options.filterCount > 0) stringResource(R.string.browse_library_no_matches) else stringResource(R.string.browse_library_no_titles), style = MaterialTheme.typography.titleMedium)
             }
             else -> items(state.items.size, key = { state.items[it].id }) { i ->
                 val item = safeItems.getOrNull(i) ?: state.items[i]
@@ -482,8 +489,8 @@ fun BrowseLibrary(
         // A later page failed: say so, with a retry (it doesn't retry by itself).
         if (state.error != null && state.items.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Could not load more: ${state.error}", color = MaterialTheme.colorScheme.error)
-                Button(onClick = vm::retry) { Text("Try again") }
+                Text(stringResource(R.string.browse_library_load_more_failed, state.error.toString()), color = MaterialTheme.colorScheme.error)
+                Button(onClick = vm::retry) { Text(stringResource(R.string.browse_library_try_again)) }
             }
         }
     }
@@ -513,11 +520,11 @@ fun BrowseLibrary(
             val all = BrowseView.entries
             cycleView(all.indexOf(v) - all.indexOf(options.view))
         }, onDismiss = { dialog = null })
-        "pattern" -> PickDialog("Pattern", dev.nitrate.core.pages.Composition.entries.map { it.label to it.note }, options.composition.ordinal, onPick = { i ->
+        "pattern" -> PickDialog(stringResource(R.string.browse_library_pattern), dev.nitrate.core.pages.Composition.entries.map { it.label to it.note }, options.composition.ordinal, onPick = { i ->
             dialog = null
             vm.update { it.copy(composition = dev.nitrate.core.pages.Composition.entries[i]) }
         }, onDismiss = { dialog = null })
-        "lines" -> PickDialog("Lines join", dev.nitrate.core.pages.CollageLines.entries.map { it.label to it.note }, options.collageLines.ordinal, onPick = { i ->
+        "lines" -> PickDialog(stringResource(R.string.browse_library_lines_join), dev.nitrate.core.pages.CollageLines.entries.map { it.label to it.note }, options.collageLines.ordinal, onPick = { i ->
             dialog = null
             vm.update { it.copy(collageLines = dev.nitrate.core.pages.CollageLines.entries[i]) }
         }, onDismiss = { dialog = null })
@@ -591,7 +598,7 @@ private fun LetterKey(stop: dev.nitrate.core.pages.JumpStop, lit: Boolean, modif
 private fun ViewDialog(current: BrowseView, onPick: (BrowseView) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 460) {
-        Text("View", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.browse_library_view), style = MaterialTheme.typography.headlineSmall)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             BrowseView.entries.forEach { v ->
                 FilterChip(selected = v == current, onClick = { onPick(v) }, modifier = if (v == current) Modifier.focusRequester(first) else Modifier) { Text(v.label) }
@@ -654,6 +661,7 @@ internal fun TabsAndButtons(modifier: Modifier, tabs: @Composable () -> Unit, bu
 @Composable
 internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, accented: Boolean = false, onClick: () -> Unit) {
     // Accented (amber, as chosen chips are) while what it opens is in use: no count needed.
+    val filtersOn = stringResource(R.string.browse_library_filters_on)
     if (accented) androidx.tv.material3.Button(
         onClick = onClick, enabled = enabled,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
@@ -661,7 +669,7 @@ internal fun BarButton(text: String, modifier: Modifier = Modifier, enabled: Boo
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
-        modifier = modifier.height(32.dp).semantics { stateDescription = "Filters on" },
+        modifier = modifier.height(32.dp).semantics { stateDescription = filtersOn },
     ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
     else OutlinedButton(
         onClick = onClick, enabled = enabled,
@@ -879,7 +887,7 @@ internal fun ListCard(repository: MediaServer, item: MediaItem, modifier: Modifi
                     Text(it.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 dev.nitrate.tv.ui.partners.plotOf(item)?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis) }
-                if (prefs.watchedMarks && item.user.played) Text("Watched", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                if (prefs.watchedMarks && item.user.played) Text(stringResource(R.string.browse_library_watched_mark), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -910,59 +918,59 @@ internal fun FilterDialog(
             // The panel's own controls together at the top: Clear all beside Done.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Sort & filter", style = MaterialTheme.typography.headlineSmall)
-                    if (total >= 0) Text(if (total == 1) "1 title" else "$total titles", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.browse_library_sort_filter), style = MaterialTheme.typography.headlineSmall)
+                    if (total >= 0) Text(pluralStringResource(R.plurals.browse_library_titles, total, total), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (options.filterCount > 0) OutlinedButton(onClick = { onChange { it.clearFilters() } }) { Text("Clear filters") }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Done") }
+                if (options.filterCount > 0) OutlinedButton(onClick = { onChange { it.clearFilters() } }) { Text(stringResource(R.string.browse_library_clear_filters)) }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.browse_library_done)) }
             }
             // The sort first: what it's ordered by, and which way round.
-            Group("Sort by") {
+            Group(stringResource(R.string.browse_library_sort_by)) {
                 BROWSE_SORTS.forEach { sort -> FilterChip(sort == options.sort, { onChange { it.withSort(sort) } }) { Text(sort.label) } }
             }
-            Group("Order") {
-                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) "A to Z" else "Lowest or oldest first") }
-                FilterChip(options.descending, { onChange { it.copy(descending = true) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) "Z to A" else "Highest or newest first") }
+            Group(stringResource(R.string.browse_library_order)) {
+                FilterChip(!options.descending, { onChange { it.copy(descending = false) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_a_to_z) else stringResource(R.string.browse_library_lowest_first)) }
+                FilterChip(options.descending, { onChange { it.copy(descending = true) } }) { Text(if (options.sort == dev.nitrate.core.pages.QuerySort.NAME) stringResource(R.string.browse_library_z_to_a) else stringResource(R.string.browse_library_highest_first)) }
             }
-            Group("Watched") { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label) } } }
-            Group("Favourites") {
-                FilterChip(!options.favoritesOnly, { onChange { it.copy(favoritesOnly = false) } }) { Text("Everything") }
-                FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text("Favourites only") }
+            Group(stringResource(R.string.browse_library_watched)) { WatchFilter.entries.forEach { w -> FilterChip(options.watched == w, { onChange { it.copy(watched = w) } }) { Text(w.label) } } }
+            Group(stringResource(R.string.browse_library_favourites)) {
+                FilterChip(!options.favoritesOnly, { onChange { it.copy(favoritesOnly = false) } }) { Text(stringResource(R.string.browse_library_everything)) }
+                FilterChip(options.favoritesOnly, { onChange { it.copy(favoritesOnly = true) } }) { Text(stringResource(R.string.browse_library_favourites_only)) }
             }
-            Group("Quality") { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
-            Group("Rating") {
-                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
+            Group(stringResource(R.string.browse_library_quality)) { ResolutionFilter.choices.forEach { r -> FilterChip(options.resolution == r, { onChange { it.copy(resolution = r) } }) { Text(r.label) } } }
+            Group(stringResource(R.string.browse_library_rating)) {
+                ResolutionFilter.ratingSteps.forEach { r -> FilterChip(options.minRating == r, { onChange { it.copy(minRating = r) } }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.browse_library_any)) } }
             }
-            Group("Decade") {
-                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text("Any") }
-                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }) { Text("${d}s") } }
+            Group(stringResource(R.string.browse_library_decade)) {
+                FilterChip(options.decade == null, { onChange { it.copy(decade = null) } }) { Text(stringResource(R.string.browse_library_any)) }
+                Browse.decadesFor(available.years).forEach { d -> FilterChip(options.decade == d, { onChange { it.copy(decade = if (it.decade == d) null else d) } }) { Text(stringResource(R.string.browse_library_decade_label, d)) } }
             }
-            if (available.officialRatings.isNotEmpty()) Group("Age rating (any of)") {
+            if (available.officialRatings.isNotEmpty()) Group(stringResource(R.string.browse_library_age_rating)) {
                 available.officialRatings.forEach { r -> FilterChip(r in options.officialRatings, { onChange { it.toggleRating(r) } }) { Text(r) } }
             }
-            if (genres.isNotEmpty()) Group("Genres (any of)") {
+            if (genres.isNotEmpty()) Group(stringResource(R.string.browse_library_genres)) {
                 genres.forEach { g -> FilterChip(g in options.genres, { onChange { o -> o.copy(genres = if (g in o.genres) o.genres - g else o.genres + g) } }) { Text(g) } }
             }
             if (codecs) {
                 // Read from each file's streams (shows by their episodes); the first use takes a moment.
                 // Video choices combine per stream: codec, bit depth and range all on the same video.
-                Group("Video codec (any of)") {
+                Group(stringResource(R.string.browse_library_video_codec)) {
                     dev.nitrate.core.pages.Codecs.VIDEO.forEach { (id, label) -> FilterChip(id in options.videoCodecs, { onChange { it.toggleVideoCodec(id) } }) { Text(label) } }
                 }
-                Group("Bit depth") {
-                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }) { Text("$d-bit") } }
+                Group(stringResource(R.string.browse_library_bit_depth)) {
+                    dev.nitrate.core.pages.Codecs.BIT_DEPTHS.forEach { d -> FilterChip(d in options.bitDepths, { onChange { it.toggleBitDepth(d) } }) { Text(stringResource(R.string.browse_library_bit_depth_label, d)) } }
                 }
-                Group("Dynamic range") {
+                Group(stringResource(R.string.browse_library_dynamic_range)) {
                     dev.nitrate.core.pages.Codecs.RANGES.forEach { (id, label) -> FilterChip(id in options.videoRanges, { onChange { it.toggleRange(id) } }) { Text(label) } }
                 }
-                Group("Audio codec (any of)") {
+                Group(stringResource(R.string.browse_library_audio_codec)) {
                     dev.nitrate.core.pages.Codecs.AUDIO.forEach { (id, label) -> FilterChip(id in options.audioCodecs, { onChange { it.toggleAudioCodec(id) } }) { Text(label) } }
                 }
             }
             // Tags can run to hundreds: the chosen ones here, the rest in a panel of their own.
-            if (available.tags.isNotEmpty()) Group("Tags (any of)") {
+            if (available.tags.isNotEmpty()) Group(stringResource(R.string.browse_library_tags_any)) {
                 options.tags.forEach { t -> FilterChip(true, { onChange { it.toggleTag(t) } }) { Text("$t  ✕") } }
-                OutlinedButton(onClick = { choosingTags = true }) { Text(if (options.tags.isEmpty()) "Choose tags… (${available.tags.size})" else "More tags…") }
+                OutlinedButton(onClick = { choosingTags = true }) { Text(if (options.tags.isEmpty()) stringResource(R.string.browse_library_choose_tags, available.tags.size) else stringResource(R.string.browse_library_more_tags)) }
             }
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         }
@@ -990,9 +998,9 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 860) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (chosen.isEmpty()) "Tags" else "Tags · ${chosen.size} chosen", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                if (chosen.isNotEmpty()) OutlinedButton(onClick = onClear) { Text("Clear tags") }
-                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text("Done") }
+                Text(if (chosen.isEmpty()) stringResource(R.string.browse_library_tags) else stringResource(R.string.browse_library_tags_chosen, chosen.size), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                if (chosen.isNotEmpty()) OutlinedButton(onClick = onClear) { Text(stringResource(R.string.browse_library_clear_tags)) }
+                OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(done)) { Text(stringResource(R.string.browse_library_done)) }
             }
             // ▼ from the box: the first tag (the best match, or the most used), not whichever is nearest.
             Box(Modifier.onPreviewKeyEvent { e ->
@@ -1001,14 +1009,14 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
                     true
                 } else false
             }) {
-                dev.nitrate.tv.ui.components.TvTextField(query, { query = it; page = 0 }, placeholder = "Type to find a tag", modifier = Modifier.width(380.dp))
+                dev.nitrate.tv.ui.components.TvTextField(query, { query = it; page = 0 }, placeholder = stringResource(R.string.browse_library_find_tag), modifier = Modifier.width(380.dp))
             }
             Text(
                 when {
-                    typed && shown.isEmpty() -> "No tag matches “${query.trim()}”."
-                    typed -> "Matching “${query.trim()}”"
-                    tagCounts.isEmpty() -> "All ${all.size} tags, A–Z"
-                    else -> "Most used first · page ${page + 1} of $pages"
+                    typed && shown.isEmpty() -> stringResource(R.string.browse_library_no_tag_match, query.trim())
+                    typed -> stringResource(R.string.browse_library_tag_matching, query.trim())
+                    tagCounts.isEmpty() -> stringResource(R.string.browse_library_all_tags, all.size)
+                    else -> stringResource(R.string.browse_library_tags_page, page + 1, pages)
                 },
                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -1021,9 +1029,9 @@ internal fun TagPanel(all: List<String>, chosen: List<String>, counts: suspend (
                 }
             }
             if (!typed && pages > 1) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(enabled = page > 0, onClick = { page-- }) { Text("◀ Previous") }
+                OutlinedButton(enabled = page > 0, onClick = { page-- }) { Text(stringResource(R.string.browse_library_previous)) }
                 Text("${page + 1} / $pages", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(enabled = page < pages - 1, onClick = { page++ }) { Text("Next ▶") }
+                OutlinedButton(enabled = page < pages - 1, onClick = { page++ }) { Text(stringResource(R.string.browse_library_next)) }
             }
         }
     }
@@ -1059,7 +1067,7 @@ fun ArtistsGrid(repository: MediaServer, library: MediaItem, header: @Composable
         modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
-        if (state.total < 0) item(span = { GridItemSpan(maxLineSpan) }) { Text(state.error ?: "Loading…") }
+        if (state.total < 0) item(span = { GridItemSpan(maxLineSpan) }) { Text(state.error ?: stringResource(R.string.browse_library_loading)) }
         items(state.items, key = { it.id }) { artist ->
             MediaCard(item = artist, imageUrl = repository.imageUrl(artist, ImageKind.PRIMARY, 360), width = null, aspectRatio = 1f, title = artist.name, onClick = { onOpen(artist) })
         }

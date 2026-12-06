@@ -17,6 +17,8 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.tv.plugins.core.PluginContext
 import dev.nitrate.tv.plugins.core.TvPluginUi
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** TV settings page for [PreviousEpisodePlugin]; the check itself lives in :core. */
 object PreviousEpisodeUi : TvPluginUi {
@@ -34,21 +36,21 @@ object PreviousEpisodeUi : TvPluginUi {
             ListItem(
                 selected = false,
                 onClick = { update { it.copy(scope = Scope.entries[(it.scope.ordinal + 1) % Scope.entries.size]) } },
-                headlineContent = { Text("Check") },
+                headlineContent = { Text(stringResource(R.string.previous_episode_ui_check)) },
                 trailingContent = {
                     Text(
                         when (s.scope) {
-                            Scope.PREVIOUS -> "Only the previous episode  ›"
-                            Scope.SEASON -> "The whole season  ›"
-                            Scope.SERIES -> "The whole series  ›"
+                            Scope.PREVIOUS -> stringResource(R.string.previous_episode_ui_scope_previous)
+                            Scope.SEASON -> stringResource(R.string.previous_episode_ui_scope_season)
+                            Scope.SERIES -> stringResource(R.string.previous_episode_ui_scope_series)
                         },
                         color = MaterialTheme.colorScheme.primary,
                     )
                 },
             )
-            Toggle("Include specials", null, s.includeSpecials) { v -> update { it.copy(includeSpecials = v) } }
-            Toggle("Spot missing episodes", "Gaps in episode or season numbering", s.detectGaps) { v -> update { it.copy(detectGaps = v) } }
-            Toggle("Skip when resuming", null, s.skipWhenResuming) { v -> update { it.copy(skipWhenResuming = v) } }
+            Toggle(stringResource(R.string.previous_episode_ui_include_specials), null, s.includeSpecials) { v -> update { it.copy(includeSpecials = v) } }
+            Toggle(stringResource(R.string.previous_episode_ui_detect_gaps), stringResource(R.string.previous_episode_ui_detect_gaps_detail), s.detectGaps) { v -> update { it.copy(detectGaps = v) } }
+            Toggle(stringResource(R.string.previous_episode_ui_skip_resuming), null, s.skipWhenResuming) { v -> update { it.copy(skipWhenResuming = v) } }
         }
     }
 
