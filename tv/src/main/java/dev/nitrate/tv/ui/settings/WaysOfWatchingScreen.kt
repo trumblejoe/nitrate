@@ -49,7 +49,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
     val first = remember { FocusRequester() }
     val context = LocalContext.current
     suspend fun reload() {
-        runCatching { container.householdWays(fresh = true) ?: error("No response") }.onSuccess { ways = it; error = null }.onFailure { error = context.getString(R.string.server_unreachable, it.message.orEmpty()) }
+        runCatching { container.householdWays(fresh = true) ?: error(context.getString(R.string.ways_of_watching_no_response)) }.onSuccess { ways = it; error = null }.onFailure { error = context.getString(R.string.server_unreachable, it.message.orEmpty()) }
     }
     LaunchedEffect(available) { if (available) reload() }
     // Focus lands on the first language once they're in (never left nowhere).

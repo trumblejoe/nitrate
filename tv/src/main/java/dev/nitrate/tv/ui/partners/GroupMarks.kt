@@ -18,6 +18,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -27,6 +28,7 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.GroupMarks
 import dev.nitrate.core.partners.WatchGroup
+import dev.nitrate.tv.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,17 +111,17 @@ fun ViewingPill(item: MediaItem, modifier: Modifier = Modifier) {
     }
     if (choosing) dev.nitrate.tv.ui.lists.TvDialog({ choosing = false }, width = 520) {
         val first = remember { FocusRequester() }
-        Text("Viewing", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.group_marks_viewing_title), style = MaterialTheme.typography.headlineSmall)
         fun pick(id: String?) { choosing = false; if (id != viewing.groupId) switch(id) }
         androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = { pick(null) }, modifier = Modifier.focusRequester(first)) {
                 androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.Check, null, Modifier.padding(end = 8.dp).size(18.dp))
-                Text(dev.nitrate.core.partners.Viewing.INDIVIDUAL + if (current == null) "  ·  now" else "")
+                Text(if (current == null) stringResource(R.string.group_marks_viewing_now, dev.nitrate.core.partners.Viewing.INDIVIDUAL) else dev.nitrate.core.partners.Viewing.INDIVIDUAL)
             }
             groups.forEach { g ->
                 OutlinedButton(onClick = { pick(g.id) }) {
                     androidx.tv.material3.Icon(GroupIcon, null, Modifier.padding(end = 8.dp).size(18.dp))
-                    Text(dev.nitrate.core.partners.Viewing.name(g) + if (g.id == current?.id) "  ·  now" else "")
+                    Text(if (g.id == current?.id) stringResource(R.string.group_marks_viewing_now, dev.nitrate.core.partners.Viewing.name(g)) else dev.nitrate.core.partners.Viewing.name(g))
                 }
             }
         }
@@ -154,7 +156,7 @@ private fun GroupMarkQuestion(marks: TvGroupMarks) {
     }
     dev.nitrate.tv.ui.lists.TvDialog({ answer(false) }, width = 640) {
         Text(GroupMarks.question(others), style = MaterialTheme.typography.headlineSmall)
-        Text("Marked watched with ${GroupMarks.caption(group)}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.group_marks_marked_with, GroupMarks.caption(group)), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Button(onClick = { answer(false) }, modifier = Modifier.focusRequester(focus)) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS) }
         OutlinedButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL) }
     }

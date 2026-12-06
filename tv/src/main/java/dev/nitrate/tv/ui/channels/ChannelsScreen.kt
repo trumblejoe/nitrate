@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,6 +43,7 @@ import dev.nitrate.core.channels.ChannelGuide
 import dev.nitrate.core.channels.ChannelProgram
 import dev.nitrate.core.channels.Channels
 import dev.nitrate.core.livetv.Guide
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -82,25 +84,25 @@ fun ChannelsScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Channels", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.channels_screen_title), style = MaterialTheme.typography.headlineMedium)
             }
         }
         item {
             Row(Modifier.padding(horizontal = PagePadding, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text("‹ Earlier") }
-                OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text("Later ›") }
-                if (admin) OutlinedButton(onClick = { onEdit(null) }) { Text("New channel") }
+                OutlinedButton(onClick = { vm.shift(-slots / 2) }, enabled = state.windowStartMs > Guide.windowStart(state.nowMs)) { Text(stringResource(R.string.channels_screen_earlier)) }
+                OutlinedButton(onClick = { vm.shift(slots / 2) }) { Text(stringResource(R.string.channels_screen_later)) }
+                if (admin) OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(R.string.channels_screen_new)) }
                 // The visible way to what holding OK on a channel does.
-                if (admin && !guides.isNullOrEmpty()) OutlinedButton(onClick = { pickingEdit = true }) { Text("Edit a channel") }
+                if (admin && !guides.isNullOrEmpty()) OutlinedButton(onClick = { pickingEdit = true }) { Text(stringResource(R.string.channels_screen_edit_a_channel)) }
                 Text("${time(state.windowStartMs)} – ${time(state.windowStartMs + windowMs)}", style = MaterialTheme.typography.titleMedium)
                 state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
         }
         when {
-            guides == null -> item { Text("Loading…", Modifier.padding(horizontal = PagePadding)) }
+            guides == null -> item { Text(stringResource(R.string.channels_screen_loading), Modifier.padding(horizontal = PagePadding)) }
             guides.isEmpty() -> item {
                 Text(
-                    state.error ?: "No channels yet",
+                    state.error ?: stringResource(R.string.channels_screen_empty),
                     Modifier.padding(horizontal = PagePadding),
                 )
             }
@@ -135,18 +137,18 @@ fun ChannelsScreen(
             Text(p.title, style = MaterialTheme.typography.headlineSmall)
             p.subtitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             Text("${g.channel.name} · ${time(p.startMs)} – ${time(p.endMs)}" + (p.block?.let { " · $it" } ?: ""), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!p.available) Text("Not available to you · skipped", color = MaterialTheme.colorScheme.error)
+            if (!p.available) Text(stringResource(R.string.channels_screen_not_available), color = MaterialTheme.colorScheme.error)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (p.available) Button(onClick = {
                     chosen = null
                     // From this program on, in the channel's order.
                     onPlayQueue(g.programs.filter { it.startMs >= p.startMs && it.available }.map { it.itemId })
-                }, modifier = Modifier.focusRequester(focus)) { Text("Watch from here now") }
+                }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.channels_screen_watch_from_here)) }
                 OutlinedButton(onClick = { chosen = null; tuneIn(g) }, modifier = if (p.available) Modifier else Modifier.focusRequester(focus)) {
-                    Text(now?.let { "Tune in (${it.title})" } ?: "Tune in")
+                    Text(now?.let { stringResource(R.string.channels_screen_tune_in_now, it.title) } ?: stringResource(R.string.channels_screen_tune_in))
                 }
-                if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text("Edit this channel") }
-                OutlinedButton(onClick = { chosen = null }) { Text("Close") }
+                if (admin) OutlinedButton(onClick = { chosen = null; onEdit(g.channel.id) }) { Text(stringResource(R.string.channels_screen_edit_this)) }
+                OutlinedButton(onClick = { chosen = null }) { Text(stringResource(R.string.channels_screen_close)) }
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
         }
@@ -154,7 +156,7 @@ fun ChannelsScreen(
     if (pickingEdit) {
         val focus = remember { FocusRequester() }
         TvDialog({ pickingEdit = false }) {
-            Text("Edit which channel?", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.channels_screen_edit_which), style = MaterialTheme.typography.headlineSmall)
             guides.orEmpty().forEachIndexed { i, g ->
                 androidx.tv.material3.ListItem(
                     selected = false,
@@ -195,7 +197,7 @@ private fun ChannelRow(
         BoxWithConstraints(Modifier.padding(start = 8.dp).fillMaxSize()) {
             val total = maxWidth
             val cells = Guide.cells(programs, fromMs, toMs)
-            if (cells.isEmpty()) Text("Off air", Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (cells.isEmpty()) Text(stringResource(R.string.channels_screen_off_air), Modifier.align(Alignment.CenterStart), color = MaterialTheme.colorScheme.onSurfaceVariant)
             cells.forEach { cell ->
                 val program = guide.programs.first { it.startMs == cell.program.startMs }
                 val on = program.isOn(nowMs)

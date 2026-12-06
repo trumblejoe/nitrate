@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import dev.nitrate.core.model.inUse
 import dev.nitrate.core.model.looksLocal
 import dev.nitrate.core.model.ok
 import dev.nitrate.core.model.summary
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 
@@ -65,13 +67,13 @@ fun ServersScreen(container: AppContainer, onSwitch: (SavedServer) -> Unit, onAd
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Servers", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.servers_screen_title), style = MaterialTheme.typography.headlineMedium)
             }
         }
         items(servers, key = { it.url }) { server ->
             ServerSection(container, server, if (server == servers.first()) Modifier.focusRequester(first) else Modifier, onChanged = { reload++ }, onSwitch = { onSwitch(server) })
         }
-        item { OutlinedButton(onClick = onAdd) { Text("Add a server") } }
+        item { OutlinedButton(onClick = onAdd) { Text(stringResource(R.string.servers_screen_add)) } }
     }
 }
 
@@ -85,6 +87,8 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
     var remote by remember(server) { mutableStateOf(server.remote ?: server.url.takeIf { unset && !looksLocal(it) }.orEmpty()) }
     var message by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
+    val savedText = stringResource(R.string.servers_screen_saved)
+    val savedUnreachableText = stringResource(R.string.servers_screen_saved_unreachable)
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.5f), RoundedCornerShape(16.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -95,7 +99,7 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
             headlineContent = {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(server.name)
-                    if (server.primary) Text("PRIMARY", style = MaterialTheme.typography.labelSmall, color = Color.Black, modifier = Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    if (server.primary) Text(stringResource(R.string.servers_screen_primary_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black, modifier = Modifier.background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 }
             },
             supportingContent = {
@@ -108,9 +112,9 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
             modifier = headerModifier,
         )
         if (open) {
-            AddressRow(container, server.url, "Local address", "192.168.1.20:8096", local) { local = it }
-            AddressRow(container, server.url, "VPN address", "100.64.0.7:8096", vpn) { vpn = it }
-            AddressRow(container, server.url, "Remote address", "https://jellyfin.example.com", remote) { remote = it }
+            AddressRow(container, server.url, stringResource(R.string.servers_screen_local_address), "192.168.1.20:8096", local) { local = it }
+            AddressRow(container, server.url, stringResource(R.string.servers_screen_vpn_address), "100.64.0.7:8096", vpn) { vpn = it }
+            AddressRow(container, server.url, stringResource(R.string.servers_screen_remote_address), "https://jellyfin.example.com", remote) { remote = it }
             Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     enabled = !saving,
@@ -118,14 +122,14 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
                         saving = true
                         scope.launch {
                             val state = container.saveServerAddresses(server.url, local, vpn, remote)
-                            message = if (state == SessionState.VALID) "Saved" else "Saved, but no address is responding right now"
+                            message = if (state == SessionState.VALID) savedText else savedUnreachableText
                             saving = false
                             onChanged()
                         }
                     },
-                ) { Text(if (saving) "Saving…" else "Save") }
-                if (!server.primary) OutlinedButton(onClick = { scope.launch { container.server.setPrimaryServer(server.url); onChanged() } }) { Text("Make primary") }
-                if (!server.isCurrent) OutlinedButton(onClick = onSwitch) { Text("Switch to") }
+                ) { Text(if (saving) stringResource(R.string.servers_screen_saving) else stringResource(R.string.servers_screen_save)) }
+                if (!server.primary) OutlinedButton(onClick = { scope.launch { container.server.setPrimaryServer(server.url); onChanged() } }) { Text(stringResource(R.string.servers_screen_make_primary)) }
+                if (!server.isCurrent) OutlinedButton(onClick = onSwitch) { Text(stringResource(R.string.servers_screen_switch_to)) }
                 message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
         }
@@ -151,7 +155,7 @@ private fun AddressRow(container: AppContainer, serverUrl: String, label: String
                     testing = true
                     scope.launch { result = container.server.testAddress(value, serverUrl); testing = false }
                 },
-            ) { Text(if (testing) "Testing…" else "Test connection") }
+            ) { Text(if (testing) stringResource(R.string.servers_screen_testing) else stringResource(R.string.servers_screen_test_connection)) }
         }
         result?.let { r -> Text(r.summary(), style = MaterialTheme.typography.bodyMedium, color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error) }
     }

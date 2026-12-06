@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,6 +29,7 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.OpenSource
+import dev.nitrate.tv.R
 
 /**
  * What Nitrate is built with and under which licences: the list on the left, the chosen one's notes
@@ -42,24 +44,24 @@ fun LicensesScreen() {
             val list = org.json.JSONArray(context.assets.open("fx/credits.json").bufferedReader().readText())
             (0 until list.length()).map { i ->
                 val c = list.getJSONObject(i)
-                "${c.optString("title")}\nBy ${c.optString("author").ifBlank { "unknown" }} · ${c.optString("license")}\n${c.optString("page")}"
+                context.getString(R.string.licenses_footage_credit, c.optString("title"), c.optString("author").ifBlank { context.getString(R.string.licenses_footage_unknown_author) }, c.optString("license"), c.optString("page"))
             }
         }.getOrDefault(emptyList())
     }
     val components = remember(footage) {
         OpenSource.components + listOf(
-            dev.nitrate.core.OpenSourceComponent("Verses: Hyakunin Isshu", "Public domain", "", "https://archive.org/details/hundredversesfro00fujiuoft",
-                "The classical Japanese tanka shown in the Poetry theme and before titles, in William N. Porter's English translation, A Hundred Verses from Old Japan (Oxford, 1909), which is in the public domain."),
-            dev.nitrate.core.OpenSourceComponent("Effect photos", "Used with permission", "", "https://github.com/trumblejoe/nitrate",
-                "The animal and jellyfish photos in the Safari theme and the Wild animals and Jellyfish scenes were taken by Nitrate's author for the app."),
+            dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_verses_name), context.getString(R.string.licenses_public_domain), "", "https://archive.org/details/hundredversesfro00fujiuoft",
+                context.getString(R.string.licenses_verses_note)),
+            dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_photos_name), context.getString(R.string.licenses_photos_license), "", "https://github.com/trumblejoe/nitrate",
+                context.getString(R.string.licenses_photos_note)),
         ) + if (footage.isEmpty()) emptyList() else listOf(
-            dev.nitrate.core.OpenSourceComponent("Effect footage", "Public domain / Creative Commons", "", "https://commons.wikimedia.org",
-                "Film clips in the seasonal and page effects, from Wikimedia Commons, trimmed and looped."),
+            dev.nitrate.core.OpenSourceComponent(context.getString(R.string.licenses_footage_name), context.getString(R.string.licenses_footage_license), "", "https://commons.wikimedia.org",
+                context.getString(R.string.licenses_footage_note)),
         )
     }
     var chosen by remember { mutableStateOf(OpenSource.components.first()) }
     val text = remember(chosen) {
-        if (chosen.name == "Effect footage") footage
+        if (chosen.name == context.getString(R.string.licenses_footage_name)) footage
         else runCatching { context.assets.open("licenses/${chosen.licenseText}").bufferedReader().readText() }.getOrDefault("")
             .split(Regex("\\n\\s*\\n")).map { it.trim() }.filter { it.isNotEmpty() }
     }
@@ -67,7 +69,7 @@ fun LicensesScreen() {
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Row(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         LazyColumn(Modifier.width(380.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            item { Text("Open-source licences", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 12.dp)) }
+            item { Text(stringResource(R.string.licenses_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 12.dp)) }
             items(components, key = { it.name }) { c ->
                 ListItem(
                     selected = c == chosen,

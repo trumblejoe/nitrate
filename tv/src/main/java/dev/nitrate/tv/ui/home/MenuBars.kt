@@ -71,6 +71,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -84,6 +85,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import dev.nitrate.core.pages.MenuGroups
 import dev.nitrate.core.pages.MenuLayout
+import dev.nitrate.tv.R
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -237,6 +239,7 @@ internal fun SideMenu(
 @Composable
 private fun SectionLine(section: NavSection, large: Boolean, depth: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
+    val showingNow = stringResource(R.string.menu_bars_showing_now)
     Row(Modifier.padding(start = (if (large) 36.dp else 20.dp) * depth).height(androidx.compose.foundation.layout.IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(2.dp).fillMaxHeight().background(accent.copy(alpha = 0.55f)))
         Surface(
@@ -250,7 +253,7 @@ private fun SectionLine(section: NavSection, large: Boolean, depth: Int, onClick
             ),
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
             modifier = Modifier.padding(start = 8.dp).fillMaxWidth().then(modifier)
-                .semantics { if (section.selected) stateDescription = "Showing now" },
+                .semantics { if (section.selected) stateDescription = showingNow },
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = if (large) 10.dp else 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(section.label, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -357,6 +360,7 @@ private fun SectionsBar(sections: List<NavSection>, edge: Edge, menuFocus: Focus
     val towardsPage = if (edge == Edge.TOP) Key.DirectionDown else Key.DirectionUp
     val towardsStops = if (edge == Edge.TOP) Key.DirectionUp else Key.DirectionDown
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val showingNow = stringResource(R.string.menu_bars_showing_now)
     val showing = sections.indexOfFirst { it.selected }.coerceAtLeast(0)
     LaunchedEffect(showing) { runCatching { listState.scrollToItem(showing) } }
     Row(Modifier.fillMaxWidth().height(SectionsBarHeight).padding(end = endRoom), verticalAlignment = Alignment.CenterVertically) {
@@ -402,7 +406,7 @@ private fun SectionsBar(sections: List<NavSection>, edge: Edge, menuFocus: Focus
                     ),
                     scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
                     modifier = Modifier.then(if (section.selected) Modifier.focusRequester(menuFocus) else Modifier)
-                        .semantics { if (section.selected) stateDescription = "Showing now" },
+                        .semantics { if (section.selected) stateDescription = showingNow },
                 ) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(section.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)

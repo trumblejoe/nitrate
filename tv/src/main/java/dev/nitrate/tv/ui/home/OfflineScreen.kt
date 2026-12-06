@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -24,6 +25,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.SessionState
+import dev.nitrate.tv.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -71,9 +73,9 @@ fun OfflineScreen(
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Working offline", style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(R.string.offline_screen_title), style = MaterialTheme.typography.displaySmall)
             Text(
-                "Cannot reach ${repository.serverUrl ?: "your server"} at any of its addresses · checking every 30 seconds",
+                repository.serverUrl?.let { stringResource(R.string.offline_screen_cannot_reach, it) } ?: stringResource(R.string.offline_screen_cannot_reach_unknown),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -87,9 +89,9 @@ fun OfflineScreen(
                     onClick = { scope.launch { check() } },
                     enabled = !checking,
                     modifier = if (screens.isEmpty()) Modifier.focusRequester(first) else Modifier,
-                ) { Text(if (checking) "Checking…" else "Try again") }
-                OutlinedButton(onClick = onServers) { Text("Server addresses") }
-                OutlinedButton(onClick = onPlugins) { Text("Plugins") }
+                ) { Text(if (checking) stringResource(R.string.offline_screen_checking) else stringResource(R.string.offline_screen_try_again)) }
+                OutlinedButton(onClick = onServers) { Text(stringResource(R.string.offline_screen_server_addresses)) }
+                OutlinedButton(onClick = onPlugins) { Text(stringResource(R.string.offline_screen_plugins)) }
             }
         }
     }

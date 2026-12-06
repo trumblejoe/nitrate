@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.res.stringResource
 import dev.nitrate.core.playback.withSoundMode
 import dev.nitrate.core.playback.soundMode
 import androidx.compose.runtime.getValue
@@ -48,6 +49,7 @@ import androidx.tv.material3.FilterChip
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.SoundMode
+import dev.nitrate.tv.R
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 
@@ -85,7 +87,7 @@ internal fun MoreSheet(tabs: List<MoreTab>, initial: String?, onTab: (String) ->
                 }
             }
             Box(Modifier.weight(1f))
-            Text("◀ ▶ tabs   ·   Back closes", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
+            Text(stringResource(R.string.more_sheet_hint), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.5f))
         }
         // ▲ from the content's top line lands on the tab row, which puts focus on the tab showing.
         Box(Modifier.fillMaxWidth().height(MORE_CONTENT_HEIGHT)) {
@@ -247,35 +249,35 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
         Modifier.then(if (opened == null) Modifier.focusRestorer(first) else Modifier).verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Line("Speed", if (choices.speed == 1f) "Normal" else "${choices.speed}×") {
+        Line(stringResource(R.string.more_sheet_speed), if (choices.speed == 1f) stringResource(R.string.more_sheet_speed_normal) else "${choices.speed}×") {
             SPEEDS.forEach { s ->
-                DefaultChip(if (s == 1f) "Normal" else "$s×", selected = choices.speed == s, isDefault = s == 1f,
+                DefaultChip(if (s == 1f) stringResource(R.string.more_sheet_speed_normal) else "$s×", selected = choices.speed == s, isDefault = s == 1f,
                     modifier = if (s == choices.speed || (s == 1f && choices.speed !in SPEEDS)) Modifier.focusRequester(first) else Modifier) { choices.onSpeed(s) }
             }
         }
-        Line("Sound", choices.sound.label) {
+        Line(stringResource(R.string.more_sheet_sound), choices.sound.label) {
             SoundMode.entries.forEach { m ->
                 DefaultChip(m.label, selected = choices.sound == m, isDefault = m == choices.defaultSound) { choices.onSound(m) }
             }
             if (choices.sound != choices.defaultSound) MakeDefault(choices.onSoundAsDefault)
         }
-        Line("Sleep timer", when { choices.sleepAtEnd -> "End of this title"; choices.sleepAt != null -> "On"; else -> "Off" }) {
-            DefaultChip("Off", selected = choices.sleepAt == null && !choices.sleepAtEnd, isDefault = true) { choices.onSleep(null, false) }
-            SLEEP_MINUTES.forEach { m -> DefaultChip("$m min", selected = false, isDefault = false) { choices.onSleep(System.currentTimeMillis() + m * 60_000L, false) } }
-            DefaultChip("End of this title", selected = choices.sleepAtEnd, isDefault = false) { choices.onSleep(null, true) }
+        Line(stringResource(R.string.more_sheet_sleep_timer), when { choices.sleepAtEnd -> stringResource(R.string.more_sheet_sleep_end); choices.sleepAt != null -> stringResource(R.string.more_sheet_on); else -> stringResource(R.string.more_sheet_off) }) {
+            DefaultChip(stringResource(R.string.more_sheet_off), selected = choices.sleepAt == null && !choices.sleepAtEnd, isDefault = true) { choices.onSleep(null, false) }
+            SLEEP_MINUTES.forEach { m -> DefaultChip(stringResource(R.string.more_sheet_sleep_minutes, m), selected = false, isDefault = false) { choices.onSleep(System.currentTimeMillis() + m * 60_000L, false) } }
+            DefaultChip(stringResource(R.string.more_sheet_sleep_end), selected = choices.sleepAtEnd, isDefault = false) { choices.onSleep(null, true) }
             choices.sleepAt?.let {
-                Text("stops at " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it)),
+                Text(stringResource(R.string.more_sheet_stops_at, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))),
                     style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterVertically))
             }
         }
-        Line("Subtitle timing", if (choices.subtitleOffsetMs == 0L) "In sync" else "${if (choices.subtitleOffsetMs > 0) "+" else "−"}${kotlin.math.abs(choices.subtitleOffsetMs) / 1000.0}s") {
+        Line(stringResource(R.string.more_sheet_subtitle_timing), if (choices.subtitleOffsetMs == 0L) stringResource(R.string.more_sheet_in_sync) else "${if (choices.subtitleOffsetMs > 0) "+" else "−"}${kotlin.math.abs(choices.subtitleOffsetMs) / 1000.0}s") {
             listOf(-1000L, -250L, 250L, 1000L).forEach { d ->
                 DefaultChip((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s", selected = false, isDefault = false) { choices.onSubtitleOffset(choices.subtitleOffsetMs + d) }
             }
-            DefaultChip(if (choices.subtitleOffsetMs == 0L) "In sync" else "${if (choices.subtitleOffsetMs > 0) "+" else "−"}${kotlin.math.abs(choices.subtitleOffsetMs) / 1000.0}s · reset",
+            DefaultChip(if (choices.subtitleOffsetMs == 0L) stringResource(R.string.more_sheet_in_sync) else stringResource(R.string.more_sheet_offset_reset, "${if (choices.subtitleOffsetMs > 0) "+" else "−"}${kotlin.math.abs(choices.subtitleOffsetMs) / 1000.0}s"),
                 selected = choices.subtitleOffsetMs == 0L, isDefault = true) { choices.onSubtitleOffset(0) }
         }
-        Line("Audio sync", dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs)) {
+        Line(stringResource(R.string.more_sheet_audio_sync), dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs)) {
             dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                 DefaultChip((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms", selected = false, isDefault = false) { choices.onAudioDelay(choices.audioDelayMs + d) }
             }
@@ -283,7 +285,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
                 choices.onAudioDelay(choices.defaultAudioDelayMs)
             }
             if (choices.audioDelayMs != choices.defaultAudioDelayMs) {
-                Text("now " + dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs), style = MaterialTheme.typography.labelMedium,
+                Text(stringResource(R.string.more_sheet_audio_now, dev.nitrate.core.playback.AudioSync.label(choices.audioDelayMs)), style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.7f), modifier = Modifier.align(Alignment.CenterVertically))
                 MakeDefault(choices.onAudioDelayAsDefault)
             }
@@ -291,7 +293,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
         val frameRate = choices.frameRate
         if (frameRate != null) {
             // Named as in Settings → Picture & Sound.
-            Line("Match frame rate", frameRate.shortLabel) {
+            Line(stringResource(R.string.more_sheet_match_frame_rate), frameRate.shortLabel) {
                 dev.nitrate.core.playback.FrameRateMatch.entries.forEach { m ->
                     DefaultChip(m.shortLabel, selected = frameRate == m, isDefault = m == choices.defaultFrameRate) { choices.onFrameRate(m) }
                 }
@@ -302,7 +304,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
             }
         }
         if (choices.pages.isNotEmpty()) {
-            Line("More") {
+            Line(stringResource(R.string.more_sheet_more)) {
                 choices.pages.forEach { (label, _) -> DefaultChip("$label  ›", selected = false, isDefault = false, modifier = Modifier.focusRequester(chip(label))) { opened = label; page = label } }
             }
         }
@@ -336,7 +338,7 @@ private fun DefaultChip(label: String, selected: Boolean, isDefault: Boolean, mo
             Text(label)
             if (isDefault) {
                 Text(
-                    "DEFAULT", style = MaterialTheme.typography.labelSmall,
+                    stringResource(R.string.more_sheet_default_badge), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
                 )
@@ -348,7 +350,7 @@ private fun DefaultChip(label: String, selected: Boolean, isDefault: Boolean, mo
 /** Saves what's on now as the device's default (Settings → Picture & Sound). */
 @Composable
 private fun MakeDefault(onClick: () -> Unit) {
-    androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text("Set as default") }
+    androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.more_sheet_set_default)) }
 }
 
 /**
@@ -374,9 +376,9 @@ internal fun moreTabs(
     // Settings first and the season's episodes (or the collection's films) last, so opening More
     // never lands on stills or titles further on: spoilers stay a few presses away.
     return listOfNotNull(
-        MoreTab("settings", "Settings") { PlayerChoicesTab(choices) },
+        MoreTab("settings", stringResource(R.string.more_sheet_tab_settings)) { PlayerChoicesTab(choices) },
         chapters.takeIf { it.size > 1 }?.let { list ->
-            MoreTab("chapters", "Chapters") {
+            MoreTab("chapters", stringResource(R.string.more_sheet_tab_chapters)) {
                 val now by androidx.compose.runtime.remember(list) {
                     androidx.compose.runtime.derivedStateOf { dev.nitrate.core.playback.Chapters.current(list, position()).coerceAtLeast(0) }
                 }
@@ -386,18 +388,18 @@ internal fun moreTabs(
             }
         },
         cast.takeIf { it.isNotEmpty() }?.let { people ->
-            MoreTab("cast", "Cast") {
+            MoreTab("cast", stringResource(R.string.more_sheet_tab_cast)) {
                 CardRow(people.size, 0) { i, modifier -> CastCard(people[i], personImage(people[i]), onClick = { onPerson(people[i]) }, modifier = modifier) }
             }
         },
         extras?.let { strip ->
-            MoreTab("extras", "Extras") {
+            MoreTab("extras", stringResource(R.string.more_sheet_tab_extras)) {
                 CardRow(strip.cards.size, 0) { i, modifier -> strip.cards[i].let { c -> TitleCardView(c, onClick = { strip.onClick(c.item) }, modifier = modifier) } }
             }
         },
         siblings?.let { strip ->
             // The season goes round: ▶ on its last episode comes back to the first.
-            MoreTab("siblings", if (current?.isEpisode == true) "Episodes" else "Collection") {
+            MoreTab("siblings", if (current?.isEpisode == true) stringResource(R.string.more_sheet_tab_episodes) else stringResource(R.string.more_sheet_tab_collection)) {
                 CardRow(strip.cards.size, strip.start, wrap = true) { i, modifier -> strip.cards[i].let { c -> TitleCardView(c, onClick = { strip.onClick(c.item) }, modifier = modifier) } }
             }
         },
@@ -437,17 +439,20 @@ internal fun rememberPlayerChoices(
     val plan by session.plan.collectAsState()
     val second by session.secondSubtitle.collectAsState()
     val seconds = plan?.let { dev.nitrate.core.playback.SecondSubtitles.choices(it.source, it.subtitleIndex) }.orEmpty()
+    val speakersPage = stringResource(R.string.more_sheet_page_speakers)
+    val secondSubtitlesPage = stringResource(R.string.more_sheet_page_second_subtitles)
+    val findSubtitlesPage = stringResource(R.string.more_sheet_page_find_subtitles)
     val pages = buildList<Pair<String, @Composable (() -> Unit) -> Unit>> {
-        if (output?.stereoOnly == false) add("Speakers" to { _ -> SpeakersSettings(saved, output) { f -> scope.launch { settings.update(f) } } })
-        if (seconds.isNotEmpty()) add("Second subtitles" to { _ ->
-            Text("Second subtitles (at the top)", style = MaterialTheme.typography.titleSmall)
+        if (output?.stereoOnly == false) add(speakersPage to { _ -> SpeakersSettings(saved, output) { f -> scope.launch { settings.update(f) } } })
+        if (seconds.isNotEmpty()) add(secondSubtitlesPage to { _ ->
+            Text(stringResource(R.string.more_sheet_second_subtitles_title), style = MaterialTheme.typography.titleSmall)
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }) { Text("Off") }
+                FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }) { Text(stringResource(R.string.more_sheet_off)) }
                 seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }) { Text(c.title + (c.detail?.let { " · $it" } ?: "")) } }
             }
         })
-        add("Find subtitles" to { back -> SubtitleSearch(repository, session, onDone = { lang -> session.reloadWithNewSubtitle(lang); onDone() }, onBack = back) })
+        add(findSubtitlesPage to { back -> SubtitleSearch(repository, session, onDone = { lang -> session.reloadWithNewSubtitle(lang); onDone() }, onBack = back) })
     }
     return PlayerChoices(
         speed = speed,
@@ -475,15 +480,16 @@ internal fun rememberPlayerChoices(
 }
 
 /** "23.976 fps at 59.94 Hz: slight judder" and the like, for the Refresh rate line. */
+@Composable
 internal fun refreshNote(fps: Float?, hz: Float?): String? {
     if (fps == null || hz == null) return null
     fun f(v: Float) = if (v % 1f == 0f) v.toInt().toString() else "%.3f".format(v).trimEnd('0').trimEnd('.')
     val what = when (dev.nitrate.core.playback.DisplayModes.cadence(fps, hz)) {
-        dev.nitrate.core.playback.DisplayModes.Cadence.EXACT -> "smooth"
-        dev.nitrate.core.playback.DisplayModes.Cadence.NEAR -> "nearly smooth"
-        dev.nitrate.core.playback.DisplayModes.Cadence.JUDDER -> "slight judder"
+        dev.nitrate.core.playback.DisplayModes.Cadence.EXACT -> R.string.more_sheet_refresh_smooth
+        dev.nitrate.core.playback.DisplayModes.Cadence.NEAR -> R.string.more_sheet_refresh_nearly_smooth
+        dev.nitrate.core.playback.DisplayModes.Cadence.JUDDER -> R.string.more_sheet_refresh_judder
         dev.nitrate.core.playback.DisplayModes.Cadence.UNKNOWN -> return null
     }
-    return "${f(fps)} fps at ${f(hz)} Hz: $what"
+    return stringResource(what, f(fps), f(hz))
 }
 

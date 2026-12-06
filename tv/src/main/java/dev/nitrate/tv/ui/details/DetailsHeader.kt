@@ -1,11 +1,13 @@
 package dev.nitrate.tv.ui.details
 
+import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
+import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
@@ -127,14 +129,14 @@ internal fun Header(
                 Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
                 Text(season.name, style = MaterialTheme.typography.titleMedium)
             }
-            Text(season.name.ifBlank { "Season ${season.indexNumber}" }, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(season.name.ifBlank { stringResource(R.string.details_header_season_number, "${season.indexNumber}") }, style = MaterialTheme.typography.displaySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             SeasonFactsLine(state.episodes)
         } else {
             TitleOrLogo(item, repository.logoUrl(item))
             item.episodeLabel?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
         }
         val music = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
-        if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { Text("by $it", style = MaterialTheme.typography.titleLarge) }
+        if (item.kind == ItemKind.MUSIC_ALBUM) item.albumArtist?.let { Text(stringResource(R.string.details_header_by_artist, it), style = MaterialTheme.typography.titleLarge) }
         if (season == null) {
             ItemMetaLine(item)
             GenreLine(item)
@@ -154,27 +156,27 @@ internal fun Header(
         (season?.overview?.takeIf { it.isNotBlank() } ?: item.overview)?.takeIf { prefs.overview }?.let { overview ->
             var revealed by remember(item.id, season?.id) { mutableStateOf(false) }
             if (!dev.nitrate.tv.ui.partners.descriptionHidden(season ?: item) || revealed) Description(overview, title = (season ?: item).name)
-            else OutlinedButton(onClick = { revealed = true }) { Text("Plot hidden · Show") }
+            else OutlinedButton(onClick = { revealed = true }) { Text(stringResource(R.string.details_header_plot_hidden)) }
         }
         Spacer(Modifier.height(4.dp))
         if (music) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val scope = rememberCoroutineScope()
             val tracks = state.tracks
             if (tracks.isNotEmpty()) {
-                Button(onClick = { onPlayQueue(tracks) }, modifier = Modifier.focusRequester(playFocus)) { Text("Play") }
-                OutlinedButton(onClick = { onPlayQueue(tracks.shuffled()) }) { Text("Shuffle") }
+                Button(onClick = { onPlayQueue(tracks) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.details_header_play)) }
+                OutlinedButton(onClick = { onPlayQueue(tracks.shuffled()) }) { Text(stringResource(R.string.details_header_shuffle)) }
             }
             OutlinedButton(
                 onClick = { scope.launch { vm.instantMix().takeIf { it.isNotEmpty() }?.let(onPlayQueue) } },
                 modifier = if (tracks.isEmpty()) Modifier.focusRequester(playFocus) else Modifier,
-            ) { Text("Instant mix") }
+            ) { Text(stringResource(R.string.details_header_instant_mix)) }
             item.albumArtistId?.takeIf { item.kind == ItemKind.MUSIC_ALBUM }?.let { artistId ->
-                OutlinedButton(onClick = { onOpen(MediaItem(artistId, item.albumArtist.orEmpty(), ItemKind.MUSIC_ARTIST)) }) { Text("Artist") }
+                OutlinedButton(onClick = { onOpen(MediaItem(artistId, item.albumArtist.orEmpty(), ItemKind.MUSIC_ARTIST)) }) { Text(stringResource(R.string.details_header_artist)) }
             }
-            OutlinedButton(onClick = vm::toggleFavorite) { Text(if (item.user.isFavorite) "Favourite" else "Add to favourites") }
+            OutlinedButton(onClick = vm::toggleFavorite) { Text(if (item.user.isFavorite) stringResource(R.string.details_header_favourite) else stringResource(R.string.details_header_add_favourite)) }
             if (item.kind == ItemKind.MUSIC_ALBUM) {
                 var adding by remember { mutableStateOf(false) }
-                OutlinedButton(onClick = { adding = true }) { Text("Add to…") }
+                OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.details_header_add_to)) }
                 if (adding) dev.nitrate.tv.ui.lists.AddToListDialog(repository, item, canCollect) { adding = false }
             }
         } else {
@@ -190,11 +192,11 @@ internal fun Header(
             val playLabel = when {
                 // A comic: Read (or where it was left), opened in the reader.
                 item.kind == ItemKind.BOOK -> dev.nitrate.core.comics.ComicProgress.readLabel(item)
-                playTarget == null -> "Play"
+                playTarget == null -> stringResource(R.string.details_header_play)
                 // A show or season: "Play S2:E4", or "Continue S2:E4" part-way through it.
                 item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(playTarget)
-                resumeMs > 0 -> "Resume from ${formatClock(resumeMs)}"
-                else -> "Play"
+                resumeMs > 0 -> stringResource(R.string.details_header_resume_from, formatClock(resumeMs))
+                else -> stringResource(R.string.details_header_play)
             }
             val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
             val context = androidx.compose.ui.platform.LocalContext.current
@@ -215,17 +217,17 @@ internal fun Header(
                     enabled = playTarget != null && (item.kind == ItemKind.SERIES || item.kind == ItemKind.BOOK || item.isPlayable),
                     modifier = Modifier.focusRequester(playFocus),
                 ) { Text(playLabel) }
-                if (resumeMs > 0 && playTarget != null) OutlinedButton(onClick = { onPlay(playTarget, true) }) { Text("From start") }
+                if (resumeMs > 0 && playTarget != null) OutlinedButton(onClick = { onPlay(playTarget, true) }) { Text(stringResource(R.string.details_header_from_start)) }
                 // A show or season: when what Play starts would end (a film's or episode's is in its meta line).
                 if (item.kind == ItemKind.SERIES) FinishTime(playTarget)
                 if (trailer != null || item.remoteTrailers.isNotEmpty()) OutlinedButton(onClick = {
                     if (trailer != null) onPlay(trailer, true)
                     else runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(item.remoteTrailers.first().url))) }
-                }) { Text("Trailer") }
+                }) { Text(stringResource(R.string.details_header_trailer)) }
                 // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
                 if (marks == null) RoundAction(
                     Icons.Filled.Check,
-                    if (item.user.played) "Watched" else "Mark watched",
+                    if (item.user.played) stringResource(R.string.details_header_watched) else stringResource(R.string.details_header_mark_watched),
                     active = item.user.played, onHint = { hint = it }, onClick = vm::togglePlayed,
                 )
                 dev.nitrate.tv.ui.partners.groupMarkFor(item)?.let { g ->
@@ -236,10 +238,10 @@ internal fun Header(
                 }
                 RoundAction(
                     if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    if (item.user.isFavorite) "Favourite" else "Add to favourites",
+                    if (item.user.isFavorite) stringResource(R.string.details_header_favourite) else stringResource(R.string.details_header_add_favourite),
                     active = item.user.isFavorite, onHint = { hint = it }, onClick = vm::toggleFavorite,
                 )
-                RoundAction(Icons.Filled.MoreVert, "More", active = false, onHint = { hint = it }, onClick = { moreOpen = true })
+                RoundAction(Icons.Filled.MoreVert, stringResource(R.string.details_header_more), active = false, onHint = { hint = it }, onClick = { moreOpen = true })
             }
             // The focused round button's name, in room kept for it so nothing moves.
             dev.nitrate.tv.ui.components.ActionHint(hint)
@@ -253,9 +255,10 @@ internal fun Header(
                 places = placesOf(item, season, state, onOpen)) { moreOpen = false }
         }
         val partners = dev.nitrate.tv.ui.partners.LocalPartnerProgress.current
+        val notStarted = stringResource(R.string.details_header_not_started)
         partners.groupBy { it.groupId }.values.forEach { group ->
             Text(
-                "Watching with " + group.joinToString(", ") { "${it.userName} (${it.last ?: "not started"})" },
+                stringResource(R.string.details_header_watching_with, group.joinToString(", ") { "${it.userName} (${it.last ?: notStarted})" }),
                 style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
             )
         }
@@ -263,14 +266,15 @@ internal fun Header(
 }
 
 /** More's "Go to show" and "Go to season": an episode's show and season, a season's show. */
+@Composable
 internal fun placesOf(item: MediaItem, season: MediaItem?, state: DetailsState, onOpen: (MediaItem) -> Unit): List<Triple<String, String, () -> Unit>> = when {
-    season != null -> listOf(Triple("Go to show", item.name.orEmpty(), { onOpen(item) }))
+    season != null -> listOf(Triple(stringResource(R.string.details_header_go_to_show), item.name.orEmpty(), { onOpen(item) }))
     item.kind == ItemKind.EPISODE && item.seriesId != null -> {
         val seriesId = item.seriesId!!
-        val seasonName = state.seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { "Season $it" }
+        val seasonName = state.seasons.firstOrNull { it.id == item.seasonId }?.name ?: item.seasonNumber?.let { stringResource(R.string.details_header_season_number, "$it") }
         listOfNotNull(
-            Triple("Go to show", item.seriesName.orEmpty(), { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }),
-            seasonName?.let { Triple("Go to season", it, { onOpen(MediaItem(item.seasonId ?: seriesId, it, ItemKind.SEASON, seriesId = seriesId)) }) },
+            Triple(stringResource(R.string.details_header_go_to_show), item.seriesName.orEmpty(), { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }),
+            seasonName?.let { Triple(stringResource(R.string.details_header_go_to_season), it, { onOpen(MediaItem(item.seasonId ?: seriesId, it, ItemKind.SEASON, seriesId = seriesId)) }) },
         )
     }
     else -> emptyList()
@@ -282,8 +286,8 @@ internal fun WhereItBelongs(item: MediaItem, state: DetailsState, onOpen: (Media
     val seriesId = item.seriesId ?: return
     val season = state.seasons.firstOrNull { it.id == item.seasonId }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PlaceButton(item.seriesName ?: "The show") { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
-        val seasonName = season?.name ?: item.seasonNumber?.let { "Season $it" }
+        PlaceButton(item.seriesName ?: stringResource(R.string.details_header_the_show)) { onOpen(MediaItem(seriesId, item.seriesName.orEmpty(), ItemKind.SERIES)) }
+        val seasonName = season?.name ?: item.seasonNumber?.let { stringResource(R.string.details_header_season_number, "$it") }
         if (seasonName != null) {
             Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp))
             PlaceButton(seasonName) { onOpen(MediaItem(item.seasonId ?: seriesId, seasonName, ItemKind.SEASON, seriesId = seriesId)) }
@@ -323,16 +327,16 @@ internal fun StartsWithLine(
     val versions = item.versions.size > 1
     val s = setup?.takeIf { it.hasChoices }
     if (s == null && !versions && chatFor == null) return
-    val versionName = item.versions.firstOrNull { it.id == version }?.name ?: "Auto"
+    val versionName = item.versions.firstOrNull { it.id == version }?.name ?: stringResource(R.string.details_header_auto)
     // The show's way of watching first, where its sound offers a choice; easy mode keeps it and drops the per-episode tracks.
     val easy = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
     val ways = s?.takeIf { it.ways.isNotEmpty() && chooseWay != null }
     val tracksShown = s != null && !(easy && ways != null)
-    val wayName = ways?.let { w -> w.way?.label ?: "Not set" }
+    val wayName = ways?.let { w -> w.way?.label ?: stringResource(R.string.details_header_not_set) }
     val parts = listOfNotNull(
-        wayName?.let { "How you watch: $it" },
-        s?.takeIf { tracksShown }?.let { "Audio: ${it.audioName}" }, s?.takeIf { tracksShown }?.let { "Subtitles: ${it.subtitleName}" }, if (versions) "Version: $versionName" else null,
-        chatFor?.let { "Chat: $chatName" },
+        wayName?.let { stringResource(R.string.details_header_how_you_watch_line, it) },
+        s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_audio_line, it.audioName) }, s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_subtitles_line, it.subtitleName) }, if (versions) stringResource(R.string.details_header_version_line, versionName) else null,
+        chatFor?.let { stringResource(R.string.details_header_chat_line, chatName) },
     )
     var open by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
@@ -341,21 +345,21 @@ internal fun StartsWithLine(
     if (open) {
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }) {
-            Text("What it starts with", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.details_header_starts_with), style = MaterialTheme.typography.headlineSmall)
             if (ways != null) ListItem(
                 selected = false, onClick = { open = false; picking = "way" },
-                headlineContent = { Text("How you watch") }, supportingContent = { Text(ways.way?.let { "${it.label}: ${ways.describe(it)}" } ?: "Not set") },
+                headlineContent = { Text(stringResource(R.string.details_header_how_you_watch)) }, supportingContent = { Text(ways.way?.let { "${it.label}: ${ways.describe(it)}" } ?: stringResource(R.string.details_header_not_set)) },
                 modifier = Modifier.focusRequester(first),
             )
             if (s != null && tracksShown) {
-                ListItem(selected = false, onClick = { open = false; picking = "audio" }, headlineContent = { Text("Audio") }, supportingContent = { Text(s.audioName) },
+                ListItem(selected = false, onClick = { open = false; picking = "audio" }, headlineContent = { Text(stringResource(R.string.details_header_audio)) }, supportingContent = { Text(s.audioName) },
                     modifier = if (ways == null) Modifier.focusRequester(first) else Modifier)
-                ListItem(selected = false, onClick = { open = false; picking = "subtitles" }, headlineContent = { Text("Subtitles") }, supportingContent = { Text(s.subtitleName) })
+                ListItem(selected = false, onClick = { open = false; picking = "subtitles" }, headlineContent = { Text(stringResource(R.string.details_header_subtitles)) }, supportingContent = { Text(s.subtitleName) })
             }
             val above = ways != null || (s != null && tracksShown)
-            if (versions) ListItem(selected = false, onClick = { open = false; picking = "version" }, headlineContent = { Text("Version") }, supportingContent = { Text(versionName) },
+            if (versions) ListItem(selected = false, onClick = { open = false; picking = "version" }, headlineContent = { Text(stringResource(R.string.details_header_version)) }, supportingContent = { Text(versionName) },
                 modifier = if (!above) Modifier.focusRequester(first) else Modifier)
-            if (chatFor != null) ListItem(selected = false, onClick = { open = false; picking = "chat" }, headlineContent = { Text("Chat") }, supportingContent = { Text(chatName) },
+            if (chatFor != null) ListItem(selected = false, onClick = { open = false; picking = "chat" }, headlineContent = { Text(stringResource(R.string.details_header_chat)) }, supportingContent = { Text(chatName) },
                 modifier = if (!above && !versions) Modifier.focusRequester(first) else Modifier)
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -373,7 +377,7 @@ internal fun StartsWithLine(
             val audio = picking == "audio"
             val kind = if (audio) dev.nitrate.core.model.StreamKind.AUDIO else dev.nitrate.core.model.StreamKind.SUBTITLE
             dev.nitrate.tv.ui.player.TrackDialog(
-                if (audio) "Audio" else "Subtitles",
+                if (audio) stringResource(R.string.details_header_audio) else stringResource(R.string.details_header_subtitles),
                 if (audio) s.audioChoices() else s.subtitleChoices(),
                 if (audio) s.audioIndex else s.subtitleIndex,
                 onSelect = { index -> picking = null; scope.launch { setup = pickTrack(playTarget, s, kind, index) } },
@@ -391,7 +395,7 @@ internal fun StartsWithLine(
             LaunchedEffect(chatFor.id) { if (threads == null) reload() }
             val first = remember { FocusRequester() }
             dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
-                Text("Chat", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.details_header_chat), style = MaterialTheme.typography.headlineSmall)
                 fun pick(p: dev.nitrate.core.companion.ChatPick) { dev.nitrate.android.playback.ChatChoices.choose(chatFor.id, p); picking = null }
                 val off = dev.nitrate.core.companion.ChatPick.Off
                 val on = dev.nitrate.core.companion.ChatPick.On
@@ -401,14 +405,14 @@ internal fun StartsWithLine(
                 val pickedListed = chatPick !is dev.nitrate.core.companion.ChatPick.Replay || lists?.all?.any { it.id == chatPick.threadId } == true
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
                     item {
-                        ListItem(selected = chatPick == off, onClick = { pick(off) }, headlineContent = { Text("Off") },
+                        ListItem(selected = chatPick == off, onClick = { pick(off) }, headlineContent = { Text(stringResource(R.string.details_header_off)) },
                             modifier = if (chatPick == off) Modifier.focusRequester(first) else Modifier)
                     }
                     item {
-                        ListItem(selected = chatPick == on, onClick = { pick(on) }, headlineContent = { Text("On") },
+                        ListItem(selected = chatPick == on, onClick = { pick(on) }, headlineContent = { Text(stringResource(R.string.details_header_on)) },
                             modifier = if (chatPick == on || !pickedListed) Modifier.focusRequester(first) else Modifier)
                     }
-                    if (groups == null) item { Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (groups == null) item { Text(stringResource(R.string.details_header_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     groups.orEmpty().forEach { g ->
                         if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
                             ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
@@ -429,7 +433,7 @@ internal fun StartsWithLine(
                         }
                         // The group's creator: a new thread (a rewatch), asked first.
                         if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
-                            ListItem(selected = false, onClick = { asking = g }, headlineContent = { Text("New thread") })
+                            ListItem(selected = false, onClick = { asking = g }, headlineContent = { Text(stringResource(R.string.details_header_new_thread)) })
                         }
                     }
                     // The user's own Individual chats (the check): only they read them until they share one.
@@ -450,12 +454,12 @@ internal fun StartsWithLine(
                                 modifier = Modifier.weight(1f).then(if (!t.current && chatPick == p) Modifier.focusRequester(first) else Modifier),
                             )
                             androidx.tv.material3.IconButton(onClick = { choicesFor = t }) {
-                                androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = "Chat choices")
+                                androidx.tv.material3.Icon(androidx.compose.material.icons.Icons.Filled.MoreVert, contentDescription = stringResource(R.string.details_header_chat_choices))
                             }
                         }
                     }
                     if (mine.any { it.current }) item(key = "new-solo") {
-                        ListItem(selected = false, onClick = { askingSolo = true }, headlineContent = { Text("New thread") })
+                        ListItem(selected = false, onClick = { askingSolo = true }, headlineContent = { Text(stringResource(R.string.details_header_new_thread)) })
                     }
                     val shared = lists?.sharedWithMe.orEmpty()
                     if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED) }
@@ -477,21 +481,21 @@ internal fun StartsWithLine(
             LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             asking?.let { g ->
                 dev.nitrate.tv.ui.lists.TvDialog({ asking = null }) {
-                    Text("Start a new group thread?", style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.details_header_start_group_thread), style = MaterialTheme.typography.headlineSmall)
                     val yes = remember { FocusRequester() }
                     androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                        androidx.tv.material3.Button(onClick = { asking = null; scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text("Start") }
-                        androidx.tv.material3.OutlinedButton(onClick = { asking = null }) { Text("Cancel") }
+                        androidx.tv.material3.Button(onClick = { asking = null; scope.launch { runCatching { chat.startThread(chatFor, g.groupId) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
+                        androidx.tv.material3.OutlinedButton(onClick = { asking = null }) { Text(stringResource(R.string.details_header_cancel)) }
                     }
                     LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
                 }
             }
             if (askingSolo) dev.nitrate.tv.ui.lists.TvDialog({ askingSolo = false }) {
-                Text("Start a new Individual thread?", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.details_header_start_individual_thread), style = MaterialTheme.typography.headlineSmall)
                 val yes = remember { FocusRequester() }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { askingSolo = false; scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text("Start") }
-                    androidx.tv.material3.OutlinedButton(onClick = { askingSolo = false }) { Text("Cancel") }
+                    androidx.tv.material3.Button(onClick = { askingSolo = false; scope.launch { runCatching { chat.startSolo(chatFor) }.onSuccess { reload() } } }, modifier = Modifier.focusRequester(yes)) { Text(stringResource(R.string.details_header_start)) }
+                    androidx.tv.material3.OutlinedButton(onClick = { askingSolo = false }) { Text(stringResource(R.string.details_header_cancel)) }
                 }
                 LaunchedEffect(Unit) { runCatching { yes.requestFocus() } }
             }
@@ -505,8 +509,8 @@ internal fun StartsWithLine(
         "version" -> {
             val first = remember { FocusRequester() }
             dev.nitrate.tv.ui.lists.TvDialog({ picking = null }) {
-                Text("Which version plays", style = MaterialTheme.typography.headlineSmall)
-                val choices = listOf<Pair<String?, String>>(null to "Auto — the best for this TV") + item.versions.map { it.id to it.name }
+                Text(stringResource(R.string.details_header_which_version), style = MaterialTheme.typography.headlineSmall)
+                val choices = listOf<Pair<String?, String>>(null to stringResource(R.string.details_header_auto_best)) + item.versions.map { it.id to it.name }
                 choices.forEachIndexed { i, (id, name) ->
                     ListItem(
                         selected = id == version,
@@ -541,7 +545,7 @@ private fun ChatHeading(group: Boolean, text: String) {
     ) {
         androidx.tv.material3.Icon(
             if (group) dev.nitrate.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check,
-            contentDescription = if (group) "Group" else "Individual", tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            contentDescription = if (group) stringResource(R.string.details_header_group) else stringResource(R.string.details_header_individual), tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(18.dp),
         )
         Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -573,12 +577,12 @@ private fun IndividualChatChoices(
                 Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt), style = MaterialTheme.typography.headlineSmall)
                 var firstUsed = false
                 fun firstOne(): Modifier = if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }
-                if (!easy) ListItem(selected = false, onClick = { onPage("share") }, headlineContent = { Text("Share…") }, modifier = firstOne())
-                if (t.sharedWith.isNotEmpty()) ListItem(selected = false, onClick = { onPage("unshare") }, headlineContent = { Text("Stop sharing") }, supportingContent = { Text(dev.nitrate.core.companion.Threads.sharing(t)) }, modifier = firstOne())
-                ListItem(selected = false, onClick = { onPage("delete") }, headlineContent = { Text("Delete") }, modifier = firstOne())
+                if (!easy) ListItem(selected = false, onClick = { onPage("share") }, headlineContent = { Text(stringResource(R.string.details_header_share_more)) }, modifier = firstOne())
+                if (t.sharedWith.isNotEmpty()) ListItem(selected = false, onClick = { onPage("unshare") }, headlineContent = { Text(stringResource(R.string.details_header_stop_sharing)) }, supportingContent = { Text(dev.nitrate.core.companion.Threads.sharing(t)) }, modifier = firstOne())
+                ListItem(selected = false, onClick = { onPage("delete") }, headlineContent = { Text(stringResource(R.string.details_header_delete)) }, modifier = firstOne())
             }
             "share" -> {
-                Text("Share", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.details_header_share), style = MaterialTheme.typography.headlineSmall)
                 var choices by remember(t.id) { mutableStateOf<dev.nitrate.core.companion.ShareChoices?>(null) }
                 LaunchedEffect(t.id) { choices = runCatching { chat.shareChoices(t.id) }.getOrNull() ?: dev.nitrate.core.companion.ShareChoices(emptyList(), emptyList()) }
                 var groups by remember { mutableStateOf(emptySet<String>()) }
@@ -587,7 +591,7 @@ private fun IndividualChatChoices(
                 val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
                 val c = choices
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    if (c == null) item { Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (c == null) item { Text(stringResource(R.string.details_header_loading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val rows = c?.groups.orEmpty().map { Triple(it.id, it.title, true) } + c?.people.orEmpty().map { Triple(it.id, it.name, false) }
                     items(rows.size, key = { rows[it].first }) { i ->
                         val (id, name, group) = rows[i]
@@ -596,14 +600,14 @@ private fun IndividualChatChoices(
                             selected = false,
                             enabled = id !in already,
                             onClick = { if (group) groups = if (id in groups) groups - id else groups + id else people = if (id in people) people - id else people + id },
-                            leadingContent = if (group) ({ androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, contentDescription = "Group") }) else null,
+                            leadingContent = if (group) ({ androidx.tv.material3.Icon(dev.nitrate.tv.ui.partners.GroupIcon, contentDescription = stringResource(R.string.details_header_group)) }) else null,
                             headlineContent = { Text(name) },
                             trailingContent = { androidx.tv.material3.Switch(checked = on, onCheckedChange = null) },
                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                         )
                     }
                     item {
-                        dev.nitrate.tv.ui.components.TvTextField(typed, { typed = it }, "User name", Modifier.padding(top = 8.dp).then(if (rows.isEmpty()) Modifier.focusRequester(first) else Modifier))
+                        dev.nitrate.tv.ui.components.TvTextField(typed, { typed = it }, stringResource(R.string.details_header_user_name), Modifier.padding(top = 8.dp).then(if (rows.isEmpty()) Modifier.focusRequester(first) else Modifier))
                     }
                 }
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
@@ -616,12 +620,12 @@ private fun IndividualChatChoices(
                                 onDone(true)
                             }
                         },
-                    ) { Text("Share") }
-                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }) { Text("Back") }
+                    ) { Text(stringResource(R.string.details_header_share)) }
+                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }) { Text(stringResource(R.string.details_header_back)) }
                 }
             }
             "unshare" -> {
-                Text("Stop sharing", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.details_header_stop_sharing), style = MaterialTheme.typography.headlineSmall)
                 t.sharedWith.forEachIndexed { i, share ->
                     ListItem(
                         selected = false,
@@ -630,14 +634,14 @@ private fun IndividualChatChoices(
                         modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     )
                 }
-                if (t.sharedWith.size > 1) ListItem(selected = false, onClick = { scope.launch { runCatching { chat.unshare(t.id, null, null) }; onDone(true) } }, headlineContent = { Text("Everyone") })
+                if (t.sharedWith.size > 1) ListItem(selected = false, onClick = { scope.launch { runCatching { chat.unshare(t.id, null, null) }; onDone(true) } }, headlineContent = { Text(stringResource(R.string.details_header_everyone)) })
             }
             "delete" -> {
-                Text("Delete this thread?", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.details_header_delete_thread), style = MaterialTheme.typography.headlineSmall)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     // Cancel first: deleting is never one stray OK away.
-                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
-                    androidx.tv.material3.Button(onClick = { scope.launch { runCatching { chat.delete(t.id) }; onDone(true) } }) { Text("Delete") }
+                    androidx.tv.material3.OutlinedButton(onClick = { onPage(null) }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.details_header_cancel)) }
+                    androidx.tv.material3.Button(onClick = { scope.launch { runCatching { chat.delete(t.id) }; onDone(true) } }) { Text(stringResource(R.string.details_header_delete)) }
                 }
             }
         }
@@ -681,7 +685,7 @@ private fun Description(text: String, title: String) {
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }, width = 640) {
             Text(title, style = MaterialTheme.typography.headlineSmall)
             Text(text, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = { open = false }, modifier = Modifier.focusRequester(close)) { Text("Close") }
+            Button(onClick = { open = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.details_header_close)) }
         }
         LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
     }

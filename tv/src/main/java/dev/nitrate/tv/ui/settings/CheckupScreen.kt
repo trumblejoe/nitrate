@@ -20,6 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
@@ -32,6 +34,7 @@ import dev.nitrate.core.setup.CheckupItem
 import dev.nitrate.core.setup.CheckupPart
 import dev.nitrate.core.setup.CheckupState
 import dev.nitrate.core.setup.SettingsUndo
+import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
 /**
@@ -78,18 +81,21 @@ fun CheckupScreen(
     val s = settings
     val snap = snapshot
     val undo = if (s != null && snap != null) SettingsUndo.changes(s, snap) else emptyList()
+    val toRunTitle = stringResource(R.string.checkup_screen_to_run)
+    val upToDateTitle = stringResource(R.string.checkup_screen_up_to_date)
+    val notHereTitle = stringResource(R.string.checkup_screen_not_here)
     LazyColumn(
         contentPadding = PaddingValues(horizontal = 58.dp, vertical = 36.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Text("Checkup", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.checkup_screen_title), style = MaterialTheme.typography.headlineMedium)
             Text(
                 when {
-                    facts == null -> "Loading…"
-                    Checkup.dueCount(items) == 0 -> "All up to date"
-                    else -> "${Checkup.dueCount(items)} to run · results are kept, changes are only offered"
+                    facts == null -> stringResource(R.string.checkup_screen_loading)
+                    Checkup.dueCount(items) == 0 -> stringResource(R.string.checkup_screen_all_up_to_date)
+                    else -> stringResource(R.string.checkup_screen_due_summary, Checkup.dueCount(items))
                 },
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -97,7 +103,7 @@ fun CheckupScreen(
             val due = Checkup.runOrder(items)
             if (due.isNotEmpty() || phonePlan != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 if (due.isNotEmpty()) Button(onClick = onRunDue, modifier = Modifier.focusRequester(first)) {
-                    Text("Run due checks (${due.size})")
+                    Text(stringResource(R.string.checkup_screen_run_due, due.size))
                 }
                 // The parts a phone can do, asked of the household's phones: fewer questions here.
                 if (phonePlan != null) OutlinedButton(
@@ -105,13 +111,13 @@ fun CheckupScreen(
                     modifier = Modifier.focusRequester(phoneButton).then(if (due.isEmpty()) Modifier.focusRequester(first) else Modifier),
                 ) { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) }
             }
-            phonePlan?.let { Text(dev.nitrate.core.setup.PhoneCheck.words(it) + if (it.tvCheck) " · with your phone: fewer questions" else " · timed by your phone", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
+            phonePlan?.let { Text(if (it.tvCheck) stringResource(R.string.checkup_screen_phone_fewer, dev.nitrate.core.setup.PhoneCheck.words(it)) else stringResource(R.string.checkup_screen_phone_timed, dev.nitrate.core.setup.PhoneCheck.words(it)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp)) }
         }
         // Your setup first: what the box reads and the checks found, one line each; the checks below confirm it.
         if (onYourSetup != null && s != null) item(key = "your-setup") {
             val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
             val verdicts = dev.nitrate.core.playback.YourSetup.verdicts(rememberDisplaySeen(), output, s, facts?.report, caps = container.capabilities)
-            Heading("Your setup")
+            Heading(stringResource(R.string.checkup_screen_your_setup))
             androidx.tv.material3.ListItem(
                 selected = false,
                 onClick = onYourSetup,
@@ -120,16 +126,16 @@ fun CheckupScreen(
                 },
                 supportingContent = {
                     // Each with where it came from ("measured by your phone", "you answered"…).
-                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.brief }.ifEmpty { "Nothing to fix" })
+                    Text(verdicts.filter { it.state != dev.nitrate.core.playback.YourSetup.State.GOOD }.joinToString(" · ") { it.brief }.ifEmpty { stringResource(R.string.checkup_screen_nothing_to_fix) })
                 },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = if (Checkup.runOrder(items).isEmpty() && phonePlan == null) Modifier.focusRequester(first) else Modifier,
             )
         }
         val groups = listOf(
-            "To run" to items.filter { it.due },
-            "Up to date" to items.filter { it.state == CheckupState.UP_TO_DATE },
-            "Not available here" to items.filter { it.state == CheckupState.NOT_HERE },
+            toRunTitle to items.filter { it.due },
+            upToDateTitle to items.filter { it.state == CheckupState.UP_TO_DATE },
+            notHereTitle to items.filter { it.state == CheckupState.NOT_HERE },
         ).filter { it.second.isNotEmpty() }
         groups.forEachIndexed { g, (title, list) ->
             item(key = "h/$title") { Heading(title) }
@@ -146,11 +152,11 @@ fun CheckupScreen(
         }
         val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
         if (outputs.size > 1 || outputs.any { !it.inUse }) {
-            item(key = "outputs") { Heading("Audio outputs") }
+            item(key = "outputs") { Heading(stringResource(R.string.checkup_screen_audio_outputs)) }
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
                     selected = false, onClick = { if (o.inUse) onOpen(CheckupPart.SPEAKERS) },
-                    headlineContent = { Text(o.label + if (o.inUse) " · in use" else "") },
+                    headlineContent = { Text(if (o.inUse) stringResource(R.string.checkup_screen_output_in_use, o.label) else o.label) },
                     supportingContent = { Text(Checkup.outputDetail(o, ::dateOf)) },
                     modifier = Modifier.widthIn(max = 860.dp),
                 )
@@ -158,21 +164,21 @@ fun CheckupScreen(
         }
         // Software the Checkup watches, and a way to say an update it can't see happened.
         item(key = "software") {
-            Heading("Software")
+            Heading(stringResource(R.string.checkup_screen_software))
             settings?.versions?.let { v ->
                 listOfNotNull(v[Checkup.VERSION_RECEIVER], v[Checkup.VERSION_SYSTEM]).forEach { stamp ->
                     ListItem(
                         selected = false, onClick = {},
                         headlineContent = { Text(stamp.label) },
-                        supportingContent = { Text(stamp.version + (stamp.sinceMs.takeIf { it > 0 }?.let { " · since ${dateOf(it)}" } ?: "")) },
+                        supportingContent = { Text(stamp.sinceMs.takeIf { it > 0 }?.let { stringResource(R.string.checkup_screen_version_since, stamp.version, dateOf(it)) } ?: stamp.version) },
                         modifier = Modifier.widthIn(max = 860.dp),
                     )
                 }
             }
             ListItem(
                 selected = false, onClick = { confirmUpdated = true },
-                headlineContent = { Text("TV or receiver updated") },
-                supportingContent = { Text("For devices that do not report it · their timing checks become due") },
+                headlineContent = { Text(stringResource(R.string.checkup_screen_updated_item)) },
+                supportingContent = { Text(stringResource(R.string.checkup_screen_updated_item_detail)) },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.widthIn(max = 860.dp),
             )
@@ -180,11 +186,11 @@ fun CheckupScreen(
         val disagree = settings?.let { dev.nitrate.core.playback.DevicePlays.disagreements(dev.nitrate.core.playback.DevicePlays.rows(container.capabilities, it)) } ?: 0
         if (disagree > 0) {
             item(key = "formats") {
-                Heading("Formats")
+                Heading(stringResource(R.string.checkup_screen_formats))
                 ListItem(
                     selected = false, onClick = onFormats,
-                    headlineContent = { Text("Warning: $disagree disagree") },
-                    supportingContent = { Text("What this device plays") },
+                    headlineContent = { Text(stringResource(R.string.checkup_screen_disagree, disagree)) },
+                    supportingContent = { Text(stringResource(R.string.checkup_screen_device_plays)) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
@@ -193,11 +199,11 @@ fun CheckupScreen(
         val plays = settings?.let(Checkup::fromPlays) ?: 0
         if (plays > 0) {
             item(key = "plays") {
-                Heading("From your plays")
+                Heading(stringResource(R.string.checkup_screen_from_plays))
                 ListItem(
                     selected = false, onClick = onFromPlays,
-                    headlineContent = { Text("$plays ${if (plays == 1) "suggestion" else "suggestions"}") },
-                    supportingContent = { Text("Picture & Sound") },
+                    headlineContent = { Text(pluralStringResource(R.plurals.checkup_screen_suggestions, plays, plays)) },
+                    supportingContent = { Text(stringResource(R.string.checkup_screen_picture_sound)) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
@@ -205,11 +211,11 @@ fun CheckupScreen(
         }
         if (newSteps.isNotEmpty()) {
             item(key = "setup") {
-                Heading("New since your setup")
+                Heading(stringResource(R.string.checkup_screen_new_since_setup))
                 ListItem(
                     selected = false, onClick = { container.setup.runOnly(newSteps.toSet()) },
                     headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
-                    supportingContent = { Text("Only these · nothing else is asked again") },
+                    supportingContent = { Text(stringResource(R.string.checkup_screen_only_these)) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
@@ -217,11 +223,11 @@ fun CheckupScreen(
         }
         if (snap != null && undo.isNotEmpty()) {
             item(key = "undo") {
-                Heading("Undo")
+                Heading(stringResource(R.string.checkup_screen_undo))
                 ListItem(
                     selected = false, onClick = { confirmUndo = true },
-                    headlineContent = { Text("Settings from before ${partTitle(snap.part)}") },
-                    supportingContent = { Text("${dateOf(snap.atMs)} · ${undo.size} ${if (undo.size == 1) "change" else "changes"}") },
+                    headlineContent = { Text(stringResource(R.string.checkup_screen_settings_before, partTitle(snap.part))) },
+                    supportingContent = { Text(pluralStringResource(R.plurals.checkup_screen_undo_changes, undo.size, undo.size, dateOf(snap.atMs))) },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
@@ -231,15 +237,15 @@ fun CheckupScreen(
 
     if (confirmUpdated) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { confirmUpdated = false }) {
         val focus = remember { FocusRequester() }
-        Text("TV or receiver updated?", style = MaterialTheme.typography.headlineSmall)
-        Text("TV & receiver check, sound timing and audio sync come due", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.checkup_screen_updated_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.checkup_screen_updated_note), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
             Button(onClick = {
                 confirmUpdated = false
                 scope.launch { container.saidUpdated() }
                 runCatching { first.requestFocus() }
-            }, modifier = Modifier.focusRequester(focus)) { Text("Updated") }
-            OutlinedButton(onClick = { confirmUpdated = false }) { Text("Cancel") }
+            }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.checkup_screen_updated)) }
+            OutlinedButton(onClick = { confirmUpdated = false }) { Text(stringResource(R.string.checkup_screen_cancel)) }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -260,19 +266,19 @@ fun CheckupScreen(
 
     if (confirmUndo && s != null && snap != null) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { confirmUndo = false }, width = 640) {
         val focus = remember { FocusRequester() }
-        Text("Put these back?", style = MaterialTheme.typography.headlineSmall)
-        Text("As before ${partTitle(snap.part)} · ${dateOf(snap.atMs)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.checkup_screen_put_back_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.checkup_screen_as_before, partTitle(snap.part), dateOf(snap.atMs)), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         undo.forEach { d ->
             Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyLarge)
         }
-        Text("Check results are kept", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.checkup_screen_results_kept), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
             Button(onClick = {
                 confirmUndo = false
                 scope.launch { container.playbackSettings.undoChecks() }
                 runCatching { first.requestFocus() }
-            }, modifier = Modifier.focusRequester(focus)) { Text("Put back") }
-            OutlinedButton(onClick = { confirmUndo = false }) { Text("Keep them") }
+            }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.checkup_screen_put_back)) }
+            OutlinedButton(onClick = { confirmUndo = false }) { Text(stringResource(R.string.checkup_screen_keep)) }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -285,9 +291,10 @@ private fun Heading(text: String) {
 
 @Composable
 private fun CheckupLine(item: CheckupItem, modifier: Modifier, onClick: () -> Unit) {
+    val lastRun = item.lastMs?.let { stringResource(R.string.checkup_screen_last_run, dateOf(it)) }
     val detail = buildList {
         if (item.reasons.isNotEmpty()) addAll(item.reasons) else if (item.state == CheckupState.TO_DO) add(item.part.covers)
-        item.lastMs?.let { add("Last run ${dateOf(it)}") }
+        lastRun?.let { add(it) }
         if (item.due) add(item.part.takes)
         // A part the phone can do says so ("With your phone: fewer questions").
         dev.nitrate.core.setup.PhoneCheck.line(item)?.let(::add)

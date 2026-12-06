@@ -36,6 +36,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -47,6 +48,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.nitrate.core.pages.DisplayProfiles
+import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
 /** Room the profile corner takes at the top end of every menu page (kept clear by `ThemedPage`). */
@@ -58,7 +60,7 @@ internal val LocalCornerRoom = androidx.compose.runtime.staticCompositionLocalOf
 /** Who's signed in, for the profile corner: their name and their Jellyfin picture, if they have one. */
 internal data class CornerAccount(val name: String, val imageUrl: String?) {
     /** What a screen reader says for the avatar. */
-    val spoken get() = if (name.isBlank()) "Your account" else "$name, account"
+    val spoken @androidx.compose.runtime.Composable get() = if (name.isBlank()) stringResource(R.string.profile_corner_your_account) else stringResource(R.string.profile_corner_account_spoken, name)
     val initial get() = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
 }
 
@@ -117,12 +119,12 @@ internal fun ProfileCorner(
     ) {
         if (onSearch != null) CornerButton(
             onClick = onSearch,
-            spoken = "Search",
+            spoken = stringResource(R.string.profile_corner_search),
             modifier = Modifier.focusRequester(searchFocus).onFocusChanged { onSearchButton = it.isFocused },
         ) { tint -> Icon(Icons.Filled.Search, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp)) }
         // Settings is in the avatar's panel: the Checkup's mark shows on the avatar too.
         val nudge = dev.nitrate.tv.ui.pages.LocalTvContainer.current?.checkupNudge?.collectAsState()?.value == true
-        CornerButton(onClick = onAvatar, spoken = if (nudge) "${account.spoken}, checks to run in Settings" else account.spoken, modifier = Modifier.focusRequester(avatarFocus)) { _ ->
+        CornerButton(onClick = onAvatar, spoken = if (nudge) stringResource(R.string.profile_corner_avatar_nudge, account.spoken) else account.spoken, modifier = Modifier.focusRequester(avatarFocus)) { _ ->
             androidx.compose.foundation.layout.Box {
                 Avatar(account, 46.dp)
                 if (nudge) CheckupDot(Modifier.align(Alignment.TopEnd).offset(x = (-5).dp, y = 5.dp)) // inside the round button
@@ -190,11 +192,11 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (asking) {
-                Text("Sign out?", style = MaterialTheme.typography.headlineSmall)
-                Text("You will need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.profile_corner_sign_out_title), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.profile_corner_sign_out_note), style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    androidx.tv.material3.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
-                    androidx.tv.material3.OutlinedButton(onClick = then(actions.onSignOut)) { Text("Sign out") }
+                    androidx.tv.material3.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.profile_corner_cancel)) }
+                    androidx.tv.material3.OutlinedButton(onClick = then(actions.onSignOut)) { Text(stringResource(R.string.profile_corner_sign_out)) }
                 }
                 LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 return@Column
@@ -202,7 +204,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
             Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(account, 64.dp)
                 Column {
-                    Text(account.name.ifBlank { "Your account" }, style = MaterialTheme.typography.headlineSmall)
+                    Text(account.name.ifBlank { stringResource(R.string.profile_corner_your_account) }, style = MaterialTheme.typography.headlineSmall)
                     container?.server?.serverUrl?.takeIf { it.isNotBlank() }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                     }
@@ -213,8 +215,8 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                     selected = false,
                     onClick = then(profiles),
                     onLongClick = actions.onQuickSwitch?.let { then(it) },
-                    headlineContent = { Text("Switch user") },
-                    supportingContent = { Text("Other users and servers") },
+                    headlineContent = { Text(stringResource(R.string.profile_corner_switch_user)) },
+                    supportingContent = { Text(stringResource(R.string.profile_corner_switch_user_detail)) },
                     modifier = Modifier.focusRequester(first),
                 )
             }
@@ -222,7 +224,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                 ListItem(
                     selected = false,
                     onClick = then(settings),
-                    headlineContent = { Text("Settings") },
+                    headlineContent = { Text(stringResource(R.string.profile_corner_settings)) },
                     modifier = if (actions.onProfiles == null) Modifier.focusRequester(first) else Modifier,
                 )
             }
@@ -233,13 +235,13 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                 val mine by remember(user) { store.profiles(user) }.collectAsState(emptyList())
                 val active by remember(user) { store.activeProfile(user) }.collectAsState(store.deviceKind.builtInId)
                 if (mine.isNotEmpty()) {
-                    Text("Display profile", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.profile_corner_display_profile), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
                     (DisplayProfiles.BUILT_IN.filter { it.id == store.deviceKind.builtInId } + mine).forEach { p ->
                         ListItem(
                             selected = p.id == active,
                             onClick = { scope.launch { store.useProfile(user, p.id) } },
                             headlineContent = { Text(p.name) },
-                            supportingContent = { Text(if (p.id == active) "Used on this TV" else "Use on this TV") },
+                            supportingContent = { Text(if (p.id == active) stringResource(R.string.profile_corner_profile_used) else stringResource(R.string.profile_corner_profile_use)) },
                         )
                     }
                 }
@@ -248,7 +250,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
                 ListItem(
                     selected = false,
                     onClick = if (easy) ({ asking = true }) else then(signOut),
-                    headlineContent = { Text("Sign out") },
+                    headlineContent = { Text(stringResource(R.string.profile_corner_sign_out)) },
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }

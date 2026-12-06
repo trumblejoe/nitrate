@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -59,6 +60,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.PlayMethod
 import dev.nitrate.core.model.PlaybackPlan
+import dev.nitrate.tv.R
 
 internal const val SEEK_BACK_MS = 10_000L
 internal const val SEEK_FORWARD_MS = 30_000L
@@ -142,7 +144,7 @@ internal fun PlayerControls(
             }
             plan?.takeIf { it.method != PlayMethod.DIRECT_PLAY }?.let {
                 Text(
-                    if (it.method == PlayMethod.TRANSCODE) "Transcoding" else "Direct stream",
+                    if (it.method == PlayMethod.TRANSCODE) stringResource(R.string.player_controls_transcoding) else stringResource(R.string.player_controls_direct_stream),
                     style = MaterialTheme.typography.labelMedium,
                     color = Color.White.copy(alpha = 0.6f),
                     modifier = Modifier.padding(start = 12.dp),
@@ -198,7 +200,7 @@ internal fun TitleCardView(card: TitleCard, onClick: () -> Unit, modifier: Modif
                 }
                 if (card.now) {
                     Text(
-                        "Now", style = MaterialTheme.typography.labelSmall, color = Color.Black,
+                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
                         modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 } else if (user.played && prefs.watchedMarks) {
@@ -274,7 +276,7 @@ internal fun ChapterCard(index: Int, chapter: dev.nitrate.core.model.Chapter, ti
                 }
                 if (playing) {
                     Text(
-                        "Now", style = MaterialTheme.typography.labelSmall, color = Color.Black,
+                        stringResource(R.string.player_controls_now_badge), style = MaterialTheme.typography.labelSmall, color = Color.Black,
                         modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
@@ -354,9 +356,10 @@ internal fun PlayerButton(label: String, onClick: () -> Unit, modifier: Modifier
 /** Play/pause as a round button with its symbol, so it reads as the main control. */
 @Composable
 private fun PlayPauseButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val spoken = if (playing) stringResource(R.string.player_controls_pause) else stringResource(R.string.player_controls_play)
     Button(
         onClick = onClick,
-        modifier = modifier.semantics { contentDescription = if (playing) "Pause" else "Play" },
+        modifier = modifier.semantics { contentDescription = spoken },
         shape = ButtonDefaults.shape(CircleShape),
         contentPadding = PaddingValues(12.dp),
         colors = playerButtonColors(),
@@ -391,6 +394,8 @@ private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: 
     val accent = MaterialTheme.colorScheme.primary
     val fraction = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
     val barHeight = if (focused) 12.dp else 6.dp
+    val positionWords = stringResource(R.string.player_controls_position)
+    val positionState = stringResource(R.string.player_controls_position_state, formatTime(position), formatTime(duration))
     Column {
         Box(
             Modifier
@@ -400,8 +405,8 @@ private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: 
                 .onFocusChanged { focused = it.isFocused }
                 // Spoken as where you are, e.g. "Position: 12:04 of 1:58:30".
                 .semantics {
-                    contentDescription = "Position"
-                    stateDescription = "${formatTime(position)} of ${formatTime(duration)}"
+                    contentDescription = positionWords
+                    stateDescription = positionState
                 }
                 .onKeyEvent { event ->
                     if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -436,7 +441,7 @@ private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(position), style = MaterialTheme.typography.labelMedium, color = Color.White)
             if (focused) {
-                Text("◀  ${SEEK_BACK_MS / 1000} s back   ·   ${SEEK_FORWARD_MS / 1000} s forward  ▶", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+                Text(stringResource(R.string.player_controls_seek_hint, SEEK_BACK_MS / 1000, SEEK_FORWARD_MS / 1000), style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
             }
             Text("-" + formatTime((duration - position).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = Color.White)
         }

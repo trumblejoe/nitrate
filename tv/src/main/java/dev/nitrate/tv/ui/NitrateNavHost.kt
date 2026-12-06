@@ -3,6 +3,7 @@ package dev.nitrate.tv.ui
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
+import dev.nitrate.tv.R
 import kotlinx.coroutines.flow.map
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
@@ -906,7 +907,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     }
                 }
                 is dev.nitrate.core.events.ServerEvent.General -> when (e.name) {
-                    "DisplayMessage" -> message = (e.arguments["Header"] ?: "Message") to e.arguments["Text"].orEmpty()
+                    "DisplayMessage" -> message = (e.arguments["Header"] ?: context.getString(R.string.nitrate_nav_host_message)) to e.arguments["Text"].orEmpty()
                     "VolumeUp", "VolumeDown", "ToggleMute", "Mute", "Unmute" -> {
                         val audio = context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                         val dir = when (e.name) {
@@ -996,10 +997,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container.remote.sessionStarts.collect { ask ->
             val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }
             val item = runCatching { container.server.getItem(ask.itemId) }.getOrNull()
-            val error = if (item == null) "That title is not on the server" else
+            val error = if (item == null) context.getString(R.string.nitrate_nav_host_title_missing) else
                 container.startWatchingNow(item, group, gatherMinutes = dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES)
             if (error != null || item == null) {
-                message = "Could not start the Group Watch Session" to (error ?: "")
+                message = context.getString(R.string.nitrate_nav_host_session_failed) to (error ?: "")
             } else {
                 // In place of a player already open (Back doesn't return to it).
                 if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()

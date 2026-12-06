@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
@@ -30,6 +31,7 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.YourSetup
+import dev.nitrate.tv.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -90,9 +92,9 @@ fun YourSetupScreen(
         verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 28.dp).verticalScroll(rememberScrollState()),
     ) {
-        Text("Your setup", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.your_setup_title), style = MaterialTheme.typography.headlineMedium)
         Text(
-            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { "audio up to $it channels" }).joinToString(" · ").ifEmpty { "Read live from this box" },
+            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { stringResource(R.string.your_setup_audio_channels, it) }).joinToString(" · ").ifEmpty { stringResource(R.string.your_setup_read_live) },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         verdicts.forEachIndexed { i, v ->
@@ -129,17 +131,17 @@ fun YourSetupScreen(
                 v.offers.forEach { o -> OutlinedButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
             }
         }
-        Text("How it is connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.your_setup_how_connected), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         WiringRow(s, update)
-        Text("Take a closer look", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text(stringResource(R.string.your_setup_closer_look), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         ScreenSheetRow({ container.platform.hdmiReport() }, s, update, sendLog = { container.server.sendClientLog(it) })
         WiringGuideRow(s, output?.name)
-        ListItem(selected = false, onClick = { straightIn = true }, headlineContent = { Text("Test straight into the TV") },
-            supportingContent = { Text(s.straightIn?.let { r -> "Done ${dateOf(r.atMs)}: " + (r.hdr.sorted().joinToString(", ").ifEmpty { "no HDR offered" }) } ?: "Distinguishes a TV without HDR from a device that drops it") })
-        ListItem(selected = false, onClick = onTvCheck, headlineContent = { Text("TV & receiver check") }, supportingContent = { Text("Plays clips and asks what the TV and receiver show") })
-        ListItem(selected = false, onClick = onDevicePlays, headlineContent = { Text("What this device plays") }, supportingContent = { Text("Reported, checked and chosen, per format") })
-        if (s.tvHdr != null) ListItem(selected = false, onClick = { update { it.copy(tvHdr = null) } }, headlineContent = { Text("Forget my answer about HDR") },
-            supportingContent = { Text(if (s.tvHdr == true) "You said your TV supports HDR" else "You said your TV does not support HDR") })
+        ListItem(selected = false, onClick = { straightIn = true }, headlineContent = { Text(stringResource(R.string.your_setup_straight_in)) },
+            supportingContent = { Text(s.straightIn?.let { r -> stringResource(R.string.your_setup_straight_in_done, dateOf(r.atMs), r.hdr.sorted().joinToString(", ").ifEmpty { stringResource(R.string.your_setup_no_hdr) }) } ?: stringResource(R.string.your_setup_straight_in_detail)) })
+        ListItem(selected = false, onClick = onTvCheck, headlineContent = { Text(stringResource(R.string.your_setup_tv_check)) }, supportingContent = { Text(stringResource(R.string.your_setup_tv_check_detail)) })
+        ListItem(selected = false, onClick = onDevicePlays, headlineContent = { Text(stringResource(R.string.your_setup_device_plays)) }, supportingContent = { Text(stringResource(R.string.your_setup_device_plays_detail)) })
+        if (s.tvHdr != null) ListItem(selected = false, onClick = { update { it.copy(tvHdr = null) } }, headlineContent = { Text(stringResource(R.string.your_setup_forget_hdr)) },
+            supportingContent = { Text(if (s.tvHdr == true) stringResource(R.string.your_setup_said_hdr) else stringResource(R.string.your_setup_said_no_hdr)) })
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     if (guide) WiringGuideDialog(s, output?.name) { guide = false }
@@ -166,16 +168,16 @@ private fun StraightInTest(
     var saved by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss = onDismiss, width = 900) {
-        Text("Test straight into the TV", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.your_setup_straight_in), style = MaterialTheme.typography.headlineSmall)
         listOf(
-            "Move the box's HDMI cable from the receiver to the TV, and switch the TV to that input",
-            "Wait here: the line below turns green once the box has read the TV (restart the box if it has not within a minute)",
-            "Save, then put the cable back",
+            stringResource(R.string.your_setup_step_move),
+            stringResource(R.string.your_setup_step_wait),
+            stringResource(R.string.your_setup_step_save),
         ).forEachIndexed { n, step -> Text("${n + 1} · $step", style = MaterialTheme.typography.bodyLarge) }
         Text(
-            if (saved) "Saved · put the box back the way it was"
-            else if (fresh) "The box has read the TV: " + (hdr.joinToString(", ").ifEmpty { "no HDR offered" }) + " · audio " + (claims.orEmpty().joinToString(", ").ifEmpty { "decoded here" })
-            else "Waiting for the box to read the TV…",
+            if (saved) stringResource(R.string.your_setup_saved)
+            else if (fresh) stringResource(R.string.your_setup_read_tv, hdr.joinToString(", ").ifEmpty { stringResource(R.string.your_setup_no_hdr) }, claims.orEmpty().joinToString(", ").ifEmpty { stringResource(R.string.your_setup_decoded_here) })
+            else stringResource(R.string.your_setup_waiting),
             style = MaterialTheme.typography.titleMedium,
             color = if (saved || fresh) Good else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
@@ -185,10 +187,10 @@ private fun StraightInTest(
                 update { it.copy(straightIn = dev.nitrate.core.playback.StraightInReading(hdr, System.currentTimeMillis(), claims.orEmpty())) }
                 saved = true
             }
-            if (saved) Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("Done") }
+            if (saved) Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.your_setup_done)) }
             else {
-                Button(onClick = save, enabled = fresh, modifier = Modifier.focusRequester(first)) { Text("Save this reading") }
-                OutlinedButton(onClick = save) { Text("Save anyway (it may still be the old reading)") }
+                Button(onClick = save, enabled = fresh, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.your_setup_save_reading)) }
+                OutlinedButton(onClick = save) { Text(stringResource(R.string.your_setup_save_anyway)) }
             }
         }
         LaunchedEffect(saved) { runCatching { first.requestFocus() } }

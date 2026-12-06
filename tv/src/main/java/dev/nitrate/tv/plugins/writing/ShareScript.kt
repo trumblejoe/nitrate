@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.Checkbox
@@ -27,6 +29,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.writing.SharedWriting
 import dev.nitrate.core.writing.SharedScriptInfo
 import dev.nitrate.core.writing.UserRef
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 
@@ -46,12 +49,13 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
     var byName by remember { mutableStateOf("") }
     var confirmStop by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     LaunchedEffect(localId) {
         runCatching {
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: "Could not reach the server" }
+        }.onFailure { error = it.message ?: context.getString(R.string.share_script_unreachable) }
         loading = false
         runCatching { first.requestFocus() }
     }
@@ -59,7 +63,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Could not reach the server" }
+            runCatching { block() }.onFailure { error = it.message ?: context.getString(R.string.share_script_unreachable) }
             busy = false
         }
     }
@@ -67,43 +71,43 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
     val current = info?.takeIf { it.members.isNotEmpty() || !it.isOwner(shared.userId) }
     val isOwner = current == null || current.isOwner(shared.userId)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(if (current == null) "Share this script" else "Shared script", style = MaterialTheme.typography.titleLarge)
+        Text(if (current == null) stringResource(R.string.share_script_title_share) else stringResource(R.string.share_script_title_shared), style = MaterialTheme.typography.titleLarge)
         when {
-            loading -> Text("Contacting the server…")
+            loading -> Text(stringResource(R.string.share_script_contacting))
             current != null && !isOwner -> {
-                Text("${current.owner.name} shared this with you. Writing with: " +
-                    (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name })
-                Text("Leaving keeps your own copy on this TV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.share_script_shared_by, current.owner.name,
+                    (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name }))
+                Text(stringResource(R.string.share_script_leave_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { act { shared.leave(localId); onMessage("You left: the script stays here as your own copy"); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text("Leave") }
-                    OutlinedButton(onClick = onDone) { Text("Back") }
+                    OutlinedButton(onClick = { act { shared.leave(localId); onMessage(context.getString(R.string.share_script_left)); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.share_script_leave)) }
+                    OutlinedButton(onClick = onDone) { Text(stringResource(R.string.share_script_back)) }
                 }
             }
             else -> {
                 Text(
-                    "Only those selected can open it",
+                    stringResource(R.string.share_script_only_selected),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (current == null) Button(onClick = {
-                        act { val made = shared.share(localId, chosen.toList()); onMessage("Shared with " + made.members.joinToString { it.name }); onDone() }
-                    }, enabled = !busy && chosen.isNotEmpty(), modifier = Modifier.focusRequester(first)) { Text("Share") }
-                    else Button(onClick = { act { shared.setMembers(localId, chosen.toList()); onMessage("Sharing updated"); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text("Save") }
-                    OutlinedButton(onClick = onDone) { Text("Back") }
+                        act { val made = shared.share(localId, chosen.toList()); onMessage(context.getString(R.string.share_script_shared_with, made.members.joinToString { it.name })); onDone() }
+                    }, enabled = !busy && chosen.isNotEmpty(), modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.share_script_share)) }
+                    else Button(onClick = { act { shared.setMembers(localId, chosen.toList()); onMessage(context.getString(R.string.share_script_updated)); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.share_script_save)) }
+                    OutlinedButton(onClick = onDone) { Text(stringResource(R.string.share_script_back)) }
                     if (current != null) OutlinedButton(onClick = {
-                        if (confirmStop) act { shared.stopSharing(localId); onMessage("Stopped sharing: everyone keeps their own copy"); onDone() } else confirmStop = true
-                    }, enabled = !busy) { Text(if (confirmStop) "Select again to stop sharing" else "Stop sharing") }
+                        if (confirmStop) act { shared.stopSharing(localId); onMessage(context.getString(R.string.share_script_stopped)); onDone() } else confirmStop = true
+                    }, enabled = !busy) { Text(if (confirmStop) stringResource(R.string.share_script_stop_confirm) else stringResource(R.string.share_script_stop)) }
                 }
                 // Servers can hide the list of people: invite by exact user name instead.
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TvTextField(byName, { byName = it }, "Add by user name", modifier = Modifier.weight(1f))
+                    TvTextField(byName, { byName = it }, stringResource(R.string.share_script_add_by_name), modifier = Modifier.weight(1f))
                     OutlinedButton(onClick = {
                         act {
                             val found = shared.findPerson(byName.trim())
-                            if (found == null) error = "No one called \"${byName.trim()}\" on this server."
+                            if (found == null) error = context.getString(R.string.share_script_no_one_called, byName.trim())
                             else { people = (people + found).distinctBy { it.id }; chosen = chosen + found.id; byName = "" }
                         }
-                    }, enabled = byName.isNotBlank() && !busy) { Text("Add") }
+                    }, enabled = byName.isNotBlank() && !busy) { Text(stringResource(R.string.share_script_add)) }
                 }
                 val list = (people + current?.members.orEmpty()).distinctBy { it.id }.sortedBy { it.name.lowercase() }
                 LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
@@ -129,13 +133,13 @@ internal fun SharedWithYouItems(shared: SharedWriting, linked: Set<String>, onOp
         value = runCatching { shared.list() }.getOrDefault(emptyList()).filter { it.id !in linked }
     }
     if (list.isEmpty()) return
-    Text("Shared with you", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    Text(stringResource(R.string.share_script_shared_with_you), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     list.forEach { s ->
         ListItem(
             selected = false,
             onClick = { onOpen(s) },
             headlineContent = { Text(s.title) },
-            supportingContent = { Text("From ${s.owner.name}") },
+            supportingContent = { Text(stringResource(R.string.share_script_from, s.owner.name)) },
         )
     }
 }

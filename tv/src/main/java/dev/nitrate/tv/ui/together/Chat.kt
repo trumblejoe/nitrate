@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,6 +50,7 @@ import dev.nitrate.core.companion.Notes
 import dev.nitrate.core.companion.QuickPicks
 import dev.nitrate.core.companion.TimelineNote
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -154,12 +156,12 @@ internal fun ChatComposer(
     // The text field with Send beside it (one line, so the panel keeps room for what was said).
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TvTextField(
-            draft, onDraft, "Type a message",
+            draft, onDraft, stringResource(R.string.chat_placeholder),
             modifier = Modifier.weight(1f).focusRequester(field).focusProperties { up = if (hasLines) lines else firstReaction },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
         )
-        Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank(), modifier = Modifier.focusProperties { up = if (hasLines) lines else firstReaction }) { Text("Send") }
+        Button(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank(), modifier = Modifier.focusProperties { up = if (hasLines) lines else firstReaction }) { Text(stringResource(R.string.chat_send)) }
     }
 }
 
@@ -178,26 +180,27 @@ fun ChatPanel(chat: GroupChat, groupName: String?, positionMs: () -> Long?, modi
     val list = rememberLazyListState()
     LaunchedEffect(messages.size) { if (messages.isNotEmpty()) list.scrollToItem(messages.size - 1) }
     LaunchedEffect(Unit) { if (autoFocus) runCatching { firstReaction.requestFocus() } }
+    val couldNotSend = stringResource(R.string.chat_could_not_send)
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: "Could not send" }
+                .onFailure { problem = it.message ?: couldNotSend }
         }
     }
     Column(
         modifier.width(440.dp).fillMaxHeight().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Chat" + (groupName?.let { " · $it" } ?: ""), style = MaterialTheme.typography.titleLarge)
+        Text(groupName?.let { stringResource(R.string.chat_title_group, it) } ?: stringResource(R.string.chat_title), style = MaterialTheme.typography.titleLarge)
         when (status) {
-            GroupChat.Status.CONNECTING -> "Connecting…"
-            GroupChat.Status.RECONNECTING -> "Reconnecting…"
-            GroupChat.Status.NOT_ALLOWED -> "This group's chat is not available."
+            GroupChat.Status.CONNECTING -> stringResource(R.string.chat_connecting)
+            GroupChat.Status.RECONNECTING -> stringResource(R.string.chat_reconnecting)
+            GroupChat.Status.NOT_ALLOWED -> stringResource(R.string.chat_not_allowed)
             else -> null
         }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (messages.isEmpty()) item {
-                Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.chat_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(messages, key = { it.seq }) { Bubble(it) }
         }

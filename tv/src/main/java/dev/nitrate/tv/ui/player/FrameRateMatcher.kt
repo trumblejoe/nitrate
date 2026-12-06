@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -23,6 +24,7 @@ import dev.nitrate.android.playback.PlaybackSession
 import dev.nitrate.core.playback.DisplayMode
 import dev.nitrate.core.playback.DisplayModes
 import dev.nitrate.core.playback.FrameRateMatch
+import dev.nitrate.tv.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -74,7 +76,7 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
         if (target == null) {
             val judder = DisplayModes.cadence(rate, current.refreshRate) == DisplayModes.Cadence.JUDDER
             session.note(if (!judder) "Refresh rate: already suits the video, no switch" else "Refresh rate: no mode at ${current.width}x${current.height} suits ${hz(rate)} fps, no switch")
-            if (judder) session.tell("This TV offers no refresh rate that suits ${hz(rate)} fps at ${current.width}x${current.height}" + if (isFireTv()) ". On Fire TV, check Match Original Frame Rate in Settings → Display & Sounds → Display." else ".")
+            if (judder) session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_no_mode_fire_tv else R.string.frame_rate_matcher_no_mode, hz(rate), current.width, current.height))
             return@switch
         }
         session.note("Refresh rate: asking for ${target.width}x${target.height} @ ${hz(target.refreshRate)} Hz (mode ${target.id})")
@@ -119,8 +121,7 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
                 if (pause) session.recheckAudioOutput()
             } else {
                 // Fire TV only lets apps change the rate with its own setting on.
-                session.tell(if (isFireTv()) "The TV stayed at ${hz(now.refreshRate)} Hz. On Fire TV, turn on Match Original Frame Rate in Settings → Display & Sounds → Display."
-                    else "The TV stayed at ${hz(now.refreshRate)} Hz: this device or TV did not allow the change.")
+                session.tell(context.getString(if (isFireTv()) R.string.frame_rate_matcher_stayed_fire_tv else R.string.frame_rate_matcher_stayed, hz(now.refreshRate)))
             }
         } finally {
             switching = false
@@ -229,7 +230,7 @@ fun MatchingRefreshRate(title: String?) {
         androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
             title?.let { androidx.tv.material3.Text(it, style = androidx.tv.material3.MaterialTheme.typography.headlineSmall, color = androidx.compose.ui.graphics.Color.White) }
             androidx.tv.material3.Text(
-                "Matching the TV to this video…", style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
+                stringResource(R.string.frame_rate_matcher_matching), style = androidx.tv.material3.MaterialTheme.typography.bodyMedium,
                 color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f), modifier = androidx.compose.ui.Modifier.padding(top = 8.dp),
             )
         }

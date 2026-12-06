@@ -1,5 +1,8 @@
 package dev.nitrate.tv.plugins.writing
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,6 +75,7 @@ import dev.nitrate.core.writing.story.Story
 import dev.nitrate.core.writing.story.StoryColors
 import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -130,12 +134,12 @@ private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${ctx.scenes.size} scenes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { adding = !adding }) { Text(if (adding) "Cancel" else "Add scene") }
+                Text(pluralStringResource(R.plurals.story_tv_scene_count, ctx.scenes.size, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { adding = !adding }) { Text(if (adding) stringResource(R.string.story_tv_cancel) else stringResource(R.string.story_tv_add_scene)) }
             }
             if (adding) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TvTextField(heading, { heading = it }, "Scene heading", modifier = Modifier.weight(1f))
-                Button(onClick = { ctx.applyText(Outline.add(ctx.text, heading, null)); adding = false; heading = "INT. " }, enabled = heading.trim().length > 4) { Text("Add") }
+                TvTextField(heading, { heading = it }, stringResource(R.string.story_tv_scene_heading), modifier = Modifier.weight(1f))
+                Button(onClick = { ctx.applyText(Outline.add(ctx.text, heading, null)); adding = false; heading = "INT. " }, enabled = heading.trim().length > 4) { Text(stringResource(R.string.story_tv_add)) }
             }
         }
         items(ctx.scenes, key = { it.id ?: "i${it.index}" }) { scene ->
@@ -151,7 +155,7 @@ private fun ScenesTv(ctx: StoryContext, onOpen: (String) -> Unit) {
                 supportingContent = {
                     val facts = listOfNotNull(
                         meta?.synopsis?.takeIf { it.isNotBlank() }, meta?.status?.label, meta?.assigneeName?.let { "→ $it" },
-                        scene.characters.takeIf { it.isNotEmpty() }?.joinToString(), "$comments comment${if (comments == 1) "" else "s"}".takeIf { comments > 0 },
+                        scene.characters.takeIf { it.isNotEmpty() }?.joinToString(), pluralStringResource(R.plurals.story_tv_comments, comments, comments).takeIf { comments > 0 },
                     )
                     if (facts.isNotEmpty()) Text(facts.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 },
@@ -170,23 +174,23 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
     val first = remember { FocusRequester() }
     fun move(to: Int) { Outline.move(ctx.text, sceneId, to)?.let(ctx.applyText) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(scene?.heading ?: "Scene", style = MaterialTheme.typography.titleLarge)
-        meta.record?.let { Text("Changed by ${it.updatedByName ?: "someone"} · ${whenText(it.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text(scene?.heading ?: stringResource(R.string.story_tv_scene), style = MaterialTheme.typography.titleLarge)
+        meta.record?.let { Text(stringResource(R.string.story_tv_changed_by, it.updatedByName ?: stringResource(R.string.story_tv_someone), whenText(it.updatedAt)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
-            scene?.let { s -> OutlinedButton(onClick = { ctx.openInScript(s) }) { Text("Show in script") } }
+            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
+            scene?.let { s -> OutlinedButton(onClick = { ctx.openInScript(s) }) { Text(stringResource(R.string.story_tv_show_in_script)) } }
             if (scene != null) {
-                OutlinedButton(onClick = { move(scene.index - 1) }, enabled = scene.index > 0) { Text("Move up") }
-                OutlinedButton(onClick = { move(scene.index + 2) }, enabled = scene.index < ctx.scenes.size - 1) { Text("Move down") }
-                OutlinedButton(onClick = { move(0) }, enabled = scene.index > 0) { Text("To start") }
-                OutlinedButton(onClick = { move(ctx.scenes.size) }, enabled = scene.index < ctx.scenes.size - 1) { Text("To end") }
+                OutlinedButton(onClick = { move(scene.index - 1) }, enabled = scene.index > 0) { Text(stringResource(R.string.story_tv_move_up)) }
+                OutlinedButton(onClick = { move(scene.index + 2) }, enabled = scene.index < ctx.scenes.size - 1) { Text(stringResource(R.string.story_tv_move_down)) }
+                OutlinedButton(onClick = { move(0) }, enabled = scene.index > 0) { Text(stringResource(R.string.story_tv_to_start)) }
+                OutlinedButton(onClick = { move(ctx.scenes.size) }, enabled = scene.index < ctx.scenes.size - 1) { Text(stringResource(R.string.story_tv_to_end)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TvTextField(synopsis, { synopsis = it }, "What happens", modifier = Modifier.weight(1f))
-            Button(onClick = { ctx.changeStory(listOf(Story.sceneMeta(sceneId, synopsis = synopsis))) }, enabled = synopsis != meta.synopsis) { Text("Save") }
+            TvTextField(synopsis, { synopsis = it }, stringResource(R.string.story_tv_what_happens), modifier = Modifier.weight(1f))
+            Button(onClick = { ctx.changeStory(listOf(Story.sceneMeta(sceneId, synopsis = synopsis))) }, enabled = synopsis != meta.synopsis) { Text(stringResource(R.string.story_tv_save)) }
         }
-        Text("Colour", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.story_tv_colour), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StoryColors.SCENE.forEachIndexed { i, c ->
                 FilterChip(meta.color == i, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, color = i))) }, leadingIcon = {
@@ -194,19 +198,19 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
                 }) { Text(StoryColors.SCENE_NAMES[i]) }
             }
         }
-        Text("Progress", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.story_tv_progress), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }) { Text("Not set") }
+            FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }) { Text(stringResource(R.string.story_tv_not_set)) }
             SceneStatus.entries.forEach { st -> FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }) { Text(st.label) } }
         }
-        Text("Who is writing it", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.story_tv_who_writing), style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(meta.assigneeId == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) }) { Text("No one") }
+            FilterChip(meta.assigneeId == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) }) { Text(stringResource(R.string.story_tv_no_one)) }
             ctx.people.forEach { p -> FilterChip(meta.assigneeId == p.id, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = p.id to p.name))) }) { Text(p.name) } }
         }
         scene?.let { s ->
-            if (s.characters.isNotEmpty()) Text("Speaking: " + s.characters.joinToString(), style = MaterialTheme.typography.bodyMedium)
-            s.location?.let { Text("Where: $it", style = MaterialTheme.typography.bodyMedium) }
+            if (s.characters.isNotEmpty()) Text(stringResource(R.string.story_tv_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodyMedium)
+            s.location?.let { Text(stringResource(R.string.story_tv_where, it), style = MaterialTheme.typography.bodyMedium) }
         }
         CommentsTv(ctx, "scene:$sceneId")
         ctx.history?.let { HistoryTv(ctx, it, Story.sceneRecordId(sceneId), RecordTypes.SCENE, sceneId) }
@@ -229,12 +233,12 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
             items(lists, key = { it.id }) { l ->
                 FilterChip(l.id == list?.id, { listId = l.id }, modifier = if (l.id == list?.id) Modifier.focusRequester(first) else Modifier) { Text(l.name) }
             }
-            item { OutlinedButton(onClick = { adding = "list"; name = "" }) { Text("+ List") } }
-            item { OutlinedButton(onClick = { adding = "entry"; name = "" }, enabled = list != null) { Text("+ ${list?.name ?: "Entry"}") } }
+            item { OutlinedButton(onClick = { adding = "list"; name = "" }) { Text(stringResource(R.string.story_tv_add_list)) } }
+            item { OutlinedButton(onClick = { adding = "entry"; name = "" }, enabled = list != null) { Text(stringResource(R.string.story_tv_add_entry, list?.name ?: stringResource(R.string.story_tv_entry))) } }
         }
         adding?.let { what ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TvTextField(name, { name = it }, if (what == "list") "New list's name (Props, Themes…)" else "Name", modifier = Modifier.weight(1f))
+                TvTextField(name, { name = it }, if (what == "list") stringResource(R.string.story_tv_new_list_name) else stringResource(R.string.story_tv_name), modifier = Modifier.weight(1f))
                 Button(onClick = {
                     if (what == "list") ctx.changeStory(listOf(Story.setList("l-" + newId(), name.trim(), ListKind.CUSTOM, 10 + lists.size)))
                     else if (list != null) {
@@ -242,8 +246,8 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
                         ctx.changeStory(listOf(Story.setEntry(id, list.id, name.trim(), "")))
                     }
                     adding = null
-                }, enabled = name.isNotBlank()) { Text("Add") }
-                OutlinedButton(onClick = { adding = null }) { Text("Cancel") }
+                }, enabled = name.isNotBlank()) { Text(stringResource(R.string.story_tv_add)) }
+                OutlinedButton(onClick = { adding = null }) { Text(stringResource(R.string.story_tv_cancel)) }
             }
         }
         if (list != null) LazyColumn(Modifier.weight(1f)) {
@@ -254,7 +258,7 @@ private fun ListsTv(ctx: StoryContext, onOpen: (StoryEntry) -> Unit) {
                     onClick = { onOpen(e) },
                     headlineContent = { Text(e.name) },
                     supportingContent = {
-                        Text(listOf(e.notes.ifBlank { if (e.record == null) "From the script" else "" }, if (scenes > 0) "$scenes scenes" else "")
+                        Text(listOf(e.notes.ifBlank { if (e.record == null) stringResource(R.string.story_tv_from_script) else "" }, if (scenes > 0) pluralStringResource(R.plurals.story_tv_entry_scenes, scenes, scenes) else "")
                             .filter { it.isNotEmpty() }.joinToString(" · "), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     },
                 )
@@ -275,25 +279,26 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
     var confirmDelete by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     val ref = Ref.entry(entryId)
+    val res = LocalContext.current.resources
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(entry.name, style = MaterialTheme.typography.titleLarge)
-        entry.record?.let { Text("Changed by ${it.updatedByName ?: "someone"} · ${whenText(it.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            ?: Text("Found in the script", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        entry.record?.let { Text(stringResource(R.string.story_tv_changed_by, it.updatedByName ?: stringResource(R.string.story_tv_someone), whenText(it.updatedAt)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            ?: Text(stringResource(R.string.story_tv_found_in_script), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
-            Button(onClick = { ctx.changeStory(listOf(Story.setEntry(entryId, listId, name.trim(), notes))) }, enabled = name.isNotBlank() && (name != entry.name || notes != entry.notes)) { Text("Save") }
-            OutlinedButton(onClick = { linking = !linking }) { Text(if (linking) "Cancel link" else "Add link") }
+            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
+            Button(onClick = { ctx.changeStory(listOf(Story.setEntry(entryId, listId, name.trim(), notes))) }, enabled = name.isNotBlank() && (name != entry.name || notes != entry.notes)) { Text(stringResource(R.string.story_tv_save)) }
+            OutlinedButton(onClick = { linking = !linking }) { Text(if (linking) stringResource(R.string.story_tv_cancel_link) else stringResource(R.string.story_tv_add_link)) }
             entry.record?.let { r ->
                 OutlinedButton(onClick = { if (confirmDelete) { ctx.changeStory(listOf(Story.deleteRecord(r))); onDone() } else confirmDelete = true }) {
-                    Text(if (confirmDelete) "Select again to delete" else "Delete")
+                    Text(if (confirmDelete) stringResource(R.string.story_tv_delete_confirm) else stringResource(R.string.story_tv_delete))
                 }
             }
         }
-        TvTextField(name, { name = it }, "Name")
-        TvTextField(notes, { notes = it }, if (list?.kind == ListKind.CHARACTERS) "Bio" else "Notes")
+        TvTextField(name, { name = it }, stringResource(R.string.story_tv_name))
+        TvTextField(notes, { notes = it }, if (list?.kind == ListKind.CHARACTERS) stringResource(R.string.story_tv_bio) else stringResource(R.string.story_tv_notes))
         if (linking) {
-            TvTextField(label, { label = it }, "How (sister of, owns, meets…)")
-            Text("Link to:", style = MaterialTheme.typography.labelLarge)
+            TvTextField(label, { label = it }, stringResource(R.string.story_tv_link_how))
+            Text(stringResource(R.string.story_tv_link_to), style = MaterialTheme.typography.labelLarge)
             val targets = ctx.story.lists().flatMap { l -> ctx.story.listItems(l, ctx.scenes).map { Ref.entry(it.id) to "${it.name} (${l.name})" } } +
                 ctx.scenes.filter { it.id != null }.map { Ref.scene(it.id!!) to "${it.index + 1}. ${it.heading}" }
             targets.filter { it.first != ref }.forEach { (r, n) ->
@@ -302,15 +307,15 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
         }
         val scenes = ctx.story.scenesOf(entry, list, ctx.scenes)
         if (scenes.isNotEmpty()) {
-            Text("In the script", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.story_tv_in_script), style = MaterialTheme.typography.labelLarge)
             scenes.forEach { s -> ListItem(selected = false, onClick = { ctx.openInScript(s) }, headlineContent = { Text("${s.index + 1}. ${s.heading}") }) }
         }
         val links = ctx.story.links().filter { it.from == ref || it.to == ref }
         if (links.isNotEmpty()) {
-            Text("Links (select to remove)", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.story_tv_links), style = MaterialTheme.typography.labelLarge)
             links.forEach { l ->
                 val other = if (l.from == ref) l.to else l.from
-                ListItem(selected = false, onClick = { ctx.changeStory(listOf(Story.deleteRecord(l.record))) }, headlineContent = { Text("${l.label.ifBlank { "linked to" }} → ${nameOf(ctx, other)}") })
+                ListItem(selected = false, onClick = { ctx.changeStory(listOf(Story.deleteRecord(l.record))) }, headlineContent = { Text("${l.label.ifBlank { stringResource(R.string.story_tv_linked_to) }} → ${nameOf(ctx, other, res)}") })
             }
         }
         CommentsTv(ctx, "entry:$entryId")
@@ -319,9 +324,9 @@ private fun EntryDetail(ctx: StoryContext, entryId: String, listId: String, onDo
     LaunchedEffect(entryId) { runCatching { first.requestFocus() } }
 }
 
-private fun nameOf(ctx: StoryContext, ref: Ref): String = when (ref.kind) {
-    Ref.Kind.SCENE -> ctx.scenes.firstOrNull { it.id == ref.id }?.heading ?: "a scene"
-    Ref.Kind.ENTRY -> ctx.story.entry(ref.id)?.name ?: ctx.story.lists().flatMap { ctx.story.listItems(it, ctx.scenes) }.firstOrNull { it.id == ref.id }?.name ?: "an entry"
+private fun nameOf(ctx: StoryContext, ref: Ref, res: android.content.res.Resources): String = when (ref.kind) {
+    Ref.Kind.SCENE -> ctx.scenes.firstOrNull { it.id == ref.id }?.heading ?: res.getString(R.string.story_tv_a_scene)
+    Ref.Kind.ENTRY -> ctx.story.entry(ref.id)?.name ?: ctx.story.lists().flatMap { ctx.story.listItems(it, ctx.scenes) }.firstOrNull { it.id == ref.id }?.name ?: res.getString(R.string.story_tv_an_entry)
 }
 
 // ---- Comments and history ----
@@ -331,7 +336,7 @@ private fun CommentsTv(ctx: StoryContext, on: String) {
     val all = ctx.story.comments(on)
     var draft by remember(on) { mutableStateOf("") }
     var replyTo by remember(on) { mutableStateOf<String?>(null) }
-    Text("Comments", style = MaterialTheme.typography.labelLarge)
+    Text(stringResource(R.string.story_tv_comments_title), style = MaterialTheme.typography.labelLarge)
     all.filter { it.parentId == null }.forEach { c ->
         val resolve = { ctx.changeStory(listOf(Story.resolve(c.id, !c.resolved))) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -339,25 +344,25 @@ private fun CommentsTv(ctx: StoryContext, on: String) {
                 selected = replyTo == c.id,
                 onClick = { replyTo = if (replyTo == c.id) null else c.id },
                 onLongClick = resolve,
-                overlineContent = { Text("${c.authorName ?: "someone"} · ${whenText(c.createdAt)}" + if (c.resolved) " · resolved" else "") },
+                overlineContent = { Text((c.authorName ?: stringResource(R.string.story_tv_someone)).let { author -> if (c.resolved) stringResource(R.string.story_tv_comment_resolved, author, whenText(c.createdAt)) else "$author · ${whenText(c.createdAt)}" }) },
                 headlineContent = { Text(c.text) },
                 supportingContent = {
                     val replies = all.filter { it.parentId == c.id }
-                    Text((listOfNotNull(c.quote?.let { "“$it”" }) + replies.map { "${it.authorName}: ${it.text}" }).joinToString("\n").ifEmpty { "Select to reply" })
+                    Text((listOfNotNull(c.quote?.let { stringResource(R.string.story_tv_quote, it) }) + replies.map { "${it.authorName}: ${it.text}" }).joinToString("\n").ifEmpty { stringResource(R.string.story_tv_select_to_reply) })
                 },
                 modifier = Modifier.weight(1f),
             )
             // The visible way to what holding OK on a comment does.
-            androidx.tv.material3.OutlinedButton(onClick = resolve) { Text(if (c.resolved) "Reopen" else "Resolve") }
+            androidx.tv.material3.OutlinedButton(onClick = resolve) { Text(if (c.resolved) stringResource(R.string.story_tv_reopen) else stringResource(R.string.story_tv_resolve)) }
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TvTextField(draft, { draft = it }, if (replyTo != null) "Reply" else "Add a comment", modifier = Modifier.weight(1f))
+        TvTextField(draft, { draft = it }, if (replyTo != null) stringResource(R.string.story_tv_reply) else stringResource(R.string.story_tv_add_comment), modifier = Modifier.weight(1f))
         Button(onClick = {
             ctx.changeStory(listOf(Story.comment("c-" + newId(), on, draft.trim(), ctx.selfName, parentId = replyTo)))
             draft = ""
             replyTo = null
-        }, enabled = draft.isNotBlank()) { Text("Send") }
+        }, enabled = draft.isNotBlank()) { Text(stringResource(R.string.story_tv_send)) }
     }
 }
 
@@ -365,14 +370,16 @@ private fun CommentsTv(ctx: StoryContext, on: String) {
 private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.StoryHistory, recordId: String, type: String, sceneId: String?) {
     val scope = rememberCoroutineScope()
     var shown by remember { mutableStateOf(false) }
-    OutlinedButton(onClick = { shown = !shown }) { Text(if (shown) "Hide history" else "History") }
+    OutlinedButton(onClick = { shown = !shown }) { Text(if (shown) stringResource(R.string.story_tv_hide_history) else stringResource(R.string.story_tv_history)) }
     if (!shown) return
+    val changedWord = stringResource(R.string.story_tv_changed)
+    val wroteInScene = stringResource(R.string.story_tv_wrote_in_scene)
     val log by produceState<List<ScriptEdit>?>(null, recordId) { value = runCatching { history.log() }.getOrNull() ?: emptyList() }
     val items = log?.let { l ->
-        History.of(recordId, l).map { (e, c) -> Triple(e, c.set.keys.joinToString().ifEmpty { "changed" }, true) } +
-            (sceneId?.let { sid -> l.filter { it.op != null && it.sceneId == sid }.takeLast(20).map { Triple(it, "wrote in the scene", false) } } ?: emptyList())
+        History.of(recordId, l).map { (e, c) -> Triple(e, c.set.keys.joinToString().ifEmpty { changedWord }, true) } +
+            (sceneId?.let { sid -> l.filter { it.op != null && it.sceneId == sid }.takeLast(20).map { Triple(it, wroteInScene, false) } } ?: emptyList())
     }?.sortedByDescending { it.first.version }
-    if (items == null) Text("Loading…") else if (items.isEmpty()) Text("No changes yet.")
+    if (items == null) Text(stringResource(R.string.story_tv_loading)) else if (items.isEmpty()) Text(stringResource(R.string.story_tv_no_changes))
     else items.take(30).forEach { (e, what, restorable) ->
         ListItem(
             selected = false,
@@ -383,8 +390,8 @@ private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.St
                     ctx.changeStory(listOf(History.restore(ctx.story.records[recordId], then, recordId, type)))
                 }
             },
-            headlineContent = { Text("${e.userName} $what") },
-            supportingContent = { Text(whenText(e.atMs) + if (restorable) " · select to restore this version" else "") },
+            headlineContent = { Text(stringResource(R.string.story_tv_history_line, e.userName, what)) },
+            supportingContent = { Text(if (restorable) stringResource(R.string.story_tv_history_restorable, whenText(e.atMs)) else whenText(e.atMs)) },
         )
     }
 }
@@ -395,13 +402,13 @@ private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.St
 private fun ActivityTv(ctx: StoryContext, onOpen: (Activity) -> Unit) {
     val history = ctx.history
     if (history == null) {
-        Text("History starts once it is shared", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.story_tv_history_not_shared), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val log by produceState<List<ScriptEdit>?>(null) { value = runCatching { history.log() }.getOrNull() ?: emptyList() }
     val activities = remember(log, ctx.story, ctx.scenes) { log?.let { History.activities(it, ctx.story, ctx.scenes) } }
     val first = remember { FocusRequester() }
-    if (activities == null) Text("Loading…")
+    if (activities == null) Text(stringResource(R.string.story_tv_loading))
     else LazyColumn(Modifier.fillMaxSize()) {
         items(activities.size) { i ->
             val a = activities[i]
@@ -409,7 +416,7 @@ private fun ActivityTv(ctx: StoryContext, onOpen: (Activity) -> Unit) {
                 selected = false,
                 onClick = { onOpen(a) },
                 leadingContent = { Box(Modifier.size(12.dp).background(Color(StoryColors.writer(a.userId)), CircleShape)) },
-                headlineContent = { Text("${a.userName} ${a.kind.verb} ${a.targetName}" + if (a.count > 1) " (${a.count} changes)" else "") },
+                headlineContent = { Text(if (a.count > 1) stringResource(R.string.story_tv_activity_count, a.userName, a.kind.verb, a.targetName, a.count) else stringResource(R.string.story_tv_activity, a.userName, a.kind.verb, a.targetName)) },
                 supportingContent = { Text(whenText(a.untilMs)) },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
             )
@@ -425,21 +432,21 @@ private fun VersionView(ctx: StoryContext, activity: Activity, onDone: () -> Uni
     var confirm by remember { mutableStateOf(false) }
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("As it was at ${whenText(activity.untilMs)}", style = MaterialTheme.typography.titleLarge)
-        Text("After ${activity.userName} ${activity.kind.verb} ${activity.targetName}.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.story_tv_as_it_was, whenText(activity.untilMs)), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.story_tv_after, activity.userName, activity.kind.verb, activity.targetName), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text("Back") }
+            OutlinedButton(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.story_tv_back)) }
             OutlinedButton(onClick = {
                 val old = text ?: return@OutlinedButton
                 if (!confirm) { confirm = true; return@OutlinedButton }
                 TextOperation.diff(ctx.text, old).takeIf { !it.isNoop }?.let(ctx.applyText)
                 onDone()
-            }, enabled = text != null) { Text(if (confirm) "Select again to restore the script" else "Restore this version") }
+            }, enabled = text != null) { Text(if (confirm) stringResource(R.string.story_tv_restore_confirm) else stringResource(R.string.story_tv_restore)) }
         }
         // Scrolls with the D-pad once focused.
         var focused by remember { mutableStateOf(false) }
         Text(
-            text?.let(Outline::stripMarkers) ?: "Loading…",
+            text?.let(Outline::stripMarkers) ?: stringResource(R.string.story_tv_loading),
             fontFamily = FontFamily.Monospace, fontSize = 15.sp,
             modifier = Modifier.weight(1f).fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
                 .border(if (focused) 2.dp else 0.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)).padding(8.dp)
@@ -468,6 +475,7 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
     val measurer = rememberTextMeasurer()
     val labelStyle = TextStyle(fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
     val mapFocus = remember { FocusRequester() }
+    val res = LocalContext.current.resources
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(EdgeKind.entries.size) { i ->
@@ -476,7 +484,7 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
                     Box(Modifier.size(10.dp).background(Color(StoryColors.edge(k)), CircleShape))
                 }) { Text(k.label) }
             }
-            item { FilterChip(filter.showScenes, { filter = filter.copy(showScenes = !filter.showScenes) }) { Text("Scenes") } }
+            item { FilterChip(filter.showScenes, { filter = filter.copy(showScenes = !filter.showScenes) }) { Text(stringResource(R.string.story_tv_scenes_filter)) } }
             items(lists.size) { i ->
                 val l = lists[i]
                 val on = filter.lists?.contains(l.id) ?: true
@@ -485,11 +493,11 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
                     filter = filter.copy(lists = if (on) now - l.id else now + l.id)
                 }, leadingIcon = { Box(Modifier.size(10.dp).background(listColor[l.id] ?: Color.Gray, CircleShape)) }) { Text(l.name) }
             }
-            item { FilterChip(filter.hideLoose, { filter = filter.copy(hideLoose = !filter.hideLoose) }) { Text("Only joined") } }
-            item { FilterChip(filter.focus != null, { filter = filter.copy(focus = if (filter.focus != null) null else selected) }) { Text("Focus on selected") } }
+            item { FilterChip(filter.hideLoose, { filter = filter.copy(hideLoose = !filter.hideLoose) }) { Text(stringResource(R.string.story_tv_only_joined)) } }
+            item { FilterChip(filter.focus != null, { filter = filter.copy(focus = if (filter.focus != null) null else selected) }) { Text(stringResource(R.string.story_tv_focus_selected)) } }
         }
         Text(
-            selected?.let { r -> nameOf(ctx, r) + "  ·  OK opens it" } ?: "Nothing to show with these filters",
+            selected?.let { r -> stringResource(R.string.story_tv_map_selected, nameOf(ctx, r, res)) } ?: stringResource(R.string.story_tv_map_nothing),
             style = MaterialTheme.typography.bodyMedium,
         )
         Canvas(
@@ -500,8 +508,8 @@ private fun MapTv(ctx: StoryContext, onOpen: (Ref) -> Unit) {
                 .onFocusChanged { mapFocused = it.isFocused }
                 // Said as the map and the entry chosen on it, which the arrows move between.
                 .semantics {
-                    contentDescription = "Story map"
-                    stateDescription = selected?.let { r -> nameOf(ctx, r) + ", OK opens it" } ?: "nothing to show with these filters"
+                    contentDescription = res.getString(R.string.story_tv_map_description)
+                    stateDescription = selected?.let { r -> res.getString(R.string.story_tv_map_selected_spoken, nameOf(ctx, r, res)) } ?: res.getString(R.string.story_tv_map_nothing_spoken)
                 }
                 .onKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
