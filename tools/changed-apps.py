@@ -19,6 +19,7 @@ ANDROID = {"mobile", "tv"}
 NONE_PREFIXES = (
     "docs/", "companion/", "testing/", ".github/", "tools/changed-parts.py", "tools/changed-apps.py",
     "tools/test_changed_apps.py", "tools/companion-manifest.py", "tools/trim-openapi.py", "tools/live-",
+    ".gitignore", ".gitattributes", ".editorconfig", "LICENSE",
 )
 TEST_PARTS = ("/src/test/", "/src/jvmTest/", "/src/commonTest/", "/src/desktopTest/", "/src/androidUnitTest/",
               "/src/androidTest/", "/src/iosTest/", "/src/androidInstrumentedTest/")
@@ -59,7 +60,7 @@ RULES = [
 
 
 def apps_for(path):
-    if path.endswith(".md") or path.startswith(NONE_PREFIXES) or any(t in path for t in TEST_PARTS):
+    if path.endswith((".md", ".pyc")) or "/__pycache__/" in path or path.startswith(NONE_PREFIXES) or any(t in path for t in TEST_PARTS):
         return set()
     for prefix, apps in sorted(RULES, key=lambda r: -len(r[0])):
         if path.startswith(prefix):

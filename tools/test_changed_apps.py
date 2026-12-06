@@ -29,7 +29,8 @@ class ChangedApps(unittest.TestCase):
 
     def test_nothing_for_tests_docs_ci_and_the_companion(self):
         self.assertEqual(set(), m.apps(["core/src/jvmTest/kotlin/X.kt", "README.md", ".github/workflows/release.yml",
-                                        "companion/Nitrate.Companion.Logic/X.cs", "testing/src/X.kt", "tools/changed-parts.py"]))
+                                        "companion/Nitrate.Companion.Logic/X.cs", "testing/src/X.kt", "tools/changed-parts.py",
+                                        "tools/__pycache__/changed-apps.cpython-313.pyc", ".gitignore"]))
 
     def test_unknown_files_count_for_every_app(self):
         self.assertEqual(set(m.APPS), m.apps(["something-new/file.txt"]))

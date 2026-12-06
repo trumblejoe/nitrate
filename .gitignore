@@ -22,3 +22,7 @@ iosApp/Nitrate/Info.plist
 
 # Desktop: libmpv and its DLLs, built by tools/build-libmpv-windows.sh (never committed).
 desktop/resources/windows-x64/
+
+# Python caches (tools/)
+__pycache__/
+*.pyc
