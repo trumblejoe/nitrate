@@ -216,6 +216,8 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Credits.CreditScanJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Intros.IntroScanJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.LineIndexJob>();
+        // Admin tools that change files: tags fixed in place, signs and foreign-lines tracks made beside videos.
+        serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.TrackFixer>();
         serviceCollection.AddSingleton<Nitrate.Companion.Timing.TimingScanJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Subtitles.PictureSubtitles>();
         serviceCollection.AddSingleton<Nitrate.Companion.SmartCollections.SmartCollectionJob>();

@@ -1,0 +1,364 @@
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Nitrate.Companion.TrackFixes;
+
+/// <summary>One subtitle line as written, styling kept.</summary>
+/// <param name="StartMs">When it appears.</param>
+/// <param name="EndMs">When it goes.</param>
+/// <param name="Text">Its text with any styling tags.</param>
+/// <param name="Style">Its ASS style name, if any.</param>
+/// <param name="AssLine">The whole ASS Dialogue line, to write it back unchanged.</param>
+public record RawCue(long StartMs, long EndMs, string Text, string? Style = null, string? AssLine = null);
+
+/// <summary>A subtitle file read whole: its lines, and for ASS the script's header (styles) to write a new script with.</summary>
+/// <param name="Cues">The lines in time order.</param>
+/// <param name="AssHeader">Everything before the first Dialogue line of an ASS script; null for SRT.</param>
+public record RawSubtitles(IReadOnlyList<RawCue> Cues, string? AssHeader)
+{
+    /// <summary>Whether this is an ASS script.</summary>
+    public bool IsAss => AssHeader != null;
+}
+
+/// <summary>A line chosen for a new track, and why.</summary>
+/// <param name="Cue">The line.</param>
+/// <param name="Why">The evidence, in words.</param>
+/// <param name="NeedsPicture">Chosen only if the picture at that moment shows writing.</param>
+public record PickedCue(RawCue Cue, string Why, bool NeedsPicture = false);
+
+/// <summary>
+/// Reads subtitle files with their styling, writes new ones, and picks the lines of a new track
+/// from a full one: signs and songs by their styles, positions, music marks and how they sit beside
+/// the dialogue; foreign-language lines from other subtitles' evidence (a hearing-impaired track's
+/// "[speaking Dothraki]" marks, an existing forced track). Pure: no files or server.
+/// </summary>
+public static partial class TrackPicking
+{
+    /// <summary>A line overlapping another by at least this long sits beside the dialogue (a sign shown while someone speaks).</summary>
+    public const long OverlapMs = 300;
+
+    /// <summary>A line overlapping a forced line for at least this share of its own time is the same line.</summary>
+    public const double SameLineShare = 0.5;
+
+    /// <summary>After a hearing-impaired "[in Dothraki]" mark, lines continue in that language while the gaps between them stay under this.</summary>
+    public const long ConversationGapMs = 1500;
+
+    /// <summary>Invented and real language names that hearing-impaired tracks mark lines with in brackets on their own.</summary>
+    public static readonly IReadOnlySet<string> LanguageNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Dothraki", "Valyrian", "High Valyrian", "Low Valyrian", "Klingon", "Elvish", "Sindarin", "Quenya", "Na'vi", "Huttese",
+        "Spanish", "French", "German", "Italian", "Russian", "Japanese", "Korean", "Mandarin", "Cantonese", "Chinese", "Arabic",
+        "Hindi", "Portuguese", "Latin", "Greek", "Hebrew", "Turkish", "Polish", "Swedish", "Norwegian", "Danish", "Dutch",
+        "Vietnamese", "Thai", "Persian", "Farsi", "Urdu", "Punjabi", "Swahili", "Ukrainian", "Czech", "Hungarian", "Romanian",
+        "Serbian", "Croatian", "Irish", "Gaelic", "Welsh", "Sign language",
+    };
+
+    /// <summary>Reads an SRT file or an ASS script (by [extension]).</summary>
+    public static RawSubtitles Read(string text, string extension) =>
+        extension.TrimStart('.').ToLowerInvariant() is "ass" or "ssa" ? ReadAss(text) : new RawSubtitles(ReadSrt(text), null);
+
+    private static List<RawCue> ReadSrt(string srt)
+    {
+        var cues = new List<RawCue>();
+        var lines = srt.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var m = SrtTimes().Match(lines[i]);
+            if (!m.Success)
+            {
+                continue;
+            }
+
+            var body = new List<string>();
+            while (i + 1 < lines.Length && !string.IsNullOrWhiteSpace(lines[i + 1]))
+            {
+                body.Add(lines[++i]);
+            }
+
+            if (body.Count > 0)
+            {
+                cues.Add(new RawCue(SrtMs(m, 1), SrtMs(m, 5), string.Join('\n', body)));
+            }
+        }
+
+        return cues.OrderBy(c => c.StartMs).ToList();
+    }
+
+    private static long SrtMs(Match m, int g)
+    {
+        long P(int k) => m.Groups[k].Success && m.Groups[k].Value.Length > 0 ? long.Parse(m.Groups[k].Value, CultureInfo.InvariantCulture) : 0;
+        return (P(g) * 3_600_000) + (P(g + 1) * 60_000) + (P(g + 2) * 1000) + P(g + 3);
+    }
+
+    private static RawSubtitles ReadAss(string script)
+    {
+        var cues = new List<RawCue>();
+        var header = new StringBuilder();
+        int start = 1, end = 2, style = 3, text = 9;
+        var inEvents = false;
+        var seenDialogue = false;
+        foreach (var rawLine in script.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        {
+            var line = rawLine.TrimEnd();
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith('['))
+            {
+                inEvents = trimmed.Equals("[Events]", StringComparison.OrdinalIgnoreCase);
+            }
+            else if (inEvents && trimmed.StartsWith("Format:", StringComparison.OrdinalIgnoreCase))
+            {
+                var names = trimmed["Format:".Length..].Split(',').Select(n => n.Trim().ToLowerInvariant()).ToList();
+                start = names.IndexOf("start");
+                end = names.IndexOf("end");
+                style = names.IndexOf("style");
+                text = names.IndexOf("text");
+            }
+            else if (inEvents && trimmed.StartsWith("Dialogue:", StringComparison.OrdinalIgnoreCase) && start >= 0 && end >= 0 && text >= 0)
+            {
+                seenDialogue = true;
+                var fields = trimmed["Dialogue:".Length..].Split(',', text + 1);
+                if (fields.Length > text && AssMs(fields[start]) is { } s && AssMs(fields[end]) is { } e)
+                {
+                    cues.Add(new RawCue(s, e, fields[text], style >= 0 ? fields[style].Trim() : null, trimmed));
+                }
+
+                continue;
+            }
+
+            if (!seenDialogue && !(inEvents && trimmed.StartsWith("Comment:", StringComparison.OrdinalIgnoreCase)))
+            {
+                header.Append(line).Append('\n');
+            }
+        }
+
+        return new RawSubtitles(cues.OrderBy(c => c.StartMs).ToList(), header.ToString());
+    }
+
+    private static long? AssMs(string s)
+    {
+        var m = AssTime().Match(s.Trim());
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        long P(int g) => long.Parse(m.Groups[g].Value, CultureInfo.InvariantCulture);
+        var fraction = m.Groups[4].Value;
+        return (P(1) * 3_600_000) + (P(2) * 60_000) + (P(3) * 1000) + (long.Parse(fraction, CultureInfo.InvariantCulture) * (fraction.Length switch { 1 => 100, 2 => 10, _ => 1 }));
+    }
+
+    /// <summary>Writes [cues] as a new file in the source's own kind: an ASS script keeps its header and styles, else SRT.</summary>
+    public static string Write(RawSubtitles source, IEnumerable<RawCue> cues)
+    {
+        var sb = new StringBuilder();
+        if (source.IsAss)
+        {
+            sb.Append(source.AssHeader);
+            foreach (var c in cues.OrderBy(c => c.StartMs))
+            {
+                sb.Append(c.AssLine).Append('\n');
+            }
+
+            return sb.ToString();
+        }
+
+        var n = 1;
+        foreach (var c in cues.OrderBy(c => c.StartMs))
+        {
+            sb.Append(n++).Append('\n').Append(SrtTime(c.StartMs)).Append(" --> ").Append(SrtTime(c.EndMs)).Append('\n').Append(c.Text).Append("\n\n");
+        }
+
+        return sb.ToString();
+    }
+
+    private static string SrtTime(long ms) =>
+        string.Format(CultureInfo.InvariantCulture, "{0:00}:{1:00}:{2:00},{3:000}", ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60, ms % 1000);
+
+    /// <summary>
+    /// The signs and songs among a full track's lines. Certain: lines marked as music (♪), ASS
+    /// lines in a sign or song style, or placed by position tags. Possible, kept only if the picture
+    /// shows writing at that moment: lines shown beside another line, lines placed at the top in an
+    /// SRT file, and short lines in capitals.
+    /// </summary>
+    public static IReadOnlyList<PickedCue> Signs(IReadOnlyList<RawCue> cues)
+    {
+        string? Certain(RawCue c)
+        {
+            if (c.Text.Contains('♪', StringComparison.Ordinal) || c.Text.Contains('♫', StringComparison.Ordinal) || (c.Style != null && SongStyle().IsMatch(c.Style)))
+            {
+                return "song";
+            }
+
+            if (c.Style != null && SignStyle().IsMatch(c.Style))
+            {
+                return "sign style";
+            }
+
+            return c.AssLine != null && Placed().IsMatch(c.Text) ? "placed on screen" : null;
+        }
+
+        var certain = cues.Select(Certain).ToList();
+        var picked = new List<PickedCue>();
+        for (var i = 0; i < cues.Count; i++)
+        {
+            var c = cues[i];
+            var plain = Plain(c.Text);
+            if (plain.Length == 0)
+            {
+                continue;
+            }
+
+            if (certain[i] is { } why)
+            {
+                picked.Add(new PickedCue(c, why));
+            }
+            else if (c.AssLine == null && Top().IsMatch(c.Text))
+            {
+                picked.Add(new PickedCue(c, "placed at the top", NeedsPicture: true));
+            }
+            else if (BesideAnother(cues, i, j => certain[j] == null))
+            {
+                picked.Add(new PickedCue(c, "shown beside another line", NeedsPicture: true));
+            }
+            else if (ReadsLikeASign(plain))
+            {
+                picked.Add(new PickedCue(c, "reads like a sign", NeedsPicture: true));
+            }
+        }
+
+        return picked;
+    }
+
+    /// <summary>
+    /// The foreign-language lines of a full track, from other subtitles' evidence: lines matching an
+    /// existing forced track (another version's, or this file's own partial one), and lines spoken
+    /// where a hearing-impaired track marks another language ("[speaking Dothraki]", "[in Valyrian]",
+    /// "[Dothraki]"), with the conversation that follows the mark.
+    /// </summary>
+    public static IReadOnlyList<PickedCue> Foreign(IReadOnlyList<RawCue> full, IReadOnlyList<RawCue>? hearingImpaired, IReadOnlyList<IReadOnlyList<RawCue>> forcedTracks, string ownLanguage = "English")
+    {
+        var windows = new List<(long Start, long End, string Why)>();
+        foreach (var forced in forcedTracks)
+        {
+            windows.AddRange(forced.Where(c => Plain(c.Text).Length > 0).Select(c => (c.StartMs, c.EndMs, "matches an existing forced track")));
+        }
+
+        if (hearingImpaired != null)
+        {
+            var sorted = hearingImpaired.OrderBy(c => c.StartMs).ToList();
+            for (var i = 0; i < sorted.Count; i++)
+            {
+                if (LanguageMark(sorted[i].Text) is not { } language || language.Equals(ownLanguage, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                var start = sorted[i].StartMs;
+                var end = sorted[i].EndMs;
+                // The conversation goes on in that language until a pause or a line marking otherwise.
+                for (var j = i + 1; j < sorted.Count && sorted[j].StartMs - end <= ConversationGapMs && !string.Equals(LanguageMark(sorted[j].Text), ownLanguage, StringComparison.OrdinalIgnoreCase); j++)
+                {
+                    if (LanguageMark(sorted[j].Text) is { } other && !other.Equals(language, StringComparison.OrdinalIgnoreCase))
+                    {
+                        break;
+                    }
+
+                    end = sorted[j].EndMs;
+                }
+
+                windows.Add((start, end, $"marked as {language} in the hearing-impaired track"));
+            }
+        }
+
+        var picked = new List<PickedCue>();
+        foreach (var c in full)
+        {
+            var length = Math.Max(1, c.EndMs - c.StartMs);
+            var hit = windows.FirstOrDefault(w => Math.Min(w.End, c.EndMs) - Math.Max(w.Start, c.StartMs) >= SameLineShare * length);
+            if (hit.Why != null && Plain(c.Text).Length > 0)
+            {
+                picked.Add(new PickedCue(c, hit.Why));
+            }
+        }
+
+        return picked;
+    }
+
+    /// <summary>The language a hearing-impaired line marks ("[speaking Dothraki]" → Dothraki), or null.</summary>
+    public static string? LanguageMark(string text)
+    {
+        var plain = Tags().Replace(text, string.Empty);
+        var m = SpeakingMark().Match(plain);
+        if (m.Success)
+        {
+            return m.Groups[1].Value.Trim();
+        }
+
+        foreach (Match bare in BareMark().Matches(plain))
+        {
+            var word = bare.Groups[1].Value.Trim();
+            if (LanguageNames.Contains(word))
+            {
+                return word;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool BesideAnother(IReadOnlyList<RawCue> cues, int i, Func<int, bool> counts)
+    {
+        var c = cues[i];
+        for (var j = Math.Max(0, i - 3); j < Math.Min(cues.Count, i + 4); j++)
+        {
+            if (j != i && counts(j) && Math.Min(cues[j].EndMs, c.EndMs) - Math.Max(cues[j].StartMs, c.StartMs) >= OverlapMs)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ReadsLikeASign(string plain)
+    {
+        var letters = plain.Where(char.IsLetter).ToList();
+        var words = plain.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        return letters.Count >= 2 && letters.All(char.IsUpper) && words <= 8;
+    }
+
+    /// <summary>A line's words without styling tags or line breaks.</summary>
+    public static string Plain(string text) =>
+        Spaces().Replace(Tags().Replace(text, " ").Replace("\\N", " ", StringComparison.Ordinal).Replace("\\n", " ", StringComparison.Ordinal).Replace('\n', ' '), " ").Trim();
+
+    [GeneratedRegex(@"(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d{1,2}):(\d{2}):(\d{2})[,.](\d{1,3})")]
+    private static partial Regex SrtTimes();
+
+    [GeneratedRegex(@"^(\d+):(\d{2}):(\d{2})[.,](\d{1,3})$")]
+    private static partial Regex AssTime();
+
+    [GeneratedRegex(@"<[^>]+>|\{[^}]*\}")]
+    private static partial Regex Tags();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+
+    [GeneratedRegex(@"(?i)\b(song|lyrics?|karaoke|op|ed|opening|ending|insert ?song)\b")]
+    private static partial Regex SongStyle();
+
+    [GeneratedRegex(@"(?i)\b(signs?|typeset|ts|title|screen|on-?screen|text|note|caption|card)\b")]
+    private static partial Regex SignStyle();
+
+    [GeneratedRegex(@"\\(pos|move)\s*\(|\\an[1345679]\b")]
+    private static partial Regex Placed();
+
+    [GeneratedRegex(@"\{\\an[789]\}")]
+    private static partial Regex Top();
+
+    [GeneratedRegex(@"[\[(]\s*(?:speaking|speaks|spoken in|in|continues in|singing in)\s+([A-Z][\p{L}'’ -]{2,30}?)\s*[\])]")]
+    private static partial Regex SpeakingMark();
+
+    [GeneratedRegex(@"[\[(]\s*([A-Z][\p{L}'’ -]{2,30}?)\s*[\])]")]
+    private static partial Regex BareMark();
+}

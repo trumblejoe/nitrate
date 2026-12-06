@@ -277,6 +277,40 @@ public class LineIndexJob : IScheduledTask
         }
     }
 
+    /// <summary>
+    /// The raw text of a text subtitle stream of [item] and its kind ("ass" or "srt"), styling kept:
+    /// an external file as it is, an embedded track from the server's extracted copy, else extracted
+    /// by the server (ASS kept as ASS) under the file-reading gate ([priority]: before the nightly tasks).
+    /// </summary>
+    public async Task<(string Text, string Extension)> ReadSubtitleTextAsync(BaseItem item, MediaStream stream, CancellationToken cancellationToken, bool priority = false)
+    {
+        if (stream.IsExternal && !string.IsNullOrEmpty(stream.Path) && File.Exists(stream.Path))
+        {
+            var ext = Path.GetExtension(stream.Path).TrimStart('.').ToLowerInvariant();
+            return (await File.ReadAllTextAsync(stream.Path, cancellationToken).ConfigureAwait(false), ext is "ass" or "ssa" ? "ass" : "srt");
+        }
+
+        if (!stream.IsExternal && Cached(item, stream) is { } cached)
+        {
+            var ext = Path.GetExtension(cached).TrimStart('.').ToLowerInvariant();
+            return (await File.ReadAllTextAsync(cached, cancellationToken).ConfigureAwait(false), ext is "ass" or "ssa" ? "ass" : "srt");
+        }
+
+        var format = (stream.Codec ?? string.Empty).ToLowerInvariant() is "ass" or "ssa" ? "ass" : "srt";
+        return await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
+            async () =>
+            {
+                var extracted = await _subtitles.GetSubtitles(item, item.Id.ToString("N", CultureInfo.InvariantCulture), stream.Index, format, 0, 0, false, cancellationToken).ConfigureAwait(false);
+                await using (extracted.ConfigureAwait(false))
+                {
+                    using var reader = new StreamReader(extracted);
+                    return (await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false), format);
+                }
+            },
+            cancellationToken,
+            priority).ConfigureAwait(false);
+    }
+
     /// <summary>One subtitle stream's packets (start, duration, size) from the server's ffprobe: no decoding.</summary>
     private async Task<IReadOnlyList<(long StartMs, long? DurationMs, int Bytes)>> PacketsAsync(string path, int index, CancellationToken cancellationToken)
     {

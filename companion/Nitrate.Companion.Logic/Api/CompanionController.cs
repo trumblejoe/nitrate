@@ -103,6 +103,8 @@ public class CompanionController : ControllerBase
         features.Add("timing");
         // Track kinds and ways of watching: GET /Nitrate/Tracks(/{itemId}), GET /Nitrate/Ways, PUT /Nitrate/Ways/Household/{language} and /Nitrate/Ways/Mine.
         features.Add("tracks");
+        // Admin tools that change files: POST /Nitrate/TrackFixes/Tags and /Track, GET /Nitrate/TrackFixes, POST /Nitrate/TrackFixes/{id}/Undo.
+        features.Add("trackfixes");
         features.Add("intros");
         // Facts for "Because you watched" (GET /Nitrate/Because/Facts); the rows are the apps' to make.
         features.Add("becausefacts");

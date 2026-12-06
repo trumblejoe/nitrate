@@ -1,0 +1,124 @@
+using System.Net.Mime;
+using Jellyfin.Data;
+using Jellyfin.Database.Implementations.Enums;
+using MediaBrowser.Controller.Library;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Nitrate.Companion.TrackFixes;
+
+namespace Nitrate.Companion.Api;
+
+/// <summary>One track's new tags (null: leave as it is).</summary>
+/// <param name="Index">The server's stream index.</param>
+/// <param name="Default">The new default tag.</param>
+/// <param name="Forced">The new forced tag.</param>
+public record TagChangeIn(int Index, bool? Default, bool? Forced);
+
+/// <summary>Tags to change in one title's file.</summary>
+/// <param name="ItemId">The title.</param>
+/// <param name="Changes">Each track's new tags.</param>
+public record FixTagsIn(Guid ItemId, IReadOnlyList<TagChangeIn>? Changes);
+
+/// <summary>A track to make from a full one.</summary>
+/// <param name="ItemId">The title.</param>
+/// <param name="Kind">"signs" or "foreign".</param>
+/// <param name="SourceIndex">The full subtitle track's stream index.</param>
+public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex);
+
+/// <summary>Why a fix could not be made, in words for the admin.</summary>
+/// <param name="Message">The reason.</param>
+public record TrackFixProblem(string Message);
+
+/// <summary>
+/// Admin tools that change files (feature <c>trackfixes</c>): fix an MKV file's default and forced
+/// tags in place, make a signs and songs or foreign-language lines track beside a video, list the
+/// changes made and undo one. Admins only; a refusal answers 409 with the reason.
+/// </summary>
+[ApiController]
+[Authorize]
+[Route("Nitrate/TrackFixes")]
+[Produces(MediaTypeNames.Application.Json)]
+public class TrackFixesController : ControllerBase
+{
+    private const string UserIdClaim = "Jellyfin-UserId";
+    private readonly TrackFixer _fixer;
+    private readonly IUserManager _users;
+
+    /// <summary>Initializes a new instance of the <see cref="TrackFixesController"/> class.</summary>
+    public TrackFixesController(TrackFixer fixer, IUserManager users)
+    {
+        _fixer = fixer;
+        _users = users;
+    }
+
+    /// <summary>Every change made, newest first.</summary>
+    [HttpGet]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public ActionResult<IReadOnlyList<TrackFixOut>> All() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_fixer.All());
+
+    /// <summary>Changes a title's MKV file's default and forced tags in place.</summary>
+    [HttpPost("Tags")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackFixOut>> FixTags([FromBody] FixTagsIn body, CancellationToken cancellationToken)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await Run(() => _fixer.FixTagsAsync(user.Username, body.ItemId, (body.Changes ?? Array.Empty<TagChangeIn>()).Select(c => (c.Index, c.Default, c.Forced)).ToList(), cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>Makes a signs and songs, or foreign-language lines, track from a full one, beside the video.</summary>
+    [HttpPost("Track")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackFixOut>> MakeTrack([FromBody] MakeTrackIn body, CancellationToken cancellationToken)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>Undoes a change: the tags put back, or the made track removed.</summary>
+    [HttpPost("{id}/Undo")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackFixOut>> Undo([FromRoute] string id, CancellationToken cancellationToken)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await Run(() => _fixer.UndoAsync(user.Username, id, cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task<ActionResult<TrackFixOut>> Run(Func<Task<TrackFixOut>> fix)
+    {
+        try
+        {
+            return Ok(await fix().ConfigureAwait(false));
+        }
+        catch (TrackFixException e)
+        {
+            return StatusCode(StatusCodes.Status409Conflict, new TrackFixProblem(e.Message));
+        }
+    }
+
+    private Jellyfin.Database.Implementations.Entities.User? Admin()
+    {
+        var id = User.Claims.FirstOrDefault(c => c.Type == UserIdClaim)?.Value;
+        var user = Guid.TryParse(id, out var g) ? _users.GetUserById(g) : null;
+        return user != null && user.HasPermission(PermissionKind.IsAdministrator) ? user : null;
+    }
+}
