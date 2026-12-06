@@ -126,6 +126,64 @@ public class PictureTextTests
     }
 
     [Fact]
+    public void TheTranslationMatchesTheWritingsSoftnessWeightAndTurn()
+    {
+        // Measured on libass-drawn signs: crisp regular type, bold, a strong blur, turned 20 degrees.
+        Assert.Equal(0.6, SignPlacing.BlurFor(0.714));
+        Assert.InRange(SignPlacing.BlurFor(0.352), 3.5, 4.5);
+        Assert.Equal(0, SignPlacing.YawFor(0.94));
+        Assert.InRange(SignPlacing.YawFor(0.543), 15, 25);
+        Assert.InRange(SignPlacing.YawFor(1.77), -25, -15);
+        // A taper too large to trust is drawn flat.
+        Assert.Equal(0, SignPlacing.YawFor(3.4));
+
+        TextBox Box(double sharp, double cover, double taper) => new(0.5, 0.3, 0.2, 0.05, 0, 0xFFFFFF, 0, 3, sharp, cover, taper);
+        var bold = SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.68, 0.45, 0.55), Box(0.69, 0.46, 0.54), null })!;
+        Assert.True(bold.Bold);
+        Assert.InRange(bold.Yaw, 15, 25);
+        // Moments disagreeing on the turn, or blurred writing: drawn flat.
+        Assert.Equal(0, SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.7, 0.3, 0.55), Box(0.7, 0.3, 1.8), null })!.Yaw);
+        Assert.Equal(0, SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.35, 0.3, 0.55), Box(0.35, 0.3, 0.55), null })!.Yaw);
+    }
+
+    [Fact]
+    public void ASignMovingAlongACurveIsFollowed()
+    {
+        var moments = SignPlacing.TrackMoments(0, 3_000);
+        Assert.Equal(9, moments.Count);
+        TextBox At(double x, double y, double thick = 0.05) => new(x, y, 0.2, thick, 0, 0xFFFFFF, 0, 3);
+        // The sign arcs across; another piece of writing (a poster) sits still nearby.
+        var found = moments.Select((m, i) => (IReadOnlyList<TextBox>)new List<TextBox>
+        {
+            At(0.3 + (0.05 * i), 0.4 - (0.12 * Math.Sin(i / 8.0 * Math.PI))),
+            At(0.85, 0.8, 0.02),
+        }).ToList();
+        found[4] = Array.Empty<TextBox>(); // Lost for a moment (a passer-by in front).
+        var place = SignPlacing.Track(0, 3_000, moments, found);
+        Assert.NotNull(place);
+        Assert.Equal(10, place!.Path!.Count);
+        Assert.Equal(0, place.Path[0][0]);
+        Assert.Equal(3_000, place.Path[^1][0]);
+        Assert.True(place.Path.All(p => p[1] < 0.8));
+
+        // One wobbly reading is smoothed out: the path never runs backwards.
+        var wobbly = moments.Select((m, i) => (IReadOnlyList<TextBox>)new List<TextBox> { At(i == 5 ? 0.3 + (0.05 * 3) : 0.3 + (0.05 * i), 0.4) }).ToList();
+        var smoothed = SignPlacing.Track(0, 3_000, moments, wobbly)!.Path!.Select(p => p[1]).ToList();
+        Assert.True(smoothed.Zip(smoothed.Skip(1)).All(p => p.Second >= p.First), string.Join(", ", smoothed));
+
+        // Writing jumping about isn't followed.
+        var jumping = moments.Select((m, i) => (IReadOnlyList<TextBox>)new List<TextBox> { At(i % 2 == 0 ? 0.2 : 0.8, 0.4) }).ToList();
+        Assert.Null(SignPlacing.Track(0, 3_000, moments, jumping));
+    }
+
+    [Fact]
+    public void CutsCloseTogetherAreOne()
+    {
+        Assert.Equal(new long[] { 4_000, 8_000 }, SceneCuts.Tidy(new long[] { 8_000, 4_000, 4_100, 0 }));
+        Assert.Contains("select='gt(scene\\,0.32)'", string.Join(" ", SceneCuts.Arguments("a.mkv")).Replace("scale=160:90:flags=fast_bilinear,", string.Empty));
+    }
+
+    [Fact]
     public void BurnedInCaptionsLowInThePictureAreSeen()
     {
         var w = LowText.Width;
@@ -228,5 +286,20 @@ public class PictureLinesFfmpegTests
         var spans = LowText.Spans(keyframes, 600_000);
         Assert.Contains(spans, s => s.StartMs <= 8_000 && s.EndMs >= 10_000);
         Assert.DoesNotContain(spans, s => s.EndMs < 6_000);
+    }
+
+    [Fact]
+    public void CutsAreFoundOnTheirOwnFrame()
+    {
+        var video = Environment.GetEnvironmentVariable("NITRATE_CUTS_VIDEO");
+        if (string.IsNullOrEmpty(video) || !File.Exists(video))
+        {
+            return;
+        }
+
+        var log = new List<string>();
+        Run(SceneCuts.Arguments(video), log);
+        var cuts = SceneCuts.Tidy(log.Select(Nitrate.Companion.Credits.CreditScanJob.ShowInfoTime).Where(t => t != null).Select(t => (long)Math.Round(t!.Value * 1000)));
+        Assert.Equal(new long[] { 4_000, 8_000 }, cuts);
     }
 }

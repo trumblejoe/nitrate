@@ -272,3 +272,73 @@ class FansubPracticeTest {
         assertTrue("Style: Dialogue,Noto Sans,67,&H00FFFFFF,&H000000FF,&H00000000,&H7F000000,0,0,0,0,100,100,0,0,1,3.5,1.5,2,160,160," in ass, ass)
     }
 }
+
+class FansubFinishTest {
+    private fun dialogue(n: Int) = List(n) { LineKind.DIALOGUE }
+
+    @Test fun linesStartAndEndOnNearbyCuts() {
+        val cues = listOf(SmartCue(1_150, 3_300, "One."), SmartCue(5_000, 6_000, "Two."), SmartCue(8_000, 9_000, "Three."))
+        val out = FansubPractice.retime(cues, dialogue(3), cuts = listOf(1_000, 3_000, 6_400, 7_800))
+        // Started on the cut just before it; ended on the cut it ran 300 ms past.
+        assertEquals(1_000, out[0].startMs)
+        assertEquals(3_000, out[0].endMs)
+        // Held to the cut 400 ms after it rather than blinking off just before the shot changes.
+        assertEquals(6_400, out[1].endMs)
+        // Started on the cut 200 ms before it.
+        assertEquals(7_800, out[2].startMs)
+    }
+
+    @Test fun nothingIsJoinedOrHeldAcrossACut() {
+        val cues = listOf(SmartCue(1_000, 2_000, "One."), SmartCue(2_300, 2_500, "Two."), SmartCue(4_000, 5_000, "Three."))
+        val out = FansubPractice.retime(cues, dialogue(3), cuts = listOf(2_150, 2_700))
+        // The gap holds a cut: not joined (the end may move onto the cut instead).
+        assertTrue(out[0].endMs <= 2_150, out.toString())
+        // A brief line held only until the shot changes.
+        assertEquals(2_700, out[1].endMs)
+    }
+
+    @Test fun aLineIsNeverHeldIntoTheNext() {
+        val cues = listOf(SmartCue(1_000, 3_000, "One."), SmartCue(3_100, 5_000, "Two."))
+        val out = FansubPractice.retime(cues, dialogue(2), cuts = listOf(3_400))
+        assertEquals(3_100, out[0].endMs)
+    }
+
+    private val sign = SmartCue(4_000, 7_000, "Docking bay three")
+
+    @Test fun aTypesetSignFadesUnlessItComesWithACut() {
+        val place = SignPlace(4_000, 7_000, x = 0.4, y = 0.3, length = 0.2, thick = 0.08)
+        val faded = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false).single()
+        assertTrue("\\fad(150,150)" in faded, faded)
+        val onCut = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false, cuts = listOf(4_000)).single()
+        assertTrue("\\fad(0,150)" in onCut, onCut)
+        val bothCuts = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false, cuts = listOf(3_950, 7_050)).single()
+        assertTrue("\\fad" !in bothCuts, bothCuts)
+    }
+
+    @Test fun theTranslationTakesTheWritingsSoftnessWeightAndTurn() {
+        val place = SignPlace(4_000, 7_000, x = 0.4, y = 0.3, length = 0.2, thick = 0.08, blur = 2.4, bold = true, yaw = 20.0)
+        val line = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false).single()
+        assertTrue("\\fry20" in line && "\\blur2.4" in line && "\\b1" in line, line)
+    }
+
+    @Test fun aFollowedSignMovesStretchByStretch() {
+        val path = listOf(listOf(0.0, 0.3, 0.4), listOf(1_000.0, 0.4, 0.3), listOf(2_000.0, 0.5, 0.35), listOf(3_000.0, 0.5, 0.35))
+        val place = SignPlace(4_000, 7_000, x = 0.3, y = 0.4, length = 0.2, thick = 0.08, path = path)
+        val events = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false)
+        assertEquals(3, events.size)
+        assertTrue(events[0].startsWith("Dialogue: 1,0:00:04.00,0:00:05.00,Typeset,") && "\\move(" in events[0] && "\\fad(150,0)" in events[0], events[0])
+        assertTrue("\\fad" !in events[1], events[1])
+        // Standing still at the end: placed, not moved; fading out with the line.
+        assertTrue(events[2].startsWith("Dialogue: 1,0:00:06.00,0:00:07.00,") && "\\pos(" in events[2] && "\\fad(0,150)" in events[2], events[2])
+    }
+
+    @Test fun theCutsComeWithTheCompanionsAnswer() {
+        val lines = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<SmartLines>(
+            """{"Spans":[],"Signs":[{"StartMs":2300,"EndMs":5700,"X":0.5,"Y":0.4,"Length":0.3,"Thick":0.07,"Angle":8,"Ink":"#FFFFFF","Back":"#B7193F","Blur":1.2,"Bold":true,"Yaw":-12,"Path":[[0,0.5,0.4],[3400,0.6,0.4]]}],"PictureRead":true,"Cuts":[4000,8000],"CutsRead":false}""",
+        )
+        assertEquals(listOf(4_000L, 8_000L), lines.cuts)
+        assertFalse(lines.complete)
+        assertEquals(2, lines.signs.single().path!!.size)
+        assertTrue(lines.signs.single().bold)
+    }
+}

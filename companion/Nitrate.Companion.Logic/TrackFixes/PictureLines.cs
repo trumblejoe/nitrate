@@ -71,29 +71,38 @@ public class PictureLines
     /// <param name="Signs">Each placed sign line.</param>
     public record SignsRecord(string Version, IReadOnlyList<SignPlaceOut> Signs);
 
-    /// <summary>A title's version as read: when it changed and its streams (another file, or tracks added, reads it again).</summary>
+    /// <summary>One title's scene cuts, kept per file version.</summary>
+    /// <param name="Version">The file version read.</param>
+    /// <param name="Cuts">Each cut's time (ms).</param>
+    public record CutsRecord(string Version, IReadOnlyList<long> Cuts);
+
+    /// <summary>The reading's own version: a reading made before it changed (signs without their finish) is made again.</summary>
+    public const string Reading = "r2";
+
+    /// <summary>A title's version as read: when it changed and its streams (another file, or tracks added, reads it again), and how it was read.</summary>
     public static string VersionOf(BaseItem item, IEnumerable<MediaStream> streams) =>
-        string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+        string.Join(';', new[] { Reading, item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
 
     /// <summary>Whether [stream] is a plain text track smart styling draws (not ASS/SSA, kept as made).</summary>
     public static bool IsPlainText(MediaStream stream) =>
         stream.Type == MediaStreamType.Subtitle && stream.IsTextSubtitleStream && (stream.Codec ?? string.Empty).ToLowerInvariant() is not ("ass" or "ssa");
 
     /// <summary>
-    /// What is kept for [itemId]'s track [index] at the file's current version: the sign placements
-    /// and the low writing, each null when not read yet.
+    /// What is kept for [itemId]'s track [index] at the file's current version: the sign placements,
+    /// the low writing and the scene cuts, each null when not read yet.
     /// </summary>
-    public (IReadOnlyList<SignPlaceOut>? Signs, IReadOnlyList<(long StartMs, long EndMs)>? Low) Kept(Guid itemId, int index)
+    public (IReadOnlyList<SignPlaceOut>? Signs, IReadOnlyList<(long StartMs, long EndMs)>? Low, IReadOnlyList<long>? Cuts) Kept(Guid itemId, int index)
     {
         if (_library.GetItemById(itemId) is not { } item)
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         var version = VersionOf(item, _sources.GetMediaStreams(itemId));
         var low = Read<LowRecord>(LowKey(itemId)) is { } l && l.Version == version ? l.Spans.Select(s => (s[0], s[1])).ToList() : null;
         var signs = Read<SignsRecord>(SignsKey(itemId, index)) is { } s && s.Version == version ? s.Signs : null;
-        return (signs, low);
+        var cuts = Read<CutsRecord>(CutsKey(itemId)) is { } c && c.Version == version ? c.Cuts : null;
+        return (signs, low, cuts);
     }
 
     /// <summary>
@@ -134,7 +143,10 @@ public class PictureLines
         });
     }
 
-    /// <summary>Reads [itemId]'s low writing and track [index]'s signs where not kept for this file version.</summary>
+    /// <summary>
+    /// Reads what isn't kept for this file version: [itemId]'s low writing, track [index]'s signs, then
+    /// the scene cuts (the slowest: every frame decoded; kept last so the signs show sooner).
+    /// </summary>
     public async Task ReadAsync(Guid itemId, int index, bool priority, CancellationToken cancellationToken)
     {
         if (_encoder == null || _library.GetItemById(itemId) is not Video item || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
@@ -157,10 +169,23 @@ public class PictureLines
         }
 
         var stream = streams.FirstOrDefault(s => s.Index == index);
-        if (stream == null || !IsPlainText(stream) || (Read<SignsRecord>(SignsKey(itemId, index)) is { } kept && kept.Version == version))
+        if (stream != null && IsPlainText(stream) && (Read<SignsRecord>(SignsKey(itemId, index)) is not { } kept || kept.Version != version))
         {
-            return;
+            await ReadSignsAsync(item, stream, version, aspect, priority, cancellationToken).ConfigureAwait(false);
         }
+
+        if (Read<CutsRecord>(CutsKey(itemId)) is not { } cuts || cuts.Version != version)
+        {
+            var found = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => CutsAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
+            Put(CutsKey(itemId), new CutsRecord(version, found));
+            _log.LogInformation("Smart subtitles: {Name} has {Count} scene cuts", item.Name, found.Count);
+        }
+    }
+
+    private async Task ReadSignsAsync(Video item, MediaStream stream, string version, double aspect, bool priority, CancellationToken cancellationToken)
+    {
+        var itemId = item.Id;
+        var index = stream.Index;
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, stream, cancellationToken, priority).ConfigureAwait(false);
         var lines = SignLines(TrackPicking.Read(text, extension).Cues);
@@ -181,6 +206,22 @@ public class PictureLines
                     if (SignPlacing.Place(line.StartMs, line.EndMs, found) is { } place)
                     {
                         output.Add(place);
+                    }
+                    else if (found.Count(f => f != null) >= 2)
+                    {
+                        // Writing there but moving in a way three moments can't follow: looked at more often.
+                        var moments = SignPlacing.TrackMoments(line.StartMs, line.EndMs);
+                        var candidates = new List<IReadOnlyList<TextBox>>();
+                        foreach (var share in moments)
+                        {
+                            var rgb = await FrameAsync(item.Path, line.StartMs + (long)((line.EndMs - line.StartMs) * share), cancellationToken).ConfigureAwait(false);
+                            candidates.Add(rgb == null ? Array.Empty<TextBox>() : PictureText.FindAll(rgb, null, PictureText.Width, PictureText.Height, aspect));
+                        }
+
+                        if (SignPlacing.Track(line.StartMs, line.EndMs, moments, candidates) is { } tracked)
+                        {
+                            output.Add(tracked);
+                        }
                     }
                 }
 
@@ -286,6 +327,31 @@ public class PictureLines
     }
 
     private static string LowKey(Guid itemId) => itemId.ToString("N", CultureInfo.InvariantCulture);
+
+    private static string CutsKey(Guid itemId) => "cuts:" + itemId.ToString("N", CultureInfo.InvariantCulture);
+
+    /// <summary>The title's scene cuts: one ffmpeg run over every frame (scaled small), each cut's time.</summary>
+    private async Task<IReadOnlyList<long>> CutsAsync(string path, CancellationToken cancellationToken)
+    {
+        var times = new List<double>();
+        await RunAsync(
+            SceneCuts.Arguments(path),
+            line =>
+            {
+                if (Nitrate.Companion.Credits.CreditScanJob.ShowInfoTime(line) is { } t)
+                {
+                    lock (times)
+                    {
+                        times.Add(t);
+                    }
+                }
+            },
+            cancellationToken).ConfigureAwait(false);
+        lock (times)
+        {
+            return SceneCuts.Tidy(times.Select(t => (long)Math.Round(t * 1000)));
+        }
+    }
 
     private static string SignsKey(Guid itemId, int index) => $"{itemId:N}:{index}";
 

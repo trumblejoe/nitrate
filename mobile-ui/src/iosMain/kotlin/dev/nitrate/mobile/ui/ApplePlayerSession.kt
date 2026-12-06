@@ -172,7 +172,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 val parsed = dev.nitrate.core.playback.SmartSubtitles.parse(text)
                 val kinds = parsed.map { dev.nitrate.core.playback.SmartSubtitles.kindOf(it, known) }
                 // Fansub timing (tiny gaps closed, brief lines held), and a second speaker at the top.
-                val cues = dev.nitrate.core.playback.FansubPractice.retime(parsed, kinds)
+                val cues = dev.nitrate.core.playback.FansubPractice.retime(parsed, kinds, known.cuts)
                 val talking = setOf(dev.nitrate.core.playback.LineKind.DIALOGUE, dev.nitrate.core.playback.LineKind.FOREIGN, dev.nitrate.core.playback.LineKind.SOUND)
                 val interrupting = dev.nitrate.core.playback.FansubPractice.overlapping(cues) { i -> kinds[i] in talking && !cues[i].top && !known.overLowText(cues[i]) }
                 val lines = cues.indices.mapNotNull { i ->
@@ -183,7 +183,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 }
                 _smart.value = Smart(index, lines, show, _look.value)
                 // The Companion reads the picture the first time: the lines are made again once it has.
-                if (!known.pictureRead && redo > 0) {
+                if (!known.complete && redo > 0) {
                     kotlinx.coroutines.delay(120_000)
                     if (_plan.value?.itemId == itemId && _plan.value?.subtitleIndex == index) _plan.value?.let { loadSmart(itemId, it, index, redo - 1) }
                 }

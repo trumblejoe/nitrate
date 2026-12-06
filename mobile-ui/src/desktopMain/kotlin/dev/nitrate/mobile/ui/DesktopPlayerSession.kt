@@ -262,19 +262,22 @@ class DesktopPlayerSession(
 
     /**
      * The Companion is reading [itemId]'s picture for smart styling (asked by the first look): asks
-     * again every two minutes, a few times, and redraws once it has read it.
+     * again every two minutes, a few times, and redraws as each part is in (signs and low writing
+     * first, the scene cuts after).
      */
     private fun waitForPicture(itemId: String, index: Int) {
         if (pictureWait?.isActive == true) return
         pictureWait = scope.launch {
-            repeat(8) {
+            var had: Pair<Boolean, Boolean>? = null
+            repeat(10) {
                 delay(120_000)
                 val p = _plan.value ?: return@launch
                 if (p.itemId != itemId || p.subtitleIndex != index) return@launch
-                if (runCatching { server.smartLines(itemId, index) }.getOrNull()?.pictureRead == true) {
-                    applySubtitles()
-                    return@launch
-                }
+                val lines = runCatching { server.smartLines(itemId, index) }.getOrNull() ?: return@repeat
+                val now = lines.pictureRead to lines.cutsRead
+                if (now != had && (lines.pictureRead || lines.cutsRead)) applySubtitles()
+                had = now
+                if (lines.complete) return@launch
             }
         }
     }
@@ -287,7 +290,7 @@ class DesktopPlayerSession(
             val text = local?.let { java.io.File(it).readText() } ?: server.subtitleText(p.itemId, p.source, index, "srt")
             val lines = if (download != null) dev.nitrate.core.playback.SmartLines.NONE
             else runCatching { server.smartLines(p.itemId, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
-            if (!lines.pictureRead) waitForPicture(p.itemId, index)
+            if (!lines.complete) waitForPicture(p.itemId, index)
             return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), lines, style, look, container.showLookFor(item))
         }
         if (!dev.nitrate.core.playback.isStyledSubtitle(stream.codec)) return null

@@ -19,8 +19,10 @@ public record TrackFactsOut(string ItemId, long RuntimeMs, IReadOnlyList<Subtitl
 /// <summary>A text subtitle track's lines as smart styling draws them.</summary>
 /// <param name="Spans">Stretches by kind: "foreign" (another language spoken) and "lowtext" (writing low in the picture, where subtitles go).</param>
 /// <param name="Signs">Sign lines placed on their sign in the picture.</param>
-/// <param name="PictureRead">Whether the picture has been read (false: being read now; ask again in a few minutes).</param>
-public record SmartLinesOut(IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut> Spans, IReadOnlyList<Nitrate.Companion.TrackFixes.SignPlaceOut> Signs, bool PictureRead);
+/// <param name="PictureRead">Whether the picture has been read for signs and low writing (false: being read now; ask again in a few minutes).</param>
+/// <param name="Cuts">The scene cuts (ms), for timing lines to them.</param>
+/// <param name="CutsRead">Whether the cuts have been read (they take longest, read after the rest).</param>
+public record SmartLinesOut(IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut> Spans, IReadOnlyList<Nitrate.Companion.TrackFixes.SignPlaceOut> Signs, bool PictureRead, IReadOnlyList<long> Cuts, bool CutsRead);
 
 /// <summary>A person's own subtitle looks per show, sent by their apps.</summary>
 /// <param name="Looks">Show (or film) id → its look and colour.</param>
@@ -123,15 +125,23 @@ public class TracksController : ControllerBase
             return NotFound();
         }
 
-        var (signs, low) = _pictures?.Kept(itemId, index) ?? (null, null);
+        IReadOnlyList<Nitrate.Companion.TrackFixes.SignPlaceOut>? signs = null;
+        IReadOnlyList<(long StartMs, long EndMs)>? low = null;
+        IReadOnlyList<long>? cuts = null;
+        if (_pictures != null)
+        {
+            (signs, low, cuts) = _pictures.Kept(itemId, index);
+        }
+
         var read = _pictures == null || (signs != null && low != null);
-        if (!read)
+        var cutsRead = _pictures == null || cuts != null;
+        if (!read || !cutsRead)
         {
             _pictures!.Ask(itemId, index);
         }
 
         var spans = foreign.Concat((low ?? Array.Empty<(long, long)>()).Select(s => new Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut(s.Item1, s.Item2, "lowtext"))).ToList();
-        return Ok(new SmartLinesOut(spans, signs ?? Array.Empty<Nitrate.Companion.TrackFixes.SignPlaceOut>(), read));
+        return Ok(new SmartLinesOut(spans, signs ?? Array.Empty<Nitrate.Companion.TrackFixes.SignPlaceOut>(), read, cuts ?? Array.Empty<long>(), cutsRead));
     }
 
     /// <summary>The readings of several titles (comma-separated <c>ids</c>, at most <see cref="MaxIds"/>): only those read and visible to the caller.</summary>

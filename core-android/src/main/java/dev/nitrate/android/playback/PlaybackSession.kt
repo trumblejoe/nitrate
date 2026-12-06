@@ -2346,22 +2346,26 @@ class PlaybackSession(
 
     /**
      * The Companion is reading [itemId]'s picture for smart styling (asked by the first look): asks
-     * again every two minutes, a few times, and redraws once it has read it.
+     * again every two minutes, a few times, and redraws as each part is in (signs and low writing
+     * first, the scene cuts after).
      */
     private fun waitForPicture(itemId: String, index: Int) {
         if (pictureWait?.isActive == true) return
         pictureWait = scope.launch {
-            repeat(8) {
+            var had: Pair<Boolean, Boolean>? = null
+            repeat(10) {
                 delay(120_000)
                 val p = _plan.value ?: return@launch
                 if (p.itemId != itemId || p.subtitleIndex != index) return@launch
                 val lines = runCatching { server.smartLines(itemId, index) }.getOrNull() ?: return@repeat
-                if (lines.pictureRead) {
-                    log("Smart subtitles: the picture has been read, ${lines.signs.size} signs placed")
+                val now = lines.pictureRead to lines.cutsRead
+                if (now != had && (lines.pictureRead || lines.cutsRead)) {
+                    log("Smart subtitles: the picture has been read, ${lines.signs.size} signs placed, ${lines.cuts.size} scene cuts${if (lines.cutsRead) "" else " (cuts still being read)"}")
                     pictureRound++
                     updateAss(p)
-                    return@launch
                 }
+                had = now
+                if (lines.complete) return@launch
             }
         }
     }
@@ -2413,7 +2417,7 @@ class PlaybackSession(
                         val cues = dev.nitrate.core.playback.SmartSubtitles.parse(text)
                         val script = dev.nitrate.core.playback.SmartSubtitles.toAss(cues, lines, style, look, show)
                         assRestyled = false
-                        if (!lines.pictureRead) withContext(Dispatchers.Main) { waitForPicture(itemId, index) }
+                        if (!lines.complete) withContext(Dispatchers.Main) { waitForPicture(itemId, index) }
                         log("Smart subtitles: ${cues.size} lines, ${lines.foreign.size} in another language, ${lines.signs.size} signs placed, ${lines.lowText.size} times with writing low in the picture, ${look.name.lowercase()}, ${show.font.family}")
                         return@withContext AssTrack(key, script.encodeToByteArray(), bundledFonts)
                     }

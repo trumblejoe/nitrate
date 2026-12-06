@@ -6,7 +6,10 @@ namespace Nitrate.Companion.TrackFixes;
 /// degrees (clockwise on screen), the writing's colour and the colour around it (0xRRGGBB), and how
 /// strongly it reads as writing.
 /// </summary>
-public record TextBox(double X, double Y, double Length, double Thick, double Angle, int Ink, int Back, double Score);
+/// [Sharp] is how crisp its edges are (strong edges among all edges: soft, blurred or glowing writing
+/// is lower), [Cover] how much of its box the strokes fill (bold writing is higher), and [Taper] how
+/// much taller its right end is than its left (above 1: turned towards the viewer on the right).
+public record TextBox(double X, double Y, double Length, double Thick, double Angle, int Ink, int Back, double Score, double Sharp = 1, double Cover = 0.25, double Taper = 1);
 
 /// <summary>
 /// Finds writing in a small frame for smart subtitle styling (pure): crisp edges in both directions,
@@ -46,15 +49,20 @@ public static class PictureText
     /// (16/9), so a slant is measured as seen. [maxShare] and [maxTall] bound the writing's box (shares
     /// of the frame's area and height): a narrow band of the picture allows a larger share.
     /// </summary>
-    public static TextBox? Find(byte[]? rgb, byte[]? luma, int width, int height, double aspect = 16.0 / 9.0, double maxShare = MaxShare, double maxTall = 0.45)
+    public static TextBox? Find(byte[]? rgb, byte[]? luma, int width, int height, double aspect = 16.0 / 9.0, double maxShare = MaxShare, double maxTall = 0.45) =>
+        FindAll(rgb, luma, width, height, aspect, maxShare, maxTall, 1).FirstOrDefault();
+
+    /// <summary>The strongest pieces of writing in a frame, strongest first, at most [most] (as <see cref="Find"/>).</summary>
+    public static IReadOnlyList<TextBox> FindAll(byte[]? rgb, byte[]? luma, int width, int height, double aspect = 16.0 / 9.0, double maxShare = MaxShare, double maxTall = 0.45, int most = 4)
     {
+        var none = Array.Empty<TextBox>();
         var n = width * height;
         var y = luma ?? new byte[n];
         if (luma == null)
         {
             if (rgb == null || rgb.Length < n * 3)
             {
-                return null;
+                return none;
             }
 
             for (var i = 0; i < n; i++)
@@ -64,14 +72,14 @@ public static class PictureText
         }
         else if (luma.Length < n)
         {
-            return null;
+            return none;
         }
 
         var cw = width / Cell;
         var ch = height / Cell;
         if (cw < 2 || ch < 1)
         {
-            return null;
+            return none;
         }
 
         var density = new double[cw * ch];
@@ -107,7 +115,7 @@ public static class PictureText
         // Groups of writing cells: neighbours, and across a one-cell gap between words.
         var group = new int[cw * ch];
         Array.Fill(group, -1);
-        (List<int> Cells, double Score, int X0, int Y0, int X1, int Y1)? best = null;
+        var found = new List<(List<int> Cells, double Score)>();
         var queue = new Queue<int>();
         var groups = 0;
         for (var start = 0; start < cw * ch; start++)
@@ -174,17 +182,18 @@ public static class PictureText
                 continue;
             }
 
-            var score = cells.Count * (sum / cells.Count) * fill;
-            if (best == null || score > best.Value.Score)
-            {
-                best = (cells, score, x0, y0, x1, y1);
-            }
+            found.Add((cells, cells.Count * (sum / cells.Count) * fill));
         }
 
-        if (best is not { } b)
-        {
-            return null;
-        }
+        return found.OrderByDescending(f => f.Score).Take(most)
+            .Select(f => Measure(f.Cells, f.Score, rgb, y, width, height, cw, aspect))
+            .Where(t => t != null).Select(t => t!).ToList();
+    }
+
+    /// <summary>One group of writing cells measured: where, how big, its slant, colours, sharpness, weight and taper; null when it isn't clearly writing.</summary>
+    private static TextBox? Measure(List<int> cells, double score, byte[]? rgb, byte[] y, int width, int height, int cw, double aspect)
+    {
+        var b = (Cells: cells, Score: score);
 
         // The colours: the group's pixels split by brightness; the smaller part is the writing.
         var histogram = new int[256];
@@ -219,6 +228,30 @@ public static class PictureText
         {
             return null;
         }
+
+        // Sharpness: of the brightness steps across the writing, how many are strong (crisp text) rather
+        // than gentle (blurred or glowing text spreads its edge over several pixels).
+        long strong = 0, gentle = 0;
+        foreach (var c in b.Cells)
+        {
+            for (var py = (c / cw) * Cell; py < ((c / cw) + 1) * Cell; py++)
+            {
+                for (var px = (c % cw) * Cell; px + 1 < Math.Min(width, ((c % cw) + 1) * Cell + 1); px++)
+                {
+                    var step = Math.Abs(y[(py * width) + px] - y[(py * width) + px + 1]);
+                    if (step >= EdgeJump)
+                    {
+                        strong++;
+                    }
+                    else if (step >= EdgeJump / 4)
+                    {
+                        gentle++;
+                    }
+                }
+            }
+        }
+
+        var sharp = strong / (double)Math.Max(1, strong + gentle);
 
         var inkIsLight = above <= below;
         bool IsInk(int v) => inkIsLight ? v > cut : v <= cut;
@@ -310,6 +343,21 @@ public static class PictureText
         var cxShown = mx + (tm * ax) - (sm * ay);
         var cyShown = my + (tm * ay) + (sm * ax);
 
+        // Weight: how much of the writing's box its strokes fill (each pixel is k wide, measured as shown).
+        var cover = count * k / Math.Max(1, (t1 - t0 + 1) * (s1 - s0 + 1));
+
+        // Taper: the writing's height at its right end over its height at its left (a sign turned in depth).
+        double EndHeight(bool right)
+        {
+            var edge = t0 + ((t1 - t0) * (right ? 0.75 : 0.25));
+            var side = points.Select(p => (Along: ((p.X - mx) * ax) + ((p.Y - my) * ay), Across: (-(p.X - mx) * ay) + ((p.Y - my) * ax)))
+                .Where(p => right ? p.Along >= edge : p.Along <= edge).Select(p => p.Across).OrderBy(v => v).ToList();
+            return side.Count < 4 ? 0 : Pick(side, 0.97) - Pick(side, 0.03) + 1;
+        }
+
+        var (leftHeight, rightHeight) = (EndHeight(false), EndHeight(true));
+        var taper = leftHeight > 0 && rightHeight > 0 ? rightHeight / leftHeight : 1;
+
         int Colour(long[] sum, long n) => rgb == null || n == 0 ? 0 : (int)((sum[0] / n) << 16 | (sum[1] / n) << 8 | (sum[2] / n));
         int Grey(bool ink)
         {
@@ -325,7 +373,10 @@ public static class PictureText
             Angle: Math.Round(degrees, 1),
             Ink: rgb != null ? Colour(inkRgb, pureInk) : Grey(true),
             Back: rgb != null ? Colour(backRgb, pureBack) : Grey(false),
-            Score: b.Score);
+            Score: b.Score,
+            Sharp: Math.Round(sharp, 3),
+            Cover: Math.Round(cover, 3),
+            Taper: Math.Round(taper, 3));
     }
 
     /// <summary>The brightness splitting [histogram] best into two parts (Otsu's method).</summary>
@@ -374,9 +425,28 @@ public static class PictureText
 /// Where a sign line's translation is drawn: on its sign, from the writing found at a few moments of
 /// the line (pure). [X], [Y] the sign's centre at the line's start (shares of the frame) and, when it
 /// moves with a slow pan, [X2], [Y2] at its end; [Length] and [Thick] the writing's size; [Angle] its
-/// slant (degrees, clockwise); [Ink] and [Back] its colours ("#RRGGBB").
+/// slant (degrees, clockwise); [Ink] and [Back] its colours ("#RRGGBB"); [Blur] how soft to draw the
+/// translation to match the writing (on a 1080-line picture); [Bold] when the writing is heavy; [Yaw]
+/// how far the sign is turned in depth (degrees, as ASS's \fry: positive turns the right side away);
+/// [Path] for a sign followed along a curving move: each point's time from the line's start (ms) and
+/// the sign's centre then.
 /// </summary>
-public record SignPlaceOut(long StartMs, long EndMs, double X, double Y, double Length, double Thick, double Angle, string Ink, string Back, double? X2 = null, double? Y2 = null);
+public record SignPlaceOut(
+    long StartMs,
+    long EndMs,
+    double X,
+    double Y,
+    double Length,
+    double Thick,
+    double Angle,
+    string Ink,
+    string Back,
+    double? X2 = null,
+    double? Y2 = null,
+    double Blur = 0.6,
+    bool Bold = false,
+    double Yaw = 0,
+    IReadOnlyList<double[]>? Path = null);
 
 /// <summary>Turns the writing found at moments of a sign line into its placement, only when the moments agree.</summary>
 public static class SignPlacing
@@ -389,6 +459,45 @@ public static class SignPlacing
 
     /// <summary>A pan moves the writing at most this share of the frame over the line.</summary>
     public const double MaxPan = 0.35;
+
+    /// <summary>Writing filling more of its box than this is bold (regular type about 0.32, bold about 0.45).</summary>
+    public const double BoldCover = 0.39;
+
+    /// <summary>A sign followed along a move is looked at about this often (ms), at most <see cref="MaxSamples"/> times.</summary>
+    public const long TrackEveryMs = 333;
+
+    /// <summary>The most moments looked at to follow one moving sign.</summary>
+    public const int MaxSamples = 16;
+
+    /// <summary>Between two moments a followed sign moves at most this share of the frame.</summary>
+    public const double MaxStep = 0.12;
+
+    /// <summary>
+    /// How soft to draw the translation (ASS \blur on a 1080-line picture) for writing of [sharp]ness:
+    /// crisp writing (about 0.7) gets the usual slight softening, blurred writing more.
+    /// </summary>
+    public static double BlurFor(double sharp) => Math.Round(Math.Clamp(0.6 + (Math.Max(0, 0.68 - sharp) * 11), 0.6, 5), 1);
+
+    /// <summary>
+    /// How far a sign is turned in depth (ASS \fry, degrees) from its [taper] (right end's height over
+    /// the left's), as libass draws a turn: about 33 degrees per unit of the taper's logarithm, nothing
+    /// for a slight taper, at most 25 degrees. Only for crisp writing, as blur spreads the ends.
+    /// </summary>
+    public static double YawFor(double taper)
+    {
+        var l = Math.Log(Math.Clamp(taper, 0.2, 5));
+        return Math.Abs(l) < 0.15 || Math.Abs(l) > 0.8 ? 0 : Math.Round(Math.Clamp(-33 * l, -25, 25));
+    }
+
+    /// <summary>The finish shared by every moment's reading: softness, weight, turn (the turn only when the moments agree on it).</summary>
+    private static (double Blur, bool Bold, double Yaw) Finish(IReadOnlyList<TextBox> boxes)
+    {
+        var blur = BlurFor(boxes.Average(b => b.Sharp));
+        var bold = boxes.Average(b => b.Cover) > BoldCover;
+        var logs = boxes.Select(b => Math.Log(Math.Clamp(b.Taper, 0.2, 5))).ToList();
+        var yaw = boxes.All(b => b.Sharp >= 0.5) && logs.Max() - logs.Min() <= 0.25 ? YawFor(Math.Exp(logs.Average())) : 0;
+        return (blur, bold, yaw);
+    }
 
     /// <summary>
     /// The placement for the line [startMs]–[endMs] from what was found at each of <see cref="Moments"/>
@@ -418,9 +527,10 @@ public static class SignPlacing
         var thickness = thick.Average();
         var ink = Hex(seen.OrderByDescending(s => s.Box.Score).First().Box.Ink);
         var back = Hex(seen.OrderByDescending(s => s.Box.Score).First().Box.Back);
+        var (blur, bold, yaw) = Finish(seen.Select(s => s.Box).ToList());
         if (seen.All(s => Distance(s.Box, first) <= Still))
         {
-            return new SignPlaceOut(startMs, endMs, Math.Round(seen.Average(s => s.Box.X), 4), Math.Round(seen.Average(s => s.Box.Y), 4), Math.Round(length, 4), Math.Round(thickness, 4), angle, ink, back);
+            return new SignPlaceOut(startMs, endMs, Math.Round(seen.Average(s => s.Box.X), 4), Math.Round(seen.Average(s => s.Box.Y), 4), Math.Round(length, 4), Math.Round(thickness, 4), angle, ink, back, Blur: blur, Bold: bold, Yaw: yaw);
         }
 
         // A slow pan: three moments on one line, evenly; drawn moving from the line's start to its end.
@@ -442,7 +552,84 @@ public static class SignPlacing
             startMs, endMs,
             Math.Round(Math.Clamp(At(0, first.X, last.X), 0, 1), 4), Math.Round(Math.Clamp(At(0, first.Y, last.Y), 0, 1), 4),
             Math.Round(length, 4), Math.Round(thickness, 4), angle, ink, back,
-            Math.Round(Math.Clamp(At(1, first.X, last.X), 0, 1), 4), Math.Round(Math.Clamp(At(1, first.Y, last.Y), 0, 1), 4));
+            Math.Round(Math.Clamp(At(1, first.X, last.X), 0, 1), 4), Math.Round(Math.Clamp(At(1, first.Y, last.Y), 0, 1), 4),
+            Blur: blur, Bold: bold, Yaw: yaw);
+    }
+
+    /// <summary>When to look at a moving sign's line, as shares of its time: about every <see cref="TrackEveryMs"/>, at most <see cref="MaxSamples"/>, clear of its first and last 5%.</summary>
+    public static IReadOnlyList<double> TrackMoments(long startMs, long endMs)
+    {
+        var count = (int)Math.Clamp((endMs - startMs) / TrackEveryMs, 4, MaxSamples);
+        return Enumerable.Range(0, count).Select(i => 0.05 + (0.9 * i / (count - 1))).ToList();
+    }
+
+    /// <summary>
+    /// A sign followed along a move that isn't a straight pan (motion tracking): at each of [moments]
+    /// (shares of the line's time) the pieces of writing found, the sign being the one nearest where
+    /// it last was, of a like size. Null when it can't be followed: lost for more than a quarter of
+    /// the moments, or jumping more than <see cref="MaxStep"/> between two.
+    /// </summary>
+    public static SignPlaceOut? Track(long startMs, long endMs, IReadOnlyList<double> moments, IReadOnlyList<IReadOnlyList<TextBox>> found)
+    {
+        static double Distance(TextBox a, TextBox b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
+        var start = Enumerable.Range(0, found.Count).FirstOrDefault(i => found[i].Count > 0, -1);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        var path = new List<(double At, TextBox Box)> { (moments[start], found[start][0]) };
+        var lost = start;
+        var lastSeen = start;
+        for (var i = start + 1; i < found.Count; i++)
+        {
+            var last = path[^1].Box;
+            // Further allowed after moments where it was lost.
+            var reach = MaxStep * (i - lastSeen);
+            var next = found[i]
+                .Where(b => b.Thick <= last.Thick * 1.4 && b.Thick >= last.Thick / 1.4 && Distance(b, last) <= reach)
+                .OrderBy(b => Distance(b, last))
+                .FirstOrDefault();
+            if (next == null)
+            {
+                lost++;
+                continue;
+            }
+
+            path.Add((moments[i], next));
+            lastSeen = i;
+        }
+
+        if (path.Count < 4 || lost > found.Count / 4)
+        {
+            return null;
+        }
+
+        var boxes = path.Select(p => p.Box).ToList();
+        if (boxes.Max(b => b.Angle) - boxes.Min(b => b.Angle) > 12)
+        {
+            return null;
+        }
+
+        var best = boxes.OrderByDescending(b => b.Score).First();
+        var (blur, bold, yaw) = Finish(boxes);
+        var span = endMs - startMs;
+
+        // Smoothed as a typesetter smooths a track: each point the middle of itself and its neighbours,
+        // so one wobbly reading doesn't send the translation backwards for a moment.
+        static double Middle(double a, double b, double c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
+        var xs = boxes.Select(b => b.X).ToList();
+        var ys = boxes.Select(b => b.Y).ToList();
+        var smoothX = xs.Select((x, i) => i == 0 || i == xs.Count - 1 ? x : Middle(xs[i - 1], x, xs[i + 1])).ToList();
+        var smoothY = ys.Select((y, i) => i == 0 || i == ys.Count - 1 ? y : Middle(ys[i - 1], y, ys[i + 1])).ToList();
+        var points = path.Select((p, i) => new[] { Math.Round(p.At * span), Math.Round(smoothX[i], 4), Math.Round(smoothY[i], 4) }).ToList();
+
+        // Held from the line's start to the first point, and from the last point to its end.
+        points.Insert(0, new[] { 0.0, points[0][1], points[0][2] });
+        points.Add(new[] { (double)span, points[^1][1], points[^1][2] });
+        return new SignPlaceOut(
+            startMs, endMs, points[0][1], points[0][2], Math.Round(boxes.Average(b => b.Length), 4), Math.Round(boxes.Average(b => b.Thick), 4),
+            Math.Round(boxes.Average(b => b.Angle), 1), Hex(best.Ink), Hex(best.Back), points[^1][1], points[^1][2], blur, bold, yaw, points);
     }
 
     /// <summary>0xRRGGBB as "#RRGGBB".</summary>
@@ -513,5 +700,42 @@ public static class LowText
 
         var total = spans.Sum(s => s.EndMs - s.StartMs);
         return runtimeMs > 0 && total > runtimeMs * MaxShare ? Array.Empty<(long, long)>() : spans;
+    }
+}
+
+/// <summary>
+/// Scene cuts, for timing subtitles to them as fansubs do (pure but for ffmpeg's arguments): one run
+/// over every frame of the title (so a cut is found on its own frame; no deblocking, scaled small first),
+/// ffmpeg's scene change score picking the cuts.
+/// </summary>
+public static class SceneCuts
+{
+    /// <summary>A frame this different from the one before (ffmpeg's scene score, 0 to 1) starts a new shot.</summary>
+    public const double Threshold = 0.32;
+
+    /// <summary>Cuts closer together than this are one (a flash, a flicker).</summary>
+    public const long MinApartMs = 250;
+
+    /// <summary>ffmpeg's arguments: each cut's frame logged by <c>showinfo</c>, nothing written.</summary>
+    public static IReadOnlyList<string> Arguments(string path) => new[]
+    {
+        "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-skip_loop_filter", "all",
+        "-i", path, "-an", "-sn", "-dn", "-map", "0:v:0", "-fps_mode", "passthrough",
+        "-vf", FormattableString.Invariant($"scale=160:90:flags=fast_bilinear,select='gt(scene\\,{Threshold})',showinfo"), "-f", "null", "-",
+    };
+
+    /// <summary>[times] (ms) in order, those closer than <see cref="MinApartMs"/> to the one before dropped.</summary>
+    public static IReadOnlyList<long> Tidy(IEnumerable<long> times)
+    {
+        var output = new List<long>();
+        foreach (var t in times.Where(t => t > 0).OrderBy(t => t))
+        {
+            if (output.Count == 0 || t - output[^1] >= MinApartMs)
+            {
+                output.Add(t);
+            }
+        }
+
+        return output;
     }
 }

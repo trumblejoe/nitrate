@@ -136,6 +136,14 @@ data class SignPlace(
     val back: String = "#000000",
     val x2: Double? = null,
     val y2: Double? = null,
+    /** How soft to draw the translation to match the writing (ASS \blur on a 1080-line picture). */
+    val blur: Double = 0.6,
+    /** The writing is heavy: the translation is bold too. */
+    val bold: Boolean = false,
+    /** How far the sign is turned in depth (ASS \fry, degrees; 0: facing the viewer). */
+    val yaw: Double = 0.0,
+    /** A sign followed along a curving move: each point's time from the line's start (ms), then its centre (x, y). */
+    val path: List<List<Double>>? = null,
 )
 
 /**
@@ -148,7 +156,14 @@ data class SmartLines(
     val spans: List<LineSpan> = emptyList(),
     val signs: List<SignPlace> = emptyList(),
     val pictureRead: Boolean = true,
+    /** The scene cuts (ms), for timing lines to them as fansubs do. */
+    val cuts: List<Long> = emptyList(),
+    /** Whether the cuts have been read (the slowest part, read after the rest). */
+    val cutsRead: Boolean = true,
 ) {
+    /** Everything the Companion reads for this track is in (else ask again in a few minutes). */
+    val complete: Boolean get() = pictureRead && cutsRead
+
     val foreign: List<LineSpan> get() = spans.filter { it.kind == LineSpan.FOREIGN }
     val lowText: List<LineSpan> get() = spans.filter { it.kind == LineSpan.LOW_TEXT }
 
@@ -361,7 +376,7 @@ object SmartSubtitles {
         )
         val kinds = original.map { kindOf(it, lines) }
         // Fansub timing: tiny gaps closed, brief lines held (signs keep theirs).
-        val cues = FansubPractice.retime(original, kinds)
+        val cues = FansubPractice.retime(original, kinds, lines.cuts)
         // Two people at once: the second line goes to the top.
         val bottomFlow = { i: Int -> (kinds[i] == LineKind.DIALOGUE || kinds[i] == LineKind.FOREIGN || kinds[i] == LineKind.SOUND) && !cues[i].top && !lines.overLowText(cues[i]) }
         val interrupting = FansubPractice.overlapping(cues, bottomFlow)
@@ -382,7 +397,7 @@ object SmartSubtitles {
             }
             // A sign the Companion found in the picture is typeset on it.
             if (kind == LineKind.SIGN) lines.signFor(cue)?.let { place ->
-                return@mapNotNull "Dialogue: 1,${assTime(cue.startMs)},${assTime(cue.endMs)},Typeset,,0,0,0,,${typeset(place, body, look == SubtitleLook.SMART_MINE)}"
+                return@mapNotNull typesetEvents(place, cue, body, look == SubtitleLook.SMART_MINE, lines.cuts).joinToString("\n")
             }
             // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the
             // file put there, and any line while writing sits low in the picture.
@@ -402,13 +417,21 @@ object SmartSubtitles {
         }
     }
 
+    /** A typeset sign fades in or out over this long, unless it appears or goes with a cut. */
+    const val SIGN_FADE_MS = 150
+
+    /** A cut this close to a sign's start or end means the sign appears or goes with the shot. */
+    const val ON_CUT_MS = 120L
+
     /**
-     * The tags and text typesetting a sign line's translation on its sign ([place]): beside the
-     * writing (below it, or above when there is no room), slanted with it, sized to it, moving with a
-     * slow pan, in the sign's own colours (the writing's colour edged with the sign's), or white edged
-     * in black with [mine] (Smart styling, my colours).
+     * The events typesetting a sign line's translation on its sign ([place]), as typesetters finish
+     * it: beside the writing (below it, or above when there is no room), slanted and turned in depth
+     * with it, sized to it, as soft as it and bold when it is, moving with it (a straight pan in one
+     * event, a curving move followed in one event per stretch), fading in and out unless it starts or
+     * ends on a scene cut ([cuts]), in the sign's own colours (the writing's edged with the sign's),
+     * or white edged in black with [mine] (Smart styling, my colours).
      */
-    fun typeset(place: SignPlace, body: String, mine: Boolean): String {
+    fun typesetEvents(place: SignPlace, cue: SmartCue, body: String, mine: Boolean, cuts: List<Long> = emptyList()): List<String> {
         val chars = max(1, plain(body.replace(anyBrace, "")).length)
         val writingHeight = place.thick * PLAY_RES_Y
         val fits = max(place.length * PLAY_RES_X * 1.3, 260.0) / (chars * 0.55)
@@ -420,15 +443,40 @@ object SmartSubtitles {
         val gap = writingHeight / 2 + size * 0.7
         val side = if (place.y * PLAY_RES_Y + gap + size <= PLAY_RES_Y * 0.92) 1 else -1
         fun at(x: Double, y: Double) = (x * PLAY_RES_X + nx * gap * side).roundToInt() to (y * PLAY_RES_Y + ny * gap * side).roundToInt()
+        val ink = if (mine) 0xFFFFFFFFL else hexColour(place.ink, 0xFFFFFFFFL)
+        val edge = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
+        val turn = (if (place.angle == 0.0) "" else "\\frz${degrees(-place.angle)}") + (if (place.yaw == 0.0) "" else "\\fry${degrees(place.yaw)}")
+        val look = "$turn\\fs${size.roundToInt()}\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur${number(place.blur)}\\b${if (place.bold) 1 else 0}\\i0"
+        fun onCut(t: Long) = cuts.any { abs(it - t) <= ON_CUT_MS }
+        val fadeIn = if (onCut(cue.startMs)) 0 else SIGN_FADE_MS
+        val fadeOut = if (onCut(cue.endMs)) 0 else SIGN_FADE_MS
+        fun fade(first: Boolean, last: Boolean): String {
+            val i = if (first) fadeIn else 0
+            val o = if (last) fadeOut else 0
+            return if (i == 0 && o == 0) "" else "\\fad($i,$o)"
+        }
+        fun event(from: Long, to: Long, position: String, first: Boolean, last: Boolean) =
+            "Dialogue: 1,${assTime(from)},${assTime(to)},Typeset,,0,0,0,,{\\an5$position${fade(first, last)}$look}$body"
+
+        val path = place.path?.filter { it.size >= 3 }?.sortedBy { it[0] }
+        if (path != null && path.size >= 2) {
+            // One event per stretch of the followed move, each moving from one point to the next.
+            val stretches = path.zipWithNext().filter { (a, b) -> b[0] > a[0] }
+            return stretches.mapIndexed { i, (a, b) ->
+                val (x1, y1) = at(a[1], a[2])
+                val (x2, y2) = at(b[1], b[2])
+                val from = cue.startMs + a[0].toLong()
+                val to = if (i == stretches.lastIndex) cue.endMs else cue.startMs + b[0].toLong()
+                val position = if (x1 == x2 && y1 == y2) "\\pos($x1,$y1)" else "\\move($x1,$y1,$x2,$y2)"
+                event(from, to, position, i == 0, i == stretches.lastIndex)
+            }
+        }
         val (x1, y1) = at(place.x, place.y)
         val position = if (place.x2 != null && place.y2 != null) {
             val (x2, y2) = at(place.x2, place.y2)
             "\\move($x1,$y1,$x2,$y2)"
         } else "\\pos($x1,$y1)"
-        val ink = if (mine) 0xFFFFFFFFL else hexColour(place.ink, 0xFFFFFFFFL)
-        val edge = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
-        val turn = if (place.angle == 0.0) "" else "\\frz${degrees(-place.angle)}"
-        return "{\\an5$position$turn\\fs${size.roundToInt()}\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur0.6\\i0}$body"
+        return listOf(event(cue.startMs, cue.endMs, position, first = true, last = true))
     }
 
     /** A size or width as ASS writes it: whole when it is, else one decimal. */
