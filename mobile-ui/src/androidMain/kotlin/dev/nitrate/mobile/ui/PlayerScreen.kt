@@ -10,17 +10,8 @@ import coil3.compose.AsyncImage
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -39,7 +30,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,11 +52,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import kotlinx.coroutines.launch
-import dev.nitrate.core.playback.WritingSplit
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -696,60 +681,4 @@ actual fun PlayerScreen(
 }
 
 
-/**
- * The video alone, or with the writing [pane] beside it or below it, as the user chose in the
- * pane ([split]; Auto picks whichever leaves the picture bigger for this window and video). The
- * video keeps playing either way.
- */
-@Composable
-fun PlayerLayout(
-    writing: Boolean,
-    split: WritingSplit,
-    videoAspect: Float?,
-    modifier: Modifier,
-    pane: @Composable () -> Unit,
-    video: @Composable BoxScope.() -> Unit,
-) {
-    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black)) {
-        val w = maxWidth.value
-        val h = maxHeight.value
-        when {
-            !writing -> Box(Modifier.fillMaxSize(), content = video)
-            split.sideBySide(w, h, videoAspect) -> Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxHeight(), content = video)
-                Surface(Modifier.width(WritingSplit.sidePaneWidth(w).dp).fillMaxHeight(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Top))) { pane() }
-                }
-            }
-            else -> Column(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier.fillMaxWidth().height(WritingSplit.stackedVideoHeight(w, h, videoAspect).dp)
-                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
-                    content = video,
-                )
-                Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) { pane() }
-                }
-            }
-        }
-    }
-}
-
-/** The writing pane's choice of split: Auto, side by side, or video on top. Saved on this device. */
-@Composable
-private fun SplitChooser(current: WritingSplit, onChoose: (WritingSplit) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) { Icon(NitrateIcons.SplitView, "Split: ${current.label}") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            WritingSplit.entries.forEach { choice ->
-                DropdownMenuItem(
-                    text = { Text(choice.label) },
-                    onClick = { open = false; onChoose(choice) },
-                    trailingIcon = if (choice == current) ({ Icon(Icons.Default.Check, null) }) else null,
-                )
-            }
-        }
-    }
-}
 

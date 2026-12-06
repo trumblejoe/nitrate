@@ -63,6 +63,9 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -331,9 +334,21 @@ fun DesktopPlayer(
         play = { if (session.isPaused) session.togglePlay() }, pause = { session.pause() }, seekTo = { session.seekTo(it) },
     )
 
+    // The writing pane beside the video (Writing plugin): Write or Ctrl+E, as on the phone.
+    val enabledPlugins by container.plugins.enabledIds.collectAsState(emptySet())
+    val canWrite = !testPlay && clipEndMs == null && dev.nitrate.core.writing.WritingPlugin.id in enabledPlugins
+    var writing by remember { mutableStateOf(false) }
+    val toggleWriting = if (canWrite) ({ writing = !writing; touch() }) else null
+    // A song's lyrics, when the server has them; shown over the picture when asked for.
+    val lyrics by androidx.compose.runtime.produceState<dev.nitrate.core.music.Lyrics?>(null, item?.id) {
+        value = item?.takeIf { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO }?.let { runCatching { actions.server.lyrics(it.id) }.getOrNull() }
+    }
+    var showLyrics by remember { mutableStateOf(false) }
+
     fun back() {
         when {
             panel != null -> panel = null
+            writing -> writing = false
             pip -> DesktopWindow.pip.value = false
             fullscreen -> DesktopWindow.fullscreen.value = false
             else -> onExit()
@@ -342,12 +357,38 @@ fun DesktopPlayer(
     PlatformBackHandler(onBack = ::back)
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val keys = rememberUpdatedState { e: KeyEvent -> handleKey(e, session, ::pressed, ::back) }
+    val keys = rememberUpdatedState { e: KeyEvent -> handleKey(e, session, ::pressed, ::back, toggleWriting) }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    // Where the video is in the window (AWT units): the controls' own window covers just that.
+    var videoArea by remember { mutableStateOf<java.awt.Rectangle?>(null) }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val videoAspect = plan?.source?.streams?.firstOrNull { it.kind == StreamKind.VIDEO }
+        ?.let { v -> v.width?.takeIf { it > 0 }?.let { w -> v.height?.takeIf { it > 0 }?.let { h -> w.toFloat() / h } } }
+    PlayerLayout(
+        writing = writing && canWrite,
+        split = playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO,
+        videoAspect = videoAspect,
+        // Ctrl+E from the pane (it's in the main window; the controls' window has its own keys).
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            if (toggleWriting != null && e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.E) { toggleWriting(); true } else false
+        },
+        pane = {
+            WritingScreen(
+                actions, onBack = { writing = false }, pane = true, playback = session.controls,
+                headerActions = {
+                    SplitChooser(playerPrefs?.writingSplit ?: dev.nitrate.core.playback.WritingSplit.AUTO) { choice ->
+                        actions.scope.launch { container.playbackSettings.update { it.copy(writingSplit = choice) } }
+                    }
+                },
+            )
+        },
+    ) {
+        Box(Modifier.fillMaxSize().onGloballyPositioned { c ->
+            val b = c.boundsInWindow()
+            videoArea = java.awt.Rectangle((b.left / density).toInt(), (b.top / density).toInt(), (b.width / density).toInt(), (b.height / density).toInt())
+        })
         session.player.Video(Modifier.fillMaxSize())
-        OverlayHost(native = session.player.nativeWindow) {
+        OverlayHost(native = session.player.nativeWindow, area = videoArea, takeFocus = { !writing }) {
             Box(
                 Modifier.fillMaxSize()
                     // Almost clear rather than clear: a window drawn fully transparent lets clicks through to mpv's.
@@ -367,6 +408,9 @@ fun DesktopPlayer(
                     }
                     .testTag("player"),
             ) {
+                // The controls take the keys as the player opens and when the writing pane closes
+                // (here, composed with them: the split layout composes its parts in its own pass).
+                LaunchedEffect(writing) { if (!writing) runCatching { focus.requestFocus() } }
                 // Scenes in the credits: skipped to when sure (and allowed), else offered or a heads-up.
                 val next = upNext
                 val film = next != null && !next.isEpisode && !inPlaylist
@@ -386,6 +430,8 @@ fun DesktopPlayer(
                     }
                 }
 
+                lyrics?.takeIf { showLyrics && !pip }?.let { LyricsView(it, positionMs, onSeek = { ms -> session.seekTo(ms); pressed() }) }
+
                 // Picture in picture: only play/pause and the way back, over the video.
                 if (pip) AnimatedVisibility(controls, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize().background(Color(0x66000000))) {
@@ -404,6 +450,8 @@ fun DesktopPlayer(
                             chapters = !easy && item?.chapters.orEmpty().isNotEmpty(),
                             chat = groupChat?.takeIf { chatAvailable }, withChip = withChip,
                             onBack = { pressed(); onExit() }, onPanel = { pressed(); panel = it },
+                            onWrite = toggleWriting?.takeIf { !writing && !easy },
+                            lyricsShown = showLyrics.takeIf { lyrics != null }, onLyrics = { showLyrics = !showLyrics; pressed() },
                         )
                         BottomBar(
                             actions, session, item, positionMs, durationMs, paused, fullscreen,
@@ -518,8 +566,9 @@ fun DesktopPlayer(
 }
 
 /** The keyboard in the player; true when it used the key. */
-private fun handleKey(e: KeyEvent, session: DesktopPlayerSession, pressed: () -> Unit, back: () -> Unit): Boolean {
+private fun handleKey(e: KeyEvent, session: DesktopPlayerSession, pressed: () -> Unit, back: () -> Unit, write: (() -> Unit)?): Boolean {
     if (e.type != KeyEventType.KeyDown) return false
+    if (write != null && e.isCtrlPressed && e.key == Key.E) { write(); return true }
     val step = if (e.isShiftPressed) 30_000L else 10_000L
     when (e.key) {
         Key.Spacebar, Key.K, Key.MediaPlayPause -> session.togglePlay()
@@ -545,9 +594,9 @@ private fun handleKey(e: KeyEvent, session: DesktopPlayerSession, pressed: () ->
  * they go in [PlayerOverlayWindow].
  */
 @Composable
-private fun OverlayHost(native: Boolean, content: @Composable () -> Unit) {
+private fun OverlayHost(native: Boolean, area: java.awt.Rectangle?, takeFocus: () -> Boolean, content: @Composable () -> Unit) {
     val owner = DesktopWindow.frame
-    if (native && owner != null) PlayerOverlayWindow(owner, content) else content()
+    if (native && owner != null) PlayerOverlayWindow(owner, area, takeFocus, content) else content()
 }
 
 /**
@@ -561,7 +610,16 @@ private fun OverlayHost(native: Boolean, content: @Composable () -> Unit) {
  * own (F11, Escape) are taken here too, and focus comes back here when the main window is activated.
  */
 @Composable
-fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit) {
+fun PlayerOverlayWindow(
+    owner: java.awt.Window,
+    /** The video's part of [owner]'s content, in its coordinates (null: all of it; the writing pane takes the rest). */
+    area: java.awt.Rectangle? = null,
+    /** Whether the controls take the keys back when the main window is activated (not while the writing pane is being typed in). */
+    takeFocus: () -> Boolean = { true },
+    content: @Composable () -> Unit,
+) {
+    val currentArea by rememberUpdatedState(area)
+    val currentTakeFocus by rememberUpdatedState(takeFocus)
     androidx.compose.ui.awt.SwingDialog(
         visible = true,
         onPreviewKeyEvent = { DesktopWindow.shortcut(it) },
@@ -574,14 +632,14 @@ fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit)
                 isResizable = false
                 type = java.awt.Window.Type.UTILITY
                 title = "Nitrate player"
-                placeOver(owner)
+                placeOver(owner, area)
             }
         },
         dispose = { it.dispose() },
     ) {
         val dialog = window
         androidx.compose.runtime.DisposableEffect(owner, dialog) {
-            val place = { dialog.placeOver(owner) }
+            val place = { dialog.placeOver(owner, currentArea) }
             val follow = object : java.awt.event.ComponentAdapter() {
                 override fun componentMoved(e: java.awt.event.ComponentEvent) = place()
                 override fun componentResized(e: java.awt.event.ComponentEvent) = place()
@@ -591,7 +649,7 @@ fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit)
             // The main window brought forward (taskbar, Alt+Tab): the controls take the keys again.
             val focus = object : java.awt.event.WindowAdapter() {
                 override fun windowGainedFocus(e: java.awt.event.WindowEvent) {
-                    if (dialog.isShowing) java.awt.EventQueue.invokeLater { dialog.toFront(); dialog.requestFocus() }
+                    if (dialog.isShowing && currentTakeFocus()) java.awt.EventQueue.invokeLater { dialog.toFront(); dialog.requestFocus() }
                 }
             }
             val onTop = java.beans.PropertyChangeListener { dialog.isAlwaysOnTop = owner.isAlwaysOnTop }
@@ -613,16 +671,19 @@ fun PlayerOverlayWindow(owner: java.awt.Window, content: @Composable () -> Unit)
                 owner.toFront()
             }
         }
+        // The video's area changed (the writing pane opened, closed or moved): the controls follow it.
+        androidx.compose.runtime.LaunchedEffect(area) { dialog.placeOver(owner, area) }
         Box(Modifier.fillMaxSize()) { content() }
     }
 }
 
-/** Over [owner]'s content (where the player is), in screen coordinates; nothing while it isn't on screen. */
-private fun java.awt.Window.placeOver(owner: java.awt.Window) {
+/** Over [owner]'s content (where the player is), or [part] of it, in screen coordinates; nothing while it isn't on screen. */
+private fun java.awt.Window.placeOver(owner: java.awt.Window, part: java.awt.Rectangle?) {
     if (!owner.isShowing) return
     val area: java.awt.Component = (owner as? javax.swing.RootPaneContainer)?.contentPane ?: owner
     val at = area.locationOnScreen
-    setBounds(at.x, at.y, area.width, area.height)
+    if (part == null || part.width <= 0 || part.height <= 0) setBounds(at.x, at.y, area.width, area.height)
+    else setBounds(at.x + part.x, at.y + part.y, part.width, part.height)
 }
 
 /** Back, the title, the group button and the player's menus. */
@@ -630,6 +691,11 @@ private fun java.awt.Window.placeOver(owner: java.awt.Window) {
 private fun BoxScope.TopBar(
     item: MediaItem?, plan: Boolean, easy: Boolean, chapters: Boolean, chat: dev.nitrate.core.companion.TimelineChat?, withChip: dev.nitrate.core.partners.WithChip?,
     onBack: () -> Unit, onPanel: (Panel) -> Unit,
+    /** Write beside the video (null: the Writing plugin is off, or the pane is open). */
+    onWrite: (() -> Unit)? = null,
+    /** Whether the lyrics show (null: this has none). */
+    lyricsShown: Boolean? = null,
+    onLyrics: () -> Unit = {},
 ) {
     Row(
         Modifier.align(Alignment.TopStart).fillMaxWidth()
@@ -646,6 +712,8 @@ private fun BoxScope.TopBar(
         // The group button: who it counts for and Group Watch Sessions (easy mode: who it counts for, said); the chat its own button.
         GroupButton(withChip, easy, onOpen = { onPanel(Panel.GROUP) }, modifier = Modifier.padding(horizontal = 4.dp))
         if (chat != null && !easy) ChatButton(chat, onOpen = { onPanel(Panel.CHAT) })
+        if (lyricsShown != null) TextButton(onClick = onLyrics) { Text(if (lyricsShown) "Hide lyrics" else "Lyrics", color = Color.White) }
+        if (onWrite != null) IconButton(onClick = onWrite) { Icon(Icons.Default.Edit, "Write beside the video (Ctrl+E)", tint = Color.White) }
         if (plan) {
             TextButton(onClick = { onPanel(Panel.AUDIO) }) { Text("Audio", color = Color.White) }
             TextButton(onClick = { onPanel(Panel.SUBTITLES) }) { Text("Subtitles", color = Color.White) }

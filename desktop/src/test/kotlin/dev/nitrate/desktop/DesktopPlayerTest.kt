@@ -120,7 +120,7 @@ class DesktopPlayerTest {
         val c = container(server)
         val session = DesktopPlayerSession(c, reported = true, player = mpv)
         session.load("m2", fromStart = true, startMs = null)
-        waitFor("the file") { mpv.loads.isNotEmpty() }
+        waitFor("the file") { mpv.loads.isNotEmpty() && session.plan.value != null }
         mpv.state.update { it.copy(seekable = false) }
         session.seekBy(30_000)
         assertTrue(session.skipOffer.value, "offers to repackage")
@@ -134,6 +134,29 @@ class DesktopPlayerTest {
         session.release()
         waitFor("the kept log") { c.lastPlaybackLog("m2") != null }
         assertTrue(c.lastPlaybackLog("m2")!!.isNotBlank())
+    }
+
+    @Test
+    fun `a song's lyrics show over the player, and Write opens the writing pane beside the video`() = runDesktopComposeUiTest(1280, 800) {
+        val lyrics = dev.nitrate.core.music.Lyrics(listOf(dev.nitrate.core.music.LyricLine("The first line of the song", 0)), synced = true)
+        val c = container(PlayingServer(songLyrics = mapOf("m1" to lyrics)))
+        kotlinx.coroutines.runBlocking { c.plugins.setEnabled(dev.nitrate.core.writing.WritingPlugin.id, true) }
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        setContent {
+            NitrateTheme {
+                val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("Lyrics")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Lyrics"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("The first line of the song")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasContentDescription("Write beside the video (Ctrl+E)"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasContentDescription("Split", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        save("player-writing")
+        session.release()
     }
 
     private fun SemanticsNodeInteractionsProvider.save(name: String) {

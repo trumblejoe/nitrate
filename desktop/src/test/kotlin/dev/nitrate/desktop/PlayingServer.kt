@@ -9,7 +9,11 @@ import dev.nitrate.core.model.SegmentKind
 import dev.nitrate.testing.FakeServer
 
 /** [FakeServer] that also answers for playing: the file as it is (or converted when forced), reports kept. */
-class PlayingServer(private val fake: FakeServer = FakeServer(), private val segments: List<MediaSegment> = emptyList()) : MediaServer by fake {
+class PlayingServer(
+    private val fake: FakeServer = FakeServer(),
+    private val segments: List<MediaSegment> = emptyList(),
+    private val songLyrics: Map<String, dev.nitrate.core.music.Lyrics> = emptyMap(),
+) : MediaServer by fake {
     val resolved = mutableListOf<Boolean>()
     val repackaged = mutableListOf<Boolean>()
     val reports = mutableListOf<String>()
@@ -41,6 +45,9 @@ class PlayingServer(private val fake: FakeServer = FakeServer(), private val seg
     override suspend fun reportProgress(plan: PlaybackPlan, positionMs: Long, isPaused: Boolean) { reports += "progress a${plan.audioIndex} s${plan.subtitleIndex}" }
     override fun reportStopped(plan: PlaybackPlan, positionMs: Long) { reports += "stopped ${plan.method}" }
     override suspend fun mediaSegments(itemId: String) = segments
+    override suspend fun lyrics(itemId: String) = songLyrics[itemId]
+    /** A title with lyrics plays as a song. */
+    override suspend fun getItem(id: String) = fake.getItem(id).let { if (id in songLyrics) it.copy(mediaKind = dev.nitrate.core.model.MediaKind.AUDIO) else it }
 
     companion object {
         val INTRO = MediaSegment(SegmentKind.INTRO, 60_000, 120_000)

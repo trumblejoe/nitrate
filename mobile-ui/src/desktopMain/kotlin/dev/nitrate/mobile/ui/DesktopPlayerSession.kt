@@ -396,6 +396,13 @@ class DesktopPlayerSession(
         _skipOffer.value = false
     }
 
+    /** What the writing pane's playback keys drive (play/pause, jumps), as on the phone. */
+    val controls = object : dev.nitrate.core.plugins.PlaybackControls {
+        override val isPlaying get() = !player.state.value.paused
+        override fun togglePlay() = this@DesktopPlayerSession.togglePlay()
+        override fun seekBy(deltaMs: Long) = this@DesktopPlayerSession.seekBy(deltaMs)
+    }
+
     /** This playback as a report (Info's Send log and Copy, and the kept log): what was played and how, with mpv's readings. */
     fun report(): dev.nitrate.android.PlayerReport {
         val decoding = player.decoding()
