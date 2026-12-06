@@ -212,12 +212,15 @@ class DesktopPlayerSession(
 
     private fun authHeaders(): Map<String, String> = server.authorizationHeader().takeIf { it.isNotEmpty() }?.let { mapOf("Authorization" to it) }.orEmpty()
 
+    /** Formats this play has the server convert alone (Info's Fix: "Have the server convert just the sound"). */
+    private var converted: Set<String> = emptySet()
+
     private suspend fun play(itemId: String, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, forceTranscode: Boolean = false) {
         val previous = _plan.value
         val version = dev.nitrate.android.playback.VersionChoices[itemId]
         val p = server.resolvePlayback(
             itemId, isAudio = false, startMs = startMs, forceTranscode = forceTranscode,
-            audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version,
+            audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, convert = converted,
             maxBitrate = travel.maxBitrateFor(itemId),
         )
         matchRefresh(p)
@@ -457,6 +460,71 @@ class DesktopPlayerSession(
     }
 
     /** Picks a track: remembered for the show (or title), switched in mpv, or the stream restarts from here with it. */
+    /** Info's Fix: what the server does with this play and why, in plain words, with fixes (as the phone's). */
+    suspend fun diagnosis(caps: dev.nitrate.core.playback.DeviceCapabilities): dev.nitrate.core.playback.PlaybackDiagnosis? {
+        val p = _plan.value ?: return null
+        if (download != null) return null
+        return dev.nitrate.core.playback.PlaybackDoctor.diagnose(
+            p, caps, container.playbackSettings.current(),
+            forcedTranscode = convertedAfterFailure, quality = travel.quality.value, converted = converted,
+        )
+    }
+
+    /**
+     * Info's Path: every decision from the file to what left this PC (the file, what Nitrate asked
+     * for, what the server did, mpv's decoder and sound), marked where it differs from the prediction.
+     */
+    suspend fun trail(caps: dev.nitrate.core.playback.DeviceCapabilities): dev.nitrate.core.playback.PlaybackTrail? {
+        val p = _plan.value ?: return null
+        val s = container.playbackSettings.current()
+        val prediction = kotlinx.coroutines.withContext(Dispatchers.Default) {
+            runCatching { dev.nitrate.core.jellyfin.ProfileCheck.predict(caps, s, p.source, p.audioIndex, p.subtitleIndex.takeIf { it >= 0 }, p.itemId) }.getOrNull()
+        }
+        val decoding = player.decoding()
+        val name = _item.value?.let { i ->
+            if (i.kind == dev.nitrate.core.model.ItemKind.EPISODE) listOfNotNull(i.seriesName, "S${i.seasonNumber ?: "?"} E${i.indexNumber ?: "?"}").joinToString(" · ")
+            else i.name + (i.productionYear?.let { " ($it)" } ?: "")
+        } ?: p.itemId
+        return dev.nitrate.core.playback.PlaybackTrail.build(
+            dev.nitrate.core.playback.TrailInput(
+                title = name, source = p.source, plan = p, caps = caps, settings = s, prediction = prediction,
+                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
+                audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+                serverReport = serverReport.value,
+            ),
+        )
+    }
+
+    /** Applies a fix from [diagnosis] and plays on from here as it says (as the phone's). */
+    fun applyFix(fix: dev.nitrate.core.playback.PlaybackFix) {
+        val p = _plan.value ?: return
+        val item = _item.value ?: return
+        val at = currentMs()
+        when (fix) {
+            is dev.nitrate.core.playback.PlaybackFix.UseAudio -> selectTrack(StreamKind.AUDIO, fix.index)
+            is dev.nitrate.core.playback.PlaybackFix.UseSubtitle -> selectTrack(StreamKind.SUBTITLE, fix.index)
+            else -> scope.launch {
+                runCatching {
+                    when (fix) {
+                        is dev.nitrate.core.playback.PlaybackFix.UseVersion -> {
+                            dev.nitrate.android.playback.VersionChoices.set(item.id, fix.versionId)
+                            play(item.id, at, null, null)
+                        }
+                        is dev.nitrate.core.playback.PlaybackFix.Convert -> { convertedAfterFailure = true; play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = true) }
+                        is dev.nitrate.core.playback.PlaybackFix.PlayOriginal -> { convertedAfterFailure = false; converted = emptySet(); play(item.id, at, p.audioIndex, p.subtitleIndex) }
+                        is dev.nitrate.core.playback.PlaybackFix.ConvertPart -> { converted = converted + fix.codec; play(item.id, at, p.audioIndex, p.subtitleIndex) }
+                        is dev.nitrate.core.playback.PlaybackFix.Change -> {
+                            container.playbackSettings.update(fix.change::apply)
+                            play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure)
+                        }
+                        // Retry, Resync and anything new: the same way again from here.
+                        else -> play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure)
+                    }
+                }.onFailure { showNotice("Couldn't apply that: ${it.message ?: "the server didn't answer"}") }
+            }
+        }
+    }
+
     override fun selectTrack(kind: StreamKind, index: Int) {
         val item = _item.value ?: return
         val p = _plan.value ?: return

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -144,6 +145,26 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 10_000) { fake.clientLogs.isNotEmpty() }
         assertTrue("playback report" in fake.clientLogs.single(), fake.clientLogs.single().take(200))
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Saved on your server", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Path: from the file to the screen")).fetchSemanticsNodes().isNotEmpty() }
+        session.release()
+    }
+
+    @Test
+    fun `Info's fixes convert from here, and play the original again`() {
+        val server = PlayingServer()
+        val mpv = FakeMpvPlayer()
+        val c = container(server)
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        waitFor("the file") { mpv.loads.size == 1 }
+        val diagnosis = kotlinx.coroutines.runBlocking { session.diagnosis(c.capabilities) }
+        assertTrue(diagnosis != null, "a diagnosis for a streamed play")
+        session.applyFix(dev.nitrate.core.playback.PlaybackFix.Convert("Have the server convert it", ""))
+        waitFor("converted") { mpv.loads.size == 2 }
+        assertTrue(server.resolved.last(), "asked the server to convert")
+        session.applyFix(dev.nitrate.core.playback.PlaybackFix.PlayOriginal("Play the original", ""))
+        waitFor("as it is") { mpv.loads.size == 3 }
+        assertFalse(server.resolved.last(), "the file as it is again")
         session.release()
     }
 

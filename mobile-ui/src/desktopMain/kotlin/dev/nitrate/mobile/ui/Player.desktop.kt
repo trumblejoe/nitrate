@@ -732,6 +732,26 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     var logMessage by remember { mutableStateOf<String?>(null) }
+    // Info's Fix: the phone's "Why converting? / Stuttering?" helper, over this PC's play.
+    var fixing by remember { mutableStateOf(false) }
+    if (fixing) {
+        val caps = session.container.capabilities
+        val diagnosis by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackDiagnosis?>(null, plan) { value = session.diagnosis(caps) }
+        PlaybackFixDialog(
+            diagnosis = diagnosis,
+            error = null,
+            onFix = { fix -> session.applyFix(fix); fixing = false; onDismiss() },
+            onDismiss = { fixing = false },
+        )
+        return
+    }
+    // Every decision from the file to what left this PC, and who made it (refreshed while open).
+    val trail by androidx.compose.runtime.produceState<dev.nitrate.core.playback.PlaybackTrail?>(null, session) {
+        while (true) {
+            value = runCatching { session.trail(session.container.capabilities) }.getOrNull()
+            kotlinx.coroutines.delay(2_000)
+        }
+    }
     fun report() = dev.nitrate.android.PlayerReport(
         item = session.item.value,
         plan = plan,
@@ -759,6 +779,16 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(140.dp))
                             Text(value, style = MaterialTheme.typography.bodyMedium)
                         }
+                    }
+                }
+                trail?.let {
+                    Text("Path: from the file to the screen", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                    TrailView(it)
+                }
+                // Converting, or playing on the processor here: why, and what would change it.
+                if (!local && (plan.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY || dev.nitrate.core.playback.PlaybackDoctor.softwarePicture(plan, session.container.capabilities))) {
+                    androidx.compose.material3.OutlinedButton(onClick = { fixing = true }, modifier = Modifier.padding(top = 12.dp)) {
+                        Text(if (plan.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY) "Stuttering? Convert" else "Why converting? Fix it")
                     }
                 }
                 logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
