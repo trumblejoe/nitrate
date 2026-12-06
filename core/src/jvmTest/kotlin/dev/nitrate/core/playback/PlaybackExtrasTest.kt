@@ -63,11 +63,12 @@ class PlaybackExtrasTest {
     }
 
     @Test
-    fun `a title starts with the pick, then the server's, then the file's`() {
+    fun `a title starts with the pick, then the file's trusted tags, then the server's`() {
         val source = dev.nitrate.core.model.MediaSource("s", "mkv", null, streams, defaultAudioIndex = 1, defaultSubtitleIndex = -1, defaultsKnown = true)
-        assertEquals(1 to -1, TrackSelection.initial(source, null))
+        // The forced English track (nothing says it's full) starts with the server's English audio.
+        assertEquals(1 to 4, TrackSelection.initial(source, null))
         val jpn = LanguageChoice(audioLanguage = "jpn", version = TrackMemory.VERSION)
-        // Audio picked, subtitles left to the server.
+        // Audio picked; the forced English track doesn't go with Japanese sound, so subtitles are the server's.
         assertEquals(2 to -1, TrackSelection.initial(source, jpn))
         assertEquals("series-1", TrackSelection.memoryKey(dev.nitrate.core.model.MediaItem("e", "Ep", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "series-1")))
         assertEquals("m", TrackSelection.memoryKey(dev.nitrate.core.model.MediaItem("m", "Film", dev.nitrate.core.model.ItemKind.MOVIE)))

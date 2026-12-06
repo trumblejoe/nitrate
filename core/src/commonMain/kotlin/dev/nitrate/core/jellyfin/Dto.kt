@@ -58,6 +58,7 @@ internal data class ItemDto(
     val albumPrimaryImageTag: String? = null,
     val type: String? = null,
     val mediaType: String? = null,
+    val originalLanguage: String? = null,
     /** The file's kind (books: "epub", "cbz", "pdf"…). */
     val normalizationGain: Double? = null,
     val container: String? = null,

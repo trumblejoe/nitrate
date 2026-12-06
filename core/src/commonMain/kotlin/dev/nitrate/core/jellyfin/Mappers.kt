@@ -52,6 +52,7 @@ internal fun ItemDto.toMediaItem(): MediaItem {
             else -> null
         },
         overview = overview,
+        originalLanguage = originalLanguage?.takeIf { it.isNotBlank() },
         tagline = taglines?.firstOrNull(),
         productionYear = productionYear,
         endYear = endDate?.take(4)?.toIntOrNull(),

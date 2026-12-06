@@ -7,8 +7,51 @@ import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.model.formatOneDecimal
 
-/** One choice in a track list; [index] is the server stream index (-1 for "Off"). */
-data class TrackChoice(val index: Int, val title: String, val detail: String?)
+/**
+ * One choice in a track list; [index] is the server stream index (-1 for "Off"). [recommended]:
+ * what the household's recommended way picks here (an admin's choice), shown as "Recommended".
+ */
+data class TrackChoice(val index: Int, val title: String, val detail: String?, val recommended: Boolean = false) {
+    /** What a screen reader says: the title, its details and "Recommended". */
+    val spoken: String get() = listOfNotNull(title, detail, "Recommended".takeIf { recommended }).joinToString(", ")
+}
+
+/**
+ * What the track lists know beyond the file's own labels: each subtitle track's kind (from what
+ * it holds), the title's original language, and what the household's recommended way picks.
+ */
+data class TrackLabels(
+    val kinds: Map<Int, KnownSubtitle> = emptyMap(),
+    val originalLanguage: String? = null,
+    val recommendedAudio: Int? = null,
+    val recommendedSubtitle: Int? = null,
+)
+
+/** Audio choices with "Original" marked and the household's recommended track. */
+fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
+    labels ?: return audioChoices()
+    val soundChoice = TrackKinds.hasSoundChoice(this)
+    return streams.filter { it.kind == StreamKind.AUDIO }.map { s ->
+        val base = s.toChoice()
+        val original = soundChoice && TrackKinds.isOriginal(s, labels.originalLanguage) && !TrackKinds.isCommentary(s) && !AudioDescription.isDescribed(s)
+        base.copy(
+            detail = listOfNotNull("Original".takeIf { original }, base.detail).joinToString(" · ").ifEmpty { null },
+            recommended = labels.recommendedAudio == s.index,
+        )
+    }
+}
+
+/** Subtitle choices named by language and kind ("English · Signs and songs"), not the file's label, with the recommended one marked. */
+fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
+    labels ?: return subtitleChoices()
+    val off = TrackChoice(-1, "Off", null, recommended = labels.recommendedSubtitle == -1)
+    return listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
+        val kind = labels.kinds[s.index]?.kind
+        val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
+        val flags = listOfNotNull("External".takeIf { s.isExternal }, s.codec?.uppercase()).joinToString(" · ").ifEmpty { null }
+        TrackChoice(s.index, if (kind != null) "$language · ${kind.words}" else s.toChoice().title, flags, recommended = labels.recommendedSubtitle == s.index)
+    }
+}
 
 fun PlaybackPlan.audioChoices(): List<TrackChoice> = source.audioChoices()
 

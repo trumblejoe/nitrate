@@ -15,6 +15,8 @@ data class HealthTitle(
     val matched: Boolean,
     /** The streams of each file: a movie's own, a show's per episode (with the episode). */
     val files: List<Pair<MediaItem, StreamInfo>>,
+    /** Each file's audio and subtitle tracks with their tags (a movie's own, a show's per episode), for the tracks check. */
+    val tracks: List<Pair<MediaItem, List<dev.nitrate.core.model.MediaStream>>> = emptyList(),
 )
 
 /** What a health check read: titles, and episodes the server knows are missing. */
@@ -31,6 +33,9 @@ enum class HealthCheck(val title: String, val explain: String) {
     UNMATCHED("Not identified", "Not matched online: no details or artwork to fetch."),
     NO_DESCRIPTION("Missing description", "No summary of what it's about."),
     MISSING_EPISODES("Missing episodes", "Episodes that have aired but aren't in the library."),
+    TRACK_TAGS("Tracks tagged wrongly", "Files whose default and forced tags contradict what their tracks hold. Nitrate goes by what they hold; it never changes files."),
+    SIGNS_TRACK("A signs and songs track would help", "Dubbed releases whose only \"signs\" track holds every line, or that lack the signs track other episodes have."),
+    ORIGINAL_UNKNOWN("Original language unknown", "Titles with sound in more than one language whose original language Jellyfin's details don't say, so Nitrate can't tell the original from a dub."),
 }
 
 /** What can be done about a finding (the ones changing the server need an admin). */
@@ -50,7 +55,29 @@ data class HealthFinding(
     /** Other items it concerns (the other copies of a duplicate). */
     val related: List<MediaItem> = emptyList(),
     val fixes: List<HealthFix> = emptyList(),
-)
+    /** What Nitrate does instead (the tracks checks). */
+    val instead: String? = null,
+) {
+    /**
+     * The name shown for it, never an episode's own name (spoilers): "Show · S2 E5", or
+     * "Show · S2 E6–E12" for a run of episodes; a film with its year.
+     */
+    val label: String get() = HealthLabels.of(item, related)
+}
+
+object HealthLabels {
+    fun of(item: MediaItem, related: List<MediaItem> = emptyList()): String {
+        if (item.kind != ItemKind.EPISODE) return item.name + (item.productionYear?.takeIf { item.kind == ItemKind.MOVIE }?.let { " ($it)" } ?: "")
+        val show = item.seriesName ?: "A show"
+        val all = (listOf(item) + related).filter { it.kind == ItemKind.EPISODE }
+        val seasons = all.mapNotNull { it.seasonNumber }.distinct()
+        if (all.size == 1) return "$show · S${item.seasonNumber ?: 0} E${item.indexNumber ?: 0}"
+        if (seasons.size != 1) return "$show · ${all.size} episodes"
+        val numbers = all.mapNotNull { it.indexNumber }.sorted()
+        val consecutive = numbers.size == all.size && numbers.zipWithNext().all { (a, b) -> b == a + 1 }
+        return if (consecutive) "$show · S${seasons[0]} E${numbers.first()}–E${numbers.last()}" else "$show · S${seasons[0]}, ${all.size} episodes"
+    }
+}
 
 /**
  * The library health check: titles missing artwork, descriptions or a match, copies of one
@@ -59,9 +86,16 @@ data class HealthFinding(
  */
 object LibraryHealth {
 
-    fun findings(scan: HealthScan, caps: DeviceCapabilities, settings: PlaybackSettings, timing: List<FileTiming> = emptyList()): Map<HealthCheck, List<HealthFinding>> {
+    fun findings(
+        scan: HealthScan, caps: DeviceCapabilities, settings: PlaybackSettings, timing: List<FileTiming> = emptyList(),
+        /** The Companion's readings of each file's subtitles (by item id), for the tracks checks. */
+        trackFacts: Map<String, dev.nitrate.core.playback.TrackFacts> = emptyMap(),
+        /** The checking admin's language settings: whose language "foreign" sound is foreign to. */
+        languages: dev.nitrate.core.playback.AccountLanguages = dev.nitrate.core.playback.AccountLanguages(),
+    ): Map<HealthCheck, List<HealthFinding>> {
         val out = mutableMapOf<HealthCheck, MutableList<HealthFinding>>()
         fun add(f: HealthFinding) { out.getOrPut(f.check) { mutableListOf() } += f }
+        TrackTagHealth.findings(scan, trackFacts, languages).forEach(::add)
 
         // The server's timing check, for the files of this scan (a film, or each of a show's episodes).
         if (timing.isNotEmpty()) {
@@ -120,7 +154,7 @@ object LibraryHealth {
             add(HealthFinding(HealthCheck.MISSING_EPISODES, series, "${episodes.size} missing: $labels", fixes = listOf(HealthFix.OPEN)))
         }
 
-        return HealthCheck.entries.mapNotNull { c -> out[c]?.sortedBy { it.item.name.lowercase() }?.let { c to it } }.toMap()
+        return HealthCheck.entries.mapNotNull { c -> out[c]?.sortedBy { it.label.lowercase() }?.let { c to it } }.toMap()
     }
 
     private val RANGE_TYPES = mapOf("sdr" to "SDR", "hdr10" to "HDR10", "hdr10plus" to "HDR10Plus", "hlg" to "HLG", "dovi" to "DOVI",

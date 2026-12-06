@@ -15,6 +15,10 @@ data class LanguageChoice(
     /** The picked tracks' titles ("Commentary", "Signs & Songs"), so the same kind is found again. */
     val audioTitle: String? = null,
     val subtitleTitle: String? = null,
+    /** How this person watches the show ([WayOfWatching]), applied to every episode by kind of track. */
+    val way: WayOfWatching? = null,
+    /** The show's original language when the choice was made, for the starting point of other shows in it. */
+    val originalLanguage: String? = null,
     /**
      * 2: only what the user picked is set, the rest is left to the server's settings. Earlier
      * choices (0) also pinned whatever happened to be playing for the other kind, so they're ignored.
@@ -49,6 +53,14 @@ object TrackMemory {
             else -> base
         }
     }
+
+    /**
+     * [choice] with the way of watching the picks now say ([WayOfWatching.fromPicks]), or as it was
+     * when they don't say (a switch between two tracks of the same kind keeps the way and only the
+     * preferred track changes).
+     */
+    fun withWay(choice: LanguageChoice, way: WayOfWatching?, originalLanguage: String?): LanguageChoice =
+        choice.copy(way = way ?: choice.way, originalLanguage = Languages.normal(originalLanguage) ?: choice.originalLanguage)
 
     /**
      * The audio and subtitle stream indices matching [choice] in an episode's [streams]:
@@ -97,20 +109,42 @@ object TrackSelection {
     fun memoryKey(item: dev.nitrate.core.model.MediaItem): String = item.seriesId ?: item.id
 
     /**
-     * What starts: what the user picked (for this show or title), then the server's picks from
-     * their language settings, then the file's own flags. -1 is subtitles off.
+     * What starts, by the order of choice ([TrackChooser.choose]): what the user picked for this
+     * show or title (its way of watching), the starting way, the file's tags where its tracks agree,
+     * then the server's picks. -1 is subtitles off.
      */
-    fun initial(source: dev.nitrate.core.model.MediaSource, choice: LanguageChoice?, describedAudio: Boolean = false): Pair<Int?, Int> {
-        val (audio, subtitle) = dev.nitrate.core.downloads.DownloadTracks.pick(source)
-        val (pickedAudio, pickedSubtitle) = choice?.let { TrackMemory.pick(source.streams, it) } ?: (null to null)
-        // An audio picked for this show stays; otherwise the audio-description preference applies.
-        return (pickedAudio ?: AudioDescription.apply(source, audio, describedAudio)) to (pickedSubtitle ?: subtitle)
-    }
+    fun initial(source: dev.nitrate.core.model.MediaSource, choice: LanguageChoice?, describedAudio: Boolean = false): Pair<Int?, Int> =
+        decide(TrackInputs(source, choice, describedAudio = describedAudio)).let { it.audioIndex to it.subtitleIndex }
+
+    fun decide(inputs: TrackInputs): TrackDecision = TrackChooser.choose(inputs)
 }
 
-/** A title's file and the audio and subtitles it will start with (-1: subtitles off). */
-data class TrackSetup(val source: dev.nitrate.core.model.MediaSource, val audioIndex: Int?, val subtitleIndex: Int) {
+/**
+ * A title's file and the audio and subtitles it will start with (-1: subtitles off), with what
+ * the screens show about its way of watching: the ways it offers, the one applied, whether the
+ * person chose it for this show, and the household's recommendation.
+ */
+data class TrackSetup(
+    val source: dev.nitrate.core.model.MediaSource,
+    val audioIndex: Int?,
+    val subtitleIndex: Int,
+    val labels: TrackLabels? = null,
+    val ways: List<WayOfWatching> = emptyList(),
+    val way: WayOfWatching? = null,
+    /** The person chose [way] for this show (else it's the starting way, or none). */
+    val wayIsOwn: Boolean = false,
+    val originalLanguage: String? = null,
+    val ownLanguage: String? = null,
+    val recommended: Recommended = Recommended(),
+    val decision: TrackDecision? = null,
+) {
     val audioName: String get() = source.trackName(audioIndex)
-    val subtitleName: String get() = source.trackName(subtitleIndex)
+    val subtitleName: String get() = labels?.let { l -> source.subtitleChoices(l).firstOrNull { it.index == subtitleIndex }?.title } ?: source.trackName(subtitleIndex)
     val hasChoices: Boolean get() = source.streams.count { it.kind == StreamKind.AUDIO } > 1 || source.streams.any { it.kind == StreamKind.SUBTITLE }
+
+    /** What [w] means here in plain words ("Japanese sound, English subtitles"). */
+    fun describe(w: WayOfWatching): String = w.describe(originalLanguage, ownLanguage)
+
+    fun audioChoices(): List<TrackChoice> = source.audioChoices(labels)
+    fun subtitleChoices(): List<TrackChoice> = source.subtitleChoices(labels)
 }

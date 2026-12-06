@@ -74,6 +74,8 @@ data class MediaItem(
     val spoiler: Boolean = false,
     /** First air or release date (epoch ms), where known. */
     val premiereDateMs: Long? = null,
+    /** The title's original language as Jellyfin's details hold it ("ja"), for ways of watching; shows and films only. */
+    val originalLanguage: String? = null,
     /** Copies of this title the server has (4K, 1080p...), when there's more than one. */
     val versions: List<MediaVersion> = emptyList(),
     /** Files the title is split across (part 1, part 2...), when more than one. */
