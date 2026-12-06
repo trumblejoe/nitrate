@@ -17,7 +17,7 @@ data class SubtitleStyle(
     /** The subtitle look on this device, for shows without their own ([LanguageChoice.subtitleLook]). */
     val look: SubtitleLook = SubtitleLook.SMART,
     /** Sound descriptions in the smart looks. */
-    val sounds: SoundDescriptions = SoundDescriptions.DIM,
+    val sounds: SoundDescriptions = SoundDescriptions.AUTO,
     /** Speaker names in the smart looks. */
     val speakers: SpeakerNames = SpeakerNames.SHOW,
     /** The typeface: chosen by each show's genres ([SubtitleFont.AUTO]), or one for every show. */

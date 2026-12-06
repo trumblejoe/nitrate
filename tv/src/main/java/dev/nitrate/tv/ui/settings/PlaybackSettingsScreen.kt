@@ -515,6 +515,7 @@ private fun LazyListScope.subtitlesPage(
             val st = settings.subtitleStyle
             val all = dev.nitrate.core.playback.SoundDescriptions.entries
             val name = when (st.sounds) {
+                dev.nitrate.core.playback.SoundDescriptions.AUTO -> R.string.subtitle_sounds_auto
                 dev.nitrate.core.playback.SoundDescriptions.SHOW -> R.string.subtitle_sounds_show
                 dev.nitrate.core.playback.SoundDescriptions.DIM -> R.string.subtitle_sounds_dim
                 dev.nitrate.core.playback.SoundDescriptions.HIDE -> R.string.subtitle_sounds_hide

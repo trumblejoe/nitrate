@@ -147,7 +147,7 @@ class FansubReadabilityTest {
 class SmartPiecesTest {
     @Test fun aLineIsSplitForPlayersThatDrawTheirOwn() {
         val cue = SmartCue(0, 1000, "JOHN: [sighs] <i>Not this</i> song again.")
-        val pieces = SmartSubtitles.pieces(cue, LineKind.DIALOGUE, SubtitleStyle())
+        val pieces = SmartSubtitles.pieces(cue, LineKind.DIALOGUE, SubtitleStyle(sounds = SoundDescriptions.DIM))
         assertEquals(listOf(
             SmartSubtitles.Piece("JOHN: ", false, false),
             SmartSubtitles.Piece("[sighs]", true, true),
@@ -340,5 +340,93 @@ class FansubFinishTest {
         assertFalse(lines.complete)
         assertEquals(2, lines.signs.single().path!!.size)
         assertTrue(lines.signs.single().bold)
+    }
+}
+
+class TypesetMatchTest {
+    private val sign = SmartCue(4_000, 7_000, "Docking bay three")
+
+    @Test fun theTranslationTakesTheSignsTypefaceStyle() {
+        val serif = SignPlace(4_000, 7_000, x = 0.4, y = 0.3, length = 0.2, thick = 0.08, face = "serif")
+        assertTrue("\\fnNoto Serif" in SmartSubtitles.typesetEvents(serif, sign, sign.text, mine = false).single())
+        val mono = serif.copy(face = "mono")
+        assertTrue("\\fnCourier Prime" in SmartSubtitles.typesetEvents(mono, sign, sign.text, mine = false).single())
+        // Not told: the show's typeface (the style's).
+        assertTrue("\\fn" !in SmartSubtitles.typesetEvents(serif.copy(face = null), sign, sign.text, mine = false).single())
+    }
+
+    @Test fun whileTheSignIsPartlyHiddenTheTranslationIsCut() {
+        // A still sign 0.3 long at x 0.5; from 1 s to 2 s only its left half is seen.
+        val path = listOf(listOf(0.0, 0.5, 0.4), listOf(1_000.0, 0.5, 0.4, 0.0, 0.5), listOf(2_000.0, 0.5, 0.4), listOf(3_000.0, 0.5, 0.4))
+        val place = SignPlace(4_000, 7_000, x = 0.5, y = 0.4, length = 0.3, thick = 0.06, path = path)
+        val events = SmartSubtitles.typesetEvents(place, sign, sign.text, mine = false)
+        assertEquals(3, events.size)
+        assertTrue("\\clip" !in events[0], events[0])
+        // Cut at the sign's middle (0.5 of the frame's width): everything left of it shows.
+        assertTrue("\\clip(0,0,960,1080)" in events[1], events[1])
+        assertTrue("\\clip" !in events[2], events[2])
+    }
+
+    @Test fun onACurvedSignTheTranslationFollowsTheCurve() {
+        val place = SignPlace(4_000, 7_000, x = 0.5, y = 0.3, length = 0.5, thick = 0.05, sag = 0.07)
+        val events = SmartSubtitles.typesetEvents(place, SmartCue(4_000, 7_000, "MARKET ROAD"), "MARKET ROAD", mine = false)
+        // One event a letter (the space left out).
+        assertEquals(10, events.size)
+        val ys = events.map { Regex("""\\pos\(\d+,(\d+)\)""").find(it)!!.groupValues[1].toInt() }
+        // A smile: the middle letters lower than the ends.
+        assertTrue(ys[4] > ys[0] && ys[5] > ys[9], ys.toString())
+        // Turned with the curve: the first letter rising to the left (a negative turn in ASS), the last rising to the right.
+        assertTrue("\\frz-" in events.first() && "\\frz-" !in events.last(), events.first() + "\n" + events.last())
+    }
+
+    @Test fun theCompanionsFinishIsRead() {
+        val lines = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<SmartLines>(
+            """{"Signs":[{"StartMs":1,"EndMs":2,"X":0.5,"Y":0.4,"Length":0.3,"Thick":0.07,"Face":"condensed","Sag":-0.03,"Path":[[0,0.5,0.4,0.2,1]]}]}""",
+        )
+        val place = lines.signs.single()
+        assertEquals(SubtitleFont.CONDENSED, place.font)
+        assertEquals(-0.03, place.sag)
+        assertEquals(5, place.path!!.single().size)
+    }
+}
+
+
+class LineBreaksAndSoundsTest {
+    private val capacity = FansubPractice.capacity(1f)
+
+    @Test fun goodBreaksAreKept() {
+        assertEquals(47, capacity)
+        assertEquals("Then we leave tonight.", FansubPractice.rebreak("Then we leave tonight.", capacity))
+        assertEquals("I told you already,\nwe ride at first light.", FansubPractice.rebreak("I told you already,\nwe ride at first light.", capacity))
+        // Two speakers keep their lines.
+        assertEquals("- Ready?\n- Not yet, give me a moment longer to finish this.", FansubPractice.rebreak("- Ready?\n- Not yet, give me a moment longer to finish this.", capacity))
+    }
+
+    @Test fun badBreaksAreMadeAgainAsFansubsMakeThem() {
+        // Three lines become one when it fits.
+        assertEquals("Where are you going? Wait for me.", FansubPractice.rebreak("Where are\nyou going?\nWait for me.", capacity))
+        // A line too long to fit is split evenly, before a joining word.
+        val long = "If we leave now, we can reach the northern road before the snow closes the pass behind us."
+        val broken = FansubPractice.rebreak(long, capacity).split('\n')
+        assertEquals(listOf("If we leave now, we can reach the northern road", "before the snow closes the pass behind us."), broken)
+        // Otherwise the lower line the longer (a pyramid).
+        val pyramid = FansubPractice.rebreak("The horses are ready and the men are waiting at the gate for us now.", 40).split('\n')
+        assertTrue(pyramid.size == 2 && pyramid[1].length >= pyramid[0].length - 6, pyramid.toString())
+        // Very unequal lines are evened out, before a joining word.
+        val uneven = FansubPractice.rebreak("We have to find the others before the guards\nnotice.", capacity).split('\n')
+        assertTrue(uneven.size == 1 || uneven[0].length * 2 > uneven[1].length, uneven.toString())
+        // Italics are kept around the words.
+        assertTrue("<i>" in FansubPractice.rebreak("<i>Where are\nyou going?\nWait for me.</i>", capacity))
+    }
+
+    @Test fun soundDescriptionsAreLeftOutUnlessTheTrackIsForThem() {
+        val plain = listOf(SmartCue(0, 1_000, "Then we leave tonight."), SmartCue(2_000, 3_000, "[door slams]")) + List(30) { SmartCue(4_000L + it * 2_000, 5_000L + it * 2_000, "Line $it.") }
+        val hearingImpaired = plain + List(5) { SmartCue(70_000L + it * 2_000, 71_000L + it * 2_000, "[thunder rumbles]") }
+        assertEquals(SoundDescriptions.HIDE, SoundDescriptions.AUTO.forTrack(plain))
+        assertEquals(SoundDescriptions.DIM, SoundDescriptions.AUTO.forTrack(hearingImpaired))
+        // A choice made in Settings stands.
+        assertEquals(SoundDescriptions.SHOW, SoundDescriptions.SHOW.forTrack(plain))
+        assertFalse("door slams" in SmartSubtitles.toAss(plain, SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN))
+        assertTrue(",Sound,,0,0,0,,{\\blur0.6}[door slams]" in SmartSubtitles.toAss(hearingImpaired, SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN))
     }
 }

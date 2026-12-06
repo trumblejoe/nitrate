@@ -6,6 +6,7 @@ import dev.nitrate.mobile.ui.res.subtitle_speakers_show
 import dev.nitrate.mobile.ui.res.subtitle_settings_speakers
 import dev.nitrate.mobile.ui.res.subtitle_sounds_hide
 import dev.nitrate.mobile.ui.res.subtitle_sounds_dim
+import dev.nitrate.mobile.ui.res.subtitle_sounds_auto
 import dev.nitrate.mobile.ui.res.subtitle_sounds_show
 import dev.nitrate.mobile.ui.res.subtitle_settings_sounds
 import dev.nitrate.mobile.ui.res.subtitle_font_typewriter
@@ -971,6 +972,7 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
         Text(stringResource(Res.string.subtitle_settings_sounds), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
+                dev.nitrate.core.playback.SoundDescriptions.AUTO to Res.string.subtitle_sounds_auto,
                 dev.nitrate.core.playback.SoundDescriptions.SHOW to Res.string.subtitle_sounds_show,
                 dev.nitrate.core.playback.SoundDescriptions.DIM to Res.string.subtitle_sounds_dim,
                 dev.nitrate.core.playback.SoundDescriptions.HIDE to Res.string.subtitle_sounds_hide,

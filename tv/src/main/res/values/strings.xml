@@ -108,6 +108,7 @@
     <string name="subtitle_settings_look">Subtitle look</string>
     <string name="subtitle_settings_look_note">Shows picked in the player keep their own look.</string>
     <string name="subtitle_settings_sounds">Sound descriptions</string>
+    <string name="subtitle_sounds_auto">Hidden, dimmed on hearing-impaired tracks</string>
     <string name="subtitle_sounds_show">Shown</string>
     <string name="subtitle_sounds_dim">Dimmed</string>
     <string name="subtitle_sounds_hide">Hidden</string>

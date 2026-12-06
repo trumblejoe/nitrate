@@ -15,6 +15,59 @@ import kotlin.math.abs
  * Signs keep their own timing: they follow the picture.
  */
 object FansubPractice {
+    /** The width lines are set in on a 1080-line picture (the picture less the side margins). */
+    const val LINE_WIDTH = 1600
+
+    /** A line set as one when it fits in this share of [capacity] (fansubs keep short lines whole). */
+    const val ONE_LINE_SHARE = 0.85
+
+    /**
+     * How many characters fit on one line at the smart looks' size times [scale] (about half the
+     * text's height a character, as in Noto Sans).
+     */
+    fun capacity(scale: Float): Int = (LINE_WIDTH / (SmartSubtitles.PLAY_RES_Y * SmartSubtitles.SMART_TEXT_SHARE * scale * 0.5)).toInt().coerceAtLeast(16)
+
+    private val tag = Regex("""</?i>""", RegexOption.IGNORE_CASE)
+    private fun visible(text: String) = text.replace(tag, "").length
+
+    /**
+     * [text] broken again, as fansub guides break lines, only where the file's breaks would read
+     * badly at [capacity] characters a line: more than two lines, a line too long to fit (it would
+     * wrap into a third), or two lines very unequal. Then it's one line when it fits, else two,
+     * split where the halves are most even, preferring a break after punctuation or before a joining
+     * word ("and", "but", "because"), the lower line the longer. Lines of two speakers ("- …") are
+     * left as they are.
+     */
+    fun rebreak(text: String, capacity: Int): String {
+        val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+        if (lines.isEmpty() || lines.any { it.replace(tag, "").startsWith("-") }) return text
+        val lengths = lines.map(::visible)
+        val bad = lines.size >= 3 || lengths.any { it > capacity } ||
+            (lines.size == 2 && lengths.max() > capacity * 0.6 && lengths.max() > lengths.min() * 2.2)
+        if (!bad) return text
+        val words = lines.joinToString(" ").split(' ').filter { it.isNotEmpty() }
+        val whole = words.joinToString(" ")
+        if (visible(whole) <= capacity * ONE_LINE_SHARE || words.size < 2) return whole
+        var best: Pair<Int, Double>? = null
+        for (at in 1 until words.size) {
+            val top = words.subList(0, at).joinToString(" ")
+            val bottom = words.subList(at, words.size).joinToString(" ")
+            val (t, b) = visible(top) to visible(bottom)
+            var cost = abs(t - b).toDouble()
+            if (t > capacity || b > capacity) cost += 1000.0
+            // The lower line the longer (a pyramid), and natural places to break.
+            if (t > b) cost += 3
+            if (top.replace(tag, "").last() in ",.;:!?…") cost -= 8
+            if (words[at].replace(tag, "").lowercase() in JOINING) cost -= 5
+            if (best == null || cost < best.second) best = at to cost
+        }
+        val at = best!!.first
+        return words.subList(0, at).joinToString(" ") + "\n" + words.subList(at, words.size).joinToString(" ")
+    }
+
+    /** Words a line reads well breaking before. */
+    private val JOINING = setOf("and", "but", "or", "so", "because", "that", "which", "who", "when", "if", "while", "until", "before", "after", "to", "with", "for")
+
     /** Gaps shorter than this between two lines are closed (the first runs on to the second). */
     const val LINK_GAP_MS = 500L
 

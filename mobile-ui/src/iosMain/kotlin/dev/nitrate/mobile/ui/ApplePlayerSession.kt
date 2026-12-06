@@ -167,9 +167,16 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             runCatching {
                 val text = server.subtitleText(itemId, p.source, index, "srt")
                 val known = runCatching { server.smartLines(itemId, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
-                val style = container.playbackSettings.current().subtitleStyle
+                val chosenStyle = container.playbackSettings.current().subtitleStyle
                 val show = item?.let { container.showLookFor(it) } ?: dev.nitrate.core.playback.ShowLook.PLAIN
-                val parsed = dev.nitrate.core.playback.SmartSubtitles.parse(text)
+                val read = dev.nitrate.core.playback.SmartSubtitles.parse(text)
+                val readKinds = read.map { dev.nitrate.core.playback.SmartSubtitles.kindOf(it, known) }
+                // Sound descriptions as chosen, or by default as the track is; lines broken again where they'd read badly.
+                val style = chosenStyle.copy(sounds = chosenStyle.sounds.forTrack(read))
+                val parsed = read.mapIndexed { i, cue ->
+                    if (readKinds[i] == dev.nitrate.core.playback.LineKind.SIGN) cue
+                    else cue.copy(text = dev.nitrate.core.playback.FansubPractice.rebreak(cue.text, dev.nitrate.core.playback.FansubPractice.capacity(style.scale)))
+                }
                 val kinds = parsed.map { dev.nitrate.core.playback.SmartSubtitles.kindOf(it, known) }
                 // Fansub timing (tiny gaps closed, brief lines held), and a second speaker at the top.
                 val cues = dev.nitrate.core.playback.FansubPractice.retime(parsed, kinds, known.cuts)

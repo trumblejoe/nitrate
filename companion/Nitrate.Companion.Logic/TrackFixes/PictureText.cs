@@ -428,8 +428,11 @@ public static class PictureText
 /// slant (degrees, clockwise); [Ink] and [Back] its colours ("#RRGGBB"); [Blur] how soft to draw the
 /// translation to match the writing (on a 1080-line picture); [Bold] when the writing is heavy; [Yaw]
 /// how far the sign is turned in depth (degrees, as ASS's \fry: positive turns the right side away);
-/// [Path] for a sign followed along a curving move: each point's time from the line's start (ms) and
-/// the sign's centre then.
+/// [Path] for a sign followed along a curving move, or partly hidden for a while: each point's time
+/// from the line's start (ms), the sign's centre then and, when something passes in front of it, the
+/// part still seen (from, to: shares of its length, left to right); [Face] the lettering's style for
+/// the translation's typeface ("mono", "serif", "condensed", "sans"; null: the show's); [Sag] how
+/// deep the lettering curves (a share of the frame's height; above 0 the middle sits lower).
 /// </summary>
 public record SignPlaceOut(
     long StartMs,
@@ -446,7 +449,9 @@ public record SignPlaceOut(
     double Blur = 0.6,
     bool Bold = false,
     double Yaw = 0,
-    IReadOnlyList<double[]>? Path = null);
+    IReadOnlyList<double[]>? Path = null,
+    string? Face = null,
+    double Sag = 0);
 
 /// <summary>Turns the writing found at moments of a sign line into its placement, only when the moments agree.</summary>
 public static class SignPlacing
@@ -465,6 +470,12 @@ public static class SignPlacing
 
     /// <summary>A sign followed along a move is looked at about this often (ms), at most <see cref="MaxSamples"/> times.</summary>
     public const long TrackEveryMs = 333;
+
+    /// <summary>Writing shorter than this share of its full length at a moment is partly hidden then.</summary>
+    public const double HiddenBelow = 0.85;
+
+    /// <summary>The moments of a still sign disagreeing on its length by more than this (longest over shortest): something passes in front, so it's followed closely.</summary>
+    public const double LengthsDisagree = 1.18;
 
     /// <summary>The most moments looked at to follow one moving sign.</summary>
     public const int MaxSamples = 16;
@@ -615,20 +626,59 @@ public static class SignPlacing
         var (blur, bold, yaw) = Finish(boxes);
         var span = endMs - startMs;
 
+        // Something passing in front: a moment where the writing is much shorter than its full
+        // length is partly hidden. Its true centre is the one its unhidden edge gives (the edge that
+        // agrees with where the moments around it put the sign), and the part seen is kept.
+        var full = boxes.Select(b => b.Length).OrderBy(l => l).ElementAt((int)Math.Floor(0.9 * (boxes.Count - 1)));
+        var hidden = boxes.Select(b => b.Length < full * HiddenBelow).ToList();
+        var centres = new List<(double X, double Y)>();
+        var seenPart = new List<(double From, double To)>();
+        for (var i = 0; i < boxes.Count; i++)
+        {
+            var b = boxes[i];
+            if (!hidden[i])
+            {
+                centres.Add((b.X, b.Y));
+                seenPart.Add((0, 1));
+                continue;
+            }
+
+            var before = Enumerable.Range(0, i).Reverse().FirstOrDefault(j => !hidden[j], -1);
+            var after = Enumerable.Range(i + 1, boxes.Count - i - 1).FirstOrDefault(j => !hidden[j], -1);
+            double predicted = (before, after) switch
+            {
+                (>= 0, >= 0) => boxes[before].X + ((boxes[after].X - boxes[before].X) * (path[i].At - path[before].At) / Math.Max(1e-9, path[after].At - path[before].At)),
+                (>= 0, _) => boxes[before].X,
+                (_, >= 0) => boxes[after].X,
+                _ => b.X,
+            };
+            var (left, right) = (b.X - (b.Length / 2), b.X + (b.Length / 2));
+            var fromLeft = left + (full / 2);
+            var fromRight = right - (full / 2);
+            var centre = Math.Abs(fromLeft - predicted) <= Math.Abs(fromRight - predicted) ? fromLeft : fromRight;
+            centres.Add((centre, b.Y));
+            var signStart = centre - (full / 2);
+            seenPart.Add((Math.Round(Math.Clamp((left - signStart) / full, 0, 1), 3), Math.Round(Math.Clamp((right - signStart) / full, 0, 1), 3)));
+        }
+
         // Smoothed as a typesetter smooths a track: each point the middle of itself and its neighbours,
         // so one wobbly reading doesn't send the translation backwards for a moment.
         static double Middle(double a, double b, double c) => Math.Max(Math.Min(a, b), Math.Min(Math.Max(a, b), c));
-        var xs = boxes.Select(b => b.X).ToList();
-        var ys = boxes.Select(b => b.Y).ToList();
+        var xs = centres.Select(c => c.X).ToList();
+        var ys = centres.Select(c => c.Y).ToList();
         var smoothX = xs.Select((x, i) => i == 0 || i == xs.Count - 1 ? x : Middle(xs[i - 1], x, xs[i + 1])).ToList();
         var smoothY = ys.Select((y, i) => i == 0 || i == ys.Count - 1 ? y : Middle(ys[i - 1], y, ys[i + 1])).ToList();
-        var points = path.Select((p, i) => new[] { Math.Round(p.At * span), Math.Round(smoothX[i], 4), Math.Round(smoothY[i], 4) }).ToList();
+        var points = path.Select((p, i) => hidden[i]
+            ? new[] { Math.Round(p.At * span), Math.Round(smoothX[i], 4), Math.Round(smoothY[i], 4), seenPart[i].From, seenPart[i].To }
+            : new[] { Math.Round(p.At * span), Math.Round(smoothX[i], 4), Math.Round(smoothY[i], 4) }).ToList();
 
         // Held from the line's start to the first point, and from the last point to its end.
-        points.Insert(0, new[] { 0.0, points[0][1], points[0][2] });
-        points.Add(new[] { (double)span, points[^1][1], points[^1][2] });
+        points.Insert(0, points[0].ToArray());
+        points[0][0] = 0;
+        points.Add(points[^1].ToArray());
+        points[^1][0] = span;
         return new SignPlaceOut(
-            startMs, endMs, points[0][1], points[0][2], Math.Round(boxes.Average(b => b.Length), 4), Math.Round(boxes.Average(b => b.Thick), 4),
+            startMs, endMs, points[0][1], points[0][2], Math.Round(full, 4), Math.Round(boxes.Average(b => b.Thick), 4),
             Math.Round(boxes.Average(b => b.Angle), 1), Hex(best.Ink), Hex(best.Back), points[^1][1], points[^1][2], blur, bold, yaw, points);
     }
 

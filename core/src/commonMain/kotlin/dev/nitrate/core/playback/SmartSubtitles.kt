@@ -28,9 +28,21 @@ enum class SubtitleLook {
     SMART_MINE,
 }
 
-/** What sound descriptions ("[door slams]") do in the smart looks. */
+/**
+ * What sound descriptions ("[door slams]") do in the smart looks. [AUTO] (the default) hides them, as
+ * fansubs leave them out, except on a hearing-impaired track (chosen for them), where they're dimmed.
+ */
 @Serializable
-enum class SoundDescriptions { SHOW, DIM, HIDE }
+enum class SoundDescriptions {
+    AUTO, SHOW, DIM, HIDE;
+
+    /** Left out: hidden, or [AUTO] not yet decided for a track (left out, as fansubs do). */
+    val hides: Boolean get() = this == HIDE || this == AUTO
+
+    /** What to do on a track whose [cues] they are: [AUTO] decided by whether it's a hearing-impaired track. */
+    fun forTrack(cues: List<SmartCue>): SoundDescriptions =
+        if (this != AUTO) this else if (SmartSubtitles.isHearingImpaired(cues)) DIM else HIDE
+}
 
 /** Whether a speaker's name at the start of a line ("JOHN: …") is kept in the smart looks. */
 @Serializable
@@ -142,9 +154,26 @@ data class SignPlace(
     val bold: Boolean = false,
     /** How far the sign is turned in depth (ASS \fry, degrees; 0: facing the viewer). */
     val yaw: Double = 0.0,
-    /** A sign followed along a curving move: each point's time from the line's start (ms), then its centre (x, y). */
+    /**
+     * A sign followed along a curving move, or partly hidden for a while: each point's time from the
+     * line's start (ms), its centre (x, y) and, while something passes in front of it, the part still
+     * seen (from, to: shares of its length, left to right).
+     */
     val path: List<List<Double>>? = null,
-)
+    /** The lettering's style ("mono", "serif", "condensed", "sans"), for the translation's typeface; null: the show's. */
+    val face: String? = null,
+    /** How deep the lettering curves (a share of the frame's height; above 0 the middle sits lower). */
+    val sag: Double = 0.0,
+) {
+    /** The typeface matching the sign's lettering, or null to keep the show's. */
+    val font: SubtitleFont? get() = when (face) {
+        "mono" -> SubtitleFont.TYPEWRITER
+        "serif" -> SubtitleFont.SERIF
+        "condensed" -> SubtitleFont.CONDENSED
+        "sans" -> SubtitleFont.SANS
+        else -> null
+    }
+}
 
 /**
  * What the Companion knows about a text subtitle track's lines for smart styling: [spans] by kind,
@@ -305,6 +334,16 @@ object SmartSubtitles {
         else g[5].toLong() * 60_000 + g[6].toLong() * 1000 + g[7].toLong()
     }
 
+    /**
+     * Whether [cues] are a hearing-impaired track: sound descriptions ("[door slams]") in at least
+     * [HEARING_IMPAIRED_SOUNDS] of its lines, the measure the track kinds use.
+     */
+    fun isHearingImpaired(cues: List<SmartCue>): Boolean =
+        cues.isNotEmpty() && cues.count { bracketed.containsMatchIn(plain(it.text)) } >= cues.size * HEARING_IMPAIRED_SOUNDS
+
+    /** The share of lines with sound descriptions that marks a hearing-impaired track ([TrackKinds]' measure). */
+    const val HEARING_IMPAIRED_SOUNDS = 0.08
+
     /** [text] without tags, for telling what a line is. */
     fun plain(text: String): String = text.replace(anyTag, "").trim()
 
@@ -344,7 +383,9 @@ object SmartSubtitles {
      * their sign (its place, slant and colours, following a slow pan; [typeset]), and lines moved to
      * the top while writing sits low in the picture.
      */
-    fun toAss(original: List<SmartCue>, lines: SmartLines, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+    fun toAss(original: List<SmartCue>, lines: SmartLines, chosen: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+        // Sound descriptions as chosen, or by default as the track is (hearing-impaired or not).
+        val style = chosen.copy(sounds = chosen.sounds.forTrack(original))
         val mine = look == SubtitleLook.SMART_MINE
         val font = when {
             mine || style.font != SubtitleFont.AUTO -> if (style.font == SubtitleFont.AUTO) SubtitleFont.SANS else style.font
@@ -376,7 +417,9 @@ object SmartSubtitles {
         )
         val kinds = original.map { kindOf(it, lines) }
         // Fansub timing: tiny gaps closed, brief lines held (signs keep theirs).
-        val cues = FansubPractice.retime(original, kinds, lines.cuts)
+        // Fansub line breaks where the file's would wrap badly, then fansub timing.
+        val broken = original.mapIndexed { i, cue -> if (kinds[i] == LineKind.SIGN) cue else cue.copy(text = FansubPractice.rebreak(cue.text, FansubPractice.capacity(style.scale))) }
+        val cues = FansubPractice.retime(broken, kinds, lines.cuts)
         // Two people at once: the second line goes to the top.
         val bottomFlow = { i: Int -> (kinds[i] == LineKind.DIALOGUE || kinds[i] == LineKind.FOREIGN || kinds[i] == LineKind.SOUND) && !cues[i].top && !lines.overLowText(cues[i]) }
         val interrupting = FansubPractice.overlapping(cues, bottomFlow)
@@ -437,7 +480,9 @@ object SmartSubtitles {
         val fits = max(place.length * PLAY_RES_X * 1.3, 260.0) / (chars * 0.55)
         val size = min((writingHeight * 0.6).coerceIn(26.0, 72.0), fits).coerceAtLeast(24.0)
         val radians = place.angle * PI / 180
-        // Across the writing, downwards on screen.
+        // Along the writing, and across it downwards on screen.
+        val ax = cos(radians)
+        val ay = sin(radians)
         val nx = -sin(radians)
         val ny = cos(radians)
         val gap = writingHeight / 2 + size * 0.7
@@ -445,8 +490,10 @@ object SmartSubtitles {
         fun at(x: Double, y: Double) = (x * PLAY_RES_X + nx * gap * side).roundToInt() to (y * PLAY_RES_Y + ny * gap * side).roundToInt()
         val ink = if (mine) 0xFFFFFFFFL else hexColour(place.ink, 0xFFFFFFFFL)
         val edge = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
-        val turn = (if (place.angle == 0.0) "" else "\\frz${degrees(-place.angle)}") + (if (place.yaw == 0.0) "" else "\\fry${degrees(place.yaw)}")
-        val look = "$turn\\fs${size.roundToInt()}\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur${number(place.blur)}\\b${if (place.bold) 1 else 0}\\i0"
+        val typeface = place.font?.let { "\\fn${it.family}" } ?: ""
+        val finish = "\\fs${size.roundToInt()}$typeface\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur${number(place.blur)}\\b${if (place.bold) 1 else 0}\\i0"
+        val yaw = if (place.yaw == 0.0) "" else "\\fry${degrees(place.yaw)}"
+        fun turn(angle: Double) = (if (angle == 0.0) "" else "\\frz${degrees(-angle)}") + yaw
         fun onCut(t: Long) = cuts.any { abs(it - t) <= ON_CUT_MS }
         val fadeIn = if (onCut(cue.startMs)) 0 else SIGN_FADE_MS
         val fadeOut = if (onCut(cue.endMs)) 0 else SIGN_FADE_MS
@@ -455,8 +502,17 @@ object SmartSubtitles {
             val o = if (last) fadeOut else 0
             return if (i == 0 && o == 0) "" else "\\fad($i,$o)"
         }
-        fun event(from: Long, to: Long, position: String, first: Boolean, last: Boolean) =
-            "Dialogue: 1,${assTime(from)},${assTime(to)},Typeset,,0,0,0,,{\\an5$position${fade(first, last)}$look}$body"
+        fun event(from: Long, to: Long, position: String, first: Boolean, last: Boolean, angle: Double = place.angle, clip: String = "", text: String = body) =
+            "Dialogue: 1,${assTime(from)},${assTime(to)},Typeset,,0,0,0,,{\\an5$position$clip${fade(first, last)}${turn(angle)}$finish}$text"
+
+        // While something passes in front of the sign, the translation is cut where the sign is hidden.
+        fun clipFor(point: List<Double>): String {
+            if (point.size < 5 || (point[3] <= 0.0 && point[4] >= 1.0)) return ""
+            val start = point[1] - place.length / 2
+            val from = if (point[3] <= 0.0) 0 else ((start + point[3] * place.length) * PLAY_RES_X).roundToInt()
+            val to = if (point[4] >= 1.0) PLAY_RES_X else ((start + point[4] * place.length) * PLAY_RES_X).roundToInt()
+            return "\\clip($from,0,$to,$PLAY_RES_Y)"
+        }
 
         val path = place.path?.filter { it.size >= 3 }?.sortedBy { it[0] }
         if (path != null && path.size >= 2) {
@@ -468,12 +524,34 @@ object SmartSubtitles {
                 val from = cue.startMs + a[0].toLong()
                 val to = if (i == stretches.lastIndex) cue.endMs else cue.startMs + b[0].toLong()
                 val position = if (x1 == x2 && y1 == y2) "\\pos($x1,$y1)" else "\\move($x1,$y1,$x2,$y2)"
-                event(from, to, position, i == 0, i == stretches.lastIndex)
+                event(from, to, position, i == 0, i == stretches.lastIndex, clip = clipFor(a))
             }
         }
         val (x1, y1) = at(place.x, place.y)
-        val position = if (place.x2 != null && place.y2 != null) {
-            val (x2, y2) = at(place.x2, place.y2)
+        val moving = place.x2 != null && place.y2 != null
+        if (place.sag != 0.0 && !moving) {
+            // Lettering on a curved surface: the translation set letter by letter along the same curve,
+            // each letter turned with it (as typesetters set text on a bottle or a banner).
+            val letters = plain(body.replace(anyBrace, ""))
+            val advance = size * (if (place.font == SubtitleFont.TYPEWRITER) 0.6 else 0.56)
+            val width = advance * letters.length
+            val signWidth = max(place.length * PLAY_RES_X, width)
+            // The sign's curve (its sag over its own width), followed across the translation's width.
+            val curve = 4 * place.sag * PLAY_RES_Y / (signWidth * signWidth)
+            val ownSag = curve * width * width / 4
+            return letters.mapIndexedNotNull { k, ch ->
+                if (ch.isWhitespace()) return@mapIndexedNotNull null
+                val u = (k + 0.5) * advance - width / 2
+                // Across the writing: deepest in the middle for a smile (sag above 0), centred on the anchor.
+                val d = curve * (width * width / 4 - u * u) - ownSag / 2
+                val x = (x1 + ax * u + nx * d).roundToInt()
+                val y = (y1 + ay * u + ny * d).roundToInt()
+                val slope = place.angle + kotlin.math.atan(-2 * curve * u) * 180 / PI
+                event(cue.startMs, cue.endMs, "\\pos($x,$y)", first = true, last = true, angle = slope, text = ch.toString())
+            }
+        }
+        val position = if (moving) {
+            val (x2, y2) = at(place.x2!!, place.y2!!)
             "\\move($x1,$y1,$x2,$y2)"
         } else "\\pos($x1,$y1)"
         return listOf(event(cue.startMs, cue.endMs, position, first = true, last = true))
@@ -504,11 +582,11 @@ object SmartSubtitles {
      */
     fun pieces(cue: SmartCue, kind: LineKind, style: SubtitleStyle): List<Piece> {
         if (kind == LineKind.SOUND) {
-            return if (style.sounds == SoundDescriptions.HIDE) emptyList() else listOf(Piece(plain(cue.text), italic = true, dim = style.sounds == SoundDescriptions.DIM))
+            return if (style.sounds.hides) emptyList() else listOf(Piece(plain(cue.text), italic = true, dim = style.sounds == SoundDescriptions.DIM))
         }
         var t = cue.text
         if (style.speakers == SpeakerNames.HIDE) t = t.lines().joinToString("\n") { speaker.replace(it) { m -> m.groupValues[1] } }
-        if (style.sounds == SoundDescriptions.HIDE) {
+        if (style.sounds.hides) {
             t = t.lines().map { it.replace(bracketed, "").replace(Regex("\\s{2,}"), " ").trim() }.filter { it.isNotEmpty() && it != "-" }.joinToString("\n")
         }
         val out = mutableListOf<Piece>()
@@ -536,7 +614,8 @@ object SmartSubtitles {
         var t = text.replace("{", "(").replace("}", ")")
         if (style.speakers == SpeakerNames.HIDE) t = t.lines().joinToString("\n") { speaker.replace(it) { m -> m.groupValues[1] } }
         t = when (style.sounds) {
-            SoundDescriptions.HIDE -> t.lines().map { it.replace(bracketed, "").replace(Regex("\\s{2,}"), " ").trim() }.filter { it.isNotEmpty() && it != "-" }.joinToString("\n")
+            // Decided per track before this (forTrack); left out if not, as fansubs do.
+            SoundDescriptions.AUTO, SoundDescriptions.HIDE -> t.lines().map { it.replace(bracketed, "").replace(Regex("\\s{2,}"), " ").trim() }.filter { it.isNotEmpty() && it != "-" }.joinToString("\n")
             SoundDescriptions.DIM -> t.replace(bracketed) { "{\\i1\\alpha&H60&}${it.value}{\\r}" }
             SoundDescriptions.SHOW -> t
         }

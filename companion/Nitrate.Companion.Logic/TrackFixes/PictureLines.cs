@@ -77,7 +77,7 @@ public class PictureLines
     public record CutsRecord(string Version, IReadOnlyList<long> Cuts);
 
     /// <summary>The reading's own version: a reading made before it changed (signs without their finish) is made again.</summary>
-    public const string Reading = "r2";
+    public const string Reading = "r3";
 
     /// <summary>A title's version as read: when it changed and its streams (another file, or tracks added, reads it again), and how it was read.</summary>
     public static string VersionOf(BaseItem item, IEnumerable<MediaStream> streams) =>
@@ -186,6 +186,8 @@ public class PictureLines
     {
         var itemId = item.Id;
         var index = stream.Index;
+        var video = _sources.GetMediaStreams(itemId).FirstOrDefault(s => s.Type == MediaStreamType.Video);
+        var (sourceWidth, sourceHeight) = (video?.Width ?? 1920, video?.Height ?? 1080);
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, stream, cancellationToken, priority).ConfigureAwait(false);
         var lines = SignLines(TrackPicking.Read(text, extension).Cues);
@@ -203,13 +205,17 @@ public class PictureLines
                         found.Add(rgb == null ? null : PictureText.Find(rgb, null, PictureText.Width, PictureText.Height, aspect));
                     }
 
-                    if (SignPlacing.Place(line.StartMs, line.EndMs, found) is { } place)
+                    var seen = found.Where(f => f != null).Select(f => f!).ToList();
+                    var lengthsAgree = seen.Count < 2 || seen.Max(f => f.Length) <= seen.Min(f => f.Length) * SignPlacing.LengthsDisagree;
+                    SignPlaceOut? placed = null;
+                    if (lengthsAgree && SignPlacing.Place(line.StartMs, line.EndMs, found) is { } place)
                     {
-                        output.Add(place);
+                        placed = place;
                     }
-                    else if (found.Count(f => f != null) >= 2)
+                    else if (seen.Count >= 2)
                     {
-                        // Writing there but moving in a way three moments can't follow: looked at more often.
+                        // Writing there but moving in a way three moments can't follow, or partly hidden
+                        // for a while (its length changing): looked at more often.
                         var moments = SignPlacing.TrackMoments(line.StartMs, line.EndMs);
                         var candidates = new List<IReadOnlyList<TextBox>>();
                         foreach (var share in moments)
@@ -218,11 +224,25 @@ public class PictureLines
                             candidates.Add(rgb == null ? Array.Empty<TextBox>() : PictureText.FindAll(rgb, null, PictureText.Width, PictureText.Height, aspect));
                         }
 
-                        if (SignPlacing.Track(line.StartMs, line.EndMs, moments, candidates) is { } tracked)
-                        {
-                            output.Add(tracked);
-                        }
+                        placed = SignPlacing.Track(line.StartMs, line.EndMs, moments, candidates)
+                            ?? (lengthsAgree ? null : SignPlacing.Place(line.StartMs, line.EndMs, found));
                     }
+
+                    if (placed == null)
+                    {
+                        continue;
+                    }
+
+                    // The lettering's style and curve, from a close, level crop at its clearest moment.
+                    var clearest = found.Select((f, i) => (Box: f, At: SignPlacing.Moments[i])).Where(f => f.Box != null).OrderByDescending(f => f.Box!.Score).First();
+                    var clearestAt = line.StartMs + (long)((line.EndMs - line.StartMs) * clearest.At);
+                    var crop = await RunAsync(PictureFace.CropArguments(item.Path, clearestAt, clearest.Box!, sourceWidth, sourceHeight, out var cropWidth), null, cancellationToken).ConfigureAwait(false);
+                    if (crop.Length == cropWidth * PictureFace.Height && PictureFace.Read(crop, cropWidth, PictureFace.Height) is { } face)
+                    {
+                        placed = placed with { Face = PictureFace.Style(face), Sag = placed.Path == null ? PictureFace.Sag(face, placed.Thick) : 0 };
+                    }
+
+                    output.Add(placed);
                 }
 
                 return output;
