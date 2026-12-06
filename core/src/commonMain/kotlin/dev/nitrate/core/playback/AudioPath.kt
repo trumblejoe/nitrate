@@ -88,8 +88,8 @@ data class AudioPath(
             if (c !in BITSTREAM_CODECS) return null
             val name = when (c) { "ac3" -> "Dolby Digital"; "eac3" -> "Dolby Digital Plus"; "truehd", "mlp" -> "Dolby TrueHD"; else -> "DTS" }
             return when {
-                // The user's own choice (Picture & sound → Sync, or the drift fix): no trouble to explain.
-                chosen -> "$name decoded here, as chosen in Picture & sound."
+                // The user's own choice (Picture & Sound → Sync, or the drift fix): no trouble to explain.
+                chosen -> "$name decoded here, as chosen in Picture & Sound."
                 processing.isNotEmpty() -> "${processing.joinToString(" and ").replaceFirstChar { it.uppercase() }} is on, and works only on decoded audio; Sound: Normal sends $name untouched."
                 speed != 1f -> "Playing at ${formatOneDecimal(speed.toDouble())}×: audio at another speed has to be decoded."
                 outputAccepts == false -> "Android reports that this output will not accept $name untouched: check the device's own surround setting (Fire TV: Display & Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital)."

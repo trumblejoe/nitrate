@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Nitrate.Companion.Timing;
 
 /// <summary>
-/// "Check files' timing" (Dashboard → Scheduled tasks, nightly): asks the server's own ffprobe
+/// "Check file timing" (Dashboard → Scheduled tasks, nightly): asks the server's own ffprobe
 /// about the start of every film and episode (its streams' start times and the packets of the
 /// first five minutes, no decoding) and keeps what <see cref="TimingFinder"/> finds, for Library
 /// health. Each file is checked once (again when it changes), so later runs only look at new ones.
@@ -35,7 +35,7 @@ public class TimingScanJob : IScheduledTask
     }
 
     /// <inheritdoc />
-    public string Name => "Check files' timing";
+    public string Name => "Check file timing";
 
     /// <inheritdoc />
     public string Key => "NitrateCheckTiming";

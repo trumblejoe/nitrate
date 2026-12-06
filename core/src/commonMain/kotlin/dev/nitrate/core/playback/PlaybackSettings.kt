@@ -199,7 +199,7 @@ data class PlaybackSettings(
     val wiringFound: WiringFound? = null,
     /** A reading of what the screen tells the box, kept to compare with ([ScreenSheet]): device-only, never shared. */
     val sheetKept: ScreenSheet? = null,
-    /** The person's answer to "Does your TV do HDR?" ([YourSetup]); null: not asked. Device-only. */
+    /** The person's answer to "Does your TV support HDR?" ([YourSetup]); null: not asked. Device-only. */
     val tvHdr: Boolean? = null,
     /** What the screen offered with the box plugged straight into the TV ([YourSetup], the guided test). Device-only. */
     val straightIn: StraightInReading? = null,

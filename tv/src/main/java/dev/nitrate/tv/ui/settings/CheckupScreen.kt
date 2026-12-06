@@ -197,7 +197,7 @@ fun CheckupScreen(
                 ListItem(
                     selected = false, onClick = onFromPlays,
                     headlineContent = { Text("$plays ${if (plays == 1) "suggestion" else "suggestions"}") },
-                    supportingContent = { Text("Picture & sound") },
+                    supportingContent = { Text("Picture & Sound") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )

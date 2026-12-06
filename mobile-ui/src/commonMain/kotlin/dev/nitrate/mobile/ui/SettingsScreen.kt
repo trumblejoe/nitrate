@@ -74,8 +74,8 @@ import kotlinx.coroutines.launch
 
 /** Settings subpages, opened from the Settings tab ([SettingsPageRoute.page]). */
 enum class SettingsPage(val title: String) {
-    SOUND("Picture & sound"),
-    ADVANCED("Picture & sound: Advanced"),
+    SOUND("Picture & Sound"),
+    ADVANCED("Picture & Sound: Advanced"),
     SUBTITLES("Subtitles"),
     DISPLAY("Display"),
     SHOWN("What's shown"),
@@ -135,7 +135,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
             item { Link("Server update waiting: Nitrate Companion ${u.waiting}", u.summary) { open(SettingsPage.UPDATES) } }
         }
-        item { Link("Picture & sound", "Sound, speakers, audio sync") { open(SettingsPage.SOUND) } }
+        item { Link("Picture & Sound", "Sound, speakers, audio sync") { open(SettingsPage.SOUND) } }
         item { Link("Subtitles", null) { open(SettingsPage.SUBTITLES) } }
         item { Link("Display", "Look, profile, what's shown") { open(SettingsPage.DISPLAY) } }
         item { Link("While watching", "Credits, recaps, spoilers") { open(SettingsPage.WATCHING) } }

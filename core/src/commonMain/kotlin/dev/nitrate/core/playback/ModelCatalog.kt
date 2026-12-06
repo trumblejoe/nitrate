@@ -1,7 +1,7 @@
 package dev.nitrate.core.playback
 
 /**
- * The receiver, soundbar and TV models Nitrate offers to choose from (Picture & sound → Receiver
+ * The receiver, soundbar and TV models Nitrate offers to choose from (Picture & Sound → Receiver
  * model and TV model), built in so the pickers work on every app with or without the Companion.
  * Not complete: any model can be typed in, and new ones go here. Each brand lists the words its
  * HDMI devices put in their names ("DENON", "[TV] SAMSUNG"), so the brand a device names comes

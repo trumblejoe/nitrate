@@ -25,7 +25,7 @@ class PlaybackSettingsStore(private val store: DataStore<Preferences>) : Playbac
 
     private val beforeKey = stringPreferencesKey("before_check")
 
-    /** Picture & sound as they were before the last sitting of checks (core `setup/SettingsUndo`); on this device only. */
+    /** Picture & Sound as they were before the last sitting of checks (core `setup/SettingsUndo`); on this device only. */
     val snapshot: Flow<dev.nitrate.core.setup.SettingsSnapshot?> = store.data.map { prefs ->
         prefs[beforeKey]?.let { runCatching { json.decodeFromString<dev.nitrate.core.setup.SettingsSnapshot>(it) }.getOrNull() }
     }

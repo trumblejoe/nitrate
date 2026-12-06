@@ -107,7 +107,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     ))
                 },
                 dev.nitrate.tv.ui.settings.SettingsSection(null, listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Picture & sound", "Sound · speakers · frame rate · formats") { nav.navigate(SettingsRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Picture & Sound", "Sound · speakers · frame rate · formats") { nav.navigate(SettingsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Subtitles", "Size · colour · background") { nav.navigate(SubtitleSettingsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Display", "Home · menu · colours · screensaver") { nav.navigate(DisplaySettingsRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("While watching", "Recaps · credits · spoilers · theme music") { nav.navigate(WhileWatchingRoute) },
@@ -140,7 +140,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test") { nav.navigate(AudioChannelTestRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · audio formats") { nav.navigate(TvCheckRoute()) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("Sound timing check", "Drift passed through to the receiver") { nav.navigate(SoundTimingRoute()) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Sound Timing Check", "Drift passed through to the receiver") { nav.navigate(SoundTimingRoute()) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview") { nav.navigate(PlaybackOverviewRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Network · server · this TV") { nav.navigate(SpeedCheckRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Query analyzer") { nav.navigate(QueryAnalyzerRoute) },

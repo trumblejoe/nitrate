@@ -43,7 +43,7 @@ public class BecauseRowsBuilder : IScheduledTask
     }
 
     /// <inheritdoc />
-    public string Name => "Make \"Because you watched\"";
+    public string Name => "Build \"Because you watched\" rows";
 
     /// <inheritdoc />
     public string Key => "NitrateBecauseYouWatched";

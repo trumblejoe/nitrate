@@ -201,7 +201,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                         },
                     )
                 }
-                item { Toggle("Keep sound in sync", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
+                item { Toggle("Keep audio in sync", null, playback.autoResync) { v -> updatePlayback { it.copy(autoResync = v) } } }
                 // What the HDMI device or display says of itself, where this device can read its EDID (computers; some boxes).
                 item {
                     val platform = c.platform

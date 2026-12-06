@@ -905,7 +905,7 @@ class PlaybackSession(
                     showNotice(
                         "$deviceNoun couldn't decode this ${if (sound) "sound" else "picture"} ($name, ${e.errorCodeName}). The server converts " +
                             (if (sound) "just the sound this time; the picture still plays as it is." else "just the picture this time; the sound still plays as it is.") +
-                            " To always convert $name here: Why converting? in the player, or Settings → Picture & sound → Advanced → Formats.",
+                            " To always convert $name here: Why converting? in the player, or Settings → Picture & Sound → Advanced → Formats.",
                     )
                     log("${if (sound) "Sound" else "Picture"} ${failed.method} failed at ${at}ms: the server converts just that ($part), this play only")
                     server.reportStopped(failed, at)

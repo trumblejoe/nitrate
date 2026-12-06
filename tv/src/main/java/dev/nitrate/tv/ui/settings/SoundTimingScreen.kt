@@ -45,7 +45,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Settings → Tools → Sound timing check (also offered at setup, [start] then begins at once): for
+ * Settings → Tools → Sound Timing Check (also offered at setup, [start] then begins at once): for
  * each surround format this TV passes through and the library holds, a few minutes of a real file
  * (one the user watched, picked by the Companion; never named) played sound only to the receiver
  * while the sound's clock is watched; a format whose timing wobbles or drifts passed through and not
@@ -74,7 +74,7 @@ fun SoundTimingScreen(
     val running = job?.isActive == true && !finished
     val primary = remember { FocusRequester() }
     val runner = remember { dev.nitrate.android.playback.SoundTimingRunner(context.applicationContext, container.server) }
-    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    // Picture & Sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.SOUND_TIMING.id) }
 
     // The TV mustn't sleep halfway through: the check plays sound only, with no picture to keep it awake.
@@ -121,7 +121,7 @@ fun SoundTimingScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Sound timing check", style = MaterialTheme.typography.headlineMedium)
+                Text("Sound Timing Check", style = MaterialTheme.typography.headlineMedium)
                 val f = files
                 when {
                     f == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)

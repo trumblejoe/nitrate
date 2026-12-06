@@ -1671,7 +1671,7 @@ class AppContainer(
         _checkupNudge.value = false
     }
 
-    /** A check opened ([dev.nitrate.core.setup.CheckupPart.id]): Picture & sound kept as they are, for the Checkup's Undo. */
+    /** A check opened ([dev.nitrate.core.setup.CheckupPart.id]): Picture & Sound kept as they are, for the Checkup's Undo. */
     suspend fun beforeCheck(part: String) = playbackSettings.beforeCheck(part, nowMs())
 
     /**

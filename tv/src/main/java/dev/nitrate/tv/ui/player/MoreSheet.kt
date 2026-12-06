@@ -159,7 +159,7 @@ internal fun CardRow(count: Int, start: Int, wrap: Boolean = false, item: @Compo
 
 /**
  * What the Settings tab shows and changes, for this playback. Each default comes from the device's
- * own settings (Settings → Picture & sound) and is marked as such; a change here is for this
+ * own settings (Settings → Picture & Sound) and is marked as such; a change here is for this
  * playback only unless "Make default" saves it there.
  */
 internal class PlayerChoices(
@@ -290,7 +290,7 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
         }
         val frameRate = choices.frameRate
         if (frameRate != null) {
-            // Named as in Settings → Picture & sound.
+            // Named as in Settings → Picture & Sound.
             Line("Match frame rate", frameRate.shortLabel) {
                 dev.nitrate.core.playback.FrameRateMatch.entries.forEach { m ->
                     DefaultChip(m.shortLabel, selected = frameRate == m, isDefault = m == choices.defaultFrameRate) { choices.onFrameRate(m) }
@@ -345,7 +345,7 @@ private fun DefaultChip(label: String, selected: Boolean, isDefault: Boolean, mo
     }
 }
 
-/** Saves what's on now as the device's default (Settings → Picture & sound). */
+/** Saves what's on now as the device's default (Settings → Picture & Sound). */
 @Composable
 private fun MakeDefault(onClick: () -> Unit) {
     androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text("Set as default") }

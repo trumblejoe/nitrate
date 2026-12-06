@@ -43,8 +43,8 @@ class YourSetupTest {
     @Test fun theTvDoesHdrButGetsNoneIsAFix() {
         val v = YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = true))
         assertEquals(YourSetup.State.FIX, v.state)
-        assertEquals("Your TV does HDR but is not receiving it", v.headline)
-        assertEquals("Your TV does not do HDR · nothing to fix", YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = false)).headline)
+        assertEquals("Your TV supports HDR but is not receiving it", v.headline)
+        assertEquals("Your TV does not support HDR · nothing to fix", YourSetup.hdr(fourK, throughReceiver.copy(tvHdr = false)).headline)
     }
 
     @Test fun pictureAndSound() {

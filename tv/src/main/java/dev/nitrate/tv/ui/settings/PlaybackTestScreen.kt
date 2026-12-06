@@ -199,7 +199,7 @@ fun PlaybackTestScreen(
         }
     }
 
-    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    // Picture & Sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { store.beforeCheck(dev.nitrate.core.setup.CheckupPart.PLAYBACK_TEST.id, System.currentTimeMillis()) }
 
     /** The library's own HE-AAC and profile 7 files (the Companion's format index), each played as real playback would here. */

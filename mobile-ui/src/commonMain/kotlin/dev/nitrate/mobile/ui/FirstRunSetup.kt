@@ -217,7 +217,7 @@ private fun PhoneDoneStep(onFinish: () -> Unit) {
     SetupIntro("You can change any of this later:")
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
-        "Your speakers" to "Settings → Picture & sound",
+        "Your speakers" to "Settings → Picture & Sound",
         "Checks, and when to run them again" to "Settings → Tools → Checkup",
         "This setup" to "Settings → Set up this device again",
     ).forEach { (what, where) ->

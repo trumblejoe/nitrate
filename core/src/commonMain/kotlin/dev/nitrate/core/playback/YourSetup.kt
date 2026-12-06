@@ -23,8 +23,8 @@ object YourSetup {
 
     /** What the person can do from a verdict. */
     enum class Action(val label: String) {
-        TV_DOES_HDR("My TV does HDR"),
-        TV_NO_HDR("My TV does not do HDR"),
+        TV_DOES_HDR("My TV supports HDR"),
+        TV_NO_HDR("My TV does not support HDR"),
         TEST_STRAIGHT_IN("Test straight into the TV"),
         GUIDE("How to set it up"),
         MATCH_RATE("Match each film's frame rate"),
@@ -250,18 +250,18 @@ object YourSetup {
             )
             straight != null -> Verdict(
                 Area.HDR, State.FIX, "Your TV's input is not offering HDR",
-                "Straight into the TV it offered none$when_, and you said it does HDR · its HDMI mode for that input (see its manual)",
+                "Straight into the TV it offered none$when_, and you said it supports HDR · its HDMI mode for that input (see its manual)",
                 listOf(Action.GUIDE, Action.TV_NO_HDR), source = CheckSource.YOU,
             )
-            settings.tvHdr == false -> Verdict(Area.HDR, State.GOOD, "Your TV does not do HDR · nothing to fix", "You said so, and the screen offers none", listOf(Action.TV_DOES_HDR), source = CheckSource.YOU)
+            settings.tvHdr == false -> Verdict(Area.HDR, State.GOOD, "Your TV does not support HDR · nothing to fix", "You said so, and the screen offers none", listOf(Action.TV_DOES_HDR), source = CheckSource.YOU)
             settings.tvHdr == true -> Verdict(
-                Area.HDR, State.FIX, "Your TV does HDR but is not receiving it",
+                Area.HDR, State.FIX, "Your TV supports HDR but is not receiving it",
                 "The screen offers none through this setup · plug straight into the TV to find which part stops it",
                 listOf(Action.TEST_STRAIGHT_IN, Action.GUIDE, Action.TV_NO_HDR), source = CheckSource.YOU,
             )
             else -> Verdict(
                 Area.HDR, State.NOT_SURE, "HDR is not reaching the TV · not sure why yet",
-                "The screen offers none · either your TV does not do HDR (nothing to fix) or something is wrong",
+                "The screen offers none · either your TV does not support HDR (nothing to fix) or something is wrong",
                 listOf(Action.TV_DOES_HDR, Action.TV_NO_HDR, Action.TEST_STRAIGHT_IN), source = CheckSource.TV,
             )
         }

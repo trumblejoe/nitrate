@@ -31,7 +31,7 @@ object PlaybackGuide {
                 "Not sure whether your TV or receiver shows HDR, Dolby Vision or surround: Settings → Tools → TV & receiver check.",
                 "Still having problems: send a log (player Info, or Settings → Tools → Send device report). It is saved on your server for its admin.",
             ),
-            tips = listOf("The settings these tools change (each format: Automatic, This device or Server converts; direct play) are in Settings → Tools → Advanced playback settings, the same page as Picture & sound → Advanced."),
+            tips = listOf("The settings these tools change (each format: Automatic, This device or Server converts; direct play) are in Settings → Tools → Advanced playback settings, the same page as Picture & Sound → Advanced."),
         ),
         GuideSection(
             "info", "While it plays: Info and its Path",
@@ -93,7 +93,7 @@ object PlaybackGuide {
                 "Open Nitrate on the TV, sit where you watch, and point the phone's camera at the screen.",
                 "Choose Start. Each format plays for about half a minute, and the first is timed again at the end: Save is offered only when the two agree.",
                 "It also listens: each speaker in turn, and a few seconds of a film you have watched for the formats no clip can test. A format that played nothing gets a button to decode it on the TV instead.",
-                "Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture & sound there shows them, with Clear.",
+                "Choose Save on your TV. The TV adds each correction whenever its sound goes out that way; Picture & Sound there shows them, with Clear.",
                 "The results are for the speakers in use (a receiver, a soundbar, Bluetooth headphones): check again with each one you watch with. With Tunneled playback on, it's checked that way, and kept apart.",
             ),
             tips = listOf(
@@ -103,14 +103,14 @@ object PlaybackGuide {
             ),
         ),
         GuideSection(
-            "soundtiming", "Sound timing check",
-            "Settings → Tools → Sound timing check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you have watched, audio only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.",
+            "soundtiming", "Sound Timing Check",
+            "Settings → Tools → Sound Timing Check plays a few minutes of each surround format this TV sends untouched to a receiver (DTS, Dolby TrueHD, Dolby Digital Plus, Dolby Digital), from a file in your library you have watched, audio only, and watches whether the sound keeps time. Some devices' timing drifts with some formats; those are decoded here from then on.",
             steps = listOf(
                 "Choose Start and leave it: it runs on its own, about 4 minutes a format.",
                 "A format that drifted sent untouched, and kept time decoded here, is set to decode here (or the server converts its audio when this TV cannot decode it).",
                 "Undo beside a result puts it back. How it plays quotes what it found.",
             ),
-            tips = listOf("It cannot hear a delay that stays the same all the way through: for that, use Audio sync in Picture & sound."),
+            tips = listOf("It cannot hear a delay that stays the same all the way through: for that, use Audio sync in Picture & Sound."),
             tvOnly = true,
         ),
         GuideSection(
@@ -153,8 +153,8 @@ object PlaybackGuide {
             "stutter", "Stutter, judder or stopping to buffer",
             "Path's Smoothness and Refresh rate parts say which it is.",
             steps = listOf(
-                "Judder (uneven motion in slow pans): the TV's refresh rate does not suit the film. Set Match frame rate to Always in Picture & sound.",
-                "Tired of the screen going black when you leave a film? Stay at the film's rate (Picture & sound) keeps it for the menus: Always (until you leave Nitrate), 15 minutes, or Never.",
+                "Judder (uneven motion in slow pans): the TV's refresh rate does not suit the film. Set Match frame rate to Always in Picture & Sound.",
+                "Tired of the screen going black when you leave a film? Stay at the film's rate (Picture & Sound) keeps it for the menus: Always (until you leave Nitrate), 15 minutes, or Never.",
                 "Stops to buffer with \"the network is slower than the stream needs\": use a wired connection or 5 GHz Wi-Fi. A bitrate limit makes the server send it smaller instead.",
                 "\"Too slow for real time\" from the server: its converting needs hardware acceleration (an admin's setting).",
                 "Many dropped frames with a software decoder: this device cannot decode that format smoothly. Another version of the title may play better.",

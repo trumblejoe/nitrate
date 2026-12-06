@@ -5,8 +5,8 @@ package dev.nitrate.core.settings
  * `SettingsPage`s and routes). [path] is how it reads in a search result ("Display › Effects").
  */
 enum class SettingsPlace(val path: String) {
-    SOUND("Picture & sound"),
-    SOUND_ADVANCED("Picture & sound › Advanced"),
+    SOUND("Picture & Sound"),
+    SOUND_ADVANCED("Picture & Sound › Advanced"),
     SUBTITLES("Subtitles"),
     DISPLAY("Display"),
     DISPLAY_LAYOUT("Display › Default Layout"),
@@ -37,7 +37,7 @@ enum class SettingsPlace(val path: String) {
     PLAYBACK_TEST("Tools › Playback test"),
     AUDIO_TEST("Tools › Audio channel test"),
     TV_CHECK("Tools › TV & receiver check"),
-    SOUND_TIMING("Tools › Sound timing check"),
+    SOUND_TIMING("Tools › Sound Timing Check"),
     PHONE_CHECK("Tools › Check with your phone"),
     OVERVIEW("Tools › Library playback overview"),
     SPEED_CHECK("Tools › Server speed check"),
@@ -79,13 +79,13 @@ object SettingsSearch {
     private val P = SettingsOn.PHONE
 
     val entries: List<SettingEntry> = listOf(
-        // Picture & sound
-        SettingEntry("Picture & sound", SettingsPlace.SOUND, "audio video playback quality"),
+        // Picture & Sound
+        SettingEntry("Picture & Sound", SettingsPlace.SOUND, "audio video playback quality"),
         SettingEntry("Sound: Normal, Clearer dialogue, Night", SettingsPlace.SOUND, "night mode dialogue boost voices quiet loud compress"),
         SettingEntry("Speakers", SettingsPlace.SOUND, "upmix stereo surround 5.1 7.1 receiver soundbar keep stereo layout"),
         SettingEntry("Music loudness", SettingsPlace.SOUND, "levelling normalization volume album songs"),
         SettingEntry("Audio sync", SettingsPlace.SOUND, "delay lip sync lag offset out of step"),
-        SettingEntry("Keep sound in sync", SettingsPlace.SOUND, "line up drift drifting out of sync resync re-sync passthrough receiver dts lip"),
+        SettingEntry("Keep audio in sync", SettingsPlace.SOUND, "line up drift drifting out of sync resync re-sync passthrough receiver dts lip"),
         SettingEntry("DTS", SettingsPlace.SOUND, "dts-hd dts:x core passthrough receiver decode drift out of sync master audio"),
         SettingEntry("Receiver model", SettingsPlace.SOUND, "receiver soundbar avr amplifier model denon marantz yamaha sony sonos samsung lg"),
         SettingEntry("Your setup", SettingsPlace.SOUND, "setup summary picture hdr sound verdict working nothing to fix 4k lossless receiver tv straight in test", T),
@@ -101,7 +101,7 @@ object SettingsSearch {
         SettingEntry("Quality on mobile data", SettingsPlace.SOUND, "cellular 4g 5g lte hotspot metered data plan bitrate auto", P),
         SettingEntry("Lower the quality automatically", SettingsPlace.SOUND, "buffering stalls keeps buffering slow travel hotel"),
         SettingEntry("Packing for a trip", SettingsPlace.TRIPS, "travel travelling holiday vacation offline downloads plan pack flight hotel"),
-        // Picture & sound › Advanced
+        // Picture & Sound › Advanced
         SettingEntry("Advanced playback settings", SettingsPlace.SOUND_ADVANCED, "troubleshooting formats fixes"),
         SettingEntry("Formats (Automatic / This device / Server converts)", SettingsPlace.SOUND_ADVANCED, "codecs hevc av1 h264 vc-1 vc1 mpeg-2 hdr hdr10 dolby vision override capabilities always convert software decoding tone mapping tonemap hdr to sdr"),
         SettingEntry("Tunneled playback", SettingsPlace.SOUND_ADVANCED, "tunneling tunnel", T),
@@ -220,7 +220,7 @@ object SettingsSearch {
         SettingEntry("TV & receiver check", SettingsPlace.TV_CHECK, "hdr dolby vision atmos clips receiver shows", T),
         // One page for both phone checks; their old names still find it.
         SettingEntry("Check with your phone", SettingsPlace.PHONE_CHECK, "audio sync check lip sync out of sync delay phone watches the tv check camera microphone receiver sound hdr highlights black level crushed judder film motion 3:2 refresh measure", P),
-        SettingEntry("Sound timing check", SettingsPlace.SOUND_TIMING, "drift out of sync lip sync passthrough receiver dts truehd dolby wobble", T),
+        SettingEntry("Sound Timing Check", SettingsPlace.SOUND_TIMING, "drift out of sync lip sync passthrough receiver dts truehd dolby wobble", T),
         SettingEntry("Library playback overview", SettingsPlace.OVERVIEW, "converted transcoded titles test play"),
         SettingEntry("Server speed check", SettingsPlace.SPEED_CHECK, "slow network latency watched unwatched plugins", T),
         SettingEntry("Query analyzer", SettingsPlace.QUERY_ANALYZER, "requests slow server load"),

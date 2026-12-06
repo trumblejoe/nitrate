@@ -53,7 +53,7 @@ import kotlinx.coroutines.launch
 
 private val PagePadding = 58.dp
 
-/** The TV's playback settings pages: Settings → Picture & sound, its Advanced page, and Subtitles. */
+/** The TV's playback settings pages: Settings → Picture & Sound, its Advanced page, and Subtitles. */
 enum class PlaybackPage { MAIN, ADVANCED, SUBTITLES }
 
 @Composable
@@ -109,8 +109,8 @@ fun PlaybackSettingsScreen(
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when (page) {
-                        PlaybackPage.MAIN -> "Picture & sound"
-                        PlaybackPage.ADVANCED -> "Picture & sound: Advanced"
+                        PlaybackPage.MAIN -> "Picture & Sound"
+                        PlaybackPage.ADVANCED -> "Picture & Sound: Advanced"
                         PlaybackPage.SUBTITLES -> "Subtitles"
                     },
                     style = MaterialTheme.typography.headlineMedium,

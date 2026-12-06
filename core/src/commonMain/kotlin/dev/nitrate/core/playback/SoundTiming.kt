@@ -77,7 +77,7 @@ data class SoundTimingResult(
     val verdict: TimingVerdict,
     val passedThrough: TimingRun? = null,
     val decoded: TimingRun? = null,
-    /** What it changed in Picture & sound; null: nothing (or undone). */
+    /** What it changed in Picture & Sound; null: nothing (or undone). */
     val change: TimingChange? = null,
     /** The user put it back as it was. */
     val undone: Boolean = false,
@@ -234,10 +234,10 @@ object SoundTiming {
         val r = check?.sound?.get(codec) ?: return null
         val name = codecLabel(codec)
         return when (r.verdict) {
-            TimingVerdict.STEADY -> "Sound timing check: $name passed through kept time here"
-            TimingVerdict.PASSTHROUGH_UNSTEADY -> "Sound timing check: $name passed through drifted here" +
+            TimingVerdict.STEADY -> "Sound Timing Check: $name passed through kept time here"
+            TimingVerdict.PASSTHROUGH_UNSTEADY -> "Sound Timing Check: $name passed through drifted here" +
                 (r.change?.let { "; ${it.label.lowercase()} since" } ?: "")
-            TimingVerdict.BOTH_UNSTEADY -> "Sound timing check: $name was unsteady when decoded here too"
+            TimingVerdict.BOTH_UNSTEADY -> "Sound Timing Check: $name was unsteady when decoded here too"
             TimingVerdict.NOT_PASSED_THROUGH, TimingVerdict.FAILED -> null
         }
     }

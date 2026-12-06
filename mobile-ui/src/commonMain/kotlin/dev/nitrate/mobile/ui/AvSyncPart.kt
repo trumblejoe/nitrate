@@ -47,7 +47,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * the phone, pointed at the screen, times every flash with its camera and every beep with its
  * microphone on one clock, so the gap is the TV's and receiver's own. Each way the TV's sound goes out
  * (decoded there, or each format untouched) is timed once, and Save puts the corrections on that TV
- * (Picture & sound there shows and clears them). Stopping (or leaving) sends STOP, which closes the
+ * (Picture & Sound there shows and clears them). Stopping (or leaving) sends STOP, which closes the
  * clip on the TV. Nothing seen or heard is kept or sent.
  */
 class SyncPart(

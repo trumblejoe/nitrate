@@ -177,7 +177,7 @@ object ProfileCheck {
         val never = formats.filter { settings.overrides[PlaybackSettings.hdrId(it)] == Override.NEVER }
         val unreported = formats.filter { it !in never && it !in caps.hdr && settings.overrides[PlaybackSettings.hdrId(it)] == null }
         val causes = buildList {
-            if (never.isNotEmpty()) add("${names(never)} ${if (never.size == 1) "is" else "are"} set to Server converts (Picture & sound → Advanced → Formats)")
+            if (never.isNotEmpty()) add("${names(never)} ${if (never.size == 1) "is" else "are"} set to Server converts (Picture & Sound → Advanced → Formats)")
             if (unreported.isNotEmpty()) add("the display does not report ${names(unreported)} (Android says it shows ${caps.hdr.sorted().joinToString { name(it) }.ifEmpty { "no HDR" }})")
         }
         return if (causes.isEmpty()) "${rangeName(range)} is not shown as it is here, so the server tone-maps it to SDR"

@@ -971,7 +971,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                     nav.navigate(SyncClipRoute(ask.clipId.orEmpty(), ask.run, ask.deviceId, ask.fps ?: 23.976f, ask.itemId, ask.startMs ?: 0, ask.durationMs ?: 0))
                 }
                 dev.nitrate.core.remote.RemoteSync.Kind.SAVE -> {
-                    // Picture & sound as they were, for the Checkup's Undo.
+                    // Picture & Sound as they were, for the Checkup's Undo.
                     container.beforeCheck(dev.nitrate.core.setup.CheckupPart.AUDIO_SYNC.id)
                     var calibration: Int? = null
                     container.playbackSettings.update { s ->

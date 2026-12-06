@@ -67,7 +67,7 @@ import kotlinx.serialization.Serializable
 /** Settings → Tools → What this device plays: reported, checked and chosen, per format ([dev.nitrate.core.playback.DevicePlays]). */
 @Serializable object DevicePlaysRoute
 
-/** Settings → Picture & sound → Your setup: picture, HDR and sound in plain verdicts ([dev.nitrate.core.playback.YourSetup]). */
+/** Settings → Picture & Sound → Your setup: picture, HDR and sound in plain verdicts ([dev.nitrate.core.playback.YourSetup]). */
 @Serializable object YourSetupRoute
 
 /** Checkup → Run what's due: the due checks one after another, then a summary. */
@@ -81,7 +81,7 @@ import kotlinx.serialization.Serializable
 /** A sync clip for the phone's check, or (with [itemId]) a library title's sound from [startMs] for [durationMs]. */
 @Serializable data class SyncClipRoute(val clipId: String, val run: String, val phone: String? = null, val fps: Float = 23.976f, val itemId: String? = null, val startMs: Long = 0, val durationMs: Long = 0)
 
-/** Settings → Tools → Sound timing check ([dev.nitrate.core.playback.SoundTiming]); [start] begins at once (from setup). */
+/** Settings → Tools → Sound Timing Check ([dev.nitrate.core.playback.SoundTiming]); [start] begins at once (from setup). */
 @Serializable data class SoundTimingRoute(val start: Boolean = false)
 
 /** Settings → Tools → Checking how things play (the guide to the playback tools). */

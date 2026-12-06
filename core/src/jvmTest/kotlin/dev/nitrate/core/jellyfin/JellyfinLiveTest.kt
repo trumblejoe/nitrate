@@ -1315,8 +1315,8 @@ class JellyfinLiveTest {
         val client = JellyfinClient(OkHttp.create(), ClientIdentity("Nitrate", "test", "nitrate-live-test", "Live test"), storage, { caps() }, settings)
         client.login(url!!, System.getenv("JELLYFIN_USER") ?: "nitrate", System.getenv("JELLYFIN_PASSWORD").orEmpty())
         assumeTrue("Needs the Companion plugin with peaks", client.companion()?.features?.contains("peaks") == true)
-        // Runs the nightly "Check files' timing" now and waits for it.
-        val task = client.tasks().firstOrNull { it.name == "Check files' timing" }
+        // Runs the nightly "Check file timing" now and waits for it.
+        val task = client.tasks().firstOrNull { it.name == "Check file timing" }
         assertNotNull("The Companion's timing task is listed", task)
         client.startTask(task!!.id)
         val deadline = System.currentTimeMillis() + 120_000

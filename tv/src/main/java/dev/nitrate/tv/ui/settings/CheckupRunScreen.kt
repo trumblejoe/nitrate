@@ -45,7 +45,7 @@ import kotlinx.coroutines.launch
  * whose step asks the household's phones to open Check with your phone for it, [PhoneCheckWaiting]),
  * each started at once and only its new parts where that's all that's due. A strip at the top says
  * where it is and holds Next (or Skip); the check's own page is below it, with whatever it offers
- * to change. Then a summary: each check as it stands now, what changed in Picture & sound in this
+ * to change. Then a summary: each check as it stands now, what changed in Picture & Sound in this
  * sitting, and Undo.
  */
 @Composable
@@ -152,7 +152,7 @@ private fun CheckupSummary(container: AppContainer, ran: List<CheckupPart>, onDo
         }
         item {
             Text(
-                if (changes.isEmpty() || undone) "Nothing changed in Picture & sound" else "Changed in Picture & sound",
+                if (changes.isEmpty() || undone) "Nothing changed in Picture & Sound" else "Changed in Picture & Sound",
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 16.dp),
             )
         }

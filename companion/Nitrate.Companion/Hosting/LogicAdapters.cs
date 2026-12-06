@@ -225,14 +225,14 @@ namespace Nitrate.Companion.Intros
 
 namespace Nitrate.Companion.Recommendations
 {
-    /// <summary>"Make "Because you watched"" (logic: <c>BecauseRowsBuilder</c>).</summary>
+    /// <summary>"Build "Because you watched" rows" (logic: <c>BecauseRowsBuilder</c>).</summary>
     public sealed class BecauseBuilder(Hosting.LogicHost host) : Hosting.LogicTask(host)
     {
         /// <inheritdoc />
         public override string Key => "NitrateBecauseYouWatched";
 
         /// <inheritdoc />
-        protected override string FallbackName => "Make \"Because you watched\"";
+        protected override string FallbackName => "Build \"Because you watched\" rows";
 
         /// <inheritdoc />
         protected override string FallbackDescription => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
@@ -263,14 +263,14 @@ namespace Nitrate.Companion.Lines
 
 namespace Nitrate.Companion.Timing
 {
-    /// <summary>"Check files' timing" (logic: <c>TimingScanJob</c>).</summary>
+    /// <summary>"Check file timing" (logic: <c>TimingScanJob</c>).</summary>
     public sealed class TimingScanner(Hosting.LogicHost host) : Hosting.LogicTask(host)
     {
         /// <inheritdoc />
         public override string Key => "NitrateCheckTiming";
 
         /// <inheritdoc />
-        protected override string FallbackName => "Check files' timing";
+        protected override string FallbackName => "Check file timing";
 
         /// <inheritdoc />
         protected override string FallbackDescription => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Nitrate's Library health. It also measures the peak bitrate of large files for the apps' network check.";

@@ -17,7 +17,7 @@ import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.YourSetup
 
 /**
- * Your setup on a computer (Picture & sound, first): where it can read the display's HDMI report,
+ * Your setup on a computer (Picture & Sound, first): where it can read the display's HDMI report,
  * the verdicts it gives (picture, HDR, sound, speakers, lip sync; [YourSetup.verdicts] with
  * `computer`), each with its evidence and what to do. Shown only where the report is read, so not
  * on phones, which play on their own screen.

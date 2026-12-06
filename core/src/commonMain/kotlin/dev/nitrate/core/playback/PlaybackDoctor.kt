@@ -215,12 +215,12 @@ object PlaybackDoctor {
         if (plan.method != PlayMethod.DIRECT_PLAY) {
             if (!settings.allowDirectPlay) findings += PlaybackFinding(
                 "Direct play is off",
-                "Direct play is turned off in this device's Picture & sound settings (Advanced), so everything goes through the server.",
+                "Direct play is turned off in this device's Picture & Sound settings (Advanced), so everything goes through the server.",
                 listOf(PlaybackFix.Change(SettingsChange.AllowDirectPlay, "Turn direct play on", null)),
             )
             if (!settings.allowDirectStream && plan.method == PlayMethod.TRANSCODE) findings += PlaybackFinding(
                 "Repackaging is off",
-                "Direct stream is turned off in Picture & sound settings (Advanced), so files the server could simply repackage are converted instead.",
+                "Direct stream is turned off in Picture & Sound settings (Advanced), so files the server could simply repackage are converted instead.",
                 listOf(PlaybackFix.Change(SettingsChange.AllowDirectStream, "Turn direct stream on", null)),
             )
         }
@@ -348,7 +348,7 @@ object PlaybackDoctor {
                 findings.add(0, PlaybackFinding(
                     "${r.name}: the checks disagree",
                     "${r.disagreement}.",
-                    listOfNotNull(r.fix?.let { PlaybackFix.Change(it, r.fixLabel ?: "Change", "Saved for this device (Picture & sound → Advanced → Formats).") }),
+                    listOfNotNull(r.fix?.let { PlaybackFix.Change(it, r.fixLabel ?: "Change", "Saved for this device (Picture & Sound → Advanced → Formats).") }),
                 ))
             }
         }
@@ -420,14 +420,14 @@ object PlaybackDoctor {
     /** The user's own settings that stop [id], with the fixes for each. */
     private fun settingsBlocks(id: String, name: String, settings: PlaybackSettings): Pair<String, List<PlaybackFix>>? = when {
         settings.overrides[id] == Override.NEVER ->
-            "$name is set to Server converts on this device (Picture & sound → Advanced → Formats)." to
+            "$name is set to Server converts on this device (Picture & Sound → Advanced → Formats)." to
                 listOf(PlaybackFix.Change(SettingsChange.ClearOverride(id), "Play original", "Sets $name back to Automatic on this device."))
         else -> null
     }
 
     /** "Always convert [name] here", unless it already is. */
     private fun alwaysConvert(id: String, name: String, settings: PlaybackSettings): PlaybackFix? =
-        PlaybackFix.Change(SettingsChange.ConvertHere(id), "Always convert $name here", "Saved for this device (Picture & sound → Advanced → Formats: Server converts).")
+        PlaybackFix.Change(SettingsChange.ConvertHere(id), "Always convert $name here", "Saved for this device (Picture & Sound → Advanced → Formats: Server converts).")
             .takeIf { settings.overrides[id] != Override.NEVER }
 
     /** Frames dropped a minute past which this play's picture counts as stuttering (as [PlayTrouble.JERKY_PER_MINUTE]). */
@@ -539,7 +539,7 @@ object PlaybackDoctor {
         val fixes = mutableListOf<PlaybackFix>()
         val reasons = mutableListOf<String>()
         settings.maxResolution.height?.takeIf { height > it }?.let {
-            reasons += "this device's Picture & sound settings (Advanced) limit videos to ${settings.maxResolution.label}"
+            reasons += "this device's Picture & Sound settings (Advanced) limit videos to ${settings.maxResolution.label}"
             fixes += PlaybackFix.Change(SettingsChange.ResolutionAuto, "Set the resolution limit to Auto", null)
         }
         codec?.let { settings.codecMaxHeight[it] }?.takeIf { height > it }?.let {
@@ -563,7 +563,7 @@ object PlaybackDoctor {
         val text = when {
             codec != null && codec in settings.eightBitOnly -> {
                 fixes += PlaybackFix.Change(SettingsChange.AllowTenBit(codec), "Allow 10-bit $name", "It was turned off here because 10-bit $name failed.")
-                "10-bit $name is turned off in this device's Picture & sound settings (Advanced)."
+                "10-bit $name is turned off in this device's Picture & Sound settings (Advanced)."
             }
             codec != null && caps.video[codec]?.softwareTenBit == true && (video.height ?: 0) > CapabilityRules.SOFTWARE_MAX_HEIGHT ->
                 "This device decodes 10-bit $name only in software, which is limited to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p; this one is ${video.height}p, so the server converts it."
@@ -599,7 +599,7 @@ object PlaybackDoctor {
             val setting = if (q.place == NetworkPlace.MOBILE_DATA) "Quality on mobile data" else "Quality away from home"
             return PlaybackFinding(
                 "The file is bigger than the limit",
-                (bitrate?.let { "The file needs ${formatBitrate(it)}; " } ?: "") + "$why, so the server sends a smaller stream. Change it in Settings → Picture & sound → $setting.",
+                (bitrate?.let { "The file needs ${formatBitrate(it)}; " } ?: "") + "$why, so the server sends a smaller stream. Change it in Settings → Picture & Sound → $setting.",
                 versionFixes(plan),
             )
         }

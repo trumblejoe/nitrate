@@ -23,7 +23,7 @@ enum class CheckupPart(val id: String, val title: String, val covers: String, va
     SPEAKERS("speakers", "Speakers", "Which speakers this sound output has, for spreading stereo across them", "a moment", tvOnly = false),
     PLAYBACK_TEST("playback", "Playback test", "Which formats this device decodes itself, and a refresh-rate switch", "about 3 min"),
     TV_CHECK("tvcheck", "TV & receiver check", "HDR badges, sound formats, black level and what plays here, as you see them", "about half a minute per clip"),
-    SOUND_TIMING("soundtiming", "Sound timing check", "Whether surround formats sent to the receiver keep time", "about 4 min per format"),
+    SOUND_TIMING("soundtiming", "Sound Timing Check", "Whether surround formats sent to the receiver keep time", "about 4 min per format"),
     AUDIO_SYNC("avsync", "Audio sync check", "Sound against picture for each format, timed by your phone", "about 10 min"),
 }
 
@@ -221,7 +221,7 @@ object Checkup {
     fun formatKeys(caps: dev.nitrate.core.playback.DeviceCapabilities, settings: PlaybackSettings): Set<String> =
         dev.nitrate.core.playback.DevicePlays.rows(caps, settings).mapNotNull { r -> r.disagreement?.let { "formats:${r.id}:$it" } }.toSet()
 
-    /** Fixes real plays suggest ([PlayTrouble]), shown beside the checks: they're offered in Picture & sound. */
+    /** Fixes real plays suggest ([PlayTrouble]), shown beside the checks: they're offered in Picture & Sound. */
     fun fromPlays(settings: PlaybackSettings): Int = PlayTrouble.suggestions(settings).size
 
     private fun speakers(f: CheckupFacts): CheckupItem? {
@@ -453,7 +453,7 @@ object Checkup {
 }
 
 /**
- * Picture & sound as they were before a check (Settings → Checkup → Undo): taken when a check opens,
+ * Picture & Sound as they were before a check (Settings → Checkup → Undo): taken when a check opens,
  * kept on the device only, one at a time. Undo puts the settings back and keeps what the checks
  * found ([SettingsUndo.restore]).
  */

@@ -462,7 +462,7 @@ object AvSync {
         )
     }
 
-    /** "DTS untouched −60 ms · 60 Hz +20 ms" for Picture & sound. */
+    /** "DTS untouched −60 ms · 60 Hz +20 ms" for Picture & Sound. */
     fun summary(sound: Map<String, Int>, picture: Map<String, Int> = emptyMap()): String =
         (sound.entries.sortedBy { it.key }.map { "${outputLabel(it.key)} ${signed(it.value)}" } +
             picture.entries.sortedBy { it.key }.map { "${pictureLabel(it.key)} ${signed(it.value)}" }).joinToString(" · ")

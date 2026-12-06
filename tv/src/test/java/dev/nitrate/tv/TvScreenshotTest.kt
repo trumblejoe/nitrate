@@ -2354,7 +2354,7 @@ class TvScreenshotTest {
     }) { c -> dev.nitrate.tv.ui.settings.ImagesOverviewScreen(c, onManage = {}) }
 
     /**
-     * Sound timing check: the library's files by their sound only (never named), Start with the time
+     * Sound Timing Check: the library's files by their sound only (never named), Start with the time
      * it takes, and an earlier result: DTS wobbled passed through, decoded here since, with Undo
      * putting it back.
      */
@@ -3424,7 +3424,7 @@ class TvScreenshotTest {
         fun links(vararg l: Pair<String, String>) = l.map { (label, detail) -> dev.nitrate.tv.ui.settings.SettingsLink(label, detail) {} }
         dev.nitrate.tv.ui.settings.SettingsHubScreen(
             listOf(
-                dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
+                dev.nitrate.tv.ui.settings.SettingsSection(null, links("Picture & Sound" to "Sound · speakers · frame rate · formats", "Subtitles" to "Size · colour · background", "Display" to "Home · menu · colours · screensaver", "While watching" to "Recaps · credits · spoilers · theme music")),
                 dev.nitrate.tv.ui.settings.SettingsSection("Account & servers", links("Switch user" to "Users · PINs", "Sign out" to "http://jellyfin.local:8096")),
                 dev.nitrate.tv.ui.settings.SettingsSection("About", links("Updates" to "Nitrate 0.0.0-dev.18")),
             ),
@@ -3473,7 +3473,7 @@ class TvScreenshotTest {
         c.playbackSettings.update { it.copy(decodeHere = setOf("dts", "eac3")) }
     }, act = {
         repeat(30) { if (!focusedHasText("Keep audio in sync")) press("down") }
-        check(focusedHasText("Keep audio in sync")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
+        check(focusedHasText("Keep audio in sync")) { "the drift line is in Picture & Sound; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Decode here")) { "DTS has its own line; focused: ${focusedNodes()}" }
         press("ok")
@@ -5336,7 +5336,7 @@ class TvScreenshotTest {
     /**
      * Run what's due from start to end: the strip says where it is, Next goes on (speakers with no
      * output to ask about, then the phone's audio sync hand-off), Finish gives the summary with
-     * what changed in Picture & sound since the sitting began and Undo.
+     * what changed in Picture & Sound since the sitting began and Undo.
      */
     @Test fun checkupRun() = shoot("tv-checkup-run", setup = { c ->
         c.playbackSettings.forgetSnapshot()
@@ -5370,7 +5370,7 @@ class TvScreenshotTest {
         press("ok")
         settle(800)
         check(shows("Checkup done")) { "the summary" }
-        check(shows("Changed in Picture & sound")) { "what the sitting changed" }
+        check(shows("Changed in Picture & Sound")) { "what the sitting changed" }
         check(shows("Undo these changes")) { "and a way back" }
     }) { c ->
         runContainer = c

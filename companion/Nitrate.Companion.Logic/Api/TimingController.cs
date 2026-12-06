@@ -23,7 +23,7 @@ public record PeaksOut(long AverageBps, IReadOnlyList<PeakOut> Peaks);
 /// <summary>The highest rate over any stretch of [Seconds].</summary>
 public record PeakOut(int Seconds, long Bps);
 
-/// <summary>Files whose timing can put sound and picture out of step ("Check files' timing"), for Library health (admins).</summary>
+/// <summary>Files whose timing can put sound and picture out of step ("Check file timing"), for Library health (admins).</summary>
 [ApiController]
 [Authorize]
 [Route("Nitrate/Timing")]
@@ -45,7 +45,7 @@ public class TimingController : ControllerBase
 
     /// <summary>
     /// How fast [itemId]'s file sends its data (its average and its peaks over 10 s to 2 minutes),
-    /// measured by the nightly "Check files' timing"; 204 when it hasn't been measured, 404 for a
+    /// measured by the nightly "Check file timing"; 204 when it hasn't been measured, 404 for a
     /// title the caller can't see.
     /// </summary>
     [HttpGet("{itemId}/Peaks")]

@@ -48,7 +48,7 @@ class SoundTimingTest {
         assertEquals(TimingChange.DECODE_HERE, r.change)
         assertEquals(DtsOutput.DECODE, store.current().dtsOutput)
         assertEquals(r, store.current().deviceCheck!!.sound["dts"])
-        assertEquals("Sound timing check: DTS passed through drifted here; decoded here since", SoundTiming.quoted(store.current().deviceCheck, "dts"))
+        assertEquals("Sound Timing Check: DTS passed through drifted here; decoded here since", SoundTiming.quoted(store.current().deviceCheck, "dts"))
 
         store.update { SoundTiming.undo(it, r) }
         assertEquals(DtsOutput.PASS_THROUGH, store.current().dtsOutput)

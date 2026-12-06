@@ -132,12 +132,12 @@ class PlaybackPredictionTest {
         // The display takes HDR10, but it's set to Never: say so rather than blame the display.
         val settings = PlaybackSettings(overrides = mapOf(PlaybackSettings.hdrId("HDR10") to Override.NEVER))
         val p = ProfileCheck.predict(tv.copy(hdr = setOf("HDR10")), settings, film())
-        assertEquals(listOf("HDR10 is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & sound → Advanced → Formats)"), p.reasons)
+        assertEquals(listOf("HDR10 is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & Sound → Advanced → Formats)"), p.reasons)
         // Dolby Vision over HDR10 on a display with neither, HDR10 also set to Never: both causes.
         val dv = film(video = MediaStream(0, StreamKind.VIDEO, codec = "hevc", width = 3840, height = 2160, bitDepth = 10, rangeType = "DOVIWithHDR10"))
         val both = ProfileCheck.predict(tv.copy(hdr = emptySet()), settings, dv)
         assertEquals(
-            "Dolby Vision is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & sound → Advanced → Formats); the display does not report Dolby Vision (Android says it shows no HDR)",
+            "Dolby Vision is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & Sound → Advanced → Formats); the display does not report Dolby Vision (Android says it shows no HDR)",
             both.reasons.single(),
         )
     }

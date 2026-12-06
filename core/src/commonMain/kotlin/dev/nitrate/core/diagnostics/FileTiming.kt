@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * One thing wrong with how a file was made that can put sound and picture out of step, as the
- * Companion plugin's "Check files' timing" found it: [kind] is "start-offset", "audio-gap",
+ * Companion plugin's "Check file timing" found it: [kind] is "start-offset", "audio-gap",
  * "video-gap", "audio-backwards", "video-backwards", "variable-frame-rate" or "no-seek-index"
  * (an MKV players can't skip through).
  */

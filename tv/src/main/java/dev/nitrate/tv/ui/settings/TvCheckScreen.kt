@@ -152,7 +152,7 @@ fun TvCheckScreen(
     fun runList(list: List<CheckClip>) = if (watcher != null) PhoneWatch.withPhone(list, toRun(catalog)) else list
     // New ones only: with the phone, its own questions (film motion) only where not measured yet.
     fun newList(list: List<CheckClip>) = if (watcher != null) PhoneWatch.withPhone(list, toRun(catalog), answered = seen.keys) else list
-    // Picture & sound as they are before this sitting, for the Checkup's Undo.
+    // Picture & Sound as they are before this sitting, for the Checkup's Undo.
     LaunchedEffect(Unit) { container.beforeCheck(dev.nitrate.core.setup.CheckupPart.TV_CHECK.id) }
     // From the Checkup's Run what's due or a phone's WATCH: the first clip plays as soon as the list is here.
     var started by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -608,7 +608,7 @@ fun TvCheckScreen(
                 when {
                     displayHdr == null || wanted == null -> {}
                     displayHdr.isEmpty() ->
-                        Text("This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text("This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture & Sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
                     wanted in displayHdr ->
                         Text("This box reports that the TV accepts $wanted: it is sent as $wanted · no badge on this TV? Not sure is fine", style = MaterialTheme.typography.bodyMedium, color = Green)
                     else ->

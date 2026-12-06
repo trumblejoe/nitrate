@@ -28,7 +28,7 @@ val LocalInSettingsPane = staticCompositionLocalOf { false }
 
 /**
  * The Settings tab: on a phone the list of sections, each opening its page; in a wide window
- * ([wideDetails]) the list on the left and the chosen section's page beside it (Picture & sound first).
+ * ([wideDetails]) the list on the left and the chosen section's page beside it (Picture & Sound first).
  * Links within a page (Advanced, What's shown) open in the same right side.
  */
 @Composable

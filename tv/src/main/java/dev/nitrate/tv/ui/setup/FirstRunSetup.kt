@@ -259,7 +259,7 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
     val hdr = dev.nitrate.tv.ui.settings.rememberDisplayHdr()
     when {
         hdr == null -> Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
-        hdr.isEmpty() -> Text("Warning: no HDR reaches the TV right now · fix it in Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
+        hdr.isEmpty() -> Text("Warning: no HDR reaches the TV right now · fix it in Settings → Picture & Sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
         else -> Text("${hdr.sorted().joinToString(", ")} reaches the TV · choose how this box is plugged in", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
     }
     dev.nitrate.tv.ui.settings.WiringChoices(settings.wiringFound, settings.wiring, primary) { w ->
@@ -352,7 +352,7 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
         }
     }
     Text(
-        "Change any of it later: Settings → Picture & sound → Your setup · this setup: Settings → Set up this device again",
+        "Change any of it later: Settings → Picture & Sound → Your setup · this setup: Settings → Set up this device again",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
     )
     val checks = due.orEmpty()

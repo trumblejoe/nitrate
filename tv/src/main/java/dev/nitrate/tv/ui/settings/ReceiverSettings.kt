@@ -30,7 +30,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Picture & sound → Receiver on the network: a Denon, Marantz, Yamaha, Onkyo, Pioneer or Integra
+ * Picture & Sound → Receiver on the network: a Denon, Marantz, Yamaha, Onkyo, Pioneer or Integra
  * receiver to ask what it's playing (the TV & receiver check then reads it instead of asking).
  * What it says now shows under the line while the page is open.
  */
@@ -94,7 +94,7 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
 }
 
 /**
- * Picture & sound → Receiver model: the receiver or soundbar on this sound output, chosen from
+ * Picture & Sound → Receiver model: the receiver or soundbar on this sound output, chosen from
  * Nitrate's built-in list ([dev.nitrate.core.playback.ModelCatalog], the brands its HDMI name names
  * first) or typed, kept per output ([dev.nitrate.core.playback.ReceiverModels]).
  */
@@ -124,7 +124,7 @@ internal fun ReceiverModelRow(
 }
 
 /**
- * Picture & sound → TV model: the TV this device shows on, from Nitrate's built-in list of TVs (the
+ * Picture & Sound → TV model: the TV this device shows on, from Nitrate's built-in list of TVs (the
  * brand its HDMI name names first, when the device is plugged straight into it) or typed. The wiring
  * guide names its maker.
  */
@@ -248,7 +248,7 @@ internal fun wiringDetail(w: dev.nitrate.core.playback.Wiring): String = when (w
 }
 
 /**
- * Picture & sound → Connected: how the box is wired ([dev.nitrate.core.playback.WiringDetect]),
+ * Picture & Sound → Connected: how the box is wired ([dev.nitrate.core.playback.WiringDetect]),
  * found from the receiver, the HDMI report or the HDMI device's name, or chosen. Choosing the one
  * found goes back to following what's found.
  */

@@ -61,7 +61,7 @@ data class SeenClip(
 enum class CheckSource(val tag: String) {
     /** The phone's camera or microphone, watching the TV check ([PhoneWatch]). */
     PHONE("measured by your phone"),
-    /** The person's own answer in the TV check, or their answer on Your setup ("My TV does HDR"). */
+    /** The person's own answer in the TV check, or their answer on Your setup ("My TV supports HDR"). */
     YOU("you answered"),
     /** A receiver on the network said what it was playing ([dev.nitrate.core.receiver.ReceiverSignals]). */
     RECEIVER("reported by the receiver"),

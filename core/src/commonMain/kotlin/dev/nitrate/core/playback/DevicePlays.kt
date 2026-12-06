@@ -99,7 +99,7 @@ object DevicePlays {
     /**
      * Interlaced video: the device's hardware decoders deinterlace it (how well varies by box), its
      * software decoder doesn't (the server does then); the TV check's interlaced clip says whether it
-     * looked combed, and "Server deinterlaces" (Picture & sound) has the server do it for everything.
+     * looked combed, and "Server deinterlaces" (Picture & Sound) has the server do it for everything.
      */
     private fun interlaced(caps: DeviceCapabilities, settings: PlaybackSettings): Row? {
         if (caps.video.isEmpty()) return null
