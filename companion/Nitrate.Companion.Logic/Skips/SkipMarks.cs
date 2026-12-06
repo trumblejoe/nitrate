@@ -84,12 +84,12 @@ public static class SkipMarks
         {
             if (result.IntroRejected)
             {
-                return new SkipMark(SkipMark.Rejected, result.Intro?.StartMs, result.Intro?.EndMs, "people said the one found was wrong");
+                return new SkipMark(SkipMark.Rejected, result.Intro?.StartMs, result.Intro?.EndMs, "people reported that the one found was wrong");
             }
 
             return result.Intro is { } i
                 ? new SkipMark(SkipMark.Found, i.StartMs, i.EndMs)
-                : new SkipMark(SkipMark.None, Why: "no sound 15 s to 2.5 min long shared with the episodes beside it in the first " + Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000)));
+                : new SkipMark(SkipMark.None, Why: "no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first " + Minutes(IntroFinder.SearchMs(runtimeMs > 0 ? runtimeMs : 30 * 60_000)));
         }
 
         return Unread(failure, version) ?? (compared < 2
@@ -104,7 +104,7 @@ public static class SkipMarks
         {
             if (result.RecapRejected)
             {
-                return new SkipMark(SkipMark.Rejected, result.Recap?.StartMs, result.Recap?.EndMs, "people said the one found was wrong");
+                return new SkipMark(SkipMark.Rejected, result.Recap?.StartMs, result.Recap?.EndMs, "people reported that the one found was wrong");
             }
 
             return result.Recap is { } r ? new SkipMark(SkipMark.Found, r.StartMs, r.EndMs) : new SkipMark(SkipMark.None);
@@ -125,12 +125,12 @@ public static class SkipMarks
         {
             if (result.OutroRejected)
             {
-                return new SkipMark(SkipMark.Rejected, result.OutroStartMs, result.OutroEndMs, "people said the one found was wrong");
+                return new SkipMark(SkipMark.Rejected, result.OutroStartMs, result.OutroEndMs, "people reported that the one found was wrong");
             }
 
             return result.OutroStartMs is { } start
                 ? new SkipMark(SkipMark.Found, start, result.OutroEndMs)
-                : new SkipMark(SkipMark.None, Why: "no final credits on a plain background at the end (credits over pictures aren't found)");
+                : new SkipMark(SkipMark.None, Why: "no final credits on a plain background at the end (credits over pictures are not found)");
         }
 
         return Unread(failure, version) ?? new SkipMark(SkipMark.NotYet, Why: episode
@@ -141,8 +141,8 @@ public static class SkipMarks
     /// <summary>Why a title wasn't read, from its last failed read; null when it simply hasn't been yet.</summary>
     private static SkipMark? Unread(ReadFailure? failure, string version) => failure switch
     {
-        { Missing: true } => new SkipMark(SkipMark.Missing, Why: "the file isn't on disk"),
-        { } f when f.Version == version => new SkipMark(SkipMark.Unreadable, Why: f.Why ?? "couldn't be read"),
+        { Missing: true } => new SkipMark(SkipMark.Missing, Why: "the file is not on disk"),
+        { } f when f.Version == version => new SkipMark(SkipMark.Unreadable, Why: f.Why ?? "could not be read"),
         _ => null,
     };
 

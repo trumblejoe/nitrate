@@ -94,7 +94,7 @@ object Recaps {
         val lastMs = watched.mapNotNull { it.user.lastPlayedMs }.maxOrNull()
         if (!due(prefs, lastMs, nowMs)) return null
         // Never how many are left in the season: that gives away the shape of the show's arcs.
-        val where = "You're on S${next.seasonNumber ?: 0} E${next.indexNumber ?: 0}"
+        val where = "You are on S${next.seasonNumber ?: 0} E${next.indexNumber ?: 0}"
         return Recap(series.name, where, Recaps.since(lastMs!!, nowMs), watched.takeLast(CARDS), clip(last, segments), next)
     }
 

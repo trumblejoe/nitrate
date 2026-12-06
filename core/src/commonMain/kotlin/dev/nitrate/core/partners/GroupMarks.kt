@@ -57,5 +57,5 @@ object GroupMarks {
         if (!watched) emptyList() else WatchPartners.alsoNextIn(item, group.id, info, standings)
 
     /** "Also mark it watched in Group · Kim, where it's next too?" */
-    fun question(others: List<WatchGroup>): String = "Also mark it watched in " + WatchPartners.names(others.map { Viewing.group(it) }) + ", where it's next too?"
+    fun question(others: List<WatchGroup>): String = "Also mark it watched in " + WatchPartners.names(others.map { Viewing.group(it) }) + ", where it is also next?"
 }

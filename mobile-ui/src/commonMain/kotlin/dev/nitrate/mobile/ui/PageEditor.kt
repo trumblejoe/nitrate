@@ -395,18 +395,18 @@ fun RowBuilderDialog(
                     Section("Sort by") {
                         Chips(QuerySort.entries.map { it to it.label }, selected = { it == query.sort }) { query = query.copy(sort = it) }
                         if (query.sort != QuerySort.RANDOM) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                            Text("Highest / newest first", modifier = Modifier.weight(1f))
+                            Text("Highest or newest first", modifier = Modifier.weight(1f))
                             Switch(checked = query.descending, onCheckedChange = { query = query.copy(descending = it) }, modifier = Modifier.labelled("Highest or newest first"))
                         }
                     }
                     Section("Items") { Chips(listOf(12, 24, 48).map { it to "$it" }, selected = { it == query.limit }) { query = query.copy(limit = it) } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Favorites only", modifier = Modifier.weight(1f))
-                        Switch(checked = query.favoritesOnly, onCheckedChange = { query = query.copy(favoritesOnly = it) }, modifier = Modifier.labelled("Favorites only"))
+                        Text("Favourites only", modifier = Modifier.weight(1f))
+                        Switch(checked = query.favoritesOnly, onCheckedChange = { query = query.copy(favoritesOnly = it) }, modifier = Modifier.labelled("Favourites only"))
                     }
                 }
-                BuilderTab.COLLECTION -> PickList(collections, picked?.id ?: (initial as? RowSource.Collection)?.id, "You don't have any collections yet.") { picked = it; if (name.isBlank()) name = it.name }
-                BuilderTab.PLAYLIST -> PickList(playlists, picked?.id ?: (initial as? RowSource.Playlist)?.id, "You don't have any playlists yet.") { picked = it; if (name.isBlank()) name = it.name }
+                BuilderTab.COLLECTION -> PickList(collections, picked?.id ?: (initial as? RowSource.Collection)?.id, "You have no collections yet.") { picked = it; if (name.isBlank()) name = it.name }
+                BuilderTab.PLAYLIST -> PickList(playlists, picked?.id ?: (initial as? RowSource.Playlist)?.id, "You have no playlists yet.") { picked = it; if (name.isBlank()) name = it.name }
                 BuilderTab.APP -> Column(Modifier.weight(1f).fadingScroll().padding(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     dev.nitrate.core.rows.AppRows.ALL.forEach { k ->
                         Row(

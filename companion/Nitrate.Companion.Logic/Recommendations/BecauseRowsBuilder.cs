@@ -49,7 +49,7 @@ public class BecauseRowsBuilder : IScheduledTask
     public string Key => "NitrateBecauseYouWatched";
 
     /// <inheritdoc />
-    public string Description => "Works out each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home doesn't ask for them as it opens.";
+    public string Description => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";

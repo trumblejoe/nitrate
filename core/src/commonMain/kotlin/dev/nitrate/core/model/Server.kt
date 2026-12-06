@@ -48,7 +48,7 @@ sealed interface SsoStatus {
 }
 
 /** The server rejected a username/password. */
-class InvalidCredentialsException : Exception("Wrong username or password")
+class InvalidCredentialsException : Exception("Incorrect username or password")
 
 /** A saved sign-in on this device, for switching between servers and users. */
 data class SavedAccount(
@@ -90,7 +90,7 @@ sealed interface AddressCheck {
 fun AddressCheck.summary(): String = when (this) {
     is AddressCheck.Reached ->
         if (sameServer) "Connected to $serverName in $millis ms ($url)"
-        else "That's a different Jellyfin server ($serverName), not this account's"
+        else "This is a different Jellyfin server ($serverName), not this account's server"
     is AddressCheck.Failed -> message
 }
 

@@ -22,14 +22,14 @@ object AppRows {
     const val WATCHING_TOGETHER = "watching_together"
 
     val ALL = listOf(
-        AppRowKind(CONTINUE_WATCHING, "Continue Watching", "What you're part way through", LibraryUse.OPTIONAL),
-        AppRowKind(NEXT_UP, "Next Up", "The next episode of each show you're watching", LibraryUse.OPTIONAL),
-        AppRowKind(CONTINUE_AND_NEXT, "Continue Watching and Next Up", "Both in one row: part way first, then next episodes"),
-        AppRowKind(LATEST, "Latest in a library", "What's newest in one library", LibraryUse.REQUIRED),
-        AppRowKind(BECAUSE_1, "Because you watched", "Titles like something you watched lately (shared with Home's, worked out once a day)"),
-        AppRowKind(BECAUSE_2, "Because you watched (second)", "Titles like another thing you watched lately"),
-        AppRowKind(CONTINUE_LISTENING, "Continue Listening", "Audiobooks you're part way through"),
-        AppRowKind(CONTINUE_READING, "Continue Reading", "Comics and books part read, and the next issue of series you're reading", LibraryUse.OPTIONAL),
+        AppRowKind(CONTINUE_WATCHING, "Continue Watching", "Titles you are part way through", LibraryUse.OPTIONAL),
+        AppRowKind(NEXT_UP, "Next Up", "The next episode of each show you are watching", LibraryUse.OPTIONAL),
+        AppRowKind(CONTINUE_AND_NEXT, "Continue Watching and Next Up", "Both in one row: titles in progress first, then next episodes"),
+        AppRowKind(LATEST, "Latest in a library", "The newest titles in one library", LibraryUse.REQUIRED),
+        AppRowKind(BECAUSE_1, "Because you watched", "Titles like something you watched recently (shared with Home's row, worked out once a day)"),
+        AppRowKind(BECAUSE_2, "Because you watched (second)", "Titles like another title you watched recently"),
+        AppRowKind(CONTINUE_LISTENING, "Continue Listening", "Audiobooks you are part way through"),
+        AppRowKind(CONTINUE_READING, "Continue Reading", "Partly read comics and books, and the next issue of series you are reading", LibraryUse.OPTIONAL),
         AppRowKind(WATCHING_TOGETHER, "Watching together", "Shows you watch with someone, and invites"),
     )
 

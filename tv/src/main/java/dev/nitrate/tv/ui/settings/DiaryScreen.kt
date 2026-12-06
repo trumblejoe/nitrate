@@ -71,8 +71,8 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
         }
         when {
             entries == null -> item { Text("Opening your diary…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            entries?.isFailure == true -> item { Text("Couldn't open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            list.isNullOrEmpty() -> item { Text("Nothing yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            entries?.isFailure == true -> item { Text("Could not open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
+            list.isNullOrEmpty() -> item { Text("No entries yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> items(list, key = { it.id }) { e ->
                 ListItem(
                     selected = false,
@@ -98,14 +98,14 @@ fun DiaryScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
             onSave = { rating, note ->
                 editing = null
                 scope.launch {
-                    runCatching { server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = "Couldn't save: ${it.message}" }
+                    runCatching { server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = "Could not save: ${it.message}" }
                     reload++
                 }
             },
             onDelete = {
                 editing = null
                 scope.launch {
-                    runCatching { server.deleteDiary(e.id) }.onFailure { message = "Couldn't remove it: ${it.message}" }
+                    runCatching { server.deleteDiary(e.id) }.onFailure { message = "Could not remove it: ${it.message}" }
                     reload++
                 }
             },

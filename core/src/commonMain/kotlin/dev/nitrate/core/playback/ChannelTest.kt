@@ -7,7 +7,7 @@ package dev.nitrate.core.playback
 enum class Speaker(val label: String, val short: String, val x: Float, val y: Float) {
     FL("Front left", "FL", -0.62f, 0.12f),
     FR("Front right", "FR", 0.62f, 0.12f),
-    FC("Center", "C", 0f, 0.06f),
+    FC("Centre", "C", 0f, 0.06f),
     LFE("Subwoofer", "SW", 0.34f, 0.04f),
     SL("Surround left", "SL", -0.92f, 0.58f),
     SR("Surround right", "SR", 0.92f, 0.58f),

@@ -81,8 +81,8 @@ fun DiaryScreen(actions: AppActions) {
         }
         when {
             entries == null -> item { Text("Opening your diary…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            entries?.isFailure == true -> item { Text("Couldn't open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            list.isNullOrEmpty() -> item { Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            entries?.isFailure == true -> item { Text("Could not open your diary: ${entries?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
+            list.isNullOrEmpty() -> item { Text("No entries yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> list.groupBy { dev.nitrate.mobile.platform.formatPattern(it.watchedAtMs, "MMMM yyyy") }.forEach { (name, inMonth) ->
                 item(key = name) { Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 16.dp, bottom = 4.dp)) }
                 items(inMonth, key = { it.id }) { e ->
@@ -108,14 +108,14 @@ fun DiaryScreen(actions: AppActions) {
             onSave = { rating, note ->
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = "Couldn't save: ${it.message}" }
+                    runCatching { actions.server.editDiary(e.id, rating = rating ?: 0, note = note) }.onFailure { message = "Could not save: ${it.message}" }
                     reload++
                 }
             },
             onDelete = {
                 editing = null
                 scope.launch {
-                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = "Couldn't remove it: ${it.message}" }
+                    runCatching { actions.server.deleteDiary(e.id) }.onFailure { message = "Could not remove it: ${it.message}" }
                     reload++
                 }
             },

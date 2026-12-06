@@ -50,7 +50,7 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
         selected = false,
         onClick = { open = true },
         headlineContent = { Text("Receiver on the network") },
-        supportingContent = link?.let { { Text(now?.let { "Now: ${it.label}" } ?: "Not answering") } },
+        supportingContent = link?.let { { Text(now?.let { "Now: ${it.label}" } ?: "Not responding") } },
         trailingContent = { Text("${link?.let { it.name.ifBlank { it.brand.label } } ?: "None"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 640) {
@@ -62,10 +62,10 @@ internal fun ReceiverRow(settings: PlaybackSettings, update: ((PlaybackSettings)
         val first = remember { FocusRequester() }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
             Text("Receiver on the network", style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(onClick = { looked++ }, modifier = Modifier.focusRequester(first)) { Text("Look again") }
+            OutlinedButton(onClick = { looked++ }, modifier = Modifier.focusRequester(first)) { Text("Search again") }
             val list = found
             when {
-                list == null -> Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                list == null -> Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 list.isEmpty() -> Text("None found · Denon, Marantz, Yamaha, Onkyo, Pioneer, Integra", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             list.orEmpty().forEach { r ->
@@ -113,7 +113,7 @@ internal fun ReceiverModelRow(
         onClick = { open = true },
         headlineContent = { Text("Receiver model") },
         supportingContent = { Text(output.label) },
-        trailingContent = { Text("${chosen ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${chosen ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) ModelPicker(
         "Receiver model", output.label, chosen, { models(output.name) },
@@ -142,7 +142,7 @@ internal fun TvModelRow(
         selected = false,
         onClick = { open = true },
         headlineContent = { Text("TV model") },
-        trailingContent = { Text("${chosen ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${chosen ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) ModelPicker(
         "TV model", null, chosen, { models(hdmiName) },
@@ -188,7 +188,7 @@ private fun ModelPicker(
             }
             if (typed.isEmpty()) {
                 val here = nearby
-                if (here == null) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (here == null) Text("Searching your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 here.orEmpty().forEach { d ->
                     val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, list, d.brand)
                     val value = series?.model ?: d.model
@@ -242,8 +242,8 @@ internal fun WiringChoices(found: dev.nitrate.core.playback.WiringFound?, chosen
 
 /** What a wiring means for sound and picture, in a few words. */
 internal fun wiringDetail(w: dev.nitrate.core.playback.Wiring): String = when (w) {
-    dev.nitrate.core.playback.Wiring.TV -> "TV speakers, or sound from the TV"
-    dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER -> "Sound back over the TV's ARC or eARC"
+    dev.nitrate.core.playback.Wiring.TV -> "TV speakers, or audio from the TV"
+    dev.nitrate.core.playback.Wiring.TV_THEN_RECEIVER -> "Audio back over the TV's ARC or eARC"
     dev.nitrate.core.playback.Wiring.RECEIVER_THEN_TV -> "Picture passes through the receiver"
 }
 
@@ -261,7 +261,7 @@ internal fun WiringGuideRow(settings: PlaybackSettings, outputName: String?) {
         selected = false,
         onClick = { open = true },
         headlineContent = { Text("How to set it up") },
-        supportingContent = { Text("4K HDR to the TV, the best sound to the receiver") },
+        supportingContent = { Text("4K HDR to the TV, the best audio to the receiver") },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) WiringGuideDialog(settings, outputName) { open = false }
@@ -284,7 +284,7 @@ internal fun WiringGuideDialog(settings: PlaybackSettings, outputName: String?, 
         // Live: what the screen says it takes, read again as the HDMI chain changes, so each step is seen to work.
         val (reaches, said) = guide.now(rememberDisplayHdr())
         Text(
-            (if (reaches == true) "✓ " else if (reaches == false) "⚠ " else "") + said,
+            (if (reaches == true) "" else if (reaches == false) "Warning: " else "") + said,
             style = MaterialTheme.typography.titleMedium,
             color = when (reaches) { true -> androidx.compose.ui.graphics.Color(0xFF81C784); false -> androidx.compose.ui.graphics.Color(0xFFFFB74D); null -> MaterialTheme.colorScheme.onSurfaceVariant },
         )
@@ -318,7 +318,7 @@ internal fun WiringRow(settings: PlaybackSettings, update: ((PlaybackSettings) -
         onClick = { open = true },
         headlineContent = { Text("Connected") },
         supportingContent = now?.let { n -> { Text(n.source.label + (n.why.takeIf { it.isNotBlank() && n.source != dev.nitrate.core.playback.WiringSource.CHOSEN }?.let { " · $it" } ?: "")) } },
-        trailingContent = { Text("${now?.label ?: "Choose"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        trailingContent = { Text("${now?.label ?: "Not set"}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (open) dev.nitrate.tv.ui.lists.TvDialog(onDismiss = { open = false }, width = 720) {
         val first = remember { FocusRequester() }
@@ -394,7 +394,7 @@ internal fun ScreenSheetRow(
         selected = false,
         onClick = { open = true },
         headlineContent = { Text("What the TV tells the box") },
-        supportingContent = { Text(settings.sheetKept?.let { "Kept: ${it.label} · compare it with now" } ?: "Picture, HDR and sound, read live") },
+        supportingContent = { Text(settings.sheetKept?.let { "Kept: ${it.label} · compare it with now" } ?: "Picture, HDR and audio, read live") },
         trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
     )
     if (!open) return
@@ -431,7 +431,7 @@ internal fun ScreenSheetRow(
                     sent = "Sending…"
                     scope.launch {
                         sent = runCatching { sendLog(s.log(kept, dev.nitrate.tv.BuildConfig.VERSION_NAME, android.os.Build.MODEL)) }
-                            .fold({ "Sent: $it · Dashboard → Logs" }, { "Not sent: ${it.message ?: "the server didn't take it"}" })
+                            .fold({ "Sent: $it · Dashboard → Logs" }, { "Not sent: ${it.message ?: "the server did not accept it"}" })
                     }
                 }) { Text(sent ?: "Send to the server") }
             }
@@ -455,8 +455,8 @@ internal fun ScreenSheetRow(
                     headlineContent = { Text(r.name) },
                     supportingContent = {
                         Text(
-                            if (kept == null) r.now.ifEmpty { "Not said" }
-                            else "Now: ${r.now.ifEmpty { "not said" }} · ${kept.label}: ${r.kept?.ifEmpty { "not said" } ?: "not said"}",
+                            if (kept == null) r.now.ifEmpty { "Not reported" }
+                            else "Now: ${r.now.ifEmpty { "not reported" }} · ${kept.label}: ${r.kept?.ifEmpty { "not reported" } ?: "not reported"}",
                         )
                     },
                     trailingContent = if (r.changed) { { Text("Changed", color = androidx.compose.ui.graphics.Color(0xFFFFB74D)) } } else null,

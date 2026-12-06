@@ -10,5 +10,5 @@ data class WritingSettings(val backupToServer: Boolean = true)
 object WritingPlugin : NitratePlugin {
     override val id = "writing"
     override val name = "Writing pane"
-    override val description = "A screenplay editor beside the video or on its own. Fountain and Fade In files."
+    override val description = "A screenplay editor beside the video or on its own, for Fountain and Fade In files."
 }

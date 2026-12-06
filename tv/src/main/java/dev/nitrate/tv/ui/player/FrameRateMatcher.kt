@@ -120,7 +120,7 @@ fun FrameRateMatcher(session: PlaybackSession, match: FrameRateMatch?, hold: dev
             } else {
                 // Fire TV only lets apps change the rate with its own setting on.
                 session.tell(if (isFireTv()) "The TV stayed at ${hz(now.refreshRate)} Hz. On Fire TV, turn on Match Original Frame Rate in Settings → Display & Sounds → Display."
-                    else "The TV stayed at ${hz(now.refreshRate)} Hz: this device or TV didn't allow the change.")
+                    else "The TV stayed at ${hz(now.refreshRate)} Hz: this device or TV did not allow the change.")
             }
         } finally {
             switching = false

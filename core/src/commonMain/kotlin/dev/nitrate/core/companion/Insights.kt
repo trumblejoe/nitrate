@@ -26,7 +26,7 @@ data class QueryTrend(val shape: String, val days: List<QueryTrendDay>) {
             change >= 5 -> ", $change% slower than the week before"
             else -> ", about the same as the week before"
         }
-        return "$count asked in $n days · typically about $now ms$trend"
+        return "$count requests in $n days · typically about $now ms$trend"
     }
 
     private fun weightedMedian(list: List<QueryTrendDay>): Long? {
@@ -127,7 +127,7 @@ data class WatchTime(
         fun line(w: WatchTime): String = listOfNotNull(
             dev.nitrate.core.stats.WatchStatsBuilder.duration(w.totalMs / 60_000) + " of real watching",
             "${w.sittings} sitting" + if (w.sittings == 1) "" else "s",
-            w.longestStreak.takeIf { it > 1 }?.let { "$it days in a row at most" },
+            w.longestStreak.takeIf { it > 1 }?.let { "at most $it days in a row" },
             w.busiestWeekday?.let { "mostly ${WEEKDAYS[it - 1]}s" },
         ).joinToString(" · ")
 

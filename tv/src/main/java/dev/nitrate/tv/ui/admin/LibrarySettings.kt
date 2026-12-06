@@ -59,12 +59,12 @@ internal fun LibrariesTab(repository: MediaServer, notify: (String) -> Unit) {
     val libraries by produceState<Result<List<LibraryMetadataSettings>>?>(null, reload) { value = runCatching { repository.libraryMetadataSettings() } }
     var editing by remember { mutableStateOf<LibraryMetadataSettings?>(null) }
     editing?.let { e ->
-        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify("Saved · from the next refresh"); reload++ } }, notify = notify)
+        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify("Saved · applies from the next refresh"); reload++ } }, notify = notify)
     }
     val list = libraries?.getOrNull()
     when {
         libraries == null -> Text("Loading…")
-        list == null -> Text("Couldn't read the libraries: ${libraries?.exceptionOrNull()?.message}")
+        list == null -> Text("Could not read the libraries: ${libraries?.exceptionOrNull()?.message}")
         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
             items(list, key = { it.libraryId }) { lib ->
                 ListItem(
@@ -107,7 +107,7 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
                     scope.launch {
                         runCatching { repository.saveLibraryMetadataSettings(s) }
                             .onSuccess { onDone(true) }
-                            .onFailure { notify("Couldn't save: ${it.message}"); saving = false }
+                            .onFailure { notify("Could not save: ${it.message}"); saving = false }
                     }
                 }) { Text(if (saving) "Saving…" else "Save") }
                 OutlinedButton(onClick = { onDone(false) }) { Text("Cancel") }

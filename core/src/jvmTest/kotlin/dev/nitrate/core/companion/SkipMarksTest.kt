@@ -30,7 +30,7 @@ class SkipMarksTest {
     @Test fun countsLeaveOutWhatCouldNeverHaveOne() {
         val c = SkipCounts(found = 41, none = 6, notYet = 3, missing = 1, short = 2, alone = 1)
         assertEquals(51, c.possible)
-        assertEquals("41 of 51 · 6 none · 3 not read yet · ⚠ 1 not on disk · 1 alone in a season", c.summary())
+        assertEquals("41 of 51 · 6 none · 3 not read yet · Warning: 1 not on disk · 1 alone in a season", c.summary())
         assertEquals("✓ ", SkipMark(SkipMark.FOUND, 1_000, 61_000).mark)
         assertEquals("0:01–1:01", SkipMark(SkipMark.FOUND, 1_000, 61_000).words)
         assertEquals("⚠ ", SkipMark(SkipMark.MISSING).mark)

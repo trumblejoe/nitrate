@@ -46,7 +46,7 @@ public sealed class LogicUpdaterTests : IDisposable
         using var key = HostingKit.NewKey();
         var (updater, host, source) = await Start(key);
         source.Add(key, "1.0.0.2");
-        Assert.Contains("1.0.0.2 runs now", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("1.0.0.2 is now running", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.2", host.Status.Version);
         Assert.Contains("up to date", await updater.CheckAsync(CancellationToken.None));
         await host.DisposeAsync();
@@ -59,7 +59,7 @@ public sealed class LogicUpdaterTests : IDisposable
         var (updater, host, source) = await Start(key);
         var listing = source.Add(key, "1.0.0.2");
         source.Zips[listing.Url][^10] ^= 1;
-        Assert.Contains("doesn't match its SHA-256", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("does not match its SHA-256", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.1", host.Status.Version);
         await host.DisposeAsync();
     }
@@ -71,7 +71,7 @@ public sealed class LogicUpdaterTests : IDisposable
         using var other = HostingKit.NewKey();
         var (updater, host, source) = await Start(key);
         source.Add(other, "1.0.0.2");
-        Assert.Contains("isn't signed with this plugin's key", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("is not signed with this plugin's key", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.1", host.Status.Version);
         await host.DisposeAsync();
     }
@@ -94,13 +94,13 @@ public sealed class LogicUpdaterTests : IDisposable
         using var key = HostingKit.NewKey();
         var (updater, host, source) = await Start(key);
         source.Add(key, "1.0.0.9", ShellContract.Version + 1);
-        Assert.Contains("needs a newer plugin", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("requires a newer plugin", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.9", updater.NeedsPlugin);
         Assert.Equal("1.0.0.1", host.Status.Version);
 
         // A newer one this shell takes still comes in meanwhile.
         source.Add(key, "1.0.0.4");
-        Assert.Contains("1.0.0.4 runs now", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("1.0.0.4 is now running", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.9", updater.NeedsPlugin);
         await host.DisposeAsync();
     }
@@ -111,7 +111,7 @@ public sealed class LogicUpdaterTests : IDisposable
         using var key = HostingKit.NewKey();
         var (updater, host, source) = await Start(key);
         source.Add(key, "1.0.0.13");
-        Assert.Contains("previous logic runs again", await updater.CheckAsync(CancellationToken.None));
+        Assert.Contains("previous logic is running again", await updater.CheckAsync(CancellationToken.None));
         Assert.Contains("up to date", await updater.CheckAsync(CancellationToken.None));
         Assert.Equal("1.0.0.1", host.Status.Version);
         await host.DisposeAsync();

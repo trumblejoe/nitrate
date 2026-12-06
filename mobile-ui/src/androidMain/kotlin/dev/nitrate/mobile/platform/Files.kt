@@ -19,7 +19,7 @@ actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
     val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
-                ?.let(opened) ?: result("Couldn't read that file")
+                ?.let(opened) ?: result("Could not read that file")
         }
     }
     return FilePickers(

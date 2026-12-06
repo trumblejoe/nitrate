@@ -442,7 +442,7 @@ class DownloadManager(
         } catch (e: ResponseException) {
             val message = when (e.response.status) {
                 HttpStatusCode.Unauthorized -> "Signed out of the server"
-                HttpStatusCode.Forbidden -> "Your account isn't allowed to download from this server"
+                HttpStatusCode.Forbidden -> "Your account is not allowed to download from this server"
                 HttpStatusCode.NotFound -> "No longer on the server"
                 else -> "Server error ${e.response.status.value}"
             }

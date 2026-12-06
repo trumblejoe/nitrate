@@ -58,7 +58,7 @@ class LibraryHealthTest {
         assertEquals("Dolby Vision on this display", LibraryHealth.whyConverts(streams(codec = "hevc", ranges = setOf("dovi")), device, PlaybackSettings()))
         // Dolby Vision with an HDR10 base layer plays as HDR10.
         assertNull(LibraryHealth.whyConverts(streams(codec = "hevc", ranges = setOf("dovi", "hdr10base")), device, PlaybackSettings()))
-        assertEquals("TrueHD/DTS sound", LibraryHealth.whyConverts(streams(audio = setOf("truehd", "dts")), device, PlaybackSettings()))
+        assertEquals("TrueHD/DTS audio", LibraryHealth.whyConverts(streams(audio = setOf("truehd", "dts")), device, PlaybackSettings()))
         assertNull(LibraryHealth.whyConverts(streams(audio = setOf("truehd", "ac3")), device, PlaybackSettings()))
         val eightBit = caps(video = listOf(video("h264"), video("hevc", tenBit = false)))
         assertEquals("10-bit HEVC", LibraryHealth.whyConverts(streams(codec = "hevc", bits = 10), eightBit, PlaybackSettings()))
@@ -97,7 +97,7 @@ class LibraryHealthTest {
         val f = found.getValue(HealthCheck.TIMING).single()
         assertEquals("m1", f.item.id)
         assertTrue("0.42 s after" in f.detail)
-        assertEquals("Sound starts 0.4 s late", FileTimings.label(timing[0].issues[0]))
+        assertEquals("Audio starts 0.4 s late", FileTimings.label(timing[0].issues[0]))
     }
 
     @Test fun frameRatesAndSkippingHaveTheirOwnHeadings() {
@@ -111,6 +111,6 @@ class LibraryHealthTest {
         assertEquals("The sound starts late.", found.getValue(HealthCheck.TIMING).single().detail)
         assertTrue("23.976 and 29.97" in found.getValue(HealthCheck.VARIABLE_RATE).single().detail)
         assertEquals("No index to skip with.", found.getValue(HealthCheck.NO_SEEKING).single().detail)
-        assertEquals("Can't be skipped through", FileTimings.label(timing[0].issues[2]))
+        assertEquals("Cannot be skipped through", FileTimings.label(timing[0].issues[2]))
     }
 }

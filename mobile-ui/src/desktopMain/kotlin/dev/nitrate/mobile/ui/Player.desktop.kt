@@ -160,7 +160,7 @@ private fun NoPlayer(onExit: () -> Unit) {
     PlatformBackHandler(onBack = onExit)
     Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(24.dp)) {
-            Text("Can't play here yet", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text("Cannot play here yet", color = Color.White, style = MaterialTheme.typography.headlineSmall)
             Text(DesktopMpv.missing, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
             Button(onClick = onExit) { Text("Back") }
         }
@@ -828,7 +828,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             null, null, pictureWords = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"), soundWords = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
             quality = session.travel.quality.collectAsState().value,
             serverReport = session.serverReport.collectAsState().value,
-        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + listOfNotNull(processing?.let { p -> "Sound processing" to p }) + mpvRows) else it }
+        ).map { if (it.title == "This device") it.copy(title = "This computer", rows = it.rows + listOfNotNull(processing?.let { p -> "Audio processing" to p }) + mpvRows) else it }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text("Info") },

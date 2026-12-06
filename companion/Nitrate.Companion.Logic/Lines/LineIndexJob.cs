@@ -61,7 +61,7 @@ public class LineIndexJob : IScheduledTask
     public string Key => "NitrateIndexSpokenLines";
 
     /// <inheritdoc />
-    public string Description => "Reads the subtitles of films and episodes so Nitrate can search what people say and tell each subtitle track's kind (full, signs and songs, hearing-impaired) by what it holds.";
+    public string Description => "Reads the subtitles of films and episodes so Nitrate can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";

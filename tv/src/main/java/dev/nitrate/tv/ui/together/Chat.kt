@@ -181,7 +181,7 @@ fun ChatPanel(chat: GroupChat, groupName: String?, positionMs: () -> Long?, modi
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: "Couldn't send" }
+                .onFailure { problem = it.message ?: "Could not send" }
         }
     }
     Column(
@@ -192,7 +192,7 @@ fun ChatPanel(chat: GroupChat, groupName: String?, positionMs: () -> Long?, modi
         when (status) {
             GroupChat.Status.CONNECTING -> "Connecting…"
             GroupChat.Status.RECONNECTING -> "Reconnecting…"
-            GroupChat.Status.NOT_ALLOWED -> "This group's chat isn't available."
+            GroupChat.Status.NOT_ALLOWED -> "This group's chat is not available."
             else -> null
         }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {

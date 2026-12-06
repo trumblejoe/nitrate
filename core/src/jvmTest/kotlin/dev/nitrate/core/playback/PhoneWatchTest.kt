@@ -139,7 +139,7 @@ class PhoneWatchTest {
     @Test fun noTvInViewIsNotSure() {
         val seen = PhoneWatch.see(peaks.id, WatchKind.HDR_PEAKS, film(greys(7.0), 2_000.0, 20_000.0, scene = Scene(tvCols = 40..41)))
         assertNull(seen.peakRatio)
-        assertEquals("Didn't see the TV: point the phone at it", seen.note)
+        assertEquals("Could not see the TV: point the phone at it", seen.note)
     }
 
     // ---- Black steps ----
@@ -178,7 +178,7 @@ class PhoneWatchTest {
     @Test fun crushedBlacksLoseTheDarkestSteps() {
         val seen = PhoneWatch.see(steps.id, WatchKind.BLACK_STEPS, stepsFilm(crushed))
         assertEquals(listOf(false, false, true, true, true), PhoneWatch.stepsShown(seen.blackSteps!!, seen.noise!!))
-        assertEquals(PhoneAnswer(Answer.NO, "The 2 darkest steps didn't show: blacks crushed"), PhoneWatch.answer(steps, seen))
+        assertEquals(PhoneAnswer(Answer.NO, "The 2 darkest steps did not show: blacks crushed"), PhoneWatch.answer(steps, seen))
     }
 
     @Test fun belowBlackShowingIsWashedOut() {
@@ -334,7 +334,7 @@ class PhoneWatchTest {
         // Someone talking (a 1 kHz voice coming and going), the receiver silent.
         val talk = PhoneWatch.heard(listen(soundClip(0.0) { t -> if ((t * 2).toInt() % 3 == 0) 0.05 * sin(2 * PI * 1000 * t) else 0.0 }))
         assertNull(talk.heard)
-        assertEquals("Heard sound, not the clip's tones", talk.note)
+        assertEquals("Heard sound, but not the clip's tones", talk.note)
         // A microphone not allowed gives zeros: never "heard nothing".
         val zeros = PhoneWatch.heard(listen(FloatArray(48_000 * 20)))
         assertNull(zeros.heard)
@@ -405,7 +405,7 @@ class PhoneWatchTest {
     @Test fun highlightsAreKnownWhereTheScreenTakesNoSuchHdr() {
         val noHlg = Baseline(setOf("HDR10"), null, null)
         assertNull(noHlg.known(peaks))
-        assertEquals("The screen doesn't take HLG", noHlg.known(clip(PhoneWatch.PEAKS_HLG, "Look", "peaks:HLG")))
+        assertEquals("The screen does not take HLG", noHlg.known(clip(PhoneWatch.PEAKS_HLG, "Look", "peaks:HLG")))
         assertEquals("The screen takes no HDR", Baseline(emptySet(), null, null).known(peaks))
         assertNull(Baseline(null, null, null).known(peaks))
         assertNull(noHlg.known(steps))
@@ -430,7 +430,7 @@ class PhoneWatchTest {
         val summary = DeviceSummary.build("TV", "Box", "1.0", 1, caps(), settings, null, emptyList())
         assertEquals("Yes · phone: One grey measured 3.1 times the other: HDR", summary.seen.first { it.label == "HDR10 · 4K" }.value)
         val problems = HouseholdDevice("u", "joe", "d", "TV", 1, summary).problems
-        assertTrue(problems.contains("Film motion · 23.976: judders (the display didn't match the film's rate)"), problems.toString())
+        assertTrue(problems.contains("Film motion · 23.976: judders (the display did not match the film's frame rate)"), problems.toString())
     }
 
     @Test fun watchMessagesRoundTrip() {

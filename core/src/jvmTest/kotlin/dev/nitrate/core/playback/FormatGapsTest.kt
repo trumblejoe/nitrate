@@ -31,13 +31,13 @@ class FormatGapsTest {
     @Test fun `the centre in the front left is named both ways`() {
         val p = ChannelPlacement.judge(walk(swap = 0 to 2))!!
         assertFalse(p.placed)
-        assertEquals(listOf("Front left from Center", "Center from Front left"), p.misplaced)
+        assertEquals(listOf("Front left from Centre", "Centre from Front left"), p.misplaced)
     }
 
     @Test fun `a speaker heard as loud in another channel isn't placed`() {
         val levels = walk().toMutableList()
         levels[2] = listOf(-3.0, -70.0, 0.0, -70.0, -70.0, -70.0)
-        assertEquals(listOf("Center: also in Front left"), ChannelPlacement.judge(levels)!!.misplaced)
+        assertEquals(listOf("Centre: also in Front left"), ChannelPlacement.judge(levels)!!.misplaced)
     }
 
     @Test fun `a silent slot says so, and stereo can't be judged`() {
@@ -76,7 +76,7 @@ class FormatGapsTest {
 
     @Test fun `a play cut short can't tell`() {
         val v = SubtitleCheck.judge(SubtitleKind.WEBVTT, samples(onTime).filter { it.atMs < 1500 })
-        assertEquals("Didn't play long enough to tell", v.detail)
+        assertEquals("Did not play long enough to tell", v.detail)
     }
 
     // The clips and their keys
@@ -146,7 +146,7 @@ class FormatGapsTest {
         fun said(r: CheckedClip) = PlaybackTest.libraryOnly(DeviceCheck(1, "Box", clips = mapOf("library:hevc:dv7" to r)), PlaybackTest.PROFILE_7)
         assertEquals("Your profile 7 file played as Dolby Vision, converted to profile 8.1", said(CheckedClip(Outcome.PASSED, profile7 = Profile7Playback.AS_PROFILE_8)))
         assertEquals("Your profile 7 file played as its HDR10 base layer", said(CheckedClip(Outcome.FALLBACK, profile7 = Profile7Playback.BASE_LAYER)))
-        assertEquals("Your profile 7 file didn't play here as HDR10 (its base layer)", said(CheckedClip(Outcome.FAILED, profile7 = Profile7Playback.BASE_LAYER)))
+        assertEquals("Your profile 7 file did not play here as HDR10 (its base layer)", said(CheckedClip(Outcome.FAILED, profile7 = Profile7Playback.BASE_LAYER)))
         // Never claimed without a file.
         assertNull(PlaybackTest.libraryOnly(DeviceCheck(1, "Box"), PlaybackTest.PROFILE_7))
     }
@@ -195,7 +195,7 @@ class FormatGapsTest {
         val row = DevicePlays.rows(caps(video = listOf(video("hevc"), video("av1"), video("vp9"))), PlaybackSettings(deviceCheck = check))
             .first { it.id == PlaybackSettings.hdrId("HDR10") }
         assertTrue(row.checks!!, row.checks!!.contains("Playback test: HEVC plays (This device's hardware (c2.vendor.hevc)) · AV1 plays"))
-        assertEquals("VP9 HDR10 didn't play in the playback test, though HEVC and AV1 HDR10 did", row.disagreement)
+        assertEquals("VP9 HDR10 did not play in the playback test, though HEVC and AV1 HDR10 did", row.disagreement)
         assertNull(row.fix)
     }
 

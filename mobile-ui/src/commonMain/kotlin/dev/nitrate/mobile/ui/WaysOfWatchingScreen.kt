@@ -45,7 +45,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
     var editing by remember { mutableStateOf<HouseholdLines.Line?>(null) }
     val scope = rememberCoroutineScope()
     suspend fun reload() {
-        runCatching { actions.container.householdWays(fresh = true) ?: error("No answer") }.onSuccess { ways = it; error = null }.onFailure { error = "Couldn't ask the server: ${it.message}" }
+        runCatching { actions.container.householdWays(fresh = true) ?: error("No answer") }.onSuccess { ways = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
     }
     LaunchedEffect(available) { if (available) reload() }
     val easy = LocalDisplayPrefs.current.easyMode
@@ -55,7 +55,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
                 Text("Starting ways of watching", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
-                    !available -> Text("Needs the Nitrate Companion on the server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
                     ways == null -> CircularProgressIndicator()
                 }
@@ -91,7 +91,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
                             modifier = Modifier.selectable(selected = selected, role = Role.RadioButton) {
                                 editing = null
                                 scope.launch {
-                                    runCatching { actions.container.setHouseholdWay(line.language, way) }.onFailure { error = "Couldn't save: ${it.message}" }
+                                    runCatching { actions.container.setHouseholdWay(line.language, way) }.onFailure { error = "Could not save: ${it.message}" }
                                     reload()
                                 }
                             },

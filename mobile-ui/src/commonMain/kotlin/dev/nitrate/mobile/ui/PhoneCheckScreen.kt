@@ -92,7 +92,7 @@ fun PhoneCheckScreen(
         value = null
         lookError = null
         value = runCatching { AvSync.tvCandidates(server.controllableSessions(), server.deviceId, server.userId) }
-            .onFailure { lookError = it.message ?: "Couldn't ask the server" }
+            .onFailure { lookError = it.message ?: "Could not reach the server" }
             .getOrDefault(emptyList())
     }
     // The Companion's clips (none: no Companion), the sync clips by format, and which lossless and
@@ -184,7 +184,7 @@ fun PhoneCheckScreen(
     if (warning) NitrateDialog(
         onDismissRequest = { warning = false },
         title = { Text("Flashing light and loud beeps") },
-        text = { Text("For audio sync the TV flashes bright white and beeps about every 2 seconds for several minutes. If anyone watching has photosensitive epilepsy, or is sensitive to flashing light or loud sound, don't run it with them in the room.") },
+        text = { Text("For audio sync the TV flashes bright white and beeps about every 2 seconds for several minutes. If anyone watching has photosensitive epilepsy, or is sensitive to flashing light or loud sound, do not run it with them in the room.") },
         confirmButton = { TextButton(onClick = { warning = false; askFirst { chosen?.let { start(it, plan) } } }) { Text("Start") } },
         dismissButton = { TextButton(onClick = { warning = false }) { Text("Cancel") } },
     )
@@ -197,14 +197,14 @@ fun PhoneCheckScreen(
         val list = tvs
         when {
             watcher == null && meter == null -> {
-                Text("Not on this device: it needs a phone's camera and microphone", style = MaterialTheme.typography.titleMedium)
+                Text("Not available on this device: it requires a phone's camera and microphone", style = MaterialTheme.typography.titleMedium)
                 Text("Open it in Nitrate on your phone · Settings › Tools", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            list == null || clips == null -> Text("Looking for your TVs…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            list == null || clips == null -> Text("Searching for your TVs…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            clips!!.isEmpty() -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
             list.isEmpty() -> {
                 Text(lookError ?: "Open Nitrate on your TV, signed in as you", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = { looked++ }) { Text("Look again") }
+                OutlinedButton(onClick = { looked++ }) { Text("Search again") }
             }
             else -> {
                 val s = sitting
@@ -226,7 +226,7 @@ fun PhoneCheckScreen(
                         Text(if (sync.stopped) "Stopped · nothing timed or saved" else "Nothing timed", style = MaterialTheme.typography.titleSmall)
                     } else if (!running && s.audioSync && PhonePart.AUDIO_SYNC !in ran) {
                         Text(PhonePart.AUDIO_SYNC.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
-                        Text("Not run: the TV & receiver check didn't finish", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Not run: the TV & receiver check did not finish", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -258,17 +258,17 @@ fun PhoneCheckScreen(
                                 seen = watch.results.map { it.clip.title to it.seen },
                                 syncLines = sync?.results.orEmpty().map { r ->
                                     "${r.format}" + (r.output?.let { " ($it)" } ?: "") + ": " +
-                                        (r.measure?.let { m -> "sound ${m.soundLateMs} ms late, ${m.pairs} pairs, spread ${m.spreadMs} ms" } ?: r.why ?: "not measured")
+                                        (r.measure?.let { m -> "audio ${m.soundLateMs} ms late, ${m.pairs} pairs, spread ${m.spreadMs} ms" } ?: r.why ?: "not measured")
                                 },
                             )
                             platformActions.copy(text, "Measurements")
                         }) { Text("Copy measurements") }
-                        Text("Again", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
+                        Text("Run again", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 16.dp))
                     }
                     if (list.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         list.forEach { t -> FilterChip(chosen?.id == t.id, { tv = t }, label = { Text(RemoteDevices.name(t)) }) }
                     }
-                    TextButton(onClick = { looked++ }) { Text("Look again") }
+                    TextButton(onClick = { looked++ }) { Text("Search again") }
                     Text("On $name", style = MaterialTheme.typography.titleMedium)
                     // Both parts, or one alone (where this phone can do both).
                     if (watcher != null && meter != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -289,19 +289,19 @@ fun PhoneCheckScreen(
                             )
                         }
                     }
-                    if (plan.audioSync) Text("⚠ Flashing light and loud beeps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                    if (plan.audioSync) Text("Warning: flashing light and loud beeps", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
                     Text("Nothing seen or heard leaves the phone", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     // Start refused the camera or microphone: said, with the way to allow them.
                     refused?.let { askAgain ->
                         Text(
-                            "⚠ Camera and microphone not allowed" + if (askAgain) "" else " · allow them in the phone's settings for Nitrate",
+                            "Warning: camera and microphone not allowed" + if (askAgain) "" else " · allow them in the phone's settings for Nitrate",
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error,
                         )
                         if (askAgain) OutlinedButton(onClick = { askFirst { chosen?.let { start(it, plan) } } }) { Text("Ask again") }
                         else openSettings?.let { open -> OutlinedButton(onClick = open) { Text("Open settings") } }
                     }
                     if (!plan.isEmpty) Button(onClick = { if (plan.audioSync) warning = true else askFirst { chosen?.let { start(it, plan) } } }) {
-                        Text((if (ran.isEmpty()) "Start on " else "Again on ") + name)
+                        Text((if (ran.isEmpty()) "Start on " else "Run again on ") + name)
                     }
                 }
             }
@@ -342,7 +342,7 @@ fun PhoneCheckPrompt(actions: AppActions, hidden: Boolean, shown: RemotePrompt? 
                 answer(PhoneCheck.CHOICE_OPEN)
                 val plan = p.check ?: PhoneCheckPlan()
                 actions.nav.navigate(PhoneCheckRoute(tv = p.deviceId, asked = true, tvCheck = plan.tvCheck, onlyNew = plan.onlyNew, audioSync = plan.audioSync))
-            }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_OPEN }?.label ?: "Open it") }
+            }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_OPEN }?.label ?: "Open") }
         },
         dismissButton = {
             TextButton(onClick = { answer(PhoneCheck.CHOICE_LATER) }) { Text(p.choices.firstOrNull { it.id == PhoneCheck.CHOICE_LATER }?.label ?: "Not now") }

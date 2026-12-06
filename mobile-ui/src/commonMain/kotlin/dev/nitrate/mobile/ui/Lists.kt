@@ -68,7 +68,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                 Column(Modifier.heightIn(max = 420.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     done.forEach { r ->
                         Text(
-                            (if (r.error == null) "✓  " else "✗  ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — couldn't: $it" } ?: ""),
+                            (if (r.error == null) "✓  " else "✗  ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — failed: $it" } ?: ""),
                             color = if (r.error == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                         )
                     }
@@ -164,7 +164,7 @@ fun AddToListDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                             Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else if (all.isEmpty()) item(key = "none") {
-                        Text("None yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
+                        Text("No lists yet", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp))
                     }
                 }
             }

@@ -142,7 +142,7 @@ private fun Overview(actions: AppActions, notify: (String) -> Unit, go: (AdminTa
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             PillButton("Scan all libraries", Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
-                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify("Library scan started") }.onFailure { notify("Couldn't start scan: ${it.message}") } }
+                scope.launch { runCatching { actions.server.scanAllLibraries() }.onSuccess { notify("Library scan started") }.onFailure { notify("Could not start scan: ${it.message}") } }
             })
         }
         item {
@@ -180,7 +180,7 @@ private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
     val result = polled(2_000, tick) { actions.server.tasks() }
     val tasks = result?.getOrNull()
     if (tasks == null) {
-        if (result?.isFailure == true) ErrorMessage("Couldn't load tasks: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage("Could not load tasks: ${result.exceptionOrNull()?.message}") else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -203,9 +203,9 @@ private fun TasksPane(actions: AppActions, notify: (String) -> Unit) {
                             )
                         }
                         if (t.state == TaskState.IDLE) {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify("Couldn't start: ${it.message}") }; tick++ } }) { Text("Run") }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.startTask(t.id) }.onFailure { notify("Could not start: ${it.message}") }; tick++ } }) { Text("Run") }
                         } else {
-                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify("Couldn't stop: ${it.message}") }; tick++ } }) { Text("Stop") }
+                            TextButton(onClick = { scope.launch { runCatching { actions.server.stopTask(t.id) }.onFailure { notify("Could not stop: ${it.message}") }; tick++ } }) { Text("Stop") }
                         }
                     }
                     if (t.state == TaskState.RUNNING) TaskProgress(t)
@@ -221,7 +221,7 @@ private fun ActivityPane(actions: AppActions) {
     val result = polled(10_000) { actions.server.activity(100) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Couldn't load activity: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage("Could not load activity: ${result.exceptionOrNull()?.message}") else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -251,7 +251,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
     val list = result?.getOrNull()
     var messaging by remember { mutableStateOf<ServerSession?>(null) }
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Couldn't load devices: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage("Could not load devices: ${result.exceptionOrNull()?.message}") else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,7 +296,7 @@ private fun DevicesPane(actions: AppActions, notify: (String) -> Unit) {
             confirmButton = {
                 TextButton(enabled = text.isNotBlank(), onClick = {
                     messaging = null
-                    scope.launch { runCatching { actions.server.sendMessage(s.id, "Message", text) }.onSuccess { notify("Sent") }.onFailure { notify("Couldn't send: ${it.message}") } }
+                    scope.launch { runCatching { actions.server.sendMessage(s.id, "Message", text) }.onSuccess { notify("Sent") }.onFailure { notify("Could not send: ${it.message}") } }
                 }) { Text("Send") }
             },
             dismissButton = { TextButton(onClick = { messaging = null }) { Text("Cancel") } },
@@ -320,7 +320,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
     var adding by remember { mutableStateOf(false) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Couldn't load users: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage("Could not load users: ${result.exceptionOrNull()?.message}") else Loading()
         return
     }
     LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -370,7 +370,7 @@ private fun UsersPane(actions: AppActions, metadataEditors: Boolean, notify: (St
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     adding = false
-                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify("Added ${it.name}"); tick++ }.onFailure { notify("Couldn't add: ${it.message}") } }
+                    scope.launch { runCatching { actions.server.createUser(name.trim(), pw) }.onSuccess { notify("Added ${it.name}"); tick++ }.onFailure { notify("Could not add: ${it.message}") } }
                 }) { Text("Add") }
             },
             dismissButton = { TextButton(onClick = { adding = false }) { Text("Cancel") } },
@@ -460,7 +460,7 @@ private fun UserDialog(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
                         OutlinedTextField(password, { password = it }, label = { Text("New password") }, singleLine = true, modifier = Modifier.weight(1f))
                         TextButton(enabled = password.isNotEmpty(), onClick = {
-                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone("Password changed") }.onFailure { onDone("Couldn't change password: ${it.message}") } }
+                            scope.launch { runCatching { actions.server.setPassword(user.id, password) }.onSuccess { onDone("Password changed") }.onFailure { onDone("Could not change password: ${it.message}") } }
                         }) { Text("Set") }
                     }
                 }
@@ -473,7 +473,7 @@ private fun UserDialog(
                     runCatching {
                         actions.server.setPermissions(user.id, perms)
                         editorScope?.takeIf { it != editor }?.let { actions.server.setMetadataEditor(user.id, it) }
-                    }.onSuccess { onDone("Saved") }.onFailure { onDone("Couldn't save: ${it.message}") }
+                    }.onSuccess { onDone("Saved") }.onFailure { onDone("Could not save: ${it.message}") }
                 }
             }) { Text("Save") }
         },
@@ -486,7 +486,7 @@ private fun UserDialog(
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone("Deleted ${user.name}") }.onFailure { onDone("Couldn't delete: ${it.message}") } }
+                scope.launch { runCatching { actions.server.deleteUser(user.id) }.onSuccess { onDone("Deleted ${user.name}") }.onFailure { onDone("Could not delete: ${it.message}") } }
             }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
         },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
@@ -505,7 +505,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
     var undoing by remember { mutableStateOf<dev.nitrate.core.admin.MetadataEdit?>(null) }
     val list = result?.getOrNull()
     if (list == null) {
-        if (result?.isFailure == true) ErrorMessage("Couldn't load the edits: ${result.exceptionOrNull()?.message}") else Loading()
+        if (result?.isFailure == true) ErrorMessage("Could not load the edits: ${result.exceptionOrNull()?.message}") else Loading()
         return
     }
     if (list.isEmpty()) {
@@ -547,7 +547,7 @@ private fun MetadataEditsPane(actions: AppActions, notify: (String) -> Unit) {
                     scope.launch {
                         runCatching { actions.server.undoMetadataEdit(e.id) }
                             .onSuccess { notify("Undone: ${e.itemName}"); tick++ }
-                            .onFailure { notify("Couldn't undo: ${it.message}") }
+                            .onFailure { notify("Could not undo: ${it.message}") }
                     }
                 }) { Text("Undo") }
             },

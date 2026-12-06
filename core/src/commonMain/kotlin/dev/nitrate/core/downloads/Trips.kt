@@ -127,8 +127,8 @@ data class TripReadiness(
         ready -> "All $titles on $device: ready to go"
         else -> buildString {
             append("$done of $titles on $device")
-            finishMs?.let { append(if (late) " · won't finish before you leave" else " · finishing about ${TripPlanner.durationWords(it - nowMs)} from now") }
-            if (failed > 0) append(" · $failed couldn't download")
+            finishMs?.let { append(if (late) " · will not finish before you leave" else " · finishing about ${TripPlanner.durationWords(it - nowMs)} from now") }
+            if (failed > 0) append(" · $failed could not be downloaded")
         }
     }
 }

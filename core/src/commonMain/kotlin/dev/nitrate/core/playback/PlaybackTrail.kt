@@ -128,7 +128,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     Override.NEVER -> "refused (set to Server converts)"
                     null -> when {
                         f.claimed -> "allowed (the display reports it)"
-                        else -> "refused (the display doesn't report it)"
+                        else -> "refused (the display does not report it)"
                     }
                 }
                 "$name $how"
@@ -142,7 +142,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
             val serverWhat = when (plan?.method) {
                 null -> "Not answered"
                 PlayMethod.DIRECT_PLAY -> "Sent the file as it is (direct play)"
-                PlayMethod.DIRECT_STREAM -> "Repackaged it (direct stream): the picture copied untouched"
+                PlayMethod.DIRECT_STREAM -> "Repackaged it (direct stream): the picture is copied untouched"
                 PlayMethod.TRANSCODE -> if (converted) "Converted the picture" + (video?.convertingTo?.let { " to $it" } ?: "") + if (toneMapped(v)) ", tone-mapped to SDR" else ""
                 else "Copied the picture untouched (only other parts converted)"
             }
@@ -189,7 +189,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                     differs = prediction?.decoder?.takeIf { decoderTier != null && it != decoderTier && it != DecoderTier.NONE }?.let { "predicted: ${it.label.lowercase()}" }),
                 TrailStep("Nitrate's processing", TrailActor.NITRATE, processing.ifEmpty { listOf("None: the picture goes on as decoded") }.joinToString("; ")),
                 TrailStep("Went out", TrailActor.DEVICE, out ?: "Not known", video?.displayHdr?.let { "Android reports ${it.sorted().joinToString().ifEmpty { "no HDR" }} on this display" }),
-                TrailStep("At the TV", TrailActor.YOU, "Expect $shownAs", "The app can't see the HDMI signal itself: check the TV's badge or picture mode."),
+                TrailStep("At the TV", TrailActor.YOU, "Expect $shownAs", "The app cannot see the HDMI signal itself: check the TV's badge or picture mode."),
             ))
         }
 
@@ -198,7 +198,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
             val allowed = CapabilityRules.audioCodecs(caps, settings).any { it.id == codec && it.allowed }
             val passthrough = caps.audio[codec]?.passthrough == true
             val asked = when {
-                !allowed -> "${codecLabel(codec)} isn't taken here: the server must convert it"
+                !allowed -> "${codecLabel(codec)} is not supported here: the server must convert it"
                 passthrough -> "${codecLabel(codec)} as it is; the output takes it untouched"
                 else -> "${codecLabel(codec)} as it is, decoded here"
             }
@@ -206,8 +206,8 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                 (arrivedAudioCodec != null && codec != null && !sameAudio(codec, arrivedAudioCodec))
             val serverWhat = when {
                 plan == null -> "Not answered"
-                soundConverted -> "Converted the sound" + (arrivedAudioCodec?.let { " to ${mimeCodecLabel(it)}" } ?: "")
-                else -> "Sent the sound untouched"
+                soundConverted -> "Converted the audio" + (arrivedAudioCodec?.let { " to ${mimeCodecLabel(it)}" } ?: "")
+                else -> "Sent the audio untouched"
             }
             val path = audio
             val arrived = listOfNotNull(arrivedAudioCodec?.let(::mimeCodecLabel), PlaybackPredictor.channels(path?.inChannels), path?.inRateHz?.let { "${it / 1000.0} kHz".replace(".0 ", " ") }).joinToString(" · ").ifEmpty { null }
@@ -291,7 +291,7 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
                 m.networkBps?.let { n -> TrailStep("Network", TrailActor.MEASURED, mbps(n) + (m.streamBps?.let { " (the stream needs ${mbps(it)})" } ?: ""),
                     if (slowNet) "Slower than the stream: it plays only while the buffer lasts" else null) },
                 if (m.seekResumeMs != null || m.seekFailed) TrailStep("Seek", TrailActor.MEASURED,
-                    if (m.seekFailed) "Jumped ahead but didn't play again" else "Jumped ahead and played again after ${dev.nitrate.core.model.formatOneDecimal(m.seekResumeMs!! / 1000.0)} s",
+                    if (m.seekFailed) "Jumped ahead but did not play again" else "Jumped ahead and played again after ${dev.nitrate.core.model.formatOneDecimal(m.seekResumeMs!! / 1000.0)} s",
                     m.passthroughAfterSeek?.let { if (it) "Surround still went out untouched after it" else "Surround was decoded after it" },
                     differs = when {
                         m.seekFailed -> "seeking failed"
@@ -362,31 +362,31 @@ data class PlaybackTrail(val title: String, val trails: List<Trail>) {
 
         /** Jellyfin's transcode reasons in plain words. */
         fun reasonText(reason: String): String = when (reason) {
-            "ContainerNotSupported" -> "the container isn't one this device takes"
-            "VideoCodecNotSupported" -> "the video codec isn't one this device takes"
-            "AudioCodecNotSupported" -> "the sound's codec isn't one this device takes"
+            "ContainerNotSupported" -> "the container is not one this device supports"
+            "VideoCodecNotSupported" -> "the video codec is not one this device supports"
+            "AudioCodecNotSupported" -> "the audio codec is not one this device supports"
             "SubtitleCodecNotSupported" -> "the subtitles had to be drawn into the picture"
-            "AudioIsExternal" -> "the sound is in a separate file"
-            "SecondaryAudioNotSupported" -> "a second sound track isn't supported"
-            "VideoProfileNotSupported" -> "the video profile isn't one this device takes"
-            "VideoLevelNotSupported" -> "the video level is above this device's"
+            "AudioIsExternal" -> "the audio is in a separate file"
+            "SecondaryAudioNotSupported" -> "a second audio track is not supported"
+            "VideoProfileNotSupported" -> "the video profile is not one this device supports"
+            "VideoLevelNotSupported" -> "the video level is above this device's limit"
             "VideoResolutionNotSupported" -> "the resolution is above this device's limit"
-            "VideoBitDepthNotSupported" -> "the bit depth isn't one this device takes"
-            "VideoFramerateNotSupported" -> "the frame rate isn't one this device takes"
+            "VideoBitDepthNotSupported" -> "the bit depth is not one this device supports"
+            "VideoFramerateNotSupported" -> "the frame rate is not one this device supports"
             "RefFramesNotSupported" -> "too many reference frames for this device"
-            "AnamorphicVideoNotSupported" -> "anamorphic video isn't supported"
-            "InterlacedVideoNotSupported" -> "interlaced video isn't supported here"
-            "AudioChannelsNotSupported" -> "too many sound channels for this device"
-            "AudioProfileNotSupported" -> "the sound's profile isn't one this device takes"
-            "AudioSampleRateNotSupported" -> "the sound's sample rate isn't one this device takes"
-            "AudioBitDepthNotSupported" -> "the sound's bit depth isn't one this device takes"
+            "AnamorphicVideoNotSupported" -> "anamorphic video is not supported"
+            "InterlacedVideoNotSupported" -> "interlaced video is not supported here"
+            "AudioChannelsNotSupported" -> "too many audio channels for this device"
+            "AudioProfileNotSupported" -> "the audio profile is not one this device supports"
+            "AudioSampleRateNotSupported" -> "the audio sample rate is not one this device supports"
+            "AudioBitDepthNotSupported" -> "the audio bit depth is not one this device supports"
             "ContainerBitrateExceedsLimit" -> "the bitrate is above the limit"
             "VideoBitrateNotSupported" -> "the video bitrate is above the limit"
-            "AudioBitrateNotSupported" -> "the sound's bitrate is above the limit"
-            "UnknownVideoStreamInfo", "UnknownAudioStreamInfo" -> "the server doesn't know enough about the file"
+            "AudioBitrateNotSupported" -> "the audio bitrate is above the limit"
+            "UnknownVideoStreamInfo", "UnknownAudioStreamInfo" -> "the server does not know enough about the file"
             "DirectPlayError" -> "playing it as it is failed before"
-            "VideoRangeTypeNotSupported" -> "the HDR format isn't allowed for this device"
-            "VideoCodecTagNotSupported" -> "the video's codec tag isn't one this device takes"
+            "VideoRangeTypeNotSupported" -> "the HDR format is not allowed for this device"
+            "VideoCodecTagNotSupported" -> "the video's codec tag is not one this device supports"
             "StreamCountExceedsLimit" -> "too many streams in the file"
             else -> reason
         }

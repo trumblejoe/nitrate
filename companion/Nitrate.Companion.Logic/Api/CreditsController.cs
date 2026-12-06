@@ -86,7 +86,7 @@ public class CreditsController : ControllerBase
         {
             if (CreditScanJob.RecentFailure(itemId) is { } why)
             {
-                return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, note: "Couldn't read the file: " + why));
+                return Ok(CreditReport.Build(itemId, runtimeMs, result, null, null, note: "Could not read the file: " + why));
             }
 
             var reading = CreditScanJob.IsReading(itemId) || _scanner.ReadSoon(item);

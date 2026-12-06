@@ -121,7 +121,7 @@ fun ChoosingBanner(actions: AppActions, itemId: String?, modifier: Modifier = Mo
                         val item = actions.server.getItem(itemId)
                         actions.server.showOn(t.sessionId, item)
                     }.isSuccess
-                    platform.toast(if (ok) "Showing it on ${t.deviceName}" else "Couldn't reach ${t.deviceName}")
+                    platform.toast(if (ok) "Showing it on ${t.deviceName}" else "Could not reach ${t.deviceName}")
                 }
             }) { Text("Show on TV", color = MaterialTheme.colorScheme.inversePrimary) }
         }

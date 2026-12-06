@@ -242,7 +242,7 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
                         // Individual: the check (the user's own Watched); Group: the people mark (the group's), never both.
                         if (!music && LocalViewing.current?.groupId == null) RoundAction(Icons.Default.Check, "Watched", onClick = vm::togglePlayed, active = item.user.played)
                         if (!music) GroupMarkAction(actions, item, marker)
-                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favorite", onClick = vm::toggleFavorite, active = item.user.isFavorite)
+                        RoundAction(if (item.user.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "Favourite", onClick = vm::toggleFavorite, active = item.user.isFavorite)
                         val trailer = state.extras.firstOrNull { it.extraType == "Trailer" }
                         val uri = androidx.compose.ui.platform.LocalUriHandler.current
                         if (trailer != null || item.remoteTrailers.isNotEmpty()) RoundAction(Icons.Default.PlayArrow, "Trailer", onClick = {

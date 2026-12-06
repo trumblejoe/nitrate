@@ -407,7 +407,7 @@ class JellyfinClient(
             contentType(ContentType.Text.Plain)
             setBody(text)
         }
-        return response.decode<ClientLogDocumentResponseDto>().fileName ?: error("The server didn't say where it saved the log")
+        return response.decode<ClientLogDocumentResponseDto>().fileName ?: error("The server did not say where it saved the log")
     }
 
     override suspend fun servers(): List<SavedServer> {
@@ -454,7 +454,7 @@ class JellyfinClient(
 
     override suspend fun testAddress(input: String, serverUrl: String?): AddressCheck {
         val start = kotlin.time.TimeSource.Monotonic.markNow()
-        val found = probe(input, PROBE_TIMEOUT_MS) ?: return AddressCheck.Failed("No Jellyfin server answered at \"${input.trim()}\"")
+        val found = probe(input, PROBE_TIMEOUT_MS) ?: return AddressCheck.Failed("No Jellyfin server responded at \"${input.trim()}\"")
         val millis = start.elapsedNow().inWholeMilliseconds
         val expected = when {
             serverUrl == null || serverUrl.trimEnd('/') == current?.serverUrl?.trimEnd('/') -> serverId ?: current?.serverId
@@ -617,9 +617,9 @@ class JellyfinClient(
         val started = try {
             post<SsoStartDto>("Nitrate", "Sso", "Start", body = SsoStartDto(identity.deviceId, identity.deviceName, identity.clientName, identity.version)).decode<SsoStartedDto>()
         } catch (e: ClientRequestException) {
-            error(e.response.bodyAsText().trim('"').ifBlank { "Single sign-on isn't available on this server." })
+            error(e.response.bodyAsText().trim('"').ifBlank { "Single sign-on is not available on this server." })
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            error(e.response.bodyAsText().trim('"').ifBlank { "Single sign-on isn't available on this server." })
+            error(e.response.bodyAsText().trim('"').ifBlank { "Single sign-on is not available on this server." })
         }
         return dev.nitrate.core.model.SsoRequest(started.code, started.secret, started.url, started.expiresInMs)
     }
@@ -630,14 +630,14 @@ class JellyfinClient(
         return when (poll.state) {
             "Waiting" -> dev.nitrate.core.model.SsoStatus.Waiting
             "Done" -> {
-                val token = requireNotNull(poll.accessToken) { "Server returned no access token" }
+                val token = requireNotNull(poll.accessToken) { "The server returned no access token" }
                 // Read the account with its new token, as a password sign-in returns it.
                 token(token)
                 val me = get("Users", "Me").decode<UserDto>()
                 finishLogin(AuthenticationResultDto(me, token))
                 dev.nitrate.core.model.SsoStatus.Done
             }
-            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(poll.message ?: "This sign-in has lapsed. Start again.", expired = true)
+            "Expired" -> dev.nitrate.core.model.SsoStatus.Failed(poll.message ?: "This sign-in has expired. Start again.", expired = true)
             else -> dev.nitrate.core.model.SsoStatus.Failed(poll.message ?: "The sign-in was refused.")
         }
     }
@@ -830,7 +830,7 @@ class JellyfinClient(
                 else -> throw e
             }
         }
-        if (ok == "false") error("That code wasn't accepted. Check it and try again.")
+        if (ok == "false") error("That code was not accepted. Check it and try again.")
     }
 
     override suspend fun finishQuickConnect(serverUrl: String, secret: String) {
@@ -838,8 +838,8 @@ class JellyfinClient(
     }
 
     private suspend fun finishLogin(result: AuthenticationResultDto) {
-        val accessToken = requireNotNull(result.accessToken) { "Server returned no access token" }
-        val user = requireNotNull(result.user) { "Server returned no user" }
+        val accessToken = requireNotNull(result.accessToken) { "The server returned no access token" }
+        val user = requireNotNull(result.user) { "The server returned no user" }
         val serverName = runCatching { get("System", "Info", "Public").decode<PublicSystemInfoDto>().serverName }.getOrNull().orEmpty()
         val session = StoredSession(base(), accessToken, normalizeId(user.id), user.name.orEmpty(), serverName, user.primaryImageTag)
         use(session)
@@ -1766,7 +1766,7 @@ class JellyfinClient(
             ),
         ).decode<PlaybackInfoResponseDto>()
         var info = ask(subtitleIndex)
-        info.errorCode?.let { error("Server can't play this item: $it") }
+        info.errorCode?.let { error("The server cannot play this item: $it") }
         // A format to convert for this play (a decoder that failed, "Convert this time") is in the
         // file, yet the server offers it as it is: Jellyfin 12.4 can leave the sound unchecked. Never
         // played as it is then: asked again with direct play off, so the server repackages it and
@@ -1780,7 +1780,7 @@ class JellyfinClient(
             if (listOfNotNull(sound?.codec, picture?.codec).any { it.lowercase() in convert }) {
                 directPlay = false
                 info = ask(subtitleIndex)
-                info.errorCode?.let { error("Server can't play this item: $it") }
+                info.errorCode?.let { error("The server cannot play this item: $it") }
             }
         }
         // DVD/DVB picture subtitles the server would burn into the picture (it can't hand them out
@@ -1793,14 +1793,14 @@ class JellyfinClient(
         }?.takeIf { companionHas("picturesubs") }
         if (burnt != null) {
             info = ask(-1)
-            info.errorCode?.let { error("Server can't play this item: $it") }
+            info.errorCode?.let { error("The server cannot play this item: $it") }
         }
         // With several versions and none chosen, the one this device plays best: one it can play
         // as it is, then one it only needs repackaged, then the first.
         val dto = (if (mediaSourceId != null) info.mediaSources.firstOrNull { it.id == mediaSourceId } else null)
             ?: info.mediaSources.firstOrNull { it.supportsDirectPlay && directPlay }
             ?: info.mediaSources.firstOrNull { it.supportsDirectStream && directStream && it.transcodingUrl != null }
-            ?: info.mediaSources.firstOrNull() ?: error("Item has no playable media")
+            ?: info.mediaSources.firstOrNull() ?: error("This item has no playable media")
         val source = dto.toMediaSource()
 
         val streams = source.streams
@@ -1842,7 +1842,7 @@ class JellyfinClient(
                 val box = dev.nitrate.core.playback.ConversionSize.box(caps.displayWidth, caps.displayHeight, settings.convertSize)
                 dev.nitrate.core.playback.ConversionSize.fit(absoluteUrl(transcodingUrl), video?.width, video?.height, source.bitrate?.toLong(), box, reencoded) to how
             }
-            else -> error("Server offered no way to play this item")
+            else -> error("The server offered no way to play this item")
         }
 
         return PlaybackPlan(
@@ -2476,7 +2476,7 @@ class JellyfinClient(
         }
         var rowCount = 0
         val parts = mutableListOf<dev.nitrate.core.rows.RowTiming>()
-        val home = step(S.HOME, "Home page", "Loading every row of Home, all at once as Nitrate does; each part timed on its own", 2, { "$rowCount rows" }) {
+        val home = step(S.HOME, "Home page", "Loading every row of Home, all at once as Nitrate does; each part is timed on its own", 2, { "$rowCount rows" }) {
             parts.clear()
             rowCount = dev.nitrate.core.rows.ProgressiveRows.run(homeJobs(fresh = true)) { t -> parts += t }.last().rows.size
         }
@@ -2499,7 +2499,7 @@ class JellyfinClient(
             steps[steps.lastIndex] = withSpeed
             onStep(withSpeed)
         }
-        step(S.PARSE, "Reading on this device", "Turning the library search's answer (${biggest.length / 1024} KB) into titles, here on this device", 3) {
+        step(S.PARSE, "Reading on this device", "Turning the library search's response (${biggest.length / 1024} KB) into titles on this device", 3) {
             if (biggest.isEmpty()) error("no answer to read")
             JellyfinJson.decodeFromString<QueryResultDto<ItemDto>>(biggest).items.map { it.toMediaItem() }
         }
@@ -2846,7 +2846,7 @@ class JellyfinClient(
     // ---- Downloads ----
 
     override suspend fun mediaSource(itemId: String): MediaSource =
-        get("Items", itemId).decode<ItemDto>().mediaSources?.firstOrNull()?.toMediaSource() ?: error("Item has no media")
+        get("Items", itemId).decode<ItemDto>().mediaSources?.firstOrNull()?.toMediaSource() ?: error("This item has no media")
 
     override fun downloadUrl(itemId: String, source: MediaSource, transcode: TranscodeSpec?, audioIndex: Int?, sessionId: String, burnInSubtitle: Int?): String {
         // The original file, with range support so interrupted downloads resume. Honours the

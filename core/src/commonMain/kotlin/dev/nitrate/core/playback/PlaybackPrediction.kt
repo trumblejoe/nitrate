@@ -9,7 +9,7 @@ import dev.nitrate.core.model.formatOneDecimal
 enum class PredictedDelivery(val label: String) {
     DIRECT("Plays as it is"),
     REMUX("Repackaged by the server"),
-    SOUND_CONVERTED("Sound converted by the server"),
+    SOUND_CONVERTED("Audio converted by the server"),
     CONVERTED("Picture converted by the server"),
 }
 
@@ -34,7 +34,7 @@ enum class SoundRoute(val label: String) {
     PASSTHROUGH("Sent untouched for the TV or receiver to decode"),
     DECODED("Decoded on this device"),
     CONVERTED("Converted by the server"),
-    NONE("No sound"),
+    NONE("No audio"),
 }
 
 /** The display's mode now and the modes it offers (TV only; null on phones). */
@@ -250,7 +250,7 @@ object PlaybackPredictor {
             range.startsWith("DOVI") && dv -> "Dolby Vision" + (v.dvProfile?.let { " (profile $it)" } ?: "") +
                 (if ("DOVI" !in caps.hdr) " as it is from the server. " + VideoPath.hdrUnreported(
                     caps.hdr, settings.deviceCheck?.seen?.let(TvCheck::showedHdr) == true, caps.model.startsWith("Amazon", ignoreCase = true)) else "")
-            range == "DOVIWithHDR10" || range == "DOVIWithHDR10Plus" -> "HDR10 (Dolby Vision's base layer; this display doesn't take Dolby Vision)"
+            range == "DOVIWithHDR10" || range == "DOVIWithHDR10Plus" -> "HDR10 (Dolby Vision's base layer; this display does not support Dolby Vision)"
             range == "DOVIWithHLG" -> "HLG (Dolby Vision's base layer)"
             range == "DOVIWithSDR" -> "SDR (Dolby Vision's base layer)"
             range == "HDR10Plus" && "HDR10Plus" in allowed -> "HDR10+"
@@ -276,7 +276,7 @@ object PlaybackPredictor {
             FrameRateMatch.ALWAYS -> DisplayModes.best(display.modes, now, fps)?.let { t ->
                 "Switches to ${hz(t.refreshRate)} Hz before it starts" + (checked?.blackMs?.let { " (about ${formatOneDecimal(it / 1000.0)} s of black on this TV)" } ?: " (a moment of black)") +
                     // Measured by the device check: surround that the receiver stopped taking after a switch.
-                    (if (checked != null && checked.switched && checked.surroundBefore.isNotEmpty() && checked.surroundBackMs == null) "; in the device check, surround sound wasn't passed through again after the switch" else "")
+                    (if (checked != null && checked.switched && checked.surroundBefore.isNotEmpty() && checked.surroundBackMs == null) "; in the device check, surround sound was not passed through again after the switch" else "")
             } ?: if (cadence == DisplayModes.Cadence.JUDDER) "$stays (this TV offers no better mode)" else stays
         }
     }
@@ -309,7 +309,7 @@ object PlaybackPredictor {
                 add(when {
                     r.outcome != Outcome.PASSED -> "$label: ${r.outcome.label.lowercase()}"
                     r.passthrough == true -> "$label went out untouched"
-                    r.passthrough == false && audioCodec in AudioPath.BITSTREAM_CODECS && sound == SoundRoute.PASSTHROUGH -> "$label was decoded in the check, though the output now takes it untouched"
+                    r.passthrough == false && audioCodec in AudioPath.BITSTREAM_CODECS && sound == SoundRoute.PASSTHROUGH -> "$label was decoded in the check, though the output now accepts it untouched"
                     r.passthrough == false -> "$label was decoded here"
                     else -> "$label plays"
                 })

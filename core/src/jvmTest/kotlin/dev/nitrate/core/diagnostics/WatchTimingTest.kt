@@ -26,6 +26,6 @@ class WatchTimingTest {
 
     @Test fun saysToPressWhileItRuns() {
         val f = WatchTiming.findings(WatchTimingReport(true, true, 1, emptyList(), emptyList(), emptyList()))
-        assertTrue(f.single().startsWith("Nothing yet: press Watched"))
+        assertTrue(f.single().startsWith("No presses yet: press Watched"))
     }
 }

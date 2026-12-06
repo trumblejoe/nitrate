@@ -236,7 +236,7 @@ fun WritingScreen(
     val transferState by (transfer?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.nitrate.mobile.platform.TransferState()) }).collectAsState()
     DisposableEffect(transfer) { onDispose { transfer?.stop() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (transfer?.state?.value?.running == true) transfer.stop("Off · Nitrate went to the background")
+        if (transfer?.state?.value?.running == true) transfer.stop("Off · Nitrate moved to the background")
     }
 
     fun open(id: String) = scope.launch {
@@ -247,14 +247,14 @@ fun WritingScreen(
     }
 
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = "Couldn't import: ${it.message}" } } },
+        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = "Could not import: ${it.message}" } } },
         onResult = { status = it },
     )
 
     LaunchedEffect(Unit) {
         if (settings.backupToServer) {
             store.flushPending()
-            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from server" }
+            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from the server" }
         }
         open(store.docs.value.firstOrNull()?.id ?: store.create())
     }
@@ -268,7 +268,7 @@ fun WritingScreen(
         status = "Saved"
         if (settings.backupToServer) {
             delay(5_000)
-            status = if (store.backUp(id)) "Saved · backed up" else "Saved here · backup waiting for server"
+            status = if (store.backUp(id)) "Saved · backed up" else "Saved here · backup waiting for the server"
         }
     }
 
@@ -344,7 +344,7 @@ fun WritingScreen(
             LazyColumn(Modifier.weight(1f)) {
                 if (sharedOn) item(key = "shared-with-you") {
                     SharedWithYou(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Couldn't open: ${it.message}" } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Could not open: ${it.message}" } }
                     }
                 }
                 items(docs, key = { it.id }) { doc ->
@@ -460,7 +460,7 @@ private fun ScriptActionsMenu(
                 scope.launch {
                     runCatching { shared.move(doc.id, null) }
                         .onSuccess { onMessage("Kept on this device only") }
-                        .onFailure { onMessage("Couldn't: ${it.message}") }
+                        .onFailure { onMessage("Failed: ${it.message}") }
                 }
             })
         }
@@ -483,7 +483,7 @@ private fun ScriptActionsMenu(
                     scope.launch {
                         runCatching { shared.move(doc.id, o.account.key) }
                             .onSuccess { onMessage("Moved to ${o.account.serverName}"); onMoved(true) }
-                            .onFailure { onMessage("Couldn't move: ${it.message}") }
+                            .onFailure { onMessage("Could not move: ${it.message}") }
                     }
                 }) { Text("Move") }
             },
@@ -538,7 +538,7 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
                         Text("PIN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(state.pin.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 6.sp))
                         Text(
-                            "Keep this screen open · off after 15 minutes unused",
+                            "Keep this screen open · turns off after 15 minutes unused",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

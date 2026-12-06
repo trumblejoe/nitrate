@@ -436,7 +436,7 @@ private fun SeekBar(readPosition: () -> Long, readDuration: () -> Long, onSeek: 
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(position), style = MaterialTheme.typography.labelMedium, color = Color.White)
             if (focused) {
-                Text("◀  ${SEEK_BACK_MS / 1000} s back   ·   ${SEEK_FORWARD_MS / 1000} s on  ▶", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
+                Text("◀  ${SEEK_BACK_MS / 1000} s back   ·   ${SEEK_FORWARD_MS / 1000} s forward  ▶", style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.85f))
             }
             Text("-" + formatTime((duration - position).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = Color.White)
         }

@@ -44,7 +44,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
         val done = sent
         if (done != null) {
             Text(if (done.isSuccess) "Sent · report ${done.getOrNull()?.number}" else "Not sent", style = MaterialTheme.typography.headlineSmall)
-            Text(done.fold({ "It's in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server didn't take it." }))
+            Text(done.fold({ "It is in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server did not accept it." }))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text("OK") }
                 if (done.isFailure) OutlinedButton(onClick = { sent = null }) { Text("Try again") }
@@ -53,7 +53,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
             return@TvDialog
         }
         Text("Send a report to your server", style = MaterialTheme.typography.headlineSmall)
-        Text("Logs and this TV's details, for your server's admin. Sign-ins and passwords are taken out.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Logs and this TV's details, for your server's admin. Sign-in details and passwords are removed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         dev.nitrate.tv.ui.components.TvTextField(note, { note = it }, placeholder = "What happened? (optional)", modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(
@@ -65,7 +65,7 @@ fun SendReportPanel(container: AppContainer, onDismiss: () -> Unit, crash: Boole
                     scope.launch { sent = container.sendProblemReport(r.copy(note = note)); sending = false }
                 },
             ) { Text(if (sending) "Sending…" else if (report == null) "Gathering…" else "Send") }
-            if (report != null && !showing) OutlinedButton(onClick = { showing = true }) { Text("See what's sent") }
+            if (report != null && !showing) OutlinedButton(onClick = { showing = true }) { Text("See what is sent") }
             OutlinedButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") }
         }
         report?.takeIf { showing }?.let { r ->

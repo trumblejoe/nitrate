@@ -191,7 +191,7 @@ sealed interface SessionNotice {
 
     /** "Tommy ended the Group Watch Session": the player carries on alone. */
     data class Ended(val by: String?) : SessionNotice {
-        override val text get() = (by?.let { "$it ended the Group Watch Session" } ?: "The Group Watch Session ended") + ". You carry on by yourself."
+        override val text get() = (by?.let { "$it ended the Group Watch Session" } ?: "The Group Watch Session ended") + ". You continue on your own."
         override val action: String? get() = null
     }
 }
@@ -337,7 +337,7 @@ data class SessionPrompt(val sessionId: String, val title: String, val text: Str
             ) else {
                 val at = SessionSync.groupPosition(s, serverNowMs)
                 SessionPrompt(
-                    s.id, TITLE, "$who started a Group Watch Session · ${s.what}. They're at ${SessionSync.clock(at)}.",
+                    s.id, TITLE, "$who started a Group Watch Session · ${s.what}. They are at ${SessionSync.clock(at)}.",
                     if (easy) listOf(SessionChoice.Join("Join at ${SessionSync.clock(at)}"), SessionChoice.NotNow)
                     else listOf(SessionChoice.Join("Join at ${SessionSync.clock(at)}"), SessionChoice.FromStart, SessionChoice.NotNow),
                 )
@@ -379,7 +379,7 @@ object SessionStatus {
                 val waiting = waitingFor(s, group)
                 val left = ((s.gatherUntilMs - s.serverTimeMs) / 60_000).coerceAtLeast(0)
                 listOfNotNull(
-                    waiting.takeIf { it.isNotEmpty() }?.let { "Waiting for ${WatchPartners.names(it)}" } ?: "Everyone's in",
+                    waiting.takeIf { it.isNotEmpty() }?.let { "Waiting for ${WatchPartners.names(it)}" } ?: "Everyone has joined",
                     others.takeIf { it.isNotEmpty() && waiting.isNotEmpty() }?.let { "${WatchPartners.names(it)} ${if (it.size == 1) "is" else "are"} in" },
                     if (left >= 1) "starts by itself in $left min" else "starts by itself in a moment",
                 ).joinToString(" · ")
@@ -477,7 +477,7 @@ object AskPrompt {
     /** The question to someone in the group. */
     fun question(a: WatchAsk, clock: (Long) -> String): Pair<String, String> =
         "${a.fromName} would like to watch together" to
-            (a.what + if (a.later) " · at ${clock(a.atMs)}, in ${minutesUntil(a)} min. You'd host it: your device starts it then." else " · now. You'd host it: your device starts it and they join.")
+            (a.what + if (a.later) " · at ${clock(a.atMs)}, in ${minutesUntil(a)} min. You would host it: your device starts it then." else " · now. You would host it: your device starts it and they join.")
 
     /** "Start it" (now), or "Start it at 9:30". */
     fun startLabel(a: WatchAsk, clock: (Long) -> String) = if (a.later) "Start it at ${clock(a.atMs)}" else "Start it"
@@ -487,9 +487,9 @@ object AskPrompt {
 
     /** What the asker hears ([news] about their own ask), or null when it needs no word. */
     fun toAsker(news: AskNews): String? = when (news.event) {
-        AskNews.TAKEN -> "${news.byName ?: "Someone"} is starting ${news.ask.what}" + if (news.ask.later) " at the time you asked" else ": you'll be asked to join"
-        AskNews.DECLINED -> if (news.ask.state == WatchAsk.DECLINED) "Nobody can watch ${news.ask.what} with you right now" else "${news.byName ?: "Someone"} can't right now"
-        AskNews.EXPIRED -> "Nobody took your ask to watch ${news.ask.what} together"
+        AskNews.TAKEN -> "${news.byName ?: "Someone"} is starting ${news.ask.what}" + if (news.ask.later) " at the time you asked" else ": you will be asked to join"
+        AskNews.DECLINED -> if (news.ask.state == WatchAsk.DECLINED) "Nobody can watch ${news.ask.what} with you right now" else "${news.byName ?: "Someone"} cannot watch right now"
+        AskNews.EXPIRED -> "Nobody accepted your request to watch ${news.ask.what} together"
         else -> null
     }
 

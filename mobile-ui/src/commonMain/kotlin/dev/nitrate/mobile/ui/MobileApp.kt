@@ -394,7 +394,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                         if (!sent) {
                             val ok = CompletableDeferred<GuardAction>()
                             pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                "Couldn't play on ${t.deviceName}", "Check that Nitrate is open on it, then try again.",
+                                "Could not play on ${t.deviceName}", "Check that Nitrate is open on it, then try again.",
                                 listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel)),
                             ) to ok
                             ok.await().also { pending = null }
@@ -427,7 +427,7 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
                                 container.playTurnedDown(item)
                                 val ok = CompletableDeferred<GuardAction>()
                                 pending = dev.nitrate.core.plugins.GuardDecision.Ask(
-                                    "Couldn't start", failed.message ?: "Something went wrong. Try again in a moment.",
+                                    "Could not start", failed.message ?: "Something went wrong. Try again in a moment.",
                                     listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel)),
                                 ) to ok
                                 ok.await().also { pending = null }

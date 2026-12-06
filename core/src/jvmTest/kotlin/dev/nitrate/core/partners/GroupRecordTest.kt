@@ -93,7 +93,7 @@ class GroupRecordTest {
         assertTrue(elsewhere.groups.isEmpty())
         assertFalse(elsewhere.asksAll)
         assertTrue(WatchPartners.countingFor(PlayOrigin.Elsewhere, eps[5], info, standings).groups.isEmpty())
-        // From Suzy's card, episode 4 counts for Suzy's group, and it's also Tommy's next: the app asks "Just this group / All groups where it's next".
+        // From Suzy's card, episode 4 counts for Suzy's group, and it's also Tommy's next: the app asks "Just this group / All groups where it is next".
         val fromCard = WatchPartners.countingFor(PlayOrigin.GroupCard("suzy"), eps[3], info, standings)
         assertEquals(listOf("suzy"), fromCard.groups.map { it.id })
         assertEquals(listOf("tommy"), fromCard.alsoNext.map { it.id })
@@ -179,7 +179,7 @@ class GroupRecordTest {
         val host = PluginHost(server(info), noStore, session)
         // Episode 8 from the library: Tommy's group (Together on) hasn't watched it, so it asks first.
         val ask = plugin.beforePlay(eps[7], host, PlayOrigin.Elsewhere) as GuardDecision.Ask
-        assertEquals("Tommy hasn't watched this yet", ask.title)
+        assertEquals("Tommy has not watched this yet", ask.title)
         assertEquals(listOf("Start a Group Watch Session", "We're in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
         assertTrue(ask.message, ask.message.contains("Tommy"))
         // "Start a Group Watch Session" starts the live session for Tommy's group, and the playback counts there.

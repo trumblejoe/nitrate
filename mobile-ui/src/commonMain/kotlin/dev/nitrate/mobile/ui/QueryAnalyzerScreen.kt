@@ -70,7 +70,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Query analyzer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                if (log == null) Text("This server connection doesn't record requests.")
+                if (log == null) Text("This server connection does not record requests.")
                 // Every action in sight: they wrap onto a second line rather than run off the screen.
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val r = recording
@@ -84,11 +84,11 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                     if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) "Show the visit" else "Show everything") }
                     OutlinedButton(onClick = {
                         message = "Saving…"
-                        scope.launch { message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Couldn't save: ${it.message}" }) }
+                        scope.launch { message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" }) }
                     }) { Text("Save to server logs") }
                     OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Nitrate query analyzer"); message = "Copied" }) { Text("Copy") }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {
-                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server didn't answer" }
+                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server did not respond" }
                     }) { Text("Server times") }
                     OutlinedButton(onClick = { log?.clear(); message = "Cleared" }) { Text("Clear") }
                 }
@@ -132,7 +132,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             4 -> {
                 item {
                     Text(
-                        "Last 7 days against the 7 before",
+                        "Last 7 days compared with the 7 before",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding),
                     )

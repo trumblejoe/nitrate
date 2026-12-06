@@ -118,7 +118,7 @@ private fun ServerSection(container: AppContainer, server: SavedServer, headerMo
                         saving = true
                         scope.launch {
                             val state = container.saveServerAddresses(server.url, local, vpn, remote)
-                            message = if (state == SessionState.VALID) "Saved" else "Saved, but no address answers right now"
+                            message = if (state == SessionState.VALID) "Saved" else "Saved, but no address is responding right now"
                             saving = false
                             onChanged()
                         }

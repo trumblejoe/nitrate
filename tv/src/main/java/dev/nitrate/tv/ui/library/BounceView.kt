@@ -103,7 +103,7 @@ fun BounceBox(args: ShowArgs, modifier: Modifier = Modifier) {
             Text(
                 when {
                     picked != null -> "A random ${shown.size}" + (letter?.let { " from $it" } ?: "")
-                    shown.isEmpty() -> "Nothing here"
+                    shown.isEmpty() -> "No titles"
                     else -> (letter?.let { "$it · " } ?: "") + "${start + 1}–${start + shown.size} of $total"
                 },
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,

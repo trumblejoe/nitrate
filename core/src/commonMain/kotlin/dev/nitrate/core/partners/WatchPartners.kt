@@ -41,7 +41,7 @@ data class GroupResume(val positionMs: Long, val atMs: Long)
 /** A member who can open only [parts] of a title's [of] parts on this server (0: none of it). */
 data class MemberReach(val name: String, val parts: Int, val of: Int) {
     fun note(title: String): String =
-        if (parts <= 0) "$name can't open $title on this server: it's outside their account's libraries or parental rating. Your server's admin can change that."
+        if (parts <= 0) "$name cannot open $title on this server: it is outside their account's libraries or parental rating. Your server's admin can change that."
         else "$name can open $parts of $of parts of $title on this server; the rest are outside their account's libraries or parental rating."
 }
 
@@ -274,8 +274,8 @@ data class GroupSchedule(
     val lockNote: String get() = when {
         !locked -> LOCK_OFF
         together && limits -> LOCK_ON
-        together -> "Don't allow: what the group hasn't watched yet plays only together (in a Group Watch Session, or in the same room)."
-        else -> "Don't allow: a part not out yet can't be played until it opens."
+        together -> "Do not allow: what the group has not watched yet plays only together (in a Group Watch Session, or in the same room)."
+        else -> "Do not allow: a part that is not out yet cannot be played until it opens."
     }
 
     /** "Group Watch Session Thursdays 8pm" (null without a time). */
@@ -290,11 +290,11 @@ data class GroupSchedule(
         if (!active) return if (meet.isEmpty()) "" else "$meet Accepting agrees to it."
         val pace = if (limits) {
             " The group goes at its own pace: $label." +
-                if (locked) " Playing ahead isn't allowed: each part opens on the schedule." else " Nothing is locked: playing ahead says when it opens."
+                if (locked) " Playing ahead is not allowed: each part opens on the schedule." else " Nothing is locked: playing ahead says when it opens."
         } else ""
         val with = if (together) {
             " Together is on: spoilers are hidden by the group's progress, and " +
-                if (locked) "what the group hasn't watched yet plays only when you watch it together." else "playing something the group hasn't watched yet asks first."
+                if (locked) "what the group has not watched yet plays only when you watch it together." else "playing something the group has not watched yet asks first."
         } else ""
         return "$pace$with$meet Accepting agrees to it."
     }
@@ -304,10 +304,10 @@ data class GroupSchedule(
 
     /** The schedule picker's note under its choices. */
     val note: String get() =
-        "Anything someone in the group has watched with it stays open, so whoever's behind can catch up." +
-            (if (together) " Together: spoilers are hidden by the group's progress, and playing what the group hasn't watched yet from anywhere but the group's card asks first." else "") +
-            (if (locked && active) " Playing ahead isn't allowed." else "") +
-            " Only Nitrate keeps to it: Jellyfin's own apps don't know about it."
+        "Anything someone in the group has watched with it stays open, so whoever is behind can catch up." +
+            (if (together) " Together: spoilers are hidden by the group's progress, and playing what the group has not watched yet from anywhere but the group's card asks first." else "") +
+            (if (locked && active) " Playing ahead is not allowed." else "") +
+            " Only Nitrate keeps to it: Jellyfin's own apps do not know about it."
 
     companion object {
         const val BINGE = "binge"
@@ -354,7 +354,7 @@ data class GroupSchedule(
         val DAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
 
         /** What Together on means, in one line. */
-        const val TOGETHER_ON = "Together on: spoilers are hidden by the group's progress, and playing what the group hasn't watched yet asks first."
+        const val TOGETHER_ON = "Together on: spoilers are hidden by the group's progress, and playing what the group has not watched yet asks first."
 
         /** What Together off means, in one line. */
         const val TOGETHER_OFF = "Together off: the group keeps track of progress and pace; everyone watches when they like."
@@ -368,7 +368,7 @@ data class GroupSchedule(
         const val PLAY_AHEAD = "If someone plays ahead"
 
         /** The play-ahead choice, as offered: Ask first (the default) or Don't allow. */
-        val LOCK_CHOICES = listOf(false to "Ask first", true to "Don't allow")
+        val LOCK_CHOICES = listOf(false to "Ask first", true to "Do not allow")
 
         fun playAheadLabel(locked: Boolean) = LOCK_CHOICES.first { it.first == locked }.second
 
@@ -376,7 +376,7 @@ data class GroupSchedule(
         const val LOCK_OFF = "Ask first: playing ahead says when it opens and offers to watch it for yourself."
 
         /** What Don't allow means (paced, Together on), in one line. */
-        const val LOCK_ON = "Don't allow: a part not out yet can't be played, and what the group hasn't watched yet plays only together."
+        const val LOCK_ON = "Do not allow: a part that is not out yet cannot be played, and what the group has not watched yet plays only together."
 
         /** The Companion feature that keeps [locked]; older plugins drop it, so the choice isn't offered there. */
         const val LOCK_FEATURE = "schedulelock"
@@ -455,7 +455,7 @@ data class InviteSummary(val heading: String, val lines: List<Pair<String, Strin
             val lines = listOf(
                 "What" to r.titleNames,
                 "With" to WatchPartners.names(listOf(r.fromName) + others),
-                "Who'll see you" to "${WatchPartners.names(r.willSee)}: your name, and how far you are in what the group watches",
+                "Who will see you" to "${WatchPartners.names(r.willSee)}: your name, and how far you are in what the group watches",
                 "Viewing" to Viewing.EXPLAINED,
             )
             val rules = r.schedule?.termLines.orEmpty()
@@ -594,8 +594,8 @@ object WatchPartners {
 
     /** What the invite says when some of its titles won't open for the user, or null. */
     fun unopenableNote(titles: List<GroupTitle>): String? = titles.takeIf { it.isNotEmpty() }?.let { t ->
-        "You can't open ${names(t.map { it.name })} on this server: it's outside your account's libraries or parental rating. " +
-            "You can still accept, but you won't be able to watch it until your server's admin changes that."
+        "You cannot open ${names(t.map { it.name })} on this server: it is outside your account's libraries or parental rating. " +
+            "You can still accept, but you will not be able to watch it until your server's admin changes that."
     }
 
     /** Partners who haven't seen [episode]. */
@@ -889,7 +889,7 @@ data class PartLock(val group: WatchGroup, val together: Boolean, val opens: Str
 class WatchPartnersPlugin : PlaybackGuard {
     override val id = ID
     override val name = "Watch groups"
-    override val description = "Watch with others: shared progress, schedules and a Home row. Needs Nitrate Companion."
+    override val description = "Watch with others: shared progress, schedules and a Home row. Requires the Nitrate Companion."
     override val enabledByDefault = true
 
     private fun key(host: PluginHost, titleId: String) = "${runCatching { host.server.userId }.getOrNull()}|$titleId"
@@ -1109,7 +1109,7 @@ class WatchPartnersPlugin : PlaybackGuard {
         val what = item.copy(spoiler = true).episodeLabel ?: item.name
         return GuardDecision.Ask(
             title = lock.word,
-            message = "$what · group with ${g.label}\nThe schedule (${g.schedule!!.label}) doesn't allow playing ahead: it opens $opens. " +
+            message = "$what · group with ${g.label}\nThe schedule (${g.schedule!!.label}) does not allow playing ahead: it opens $opens. " +
                 "Most of the group can agree to change it.",
             choices = listOf(GuardChoice(OK, GuardAction.Cancel)),
         )
@@ -1137,7 +1137,7 @@ class WatchPartnersPlugin : PlaybackGuard {
             title = unwatchedTitle(g),
             message = if (alone) "You watch $what together with ${g.label}. Start a Group Watch Session, watch here in the same room, " +
                 "or individually (it counts as Individual)."
-            else "You watch $what together with ${g.label}, and the group's schedule (${g.schedule!!.label}) keeps what it hasn't watched yet " +
+            else "You watch $what together with ${g.label}, and the group's schedule (${g.schedule!!.label}) keeps what it has not watched yet " +
                 "for watching together. Start a Group Watch Session, or watch here in the same room.",
             choices = listOfNotNull(together, room, if (alone) forMyself(item, host) else null, GuardChoice("Not now", GuardAction.Cancel)),
         )
@@ -1153,6 +1153,6 @@ class WatchPartnersPlugin : PlaybackGuard {
         const val START_SESSION = "Start a Group Watch Session"
 
         /** "Tommy & Suzy haven't watched this yet", "Tommy hasn't watched this yet". */
-        fun unwatchedTitle(g: WatchGroup): String = WithChip.nameOf(g) + (if (g.others.size == 1) " hasn't" else " haven't") + " watched this yet"
+        fun unwatchedTitle(g: WatchGroup): String = WithChip.nameOf(g) + (if (g.others.size == 1) " has not" else " have not") + " watched this yet"
     }
 }

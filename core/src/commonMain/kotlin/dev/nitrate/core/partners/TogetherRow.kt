@@ -328,7 +328,7 @@ object TogetherRow {
         val st = (if (context.isNotEmpty()) WatchPartners.standing(item, k, context) else null) ?: WatchPartners.standing(item, k) ?: return null
         // Held back by the group's schedule, or not watched by a Together group yet: that, in place of the user's word.
         PartLock.of(item, info, standings)?.let { l ->
-            val why = if (l.together) "Your group with ${l.group.label} hasn't watched it yet: you watch it together." else "${l.word}: the group's schedule is ${l.group.schedule?.label}."
+            val why = if (l.together) "Your group with ${l.group.label} has not watched it yet: you watch it together." else "${l.word}: the group's schedule is ${l.group.schedule?.label}."
             return Standing("${l.word} · ${st.partners}", "$why ${st.long}", catchUp = false, word = l.word, partners = st.partners)
         }
         // The standing is the whole title's: on one of its parts (a season's episodes on a details page)

@@ -77,18 +77,18 @@ class WatchParties(
                     val p = server.partyLater(groupId, choice.minutes)
                     updated(groupId, p)
                     PartyOutcome.Done(
-                        if (choice.minutes == 15) "Pushed back to ${p?.clock ?: "15 minutes later"}. Everyone's told."
-                        else "Asked the group. It moves if most of you agree before it starts.",
+                        if (choice.minutes == 15) "Postponed to ${p?.clock ?: "15 minutes later"}. Everyone has been told."
+                        else "Request sent to the group. It moves if most of the group agrees before it starts.",
                     )
                 }
                 PartyChoice.NotTonight -> {
                     val p = server.partySkip(groupId)
                     updated(groupId, p)
-                    PartyOutcome.Done(if (p?.skipped == true) "Tonight's Group Watch Session is off." else "Asked the group. If most don't agree, the others go ahead without you.")
+                    PartyOutcome.Done(if (p?.skipped == true) "Tonight's Group Watch Session is off." else "Request sent to the group. If most do not agree, the others go ahead without you.")
                 }
                 PartyChoice.CantMake -> {
                     updated(groupId, server.partyCantMake(groupId, true))
-                    PartyOutcome.Done("The others will be asked whether to start without you. You'll fall behind.")
+                    PartyOutcome.Done("The others will be asked whether to start without you. You will fall behind.")
                 }
                 is PartyChoice.Vote -> {
                     updated(groupId, server.partyVote(groupId, choice.requestId, choice.yes))
@@ -97,7 +97,7 @@ class WatchParties(
             }
         }
         if (result.isSuccess) dismiss()
-        return result.getOrElse { PartyOutcome.Failed(it.message ?: "That didn't work") }
+        return result.getOrElse { PartyOutcome.Failed(it.message ?: "That did not work") }
     }
 
     private suspend fun join(news: PartyNews): PartyOutcome {
@@ -110,7 +110,7 @@ class WatchParties(
             return PartyOutcome.Start(news.groupId, TogetherChoice.WatchNow(item, news.groupId, people.map { it.id }, PartyPrompt.names(people.map { it.name })))
         }
         val session = j.sessionId ?: return PartyOutcome.Done(
-            "${news.party?.startedBy ?: "Someone"} is starting the Group Watch Session. You'll be asked to join in a moment.",
+            "${news.party?.startedBy ?: "Someone"} is starting the Group Watch Session. You will be asked to join in a moment.",
         )
         joinSession(session)
         return PartyOutcome.Joined

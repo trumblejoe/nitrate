@@ -197,7 +197,7 @@ class WithChipTest {
         company.left("e4", 60_000, 60_000, ended = true)
         assertEquals(listOf("[ts] [e4]"), marked)
         assertEquals(1, asked.size)
-        assertEquals("Also count it for Kim, where it's next too?", asked[0].question)
+        assertEquals("Also count it for Kim, where it is also next?", asked[0].question)
         assertEquals(listOf("k"), asked[0].others)
         assertEquals(listOf(CountAsk.JUST_THIS, CountAsk.ALL), CountAsk.CHOICES)
         // Up Next in the same title carries on from the card.

@@ -60,7 +60,7 @@ public class ChatHub
             var recent = room.Messages.Count(m => m.Message.UserId == userId && now - m.Message.SentAt < BurstWindow);
             if (recent >= BurstLimit)
             {
-                throw new ChatRejectedException("You're sending messages too fast.", tooFast: true);
+                throw new ChatRejectedException("You are sending messages too quickly.", tooFast: true);
             }
         }
 

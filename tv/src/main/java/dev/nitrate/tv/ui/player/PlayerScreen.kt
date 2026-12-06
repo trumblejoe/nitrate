@@ -779,9 +779,9 @@ fun PlayerScreen(
                     // Also while a format with no decoder of its own here plays as it is: Convert this time / Always convert.
                     PlayerAction(
                         when {
-                            outOfStep != null -> "Out of step? Fix it"
+                            outOfStep != null -> "Out of sync? Fix it"
                             p?.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> "Stuttering? Convert"
-                            else -> "Why converting?"
+                            else -> "Why is it converting?"
                         },
                     ) { panel = Panel.FIX }
                         .takeIf {
@@ -795,7 +795,7 @@ fun PlayerScreen(
                             logScope.launch {
                                 logMessage = send(session).fold(
                                     { name -> "Playback log saved on your server as $name (Jellyfin Dashboard → Logs)." },
-                                    { e -> "Couldn't send the log: ${e.message ?: e::class.simpleName}" },
+                                    { e -> "Could not send the log: ${e.message ?: e::class.simpleName}" },
                                 )
                             }
                         }
@@ -961,7 +961,7 @@ fun PlayerScreen(
 
         if (showLower) lowerOffer?.let { to ->
             ActionCorner(actionBottom, onSize = { actionSize = it }) {
-                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: "It keeps buffering")
+                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: "Playback keeps buffering")
             }
         }
 

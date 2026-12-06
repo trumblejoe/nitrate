@@ -36,7 +36,7 @@ data class SkipMark(
             REJECTED -> "Rejected"
             NOT_YET -> "Not read yet"
             MISSING -> "File not on disk"
-            UNREADABLE -> "Couldn't read"
+            UNREADABLE -> "Could not be read"
             ALONE -> "Only episode"
             SHORT -> "Too short"
             else -> state
@@ -84,8 +84,8 @@ data class SkipCounts(
         "$found of $possible",
         none.takeIf { it > 0 }?.let { "$it none" },
         notYet.takeIf { it > 0 }?.let { "$it not read yet" },
-        missing.takeIf { it > 0 }?.let { "⚠ $it not on disk" },
-        unreadable.takeIf { it > 0 }?.let { "⚠ $it couldn't be read" },
+        missing.takeIf { it > 0 }?.let { "Warning: $it not on disk" },
+        unreadable.takeIf { it > 0 }?.let { "Warning: $it could not be read" },
         rejected.takeIf { it > 0 }?.let { "$it rejected" },
         alone.takeIf { it > 0 }?.let { "$it alone in a season" },
     ).joinToString(" · ")

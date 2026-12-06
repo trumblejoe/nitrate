@@ -57,12 +57,12 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(available) {
-        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = "Couldn't ask the server: ${it.message}" }
+        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = "Could not reach the server: ${it.message}" }
     }
     LaunchedEffect(available, libraryId, query, gaps) {
         if (!available) return@LaunchedEffect
         delay(300)
-        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = "Couldn't ask the server: ${it.message}" }
+        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = "Could not reach the server: ${it.message}" }
     }
     LaunchedEffect(overview != null) { repeat(5) { runCatching { first.requestFocus() }; delay(60) } }
     LazyColumn(
@@ -74,12 +74,12 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 Text("Skip marks", style = MaterialTheme.typography.headlineMedium)
                 when {
-                    !available -> Text("Needs the Nitrate Companion on the server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    overview == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    overview == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> overview!!.creditEpisodesWaiting.takeIf { it > 0 }?.let {
                         Text(
-                            "Episodes' credits: $it waiting · read newest first, ${overview!!.creditHoursPerNight.toInt()} h a night",
+                            "Episode credits: $it waiting · read newest first, ${overview!!.creditHoursPerNight.toInt()} h a night",
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -98,7 +98,7 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                             if (l.episodes > 0) Text("Recaps: ${l.recaps}", style = MaterialTheme.typography.bodySmall)
                             Text("Credits: " + l.credits.summary(), style = MaterialTheme.typography.bodySmall)
                             if (l.withScenes > 0) Text("Scenes in the credits: " + count(l.withScenes, if (l.episodes > 0) "title" else "film"), style = MaterialTheme.typography.bodySmall)
-                            if (l.off) Text("⚠ Switched off in this library's media segment providers: no app gets these", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            if (l.off) Text("Warning: switched off in this library's media segment providers, so no app receives these", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                     },
                     trailingContent = { Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { "$it shows" }, l.films.takeIf { it > 0 }?.let { "$it films" }).joinToString(" · ")) },
@@ -145,8 +145,8 @@ private fun count(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
 private fun creditsWord(c: SkipCounts) = when {
     c.found > 0 -> "✓"
     c.none > 0 -> "none"
-    c.missing > 0 -> "⚠ file not on disk"
-    c.unreadable > 0 -> "⚠ couldn't read"
+    c.missing > 0 -> "Warning: file not on disk"
+    c.unreadable > 0 -> "Warning: could not read"
     c.short > 0 -> "too short"
     else -> "not read yet"
 }
@@ -168,7 +168,7 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
     var hinting by remember { mutableStateOf<Int?>(null) }
     val first = remember { FocusRequester() }
     suspend fun load() {
-        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = "Couldn't ask the server: ${it.message}" }
+        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
     }
     LaunchedEffect(itemId) { load() }
     LaunchedEffect(detail?.checking, asked) {
@@ -189,9 +189,9 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 Text(d?.let { it.name + (it.year?.let { y -> " ($y)" } ?: "") } ?: "Skip marks", style = MaterialTheme.typography.headlineMedium)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (d == null && error == null) Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (d == null && error == null) Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (d != null) {
-                    if (d.off) Text("⚠ Switched off in this library's media segment providers: no app gets these", color = MaterialTheme.colorScheme.error)
+                    if (d.off) Text("Warning: switched off in this library's media segment providers, so no app receives these", color = MaterialTheme.colorScheme.error)
                     OutlinedButton(
                         enabled = !d.checking && !asked,
                         onClick = { scope.launch { runCatching { container.server.checkSkipsNow(itemId) }.onSuccess { asked = true } } },
@@ -215,7 +215,7 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
                                 runCatching { container.server.skipHints(d.id, season.number) }.onSuccess { found -> hints = hints + found.associateBy { it.episodeId } }
                                 hinting = null
                             }
-                        }) { Text(if (hinting == (season.number ?: -1)) "Looking…" else "Why no intro?") }
+                        }) { Text(if (hinting == (season.number ?: -1)) "Checking…" else "Why no intro?") }
                     }
                 }
             }

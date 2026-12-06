@@ -191,7 +191,7 @@ internal fun AccountPanel(account: CornerAccount, actions: CornerActions, onChos
         ) {
             if (asking) {
                 Text("Sign out?", style = MaterialTheme.typography.headlineSmall)
-                Text("You'll need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
+                Text("You will need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.tv.material3.Button(onClick = { asking = false }, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
                     androidx.tv.material3.OutlinedButton(onClick = then(actions.onSignOut)) { Text("Sign out") }

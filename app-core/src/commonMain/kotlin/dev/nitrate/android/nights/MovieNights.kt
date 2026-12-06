@@ -360,7 +360,7 @@ class MovieNights(
         askingFlow.value = null
         return runCatching { server.answerNight(night.id, join) }
             .onSuccess { n -> if (n != null) loadJoined(n.id) }
-            .exceptionOrNull()?.let { it.message ?: "Couldn't answer" }
+            .exceptionOrNull()?.let { it.message ?: "Could not send your answer" }
     }
 
     /** A vote from a phone in someone else's night. */

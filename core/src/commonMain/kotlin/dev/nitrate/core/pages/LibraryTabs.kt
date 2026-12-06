@@ -14,7 +14,7 @@ enum class LibraryTabKind(val label: String, val detail: String) {
     ALL("All", "Every title, with sort, filters and A–Z"),
     GENRES("Genres", "A row for each genre"),
     COLLECTIONS("Collections", "Box sets, as a grid"),
-    UNWATCHED("Unwatched", "Every title you haven't watched, with sort and filters"),
+    UNWATCHED("Unwatched", "Every title you have not watched, with sort and filters"),
     STUDIOS("Studios", "A row for each studio"),
     DECADES("Decades", "A row for each decade"),
     OWN("Your tab", "A page of rows you build"),

@@ -119,7 +119,7 @@ data class ScreenSheet(
                         AT_THE_OTHER_END, "Plugged into",
                         when (WiringDetect.depth(a)) {
                             1 -> "the TV's input ${a.substringBefore('.')}"
-                            null -> "not said"
+                            null -> "not reported"
                             else -> "a device in front of the TV (input ${a.split('.').getOrNull(1) ?: "?"} of it)"
                         },
                     )
@@ -133,20 +133,20 @@ data class ScreenSheet(
                 add(HDR, "HDR the box will send", display?.hdr?.sorted()?.joinToString(", ")?.ifEmpty { "None: HDR goes out as ordinary picture" } ?: "Not known")
                 if (report != null) {
                     add(HDR, "HDR the HDMI report lists", report.hdr.map(::hdrName).sorted().joinToString(", ").ifEmpty { "None" })
-                    report.hdrMaxNits?.let { add(HDR, "Brightest it wants", "$it nits") }
+                    report.hdrMaxNits?.let { add(HDR, "Peak brightness", "$it nits") }
                 }
                 // Sound.
                 if (output != null) {
                     add(SOUND, "Sound goes to", (ownName(output.name) ?: "HDMI") + (output.maxChannels?.let { " · up to $it channels" } ?: ""))
-                    add(SOUND, "Untouched sound it takes", output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ").ifEmpty { "None: everything is decoded here" })
+                    add(SOUND, "Untouched audio it takes", output.claims.map(AvSync::outputLabel).map { it.removeSuffix(" untouched") }.distinct().joinToString(", ").ifEmpty { "None: everything is decoded here" })
                 }
                 if (report != null) {
                     report.speakerLayout?.let { add(SOUND, "Speakers it lists", it.label) }
                     if (report.videoLatencyMs != null || report.audioLatencyMs != null) {
-                        add(SOUND, "Delay it says", listOfNotNull(report.videoLatencyMs?.let { "picture $it ms" }, report.audioLatencyMs?.let { "sound $it ms" }).joinToString(", "))
+                        add(SOUND, "Delay it reports", listOfNotNull(report.videoLatencyMs?.let { "picture $it ms" }, report.audioLatencyMs?.let { "audio $it ms" }).joinToString(", "))
                     }
                 } else {
-                    add(AT_THE_OTHER_END, "HDMI report", "This box doesn't let apps read it: Android's view only")
+                    add(AT_THE_OTHER_END, "HDMI report", "This box does not let apps read it: Android's view only")
                 }
             }
             val raw = buildList {

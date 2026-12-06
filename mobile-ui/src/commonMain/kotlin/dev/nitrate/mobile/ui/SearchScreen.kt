@@ -137,7 +137,7 @@ fun SearchScreen(actions: AppActions, modifier: Modifier = Modifier, initialQuer
                         }
                     }
                 } else Unit
-                results?.isFailure == true -> item { Text("Couldn't search: ${results?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
+                results?.isFailure == true -> item { Text("Could not search: ${results?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 r == null -> Unit
                 r.isEmpty && lines.isEmpty() -> item { Text("Nothing matches “$query”.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding)) }
                 else -> {
@@ -330,7 +330,7 @@ fun PersonScreen(actions: AppActions, personId: String, name: String, studio: St
             val list = items?.getOrNull()
             when {
                 items == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Box(Modifier.fillMaxWidth().height(200.dp), Alignment.Center) { CircularProgressIndicator() } }
-                list == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text("Couldn't load: ${items?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
+                list == null -> item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { Text("Could not load: ${items?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
                 else -> items(list.size, key = { list[it].id }) { i ->
                     val item = list[i]
                     MediaCard(item, actions.server.cardImage(item, CardShape.POSTER), CardShape.POSTER, onClick = { actions.open(item, "person-${item.id}") },

@@ -103,7 +103,7 @@ public class PlaylistsController : ControllerBase
 
         if (body.Before is null)
         {
-            return BadRequest("Your own state before the playback is needed");
+            return BadRequest("Your own state from before the playback is required.");
         }
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.

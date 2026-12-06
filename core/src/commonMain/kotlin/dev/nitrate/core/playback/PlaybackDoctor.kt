@@ -157,7 +157,7 @@ data class PlaybackFinding(
 enum class PlaybackQuality(val label: String) {
     ORIGINAL("Plays directly"),
     REPACKAGED("Repackaged"),
-    SOUND_CONVERTED("Sound converted"),
+    SOUND_CONVERTED("Audio converted"),
     PICTURE_CONVERTED("Picture converted"),
 }
 
@@ -237,7 +237,7 @@ object PlaybackDoctor {
             handled += if (sound) listOf("AudioCodecNotSupported") else listOf("VideoCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported", "VideoCodecTagNotSupported")
             findings += PlaybackFinding(
                 "$name converted this time",
-                "For this play the server converts the ${if (sound) "sound" else "picture"} ($name); the ${if (sound) "picture" else "sound"} goes as it is. " +
+                "For this play the server converts the ${if (sound) "audio" else "picture"} ($name); the ${if (sound) "picture" else "audio"} is sent as it is. " +
                     "Nothing is remembered: the next play tries $name on this device again, unless you choose to always convert it here.",
                 listOfNotNull(
                     PlaybackFix.PlayOriginal("Play original", "Tries $name on this device again from this moment."),
@@ -255,13 +255,13 @@ object PlaybackDoctor {
                 val check = when {
                     measured == null -> "The device check (Settings → Tools) can time it on your library's hardest $name file."
                     measured.outcome == Outcome.PASSED -> "The device check played your library's hardest $name file smoothly here" + (if (measured.dropped > 0) " (${measured.dropped} of ${measured.shown + measured.dropped} frames dropped)." else ".")
-                    else -> "The device check found your library's hardest $name file too much for it here (${measured.dropped} of ${measured.shown + measured.dropped} frames dropped)."
+                    else -> "The device check found your library's hardest $name file too demanding here (${measured.dropped} of ${measured.shown + measured.dropped} frames dropped)."
                 }
                 findings += PlaybackFinding(
                     "$name is decoded in software here",
                     "This device has no $name decoder of its own, so Nitrate decodes it in software. $check If the picture stutters or breaks up, have the server convert it.",
                     listOfNotNull(
-                        PlaybackFix.ConvertPart(codec, "Convert this time", "From this moment, for this play: the server converts the picture; the sound goes as it is."),
+                        PlaybackFix.ConvertPart(codec, "Convert this time", "From this moment, for this play: the server converts the picture; the audio is sent as it is."),
                         alwaysConvert(codec, name, settings),
                     ),
                 )
@@ -282,11 +282,11 @@ object PlaybackDoctor {
             if (handles("VideoRangeTypeNotSupported")) findings += rangeFinding(video, caps, settings, plan)
             if (handles("VideoFramerateNotSupported", "RefFramesNotSupported", "AnamorphicVideoNotSupported", "InterlacedVideoNotSupported", "VideoRotationNotSupported")) {
                 val what = when {
-                    "InterlacedVideoNotSupported" in reasons -> "The video is interlaced (made for old TVs), and this device can't show it as it is"
-                    "AnamorphicVideoNotSupported" in reasons -> "The video uses stretched (anamorphic) pixels, which this device can't show as they are"
-                    "VideoFramerateNotSupported" in reasons -> "The video's frame rate is more than this device's decoder takes"
-                    "VideoRotationNotSupported" in reasons -> "The video is stored rotated, which this device can't undo itself"
-                    else -> "The video uses more reference frames than this device's decoder takes"
+                    "InterlacedVideoNotSupported" in reasons -> "The video is interlaced (made for old TVs), and this device cannot show it as it is"
+                    "AnamorphicVideoNotSupported" in reasons -> "The video uses stretched (anamorphic) pixels, which this device cannot show as they are"
+                    "VideoFramerateNotSupported" in reasons -> "The video's frame rate is higher than this device's decoder supports"
+                    "VideoRotationNotSupported" in reasons -> "The video is stored rotated, which this device cannot undo itself"
+                    else -> "The video uses more reference frames than this device's decoder supports"
                 }
                 findings += PlaybackFinding("The picture needs converting", "$what, so the server converts the picture.", liftLevelLimits(video, settings) + versionFixes(plan),
                     adminTip = "A version encoded for playback devices (for example H.264 or HEVC, progressive) would play directly.")
@@ -305,7 +305,7 @@ object PlaybackDoctor {
             findings += audioFinding(audio, reasons, streams, caps, settings, pictureTouched = videoTouched(reasons, burnIn, forcedTranscode))
         }
         if (handles("AudioIsExternal")) findings += PlaybackFinding(
-            "The sound is a separate file",
+            "The audio is a separate file",
             "This audio track is stored next to the video as its own file, so the server joins the two as it streams.",
             otherAudio(streams, audio, caps, settings, external = false),
         )
@@ -317,16 +317,16 @@ object PlaybackDoctor {
 
         if (handles("ContainerNotSupported")) findings += PlaybackFinding(
             "Repackaged for this device",
-            "This device doesn't open ${plan.source.container?.uppercase()?.let { "$it files" } ?: "this kind of file"}, so the server " +
+            "This device does not open ${plan.source.container?.uppercase()?.let { "$it files" } ?: "this kind of file"}, so the server " +
                 "repackages it as it streams. Nothing is re-encoded and nothing is lost.",
         )
         if (handles("StreamCountExceedsLimit")) findings += PlaybackFinding(
             "Too many tracks",
-            "The file holds more tracks than this device opens at once, so the server sends only the ones you're using.",
+            "The file holds more tracks than this device opens at once, so the server sends only the ones you are using.",
         )
         if (handles("UnknownVideoStreamInfo")) findings += PlaybackFinding(
-            "The server doesn't know this file well",
-            "Jellyfin hasn't fully analysed this file's video, so it plays it safe and converts it.",
+            "The server does not know this file well",
+            "Jellyfin has not fully analysed this file's video, so it plays it safe and converts it.",
             adminTip = "Refreshing the item's metadata (or a library scan) usually lets the server read the file properly.",
         )
         if (handles("DirectPlayError") && !forcedTranscode) findings += PlaybackFinding(
@@ -366,8 +366,8 @@ object PlaybackDoctor {
         }
         val summary = when (quality) {
             PlaybackQuality.ORIGINAL -> "The file goes to this device untouched: best quality, no work for the server."
-            PlaybackQuality.REPACKAGED -> "Same picture and sound; the server only rewraps the file as it streams."
-            PlaybackQuality.SOUND_CONVERTED -> if (video == null) "The server converts the sound for this device." else "The picture is sent as it is; only the sound is converted."
+            PlaybackQuality.REPACKAGED -> "Same picture and audio; the server only rewraps the file as it streams."
+            PlaybackQuality.SOUND_CONVERTED -> if (video == null) "The server converts the audio for this device." else "The picture is sent as it is; only the audio is converted."
             PlaybackQuality.PICTURE_CONVERTED -> "The server re-encodes the picture: this costs some quality and a lot of server power."
         }
         return PlaybackDiagnosis(quality, summary, findings.filter { plan.method != PlayMethod.DIRECT_PLAY || it.fixes.isNotEmpty() })
@@ -452,11 +452,11 @@ object PlaybackDoctor {
         val h = video.height
         val refs = video.refFrames?.takeIf { codec == "h264" && it > 1 }
         val refsNeed = if (refs != null && w != null && h != null) CodecLevels.h264LevelForRefs(refs, w, h) else null
-        val convertNow = PlaybackFix.ConvertPart(codec, "Convert this time", "From this moment, for this play: the server converts the picture; the sound goes as it is.")
+        val convertNow = PlaybackFix.ConvertPart(codec, "Convert this time", "From this moment, for this play: the server converts the picture; the audio is sent as it is.")
         val dropping = "It has dropped about $perMinute frames a minute here."
         return when {
             rated != null && fileLevel != null && fileLevel > rated -> PlaybackFinding(
-                "The picture stutters: the file asks more than the decoder is rated for",
+                "The picture stutters: the file demands more than the decoder is rated for",
                 "$dropping This file is $name level ${CodecLevels.label(codec, fileLevel)}; this device's $name decoder is rated ${CodecLevels.label(codec, rated)}. Have the server convert it.",
                 listOfNotNull(
                     convertNow,
@@ -472,7 +472,7 @@ object PlaybackDoctor {
                 PlaybackFinding(
                     "The picture stutters: too many reference frames for the decoder",
                     "$dropping This file uses $refs reference frames at ${h}p, which takes level ${CodecLevels.label(codec, refsNeed)}" +
-                        (fileLevel?.let { " (it's labelled ${CodecLevels.label(codec, it)})" } ?: "") +
+                        (fileLevel?.let { " (it is labelled ${CodecLevels.label(codec, it)})" } ?: "") +
                         "; this device's $name decoder is rated ${CodecLevels.label(codec, rated)}, which holds $holds at that size. Have the server convert it.",
                     listOfNotNull(
                         convertNow,
@@ -516,8 +516,8 @@ object PlaybackDoctor {
         val decoder = codec?.let { caps.video[it] }
         val detail = listOfNotNull(video.profile, video.bitDepth?.let { "$it-bit" }).joinToString(", ")
         return if (decoder == null) PlaybackFinding(
-            "This device can't decode $name",
-            "There's no $name decoder on this device, so the server converts the picture.",
+            "This device cannot decode $name",
+            "There is no $name decoder on this device, so the server converts the picture.",
             versionFixes(plan) + listOfNotNull(
                 codec?.takeIf { it in DeviceCapabilities.VIDEO_CODECS }?.let {
                     PlaybackFix.Change(SettingsChange.ForceAllow(it), "Try $name anyway", "Some devices play more than they report. If it fails, Nitrate goes back to converting.")
@@ -552,7 +552,7 @@ object PlaybackDoctor {
             fixes += PlaybackFix.Change(SettingsChange.ForceAllow(codec), "Allow $size $name anyway", "Software decoding may stutter. If it fails, Nitrate goes back to converting.")
         }
         if (decoder != null && height > decoder.maxHeight) reasons += "this device's $name decoder only goes up to ${decoder.maxHeight}p"
-        val text = if (reasons.isEmpty()) "The video is $size, more than this device takes, so the server scales it down." else
+        val text = if (reasons.isEmpty()) "The video is $size, more than this device supports, so the server scales it down." else
             "The video is $size, but ${reasons.joinToString("; ")}. The server scales it down."
         return PlaybackFinding("The video is too large for this device", text, fixes + versionFixes(plan))
     }
@@ -566,12 +566,12 @@ object PlaybackDoctor {
                 "10-bit $name is turned off in this device's Picture & sound settings (Advanced)."
             }
             codec != null && caps.video[codec]?.softwareTenBit == true && (video.height ?: 0) > CapabilityRules.SOFTWARE_MAX_HEIGHT ->
-                "This device decodes 10-bit $name only in software, which keeps to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p; this one is ${video.height}p, so the server converts it."
+                "This device decodes 10-bit $name only in software, which is limited to ${CapabilityRules.SOFTWARE_MAX_HEIGHT}p; this one is ${video.height}p, so the server converts it."
             codec != null && caps.video[codec]?.tenBit == false -> {
                 fixes += PlaybackFix.Change(SettingsChange.AllowTenBit(codec), "Try 10-bit $name", "Many devices play 10-bit without saying so. The playback test can check for sure.")
-                "This device doesn't report 10-bit $name, so the server converts the picture to 8-bit."
+                "This device does not report 10-bit $name, so the server converts the picture to 8-bit."
             }
-            else -> "The video is ${video.bitDepth ?: 10}-bit, more than this device's decoder takes, so the server converts it."
+            else -> "The video is ${video.bitDepth ?: 10}-bit, more than this device's decoder supports, so the server converts it."
         }
         return PlaybackFinding("10-bit video", text, fixes + versionFixes(plan))
     }
@@ -584,9 +584,9 @@ object PlaybackDoctor {
             return PlaybackFinding("$name is converted here", text, fixes + versionFixes(plan))
         }
         val profile5 = range == "DOVI"
-        val text = if (profile5) "This video is Dolby Vision with no HDR10 layer to fall back on, and this display doesn't do Dolby Vision, so the server converts its colours to SDR."
-        else "This display doesn't show $name, so the server converts the colours to SDR (tone mapping). Colours may look flatter than intended."
-        return PlaybackFinding("$name isn't shown on this display", text, versionFixes(plan),
+        val text = if (profile5) "This video is Dolby Vision with no HDR10 layer to fall back on, and this display does not support Dolby Vision, so the server converts its colours to SDR."
+        else "This display does not show $name, so the server converts the colours to SDR (tone mapping). Colours may look flatter than intended."
+        return PlaybackFinding("$name is not shown on this display", text, versionFixes(plan),
             adminTip = "Hardware tone mapping on the server keeps this smooth; an SDR or HDR10 version would play directly.")
     }
 
@@ -612,28 +612,28 @@ object PlaybackDoctor {
         val text = when {
             bitrate == null -> "The file is more than the bitrate limit allows, so the server sends a smaller stream."
             bitrate > settings.maxBitrate -> "The file needs ${mbps(bitrate)}, but this device's limit is ${mbps(settings.maxBitrate)}, so the server sends a smaller stream."
-            else -> "The file needs ${mbps(bitrate)}. That's within this device's limit, so the limit is likely the server's own for your account."
+            else -> "The file needs ${mbps(bitrate)}. That is within this device's limit, so the limit is likely the server's own for your account."
         }
         return PlaybackFinding("The file is bigger than the limit", text, fixes,
-            adminTip = "If you're away from home, the server's remote streaming limit for your account may apply (Dashboard → Users → your user).")
+            adminTip = "If you are away from home, the server's remote streaming limit for your account may apply (Dashboard → Users → your user).")
     }
 
     private fun audioFinding(audio: MediaStream, reasons: Set<String>, streams: List<MediaStream>, caps: DeviceCapabilities, settings: PlaybackSettings, pictureTouched: Boolean): PlaybackFinding {
         val codec = audio.codec?.lowercase()
         val name = codecName(codec)
         val others = otherAudio(streams, audio, caps, settings, external = true)
-        val reassure = if (pictureTouched) "" else " The picture isn't touched."
+        val reassure = if (pictureTouched) "" else " The picture is not touched."
         codec?.let { settingsBlocks(it, name, settings) }?.let { (text, fixes) ->
-            return PlaybackFinding("$name sound is turned off here", text + reassure, fixes + others)
+            return PlaybackFinding("$name audio is turned off here", text + reassure, fixes + others)
         }
         val supported = codec?.let { caps.audio[it]?.supported } == true
         val text = when {
             "AudioChannelsNotSupported" in reasons -> "This track has ${audio.channelLayout ?: "${audio.channels ?: "more"} channels"}, more than this device plays, so the server mixes it down."
             "SecondaryAudioNotSupported" in reasons -> "This device only plays a file's first audio track, so the server sends the one you picked on its own."
-            !supported -> "This device can't decode $name sound or pass it to a receiver, so the server converts it."
-            else -> "This $name track is a kind this device's decoder doesn't take, so the server converts it."
+            !supported -> "This device cannot decode $name audio or pass it to a receiver, so the server converts it."
+            else -> "This $name track is a type this device's decoder does not support, so the server converts it."
         }
-        return PlaybackFinding("The sound needs converting", text + reassure, others)
+        return PlaybackFinding("The audio needs converting", text + reassure, others)
     }
 
     /** Audio tracks this device plays as they are, the same language first. */
@@ -660,9 +660,9 @@ object PlaybackDoctor {
         val image = subtitleMimeType(subtitle.codec) == null
         val why = when {
             // Media3 draws PGS and DVD subtitles itself; the converted stream (MPEG-TS) just can't carry them.
-            image && drawsImages && convertedAnyway -> "The server converts this video for another reason, and $name subtitles can't travel in the converted stream"
-            image -> "$name subtitles are pictures, and this device can't draw them"
-            else -> "This device can't show these $name subtitles itself"
+            image && drawsImages && convertedAnyway -> "The server converts this video for another reason, and $name subtitles cannot be carried in the converted stream"
+            image -> "$name subtitles are pictures, and this device cannot draw them"
+            else -> "This device cannot show these $name subtitles itself"
         }
         return PlaybackFinding(
             "Subtitles are being burned in",

@@ -223,7 +223,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
 private fun captionChoice(display: RowDisplay, onChange: (RowDisplay) -> Unit) {
     val page = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize
     val order = listOf<dev.nitrate.core.pages.CaptionSize?>(null) + dev.nitrate.core.pages.CaptionSize.entries
-    ChoiceItem("Caption", display.captionSize?.label ?: "Page's (${page.label})") {
+    ChoiceItem("Caption", display.captionSize?.label ?: "Page default (${page.label})") {
         onChange(display.copy(captionSize = order[(order.indexOf(display.captionSize) + 1) % order.size]))
     }
 }

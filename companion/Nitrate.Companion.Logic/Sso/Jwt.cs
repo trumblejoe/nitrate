@@ -50,7 +50,7 @@ public static class Jwt
         }
         catch (Exception e) when (e is FormatException or JsonException)
         {
-            throw new TokenException("The token couldn't be read");
+            throw new TokenException("The token could not be read");
         }
     }
 

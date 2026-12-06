@@ -35,14 +35,14 @@ object CompanionStatus {
         val companion = info.getOrElse { e ->
             return ServerSettingsGroup(
                 "Nitrate Companion", where,
-                listOf(ServerSetting("Plugin", "Not answering", SettingReach.APPLIES, "Couldn't ask the server: ${e.message ?: "no answer"}. Its features are hidden until it answers.")),
+                listOf(ServerSetting("Plugin", "Not answering", SettingReach.APPLIES, "Could not reach the server: ${e.message ?: "no answer"}. Its features are hidden until it answers.")),
             )
         } ?: return ServerSettingsGroup(
             "Nitrate Companion", where,
             listOf(
                 ServerSetting(
                     "Plugin", "Not installed", SettingReach.APPLIES,
-                    "Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary need it. " +
+                    "Chat, shared screenplays, channels, watch groups, single sign-on, search what people say and the watch diary require it. " +
                         "An admin adds Nitrate's plugin repository under Dashboard → Plugins → Repositories, installs Nitrate Companion, then restarts Jellyfin.",
                 ),
             ),
@@ -52,7 +52,7 @@ object CompanionStatus {
             val on = id in companion.features
             val note = when {
                 on && id == "lines" -> indexed?.let { (titles, lines) ->
-                    if (titles == 0) "Nothing indexed yet: the \"Index spoken lines\" task runs nightly (Dashboard → Scheduled tasks to run it now)."
+                    if (titles == 0) "Nothing has been indexed yet. The \"Index spoken lines\" task runs nightly; to run it now, go to Dashboard → Scheduled tasks."
                     else "$titles titles, $lines lines indexed."
                 }
                 on -> what
@@ -65,7 +65,7 @@ object CompanionStatus {
             "Nitrate Companion", where,
             listOf(ServerSetting("Plugin", "Installed and answering", SettingReach.APPLIES), ServerSetting("Version", companion.version, SettingReach.INFO)) +
                 features +
-                listOfNotNull(unknown.takeIf { it.isNotEmpty() }?.let { ServerSetting("Newer features", it.joinToString(), SettingReach.INFO, "This plugin offers more than this version of Nitrate uses: update the app.") }),
+                listOfNotNull(unknown.takeIf { it.isNotEmpty() }?.let { ServerSetting("Newer features", it.joinToString(), SettingReach.INFO, "This plugin offers more than this version of Nitrate uses. Update the app.") }),
         )
     }
 }

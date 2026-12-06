@@ -73,7 +73,7 @@ fun OfflineScreen(
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Working offline", style = MaterialTheme.typography.displaySmall)
             Text(
-                "Can't reach ${repository.serverUrl ?: "your server"} at any of its addresses · checking every 30 seconds",
+                "Cannot reach ${repository.serverUrl ?: "your server"} at any of its addresses · checking every 30 seconds",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

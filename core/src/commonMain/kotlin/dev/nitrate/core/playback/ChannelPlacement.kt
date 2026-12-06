@@ -47,7 +47,7 @@ object ChannelPlacement {
 
     /** The judgement in a line. */
     fun words(p: Placement?, channels: Int?): String = when {
-        p == null && channels != null && channels < 6 -> "Mixed down to $channels channels before leaving the device, so placement couldn't be checked"
+        p == null && channels != null && channels < 6 -> "Mixed down to $channels channels before leaving the device, so placement could not be checked"
         p == null -> "Placement not checked"
         p.placed -> "Every speaker on its own channel"
         else -> "Speakers in the wrong place: " + p.misplaced.joinToString("; ")

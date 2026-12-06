@@ -197,7 +197,7 @@ namespace Nitrate.Companion.Credits
         protected override string FallbackName => "Find scenes in the credits";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Reads the end of films (and episodes tagged as having one) so Nitrate can skip to scenes during and after the credits.";
+        protected override string FallbackDescription => "Reads the end of films and episodes so every app can skip the final credits, and Nitrate can skip to scenes during and after them.";
 
         /// <inheritdoc />
         protected override TimeSpan DefaultTime => TimeSpan.FromHours(4);
@@ -235,7 +235,7 @@ namespace Nitrate.Companion.Recommendations
         protected override string FallbackName => "Make \"Because you watched\"";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Works out each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home doesn't ask for them as it opens.";
+        protected override string FallbackDescription => "Prepares each person's \"Because you watched\" rows overnight from the server's database (no media files are read), so Nitrate's Home does not have to request them when it opens.";
 
         /// <inheritdoc />
         protected override TimeSpan DefaultTime => TimeSpan.FromHours(2);
@@ -254,7 +254,7 @@ namespace Nitrate.Companion.Lines
         protected override string FallbackName => "Index spoken lines";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Reads the subtitles of films and episodes so Nitrate can search what people say.";
+        protected override string FallbackDescription => "Reads the subtitles of films and episodes so Nitrate can search what people say and identify each subtitle track's kind (full, signs and songs, hearing-impaired) from its content.";
 
         /// <inheritdoc />
         protected override TimeSpan DefaultTime => TimeSpan.FromHours(3);
@@ -273,7 +273,7 @@ namespace Nitrate.Companion.Timing
         protected override string FallbackName => "Check files' timing";
 
         /// <inheritdoc />
-        protected override string FallbackDescription => "Looks at how each film and episode was made for things that put sound and picture out of step (an offset at the start, gaps, faulty timestamps), listed in Nitrate's Library health.";
+        protected override string FallbackDescription => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Nitrate's Library health. It also measures the peak bitrate of large files for the apps' network check.";
 
         /// <inheritdoc />
         protected override TimeSpan DefaultTime => TimeSpan.FromHours(4.5);

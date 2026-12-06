@@ -332,16 +332,16 @@ public class SkipsController : ControllerBase
             var neighbours = new[] { i - 1, i + 1 }.Where(j => j >= 0 && j < group.Count && prints[j] != null).Select(j => prints[j]!).ToList();
             if (neighbours.Count == 0)
             {
-                hints.Add(new SkipHint(e.Id, null, null, "No episode beside it read yet"));
+                hints.Add(new SkipHint(e.Id, null, null, "No neighbouring episode has been read yet"));
                 continue;
             }
 
             var best = IntroFinder.Closest(print, neighbours);
             hints.Add(best is { } b
                 ? new SkipHint(e.Id, b.StartMs, b.LengthMs, b.LengthMs > IntroFinder.MaxMs
-                    ? "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ": longer than an intro (2.5 min at most): a two-parter or a recap?"
-                    : "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs 15 s)")
-                : new SkipHint(e.Id, null, null, "Shares no sound with the episodes beside it in the first " + searched + ": the intro may start later, or change each episode"));
+                    ? "Shares " + Seconds(b.LengthMs) + " at " + Clock(b.StartMs) + ", longer than an intro (2.5 min at most): a two-part episode or a recap?"
+                    : "Closest: " + Seconds(b.LengthMs) + " shared at " + Clock(b.StartMs) + " (an intro needs at least 15 s)")
+                : new SkipHint(e.Id, null, null, "Shares no audio with the neighbouring episodes in the first " + searched + ": the intro may start later, or change in each episode"));
         }
 
         return Ok(hints);

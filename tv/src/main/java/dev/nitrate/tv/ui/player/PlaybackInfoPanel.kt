@@ -90,7 +90,7 @@ fun PlaybackInfoPanel(
             }
             val sound = audio?.rows().orEmpty()
             if (sound.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Sound", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+                Text("Audio", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
                 InfoRows(sound)
             }
         }

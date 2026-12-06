@@ -13,7 +13,7 @@ enum class SoundMode(val label: String, val detail: String) {
 
     companion object {
         /** Anything but Normal decodes sound that would otherwise go to a receiver untouched. */
-        const val RECEIVER_NOTE = "Clearer dialogue and Night decode sound here that would otherwise go to a receiver as it is (no Atmos while on)."
+        const val RECEIVER_NOTE = "Clearer dialogue and Night decode audio here that would otherwise go to a receiver as it is (no Atmos while on)."
 
         fun of(settings: PlaybackSettings): SoundMode = when {
             settings.nightMode -> NIGHT

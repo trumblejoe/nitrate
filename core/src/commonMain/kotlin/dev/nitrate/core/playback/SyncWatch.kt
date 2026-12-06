@@ -3,7 +3,7 @@ package dev.nitrate.core.playback
 /** What knocked sound and picture out of step while playing, in plain words. */
 enum class SyncTrouble(val title: String) {
     /** The sound ran out of data several times: each gap can leave it a little off the picture. */
-    SOUND_GAPS("Sound kept running dry"),
+    SOUND_GAPS("Audio kept running out of data"),
     /** Frames went to the screen after their time, again and again: the picture fell behind the sound. */
     PICTURE_LATE("Picture behind the sound"),
     /** The sound output failed and restarted. */
@@ -154,8 +154,8 @@ class SyncWatch {
                 SyncWarning(
                     SyncTrouble.DRIFT,
                     "Sound and picture drifted apart $fixes times (about ${kotlin.math.abs(offset)} ms each time)${if (passedThrough) " with $context" else ""}. Each time it was lined up again; " +
-                        if (passedThrough) "letting this device decode the sound instead usually stops it for good."
-                        else "this device decodes this sound itself and is falling behind with it, so having the server convert just the sound usually stops it.",
+                        if (passedThrough) "letting this device decode the audio instead usually stops it for good."
+                        else "this device decodes this audio itself and is falling behind with it, so having the server convert just the audio usually stops it.",
                     convertHelps = !passedThrough,
                 ),
             )
@@ -182,7 +182,7 @@ class SyncWatch {
         if (underruns.size >= UNDERRUNS) raise(
             SyncWarning(
                 SyncTrouble.SOUND_GAPS,
-                "The sound ran out of data ${underruns.size} times in a minute, which can leave it a little off the picture. " +
+                "The audio ran out of data ${underruns.size} times in a minute, which can leave it a little off the picture. " +
                     "Usually a slow network or a busy device; reloading from here lines them up again.",
                 convertHelps = true,
             ),

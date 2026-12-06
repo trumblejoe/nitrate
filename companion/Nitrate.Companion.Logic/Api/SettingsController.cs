@@ -116,18 +116,18 @@ public class SettingsController : ControllerBase
     {
         new LogicSettingsSection(
             "Group chat",
-            "Each watch group has one conversation per title, kept for the people who were there. A conversation is deleted once its newest message is older than this; one someone there made a favourite (the heart in the apps) is never deleted.",
+            "Each watch group has one conversation per title, kept for the people who were there. A conversation is deleted once its newest message is older than this; a conversation that someone there marked as a favourite (the heart in the apps) is never deleted.",
             new[]
             {
-                new LogicSetting(ChatDays, "Delete conversations after (days)", "Counted from the newest message. 3650 (ten years) unless changed; 0: never deleted.", "number", JsonSerializer.SerializeToElement(chats.DeleteAfterDays)),
-                new LogicSetting(ChatKeepFrom, "Always keep conversations with these people", "To remember someone: a conversation with a message from anyone ticked here is never deleted.", "users", JsonSerializer.SerializeToElement(chats.Kept.Select(g => g.ToString("D")).ToList())),
+                new LogicSetting(ChatDays, "Delete conversations after (days)", "Counted from the newest message. The default is 3650 (ten years); 0 means never.", "number", JsonSerializer.SerializeToElement(chats.DeleteAfterDays)),
+                new LogicSetting(ChatKeepFrom, "Always keep conversations with these people", "A conversation with a message from anyone ticked here is never deleted, for example to remember someone.", "users", JsonSerializer.SerializeToElement(chats.Kept.Select(g => g.ToString("D")).ToList())),
             }),
         new LogicSettingsSection(
             "Metadata editors",
-            "People ticked here can edit titles' details, matches and images, and refresh them, in Nitrate's apps, as an administrator can (never files or paths). Every change is logged, and an administrator can undo detail changes from the log.",
+            "People ticked here can edit titles' details, matches and images, and refresh them in Nitrate's apps, as an administrator can (but never files or paths). Every change is logged, and an administrator can undo detail changes from the log.",
             new[]
             {
-                new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here edits every library; to limit someone to some libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
+                new LogicSetting(MetadataEditors, "Metadata editors", "Someone ticked here can edit every library; to limit someone to certain libraries, choose them in a Nitrate app (Settings, Metadata editors).", "users", JsonSerializer.SerializeToElement(editors.Select(e => e.UserId.ToString("D")).ToList())),
             }),
     });
 

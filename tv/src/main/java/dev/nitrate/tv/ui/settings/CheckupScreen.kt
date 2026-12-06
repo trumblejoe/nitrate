@@ -87,9 +87,9 @@ fun CheckupScreen(
             Text("Checkup", style = MaterialTheme.typography.headlineMedium)
             Text(
                 when {
-                    facts == null -> "Looking…"
+                    facts == null -> "Loading…"
                     Checkup.dueCount(items) == 0 -> "All up to date"
-                    else -> "${Checkup.dueCount(items)} to run · results stay, changes are only offered"
+                    else -> "${Checkup.dueCount(items)} to run · results are kept, changes are only offered"
                 },
                 style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
@@ -97,7 +97,7 @@ fun CheckupScreen(
             val due = Checkup.runOrder(items)
             if (due.isNotEmpty() || phonePlan != null) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 if (due.isNotEmpty()) Button(onClick = onRunDue, modifier = Modifier.focusRequester(first)) {
-                    Text("Run what's due (${due.size})")
+                    Text("Run due checks (${due.size})")
                 }
                 // The parts a phone can do, asked of the household's phones: fewer questions here.
                 if (phonePlan != null) OutlinedButton(
@@ -129,7 +129,7 @@ fun CheckupScreen(
         val groups = listOf(
             "To run" to items.filter { it.due },
             "Up to date" to items.filter { it.state == CheckupState.UP_TO_DATE },
-            "Not here" to items.filter { it.state == CheckupState.NOT_HERE },
+            "Not available here" to items.filter { it.state == CheckupState.NOT_HERE },
         ).filter { it.second.isNotEmpty() }
         groups.forEachIndexed { g, (title, list) ->
             item(key = "h/$title") { Heading(title) }
@@ -146,7 +146,7 @@ fun CheckupScreen(
         }
         val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
         if (outputs.size > 1 || outputs.any { !it.inUse }) {
-            item(key = "outputs") { Heading("Sound outputs") }
+            item(key = "outputs") { Heading("Audio outputs") }
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
                     selected = false, onClick = { if (o.inUse) onOpen(CheckupPart.SPEAKERS) },
@@ -172,7 +172,7 @@ fun CheckupScreen(
             ListItem(
                 selected = false, onClick = { confirmUpdated = true },
                 headlineContent = { Text("TV or receiver updated") },
-                supportingContent = { Text("For ones that don't say · their timing checks come due") },
+                supportingContent = { Text("For devices that do not report it · their timing checks become due") },
                 trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.widthIn(max = 860.dp),
             )
@@ -183,7 +183,7 @@ fun CheckupScreen(
                 Heading("Formats")
                 ListItem(
                     selected = false, onClick = onFormats,
-                    headlineContent = { Text("⚠ $disagree disagree") },
+                    headlineContent = { Text("Warning: $disagree disagree") },
                     supportingContent = { Text("What this device plays") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
@@ -209,7 +209,7 @@ fun CheckupScreen(
                 ListItem(
                     selected = false, onClick = { container.setup.runOnly(newSteps.toSet()) },
                     headlineContent = { Text(newSteps.joinToString(" · ") { it.title }) },
-                    supportingContent = { Text("Only these · nothing else asked again") },
+                    supportingContent = { Text("Only these · nothing else is asked again") },
                     trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.widthIn(max = 720.dp),
                 )
@@ -265,7 +265,7 @@ fun CheckupScreen(
         undo.forEach { d ->
             Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyLarge)
         }
-        Text("Check results stay", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Check results are kept", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 12.dp)) {
             Button(onClick = {
                 confirmUndo = false

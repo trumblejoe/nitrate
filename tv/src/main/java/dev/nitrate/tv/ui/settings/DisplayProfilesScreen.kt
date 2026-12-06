@@ -90,7 +90,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
                 selected = p.id == active,
                 onClick = { container.childTime.leave { scope.launch { store.useProfile(user, p.id); status = "This TV now uses ${p.name}" } } },
                 headlineContent = { Text(p.name) },
-                supportingContent = if (p.id == active) { { Text("✓ This TV") } } else null,
+                supportingContent = if (p.id == active) { { Text("In use on this TV") } } else null,
                 modifier = Modifier.widthIn(max = 760.dp).then(if (p.id == mine.first().id) Modifier.focusRequester(first) else Modifier),
             )
         }
@@ -129,7 +129,7 @@ fun DisplayProfilesScreen(container: AppContainer) {
         val confirm = remember { FocusRequester() }
         TvDialog({ deleting = false }) {
             Text("Delete “$activeName” everywhere?", style = MaterialTheme.typography.headlineSmall)
-            Text("This can't be undone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("This cannot be undone.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             ListItem(selected = false, onClick = { deleting = false }, headlineContent = { Text("Keep it") }, modifier = Modifier.focusRequester(confirm))
             ListItem(selected = false, onClick = { val n = activeName; scope.launch { store.deleteProfile(user, active); deleting = false; status = "Deleted $n" } }, headlineContent = { Text("Delete") })
         }

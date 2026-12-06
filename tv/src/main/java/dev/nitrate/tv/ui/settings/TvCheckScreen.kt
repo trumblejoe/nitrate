@@ -333,7 +333,7 @@ fun TvCheckScreen(
         if (list.isEmpty()) {
             if (watcher != null) endWatching(
                 when {
-                    all.isEmpty() -> "Needs the Nitrate Companion on your server"
+                    all.isEmpty() -> "Requires the Nitrate Companion on your server"
                     fresh -> dev.nitrate.core.setup.PhoneCheck.NOTHING_NEW
                     else -> dev.nitrate.core.setup.PhoneCheck.NOTHING_HERE
                 },
@@ -354,8 +354,8 @@ fun TvCheckScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("TV & receiver check", style = MaterialTheme.typography.headlineMedium)
                 when {
-                    clips == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    clips!!.isEmpty() -> Text("Needs the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    clips == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    clips!!.isEmpty() -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         val all = runList(toRun(questions))
                         Button(onClick = { if (all.isNotEmpty()) { watchedRun = watcher != null; queue = all.drop(1); play(all.first()) } }, modifier = Modifier.focusRequester(first)) {
@@ -379,7 +379,7 @@ fun TvCheckScreen(
         listOf(
             "Picture: does the TV switch?" to questions.filter { it.isPicture },
             "Picture: does it look right?" to questions.filter { it.isLook },
-            "Sound: what does the receiver show?" to questions.filter { !it.isPicture && !it.isDecode && !it.isLook },
+            "Audio: what does the receiver show?" to questions.filter { !it.isPicture && !it.isDecode && !it.isLook },
             "Decoding: does it play here?" to questions.filter { it.isDecode },
             "Measured by your phone" to phoneQuestions,
         ).forEach { (title, group) ->
@@ -399,13 +399,13 @@ fun TvCheckScreen(
                     modifier = if (askedFrom == clip.id) Modifier.focusRequester(askedLine) else Modifier,
                     headlineContent = { Text(clip.title) },
                     supportingContent = {
-                        Text(clip.lookFor + if (watcher == null && PhoneWatch.isPhoneOnly(clip)) " · needs your phone" else "", style = MaterialTheme.typography.bodySmall)
+                        Text(clip.lookFor + if (watcher == null && PhoneWatch.isPhoneOnly(clip)) " · requires your phone" else "", style = MaterialTheme.typography.bodySmall)
                     },
                     trailingContent = {
                         s?.let {
                             if (clip.isDecode) Text(
                                 when {
-                                    it.error != null -> "Doesn't play"
+                                    it.error != null -> "Does not play"
                                     it.format == TvCheck.INTERLACED -> when (it.answer) { Answer.YES -> "Smooth"; Answer.NO -> "Combed"; Answer.UNSURE -> "Not sure" }
                                     else -> when (it.answer) { Answer.YES -> "Plays"; Answer.NO -> "Stutters"; Answer.UNSURE -> "Not sure" }
                                 } + (it.decoder?.let { d -> " · ${TvCheck.decoderKind(d)}" } ?: ""),
@@ -591,8 +591,8 @@ fun TvCheckScreen(
             Text(
                 when {
                     clip.format == TvCheck.INTERLACED -> "Were the moving bars' edges smooth?"
-                    clip.format == TvCheck.BLACK_LEVEL -> "Bars 1 to 5 all showed, and nothing under the ×?"
-                    clip.format == TvCheck.FILM_GRAIN -> "Fine moving grain over the grey?"
+                    clip.format == TvCheck.BLACK_LEVEL -> "Did bars 1 to 5 all show, with nothing under the ×?"
+                    clip.format == TvCheck.FILM_GRAIN -> "Was there fine moving grain over the grey?"
                     clip.isDecode -> "Did it play smoothly?"
                     clip.isPicture -> "Did the TV show it?"
                     else -> "Did the receiver show it?"
@@ -608,11 +608,11 @@ fun TvCheckScreen(
                 when {
                     displayHdr == null || wanted == null -> {}
                     displayHdr.isEmpty() ->
-                        Text("This box says the TV takes no HDR: it shows HDR as ordinary picture, so the TV shows SDR · a TV that does HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text("This box reports that the TV accepts no HDR: it shows HDR as an ordinary picture, so the TV shows SDR · for a TV that supports HDR: Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.bodyMedium, color = Amber)
                     wanted in displayHdr ->
-                        Text("This box says the TV takes $wanted: it's sent as $wanted · no badge on this TV? Not sure is fine", style = MaterialTheme.typography.bodyMedium, color = Green)
+                        Text("This box reports that the TV accepts $wanted: it is sent as $wanted · no badge on this TV? Not sure is fine", style = MaterialTheme.typography.bodyMedium, color = Green)
                     else ->
-                        Text("This box says the TV takes ${displayHdr.sorted().joinToString(", ")}, not $wanted: it's sent as ${if ("HDR10" in displayHdr) "HDR10" else "ordinary picture"}", style = MaterialTheme.typography.bodyMedium, color = Amber)
+                        Text("This box reports that the TV accepts ${displayHdr.sorted().joinToString(", ")}, not $wanted: it is sent as ${if ("HDR10" in displayHdr) "HDR10" else "an ordinary picture"}", style = MaterialTheme.typography.bodyMedium, color = Amber)
                 }
             }
             val firstAnswer = remember { FocusRequester() }

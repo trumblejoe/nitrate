@@ -1386,6 +1386,6 @@ private fun unsupported(): Nothing = throw UnsupportedOperationException("Not su
  */
 class ItemUnavailable(val itemId: String) : Exception(MESSAGE) {
     companion object {
-        const val MESSAGE = "You can't open this on this server. It's in a library your account doesn't have, or above your account's parental rating (or it was removed). Your server's admin can change that."
+        const val MESSAGE = "You cannot open this on this server. It is in a library your account cannot access, or above your account's parental rating (or it was removed). Your server's admin can change that."
     }
 }

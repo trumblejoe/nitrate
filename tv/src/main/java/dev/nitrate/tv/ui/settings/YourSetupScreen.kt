@@ -92,7 +92,7 @@ fun YourSetupScreen(
     ) {
         Text("Your setup", style = MaterialTheme.typography.headlineMedium)
         Text(
-            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { "sound up to $it channels" }).joinToString(" · ").ifEmpty { "Read live from this box" },
+            listOfNotNull(s.wiringNow?.label, output?.maxChannels?.let { "audio up to $it channels" }).joinToString(" · ").ifEmpty { "Read live from this box" },
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         verdicts.forEachIndexed { i, v ->
@@ -129,17 +129,17 @@ fun YourSetupScreen(
                 v.offers.forEach { o -> OutlinedButton(onClick = { update { o.change.apply(it) } }) { Text(o.label) } }
             }
         }
-        Text("How it's connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("How it is connected", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         WiringRow(s, update)
-        Text("Look closer", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+        Text("Take a closer look", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
         ScreenSheetRow({ container.platform.hdmiReport() }, s, update, sendLog = { container.server.sendClientLog(it) })
         WiringGuideRow(s, output?.name)
         ListItem(selected = false, onClick = { straightIn = true }, headlineContent = { Text("Test straight into the TV") },
-            supportingContent = { Text(s.straightIn?.let { r -> "Done ${dateOf(r.atMs)}: " + (r.hdr.sorted().joinToString(", ").ifEmpty { "no HDR offered" }) } ?: "Tells a TV without HDR from something that drops it") })
+            supportingContent = { Text(s.straightIn?.let { r -> "Done ${dateOf(r.atMs)}: " + (r.hdr.sorted().joinToString(", ").ifEmpty { "no HDR offered" }) } ?: "Distinguishes a TV without HDR from a device that drops it") })
         ListItem(selected = false, onClick = onTvCheck, headlineContent = { Text("TV & receiver check") }, supportingContent = { Text("Plays clips and asks what the TV and receiver show") })
         ListItem(selected = false, onClick = onDevicePlays, headlineContent = { Text("What this device plays") }, supportingContent = { Text("Reported, checked and chosen, per format") })
         if (s.tvHdr != null) ListItem(selected = false, onClick = { update { it.copy(tvHdr = null) } }, headlineContent = { Text("Forget my answer about HDR") },
-            supportingContent = { Text(if (s.tvHdr == true) "You said your TV does HDR" else "You said your TV doesn't do HDR") })
+            supportingContent = { Text(if (s.tvHdr == true) "You said your TV supports HDR" else "You said your TV does not support HDR") })
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     if (guide) WiringGuideDialog(s, output?.name) { guide = false }
@@ -169,12 +169,12 @@ private fun StraightInTest(
         Text("Test straight into the TV", style = MaterialTheme.typography.headlineSmall)
         listOf(
             "Move the box's HDMI cable from the receiver to the TV, and switch the TV to that input",
-            "Wait here: the line below turns green once the box has read the TV (restart the box if it hasn't in a minute)",
+            "Wait here: the line below turns green once the box has read the TV (restart the box if it has not within a minute)",
             "Save, then put the cable back",
         ).forEachIndexed { n, step -> Text("${n + 1} · $step", style = MaterialTheme.typography.bodyLarge) }
         Text(
-            if (saved) "✓ Saved · put the box back the way it was"
-            else if (fresh) "✓ The box has read the TV: " + (hdr.joinToString(", ").ifEmpty { "no HDR offered" }) + " · sound " + (claims.orEmpty().joinToString(", ").ifEmpty { "decoded here" })
+            if (saved) "Saved · put the box back the way it was"
+            else if (fresh) "The box has read the TV: " + (hdr.joinToString(", ").ifEmpty { "no HDR offered" }) + " · audio " + (claims.orEmpty().joinToString(", ").ifEmpty { "decoded here" })
             else "Waiting for the box to read the TV…",
             style = MaterialTheme.typography.titleMedium,
             color = if (saved || fresh) Good else MaterialTheme.colorScheme.onSurfaceVariant,

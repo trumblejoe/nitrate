@@ -139,7 +139,7 @@ public class SsoService
     {
         if (!Settings.Ready)
         {
-            throw new InvalidOperationException("Single sign-on isn't set up on this server.");
+            throw new InvalidOperationException("Single sign-on is not set up on this server.");
         }
 
         Prune();
@@ -216,7 +216,7 @@ public class SsoService
         p.State = null;
         if (error is not null || code is null)
         {
-            p.Error = "The sign-in was refused: " + (errorDescription ?? error ?? "no code came back");
+            p.Error = "The sign-in was refused: " + (errorDescription ?? error ?? "no code was returned");
             return p;
         }
 
@@ -274,7 +274,7 @@ public class SsoService
                 : new List<string>();
             if (!groups.Contains(s.RequiredGroup, StringComparer.OrdinalIgnoreCase))
             {
-                throw new InvalidOperationException($"Your account isn't in the \"{s.RequiredGroup}\" group this server needs.");
+                throw new InvalidOperationException($"Your account is not in the \"{s.RequiredGroup}\" group this server requires.");
             }
         }
 
@@ -302,7 +302,7 @@ public class SsoService
         }
 
         throw new InvalidOperationException(
-            $"No Jellyfin account matches {username ?? email ?? subject ?? "you"}. Ask the server's admin to add one or link yours.");
+            $"No Jellyfin account matches {username ?? email ?? subject ?? "you"}. Ask the server's administrator to add one or to link yours.");
     }
 
     private async Task<JsonElement> Exchange(PendingSignIn p, string code, CancellationToken ct)
@@ -392,7 +392,7 @@ public class SsoService
 
         if (!verified)
         {
-            throw new TokenException("The id token's signature didn't check out.");
+            throw new TokenException("The id token's signature is not valid.");
         }
 
         var issuer = meta.TryGetProperty("issuer", out var iss) ? iss.GetString() : s.Issuer;
@@ -422,12 +422,12 @@ public class SsoService
 
         if (Str(claims, "nonce") != nonce)
         {
-            throw new TokenException("The id token wasn't made for this sign-in.");
+            throw new TokenException("The id token was not issued for this sign-in.");
         }
 
         if (Str(claims, "sub") is null)
         {
-            throw new TokenException("The id token names no one.");
+            throw new TokenException("The id token does not name a user.");
         }
 
         return claims;

@@ -36,7 +36,7 @@ class MpvIntegrationTest {
         assumeTrue("no ffmpeg to make a clip", made && clip.exists())
 
         val api = JnaMpvApi.create(lib as LibMpvLoader.Result.Loaded)!!
-        // No sound device on a build machine: mpv's null output.
+        // No audio device on a build machine: mpv's null output.
         api.setOption("ao", "null")
         val player = LibMpvPlayer(api, MpvConfig(VideoOutput.SOFTWARE, hardwareDecoding = false, spdif = "", volume = 100, userAgent = "Nitrate/test"), windowId = { 0 })
         try {

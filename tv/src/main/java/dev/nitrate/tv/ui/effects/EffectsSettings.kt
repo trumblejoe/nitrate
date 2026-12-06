@@ -188,7 +188,7 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
                 Text("Runs on past New Year into the next year.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            CountStepper("Start sooner", earlier, { "$it ${if (it == 1) "day" else "days"} before" }) { earlier = it }
+            CountStepper("Start earlier", earlier, { "$it ${if (it == 1) "day" else "days"} before" }) { earlier = it }
             CountStepper("End later", later, { "$it ${if (it == 1) "day" else "days"} after" }) { later = it }
         }
         Text("Covers: ${spanText(Occasions.current(o, today, chosen))}", style = MaterialTheme.typography.titleMedium)
@@ -245,7 +245,7 @@ fun EffectStage(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, onD
             EffectsLayer(theme, occasion, prefs.copy(on = true, reduceMotion = false), at = at)
             Column(Modifier.align(Alignment.TopStart).padding(Padding)) {
                 Text(occasion?.label ?: theme?.label.orEmpty(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                Text("Back to close", style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
+                Text("Press Back to close", style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
             }
             // Top right, by the heading: verses and captions use the bottom of the screen.
             OutlinedButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(Padding).focusRequester(focus)) { Text("Close") }

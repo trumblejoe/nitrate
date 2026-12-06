@@ -86,8 +86,8 @@ fun StatsScreen(actions: AppActions) {
             Text(year?.let { "Your $it" } ?: "Your watching", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         }
         when {
-            history == null -> Text("Adding it up…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            history?.isFailure == true -> Text("Couldn't read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
+            history == null -> Text("Calculating…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            history?.isFailure == true -> Text("Could not read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
             stats == null || (stats.isEmpty && years.isEmpty()) -> Text("Nothing finished yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

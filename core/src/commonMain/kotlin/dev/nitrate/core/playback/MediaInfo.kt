@@ -96,7 +96,7 @@ object MediaInfo {
             line("Drawn by: " + when (d.libass) {
                 true -> "libass, with ${d.fonts} of the file's fonts"
                 false -> "the player (Media3)"
-                null -> "the player (Media3; libass isn't in this build)"
+                null -> "the player (Media3; libass is not in this build)"
             })
             line()
         }
@@ -112,7 +112,7 @@ object MediaInfo {
             section("What the player has")
             if (tracks.isEmpty()) line("No tracks yet")
             tracks.forEach { t ->
-                val parts = listOfNotNull(t.language, t.label?.let { "\"$it\"" }, t.mimeType, t.codecs, t.id?.let { "id $it" }, "can't play here".takeIf { !t.supported })
+                val parts = listOfNotNull(t.language, t.label?.let { "\"$it\"" }, t.mimeType, t.codecs, t.id?.let { "id $it" }, "cannot play here".takeIf { !t.supported })
                 line("${if (t.selected) "[on] " else "     "}${t.type}: ${parts.joinToString(" · ")}")
             }
             line()

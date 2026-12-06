@@ -159,7 +159,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
                     override fun onDisconnected(d: CameraDevice) { d.close(); if (cont.isActive) cont.resume(null) }
                     override fun onError(d: CameraDevice, error: Int) { d.close(); if (cont.isActive) cont.resume(null) }
                 }, handler)
-            } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The camera couldn't be opened")
+            } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The camera could not be opened")
             val surface = reader.surface
             @Suppress("DEPRECATION")
             val session: CameraCaptureSession = suspendCancellableCoroutine { cont ->
@@ -189,7 +189,7 @@ private class AndroidSyncMeter(private val context: Context) : SyncMeter {
             audio = runCatching { AudioRecord(source, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, rate / 5 * 2)) }
                 .getOrNull()?.takeIf { it.state == AudioRecord.STATE_INITIALIZED }
                 ?: runCatching { AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuffer, rate / 5 * 2)) }.getOrNull()
-            val rec = audio?.takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The microphone couldn't be used")
+            val rec = audio?.takeIf { it.state == AudioRecord.STATE_INITIALIZED } ?: return@withContext SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
             rec.startRecording()
             val coeff = 2 * cos(2 * PI * AvSync.TONE_HZ / rate)
             val audioThread = Thread {

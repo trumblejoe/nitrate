@@ -92,7 +92,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: "All libraries"
             runCatching { container.playbackOverview(libraryId, name) { done, total -> reading = done to total } }
                 .onSuccess { overview = it; container.lastOverview = libraryId to it }
-                .onFailure { error = it.message ?: "Couldn't read the library" }
+                .onFailure { error = it.message ?: "Could not read the library" }
             reading = null
         }
     }
@@ -126,7 +126,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                             scope.launch {
                                 sent = container.sendPlaybackOverview(o).fold(
                                     { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                    { e -> "Couldn't send it: ${e.message ?: e::class.simpleName}" },
+                                    { e -> "Could not send it: ${e.message ?: e::class.simpleName}" },
                                 )
                             }
                         }) { Text("Send to server log") }
@@ -142,7 +142,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                 }
             }
             val shown = o.entries.filter(filter::matches)
-            if (shown.isEmpty()) item { Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
+            if (shown.isEmpty()) item { Text("No titles match.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp)) }
             items(shown, key = { it.item.id }) { e ->
                 ListItem(
                     selected = false,
@@ -210,7 +210,7 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
         } else TvDialog(onDismiss = { testing = emptyList() }, width = 820) {
             Text("Test plays: ${finished.size} of ${testing.size}", style = MaterialTheme.typography.headlineSmall)
             val off = finished.count { !it.ok }
-            Text(if (off == 0) "Everything played as predicted." else "$off didn't go as predicted.", color = if (off == 0) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D))
+            Text(if (off == 0) "Everything played as predicted." else "$off did not play as predicted.", color = if (off == 0) MaterialTheme.colorScheme.primary else androidx.compose.ui.graphics.Color(0xFFFFB74D))
             finished.forEach { t ->
                 ListItem(selected = false, onClick = { showTrail = t }, headlineContent = { Text(t.name) }, supportingContent = { Text(t.summary) })
             }
@@ -270,7 +270,7 @@ private fun TestQuestionsAndAdvice(container: AppContainer, t: dev.nitrate.core.
                 val change = a.change
                 if (change != null) {
                     val key = a.changeLabel ?: a.text
-                    if (key in applied) Text("Done: test again to see", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (key in applied) Text("Done: test again to check", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: "Change it") }
                 }
             }

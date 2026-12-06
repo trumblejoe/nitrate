@@ -60,14 +60,14 @@ enum class TimingVerdict(val label: String) {
     NOT_PASSED_THROUGH("Not passed through"),
 
     /** It didn't play (an error). */
-    FAILED("Didn't play"),
+    FAILED("Did not play"),
 }
 
 /** What the check changed for a format (undone with [SoundTiming.undo]). */
 @Serializable
 enum class TimingChange(val label: String) {
     DECODE_HERE("Decoded here"),
-    SERVER_CONVERTS("Server converts the sound"),
+    SERVER_CONVERTS("Server converts the audio"),
 }
 
 /** One format's result, kept in [DeviceCheck.sound] by codec. */
@@ -237,7 +237,7 @@ object SoundTiming {
             TimingVerdict.STEADY -> "Sound timing check: $name passed through kept time here"
             TimingVerdict.PASSTHROUGH_UNSTEADY -> "Sound timing check: $name passed through drifted here" +
                 (r.change?.let { "; ${it.label.lowercase()} since" } ?: "")
-            TimingVerdict.BOTH_UNSTEADY -> "Sound timing check: $name was unsteady decoded here too"
+            TimingVerdict.BOTH_UNSTEADY -> "Sound timing check: $name was unsteady when decoded here too"
             TimingVerdict.NOT_PASSED_THROUGH, TimingVerdict.FAILED -> null
         }
     }

@@ -119,7 +119,7 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
     private fun <T : Any> later(work: suspend () -> LibraryResult<T>): ListenableFuture<LibraryResult<T>> {
         val f = SettableFuture.create<LibraryResult<T>>()
         scope.launch {
-            f.set(runCatching { work() }.getOrElse { LibraryResult.ofError<T>(SessionError(SessionError.ERROR_IO, "Couldn't reach your server")) })
+            f.set(runCatching { work() }.getOrElse { LibraryResult.ofError<T>(SessionError(SessionError.ERROR_IO, "Could not reach your server")) })
         }
         return f
     }

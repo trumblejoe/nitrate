@@ -57,14 +57,14 @@ public static class TimingFinder
             {
                 issues.Add(new TimingIssue(
                     "start-offset", null, offset,
-                    $"The sound starts {Seconds(Math.Abs(offset))} s {(offset > 0 ? "after" : "before")} the picture. Most players allow for it, but some (and the server's converting, in places) don't, which leaves them out of step by that much."));
+                    $"The audio starts {Seconds(Math.Abs(offset))} s {(offset > 0 ? "after" : "before")} the picture. Most players allow for this, but some (and, in places, the server's conversion) do not, which leaves audio and picture out of step by that amount."));
             }
         }
 
         if (audio != null)
         {
-            Gaps(packets.Where(p => p.Stream == audio.Index).ToList(), useDts: false, AudioGapMs, "audio-gap", "the sound", issues);
-            Backwards(packets.Where(p => p.Stream == audio.Index).Select(p => p.PtsMs).ToList(), "audio-backwards", "the sound", issues);
+            Gaps(packets.Where(p => p.Stream == audio.Index).ToList(), useDts: false, AudioGapMs, "audio-gap", "the audio", issues);
+            Backwards(packets.Where(p => p.Stream == audio.Index).Select(p => p.PtsMs).ToList(), "audio-backwards", "the audio", issues);
         }
 
         if (video != null)
@@ -148,7 +148,7 @@ public static class TimingFinder
             if (gap >= minimum)
             {
                 found++;
-                issues.Add(new TimingIssue(kind, then, gap, $"A {Seconds(gap)} s gap in {what} at {Clock(then)}: sound and picture can come apart there."));
+                issues.Add(new TimingIssue(kind, then, gap, $"A {Seconds(gap)} s gap in {what} at {Clock(then)}: audio and picture can drift apart there."));
             }
         }
     }

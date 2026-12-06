@@ -228,7 +228,7 @@ private fun OtherChildren(container: dev.nitrate.android.AppContainer) {
             open = null
             scope.launch {
                 said = runCatching { container.server.giveFamilyTime(c.userId, c.profileId, dayOf(c), minutes) }
-                    .fold({ "Given to ${c.name}." }, { it.message ?: "Couldn't give it. Try again in a moment." })
+                    .fold({ "Given to ${c.name}." }, { it.message ?: "Could not give the time. Try again in a moment." })
                 refresh++
             }
         }

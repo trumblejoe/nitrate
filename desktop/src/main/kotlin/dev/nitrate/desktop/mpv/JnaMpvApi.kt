@@ -67,10 +67,10 @@ object LibMpvLoader {
                 Native.load(name, LibMpv::class.java, mapOf(Library.OPTION_STRING_ENCODING to "UTF-8"))
             }.onFailure { errors += it.message.orEmpty() }.getOrNull() ?: continue
             val version = runCatching { lib.mpv_client_api_version() }.getOrNull() ?: continue
-            if (version shr 16 != API_MAJOR) return Result.Missing("This libmpv speaks client API ${version shr 16}.${version and 0xffff}; Nitrate needs $API_MAJOR.x.")
+            if (version shr 16 != API_MAJOR) return Result.Missing("This libmpv provides client API ${version shr 16}.${version and 0xffff}; Nitrate requires $API_MAJOR.x.")
             return Result.Loaded(lib, "${version shr 16}.${version and 0xffff}")
         }
-        return Result.Missing("libmpv wasn't found beside the app (${errors.firstOrNull()?.lineSequence()?.firstOrNull() ?: "no library"}).")
+        return Result.Missing("libmpv was not found beside the app (${errors.firstOrNull()?.lineSequence()?.firstOrNull() ?: "no library"}).")
     }
 }
 

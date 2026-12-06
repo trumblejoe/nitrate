@@ -38,7 +38,7 @@ fun WatchInvitePrompt(container: dev.nitrate.android.AppContainer) {
     val focus = remember(invite.id) { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog({ scope.launch { container.dismissInvite(invite) } }, width = 640) {
         Text("Watch with them?", style = MaterialTheme.typography.headlineSmall)
-        Text(invite.text + ". Joining puts this TV in their session: what they play, plays here.")
+        Text(invite.text + ". Joining adds this TV to their session: whatever they play also plays here.")
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             androidx.tv.material3.Button(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }, modifier = Modifier.focusRequester(focus)) { Text("Join") }
             OutlinedButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text("Not now") }

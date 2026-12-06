@@ -136,7 +136,7 @@ private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
     val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     Text("Your display profile" + (profile?.let { " “$it”" } ?: ""), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
     TextButton(onClick = { onDismiss(); actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) }) {
-        Text("What's shown: ratings, year, runtime, end time, plots, logos…")
+        Text("What is shown: ratings, year, runtime, end time, plots, logos…")
     }
 }
 

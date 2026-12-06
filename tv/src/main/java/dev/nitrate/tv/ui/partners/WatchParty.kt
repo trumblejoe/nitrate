@@ -161,7 +161,7 @@ fun ScheduleAskDialog(prompt: dev.nitrate.core.partners.SchedulePrompt, error: S
         Text(prompt.title, style = MaterialTheme.typography.headlineSmall)
         Text(prompt.text)
         if (prompt.asks) Text(
-            "Most of the group decides · lapses after 7 days",
+            "The majority of the group decides · expires after 7 days",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -254,7 +254,7 @@ fun WatchAskPrompt(container: AppContainer, onPlay: (dev.nitrate.core.model.Medi
         return
     }
     val a = asking ?: run {
-        problem?.let { p -> AskDialog("problem", "Couldn't start the Group Watch Session", p, null, "OK", onYes = { problem = null }, onNo = null) }
+        problem?.let { p -> AskDialog("problem", "Could not start the Group Watch Session", p, null, "OK", onYes = { problem = null }, onNo = null) }
         return
     }
     val clock = { ms: Long -> java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(ms)) }

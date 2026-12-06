@@ -331,7 +331,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
     val hasRows = vm != null && owner != PageKeys.MORE_FROM
     val hasTabs = owner == PageKeys.HOME || libraryId != null
     // More from… pages are one row: nothing on them to arrange.
-    if (hasRows || hasTabs) item { Heading("What's on it") }
+    if (hasRows || hasTabs) item { Heading("What it shows") }
     item {
         var open by remember { mutableStateOf<String?>(null) }
         Column {
@@ -379,7 +379,7 @@ private fun LazyListScope.pageSection(container: AppContainer, owner: String, na
         }
     }
     item {
-        Heading("How it's laid out")
+        Heading("How it is laid out")
     }
     layoutItems(container, owner, null)
 }
@@ -392,7 +392,7 @@ private fun LazyListScope.sectionSection(container: AppContainer, owner: String,
     if (view != null) viewItems(view, first)
     val libraryId = owner.removePrefix("library/").takeIf { owner.startsWith("library/") }
     if (vm != null) {
-        item { Heading("What's on it") }
+        item { Heading("What it shows") }
         item {
             var open by remember { mutableStateOf(false) }
             ListItem(
@@ -456,7 +456,7 @@ private fun LazyListScope.viewItems(choice: TabViewChoice, first: FocusRequester
             selected = false,
             onClick = { details(!on) },
             headlineContent = { Text("Stationary title details") },
-            supportingContent = { Text((if (on) "The focused title's details stay at the top" else "The posters have the page, names under them") + if (choice.gridDetails == null) " · the Default Layout's" else "") },
+            supportingContent = { Text((if (on) "The focused title's details stay at the top" else "The posters fill the page, with names under them") + if (choice.gridDetails == null) " · the Default Layout's" else "") },
             trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
         )
@@ -489,7 +489,7 @@ private fun LazyListScope.everywhereSection(container: AppContainer, first: Focu
         ListItem(
             selected = false, onClick = { shown = true },
             headlineContent = { Text("What's shown") },
-            supportingContent = { Text("What's written about titles everywhere: ratings, year, runtime, end time, plots, logos…") },
+            supportingContent = { Text("What is written about titles everywhere: ratings, year, runtime, end time, plots, logos…") },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = Modifier.focusRequester(first),
         )
@@ -543,7 +543,7 @@ internal fun LazyListScope.layoutItems(container: AppContainer, owner: String, f
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (own) "Its own layout" else "Uses the Default Layout", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (own) "Changes here are this page's only" else "Changing anything below gives this page its own layout",
+                    if (own) "Changes here apply to this page only" else "Changing anything below gives this page its own layout",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

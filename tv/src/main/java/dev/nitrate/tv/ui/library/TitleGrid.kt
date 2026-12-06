@@ -103,7 +103,7 @@ internal fun TitleGrid(
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
-    empty: String = "Nothing here yet.",
+    empty: String = "No titles yet.",
     /** This section's "Stationary title details"; null: the Default Layout's. */
     gridDetails: Boolean? = null,
 ) {

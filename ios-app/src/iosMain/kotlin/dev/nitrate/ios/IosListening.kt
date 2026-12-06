@@ -375,7 +375,7 @@ class IosListening(
             load(queue.position, positionMs(), play = true)
             return
         }
-        _state.value = _state.value.copy(problem = "${song.name} couldn't be played, so it was skipped.")
+        _state.value = _state.value.copy(problem = "${song.name} could not be played, so it was skipped.")
         val next = queue.nextPosition(repeat, manual = true)
         if (next != null && next != queue.position) load(next, 0, play = true) else { wantsPlaying = false; player.pause(); publish(lockScreen = true) }
     }

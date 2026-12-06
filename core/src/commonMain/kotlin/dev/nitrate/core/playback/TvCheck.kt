@@ -166,13 +166,13 @@ object TvCheck {
         s.phone != null && s.answer == Answer.YES -> "Your phone measured $name on the TV"
         s.phone != null -> "Your phone measured no $name on the TV"
         s.answer == Answer.YES -> "The TV showed $name"
-        else -> "The TV didn't show $name"
+        else -> "The TV did not show $name"
     }
 
     /** What the receiver showed of a sound clip, or with the phone listening, what it heard. */
     private fun receiverShowed(s: SeenClip): String = when {
         s.phone != null && s.answer == Answer.NO -> "your phone heard nothing from the receiver"
-        s.answer == Answer.NO -> "the receiver didn't show it"
+        s.answer == Answer.NO -> "the receiver did not show it"
         else -> "the receiver showed it"
     }
 
@@ -186,11 +186,11 @@ object TvCheck {
             val name = pictureName(s.format)
             when {
                 s.answer == Answer.YES && s.format !in caps.hdr && settings.overrides[id] != Override.ALWAYS ->
-                    add(TestAdvice("${showed(s, name)}, but Android doesn't report it on this display: let the server send $name as it is.", SettingsChange.ForceAllow(id), "Set $name to Always"))
+                    add(TestAdvice("${showed(s, name)}, but Android does not report it on this display: let the server send $name as it is.", SettingsChange.ForceAllow(id), "Set $name to Always"))
                 s.answer == Answer.YES && settings.overrides[id] == Override.NEVER ->
-                    add(TestAdvice("${showed(s, name)}, but it's set to Server converts here.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
+                    add(TestAdvice("${showed(s, name)}, but it is set to Server converts here.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
                 s.answer == Answer.NO && settings.overrides[id] == Override.ALWAYS ->
-                    add(TestAdvice("${showed(s, name)}, but it's set to Always here: the device has to convert it to SDR itself.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
+                    add(TestAdvice("${showed(s, name)}, but it is set to Always here: the device has to convert it to SDR itself.", SettingsChange.ClearOverride(id), "Set $name back to Automatic"))
             }
         }
         // HDR10 shown but not HDR10+: those films play as HDR10 (nothing to change here; the TV or its HDR10+ mode).
@@ -211,17 +211,17 @@ object TvCheck {
             val (change, label) = if (caps.audio[it.format]?.decoder != null) SettingsChange.DecodeHere(it.format) to "Decode $name here"
                 else SettingsChange.ConvertHere(it.format) to "Server converts $name"
             add(TestAdvice(
-                "${it.title} went out untouched, but ${receiverShowed(it)}: check the receiver's input decode mode (Auto) and that it's the receiver, not the TV, playing the sound. " +
+                "${it.title} went out untouched, but ${receiverShowed(it)}: check the receiver's input decode mode (Auto) and that it is the receiver, not the TV, playing the audio. " +
                     if (change is SettingsChange.DecodeHere) "Or decode it here and send it on as PCM." else "Or have the server convert it.",
                 change, label,
             ))
         }
         sounds.filter { it.passthrough == false && it.format in AudioPath.BITSTREAM_CODECS && it.format !in settings.decodeHere }.forEach {
-            add(TestAdvice("${it.title} was decoded here rather than sent untouched: the output doesn't take it (on a Fire TV: Display & Sounds → Audio → Surround Sound: Best available)."))
+            add(TestAdvice("${it.title} was decoded here rather than sent untouched: the output does not accept it (on a Fire TV: Display & Sounds → Audio → Surround Sound: Best available)."))
         }
         // Decoded sound not shown (PCM), or nothing heard at all: nothing to change here, the way to the receiver.
         sounds.filter { it.answer == Answer.NO && it.passthrough != true && (it.format !in AudioPath.BITSTREAM_CODECS || it.phone != null) }.forEach {
-            add(TestAdvice("${it.title}: ${receiverShowed(it)}. Check that the sound goes to the receiver (its input, and the TV's sound output if it's connected through the TV)."))
+            add(TestAdvice("${it.title}: ${receiverShowed(it)}. Check that the sound goes to the receiver (its input, and the TV's sound output if it is connected through the TV)."))
         }
         decodeAdvice(answers.filter { it.format in DECODE_FORMATS }, settings)
         grainAdvice(latest[FILM_GRAIN], settings)
@@ -230,7 +230,7 @@ object TvCheck {
             add(TestAdvice(
                 (it.phone?.let { p -> "The black level looked wrong (your phone: ${p.replaceFirstChar { c -> c.lowercase() }})" } ?: "The black level looked wrong") +
                     ": the box and the TV disagree about the colour range. Set the box's colour range to Auto or Limited, and the TV's HDMI black level to Auto (Low on some TVs)." +
-                    if (rgbRangeSelectable == false) " The TV doesn't follow the box's choice by itself: set both by hand." else "",
+                    if (rgbRangeSelectable == false) " The TV does not follow the box's choice by itself: set both by hand." else "",
             ))
         }
         // Film motion (only a phone answers it): 3:2 judder, the display left at its own rate.
@@ -241,7 +241,7 @@ object TvCheck {
                     SettingsChange.MatchFrameRate(FrameRateMatch.ALWAYS), "Set Match frame rate to Always",
                 ))
                 // Set to Always since the phone measured it: only measuring again says whether it helped.
-                m.stale -> add(TestAdvice("Match frame rate is Always since your phone measured judder: check film motion with your phone again."))
+                m.stale -> add(TestAdvice("Match frame rate has been set to Always since your phone measured judder: check film motion with your phone again."))
                 else -> add(TestAdvice(
                     "Films judder though Match frame rate is Always (measured by your phone): the TV may not take 24 Hz from this input, or its motion setting adds judder.",
                 ))
@@ -253,25 +253,25 @@ object TvCheck {
         if (s == null || s.answer != Answer.NO || settings.overrides[AV1] == Override.NEVER) return
         val who = s.decoder?.let { " (${decoderKind(it)} decoder)" }.orEmpty()
         add(TestAdvice(
-            "AV1's film grain isn't drawn here$who: AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.",
+            "AV1's film grain is not drawn here$who: AV1 films look smoother than they were made. The server can convert AV1 instead (with the grain in the picture), at the cost of converting.",
             SettingsChange.ConvertHere(AV1), "Server converts AV1",
         ))
     }
 
     private fun MutableList<TestAdvice>.decodeAdvice(decodes: List<SeenClip>, settings: PlaybackSettings) {
         for (s in decodes.sortedBy { it.format }) {
-            val how = if (s.error != null) "didn't play" else "stuttered"
+            val how = if (s.error != null) "did not play" else "stuttered"
             when (s.format) {
                 AV1, VP9, MP2 -> when {
                     s.answer == Answer.NO && settings.overrides[s.format] != Override.NEVER ->
                         add(TestAdvice("${s.title} $how here.", SettingsChange.ConvertHere(s.format), "Server converts ${s.title.substringBefore(" (")}"))
                     s.answer == Answer.YES && settings.overrides[s.format] == Override.NEVER ->
-                        add(TestAdvice("${s.title} played here, but it's set to Server converts.", SettingsChange.ClearOverride(s.format), "Set ${s.title.substringBefore(" (")} back to Automatic"))
+                        add(TestAdvice("${s.title} played here, but it is set to Server converts.", SettingsChange.ClearOverride(s.format), "Set ${s.title.substringBefore(" (")} back to Automatic"))
                 }
                 H264_10BIT -> if (s.answer == Answer.NO && "h264" !in settings.eightBitOnly)
                     add(TestAdvice("${s.title} $how here.", SettingsChange.EightBitOnly("h264"), "Convert 10-bit H.264"))
                 H264_422 -> if (s.answer == Answer.NO)
-                    add(TestAdvice("${s.title} $how here: for files like it (some cameras'), the playback fixer's Convert this time."))
+                    add(TestAdvice("${s.title} $how here: for files like it (from some cameras), use Convert this time in the playback fixer."))
                 INTERLACED -> if (s.answer == Answer.NO && !settings.deinterlaceOnServer)
                     add(TestAdvice("${s.title} looked combed here.", SettingsChange.DeinterlaceOnServer, "Server deinterlaces"))
             }
@@ -294,7 +294,7 @@ object TvCheck {
             add(when {
                 s.phone != null -> "$name: ${if (s.answer == Answer.YES) "shown" else "not shown"}, measured by your phone in the TV check (${s.phone})"
                 s.answer == Answer.YES -> "You saw the TV show $name in the TV check"
-                s.answer == Answer.NO -> "The TV didn't show $name in the TV check"
+                s.answer == Answer.NO -> "The TV did not show $name in the TV check"
                 else -> "$name: not sure in the TV check"
             })
         } }
@@ -302,14 +302,14 @@ object TvCheck {
             add(when {
                 s.phone != null && s.answer == Answer.NO -> "${s.title}: your phone heard nothing from the receiver in the check"
                 s.answer == Answer.YES -> "The receiver showed ${s.title} in the check" + (s.receiver?.let { r -> " (it reported $r)" } ?: "")
-                s.answer == Answer.NO -> "The receiver didn't show ${s.title} in the check"
+                s.answer == Answer.NO -> "The receiver did not show ${s.title} in the check"
                 else -> "${s.title}: not sure what the receiver showed"
             })
         } }
         if (film) frameRateMatch?.let { now -> filmMotion(seen, now) }?.let { m ->
             add(
                 (if (m.judders) "Film motion juddered" else "Film motion was even") + ", measured by your phone in the TV check (${m.seen.phone ?: m.seen.title})" +
-                    (if (m.stale) " with Match frame rate ${m.seen.frameRateMatch?.label}; it's ${frameRateMatch?.label} now" else ""),
+                    (if (m.stale) " with Match frame rate ${m.seen.frameRateMatch?.label}; it is ${frameRateMatch?.label} now" else ""),
             )
         }
     }

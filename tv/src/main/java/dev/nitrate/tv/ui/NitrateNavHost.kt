@@ -996,10 +996,10 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         container.remote.sessionStarts.collect { ask ->
             val group = container.partners.value?.groups?.firstOrNull { it.id == ask.groupId }
             val item = runCatching { container.server.getItem(ask.itemId) }.getOrNull()
-            val error = if (item == null) "That title isn't on the server" else
+            val error = if (item == null) "That title is not on the server" else
                 container.startWatchingNow(item, group, gatherMinutes = dev.nitrate.core.partners.GroupWatchSession.REMOTE_GATHER_MINUTES)
             if (error != null || item == null) {
-                message = "Couldn't start the Group Watch Session" to (error ?: "")
+                message = "Could not start the Group Watch Session" to (error ?: "")
             } else {
                 // In place of a player already open (Back doesn't return to it).
                 if (nav.currentBackStackEntry?.destination?.hasRoute(PlayerRoute::class) == true) nav.popBackStack()

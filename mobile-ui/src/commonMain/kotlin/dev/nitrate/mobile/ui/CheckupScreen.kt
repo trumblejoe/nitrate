@@ -74,7 +74,7 @@ fun CheckupScreen(actions: AppActions) {
             item {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(DevicePlaysRoute) },
-                    headlineContent = { Text("⚠ $disagree disagree") },
+                    headlineContent = { Text("Warning: $disagree disagree") },
                     supportingContent = { Text("What this device plays") },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
@@ -82,7 +82,7 @@ fun CheckupScreen(actions: AppActions) {
         }
         val outputs = settings?.let { Checkup.outputs(it, facts?.output) }.orEmpty()
         if (outputs.size > 1 || outputs.any { !it.inUse }) {
-            group("Sound outputs")
+            group("Audio outputs")
             items(outputs, key = { "out/${it.key}" }) { o ->
                 ListItem(
                     headlineContent = { Text(o.label + if (o.inUse) " · in use" else "") },
@@ -96,7 +96,7 @@ fun CheckupScreen(actions: AppActions) {
                 ListItem(
                     modifier = Modifier.clickable { actions.nav.navigate(PhoneCheckRoute()) },
                     headlineContent = { Text(dev.nitrate.core.setup.PhoneCheck.TITLE) },
-                    supportingContent = { Text("TV & receiver check, then audio sync · with Nitrate open on the TV") },
+                    supportingContent = { Text("TV and receiver check, then audio sync · with Nitrate open on the TV") },
                     trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
                 )
             }
@@ -143,7 +143,7 @@ fun CheckupScreen(actions: AppActions) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 SettingsUndo.changes(s, snap).forEach { d -> Text("${d.setting}: ${d.from} → ${d.to}", style = MaterialTheme.typography.bodyMedium) }
-                Text("Check results stay", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Check results are kept", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { confirmUndo = false; scope.launch { c.playbackSettings.undoChecks() } }) { Text("Put back") } },

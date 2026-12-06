@@ -59,7 +59,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
         }
         val available by shared.available.collectAsState(false)
         if (!available) Text(
-            "Syncing needs the Nitrate Companion on the server",
+            "Syncing requires the Nitrate Companion on the server",
             style = androidx.tv.material3.MaterialTheme.typography.bodySmall,
         )
         options.forEach { o ->

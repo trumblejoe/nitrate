@@ -32,7 +32,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     public override Guid Id => PluginId;
 
     /// <inheritdoc />
-    public override string Description => "Chat during watch-together, shared screenplays, single sign-on and channels for the Nitrate apps.";
+    public override string Description => "Chat during watch-together sessions, shared screenplays, single sign-on and channels for the Nitrate apps.";
 
     /// <inheritdoc />
     public IEnumerable<PluginPageInfo> GetPages() => new[]

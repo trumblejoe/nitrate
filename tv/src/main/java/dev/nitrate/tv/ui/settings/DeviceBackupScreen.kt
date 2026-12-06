@@ -86,7 +86,7 @@ internal fun RestoreChooser(
         backups.forEachIndexed { i, b ->
             ListItem(
                 selected = false,
-                onClick = { message = null; scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = "Couldn't read that backup"; null } } },
+                onClick = { message = null; scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } } },
                 headlineContent = { Text(title(b, manager.deviceId)) },
                 supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${age(b.savedAtMs)}") },
                 modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
@@ -101,7 +101,7 @@ internal fun RestoreChooser(
 @Composable
 internal fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) = DifferencesPanel(
     intro = "${preview.source.deviceName} · ${age(preview.source.savedAtMs)}" +
-        if (preview.sameModel) " · same model: test results too" else "",
+        if (preview.sameModel) " · same model: includes test results" else "",
     differences = preview.differences,
     onApply = onApply,
     onBack = onBack,
@@ -125,7 +125,7 @@ internal fun DifferencesPanel(intro: String, differences: List<dev.nitrate.core.
             modifier = Modifier.focusRequester(apply),
         )
         ListItem(selected = false, onClick = onBack, headlineContent = { Text("Back") })
-        if (n == 0) Text("✓ Already the same")
+        if (n == 0) Text("Already the same")
         differences.groupBy { it.section }.forEach { (section, list) ->
             Text(section, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
             list.forEach { d ->
@@ -183,7 +183,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 selected = false,
                 onClick = {
                     status = "Saving…"
-                    scope.launch { status = manager.backUpNow().fold({ "Saved" }, { "Couldn't save: ${it.message ?: "server unreachable"}" }) }
+                    scope.launch { status = manager.backUpNow().fold({ "Saved" }, { "Could not save: ${it.message ?: "the server is unreachable"}" }) }
                 },
                 headlineContent = { Text("Back up now") },
                 supportingContent = { Text(status ?: saved?.let { "Last saved ${age(it)}" } ?: "Not saved yet from this TV") },
@@ -198,7 +198,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                     scope.launch {
                         runCatching { manager.backups().filter { it.deviceId != manager.deviceId } }
                             .onSuccess { if (it.isEmpty()) status = "No other devices have backed up yet" else choosing = it }
-                            .onFailure { status = "Couldn't reach your server" }
+                            .onFailure { status = "Could not reach your server" }
                     }
                 },
                 headlineContent = { Text("Restore from another device") },
@@ -222,7 +222,7 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 onClick = {
                     if (full) { status = "“${profile?.second}” already has ${dev.nitrate.core.backup.SavedBackups.MAX}: unlock and delete one to save another"; return@ListItem }
                     status = "Saving…"
-                    scope.launch { status = manager.saveBackup().fold({ "Saved ${it.name}" }, { "Couldn't save: ${it.message ?: "server unreachable"}" }); refresh++ }
+                    scope.launch { status = manager.saveBackup().fold({ "Saved ${it.name}" }, { "Could not save: ${it.message ?: "the server is unreachable"}" }); refresh++ }
                 },
                 headlineContent = { Text("Save a backup") },
                 supportingContent = { Text(if (full) "Full: unlock and delete one to save another" else "This TV's settings and its display profile's, locked once saved") },
@@ -261,15 +261,15 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ListItem(
                 selected = false,
-                onClick = { scope.launch { savedPreview = runCatching { manager.preview(b) }.getOrNull(); if (savedPreview == null) status = "Couldn't read that backup"; acting = null } },
+                onClick = { scope.launch { savedPreview = runCatching { manager.preview(b) }.getOrNull(); if (savedPreview == null) status = "Could not read that backup"; acting = null } },
                 headlineContent = { Text("Restore…") },
-                supportingContent = { Text("Shows what would change first") },
+                supportingContent = { Text("Shows what would change before restoring") },
                 modifier = Modifier.focusRequester(actFirst),
             )
             if (key !in unlocked) ListItem(
                 selected = false, onClick = { unlocked = unlocked + key },
                 headlineContent = { Text("Unlock") },
-                supportingContent = { Text("Lets it be deleted; it locks again when you leave this page") },
+                supportingContent = { Text("Allows deletion; it locks again when you leave this page") },
             ) else ListItem(
                 selected = false, onClick = { deleting = b; acting = null },
                 headlineContent = { Text("Delete…") },
@@ -284,9 +284,9 @@ fun DeviceBackupScreen(manager: DeviceBackupManager) {
     deleting?.let { b ->
         dev.nitrate.tv.ui.pages.ConfirmChange(
             "Delete ${b.name}?",
-            listOf("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It can't be brought back."),
+            listOf("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It cannot be recovered."),
             action = "Delete",
-            onConfirm = { scope.launch { status = manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Couldn't delete: ${it.message ?: "server unreachable"}" }); refresh++; refocus = true } },
+            onConfirm = { scope.launch { status = manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Could not delete: ${it.message ?: "the server is unreachable"}" }); refresh++; refocus = true } },
             onDismiss = { deleting = null },
         )
     }

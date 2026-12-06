@@ -254,7 +254,7 @@ public class ChannelHub
     private GuideProgram Show(ScheduledProgram p, Guid userId)
     {
         var label = _library.Describe(p.ItemId);
-        return new GuideProgram(p.ItemId, p.Start, p.End, label?.Title ?? "Not in the library any more", label?.Subtitle, label?.Kind ?? "Unknown", p.Block, label is not null && _library.CanSee(p.ItemId, userId));
+        return new GuideProgram(p.ItemId, p.Start, p.End, label?.Title ?? "No longer in the library", label?.Subtitle, label?.Kind ?? "Unknown", p.Block, label is not null && _library.CanSee(p.ItemId, userId));
     }
 
     private static bool CanWatch(StoredChannel c, Guid userId, bool admin) => admin || c.Everyone || c.Users.Contains(userId);
@@ -286,7 +286,7 @@ public class ChannelHub
 
         if (e.AlignMinutes is < 0 or > 60 || (e.AlignMinutes > 0 && 60 % e.AlignMinutes != 0))
         {
-            throw new ChannelException(ChannelError.Invalid, "Programs can start on 5, 10, 15, 30 or 60 minute marks.");
+            throw new ChannelException(ChannelError.Invalid, "Programs can start on 5, 10, 15, 30 or 60-minute marks.");
         }
 
         foreach (var b in e.Blocks ?? Array.Empty<ChannelBlock>())
@@ -302,7 +302,7 @@ public class ChannelHub
     {
         if (!admin)
         {
-            throw new ChannelException(ChannelError.NotAdmin, "Only admins can change channels.");
+            throw new ChannelException(ChannelError.NotAdmin, "Only administrators can change channels.");
         }
     }
 

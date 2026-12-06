@@ -188,7 +188,7 @@ class SyncWatchTest {
             t += SyncWatch.SETTLE_MS
         }
         val warning = w.warning!!
-        assertTrue("convert just the sound" in warning.text, warning.text)
+        assertTrue("convert just the audio" in warning.text, warning.text)
         assertTrue("decode the sound instead" !in warning.text, warning.text)
         assertTrue(warning.convertHelps)
     }

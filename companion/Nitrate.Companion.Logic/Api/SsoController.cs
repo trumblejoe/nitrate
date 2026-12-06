@@ -55,7 +55,7 @@ public class SsoController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(body.DeviceId))
         {
-            return BadRequest("A device id is needed.");
+            return BadRequest("A device id is required.");
         }
 
         try
@@ -100,7 +100,7 @@ public class SsoController : ControllerBase
             $"<p>Signing in <b>{WebUtility.HtmlEncode(p.Device.DeviceName)}</b> ({WebUtility.HtmlEncode(p.Device.App)}) to {WebUtility.HtmlEncode(_host.FriendlyName)}.</p>"
             + $"<p>Make sure your device shows this code:</p><p class=code>{Pretty(p.Code)}</p>"
             + $"<p><a class=button href=\"{BaseUrl()}/Nitrate/Sso/Go/{p.Code}\">Continue with {name}</a></p>"
-            + "<p class=small>If you didn't start this, close this page.</p>");
+            + "<p class=small>If you did not start this sign-in, close this page.</p>");
     }
 
     /// <summary>Sends the browser to the provider.</summary>
@@ -113,7 +113,7 @@ public class SsoController : ControllerBase
         }
         catch (Exception e) when (e is InvalidOperationException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {
-            return Page("Couldn't sign in", $"<p>{WebUtility.HtmlEncode(e.Message)}</p>");
+            return Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(e.Message)}</p>");
         }
     }
 
@@ -132,8 +132,8 @@ public class SsoController : ControllerBase
         }
 
         return p.User is { } user
-            ? Page("Signed in", $"<p>You're signed in as <b>{WebUtility.HtmlEncode(user.Name)}</b> on {WebUtility.HtmlEncode(p.Device.DeviceName)}.</p><p>You can close this page and go back to Nitrate.</p>")
-            : Page("Couldn't sign in", $"<p>{WebUtility.HtmlEncode(p.Error ?? "Something went wrong.")}</p><p>Start again on your device.</p>");
+            ? Page("Signed in", $"<p>You are signed in as <b>{WebUtility.HtmlEncode(user.Name)}</b> on {WebUtility.HtmlEncode(p.Device.DeviceName)}.</p><p>You can close this page and go back to Nitrate.</p>")
+            : Page("Could not sign in", $"<p>{WebUtility.HtmlEncode(p.Error ?? "Something went wrong.")}</p><p>Start again on your device.</p>");
     }
 
     private static string Clip(string? s, string fallback) =>

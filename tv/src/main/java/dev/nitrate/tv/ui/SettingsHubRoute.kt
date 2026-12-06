@@ -133,13 +133,13 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 ) else emptyList()) +
                     enabledPlugins.filterIsInstance<ScreenPlugin>().map { p -> dev.nitrate.tv.ui.settings.SettingsLink(p.screenLabel) { nav.navigate(PluginScreenRoute(p.pluginId)) } }),
                 dev.nitrate.tv.ui.settings.SettingsSection("Tools", listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "All up to date" else "$it to run" } ?: "What to run, and when again") { nav.navigate(CheckupRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Checkup", checkupDue?.let { if (it == 0) "All up to date" else "$it to run" } ?: "What to run and how often") { nav.navigate(CheckupRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("What this device plays", "Reported, checked and chosen, per format") { nav.navigate(DevicePlaysRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Checking how things play", "Guide") { nav.navigate(GuideRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Advanced playback settings", "Formats · Dolby Vision 7 · tunneling") { nav.navigate(AdvancedPlaybackRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Playback test") { nav.navigate(PlaybackTestRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Audio channel test") { nav.navigate(AudioChannelTestRoute) },
-                    dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · sound formats") { nav.navigate(TvCheckRoute()) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("TV & receiver check", "HDR · Dolby Vision · audio formats") { nav.navigate(TvCheckRoute()) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Sound timing check", "Drift passed through to the receiver") { nav.navigate(SoundTimingRoute()) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Library playback overview") { nav.navigate(PlaybackOverviewRoute) },
                     dev.nitrate.tv.ui.settings.SettingsLink("Server speed check", "Network · server · this TV") { nav.navigate(SpeedCheckRoute) },
@@ -149,7 +149,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                         scope.launch {
                             reportMessage = container.sendPlaybackReport().fold(
                                 { name -> "Device report saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                { e -> "Couldn't send the device report: ${e.message ?: e::class.simpleName}" },
+                                { e -> "Could not send the device report: ${e.message ?: e::class.simpleName}" },
                             )
                         }
                     },
@@ -233,7 +233,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp),
             ) {
                 Text("Sign out?", style = MaterialTheme.typography.headlineSmall)
-                Text("You'll need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
+                Text("You will need your password to sign in again.", style = MaterialTheme.typography.bodyLarge)
                 androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     androidx.tv.material3.Button(onClick = { askSignOut = false }, modifier = Modifier.focusRequester(yes)) { Text("Cancel") }
                     androidx.tv.material3.OutlinedButton(onClick = { askSignOut = false; signOut() }) { Text("Sign out") }

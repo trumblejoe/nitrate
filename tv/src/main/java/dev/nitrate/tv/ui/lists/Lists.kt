@@ -157,7 +157,7 @@ fun AddToListDialog(server: MediaServer, item: MediaItem, canCollect: Boolean, o
                     Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         done.forEach { r ->
                             Text(
-                                (if (r.error == null) "✓  " else "✗  ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — couldn't: $it" } ?: ""),
+                                (if (r.error == null) "Added: " else "Failed: ") + "${r.target.kind.label.replaceFirstChar(Char::uppercase)} “${r.target.name}”" + (r.error?.let { " — $it" } ?: ""),
                                 color = if (r.error == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
                             )
                         }

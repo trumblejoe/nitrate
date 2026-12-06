@@ -241,7 +241,7 @@ fun BrowseLibrary(
         val n = if (last == digit && now - at < 1_200) presses + 1 else 1
         keypad = Triple(digit, n, now)
         val letter = dev.nitrate.core.pages.JumpBar.keypad(digit, n) ?: return
-        note = "Jump: $letter" to System.nanoTime()
+        note = "Jump to $letter" to System.nanoTime()
         jumpTo(letter)
     }
     // ▲ from the first titles: to Sort, at the end of the tabs bar (scrolled back into sight first).
@@ -356,7 +356,7 @@ fun BrowseLibrary(
             when {
                 state.error != null && state.items.isEmpty() -> Column { Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.error); Button(onClick = vm::retry) { Text("Try again") } }
                 state.loading -> dev.nitrate.tv.ui.components.GridPlaceholder()
-                state.items.isEmpty() -> Text(if (options.filterCount > 0) "Nothing matches these filters." else "Nothing here yet.", style = MaterialTheme.typography.titleMedium)
+                state.items.isEmpty() -> Text(if (options.filterCount > 0) "Nothing matches these filters." else "No titles yet.", style = MaterialTheme.typography.titleMedium)
                 else -> {
                     val args = ShowArgs(
                         safeItems, repository, music,
@@ -447,7 +447,7 @@ fun BrowseLibrary(
             }
             state.loading -> item(span = { GridItemSpan(maxLineSpan) }) { dev.nitrate.tv.ui.components.GridPlaceholder() }
             state.items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(if (options.filterCount > 0) "Nothing matches these filters." else "Nothing here yet.", style = MaterialTheme.typography.titleMedium)
+                Text(if (options.filterCount > 0) "Nothing matches these filters." else "No titles yet.", style = MaterialTheme.typography.titleMedium)
             }
             else -> items(state.items.size, key = { state.items[it].id }) { i ->
                 val item = safeItems.getOrNull(i) ?: state.items[i]
@@ -482,7 +482,7 @@ fun BrowseLibrary(
         // A later page failed: say so, with a retry (it doesn't retry by itself).
         if (state.error != null && state.items.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Couldn't load more: ${state.error}", color = MaterialTheme.colorScheme.error)
+                Text("Could not load more: ${state.error}", color = MaterialTheme.colorScheme.error)
                 Button(onClick = vm::retry) { Text("Try again") }
             }
         }

@@ -74,7 +74,7 @@ fun LiveTvScreen(actions: AppActions) {
         }
         when {
             channels == null -> Loading()
-            channels.isEmpty() -> ErrorMessage(state.error ?: "No channels · needs a tuner on the server", vm::refresh)
+            channels.isEmpty() -> ErrorMessage(state.error ?: "No channels · requires a tuner on the server", vm::refresh)
             tab == 0 -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset(8.dp))) {
                 items(channels, key = { it.id }) { ch ->
                     OnNowRow(actions, ch, state.guide[ch.id].orEmpty(), state.nowMs) { actions.play(ch.item, false) }
@@ -103,7 +103,7 @@ fun LiveTvScreen(actions: AppActions) {
                     p.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let { Text(it, modifier = Modifier.copyOnLongPress(it)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.toggleRecording(p); chosen = null }) { Text(if (p.timerId != null) "Don't record" else "Record") } },
+            confirmButton = { TextButton(onClick = { vm.toggleRecording(p); chosen = null }) { Text(if (p.timerId != null) "Cancel recording" else "Record") } },
             dismissButton = { TextButton(onClick = { chosen = null }) { Text("Close") } },
         )
     }

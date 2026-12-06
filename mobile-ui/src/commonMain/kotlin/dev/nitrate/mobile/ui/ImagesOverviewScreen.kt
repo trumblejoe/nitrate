@@ -70,10 +70,10 @@ fun ImagesOverviewScreen(actions: AppActions) {
     fun findMissing(ids: List<String>) {
         scope.launch {
             ids.forEachIndexed { n, id ->
-                finding = "Asking the server: ${n + 1} of ${ids.size}…"
+                finding = "Sending requests to the server: ${n + 1} of ${ids.size}…"
                 runCatching { actions.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
-            finding = "Asked for ${ids.size} ✓"
+            finding = "Requests sent for ${ids.size}"
         }
     }
     fun load() {
@@ -83,7 +83,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.imageOverview(ask) }
                 .onSuccess { overview = it }
-                .onFailure { error = "Couldn't read the images: ${it.message ?: it::class.simpleName}" }
+                .onFailure { error = "Could not read the images: ${it.message ?: it::class.simpleName}" }
             reading = false
         }
     }
@@ -97,7 +97,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
                 Text("Library images overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (!available) {
                     Text(
-                        "Needs a newer Nitrate Companion on your server",
+                        "Requires a newer Nitrate Companion on your server",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     return@Column
@@ -108,24 +108,24 @@ fun ImagesOverviewScreen(actions: AppActions) {
                 }
                 if (reading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.padding(4.dp))
-                    Text("Reading the library's pictures…", style = MaterialTheme.typography.bodySmall)
+                    Text("Reading the library's images…", style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
         val o = overview?.takeIf { available } ?: return@LazyColumn
         item { Summary(o) { load() } }
-        item { Heading("By kind of picture") }
+        item { Heading("By image type") }
         items(o.types, key = { "t-${it.typeName}" }) { t ->
             Line(t.label, t.detail, warn = t.small + t.misshapen + t.gone + t.opaque > 0)
         }
-        item { Heading("By kind of title") }
+        item { Heading("By title type") }
         items(o.kinds, key = { "k-${it.kindName}" }) { k ->
             Line(k.label, listOfNotNull(k.detail, k.missingLine).joinToString("\n"), warn = k.missingLine != null)
         }
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("To look at", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text("To review", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(only == null, { only = null }, label = { Text("Anything") })
                     ImageFlawKind.entries.forEach { f -> FilterChip(only == f, { only = f }, label = { Text(f.label) }) }
@@ -144,14 +144,14 @@ fun ImagesOverviewScreen(actions: AppActions) {
                         }
                     }) { Text("Fix these") }
                     val missing = dev.nitrate.core.admin.ImageFixRun.missingIds(o.problems).filter { it !in asked }
-                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Asking") != true) { Text("Find missing · ${missing.size}") }
+                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Sending") != true) { Text("Find missing · ${missing.size}") }
                 }
                 finding?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                 Text(
                     when {
-                        o.problemsTotal == 0 -> "Nothing to look at here."
+                        o.problemsTotal == 0 -> "Nothing to review here."
                         o.problems.size < o.problemsTotal -> "The first ${o.problems.size} of ${o.problemsTotal}"
-                        else -> "${o.problemsTotal} to look at"
+                        else -> "${o.problemsTotal} to review"
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -169,9 +169,9 @@ fun ImagesOverviewScreen(actions: AppActions) {
                             scope.launch {
                                 runCatching { actions.server.refreshItem(p.itemId, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }
                                     .onSuccess { asked = asked + p.itemId }
-                                    .onFailure { error = "Couldn't ask the server: ${it.message}" }
+                                    .onFailure { error = "Could not send the request to the server: ${it.message}" }
                             }
-                        }) { Text(if (done) "Asked the server" else "Find missing") }
+                        }) { Text(if (done) "Request sent to the server" else "Find missing") }
                     }
                 }
             }

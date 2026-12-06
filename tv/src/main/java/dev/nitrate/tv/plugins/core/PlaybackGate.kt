@@ -97,7 +97,7 @@ class PlaybackGate(
                         // Said, not just closed: why it couldn't start.
                         turnedDown(item)
                         val ok = CompletableDeferred<GuardAction>()
-                        pending = GuardDecision.Ask("Couldn't start", failed.message ?: "Something went wrong. Try again in a moment.",
+                        pending = GuardDecision.Ask("Could not start", failed.message ?: "Something went wrong. Try again in a moment.",
                             listOf(dev.nitrate.core.plugins.GuardChoice("OK", GuardAction.Cancel))) to ok
                         ok.await().also { pending = null }
                     }

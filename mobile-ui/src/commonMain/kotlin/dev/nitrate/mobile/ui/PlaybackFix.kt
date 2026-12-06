@@ -49,8 +49,8 @@ fun PlaybackFixDialog(
         title = { Text(diagnosis?.quality?.label ?: "How this plays") },
         text = {
             when {
-                error != null -> Text("Couldn't ask the server: $error", color = MaterialTheme.colorScheme.error)
-                diagnosis == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                error != null -> Text("Could not reach the server: $error", color = MaterialTheme.colorScheme.error)
+                diagnosis == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> FadingLazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     item { Text(diagnosis.summary, style = MaterialTheme.typography.bodyLarge) }
                     // On this device: decoder, HDR, sound, subtitles (the server's part is the summary above).
@@ -96,10 +96,10 @@ fun PlaybackFixDialog(
                                 logScope.launch {
                                     logMessage = sendLog().fold(
                                         { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                        { e -> "Couldn't send it: ${e.message ?: e::class.simpleName}" },
+                                        { e -> "Could not send it: ${e.message ?: e::class.simpleName}" },
                                     )
                                 }
-                            }) { Text("Send the last try's log") }
+                            }) { Text("Send the log from the last attempt") }
                             logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp)) }
                         }
                     }

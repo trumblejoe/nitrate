@@ -41,7 +41,7 @@ public class TimingScanJob : IScheduledTask
     public string Key => "NitrateCheckTiming";
 
     /// <inheritdoc />
-    public string Description => "Looks at how each film and episode was made for things that put sound and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or stop players skipping through it (no index), listed in Nitrate's Library health, and measures how fast big files' data comes (their peak bitrate) for the apps' network check.";
+    public string Description => "Checks how each film and episode was made for problems that put audio and picture out of step (an offset at the start, gaps, faulty timestamps, a changing frame rate) or prevent players from skipping through it (no index), and lists them in Nitrate's Library health. It also measures the peak bitrate of large files for the apps' network check.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -92,7 +92,7 @@ public class TimingScanJob : IScheduledTask
                 {
                     issues.Add(new TimingIssue(
                         "no-seek-index", null, null,
-                        "The file has no index to skip with where players look for it, so skipping back or forward restarts it or does nothing on Android. Nitrate offers to have the server repackage it as it plays; remuxing the file (with mkvmerge) fixes it for good."));
+                        "The file has no index for skipping where players look for one, so skipping back or forward restarts it or does nothing on Android. Nitrate offers to have the server repackage it during playback; remuxing the file (with mkvmerge) fixes it permanently."));
                 }
 
                 BitratePeaks? peaks = null;

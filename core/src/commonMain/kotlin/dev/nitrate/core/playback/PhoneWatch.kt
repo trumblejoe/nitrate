@@ -198,7 +198,7 @@ object PhoneWatch {
         if (lists.any(::hearsTone)) return Hearing(true)
         // Digital silence (zeros) is a microphone not working, not a quiet room.
         if (longest.count { it.loudness > 1e-6f } < longest.size * 0.8) return Hearing(null, "The microphone gave no sound: is it allowed?")
-        return if (!AvSync.heardSound(longest)) Hearing(false) else Hearing(null, "Heard sound, not the clip's tones")
+        return if (!AvSync.heardSound(longest)) Hearing(false) else Hearing(null, "Heard sound, but not the clip's tones")
     }
 
     /** Each tone's loud and quiet levels (90th and 20th of every hundred samples), as [hearsTone] compares them. */
@@ -387,7 +387,7 @@ object PhoneWatch {
         val top = f.map { p -> p.cells.sortedDescending().take((n / 10).coerceAtLeast(1)).average().toFloat() }
         val lo = top.min()
         val hi = top.max()
-        if (hi - lo < 60f) return BlackSteps(null, note = "Didn't see the white second: point the phone at the TV")
+        if (hi - lo < 60f) return BlackSteps(null, note = "Could not see the white second: point the phone at the TV")
         // Near the brightest (the steps' 40 is well below white), for about a second: the first such run.
         val white = top.map { it > hi - (hi - lo) * 0.2f }
         val period = framePeriodNs(f)
@@ -401,7 +401,7 @@ object PhoneWatch {
         fun startOf(r: IntRange) = f[r.first].atNs - period / 2
         fun endOf(r: IntRange) = if (r.last + 1 < f.size) f[r.last + 1].atNs - period / 2 else f[r.last].atNs + period / 2
         val run = runs.firstOrNull { r -> ((endOf(r) - startOf(r)) / 1_000_000).let { it >= BLACK_WHITE_MS * 0.6 && it <= BLACK_WHITE_MS * 1.3 } }
-            ?: return BlackSteps(null, note = "Didn't see the white second: point the phone at the TV")
+            ?: return BlackSteps(null, note = "Could not see the white second: point the phone at the TV")
         val startNs = startOf(run)
         val endNs = endOf(run)
         // The TV: cells the white lit well above how they are otherwise.
@@ -485,13 +485,13 @@ object PhoneWatch {
         val total = FloatArray(n)
         for (i in 1 until f.size) for (c in 0 until n) total[c] += abs(f[i].cells[c] - f[i - 1].cells[c]).toFloat()
         val most = total.max()
-        if (most <= 0f) return Motion(null, emptyList(), fps, "Didn't see the bar move: point the phone at the TV")
+        if (most <= 0f) return Motion(null, emptyList(), fps, "Could not see the bar move: point the phone at the TV")
         val moving = (0 until n).filter { total[it] >= most * 0.3f }
         val change = (1 until f.size).map { i -> moving.sumOf { abs(f[i].cells[it] - f[i - 1].cells[it]) }.toFloat() }
         val still = median(change)
         val spread = median(change.map { abs(it - still) }) * 1.4826f
         val big = change.sorted()[(change.size * 95) / 100]
-        if (big - still < maxOf(6f * spread, moving.size * 0.5f)) return Motion(null, emptyList(), fps, "Didn't see the bar move: point the phone at the TV")
+        if (big - still < maxOf(6f * spread, moving.size * 0.5f)) return Motion(null, emptyList(), fps, "Could not see the bar move: point the phone at the TV")
         val threshold = still + maxOf(4f * spread, (big - still) * 0.3f)
         // Changes between pictures i-1 and i, grouped where they follow one another.
         val events = mutableListOf<Float>()
@@ -597,7 +597,7 @@ object PhoneWatch {
                 val lost = shown.takeWhile { !it }.size
                 when {
                     below -> PhoneAnswer(Answer.NO, "Blacker than black showed: blacks washed out")
-                    lost > 0 -> PhoneAnswer(Answer.NO, if (lost == 1) "The darkest step didn't show: blacks crushed" else "The $lost darkest steps didn't show: blacks crushed")
+                    lost > 0 -> PhoneAnswer(Answer.NO, if (lost == 1) "The darkest step did not show: blacks crushed" else "The $lost darkest steps did not show: blacks crushed")
                     shown.all { it } -> PhoneAnswer(Answer.YES, "Every step above black showed, and nothing below it")
                     else -> null
                 }
@@ -638,8 +638,8 @@ object PhoneWatch {
     // ---- Shared helpers ----
 
     private const val TOO_FEW = "The phone saw too few pictures"
-    private const val TOO_BRIGHT = "Too bright for the phone's camera: it couldn't compare the greys"
-    private const val NO_TV = "Didn't see the TV: point the phone at it"
+    private const val TOO_BRIGHT = "Too bright for the phone's camera: it could not compare the greys"
+    private const val NO_TV = "Could not see the TV: point the phone at it"
     private const val MOVED = "The phone or its camera's exposure moved: hold it still"
 
     /** The pictures of the grid most of them have (a camera switching grids mid-clip). */

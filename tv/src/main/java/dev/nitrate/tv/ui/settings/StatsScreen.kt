@@ -81,9 +81,9 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(48.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item { Text(year?.let { "Your $it" } ?: "Your watching", style = MaterialTheme.typography.displaySmall) }
         when {
-            history == null -> item { Text("Adding it up…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            history?.isFailure == true -> item { Text("Couldn't read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            stats == null || years.isEmpty() -> item { Text("Nothing finished yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            history == null -> item { Text("Calculating…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            history?.isFailure == true -> item { Text("Could not read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
+            stats == null || years.isEmpty() -> item { Text("No finished titles yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

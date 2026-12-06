@@ -101,7 +101,7 @@ public class ScriptHub
             var live = Find(id, ownerId);
             if (live.Script.OwnerId != ownerId)
             {
-                throw new ScriptException(ScriptError.NotOwner, "Only the script's owner can change who it's shared with.");
+                throw new ScriptException(ScriptError.NotOwner, "Only the script's owner can change who it is shared with.");
             }
 
             live.Script.Members = list;
@@ -119,7 +119,7 @@ public class ScriptHub
             var live = Find(id, userId);
             if (live.Script.OwnerId == userId)
             {
-                throw new ScriptException(ScriptError.Invalid, "The owner can't leave their own script; delete it, or keep it.");
+                throw new ScriptException(ScriptError.Invalid, "The owner cannot leave their own script; delete it instead, or keep it.");
             }
 
             live.Script.Members.Remove(userId);
@@ -158,13 +158,13 @@ public class ScriptHub
     {
         if (string.IsNullOrWhiteSpace(editId) || editId.Length > 64)
         {
-            throw new ScriptException(ScriptError.Invalid, "A change needs an id.");
+            throw new ScriptException(ScriptError.Invalid, "A change requires an id.");
         }
 
         var hasText = ops is { ValueKind: JsonValueKind.Array };
         if (!hasText && records is not { Count: > 0 })
         {
-            throw new ScriptException(ScriptError.Invalid, "The change changes nothing.");
+            throw new ScriptException(ScriptError.Invalid, "The change has no effect.");
         }
 
         lock (_lock)
@@ -276,7 +276,7 @@ public class ScriptHub
             var page = _storage.ReadLog(id, from, 2_000);
             if (page.Count == 0)
             {
-                throw new ScriptException(ScriptError.Gone, "That version's history isn't kept.");
+                throw new ScriptException(ScriptError.Gone, "That version's history is not kept.");
             }
 
             foreach (var e in page.TakeWhile(e => e.Version <= version))
@@ -305,12 +305,12 @@ public class ScriptHub
         {
             if (string.IsNullOrWhiteSpace(c.Id) || c.Id.Length > 100 || string.IsNullOrWhiteSpace(c.Type) || c.Type.Length > 40)
             {
-                throw new ScriptException(ScriptError.Invalid, "A story change needs an id and a type.");
+                throw new ScriptException(ScriptError.Invalid, "A story change requires an id and a type.");
             }
 
             if (c.Set?.Values.Any(v => v?.Length > MaxFieldLength) == true || c.Set?.Count > 100)
             {
-                throw new ScriptException(ScriptError.Invalid, "That story change is too big.");
+                throw new ScriptException(ScriptError.Invalid, "That story change is too large.");
             }
 
             if (!records.TryGetValue(c.Id, out var old))

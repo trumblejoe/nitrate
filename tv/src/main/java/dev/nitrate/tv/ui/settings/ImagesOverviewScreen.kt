@@ -71,10 +71,10 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
     fun findMissing(ids: List<String>) {
         scope.launch {
             ids.forEachIndexed { n, id ->
-                finding = "Asking the server: ${n + 1} of ${ids.size}…"
+                finding = "Sending requests to the server: ${n + 1} of ${ids.size}…"
                 runCatching { container.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
-            finding = "Asked for ${ids.size}"
+            finding = "Requested ${ids.size}"
         }
     }
     val first = remember { FocusRequester() }
@@ -85,7 +85,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
         scope.launch {
             runCatching { container.imageOverview(ask) }
                 .onSuccess { overview = it }
-                .onFailure { error = "Couldn't read the images: ${it.message ?: it::class.simpleName}" }
+                .onFailure { error = "Could not read the images: ${it.message ?: it::class.simpleName}" }
             reading = false
         }
     }
@@ -100,7 +100,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                 if (!available) {
                     // Focus has somewhere to be.
                     Text(
-                        "Needs the Nitrate Companion on your server",
+                        "Requires the Nitrate Companion on your server",
                         modifier = Modifier.focusRequester(first).focusable(),
                     )
                     return@Column
@@ -109,7 +109,7 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                     item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text("All libraries") } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
                 }
-                if (reading) Text("Reading the library's pictures…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (reading) Text("Reading the library's images…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
@@ -168,12 +168,12 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                         if (steps.isNotEmpty()) { container.imageFixRun = steps; onFixRun(steps.first().itemId) }
                     }) { Text("Fix these") }
                     val missing = dev.nitrate.core.admin.ImageFixRun.missingIds(o.problems).filter { it !in asked }
-                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Asking") != true) { Text("Find missing · ${missing.size}") }
+                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Sending") != true) { Text("Find missing · ${missing.size}") }
                 }
                 finding?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
                 Text(
                     when {
-                        o.problemsTotal == 0 -> "Nothing to look at here."
+                        o.problemsTotal == 0 -> "Nothing to review here."
                         o.problems.size < o.problemsTotal -> "The first ${o.problems.size} of ${o.problemsTotal}"
                         else -> "${o.problemsTotal} to look at"
                     },
@@ -197,9 +197,9 @@ fun ImagesOverviewScreen(container: AppContainer, onManage: (String) -> Unit, on
                         scope.launch {
                             runCatching { container.server.refreshItem(p.itemId, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }
                                 .onSuccess { asked = asked + p.itemId }
-                                .onFailure { error = "Couldn't ask the server: ${it.message}" }
+                                .onFailure { error = "Could not send the request to the server: ${it.message}" }
                         }
-                    }) { Text(if (done) "Asked the server" else "Find missing") }
+                    }) { Text(if (done) "Request sent to the server" else "Find missing") }
                 }
             }
         }

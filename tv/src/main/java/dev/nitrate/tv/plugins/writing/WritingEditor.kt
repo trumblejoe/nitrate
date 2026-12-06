@@ -126,7 +126,7 @@ fun WritingEditor(
     LaunchedEffect(Unit) {
         if (backup) {
             store.flushPending()
-            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from server" }
+            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from the server" }
         }
         val id = store.docs.value.firstOrNull()?.id ?: store.create()
         docId = id
@@ -227,7 +227,7 @@ fun WritingEditor(
         status = "Saved"
         if (backup) {
             delay(BACKUP_MS)
-            status = if (store.backUp(id)) "Saved · backed up" else "Saved on this TV · backup waiting for server"
+            status = if (store.backUp(id)) "Saved · backed up" else "Saved on this TV · backup waiting for the server"
         }
     }
 
@@ -254,7 +254,7 @@ fun WritingEditor(
         if (uri != null) {
             scope.launch {
                 val text = runCatching { context.contentResolver.openInputStream(uri)?.use { Scripts.importText(it.readBytes()) } }.getOrNull()
-                if (text != null) open(store.create(text)) else status = "Couldn't read that file"
+                if (text != null) open(store.create(text)) else status = "Could not read that file"
             }
         }
     }
@@ -370,7 +370,7 @@ fun WritingEditor(
                     scope.launch {
                         runCatching { shared?.move(id, to) }
                             .onSuccess { status = if (to == null) "Kept on this TV only" else "Moved"; if (to != null && id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create()) }
-                            .onFailure { status = "Couldn't: ${it.message}" }
+                            .onFailure { status = "Failed: ${it.message}" }
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
@@ -381,7 +381,7 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
                 sharedWithYou = if (shared != null && sharedOn) ({
                     SharedWithYouItems(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Couldn't open: ${it.message}" } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Could not open: ${it.message}" } }
                     }
                 }) else null,
             )
@@ -436,7 +436,7 @@ private fun Documents(
                     when {
                         transfer.running && transfer.address != null ->
                             "${transfer.address} · PIN ${transfer.pin}"
-                        transfer.running -> "On, but this TV's network address couldn't be found. PIN ${transfer.pin}."
+                        transfer.running -> "On, but this TV's network address could not be found. PIN ${transfer.pin}."
                         else -> transfer.note ?: "Off"
                     },
                 )
@@ -475,7 +475,7 @@ private fun Documents(
                             selected = false,
                             onClick = { onMove(doc.id, o.account.key); confirmDelete = null },
                             headlineContent = { Text("Move to ${o.account.serverName} (${o.account.userName})") },
-                            supportingContent = if (doc.isShared) { { Text("Sharing here stops") } } else null,
+                            supportingContent = if (doc.isShared) { { Text("Sharing here will stop") } } else null,
                             modifier = Modifier.padding(start = 24.dp),
                         )
                     }

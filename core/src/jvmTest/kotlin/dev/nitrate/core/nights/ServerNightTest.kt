@@ -23,11 +23,11 @@ class ServerNightTest {
         val n = JellyfinJson.decodeFromString(NightDto.serializer(), json).toModel()
         assertEquals("0f8fad5b-d9cb-469f-a165-70867728950e", n.id)
         assertEquals(mapOf("33333333-3333-3333-3333-333333333333" to 2), n.tally)
-        assertEquals("Film · 2017 · 1h 43m · added by Priya · 4 up", n.queue.single().line)
+        assertEquals("Film · 2017 · 1h 43m · added by Priya · 4 votes", n.queue.single().line)
         assertEquals(10, n.rules?.maxAge)
         assertEquals(1_796_432_400_000L, n.expiresMs)
         assertEquals("Adding from Movies · 10+ · 1 guest of 12", NightWords.rules(n.rules, mapOf("55555555-5555-5555-5555-555555555555" to "Movies"), n.guests.size))
-        assertEquals("Guests can't join right now", NightWords.rules(n.rules!!.copy(open = false), emptyMap(), 0))
+        assertEquals("Guests cannot join right now", NightWords.rules(n.rules!!.copy(open = false), emptyMap(), 0))
     }
 
     @Test fun theQueueTakesItsPlaceInTheDealByUps() {

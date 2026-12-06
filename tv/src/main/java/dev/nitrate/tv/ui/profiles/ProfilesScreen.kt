@@ -79,7 +79,7 @@ fun ProfilesScreen(
             when (container.switchAccount(account.key)) {
                 SessionState.VALID -> onOpened()
                 SessionState.EXPIRED -> onSignInAgain(account)
-                SessionState.UNREACHABLE -> message = "Can't reach ${account.serverName} right now."
+                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
                 SessionState.NONE -> refresh++
             }
         }
@@ -122,7 +122,7 @@ fun ProfilesScreen(
                 ListItem(
                     selected = false,
                     onClick = { scope.launch { container.profiles.setAskAtStart(!askAtStart) } },
-                    headlineContent = { Text("Ask who's watching every time Nitrate opens") },
+                    headlineContent = { Text("Ask who is watching every time Nitrate opens") },
                     trailingContent = { Switch(checked = askAtStart, onCheckedChange = null) },
                     modifier = Modifier.width(560.dp),
                 )
@@ -184,7 +184,7 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
                 Text(account.userName, style = MaterialTheme.typography.headlineSmall)
                 Text(account.serverName, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (step == "confirm") {
-                    Text("Remove ${account.userName} from this TV? You'll need the password to add it again.")
+                    Text("Remove ${account.userName} from this TV? You will need the password to add it again.")
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = {
                             scope.launch {
@@ -230,7 +230,7 @@ fun PinPad(
             when {
                 earlier == null -> { again = pin; pin = ""; error = null }
                 earlier == pin -> onDone(pin)
-                else -> { again = null; pin = ""; error = "Those didn't match. Try again." }
+                else -> { again = null; pin = ""; error = "The PINs did not match. Try again." }
             }
             return
         }
@@ -285,8 +285,8 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
             when (container.switchAccount(account.key)) {
                 SessionState.VALID -> { onDismiss(); onOpened() }
                 SessionState.EXPIRED -> { onDismiss(); onSignInAgain(account) }
-                SessionState.UNREACHABLE -> message = "Can't reach ${account.serverName} right now."
-                SessionState.NONE -> message = "That profile isn't signed in any more."
+                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
+                SessionState.NONE -> message = "That profile is no longer signed in."
             }
         }
     }

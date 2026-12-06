@@ -210,7 +210,7 @@ object DetailsFacts {
             listOfNotNull(a.language?.takeIf { it.isNotBlank() && it != "und" }?.let(::languageName), audioCodec(a.codec, a.profile, a.title), channels(a.channels))
                 .joinToString(" · ").ifBlank { null }?.let(::add)
         }
-        if (tracks.size > 3) add("+${tracks.size - 3} more sound tracks")
+        if (tracks.size > 3) add("+${tracks.size - 3} more audio tracks")
         val subs = f.subtitles.map(::languageName).distinct()
         if (subs.isNotEmpty()) add("Subtitles: " + subs.take(4).joinToString(", ") + (if (subs.size > 4) " +${subs.size - 4}" else ""))
         listOfNotNull(

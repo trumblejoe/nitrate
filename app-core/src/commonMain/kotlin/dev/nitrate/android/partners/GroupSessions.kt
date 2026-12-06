@@ -116,7 +116,7 @@ class GroupSessions(
             took(j)
             opens.tryEmit(SessionOpen(j.session.itemId, j.startMs))
             Unit
-        }.exceptionOrNull()?.let { it.message ?: "Couldn't join the Group Watch Session" }
+        }.exceptionOrNull()?.let { it.message ?: "Could not join the Group Watch Session" }
     }
 
     /** Joins [sessionId] (a Group Watch Session's Join for one already going) and opens its player. */
@@ -124,7 +124,7 @@ class GroupSessions(
         val s = timed { server.watchSession(sessionId) }
         choose(s, SessionChoice.Join())?.let { error(it) }
         Unit
-    }.exceptionOrNull()?.let { it.message ?: "Couldn't join the Group Watch Session" }
+    }.exceptionOrNull()?.let { it.message ?: "Could not join the Group Watch Session" }
 
     /** The starter's "Start now" (without waiting for the rest). */
     suspend fun startNow() {

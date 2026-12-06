@@ -49,7 +49,7 @@ class GroupMarksTest {
         // Episode 4 is next with Tommy and with Kim (Sam's group is past it): ask about Kim only.
         val others = GroupMarks.alsoNext(eps[3], tommy, watched = true, info, standings)
         assertEquals(listOf("k"), others.map { it.id })
-        assertEquals("Also mark it watched in Group · Kim, where it's next too?", GroupMarks.question(others))
+        assertEquals("Also mark it watched in Group · Kim, where it is also next?", GroupMarks.question(others))
         // Unwatched never asks; a part further on (not next anywhere else) doesn't either.
         assertTrue(GroupMarks.alsoNext(eps[3], tommy, watched = false, info, standings).isEmpty())
         assertTrue(GroupMarks.alsoNext(eps[5], tommy, watched = true, info, standings).isEmpty())

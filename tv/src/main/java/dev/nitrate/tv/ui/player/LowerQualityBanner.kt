@@ -28,7 +28,7 @@ import androidx.tv.material3.Text
  * plays on from here at [toBps] (this title only); Back puts it aside.
  */
 @Composable
-fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = "It keeps buffering") {
+fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = "Playback keeps buffering") {
     val focus = rememberPromptFocus(toBps, takeFocus)
     Row(
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
@@ -54,7 +54,7 @@ fun RepackageBanner(takeFocus: Boolean, onRepackage: () -> Unit, modifier: Modif
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Can't skip in this file", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text("Cannot skip in this file", style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
         Button(onClick = onRepackage, modifier = focus.modifier) {
             Text("Repackage on the server")

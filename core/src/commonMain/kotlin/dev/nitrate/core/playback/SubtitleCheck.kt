@@ -68,7 +68,7 @@ object SubtitleCheck {
         val drawer = samples.filter { it.drawn }.groupingBy { it.drawer }.eachCount().maxByOrNull { it.value }?.key
         val by = drawer?.let { " by ${it.words}" }.orEmpty()
         return when {
-            looked < CUES.size -> Verdict(Outcome.FAILED, "Didn't play long enough to tell", drawer)
+            looked < CUES.size -> Verdict(Outcome.FAILED, "Did not play long enough to tell", drawer)
             shown == 0 -> Verdict(Outcome.FAILED, "Never drawn", null)
             shown < CUES.size -> Verdict(Outcome.FAILED, "Drawn for $shown of ${CUES.size} lines$by", drawer)
             // One stray look is the view catching up; more is a line left up after its time.

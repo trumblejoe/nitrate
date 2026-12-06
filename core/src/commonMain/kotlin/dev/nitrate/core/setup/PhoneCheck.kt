@@ -64,7 +64,7 @@ object PhoneCheck {
     fun line(item: CheckupItem): String? = when {
         !item.due -> null
         item.part == CheckupPart.TV_CHECK -> "With your phone: fewer questions"
-        item.part == CheckupPart.AUDIO_SYNC -> "With your phone: it times the sound"
+        item.part == CheckupPart.AUDIO_SYNC -> "With your phone: it times the audio"
         else -> null
     }
 

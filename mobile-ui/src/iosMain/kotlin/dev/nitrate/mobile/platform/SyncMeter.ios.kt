@@ -197,25 +197,25 @@ private class IosSyncMeter : SyncMeter {
         try {
             // ---- Camera ----
             val input = AVCaptureDeviceInput.deviceInputWithDevice(device, null) as? AVCaptureDeviceInput
-                ?: return SyncRecording(emptyList(), emptyList(), "The camera couldn't be opened")
+                ?: return SyncRecording(emptyList(), emptyList(), "The camera could not be opened")
             session.sessionPreset = AVCaptureSessionPreset640x480
             if (session.canAddInput(input)) session.addInput(input)
             val output = AVCaptureVideoDataOutput()
             output.alwaysDiscardsLateVideoFrames = true
             val reader = FrameReader(shared)
             output.setSampleBufferDelegate(reader, dispatch_queue_create("sync-camera", null))
-            if (session.canAddOutput(output)) session.addOutput(output) else return SyncRecording(emptyList(), emptyList(), "The camera couldn't be used")
+            if (session.canAddOutput(output)) session.addOutput(output) else return SyncRecording(emptyList(), emptyList(), "The camera could not be used")
             withContext(Dispatchers.Default) { session.startRunning() }
 
             // ---- Microphone ----
             if (!audio.setCategory(AVAudioSessionCategoryRecord, AVAudioSessionModeMeasurement, 0u, null) || !audio.setActive(true, null)) {
-                return SyncRecording(emptyList(), emptyList(), "The microphone couldn't be used")
+                return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
             }
             val latencyNs = (audio.inputLatency * 1e9).toLong()
             val mic = engine.inputNode
             val format = mic.outputFormatForBus(0u)
             val rate = format.sampleRate
-            if (rate <= 0.0) return SyncRecording(emptyList(), emptyList(), "The microphone couldn't be used")
+            if (rate <= 0.0) return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
             val block = (rate / 400).toInt().coerceAtLeast(1)
             val coeff = 2 * cos(2 * PI * AvSync.TONE_HZ / rate)
             mic.installTapOnBus(0u, 4096u, format) { buffer, time ->
@@ -247,7 +247,7 @@ private class IosSyncMeter : SyncMeter {
                 }
             }
             engine.prepare()
-            if (!engine.startAndReturnError(null)) return SyncRecording(emptyList(), emptyList(), "The microphone couldn't be used")
+            if (!engine.startAndReturnError(null)) return SyncRecording(emptyList(), emptyList(), "The microphone could not be used")
 
             // Let exposure settle on the screen, then hold it so a flash isn't evened out.
             delay(1_500)
@@ -266,7 +266,7 @@ private class IosSyncMeter : SyncMeter {
             }
             return shared.locked { SyncRecording(light.toList(), tone.toList()) }
         } catch (e: Exception) {
-            return SyncRecording(emptyList(), emptyList(), e.message ?: "The camera or microphone couldn't be used")
+            return SyncRecording(emptyList(), emptyList(), e.message ?: "The camera or microphone could not be used")
         } finally {
             runCatching { engine.inputNode.removeTapOnBus(0u) }
             runCatching { engine.stop() }

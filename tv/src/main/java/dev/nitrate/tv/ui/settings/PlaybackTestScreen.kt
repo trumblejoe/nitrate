@@ -363,7 +363,7 @@ fun PlaybackTestScreen(
             } else if (running == null && results.isNotEmpty()) {
                 item {
                     Text(
-                        "✓ No changes needed",
+                        "No changes needed",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.padding(vertical = 12.dp),
@@ -405,7 +405,7 @@ fun PlaybackTestScreen(
                         listOfNotNull(
                             software.takeIf { it.isNotEmpty() }?.joinToString { dev.nitrate.core.playback.codecLabel(it) }?.let { "$it in software" },
                             "hardware formats near their limits",
-                        ).joinToString(" · ") + " · needs the Nitrate Companion",
+                        ).joinToString(" · ") + " · requires the Nitrate Companion",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     saved?.deviceCheck?.takeIf { libraryList.isEmpty() }?.let { check ->
@@ -423,7 +423,7 @@ fun PlaybackTestScreen(
             item(key = "own-files") {
                 Column(Modifier.padding(top = 16.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Your own HE-AAC and profile 7 files", style = MaterialTheme.typography.titleMedium)
-                    Text("Tried when your library has them · needs the Nitrate Companion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Tested when your library has them · requires the Nitrate Companion", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     saved?.deviceCheck?.takeIf { ownFiles.isEmpty() }?.let { check ->
                         PlaybackTest.LIBRARY_ONLY.mapNotNull { PlaybackTest.libraryOnly(check, it) }.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
@@ -466,7 +466,7 @@ fun PlaybackTestScreen(
 internal fun sawPicture(result: ClipResult, said: dev.nitrate.core.playback.Answer): ClipResult = when (said) {
     dev.nitrate.core.playback.Answer.NO -> result.copy(outcome = Outcome.FAILED, detail = "No picture: you saw it stay black (${result.detail.replaceFirstChar { it.lowercase() }})")
     dev.nitrate.core.playback.Answer.YES -> result.copy(detail = result.detail + "; you saw a picture")
-    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = result.detail + "; you weren't sure of the picture")
+    dev.nitrate.core.playback.Answer.UNSURE -> result.copy(detail = result.detail + "; you were not sure about the picture")
 }
 
 /**
@@ -490,7 +490,7 @@ internal fun PictureQuestion(clip: TestClip, onAnswer: (dev.nitrate.core.playbac
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onAnswer(dev.nitrate.core.playback.Answer.YES) }, modifier = Modifier.focusRequester(yes)) { Text("Yes, a picture") }
-            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.NO) }) { Text("No, it's black") }
+            OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.NO) }) { Text("No, the screen is black") }
             OutlinedButton(onClick = { onAnswer(dev.nitrate.core.playback.Answer.UNSURE) }) { Text("Not sure") }
         }
     }
@@ -512,7 +512,7 @@ internal fun refreshText(r: dev.nitrate.core.playback.RefreshCheck): String {
     val surround = when {
         r.surroundBefore.isEmpty() -> "no surround passthrough to lose"
         back != null -> "surround passthrough back after %.1f s".format(back / 1000.0)
-        else -> "surround passthrough didn't come back within the wait"
+        else -> "surround passthrough did not return within the wait"
     }
     return "${hz(r.fromHz)} → ${hz(r.toHz)} Hz: $black of black; $surround"
 }
@@ -534,7 +534,7 @@ private fun ResultRow(clip: TestClip, result: ClipResult?, claimed: Boolean, act
                 }
                 if (mismatch) {
                     Text(
-                        if (claimed) "Reported as supported, but doesn't play properly" else "Plays, although the TV doesn't report it",
+                        if (claimed) "Reported as supported, but does not play properly" else "Plays, although the TV does not report it",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (claimed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
                     )
@@ -648,7 +648,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
     val tracks = withTimeoutOrNull(CLIP_TIMEOUT_MS) {
         while (currentTracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }) kotlinx.coroutines.delay(50)
         currentTracks
-    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: "Didn't open")
+    } ?: return ClipResult(clip, Outcome.FAILED, null, playerError?.errorCodeName ?: "Did not open")
     val ass = view.assSubtitles()
     if (libass) {
         val script = context.assets.open("testclips/${PlaybackTest.SUBTITLE_CLIP.removeSuffix(".mkv")}.ass").use { it.readBytes() }
@@ -656,7 +656,7 @@ private suspend fun ExoPlayer.runSubtitleClip(clip: TestClip, context: android.c
         ass.setTrack(dev.nitrate.android.playback.AssTrack("playback-test", script, emptyList()))
     } else {
         val group = tracks.groups.firstOrNull { g -> g.type == androidx.media3.common.C.TRACK_TYPE_TEXT && g.mediaTrackGroup.getFormat(0).label == kind.trackTitle }
-            ?: return ClipResult(clip, Outcome.FAILED, null, "Its track wasn't offered")
+            ?: return ClipResult(clip, Outcome.FAILED, null, "Its track was not offered")
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, 0)).build()
     }

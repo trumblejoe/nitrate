@@ -70,7 +70,7 @@ public class ReadFailures
                 return;
             }
 
-            _failures[key] = new ReadFailure(version, 0, _time.GetUtcNow(), "the file isn't on disk", Missing: true);
+            _failures[key] = new ReadFailure(version, 0, _time.GetUtcNow(), "the file is not on disk", Missing: true);
             _db?.PutFailure(_task, key, _failures[key]);
         }
     }

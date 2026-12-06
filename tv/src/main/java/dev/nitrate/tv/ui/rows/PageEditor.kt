@@ -337,7 +337,7 @@ fun RowBuilder(
                     }
                     Section("Items") { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text("Favorites only") },
+                        ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text("Favourites only") },
                             trailingContent = { Switch(checked = query.favoritesOnly, onCheckedChange = null) })
                     }
                     Spacer(Modifier.height(8.dp))
@@ -362,7 +362,7 @@ fun RowBuilder(
                     LazyColumn(Modifier.weight(1f)) {
                         when {
                             items == null -> item { Text("Loading…") }
-                            items.isEmpty() -> item { Text(if (source == Source.COLLECTION) "You don't have any collections yet." else "You don't have any playlists yet.") }
+                            items.isEmpty() -> item { Text(if (source == Source.COLLECTION) "You have no collections yet." else "You have no playlists yet.") }
                             else -> items(items, key = { it.id }) { item ->
                                 ListItem(
                                     selected = picked?.id == item.id,

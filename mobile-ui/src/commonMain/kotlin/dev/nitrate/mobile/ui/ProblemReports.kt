@@ -78,9 +78,9 @@ fun SendReportDialog(
         },
         text = {
             if (done != null) {
-                Text(done.fold({ "It's in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server didn't take it." }))
+                Text(done.fold({ "It is in ${it.where}. Tell your server's admin the number." }, { e -> e.message ?: "The server did not accept it." }))
             } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Logs and this device's details, for your server's admin. Sign-ins and passwords are taken out.")
+                Text("Logs and this device's details, for your server's admin. Sign-ins and passwords are removed.")
                 OutlinedTextField(
                     note, { note = it },
                     label = { Text("What happened? (optional)") },
@@ -91,7 +91,7 @@ fun SendReportDialog(
                     report == null -> Text("Gathering…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     shown != null -> ReportLines(shown, Modifier.heightIn(max = 320.dp))
                     else -> Text(
-                        "See what's sent",
+                        "See what is sent",
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clickable(onClickLabel = "Show the report") { showing = true }.padding(vertical = 6.dp),
                     )
@@ -177,7 +177,7 @@ fun ReportsScreen(container: AppContainer) {
                 Text("Reports", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 when {
                     list == null -> Text("Loading…", style = MaterialTheme.typography.bodySmall)
-                    list.isFailure -> Text("Couldn't read them: ${list.exceptionOrNull()?.message}. They need the Nitrate Companion plugin on the server.", color = MaterialTheme.colorScheme.error)
+                    list.isFailure -> Text("Could not read them: ${list.exceptionOrNull()?.message}. They require the Nitrate Companion plugin on the server.", color = MaterialTheme.colorScheme.error)
                     list.getOrThrow().isEmpty() -> Text("No reports. A device's Settings → Send a report to your server puts one here.", style = MaterialTheme.typography.bodySmall)
                 }
             }

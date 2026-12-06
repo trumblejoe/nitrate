@@ -18,7 +18,7 @@ enum class OverviewFilter(val label: String) {
     ALL("Everything"),
     DIRECT("Plays as it is"),
     REMUX("Repackaged"),
-    SOUND("Sound converted"),
+    SOUND("Audio converted"),
     PICTURE("Picture converted"),
     SOFTWARE("Android's software decoder"),
     NITRATE("Nitrate's decoder"),

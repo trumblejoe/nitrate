@@ -105,9 +105,9 @@ class RemoteImageSizeTest {
         assertNull(RemoteImages.linkProblem("https://mediux.pro/assets/abc.jpg"))
         assertNull(RemoteImages.linkProblem("  http://theposterdb.com/api/assets/1  "))
         assertEquals("Paste an image's address", RemoteImages.linkProblem(""))
-        assertEquals("It needs to start with https://", RemoteImages.linkProblem("ftp://x.org/a.png"))
-        assertEquals("Only addresses on the internet", RemoteImages.linkProblem("http://192.168.1.5/a.png"))
-        assertEquals("Only addresses on the internet", RemoteImages.linkProblem("https://localhost/a.png"))
-        assertEquals("That isn't a web address", RemoteImages.linkProblem("https://nohost/a.png"))
+        assertEquals("The address needs to start with https://", RemoteImages.linkProblem("ftp://x.org/a.png"))
+        assertEquals("Only internet addresses can be used", RemoteImages.linkProblem("http://192.168.1.5/a.png"))
+        assertEquals("Only internet addresses can be used", RemoteImages.linkProblem("https://localhost/a.png"))
+        assertEquals("That is not a web address", RemoteImages.linkProblem("https://nohost/a.png"))
     }
 }

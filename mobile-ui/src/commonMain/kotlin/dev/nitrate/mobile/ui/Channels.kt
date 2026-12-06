@@ -177,7 +177,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
     LaunchedEffect(channelId) {
         runCatching { server.houseChannels() }
             .onSuccess { all -> channel = all.firstOrNull { it.id == channelId } ?: HouseChannel(number = Channels.nextNumber(all)) }
-            .onFailure { error = it.message ?: "Couldn't load the channels" }
+            .onFailure { error = it.message ?: "Could not load the channels" }
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
@@ -185,7 +185,7 @@ fun ChannelEditorScreen(actions: AppActions, channelId: String?) {
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message ?: "Couldn't save" }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { actions.nav.popBackStack() }.onFailure { error = it.message ?: "Could not save" }
             busy = false
         }
     }
@@ -309,7 +309,7 @@ private fun Lineup(server: MediaServer, sources: List<ChannelSource>, onChange: 
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (sources.isEmpty()) Text("Nothing yet: find something below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sources.isEmpty()) Text("The lineup is empty. Find something below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         sources.forEachIndexed { i, s ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

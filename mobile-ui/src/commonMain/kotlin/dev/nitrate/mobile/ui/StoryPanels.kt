@@ -342,7 +342,7 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
                 TextButton(onClick = {
                     val record = live.record ?: return@TextButton
                     if (confirmDelete) { ctx.changeStory(listOf(Story.deleteRecord(record))); onDismiss() } else confirmDelete = true
-                }) { Text(if (confirmDelete) "Delete ${live.name}? Tap again" else "Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(if (confirmDelete) "Delete ${live.name}? Tap again to confirm." else "Delete", color = MaterialTheme.colorScheme.error) }
             }
         }
     }

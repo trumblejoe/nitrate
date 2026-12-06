@@ -145,7 +145,7 @@ data class WithChip(
  */
 data class CountAsk(val itemIds: List<String>, val what: String, val counting: Counting) {
     /** "Also count it for Suzy, where it's next too?" */
-    val question: String get() = "Also count it for " + WatchPartners.names(counting.alsoNext.map { WithChip.nameOf(it) }) + ", where it's next too?"
+    val question: String get() = "Also count it for " + WatchPartners.names(counting.alsoNext.map { WithChip.nameOf(it) }) + ", where it is also next?"
 
     /** The groups "All groups where it's next" adds. */
     val others: List<String> get() = counting.alsoNext.map { it.id }
@@ -155,7 +155,7 @@ data class CountAsk(val itemIds: List<String>, val what: String, val counting: C
 
     companion object {
         const val JUST_THIS = "Just this group"
-        const val ALL = "All groups where it's next"
+        const val ALL = "All groups where it is next"
         val CHOICES = listOf(JUST_THIS, ALL)
     }
 }

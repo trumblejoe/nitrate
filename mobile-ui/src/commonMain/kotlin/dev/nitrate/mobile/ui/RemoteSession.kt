@@ -59,7 +59,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
     var ending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     fun act(block: suspend () -> Unit) = scope.launch {
-        problem = runCatching { block() }.exceptionOrNull()?.let { it.message ?: "That didn't work" }
+        problem = runCatching { block() }.exceptionOrNull()?.let { it.message ?: "That did not work" }
         tick++
     }
 
@@ -73,7 +73,7 @@ fun RemoteSessionCard(actions: AppActions, sessionId: String, deviceName: String
             if (!picking) {
                 Button(onClick = { picking = true }) { Text("Start a Group Watch Session") }
             } else {
-                Text("Who with?", fontWeight = FontWeight.SemiBold)
+                Text("Choose who to watch with", fontWeight = FontWeight.SemiBold)
                 groups.forEach { g ->
                     OutlinedButton(onClick = {
                         picking = false

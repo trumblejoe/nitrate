@@ -658,7 +658,7 @@ internal class JellyfinAdmin(private val c: JellyfinClient) {
             put("Name", name)
             put("Password", password)
         })
-        return JellyfinJson.parseToJsonElement(created.bodyAsText()).jsonObject.toAccount() ?: error("Server returned no user")
+        return JellyfinJson.parseToJsonElement(created.bodyAsText()).jsonObject.toAccount() ?: error("The server returned no user")
     }
 
     suspend fun deleteUser(userId: String) {

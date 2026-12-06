@@ -33,7 +33,7 @@ class DecodersTest {
         assertEquals("This device's hardware (c2.vendor.hevc)", Decoders.decodedBy(c, "hevc"))
         assertEquals("This device's hardware (c2.eac3), or sent untouched to the TV or receiver", Decoders.decodedBy(c, "eac3"))
         assertNull(Decoders.decodedBy(c, "range:HDR10"))
-        assertEquals("server converts the sound", Decoders.serverConverts("opus"))
+        assertEquals("server converts the audio", Decoders.serverConverts("opus"))
         assertEquals("server converts the picture", Decoders.serverConverts("av1"))
     }
 
@@ -53,7 +53,7 @@ class DecodersTest {
             PlaybackPlan("i", "u", method, "s", MediaSource("m", "mkv", null, emptyList()), isHls = false, audioIndex = null, subtitleIndex = -1, externalSubtitles = emptyList(), transcodeReasons = reasons)
         assertEquals("Plays as it is", Decoders.serverWords(plan(PlayMethod.DIRECT_PLAY)))
         assertEquals("Repackaged (nothing converted)", Decoders.serverWords(plan(PlayMethod.DIRECT_STREAM)))
-        assertEquals("Converting the sound only (the picture passes through)", Decoders.serverWords(plan(PlayMethod.TRANSCODE, listOf("AudioCodecNotSupported"))))
-        assertEquals("Converting picture and sound", Decoders.serverWords(plan(PlayMethod.TRANSCODE, listOf("VideoCodecNotSupported", "AudioCodecNotSupported"))))
+        assertEquals("Converting the audio only (the picture passes through)", Decoders.serverWords(plan(PlayMethod.TRANSCODE, listOf("AudioCodecNotSupported"))))
+        assertEquals("Converting picture and audio", Decoders.serverWords(plan(PlayMethod.TRANSCODE, listOf("VideoCodecNotSupported", "AudioCodecNotSupported"))))
     }
 }

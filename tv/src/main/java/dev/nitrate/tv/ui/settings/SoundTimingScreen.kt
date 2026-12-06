@@ -124,13 +124,13 @@ fun SoundTimingScreen(
                 Text("Sound timing check", style = MaterialTheme.typography.headlineMedium)
                 val f = files
                 when {
-                    f == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    codecs.isEmpty() -> Text("This TV sends no surround sound untouched", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    f.isEmpty() -> Text("Needs the Nitrate Companion, and surround sound in your library", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    f == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    codecs.isEmpty() -> Text("This TV does not pass surround audio through untouched", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    f.isEmpty() -> Text("Requires the Nitrate Companion and surround audio in your library", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     running -> Running(progress, onStop = { job?.cancel() }, modifier = Modifier.focusRequester(primary))
                     else -> {
                         Text(
-                            f.joinToString(" · ") { it.describe } + " · plays sound from your library through your receiver",
+                            f.joinToString(" · ") { it.describe } + " · plays audio from your library through your receiver",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

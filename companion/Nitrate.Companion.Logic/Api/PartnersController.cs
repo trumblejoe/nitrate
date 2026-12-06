@@ -150,12 +150,12 @@ public class PartnersController : ControllerBase
         var mine = _partners.Groups(me).Select(g => g.Id).ToHashSet();
         if (groups.Any(g => !mine.Contains(g)))
         {
-            throw new PartnerException(PartnerError.NotFound, "Not one of your groups");
+            throw new PartnerException(PartnerError.NotFound, "This is not one of your groups.");
         }
 
         if (body.Before is null)
         {
-            throw new PartnerException(PartnerError.Invalid, "Your own state before the playback is needed");
+            throw new PartnerException(PartnerError.Invalid, "Your own state from before the playback is required.");
         }
 
         // A Watched/Unwatched still waiting is saved first, and is what's put back afterwards.

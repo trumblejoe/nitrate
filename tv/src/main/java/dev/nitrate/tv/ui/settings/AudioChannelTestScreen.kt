@@ -131,7 +131,7 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             })
             addListener(object : Player.Listener {
                 override fun onPlayerError(e: PlaybackException) {
-                    error = "This TV can't play it: ${e.errorCodeName}"
+                    error = "This TV cannot play it: ${e.errorCodeName}"
                 }
             })
         }
@@ -205,14 +205,14 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             }
             val fromServer = serverClips
             when {
-                fromServer == null -> item { Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                fromServer == null -> item { Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 fromServer.isEmpty() -> item { Text("None found", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> items(fromServer, key = { it.serverItemId ?: it.uri }) { c ->
                     ListItem(
                         selected = c == current,
                         onClick = { play(c) },
                         headlineContent = { Text("${c.layout} · ${c.format}") },
-                        supportingContent = { Text(if (c.walk) c.speakers.joinToString(" ") { it.short } else "No map") },
+                        supportingContent = { Text(if (c.walk) c.speakers.joinToString(" ") { it.short } else "No speaker map") },
                     )
                 }
             }

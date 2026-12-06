@@ -78,7 +78,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                 val list = devices?.getOrNull()
                 when {
                     devices == null -> CircularProgressIndicator()
-                    devices.isFailure -> Text("Couldn't ask your server which devices are on: ${devices.exceptionOrNull()?.message}")
+                    devices.isFailure -> Text("Could not ask your server which devices are on: ${devices.exceptionOrNull()?.message}")
                     list.isNullOrEmpty() -> Text(
                         "No devices · open Nitrate or Jellyfin on your TV",
                     )
@@ -107,7 +107,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                                         onSent()
                                         onDismiss()
                                         actions.nav.navigate(RemoteRoute(d.id))
-                                    }.onFailure { failed = "Couldn't play on $name: ${it.message}" }
+                                    }.onFailure { failed = "Could not play on $name: ${it.message}" }
                                     sending = null
                                 }
                             }.padding(vertical = 12.dp, horizontal = 4.dp),
@@ -132,7 +132,7 @@ fun PlayOnDialog(actions: AppActions, item: MediaItem, startMs: Long, onDismiss:
                     scope.launch {
                         val ok = runCatching { castTo(actions.container, cast, d, castPlayFor(actions.container, item, fromStart = false, startMs = startMs)) }.getOrDefault(false)
                         sending = null
-                        if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = "Couldn't cast to ${d.name}. Check it's on the same network, then try again."
+                        if (ok) { onSent(); onDismiss(); actions.nav.navigate(RemoteRoute(CAST_REMOTE)) } else failed = "Could not cast to ${d.name}. Check that it is on the same network, then try again."
                     }
                 }
                 failed?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -164,8 +164,8 @@ fun RemotePicker(actions: AppActions, onDismiss: () -> Unit) {
     if (devices != null && ((devices.size == 1 && casting == null) || (devices.isEmpty() && casting != null))) return
     ChoiceSheet(if (devices.isNullOrEmpty() && casting == null) "No TV found" else "Remote for…", onDismiss) { choice ->
         when {
-            devices == null -> choice("Couldn't reach the server", "Try again in a moment") { }
-            devices.isEmpty() && casting == null -> choice("Open Nitrate on your TV", "Signed in to this account, it shows up here") { }
+            devices == null -> choice("Could not reach the server", "Try again in a moment") { }
+            devices.isEmpty() && casting == null -> choice("Open Nitrate on your TV", "Once signed in to this account, it appears here") { }
             else -> {
                 if (casting != null) choice("Chromecast", "Casting now") { actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }
                 devices.forEach { d ->

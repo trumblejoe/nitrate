@@ -259,10 +259,10 @@ internal fun PlayerChoicesTab(choices: PlayerChoices) {
             }
             if (choices.sound != choices.defaultSound) MakeDefault(choices.onSoundAsDefault)
         }
-        Line("Sleep timer", when { choices.sleepAtEnd -> "End of this"; choices.sleepAt != null -> "On"; else -> "Off" }) {
+        Line("Sleep timer", when { choices.sleepAtEnd -> "End of this title"; choices.sleepAt != null -> "On"; else -> "Off" }) {
             DefaultChip("Off", selected = choices.sleepAt == null && !choices.sleepAtEnd, isDefault = true) { choices.onSleep(null, false) }
             SLEEP_MINUTES.forEach { m -> DefaultChip("$m min", selected = false, isDefault = false) { choices.onSleep(System.currentTimeMillis() + m * 60_000L, false) } }
-            DefaultChip("End of this", selected = choices.sleepAtEnd, isDefault = false) { choices.onSleep(null, true) }
+            DefaultChip("End of this title", selected = choices.sleepAtEnd, isDefault = false) { choices.onSleep(null, true) }
             choices.sleepAt?.let {
                 Text("stops at " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it)),
                     style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.align(Alignment.CenterVertically))
@@ -348,7 +348,7 @@ private fun DefaultChip(label: String, selected: Boolean, isDefault: Boolean, mo
 /** Saves what's on now as the device's default (Settings → Picture & sound). */
 @Composable
 private fun MakeDefault(onClick: () -> Unit) {
-    androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text("Make default") }
+    androidx.tv.material3.OutlinedButton(onClick = onClick, modifier = Modifier.padding(start = 8.dp)) { Text("Set as default") }
 }
 
 /**

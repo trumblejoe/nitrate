@@ -117,7 +117,7 @@ fun SpeedCheckDialog(actions: AppActions, startNow: Boolean = true, onDismiss: (
                     TextButton(onClick = { platformActions.copy(r.render(), "Nitrate speed check"); saved = "Copied the results" }) { Text("Copy") }
                     TextButton(onClick = {
                         saved = "Saving…"
-                        scope.launch { saved = actions.container.sendSpeedReport(r).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Couldn't save: ${it.message}" }) }
+                        scope.launch { saved = actions.container.sendSpeedReport(r).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" }) }
                     }) { Text("Save to server logs") }
                 }
                 TextButton(onClick = { run() }, enabled = !running) { Text("Run again") }
@@ -193,7 +193,7 @@ fun WatchTimingDialog(actions: AppActions, onDismiss: () -> Unit) {
                 if (report?.running == true) TextButton(onClick = { scope.launch { runCatching { actions.server.stopWatchTiming() }; report = runCatching { actions.server.watchTimingReport() }.getOrNull() } }) { Text("Stop") }
                 else TextButton(onClick = {
                     problem = null
-                    scope.launch { runCatching { actions.server.startWatchTiming(3) }.onSuccess { report = it }.onFailure { problem = "Couldn't start: ${it.message}" } }
+                    scope.launch { runCatching { actions.server.startWatchTiming(3) }.onSuccess { report = it }.onFailure { problem = "Could not start: ${it.message}" } }
                 }) { Text(if (report == null) "Start" else "Start again") }
             }
         },

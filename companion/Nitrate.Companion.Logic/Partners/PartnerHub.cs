@@ -405,7 +405,7 @@ public partial class PartnerHub
             if (groupId is { } gid && gid != Guid.Empty)
             {
                 group = _state.Groups.FirstOrDefault(g => g.Id == gid && g.Members.Contains(from))
-                    ?? throw new PartnerException(PartnerError.NotFound, "You're not in that group any more.");
+                    ?? throw new PartnerException(PartnerError.NotFound, "You are no longer in that group.");
                 wanted = group.Titles.Select(t => new GroupTitle { Id = t.Id, Name = t.Name }).ToList();
             }
 
@@ -670,12 +670,12 @@ public partial class PartnerHub
                 ?? throw new PartnerException(PartnerError.NotFound, "No such group.");
             if (!g.HasTitle(titleId))
             {
-                throw new PartnerException(PartnerError.NotFound, "That isn't one of the group's titles.");
+                throw new PartnerException(PartnerError.NotFound, "That is not one of the group's titles.");
             }
 
             if (g.Titles.Count == 1)
             {
-                throw new PartnerException(PartnerError.Invalid, "A group keeps at least one title: leave the group instead.");
+                throw new PartnerException(PartnerError.Invalid, "A group must keep at least one title; leave the group instead.");
             }
 
             g.Titles.RemoveAll(t => t.Id == titleId);
@@ -888,7 +888,7 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         if (positionMs > 0 && !Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what's in the group's titles can be resumed for it.");
+            throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be resumed for it.");
         }
 
         lock (_lock)
@@ -950,7 +950,7 @@ public partial class PartnerHub
         {
             if (itemIds.Any(i => !Holds(g.Titles, i, user)))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only what's in the group's titles can be marked for it.");
+                throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be marked for it.");
             }
         }
 
@@ -1002,7 +1002,7 @@ public partial class PartnerHub
 
         if (!Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what's in a group's titles can be marked together.");
+            throw new PartnerException(PartnerError.Invalid, "Only what is in a group's titles can be marked together.");
         }
 
         Count(groupId, others.Append(user).ToList(), new[] { itemId });
@@ -1018,7 +1018,7 @@ public partial class PartnerHub
     {
         if (string.IsNullOrWhiteSpace(sessionId))
         {
-            throw new PartnerException(PartnerError.Invalid, "Which session?");
+            throw new PartnerException(PartnerError.Invalid, "Choose a session.");
         }
 
         lock (_lock)
@@ -1152,7 +1152,7 @@ public partial class PartnerHub
             here = present.Append(user).Distinct().ToList();
             if (here.Any(m => !g.Members.Contains(m)))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only people in the group can be counted as there.");
+                throw new PartnerException(PartnerError.Invalid, "Only people in the group can be counted as present.");
             }
 
             titles = g.Titles.Select(t => t.Id).ToList();
@@ -1161,7 +1161,7 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         if (itemIds.Any(i => !Holds(titles, i, user)))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what's in a group's titles can be marked together.");
+            throw new PartnerException(PartnerError.Invalid, "Only what is in a group's titles can be marked together.");
         }
 
         Count(groupId, here, itemIds);

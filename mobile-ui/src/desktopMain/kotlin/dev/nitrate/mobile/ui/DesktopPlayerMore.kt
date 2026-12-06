@@ -131,7 +131,7 @@ fun DesktopPlayerMore(
                         }
                     }
                 }
-                Timing("Audio sync", audioDelay, "+ plays the sound later", session::setAudioDelay)
+                Timing("Audio sync", audioDelay, "+ plays the audio later", session::setAudioDelay)
                 Timing("Subtitle timing", subDelay, "+ shows subtitles later", session::setSubtitleDelay)
 
                 Text("This PC", style = MaterialTheme.typography.titleSmall)

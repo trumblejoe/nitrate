@@ -258,7 +258,7 @@ public class IntroScanJob : IScheduledTask
                         _log.LogWarning("Intros: skipped {Episode} ({Path}): it has no sound track", Label(e), e.Path);
                     }
 
-                    _failures.Failed(e.Id, version, why: "no sound track");
+                    _failures.Failed(e.Id, version, why: "no audio track");
                     continue;
                 }
 
@@ -397,13 +397,13 @@ public class IntroScanJob : IScheduledTask
         var log = await errors.ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(new[] { log }, process.ExitCode, "sound"));
+            throw new InvalidOperationException(Nitrate.Companion.Scanning.FfmpegErrors.Reason(new[] { log }, process.ExitCode, "audio"));
         }
 
         var bytes = output.ToArray();
         if (bytes.Length == 0)
         {
-            throw new InvalidOperationException("no sound came out of the file" + (log.Trim().Length > 0 ? " (ffmpeg: " + log.Trim().Split('\n')[0].Trim() + ")" : string.Empty));
+            throw new InvalidOperationException("no audio could be read from the file" + (log.Trim().Length > 0 ? " (ffmpeg: " + log.Trim().Split('\n')[0].Trim() + ")" : string.Empty));
         }
 
         return AudioPrint.Of(MemoryMarshal.Cast<byte, short>(bytes.AsSpan(0, bytes.Length & ~1)));

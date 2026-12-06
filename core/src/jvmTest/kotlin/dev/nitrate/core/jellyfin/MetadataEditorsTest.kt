@@ -162,19 +162,19 @@ class MetadataEditorsTest {
     @Test fun refusalsSayWhyAndAreNeverSuccess() = runBlocking {
         val c = client()
         c.account()
-        refuse = HttpStatusCode.Forbidden to """{"message":"You can't edit this title"}"""
+        refuse = HttpStatusCode.Forbidden to """{"message":"You cannot edit this title"}"""
         try { c.saveMetadata(metadata()); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("You can't edit this title", e.message)
+            assertEquals("You cannot edit this title", e.message)
             assertEquals(403, e.status)
         }
-        refuse = HttpStatusCode.TooManyRequests to """{"message":"Too many changes: wait a minute"}"""
+        refuse = HttpStatusCode.TooManyRequests to """{"message":"Too many changes. Wait a minute, then try again."}"""
         try { c.refreshItem(item, RefreshMode.NEW_FILES, false, false); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("Too many changes: wait a minute", e.message)
+            assertEquals("Too many changes. Wait a minute, then try again.", e.message)
         }
         // No words from the server: Nitrate's own.
         refuse = HttpStatusCode.PayloadTooLarge to ""
         try { c.uploadImage(item, ImageType.PRIMARY, byteArrayOf(1), "image/jpeg"); fail("refused") } catch (e: MetadataEditRefused) {
-            assertEquals("That image is too big (20 MB at most)", e.message)
+            assertEquals("That image is too large (20 MB at most)", e.message)
         }
         refuse = HttpStatusCode.UnsupportedMediaType to ""
         try { c.uploadImage(item, ImageType.PRIMARY, byteArrayOf(1), "image/gif"); fail("refused") } catch (e: MetadataEditRefused) {

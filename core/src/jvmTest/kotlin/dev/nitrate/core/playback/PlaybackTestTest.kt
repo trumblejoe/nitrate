@@ -90,7 +90,7 @@ class PlaybackTestTest {
         assertTrue(PlaybackTest.suggestions(listOf(smooth), software, PlaybackSettings()).isEmpty())
 
         val check = DeviceCheck(0, "Stick", clips = mapOf(sample.key to CheckedClip(Outcome.SLOW, shown = 390, dropped = 90)))
-        assertEquals("Device check: your hardest VC-1 file was too much for this device (90 of 480 frames dropped); Server converts suits it", PlaybackTest.measured(check, "vc1"))
+        assertEquals("Device check: your hardest VC-1 file was too demanding for this device (90 of 480 frames dropped); Server converts suits it", PlaybackTest.measured(check, "vc1"))
         assertEquals(null, PlaybackTest.measured(check, "mpeg2video"))
     }
 }

@@ -264,7 +264,7 @@ class DownloadManagerTest {
         failDownloads = { respond("", HttpStatusCode.Forbidden) }
         assertEquals(QueueResult.DONE, manager.runQueue())
         assertEquals(DownloadState.FAILED, record().state)
-        assertEquals("Your account isn't allowed to download from this server", record().error)
+        assertEquals("Your account is not allowed to download from this server", record().error)
         failDownloads = null
         manager.resume(ITEM_ID)
         manager.runQueue()

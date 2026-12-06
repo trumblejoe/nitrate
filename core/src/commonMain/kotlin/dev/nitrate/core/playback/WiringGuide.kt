@@ -45,10 +45,10 @@ object WiringGuide {
         "The receiver passes 4K HDR",
         when (r) {
             // Denon's AVR-X models have the setting; entry models (the AVR-S540BT's menus have no such item) pass HDR as it comes.
-            ReceiverMaker.DENON -> "Setup → Video → 4K Signal Format → Enhanced, where it's there · entry models (AVR-S540BT and similar) have none and pass 4K HDR as it comes"
+            ReceiverMaker.DENON -> "Setup → Video → 4K Signal Format → Enhanced, where available · entry models (AVR-S540BT and similar) have none and pass 4K HDR as it comes"
             ReceiverMaker.YAMAHA -> "Setup → HDMI → 4K Mode → Mode 1"
             ReceiverMaker.SONY -> "Settings → HDMI Settings → HDMI Signal Format → Enhanced format"
-            else -> "Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced, where it's there · some receivers have none and pass 4K HDR as it comes"
+            else -> "Its video or HDMI setup: 4K signal format (or 4K mode) → Enhanced, where available · some receivers have none and pass 4K HDR as it comes"
         } + " · on the input the box is in",
     )
 
@@ -67,7 +67,7 @@ object WiringGuide {
     )
 
     private val CABLE = GuideStep("A cable for 4K HDR", "Premium High Speed (18 Gbps) or Ultra High Speed")
-    private val RESTART = GuideStep("The box reads it again", "The line at the top changes within seconds of each change; if it doesn't, restart the box: some only learn what the screen takes as they start")
+    private val RESTART = GuideStep("The box reads it again", "The line at the top changes within seconds of each change; if it does not, restart the box: some only learn what the screen takes as they start")
 
     /**
      * What reaches the TV right now, from what the screen tells the box it takes ([hdr], read again
@@ -75,7 +75,7 @@ object WiringGuide {
      * it live, so each change is seen to work or not.
      */
     fun now(hdr: Set<String>?): Pair<Boolean?, String> = when {
-        hdr == null -> null to "Right now: this box can't tell what the TV takes"
+        hdr == null -> null to "Right now: this box cannot tell what the TV takes"
         hdr.isEmpty() -> false to "Right now: no HDR reaches the TV · this line changes as you do each step"
         else -> true to "Right now: the TV takes ${hdr.sorted().joinToString(", ")} · HDR reaches it"
     }
@@ -114,7 +114,7 @@ object WiringGuide {
                     },
             ),
             GuideStep("The TV sends sound untouched", "The TV's digital sound out: Auto, Passthrough or Bitstream, not PCM"),
-            if (earc == true) GuideStep("eARC at both ends", "Lossless sound (TrueHD, Atmos in TrueHD, DTS-HD) reaches the receiver")
+            if (earc == true) GuideStep("eARC at both ends", "Lossless audio (TrueHD, Atmos in TrueHD, DTS-HD) reaches the receiver")
             else GuideStep("Plain ARC", "TrueHD, Atmos in TrueHD and DTS-HD reach the receiver as Dolby Digital or DTS: only eARC at both ends carries them"),
             tvInput(tv, "box"),
             RESTART,

@@ -206,7 +206,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
         item { SectionTitle("Who carries it", Modifier.padding(top = 16.dp)) }
         if (packers.isEmpty()) item {
             Text(
-                "Open Nitrate on each device that's coming",
+                "Open Nitrate on each device that is coming",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding),
             )
         }
@@ -237,7 +237,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
         }
         if (trip.picks.isEmpty()) item {
             Text(
-                "Nothing yet",
+                "Nothing packed yet",
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding),
             )
         }
@@ -299,7 +299,7 @@ fun TripScreen(actions: AppActions, tripId: String) {
     if (confirmDelete) NitrateDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete ${trip.name}?") },
-        text = { Text("Gone from every device. Downloads stay.") },
+        text = { Text("It is removed from every device. Downloads remain.") },
         confirmButton = { TextButton(onClick = { scope.launch { trips.delete(trip.id); actions.nav.popBackStack() } }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
         dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
     )
@@ -348,7 +348,7 @@ private fun PickLine(pick: TripPick, trip: Trip, onChange: (TripPick) -> Unit, o
                         Text("${pick.episodes ?: 1}", modifier = Modifier.width(24.dp))
                         TextButton(onClick = { onChange(pick.copy(episodes = (pick.episodes ?: 1) + 1)) }) { Text("+") }
                     }
-                    IconButton(onClick = onRemove) { Icon(Icons.Default.Close, "Take ${pick.name} out") }
+                    IconButton(onClick = onRemove) { Icon(Icons.Default.Close, "Remove ${pick.name}") }
                 }
             },
         )

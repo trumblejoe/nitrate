@@ -223,12 +223,12 @@ object PlaybackTest {
         val played = r.outcome == Outcome.PASSED || r.outcome == Outcome.FALLBACK
         return when (what) {
             PROFILE_7 -> when {
-                !played -> "Your profile 7 file didn't play here" + (r.profile7?.let { " ${it.label}" }.orEmpty())
+                !played -> "Your profile 7 file did not play here" + (r.profile7?.let { " ${it.label}" }.orEmpty())
                 r.profile7 == Profile7Playback.AS_PROFILE_8 -> "Your profile 7 file played as Dolby Vision, converted to profile 8.1"
                 r.profile7 == Profile7Playback.DOLBY_VISION -> "Your profile 7 file played as Dolby Vision profile 7"
                 else -> "Your profile 7 file played as its HDR10 base layer"
             }
-            else -> if (played) "Your HE-AAC file played here" + (r.decoder?.let { " (${Decoders.describe(it)})" }.orEmpty()) else "Your HE-AAC file didn't play here"
+            else -> if (played) "Your HE-AAC file played here" + (r.decoder?.let { " (${Decoders.describe(it)})" }.orEmpty()) else "Your HE-AAC file did not play here"
         }
     }
 
@@ -250,8 +250,8 @@ object PlaybackTest {
         val frames = (r.shown + r.dropped).takeIf { it > 0 }?.let { " (${r.dropped} of $it frames dropped)" }.orEmpty()
         return when (r.outcome) {
             Outcome.PASSED, Outcome.FALLBACK -> "Device check: your hardest ${codecLabel(codec)} file played smoothly here$frames"
-            Outcome.SLOW -> "Device check: your hardest ${codecLabel(codec)} file was too much for this device$frames; Server converts suits it"
-            Outcome.FAILED -> "Device check: your hardest ${codecLabel(codec)} file didn't play here; Server converts suits it"
+            Outcome.SLOW -> "Device check: your hardest ${codecLabel(codec)} file was too demanding for this device$frames; Server converts suits it"
+            Outcome.FAILED -> "Device check: your hardest ${codecLabel(codec)} file did not play here; Server converts suits it"
         }
     }
 
@@ -367,7 +367,7 @@ object PlaybackTest {
                 continue
             }
             if (codec !in caps.video && current.overrides[codec] != Override.ALWAYS) {
-                out += Suggestion("Play $name on this device: it plays even though the TV doesn't report it") {
+                out += Suggestion("Play $name on this device: it plays even though the TV does not report it") {
                     it.copy(overrides = it.overrides + (codec to Override.ALWAYS))
                 }
             }
@@ -392,7 +392,7 @@ object PlaybackTest {
             // The TV says 8-bit only, but a 10-bit clip played: let the server send 10-bit.
             val tenBitPass = sdr.firstOrNull { it.ok && it.clip.tenBit }
             if (tenBitPass != null && caps.video[codec]?.tenBit == false && caps.video[codec]?.softwareTenBit != true && codec !in current.tenBitAllowed && codec !in current.eightBitOnly) {
-                out += Suggestion("Allow 10-bit $name: ${tenBitPass.clip.label} played, though the TV doesn't report 10-bit") {
+                out += Suggestion("Allow 10-bit $name: ${tenBitPass.clip.label} played, though the TV does not report 10-bit") {
                     it.copy(tenBitAllowed = it.tenBitAllowed + codec)
                 }
             }
@@ -449,7 +449,7 @@ object PlaybackTest {
                         it.copy(overrides = it.overrides + (codec to Override.NEVER))
                     }
                 result.ok && !claimed && current.overrides[codec] != Override.ALWAYS ->
-                    out += Suggestion("Play ${result.clip.label} on this device: it plays even though the TV doesn't report it") {
+                    out += Suggestion("Play ${result.clip.label} on this device: it plays even though the TV does not report it") {
                         it.copy(overrides = it.overrides + (codec to Override.ALWAYS))
                     }
             }

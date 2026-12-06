@@ -75,7 +75,7 @@ fun CatalogsScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 Text("Comic catalogs", style = MaterialTheme.typography.headlineMedium)
                 when {
                     catalogs == null -> "Loading…"
-                    catalogs?.isFailure == true -> "The server didn't answer: ${catalogs?.exceptionOrNull()?.message}"
+                    catalogs?.isFailure == true -> "The server did not respond: ${catalogs?.exceptionOrNull()?.message}"
                     list.isEmpty() -> ComicCatalog.NONE_SET_UP
                     else -> null
                 }?.let { note -> Text(
@@ -114,7 +114,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: "The catalog didn't answer." }
+            .onFailure { error = it.message ?: "The catalog did not respond." }
     }
     LaunchedEffect(c, target) {
         show { if (target == null) client.root() else client.open(target) }
@@ -163,7 +163,7 @@ fun CatalogFeedScreen(container: AppContainer, catalogId: String, target: String
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (page == null && error == null) Text("Loading…")
-                if (page != null && items.isEmpty()) Text("Nothing here.")
+                if (page != null && items.isEmpty()) Text("No items found.")
             }
         }
         items(sections, key = { "s" + it.id }, span = { GridItemSpan(2) }) { s ->

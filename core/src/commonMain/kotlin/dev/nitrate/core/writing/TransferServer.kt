@@ -160,7 +160,7 @@ class TransferHandler(
         if (badPins.load() >= maxBadPins) return HttpResponse.text(403, "Turned off")
         if (!pinMatches(req)) {
             onBadPin(badPins.incrementAndFetch())
-            return HttpResponse.text(403, "Wrong PIN")
+            return HttpResponse.text(403, "Incorrect PIN")
         }
 
         val download = Regex("^/api/docs/([A-Za-z0-9-]+)\\.(fountain|fadein)$").find(req.path)
@@ -179,7 +179,7 @@ class TransferHandler(
             }
             req.method == "POST" && req.path == "/api/upload" -> {
                 if (req.body.isEmpty()) return HttpResponse.text(400, "Empty file")
-                val text = runCatching { Scripts.importText(req.body) }.getOrElse { return HttpResponse.text(400, "Couldn't read that file: ${it.message}") }
+                val text = runCatching { Scripts.importText(req.body) }.getOrElse { return HttpResponse.text(400, "Could not read that file: ${it.message}") }
                 val id = docs.create(text)
                 HttpResponse.json("""{"id":"$id","title":${jsonString(Scripts.titleOf(text))}}""")
             }
@@ -232,7 +232,7 @@ li span{flex:1;min-width:12em}li a{color:var(--accent);font-weight:600}
 <script>
 let pin=sessionStorage.getItem('pin')||'';
 const byId=id=>document.getElementById(id);
-async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-Nitrate-Pin':pin,...(opts.headers||{})}});if(r.status===403){sessionStorage.removeItem('pin');byId('app').hidden=true;byId('login').hidden=false;throw new Error('Wrong PIN');}if(!r.ok)throw new Error(await r.text());return r;}
+async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'X-Nitrate-Pin':pin,...(opts.headers||{})}});if(r.status===403){sessionStorage.removeItem('pin');byId('app').hidden=true;byId('login').hidden=false;throw new Error('Incorrect PIN');}if(!r.ok)throw new Error(await r.text());return r;}
 async function load(){const docs=await (await api('/api/docs')).json();byId('login').hidden=true;byId('app').hidden=false;
 const list=byId('list');list.textContent='';if(!docs.length){list.innerHTML='<li><span>No scripts on the TV yet.</span></li>';}
 for(const d of docs){const li=document.createElement('li');const s=document.createElement('span');s.textContent=d.title+' — '+new Date(d.modified).toLocaleString();li.append(s);
@@ -273,14 +273,14 @@ class TransferServer(private val docs: TransferDocs) {
             val sel = SelectorManager(Dispatchers.Default).also { selector = it }
             val server = PORTS.firstNotNullOfOrNull { port -> runCatching { aSocket(sel).tcp().bind("0.0.0.0", port) }.getOrNull() }
             if (server == null) {
-                stop("Couldn't start: ports ${PORTS.first}–${PORTS.last} are in use")
+                stop("Could not start: ports ${PORTS.first}–${PORTS.last} are in use")
                 return@launch
             }
             socket = server
             lastRequest = TimeSource.Monotonic.markNow()
             val pin = newPin()
             val handler = TransferHandler(docs, pin, MAX_BAD_PINS) { count ->
-                if (count >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS wrong PINs")
+                if (count >= MAX_BAD_PINS) stop("Turned off after $MAX_BAD_PINS incorrect PINs")
             }
             val port = (server.localAddress as? InetSocketAddress)?.port
             _state.value = State(true, hostAddress?.let { h -> port?.let { "http://$h:$it" } }, pin)
@@ -309,7 +309,7 @@ class TransferServer(private val docs: TransferDocs) {
                 head == null -> HttpResponse.text(413, "Request too large or malformed")
                 // Refused before its body is read (no PIN, wrong PIN, turned off): nothing it sends is kept.
                 !handler.admits(head) -> handler.handle(head)
-                else -> HttpRequest.readBody(input, head)?.let { handler.handle(it) } ?: HttpResponse.text(400, "The upload stopped before it ended")
+                else -> HttpRequest.readBody(input, head)?.let { handler.handle(it) } ?: HttpResponse.text(400, "The upload stopped before it finished")
             }
             lastRequest = TimeSource.Monotonic.markNow()
             val out = client.openWriteChannel(autoFlush = false)

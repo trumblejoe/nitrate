@@ -67,13 +67,13 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
         ) {
             val primary = remember { FocusRequester() }
             val again = remember { FocusRequester() }
-            needs?.let { Text("Needs your phone · $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            needs?.let { Text("Requires your phone · $it", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             Text(PhoneCheck.TITLE, style = MaterialTheme.typography.headlineSmall)
             Text(
                 when (answer) {
                     null -> "Waiting for your phone · open Nitrate on your phone"
-                    PhoneCheck.CHOICE_OPEN -> "Open on your phone · Start it there"
-                    else -> "Your phone said not now"
+                    PhoneCheck.CHOICE_OPEN -> "Opened on your phone · start it there"
+                    else -> "Your phone declined"
                 },
                 style = MaterialTheme.typography.titleLarge,
             )
@@ -85,7 +85,7 @@ fun PhoneCheckWaiting(container: AppContainer, plan: PhoneCheckPlan, onWithout: 
                     Button(onClick = { round += 1; runCatching { primary.requestFocus() } }, modifier = Modifier.focusRequester(again)) { Text("Ask again") }
                 }
                 if (onWithout != null) {
-                    Button(onClick = onWithout, modifier = Modifier.focusRequester(primary)) { Text("Go on without it") }
+                    Button(onClick = onWithout, modifier = Modifier.focusRequester(primary)) { Text("Continue without it") }
                     OutlinedButton(onClick = onClose) { Text("Cancel") }
                 } else {
                     OutlinedButton(onClick = onClose, modifier = Modifier.focusRequester(primary)) { Text("Cancel") }

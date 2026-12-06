@@ -150,7 +150,7 @@ private fun LazyListScope.mainPage(
             selected = false,
             onClick = onYourSetup,
             headlineContent = { Text("Your setup") },
-            supportingContent = { Text("Picture, HDR and sound: what you get, and anything to fix") },
+            supportingContent = { Text("Picture, HDR and audio: what you get, and anything to fix") },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
     }
@@ -168,11 +168,11 @@ private fun LazyListScope.mainPage(
             val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
             val focusFirst = if (i == 0) Modifier.focusRequester(first) else Modifier
             if (fix != null) {
-                ChoiceRow("⚠ ${t.headline}", t.fixLabel ?: "Change it", under, focusFirst) {
+                ChoiceRow("Warning: ${t.headline}", t.fixLabel ?: "Change it", under, focusFirst) {
                     update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
                 }
             } else {
-                ChoiceRow("⚠ ${t.headline}", "Count again", under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+                ChoiceRow("Warning: ${t.headline}", "Count again", under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
             }
         }
         if (t.fix != null) item {
@@ -227,7 +227,7 @@ private fun LazyListScope.mainPage(
             Column {
                 ChoiceRow("HDMI device report", "", r.describe()) {}
                 // Where it and this box disagree about what goes untouched.
-                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow("⚠ $note", "", null) {} }
+                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow("Warning: $note", "", null) {} }
             }
         }
     }
@@ -248,7 +248,7 @@ private fun LazyListScope.mainPage(
     }
     item {
         ToggleRow(
-            "Keep sound in sync", settings.autoResync, null,
+            "Keep audio in sync", settings.autoResync, null,
         ) { v -> update { it.copy(autoResync = v) } }
     }
     item {
@@ -354,7 +354,7 @@ private fun LazyListScope.advancedPage(
     item {
         ToggleRow(
             "Server deinterlaces", settings.deinterlaceOnServer,
-            "For TVs that show 1080i combed",
+            "For TVs that show combing on 1080i",
         ) { v -> update { it.copy(deinterlaceOnServer = v) } }
     }
     item {
@@ -417,7 +417,7 @@ private fun LazyListScope.advancedPage(
             }
         }
 
-        section("Formats: sound")
+        section("Formats: audio")
         items(CapabilityRules.audioCodecs(capabilities, settings), key = { it.id }) { cap ->
             val a = capabilities.audio[cap.id]
             val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> "decoded by $d" } }
@@ -480,7 +480,7 @@ private fun LazyListScope.subtitlesPage(
             }
         }
         // A kind this TV doesn't draw (the playback test says, and offers it): the server draws it into the picture.
-        section("Server burns it in", "For a kind this TV doesn't draw · the playback test checks each")
+        section("Server burns it in", "For a kind this TV does not draw · the playback test checks each")
         items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
             ToggleRow(kind.label, kind.id in settings.burnInSubtitles, null) { on ->
                 update { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
@@ -562,7 +562,7 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
             "Nitrate ${updater.versionName}",
             when (val s = state) {
                 dev.nitrate.android.update.UpdateState.Checking -> "Checking…"
-                dev.nitrate.android.update.UpdateState.UpToDate -> "You're up to date"
+                dev.nitrate.android.update.UpdateState.UpToDate -> "Nitrate is up to date"
                 is dev.nitrate.android.update.UpdateState.Available -> "${s.release.title} is available"
                 is dev.nitrate.android.update.UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
                 else -> null
@@ -583,7 +583,7 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
             ToggleRow(
                 "Install updates automatically", autoInstall,
                 if (updater.canInstallQuietly) "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
-                else "This TV asks once: after Nitrate has updated itself one time (Android 12 and later), the next ones need nothing",
+                else "This TV asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no confirmation",
                 onToggle = updater::setAutoInstall,
             )
         }
@@ -704,7 +704,7 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
         Part(
             "Why films can stutter",
             "Most films and many shows are made at 23.976 frames a second; TVs usually run at 59.94 or 60 times a second. " +
-                "59.94 ÷ 23.976 = 2.5, so frames can't be shown for equal times: one stays for 3 refreshes, the next for 2 (\"3:2\"). " +
+                "59.94 ÷ 23.976 = 2.5, so frames cannot be shown for equal times: one stays for 3 refreshes, the next for 2 (\"3:2\"). " +
                 "Each frame lasts 50 or 33 ms in turn, which shows as a slight shudder on slow camera pans, called judder.",
         )
         Part(
@@ -715,22 +715,22 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
         )
         Part(
             "When the TV has no exact rate",
-            "Some TVs offer 24 Hz but not 23.976 Hz. Nitrate then uses 24 Hz: it's 0.1% fast, so one frame repeats about every 42 seconds, " +
-                "far less noticeable than 3:2 judder all the time. A TV already at a near rate isn't switched.",
+            "Some TVs offer 24 Hz but not 23.976 Hz. Nitrate then uses 24 Hz: it is 0.1% fast, so one frame repeats about every 42 seconds, " +
+                "far less noticeable than 3:2 judder all the time. A TV already at a near rate is not switched.",
         )
         Part(
             "The three choices",
             "Off: the TV keeps its own rate. Only when seamless: the player asks for a match, but only where the TV can change without a blank screen " +
-                "(many TVs can't, so nothing changes). Always: switches for each video, with the short blank screen.",
+                "(many TVs cannot, so nothing changes). Always: switches for each video, with the short blank screen.",
         )
         Part(
             "For one film, and checking",
-            "More → Settings in the player changes this for what's playing (DEFAULT marks this setting) and says how the current video looks at the TV's rate. " +
+            "More → Settings in the player changes this for what is playing (DEFAULT marks this setting) and says how the current video looks at the TV's rate. " +
                 "The player's Info shows the TV's mode and warns about judder.",
         )
         Part(
             "Fire TV and other boxes",
-            "Fire TV has its own Match Original Frame Rate switch (Settings → Display & Sounds → Display). If Always doesn't change anything, turn that on too. " +
+            "Fire TV has its own Match Original Frame Rate switch (Settings → Display & Sounds → Display). If Always does not change anything, turn that on too. " +
                 "Some other boxes have a similar \"auto frame rate\" setting.",
         )
     }

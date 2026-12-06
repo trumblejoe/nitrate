@@ -58,7 +58,7 @@ fun ServerSettingsScreen(container: AppContainer) {
                         message = "Saving…"
                         scope.launch {
                             message = runCatching { container.server.sendClientLog("Nitrate server-side settings\n\n" + settings.render()) }
-                                .fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Couldn't save: ${it.message}" })
+                                .fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" })
                         }
                     }, enabled = settings != null, modifier = Modifier.focusRequester(first)) { Text("Save to server logs") }
                     OutlinedButton(onClick = {
@@ -69,8 +69,8 @@ fun ServerSettingsScreen(container: AppContainer) {
                     }, enabled = settings != null) { Text("Copy") }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-                result?.exceptionOrNull()?.let { Text("Couldn't ask your server: ${it.message}", color = MaterialTheme.colorScheme.error) }
-                if (result == null) Text("Asking your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                result?.exceptionOrNull()?.let { Text("Could not reach your server: ${it.message}", color = MaterialTheme.colorScheme.error) }
+                if (result == null) Text("Contacting your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         result?.getOrNull()?.groups?.forEach { g ->

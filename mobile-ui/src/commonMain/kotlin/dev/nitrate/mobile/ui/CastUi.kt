@@ -82,7 +82,7 @@ fun CastDeviceList(cast: CastControl, busy: String?, onPick: (CastDevice) -> Uni
     val state by cast.state.collectAsState()
     val devices = (listOfNotNull(state.connected) + state.devices).distinctBy { it.name }
     Text("Chromecast", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-    if (devices.isEmpty()) Text("Looking for Chromecasts on your network…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (devices.isEmpty()) Text("Searching for Chromecasts on your network…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     devices.forEach { d ->
         val connected = state.connected?.name == d.name
         Row(

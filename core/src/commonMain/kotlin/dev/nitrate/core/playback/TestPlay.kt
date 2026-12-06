@@ -23,10 +23,10 @@ data class TestPlayResult(
     /** One line: "Played as predicted", "2 things differed", "Didn't play: …". */
     val summary: String
         get() = when {
-            error != null -> "Didn't play: $error"
+            error != null -> "Did not play: $error"
             trail == null -> "No result"
             else -> listOfNotNull(
-                trail.differences.size.let { if (it == 0) "Played as predicted" else "$it thing${if (it == 1) "" else "s"} not as predicted" },
+                trail.differences.size.let { if (it == 0) "Played as predicted" else "$it result${if (it == 1) "" else "s"} not as predicted" },
                 droppedFrames.takeIf { it > TestPlay.DROPPED_OK }?.let { "$it dropped frames" },
             ).joinToString(" · ")
         }
@@ -93,15 +93,15 @@ object TestPlay {
             // The TV shows HDR though Android doesn't say so: let the server send it as it is.
             formats.filter { it !in caps.hdr && settings.overrides[PlaybackSettings.hdrId(it)] != Override.ALWAYS }.forEach { f ->
                 val name = when (f) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> f }
-                add(TestAdvice("Your TV showed HDR, but Android doesn't report $name on this display.", SettingsChange.ForceAllow(PlaybackSettings.hdrId(f)), "Set $name to Always"))
+                add(TestAdvice("Your TV showed HDR, but Android does not report $name on this display.", SettingsChange.ForceAllow(PlaybackSettings.hdrId(f)), "Set $name to Always"))
             }
         }
         if (hdr != null && tv == Answer.NO) add(TestAdvice(
-            if (caps.hdr.isEmpty()) "The TV didn't switch to HDR, and Android reports no HDR here: the HDMI chain isn't passing it. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, and an 18 Gbps cable."
-            else "The TV didn't switch to HDR though the display reports it: check the TV's HDR setting for that input, and the device's own display settings (Dynamic range: Adaptive).",
+            if (caps.hdr.isEmpty()) "The TV did not switch to HDR, and Android reports no HDR here: the HDMI chain is not passing it. Check the receiver's 4K signal setting (Enhanced on Denon), the TV's enhanced/deep-colour mode for that input, and an 18 Gbps cable."
+            else "The TV did not switch to HDR, though the display reports it: check the TV's HDR setting for that input, and the device's own display settings (Dynamic range: Adaptive).",
         ))
         if (result.answers[RECEIVER] == Answer.NO) add(TestAdvice(
-            "The receiver didn't show what was sent. Check its input's decode mode is Auto, and the device's surround setting (Fire TV: Display & Sounds → Audio → Surround Sound: Best available).",
+            "The receiver did not show what was sent. Check that its input's decode mode is Auto, and the device's surround setting (Fire TV: Display & Sounds → Audio → Surround Sound: Best available).",
         ))
         val trail = result.trail
         val server = trail?.trails?.firstOrNull { it.title == "Picture" }?.steps?.firstOrNull { it.step == "Server reported" }

@@ -56,7 +56,7 @@ fun UnlockChoice(onChoose: (FamilyLock.Unlock?) -> Unit) {
         ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.TITLE) }, headlineContent = { Text("Just this title") },
             supportingContent = { Text("Until this device sleeps") }, modifier = Modifier.focusRequester(first))
         ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.EVERYTHING) }, headlineContent = { Text("Everything for 2 hours") },
-            supportingContent = { Text("Locked titles show again too") })
+            supportingContent = { Text("Locked titles are shown again too") })
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
 }

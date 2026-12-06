@@ -127,7 +127,7 @@ class DesktopUpdater(
     override fun check(quiet: Boolean) {
         val channel = _channel.value
         if (channel == UpdateChannel.NONE) {
-            _state.value = UpdateState.Failed("This is a development build; it doesn't update from releases.")
+            _state.value = UpdateState.Failed("This is a development build; it does not update from releases.")
             return
         }
         if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Installing) return
@@ -145,7 +145,7 @@ class DesktopUpdater(
                     else -> UpdateState.Available(newest)
                 }
             }.onFailure { e ->
-                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed("Couldn't check for updates: ${e.message ?: "no connection"}")
+                _state.value = if (quiet) UpdateState.Idle else UpdateState.Failed("Could not check for updates: ${e.message ?: "no connection"}")
             }
         }
     }
@@ -225,11 +225,11 @@ class DesktopUpdater(
         }
         // Only install what the release says it published.
         val sums = release.sumsUrl ?: error("The release has no checksums")
-        val expected = Releases.checksum(fetch(sums), release.apkName) ?: error("The release doesn't list a checksum for ${release.apkName}")
+        val expected = Releases.checksum(fetch(sums), release.apkName) ?: error("The release does not list a checksum for ${release.apkName}")
         val actual = digest.digest().joinToString("") { "%02x".format(it) }
         if (actual != expected) {
             file.delete()
-            error("The download didn't match the release (checksum mismatch)")
+            error("The download did not match the release (checksum mismatch)")
         }
         return file
     }

@@ -43,7 +43,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = MediaStream(1, StreamKind.AUDIO, codec = "truehd", channels = 8)))
         assertEquals(PredictedDelivery.SOUND_CONVERTED, p.delivery)
         assertEquals(SoundRoute.CONVERTED, p.sound)
-        assertTrue(p.reasons.single().startsWith("Dolby TrueHD sound isn't something this device plays"), p.reasons.toString())
+        assertTrue(p.reasons.single().startsWith("This device cannot play Dolby TrueHD audio"), p.reasons.toString())
     }
 
     @Test fun pictureSubtitlesWithASoundConversion() {
@@ -57,7 +57,7 @@ class PlaybackPredictionTest {
         val dvd = MediaStream(3, StreamKind.SUBTITLE, codec = "dvdsub", language = "eng")
         val p = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3)
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
-        assertTrue(p.reasons.any { it.startsWith("DVD subtitles can't travel in the converted stream") }, p.reasons.toString())
+        assertTrue(p.reasons.any { it.startsWith("DVD subtitles cannot be carried in the converted stream") }, p.reasons.toString())
         // With the Companion handing DVD and DVB tracks out, this device draws them: the sound alone is converted.
         val dvb = MediaStream(4, StreamKind.SUBTITLE, codec = "dvbsub", language = "eng")
         val withCompanion = ProfileCheck.predict(tv, PlaybackSettings(), film(audio = truehd, subtitles = listOf(dvd)), subtitleIndex = 3, picturesFromCompanion = true)
@@ -86,7 +86,7 @@ class PlaybackPredictionTest {
         val p = ProfileCheck.predict(tv.copy(hdr = emptySet()), PlaybackSettings(), film())
         assertEquals(PredictedDelivery.CONVERTED, p.delivery)
         assertTrue(p.hdr!!.startsWith("Tone-mapped to SDR"), p.hdr)
-        assertTrue(p.reasons.any { "the display doesn't report HDR10 (Android says it shows no HDR)" in it }, p.reasons.toString())
+        assertTrue(p.reasons.any { "the display does not report HDR10 (Android says it shows no HDR)" in it }, p.reasons.toString())
     }
 
     /** Where the server converts, from its settings: before playing, for everyone with the Companion. */
@@ -137,7 +137,7 @@ class PlaybackPredictionTest {
         val dv = film(video = MediaStream(0, StreamKind.VIDEO, codec = "hevc", width = 3840, height = 2160, bitDepth = 10, rangeType = "DOVIWithHDR10"))
         val both = ProfileCheck.predict(tv.copy(hdr = emptySet()), settings, dv)
         assertEquals(
-            "Dolby Vision is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & sound → Advanced → Formats); the display doesn't report Dolby Vision (Android says it shows no HDR)",
+            "Dolby Vision is tone-mapped to SDR by the server: HDR10 is set to Server converts (Picture & sound → Advanced → Formats); the display does not report Dolby Vision (Android says it shows no HDR)",
             both.reasons.single(),
         )
     }
@@ -210,7 +210,7 @@ class PlaybackPredictionTest {
         assertEquals(1, o.count(OverviewFilter.SOUND))
         assertEquals("Plays (2020)", entries[0].name)
         val report = o.report()
-        assertTrue("== Sound converted (1) ==" in report, report)
+        assertTrue("== Audio converted (1) ==" in report, report)
         assertTrue("- Loud:" in report, report)
         assertTrue("converted to AAC converted" !in report, report)
         assertTrue("Bitrate limit: No limit" in report, report)

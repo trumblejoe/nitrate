@@ -49,7 +49,7 @@ class LiveTvViewModel(private val server: MediaServer, private val now: () -> Lo
                     _state.update { it.copy(channels = channels, error = null, nowMs = now()) }
                     loadGuide()
                 }
-                .onFailure { e -> _state.update { it.copy(channels = it.channels ?: emptyList(), error = e.message ?: "Couldn't load channels") } }
+                .onFailure { e -> _state.update { it.copy(channels = it.channels ?: emptyList(), error = e.message ?: "Could not load the channels") } }
             _state.update { it.copy(recordings = runCatching { server.recordings() }.getOrDefault(emptyList())) }
         }
     }
@@ -73,8 +73,8 @@ class LiveTvViewModel(private val server: MediaServer, private val now: () -> Lo
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Live TV")) {
             val timer = program.timerId
             runCatching { if (timer != null) server.cancelRecording(timer) else server.record(program.id) }
-                .onSuccess { _state.update { it.copy(message = if (timer != null) "Won't record ${program.title}" else "Will record ${program.title}") } }
-                .onFailure { e -> _state.update { it.copy(message = "Couldn't change the recording: ${e.message}") } }
+                .onSuccess { _state.update { it.copy(message = if (timer != null) "Will not record ${program.title}" else "Will record ${program.title}") } }
+                .onFailure { e -> _state.update { it.copy(message = "Could not change the recording: ${e.message}") } }
             loadGuide()
         }
     }

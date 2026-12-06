@@ -67,7 +67,7 @@ class PhoneCheckTest {
     @Test fun `the Checkup says which due parts the phone can do`() {
         val items = Checkup.items(facts(PlaybackSettings()))
         assertEquals("With your phone: fewer questions", PhoneCheck.line(items.first { it.part == CheckupPart.TV_CHECK }))
-        assertEquals("With your phone: it times the sound", PhoneCheck.line(items.first { it.part == CheckupPart.AUDIO_SYNC }))
+        assertEquals("With your phone: it times the audio", PhoneCheck.line(items.first { it.part == CheckupPart.AUDIO_SYNC }))
         assertNull(PhoneCheck.line(items.first { it.part == CheckupPart.PLAYBACK_TEST }))
         val done = Checkup.items(facts(PlaybackSettings(deviceCheck = DeviceCheck(10, "Box", seen = seen("hdr10", "dts")))))
         assertNull(PhoneCheck.line(done.first { it.part == CheckupPart.TV_CHECK }))
@@ -89,7 +89,7 @@ class PhoneCheckTest {
         assertTrue(PhoneCheck.goesOn(PhoneCheck.NOTHING_HERE))
         assertFalse(PhoneCheck.goesOn("Stopped on the TV"))
         assertFalse(PhoneCheck.goesOn("The TV check closed"))
-        assertFalse(PhoneCheck.goesOn("Needs the Nitrate Companion on your server"))
+        assertFalse(PhoneCheck.goesOn("Requires the Nitrate Companion on your server"))
         // The TV forgot a phone it stopped hearing from (and told it so): the check went on without it.
         assertFalse(PhoneCheck.goesOn(dev.nitrate.core.playback.PhoneWatch.WENT_QUIET))
     }

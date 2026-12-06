@@ -183,7 +183,7 @@ actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
             },
             open = {
                 val file = chooseFile("Open", save = false)
-                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(opened.value) ?: run { if (file != null) result.value("Couldn't read that file") }
+                if (file != null) runCatching { file.readBytes() }.getOrNull()?.let(opened.value) ?: run { if (file != null) result.value("Could not read that file") }
             },
         )
     }

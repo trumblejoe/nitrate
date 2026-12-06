@@ -25,14 +25,14 @@ data class HealthScan(val titles: List<HealthTitle>, val missingEpisodes: List<M
 /** What the check looks for, in the order shown. */
 enum class HealthCheck(val title: String, val explain: String) {
     ALWAYS_CONVERTS("Always converted on this device", "The server has to convert these to play them here, every time."),
-    TIMING("Sound and picture timing", "Files whose sound can drift from the picture in some players or when converted. Remuxing usually fixes it."),
-    NO_SEEKING("Can't be skipped through", "Files with no index where players look for it: skipping restarts them or does nothing. Nitrate offers to have the server repackage one as it plays; remuxing the file fixes it for good."),
+    TIMING("Sound and picture timing", "Files whose audio can drift from the picture in some players or when converted. Remuxing usually fixes it."),
+    NO_SEEKING("Cannot be skipped through", "Files with no index where players look for it: skipping restarts them or does nothing. Nitrate offers to have the server repackage one as it plays; remuxing the file fixes it for good."),
     VARIABLE_RATE("Variable frame rate", "Files whose frame rate changes as they play (anime often mixes 23.976 and 29.97). The TV's refresh rate can follow only one, so the other parts judder a little."),
     DUPLICATES("Duplicate copies", "The same title twice or more: merge them into versions."),
     NO_ARTWORK("Missing artwork", "No poster or background picture."),
     UNMATCHED("Not identified", "Not matched online: no details or artwork to fetch."),
-    NO_DESCRIPTION("Missing description", "No summary of what it's about."),
-    MISSING_EPISODES("Missing episodes", "Episodes that have aired but aren't in the library."),
+    NO_DESCRIPTION("Missing description", "No summary of what it is about."),
+    MISSING_EPISODES("Missing episodes", "Episodes that have aired but are not in the library."),
     TRACK_TAGS("Incorrectly tagged tracks", "Files whose default and forced tags contradict the contents of their tracks. Nitrate chooses tracks by their contents and leaves the files unchanged."),
     SIGNS_TRACK("Missing signs and songs tracks", "Dubbed releases whose only signs or forced track contains the full dialogue, or which lack the signs and songs track found in other episodes."),
     ORIGINAL_UNKNOWN("Original language unknown", "Titles with audio in more than one language and no original language in their Jellyfin metadata, so Nitrate cannot distinguish the original audio from a dub."),
@@ -183,7 +183,7 @@ object LibraryHealth {
         }
         if (streams.audio.isNotEmpty()) {
             val allowed = CapabilityRules.audioCodecs(caps, settings).filter { it.allowed }.map { it.id }.toSet()
-            if (streams.audio.none { it in allowed }) return "${streams.audio.joinToString("/") { codecName(it) }} sound"
+            if (streams.audio.none { it in allowed }) return "${streams.audio.joinToString("/") { codecName(it) }} audio"
         }
         return null
     }

@@ -48,7 +48,7 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
             val s = _state.value
             runCatching { server.channelGuide(s.windowStartMs, s.windowStartMs + WINDOW_MS) }
                 .onSuccess { g -> _state.update { it.copy(guides = g, error = null, nowMs = now()) } }
-                .onFailure { e -> _state.update { it.copy(guides = it.guides ?: emptyList(), error = e.message ?: "Couldn't load the channels") } }
+                .onFailure { e -> _state.update { it.copy(guides = it.guides ?: emptyList(), error = e.message ?: "Could not load the channels") } }
         }
     }
 
@@ -72,7 +72,7 @@ class ChannelsViewModel(private val server: MediaServer, private val now: () -> 
                 }
             },
             onFailure = { e ->
-                _state.update { it.copy(message = "Couldn't tune in: ${e.message}") }
+                _state.update { it.copy(message = "Could not tune in: ${e.message}") }
                 null
             },
         )

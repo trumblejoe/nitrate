@@ -92,7 +92,7 @@ fun CatalogsScreen(actions: AppActions) {
                 if (catalogs == null || catalogs?.isFailure == true || list.isEmpty()) Text(
                     when {
                         catalogs == null -> "Loading…"
-                        catalogs?.isFailure == true -> "The server didn't answer: ${catalogs?.exceptionOrNull()?.message}"
+                        catalogs?.isFailure == true -> "The server did not respond: ${catalogs?.exceptionOrNull()?.message}"
                         else -> "No comic catalogs yet"
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -136,7 +136,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: "The catalog didn't answer." }
+            .onFailure { error = it.message ?: "The catalog did not respond." }
     }
     LaunchedEffect(c, target) { show { if (target == null) client.root() else client.open(target) } }
 
@@ -169,7 +169,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (page == null && error == null) Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (page != null && items.isEmpty()) Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (page != null && items.isEmpty()) Text("No items here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         // Sections across the width, books as covers.

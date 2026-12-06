@@ -93,12 +93,12 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
                 is dev.nitrate.android.comics.OpenedBook.Comic -> book = opened.book
                 // An EPUB opens in the book reader (Readium), and this screen steps aside.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> {
-                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException("EPUB books can't be read on this device.")
+                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException("EPUB books cannot be read on this device.")
                     reader.open(opened)
                     onExit()
                 }
             }
-        }.onFailure { error = it.message ?: "Couldn't open this book." }
+        }.onFailure { error = it.message ?: "Could not open this book." }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val b = book
@@ -112,7 +112,7 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
                 LaunchedEffect(Unit) { delay(50); runCatching { back.requestFocus() } }
             }
             b == null -> Text(
-                if (progress > 0f) "Getting the book… ${(progress * 100).toInt()}%" else "Getting the book…",
+                if (progress > 0f) "Downloading the book… ${(progress * 100).toInt()}%" else "Downloading the book…",
                 style = MaterialTheme.typography.titleLarge, color = Color.White, modifier = Modifier.align(Alignment.Center),
             )
             else -> TvComicPages(container, b, onExit, onNext)

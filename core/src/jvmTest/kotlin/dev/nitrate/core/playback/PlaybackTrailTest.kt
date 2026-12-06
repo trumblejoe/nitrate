@@ -41,7 +41,7 @@ class PlaybackTrailTest {
             ),
         )
         val picture = trail.trails.first { it.title == "Picture" }.steps.associateBy { it.step }
-        assertEquals("Repackaged it (direct stream): the picture copied untouched", picture.getValue("Server").what)
+        assertEquals("Repackaged it (direct stream): the picture is copied untouched", picture.getValue("Server").what)
         assertTrue("Dolby Vision allowed (set to This device)" in picture.getValue("Asked for").why!!, picture.getValue("Asked for").why)
         assertEquals("HEVC (Dolby Vision) · 3840×2160 · 23.976 fps · Dolby Vision", picture.getValue("Arrived").what)
         assertTrue("Android reports no HDR on this display" in picture.getValue("Went out").what, picture.getValue("Went out").what)
@@ -67,7 +67,7 @@ class PlaybackTrailTest {
         assertEquals(2, d.size, d.toString())
         assertTrue(d[0].startsWith("Picture, server: Converted the picture") && "predicted: plays as it is" in d[0], d[0])
         assertTrue("predicted: sent untouched" in d[1], d[1])
-        assertTrue("why: the HDR format isn't allowed for this device" in trail.render())
+        assertTrue("why: the HDR format is not allowed for this device" in trail.render())
     }
 
     @Test fun aSampleTakesOneTitleOfEachKind() {
@@ -95,7 +95,7 @@ class PlaybackTrailTest {
         assertEquals(listOf("Set Dolby Vision to Always", "Set HDR10 to Always"), advice.mapNotNull { it.changeLabel })
         // The TV didn't switch: advice about the HDMI chain, no setting.
         val no = TestPlay.advice(result.copy(answers = mapOf(TestPlay.TV to Answer.NO)), PlaybackSettings(), tv)
-        assertTrue(no.single().text.startsWith("The TV didn't switch to HDR, and Android reports no HDR here"), no.toString())
+        assertTrue(no.single().text.startsWith("The TV did not switch to HDR, and Android reports no HDR here"), no.toString())
     }
 
     @Test fun smoothnessAndTheServersOwnReportAreInTheTrail() {
@@ -111,7 +111,7 @@ class PlaybackTrailTest {
         assertTrue("stopped to buffer" in d, d)
         assertTrue("lost untouched surround after seeking" in d, d)
         val text = trail.render()
-        assertTrue("Picture converted to HEVC on the processor at 14 fps (the film is 23.976 fps: can't keep up, expect pauses)" in text, text)
+        assertTrue("Picture converted to HEVC on the processor at 14 fps (the film is 23.976 fps: cannot keep up; expect pauses)" in text, text)
         assertTrue("2 stalls, 6.3 s in all" in text, text)
     }
 
@@ -124,7 +124,7 @@ class PlaybackTrailTest {
         val advice = TvCheck.advice(seen, tv, PlaybackSettings())
         // HDR10 seen though Android reports none: Always. TrueHD sent untouched but not shown: decoding it here offered (never made).
         assertEquals(listOf("Set HDR10 to Always", "Decode Dolby TrueHD here"), advice.mapNotNull { it.changeLabel })
-        assertTrue(advice.any { it.text.startsWith("Dolby TrueHD 5.1 went out untouched, but the receiver didn't show it") }, advice.toString())
+        assertTrue(advice.any { it.text.startsWith("Dolby TrueHD 5.1 went out untouched, but the receiver did not show it") }, advice.toString())
         val p = ProfileCheck.predict(tv, PlaybackSettings(deviceCheck = DeviceCheck(0, "TV", seen = seen)), film.copy(streams = listOf(film.streams[0].copy(rangeType = "HDR10"), film.streams[1])))
         assertTrue("You saw the TV show HDR10 in the TV check" in p.checked, p.checked.toString())
     }

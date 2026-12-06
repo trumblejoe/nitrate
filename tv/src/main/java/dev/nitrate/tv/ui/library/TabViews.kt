@@ -101,7 +101,7 @@ internal fun TitlesInView(
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
-    empty: String = "Nothing here yet.",
+    empty: String = "No titles yet.",
     /** Where ▲ from the grid's first row goes; null: off the page, to the menu. */
     upTo: FocusRequester? = null,
     label: String = "",

@@ -50,7 +50,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
         scope.launch {
             runCatching { container.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = "Couldn't read them: ${it.message ?: it::class.simpleName}. They need the Nitrate Companion plugin on the server." }
+                .onFailure { error = "Could not read them: ${it.message ?: it::class.simpleName}. They require the Nitrate Companion plugin on the server." }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -81,7 +81,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             }
         }
         if (trouble.isNotEmpty()) {
-            item { Text("Titles with trouble (90 days)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+            item { Text("Titles with problems (90 days)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
             items(trouble.take(20), key = { "p" + it.itemId }) { t ->
                 ListItem(
                     selected = false,
@@ -128,10 +128,10 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Text("${d.userName} · ${d.deviceName}", style = MaterialTheme.typography.headlineSmall)
             // Everything scrolls in its own box, so it stays readable above the buttons.
             dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 440, takeFocus = true) {
-            if (s == null) Text("This device's app sent a summary this one can't read: update Nitrate on it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (s == null) Text("This device sent a summary that this TV cannot read: update Nitrate on it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             s?.let {
                 Rows("Device", listOfNotNull("Model" to it.model, "App" to it.app, "Sent" to agoLabel(d.atMs, now), "HDR Android reports" to it.displayHdr.joinToString().ifEmpty { "none" },
-                    d.checkupAskedMs?.let { at -> "Checkup asked" to agoLabel(at, now) }))
+                    d.checkupAskedMs?.let { at -> "Checkup requested" to agoLabel(at, now) }))
                 Rows("Settings that decide it", it.settings.map { l -> l.label to l.value })
                 if (it.counts.isNotEmpty()) Rows("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> l.label to l.value })
                 if (it.quality.isNotEmpty()) Rows("Plays, last 30 days", it.quality.map { l -> l.label to l.value })

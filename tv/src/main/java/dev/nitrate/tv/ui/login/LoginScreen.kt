@@ -78,7 +78,7 @@ fun LoginScreen(
             runCatching { repository.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
                 .onFailure {
-                    error = if (it is InvalidCredentialsException) "Wrong username or password" else it.message ?: "Sign-in failed"
+                    error = if (it is InvalidCredentialsException) "Incorrect username or password" else it.message ?: "Sign-in failed"
                 }
             busy = false
         }
@@ -188,7 +188,7 @@ private fun QuickConnectPanel(
         Column(Modifier.width(640.dp), verticalArrangement = Arrangement.spacedBy(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Quick Connect", style = MaterialTheme.typography.displaySmall)
             Text(
-                "On a device where you're already signed in, open Jellyfin, go to your profile, choose Quick Connect and enter this code:",
+                "On a device where you are already signed in, open Jellyfin, go to your profile, choose Quick Connect and enter this code:",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -203,7 +203,7 @@ private fun QuickConnectPanel(
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (error != null) Button(onClick = { attempt++ }) { Text("Try again") }
-                OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text("Use password instead") }
+                OutlinedButton(onClick = onCancel, modifier = Modifier.focusRequester(cancelFocus)) { Text("Use a password instead") }
             }
         }
     }
@@ -251,7 +251,7 @@ internal fun SsoPanel(
             Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Sign in with ${provider.name}", style = MaterialTheme.typography.displaySmall)
                 Text(
-                    "Scan the code with your phone's camera, check the code below matches, and sign in there. " +
+                    "Scan the code with your phone's camera, check that the code below matches, and sign in there. " +
                         "Or open this address on any device:",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

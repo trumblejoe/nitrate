@@ -174,10 +174,10 @@ private fun StopsList(
             item(key = "suggest-${s.key}") {
                 Row(Modifier.widthIn(max = 760.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f)) {
-                        Text("Make “${s.name}”", style = MaterialTheme.typography.titleMedium)
+                        Text("Create “${s.name}”", style = MaterialTheme.typography.titleMedium)
                         Text(s.stops.mapNotNull(libraries::get).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text("Make group") }
+                    androidx.tv.material3.Button(onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.make(p, s.name, s.stops, arranged) } }, modifier = takeFirst(s == suggestions.first())) { Text("Create group") }
                     OutlinedButton(onClick = { update { p -> p.copy(tvGroupSuggestionsDismissed = p.tvGroupSuggestionsDismissed + s.key) } }) { Text("Not now") }
                 }
             }
@@ -303,7 +303,7 @@ private fun StopChoices(
         if (group != null) {
             ListItem(selected = false, onClick = { renaming = true }, headlineContent = { Text("Rename") })
             ListItem(selected = false, onClick = { members = true }, headlineContent = { Text("Change libraries") }, supportingContent = { Text(entry.children.joinToString(", ") { it.label }) })
-            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text("Split up") })
+            ListItem(selected = false, onClick = { update { p -> dev.nitrate.core.pages.MenuGroups.split(p, group.id) }; onDismiss() }, headlineContent = { Text("Ungroup") })
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -384,7 +384,7 @@ private fun StopPicker(
                             Text(
                                 when {
                                     entry.id == current -> "Here now"
-                                    where >= 0 -> "Now at ${spotName(where, dial).lowercase()}; moves here"
+                                    where >= 0 -> "Now at ${spotName(where, dial).lowercase()}; will move here"
                                     entry.id == MenuStops.SETTINGS -> "Always in the menu"
                                     else -> "Not in the menu"
                                 },

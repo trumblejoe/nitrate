@@ -157,7 +157,7 @@ class TransferServerTest {
             repeat(TransferServer.MAX_BAD_PINS) { assertEquals(403, get("/api/docs?pin=0").first) }
             runBlocking { kotlinx.coroutines.withTimeout(5_000) { server.state.first { !it.running } } }
             assertFalse(server.state.value.running)
-            assertTrue(server.state.value.note!!.contains("wrong PINs"))
+            assertTrue(server.state.value.note!!.contains("incorrect PINs"))
         } finally {
             server.stop()
         }

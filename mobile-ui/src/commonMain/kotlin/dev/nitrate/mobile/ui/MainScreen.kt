@@ -185,7 +185,7 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
     if (arranging) result?.getOrNull()?.let { ArrangeLibrariesSheet(actions, it, prefs) { arranging = false } }
     when {
         result == null -> Loading(modifier)
-        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: "Couldn't load libraries", modifier = modifier)
+        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: "Could not load the libraries", modifier = modifier)
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 220.dp),
             contentPadding = PaddingValues(ScreenPadding),

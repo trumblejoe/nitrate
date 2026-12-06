@@ -20,7 +20,7 @@ class SessionStatusTest {
         assertEquals(listOf("Suzy"), SessionStatus.waitingFor(s, group))
         assertEquals("Waiting for Suzy · Kim is in · starts by itself in 12 min", SessionStatus.line(s, group))
         assertTrue(SessionStatus.canStartNow(s))
-        assertEquals("Everyone's in · starts by itself in a moment",
+        assertEquals("Everyone has joined · starts by itself in a moment",
             SessionStatus.line(session(GroupWatchSession.WAITING, "u2" to "Suzy", "u3" to "Kim", leftMs = 20_000), group))
     }
 

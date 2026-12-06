@@ -72,7 +72,7 @@ data class VideoPath(
         hdrPath()?.let { add("HDR" to it) }
         level?.let { add("Level" to it) }
         decoderWhy?.let { add("Why this decoder" to it) }
-        if (tunneled) add("Decoding" to "tunneled")
+        if (tunneled) add("Decoding" to "tunnelled")
         subtitles?.let { add("Subtitles" to it + (secondSubtitle?.let { s -> " · second: $s" } ?: "")) }
     }
 
@@ -103,11 +103,11 @@ data class VideoPath(
         val shown = when {
             range == "SDR" -> ""
             toneMapped == true -> ", tone-mapped to SDR here"
-            toneMapped == false -> ", sent as HDR (this device's decoder doesn't tone-map; Server converts in Formats has the server do it)"
+            toneMapped == false -> ", sent as HDR (this device's decoder does not tone-map; Server converts in Formats has the server do it)"
             sentAsHdr != null -> ", sent as HDR ($sentAsHdr)"
             displayHdr == null -> ""
             range in displayHdr -> ", shown as $range"
-            range == "Dolby Vision" && "HDR10" in displayHdr -> ", shown as HDR10 (the display doesn't take Dolby Vision)"
+            range == "Dolby Vision" && "HDR10" in displayHdr -> ", shown as HDR10 (the display does not support Dolby Vision)"
             // Nitrate sends it on as HDR; what the device does with it Android doesn't say.
             else -> ", " + hdrUnreported(displayHdr, tvShowedHdr, fireTv).replaceFirstChar { it.lowercase() }
         }

@@ -217,7 +217,7 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
     data.backups.forEachIndexed { i, b ->
         ListItem(
             selected = false,
-            onClick = { message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Couldn't read that backup"; null } } },
+            onClick = { message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } } },
             headlineContent = { Text(dev.nitrate.tv.ui.settings.title(b, container.backups.deviceId), style = MaterialTheme.typography.titleLarge) },
             supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${dev.nitrate.tv.ui.settings.age(b.savedAtMs)}") },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
@@ -232,8 +232,8 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
 @Composable
 internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val o = output ?: return run { Intro("No sound output to set up."); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Next") } }
-    Intro("What's connected to ${o.label}?")
+    val o = output ?: return run { Intro("No audio output to set up."); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Next") } }
+    Intro("What is connected to ${o.label}?")
     SpeakerLayout.entries.chunked(3).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { l ->
@@ -259,8 +259,8 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
     val hdr = dev.nitrate.tv.ui.settings.rememberDisplayHdr()
     when {
         hdr == null -> Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
-        hdr.isEmpty() -> Text("⚠ No HDR reaches the TV right now · fix it in Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
-        else -> Text("✓ ${hdr.sorted().joinToString(", ")} reaches the TV · choose how this box is plugged in", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
+        hdr.isEmpty() -> Text("Warning: no HDR reaches the TV right now · fix it in Settings → Picture & sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
+        else -> Text("${hdr.sorted().joinToString(", ")} reaches the TV · choose how this box is plugged in", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
     }
     dev.nitrate.tv.ui.settings.WiringChoices(settings.wiringFound, settings.wiring, primary) { w ->
         scope.launch {
@@ -274,9 +274,9 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
 @Composable
 private fun SoundTimingStep(data: SetupData, primary: FocusRequester, onCheck: () -> Unit) {
     val names = data.timing.map { dev.nitrate.core.playback.codecLabel(it) }
-    Intro("Sound sent untouched to a receiver drifts on some devices.")
+    Intro("Audio sent untouched to a receiver drifts out of sync on some devices.")
     Text(
-        names.joinToString(" · ") + " · about ${dev.nitrate.core.playback.SoundTiming.minutes(names.size)} min · plays sound from your library",
+        names.joinToString(" · ") + " · about ${dev.nitrate.core.playback.SoundTiming.minutes(names.size)} min · plays audio from your library",
         style = MaterialTheme.typography.titleMedium,
     )
     Button(onClick = onCheck, modifier = Modifier.focusRequester(primary)) { Text("Check now") }
@@ -292,7 +292,7 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
         ListItem(
             selected = false,
             onClick = { chosen = if (on) chosen - s.key else chosen + s.key },
-            headlineContent = { Text("Make “${s.name}”", style = MaterialTheme.typography.titleLarge) },
+            headlineContent = { Text("Create “${s.name}”", style = MaterialTheme.typography.titleLarge) },
             supportingContent = { Text(s.stops.mapNotNull { c?.entries?.get(it)?.label }.joinToString(", ")) },
             trailingContent = { Switch(checked = on, onCheckedChange = null) },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
@@ -311,7 +311,7 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
         Button(onClick = {
             if (c != null) container.changePrefs { p -> tidied(p, c, data.suggestions.filter { it.key in chosen }) }
             onNext()
-        }, enabled = chosen.isNotEmpty()) { Text("Tidy it") }
+        }, enabled = chosen.isNotEmpty()) { Text("Tidy up") }
         OutlinedButton(onClick = onNext) { Text("Keep it as it is") }
     }
 }
@@ -358,7 +358,7 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
     val checks = due.orEmpty()
     // The parts a phone can do: said beside the offer (the Checkup's Check with your phone asks it).
     if (checks.any { it.part in dev.nitrate.core.setup.PhoneCheck.PARTS }) Text(
-        "With your phone: fewer questions, and audio sync timed · Settings → Tools → Checkup → ${dev.nitrate.core.setup.PhoneCheck.TITLE}",
+        "With your phone: fewer questions, and audio sync is timed · Settings → Tools → Checkup → ${dev.nitrate.core.setup.PhoneCheck.TITLE}",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {

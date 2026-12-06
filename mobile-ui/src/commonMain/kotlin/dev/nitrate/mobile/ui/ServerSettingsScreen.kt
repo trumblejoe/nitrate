@@ -62,11 +62,11 @@ fun ServerSettingsDialog(actions: AppActions, onDismiss: () -> Unit) {
         text = {
             val r = result
             when {
-                r == null -> Text("Asking your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                r.isFailure -> Text("Couldn't ask your server: ${r.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
+                r == null -> Text("Contacting your server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                r.isFailure -> Text("Could not contact your server: ${r.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
                 else -> FadingLazyColumn(Modifier.heightIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (copied) item {
-                        Text("Copied ✓", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Copied", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     r.getOrThrow().groups.forEach { g ->
                         item(key = g.title) {

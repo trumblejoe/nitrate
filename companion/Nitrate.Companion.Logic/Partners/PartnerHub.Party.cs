@@ -70,14 +70,14 @@ public partial class PartnerHub
         {
             if (n.Skipped || n.StartedBy is not null || now >= PartyRules.Start(n.At, n))
             {
-                throw new PartnerException(PartnerError.Invalid, "Tonight's Group Watch Session can't be moved now.");
+                throw new PartnerException(PartnerError.Invalid, "Tonight's Group Watch Session cannot be moved now.");
             }
 
             if (minutes == 15)
             {
                 if (n.Pushed.Contains(user))
                 {
-                    throw new PartnerException(PartnerError.Invalid, "You've pushed it back once tonight already.");
+                    throw new PartnerException(PartnerError.Invalid, "You have already pushed it back once tonight.");
                 }
 
                 n.Minutes += 15;
@@ -167,7 +167,7 @@ public partial class PartnerHub
 
             if (now < PartyRules.Start(n.At, n) - EarlyJoin)
             {
-                throw new PartnerException(PartnerError.Invalid, "It's not time for the Group Watch Session yet.");
+                throw new PartnerException(PartnerError.Invalid, "It is not yet time for the Group Watch Session.");
             }
 
             n.CantMake.Remove(user);

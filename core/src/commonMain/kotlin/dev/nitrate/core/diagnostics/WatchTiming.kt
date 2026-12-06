@@ -35,21 +35,21 @@ object WatchTiming {
     /** What the presses and listeners say, in words. */
     fun findings(r: WatchTimingReport): List<String> {
         if (r.presses.isEmpty() && r.saves.isEmpty()) {
-            return listOf(if (r.running) "Nothing yet: press Watched or Unwatched on a few titles, in any app, while this runs." else "Nothing was pressed while it ran.")
+            return listOf(if (r.running) "No presses yet: press Watched or Unwatched on a few titles, in any app, while this runs." else "Nothing was pressed while it ran.")
         }
         val out = mutableListOf<String>()
         val press = median(r.presses.map { it.ms })
         val listeners = median(r.saves.map { it.listenersMs })
         if (r.presses.isNotEmpty()) out += "Watched/Unwatched took about ${ms(press)} on the server (the middle of ${r.presses.size})."
-        if (!r.supported) out += "This server's listeners can't be timed one by one; the requests' times are still right."
-        else if (r.saves.isNotEmpty()) out += "Plugins listening for watch changes: about ${ms(listeners)} of each save, together."
+        if (!r.supported) out += "This server's listeners cannot be timed individually; the request times are still accurate."
+        else if (r.saves.isNotEmpty()) out += "Plugins listening for watch changes take about ${ms(listeners)} of each save in total."
         r.listeners.filter { it.medianMs >= SLOW_LISTENER_MS }.forEach { l ->
-            out += "${l.name} takes about ${ms(l.medianMs)} of every save (slowest ${ms(l.maxMs)}). Turning it, or its watch-sync setting, off saves that."
+            out += "${l.name} takes about ${ms(l.medianMs)} of every save (slowest ${ms(l.maxMs)}). Turning it off, or turning off its watch-sync setting, saves that time."
         }
         if (r.presses.isNotEmpty() && r.saves.isNotEmpty()) {
             val rest = press - listeners
             if (rest >= 500) out += "The rest, about ${ms(rest)}, is Jellyfin saving to its database: the server's disk or processor, or something else keeping it busy."
-            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += "Nothing here is slow. If Watched still feels slow, it's the network."
+            else if (r.listeners.none { it.medianMs >= SLOW_LISTENER_MS }) out += "Nothing here is slow. If Watched still feels slow, the network is the cause."
         }
         return out
     }

@@ -58,10 +58,10 @@ public class MetadataEditorController : ControllerBase
     public const int MaxImageBytes = 20 * 1024 * 1024;
 
     /// <summary>Refused: not an editor, or the title's library is outside their scope.</summary>
-    public const string CantEdit = "You can't edit this title";
+    public const string CantEdit = "You cannot edit this title";
 
     /// <summary>Refused: over the editor's limits.</summary>
-    public const string TooMany = "Too many changes: wait a minute";
+    public const string TooMany = "Too many changes: try again in a minute";
 
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly IUserManager _users;
@@ -292,7 +292,7 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter || index < 0 || newIndex < 0)
         {
-            return Message(StatusCodes.Status400BadRequest, "Not an image that can be moved");
+            return Message(StatusCodes.Status400BadRequest, "This image cannot be moved");
         }
 
         if (Limit() is { } limited)
@@ -330,7 +330,7 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter || index < 0)
         {
-            return Message(StatusCodes.Status400BadRequest, "Not an image that can be removed");
+            return Message(StatusCodes.Status400BadRequest, "This image cannot be removed");
         }
 
         if (Limit() is { } limited)
@@ -362,13 +362,13 @@ public class MetadataEditorController : ControllerBase
 
         if (type == ImageType.Chapter)
         {
-            return Message(StatusCodes.Status400BadRequest, "Not an image that can be added");
+            return Message(StatusCodes.Status400BadRequest, "This image cannot be added");
         }
 
         var mime = ImageKind(Request.ContentType);
         if (mime is null)
         {
-            return Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images");
+            return Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images are accepted");
         }
 
         var (bytes, problem) = await ReadImageAsync(Request.Body, mime, cancellationToken).ConfigureAwait(false);
@@ -437,7 +437,7 @@ public class MetadataEditorController : ControllerBase
         {
             if (!Guid.TryParse(l, out var library))
             {
-                return Message(StatusCodes.Status400BadRequest, "A library id isn't valid");
+                return Message(StatusCodes.Status400BadRequest, "A library id is not valid");
             }
 
             libraries.Add(library);
@@ -491,7 +491,7 @@ public class MetadataEditorController : ControllerBase
 
         if (!CanUndo(edit))
         {
-            return Message(StatusCodes.Status400BadRequest, "Only changed details can be undone, once");
+            return Message(StatusCodes.Status400BadRequest, "Only changes to details can be undone, and only once");
         }
 
         if (_server.Find(edit.ItemId, null) is not { } item)
@@ -596,7 +596,7 @@ public class MetadataEditorController : ControllerBase
         }
         catch (FormatException)
         {
-            return (null, Message(StatusCodes.Status400BadRequest, "The image isn't base64"));
+            return (null, Message(StatusCodes.Status400BadRequest, "The image is not base64-encoded"));
         }
 
         if (bytes.Length > MaxImageBytes)
@@ -604,7 +604,7 @@ public class MetadataEditorController : ControllerBase
             return (null, Message(StatusCodes.Status413PayloadTooLarge, "Images can be at most 20 MB"));
         }
 
-        return Looks(bytes, mime) ? (bytes, null) : (null, Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images"));
+        return Looks(bytes, mime) ? (bytes, null) : (null, Message(StatusCodes.Status415UnsupportedMediaType, "Only JPEG, PNG or WebP images are accepted"));
     }
 
     // The picture is what it says it is (its first bytes).

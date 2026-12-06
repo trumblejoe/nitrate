@@ -619,7 +619,7 @@ actual fun PlayerScreen(
                     }
                     val sound = audioPath.rows()
                     if (sound.isNotEmpty()) {
-                        Text("Sound", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        Text("Audio", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
                         rows(sound)
                     }
                     // Every decision from the file to what left the device, and who made it.
@@ -645,9 +645,9 @@ actual fun PlayerScreen(
                     if (outOfStep != null || (p.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY && !local) || software) {
                         androidx.compose.material3.OutlinedButton(onClick = { dialog = PlayerDialog.FIX }, modifier = Modifier.padding(top = 12.dp)) {
                             Text(when {
-                                outOfStep != null -> "Out of step? Fix it"
+                                outOfStep != null -> "Audio out of sync? Fix it"
                                 p.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> "Stuttering? Convert"
-                                else -> "Why converting? Fix it"
+                                else -> "Why is it converting? Fix it"
                             })
                         }
                     }
@@ -662,7 +662,7 @@ actual fun PlayerScreen(
                         logScope.launch {
                             logMessage = actions.container.sendPlaybackReport(session).fold(
                                 { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
+                                { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
                             )
                         }
                     }) { Text("Send log") }

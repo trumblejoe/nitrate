@@ -136,7 +136,7 @@ fun SearchScreen(
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { scope.launch { history.add(query) } }),
                     )
-                    if (voiceAvailable) Button(onClick = ::listen) { Text("🎤  Speak") }
+                    if (voiceAvailable) Button(onClick = ::listen) { Text("Speak") }
                 }
                 when {
                     query.trim().length < 2 && recent.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -270,7 +270,7 @@ fun PersonScreen(
         val list = items
         when {
             list == null -> Column { header(); Text("Loading…", Modifier.padding(start = PagePadding)) }
-            list.isEmpty() -> Column { header(); Text("Nothing here.", Modifier.padding(start = PagePadding)) }
+            list.isEmpty() -> Column { header(); Text("No titles found.", Modifier.padding(start = PagePadding)) }
             else -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides moreFromRows) {
                 dev.nitrate.tv.ui.rows.RowsPage(
                     rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, person.name, list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),

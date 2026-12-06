@@ -123,7 +123,7 @@ class PhoneSourcedAnswersTest {
         // What this device plays: the same disagreement and fix, the phone named.
         val row = DevicePlays.rows(unreported, settings(hdr10(Answer.YES))).first { it.id == PlaybackSettings.hdrId("HDR10") }
         assertEquals(SettingsChange.ForceAllow(PlaybackSettings.hdrId("HDR10")), row.fix)
-        assertEquals("Your phone measured it on the TV, though Android doesn't report it", row.disagreement)
+        assertEquals("Your phone measured it on the TV, though Android does not report it", row.disagreement)
         assertEquals("TV check: shown (measured by your phone: $peaksWords)", row.checks)
         val notShown = DevicePlays.rows(dtsCaps(), settings(hdr10(Answer.NO))).first { it.id == PlaybackSettings.hdrId("HDR10") }
         assertEquals(SettingsChange.ConvertHere(PlaybackSettings.hdrId("HDR10")), notShown.fix)
@@ -164,7 +164,7 @@ class PhoneSourcedAnswersTest {
     @Test fun yourSetupWhenTheTvShowsHdrTheBoxDoesntReport() {
         val v = YourSetup.hdr(DisplaySeen(3840, 2160, 60f), settings(hdr10(Answer.YES)))
         assertEquals(YourSetup.State.FIX, v.state)
-        assertEquals("Your TV shows HDR10 · the box doesn't report it", v.headline)
+        assertEquals("Your TV shows HDR10 · the box does not report it", v.headline)
         assertEquals(listOf(YourSetup.Offer(SettingsChange.ForceAllow(PlaybackSettings.hdrId("HDR10")), "Set HDR10 to Always")), v.offers)
         assertEquals(CheckSource.PHONE, v.source)
         // Once set, good.
@@ -181,7 +181,7 @@ class PhoneSourcedAnswersTest {
         assertEquals(person.change, phone.change)
         assertEquals("Decode DTS here", phone.changeLabel)
         assertTrue("your phone heard nothing from the receiver" in phone.text, phone.text)
-        assertTrue("the receiver didn't show it" in person.text, person.text)
+        assertTrue("the receiver did not show it" in person.text, person.text)
         // Nothing decodes it here: the server converts it, offered alike.
         assertEquals(SettingsChange.ConvertHere("dts"), TvCheck.advice(mapOf(dts(Answer.NO)), dtsCaps(decodes = false), PlaybackSettings()).single().change)
         // Chosen already (decoded here, or Server converts in Formats): settled, nothing offered.
@@ -211,7 +211,7 @@ class PhoneSourcedAnswersTest {
         assertTrue("DTS: $silence" in v.evidence, v.evidence)
         assertEquals(CheckSource.PHONE, v.source)
         assertEquals(listOf(YourSetup.Offer(SettingsChange.DecodeHere("dts"), "Decode DTS here")), v.offers)
-        assertEquals("The receiver didn't show DTS in the check", YourSetup.sound(output, settings(withoutPhone(dts(Answer.NO))), dtsCaps()).headline)
+        assertEquals("The receiver did not show DTS in the check", YourSetup.sound(output, settings(withoutPhone(dts(Answer.NO))), dtsCaps()).headline)
         assertEquals(YourSetup.State.GOOD, YourSetup.sound(output, settings(dts(Answer.NO), base = PlaybackSettings(decodeHere = setOf("dts"))), dtsCaps()).state)
         // How it plays quotes the phone.
         assertEquals(listOf("DTS 5.1: your phone heard nothing from the receiver in the check"), TvCheck.quoted(mapOf(dts(Answer.NO)), null, "dts"))
@@ -226,9 +226,9 @@ class PhoneSourcedAnswersTest {
     // ---- Black level ----
 
     @Test fun blackLevelFromThePhone() {
-        val crushed = "The darkest step didn't show: blacks crushed"
+        val crushed = "The darkest step did not show: blacks crushed"
         val advice = TvCheck.advice(mapOf(blackLevel(Answer.NO, crushed)), dtsCaps(), PlaybackSettings()).single()
-        assertTrue(advice.text.startsWith("The black level looked wrong (your phone: the darkest step didn't show: blacks crushed): the box and the TV disagree about the colour range"), advice.text)
+        assertTrue(advice.text.startsWith("The black level looked wrong (your phone: the darkest step did not show: blacks crushed): the box and the TV disagree about the colour range"), advice.text)
         assertTrue(TvCheck.advice(mapOf(blackLevel(Answer.NO, null)), dtsCaps(), PlaybackSettings()).single().text.startsWith("The black level looked wrong: "))
         val v = YourSetup.blackLevel(settings(blackLevel(Answer.NO, crushed)))!!
         assertEquals(YourSetup.State.FIX, v.state)
@@ -294,7 +294,7 @@ class PhoneSourcedAnswersTest {
         val off = settings(cadence(Answer.YES, match = FrameRateMatch.ALWAYS), base = PlaybackSettings(frameRateMatch = FrameRateMatch.OFF))
         val back = YourSetup.film(DisplaySeen(3840, 2160, 60f, filmRate = true), off)!!
         assertEquals(YourSetup.State.FIX, back.state)
-        assertTrue("Your phone measured even motion with refresh-rate matching Always; it's Off now" in back.evidence, back.evidence)
+        assertTrue("Your phone measured even motion with refresh-rate matching Always; it is Off now" in back.evidence, back.evidence)
     }
 
     @Test fun howItPlaysQuotesThePhone() {
@@ -304,7 +304,7 @@ class PhoneSourcedAnswersTest {
         // Not a film: nothing about film motion. A person's answer reads as before.
         assertEquals(1, TvCheck.quoted(mapOf(hdr10(Answer.YES), cadence(Answer.NO)), "HDR10", null, film = false, frameRateMatch = FrameRateMatch.OFF).size)
         assertEquals(listOf("You saw the TV show HDR10 in the TV check"), TvCheck.quoted(mapOf(withoutPhone(hdr10(Answer.YES))), "HDR10", null))
-        assertTrue(TvCheck.quoted(mapOf(cadence(Answer.NO, match = FrameRateMatch.OFF)), null, null, film = true, frameRateMatch = FrameRateMatch.ALWAYS).single().endsWith("with Match frame rate Off; it's Always now"))
+        assertTrue(TvCheck.quoted(mapOf(cadence(Answer.NO, match = FrameRateMatch.OFF)), null, null, film = true, frameRateMatch = FrameRateMatch.ALWAYS).single().endsWith("with Match frame rate Off; it is Always now"))
     }
 
     @Test fun howItPlaysForAFileQuotesThePhonesHdrAndFilmMotion() {

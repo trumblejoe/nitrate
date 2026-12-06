@@ -26,17 +26,17 @@
                         <input id="RestartForUpdates" type="checkbox" is="emby-checkbox" />
                         <span>Finish updates by restarting at night</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">The plugin installs its own new versions from this server's plugin repositories every few hours, or at once with "Check for updates now" above (switch automatic updates off for it on its plugin page to stop the regular checks). Most updates change only the plugin's logic, which takes over at once with no restart (requests wait a moment, nothing playing stops). An update to the plugin itself only runs once the server restarts (Jellyfin shows "restart required"): off, you restart when it suits you; on, the server restarts itself in the two hours from the hour below when an update is waiting and nothing is playing.</div>
+                    <div class="fieldDescription checkboxFieldDescription">The plugin installs its own new versions from this server's plugin repositories every few hours, or immediately with "Check for updates now" above (to stop the regular checks, switch off automatic updates for this plugin on its plugin page). Most updates change only the plugin's logic, which takes over immediately without a restart (requests wait a moment; nothing that is playing stops). An update to the plugin itself takes effect only when the server restarts (Jellyfin shows "restart required"). When this is off, you restart the server when it suits you; when it is on, the server restarts itself within two hours of the hour set below, if an update is waiting and nothing is playing.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
                         <input id="BetaUpdates" type="checkbox" is="emby-checkbox" />
                         <span>Get beta updates</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Off: the plugin's logic updates from stable releases only. On: from beta releases too, for trying server-side fixes before everyone gets them (no restart; the apps with their own "Get beta updates" on are the ones that use them). The plugin itself always updates from stable releases.</div>
+                    <div class="fieldDescription checkboxFieldDescription">When this is off, the plugin's logic updates from stable releases only. When it is on, the logic also updates from beta releases, so server-side fixes can be tried before everyone gets them (without a restart; apps with their own "Get beta updates" setting switched on use them). The plugin itself always updates from stable releases.</div>
                 </div>
                 <div class="inputContainer">
-                    <label class="inputLabel inputLabelUnfocused" for="RestartHour">Restart from (hour, server time, 0–23)</label>
+                    <label class="inputLabel inputLabelUnfocused" for="RestartHour">Restart from (hour in server time, 0–23)</label>
                     <input id="RestartHour" type="number" is="emby-input" min="0" max="23" />
                 </div>
 
@@ -46,14 +46,14 @@
                         <input id="EnableLines" type="checkbox" is="emby-checkbox" />
                         <span>Search what people say</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Reads the text subtitles of films and episodes every night (Scheduled tasks → "Index spoken lines"), so people can find a line and jump to it. Subtitles inside video files are extracted once, so the first run over a big library takes a while.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Reads the text subtitles of films and episodes every night (Scheduled tasks → "Index spoken lines"), so people can find a line and jump to it. Subtitles inside video files are extracted once, so the first run over a large library takes some time.</div>
                 </div>
                 <div class="checkboxContainer checkboxContainer-withDescription">
                     <label class="emby-checkbox-label">
                         <input id="EnableDiary" type="checkbox" is="emby-checkbox" />
                         <span>Watch diary</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Keeps every film and episode each person finishes, with the date, and their own rating and note. Only they can see it.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Records every film and episode each person finishes, with the date and their own rating and note. Only that person can see it.</div>
                 </div>
 
                 <div class="checkboxContainer checkboxContainer-withDescription">
@@ -61,15 +61,15 @@
                         <input id="EnableComics" type="checkbox" is="emby-checkbox" />
                         <span>Comics page by page</span>
                     </label>
-                    <div class="fieldDescription checkboxFieldDescription">Nitrate shows a comic's first page at once and fetches the rest in one go. CBR, CB7 and CBT books are unpacked once into the server's cache folder (the most recently read within 4 GB are kept), so they open on every device.</div>
+                    <div class="fieldDescription checkboxFieldDescription">Nitrate shows a comic's first page immediately and then fetches the rest in a single request. CBR, CB7 and CBT books are unpacked once into the server's cache folder (the most recently read within 4 GB are kept), so they open on every device.</div>
                 </div>
 
                 <h3>Comic catalogs</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
-                    Other comic servers everyone signed in here can browse and read in Nitrate: any OPDS catalog (Komga, Kavita,
+                    Other comic servers that everyone signed in here can browse and read in Nitrate: any OPDS catalog (Komga, Kavita,
                     Calibre-web, CLU's feed…) or CLU with an API token (My Account → API Tokens). The server signs in for everyone,
                     so these details never reach the apps, and it serves the books page by page (CBR too). Each person's place in a
-                    book is kept here, since the catalog sees one account for the whole household. Needs "Comics page by page".
+                    book is kept here, since the catalog sees one account for the whole household. Requires "Comics page by page".
                 </div>
                 <div id="Catalogs"></div>
                 <div style="margin:1em 0 2em">
@@ -95,7 +95,7 @@
                         <input id="ListUsersForSharing" type="checkbox" is="emby-checkbox" />
                         <span>Show everyone's names when sharing a script</span>
                     </label>
-                    <div class="fieldDescription">Off: people invite others by typing an exact user name.</div>
+                    <div class="fieldDescription">When this is off, people invite others by typing their exact user name.</div>
                 </div>
 
                 <!-- Settings the logic keeps itself (GET/POST Nitrate/Settings), drawn from what it says: new ones need no plugin update. -->
@@ -104,7 +104,7 @@
                 <h3>Smart collections</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
                     Ordinary Jellyfin collections that keep themselves up to date from rules: every condition you fill in must
-                    hold, and in a list (genres, tags, studios, age ratings) any one will do. They're updated every night and
+                    hold, and in a list (genres, tags, studios, age ratings) any one is enough. They are updated every night and
                     ten minutes after titles are added or removed (Scheduled tasks → "Update smart collections"). Removing a
                     rule leaves its collection as an ordinary one.
                 </div>
@@ -117,7 +117,7 @@
                 <h3>Private accounts</h3>
                 <div class="fieldDescription" style="margin-bottom:1em">
                     Private accounts never appear in the Nitrate apps' lists of people (watch partners, sharing a script) and
-                    can't be found by typing their name. Others can still send them a watch-partner request by exact user name;
+                    cannot be found by typing their name. Others can still send them a watch-partner request by exact user name;
                     it always reads "sent", and they only learn the account exists if its owner accepts. People can also make
                     themselves private in Nitrate.
                 </div>
@@ -161,7 +161,7 @@
                     </label>
                 </div>
                 <div class="inputContainer">
-                    <input is="emby-input" type="text" id="OidcRequiredGroup" label="Required group (empty: anyone)" />
+                    <input is="emby-input" type="text" id="OidcRequiredGroup" label="Required group (empty for anyone)" />
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="text" id="OidcGroupsClaim" label="Groups claim" />
@@ -172,7 +172,7 @@
                 </div>
                 <div class="inputContainer">
                     <input is="emby-input" type="url" id="SsoPublicUrl" label="Public server address (optional)" />
-                    <div class="fieldDescription">The address the provider sends people back to. Empty: the address the app used.</div>
+                    <div class="fieldDescription">The address the provider sends people back to. When empty, the address the app used.</div>
                 </div>
 
                 <button is="emby-button" type="submit" class="raised button-submit block emby-button"><span>Save</span></button>
@@ -196,14 +196,14 @@
                 var running = 'Plugin ' + (u.Shell || u.Running) + (u.Logic
                     ? ', logic ' + u.Logic + (u.LogicSource === 'downloaded' ? ' (updated without a restart' : ' (came with the plugin')
                         + (u.LogicLoadedAt ? ', running since ' + new Date(u.LogicLoadedAt).toLocaleString() : '') + ').'
-                    : '; its logic isn\'t running' + (u.LastSwap ? '' : ' (see the server log)') + '.');
+                    : '; its logic is not running' + (u.LastSwap ? '' : ' (see the server log)') + '.');
                 if (u.LastSwapAt && u.LastSwap) running += ' Last logic update ' + new Date(u.LastSwapAt).toLocaleString() + ': ' + u.LastSwap;
-                if (u.LogicNeedsPlugin) running += ' Logic ' + u.LogicNeedsPlugin + ' needs a newer plugin: it comes with the next plugin update.';
+                if (u.LogicNeedsPlugin) running += ' Logic ' + u.LogicNeedsPlugin + ' requires a newer plugin; it will arrive with the next plugin update.';
                 if (u.LogicUpdates === false) running += ' This build takes no logic updates.';
                 page.querySelector('#UpdateRunning').textContent = running;
                 var line;
                 if (u.LastCheckedAt) line = 'Last checked ' + new Date(u.LastCheckedAt).toLocaleString() + (u.LastCheck ? ': ' + u.LastCheck : '.');
-                else line = 'Not checked since the server started' + (u.AutoUpdate ? ' (it looks every few hours).' : '; automatic updates are off for this plugin.');
+                else line = 'Not checked since the server started' + (u.AutoUpdate ? ' (it checks every few hours).' : '; automatic updates are off for this plugin.');
                 page.querySelector('#UpdateStatus').textContent = line;
                 var banner = page.querySelector('#UpdateBanner');
                 banner.style.display = u.RestartNeeded ? 'block' : 'none';
@@ -221,17 +221,17 @@
                 button.disabled = true;
                 page.querySelector('#UpdateStatus').textContent = 'Checking…';
                 ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Nitrate/Updates/Check'), dataType: 'json' })
-                    .then(showUpdates, function () { page.querySelector('#UpdateStatus').textContent = "Couldn't check for updates."; })
+                    .then(showUpdates, function () { page.querySelector('#UpdateStatus').textContent = "Could not check for updates."; })
                     .then(function () { button.disabled = false; });
             });
             page.querySelector('#UpdateRestart').addEventListener('click', function () {
                 if (!window.confirm('Restart the server now? Anyone using it is signed back in once it is up again.')) return;
                 ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Nitrate/Updates/Restart') }).then(function () {
-                    page.querySelector('#UpdateBannerText').textContent = 'Restarting… this page comes back once the server is up.';
+                    page.querySelector('#UpdateBannerText').textContent = 'Restarting… This page returns once the server is up again.';
                     page.querySelector('#UpdateRestart').disabled = true;
                 }, function (r) {
                     loadUpdates();
-                    Dashboard.alert({ message: "The server wasn't restarted: something may be playing, or no update is waiting." });
+                    Dashboard.alert({ message: "The server was not restarted: something may be playing, or no update is waiting." });
                 });
             });
 
@@ -436,7 +436,7 @@
                     libs.lastChild.querySelector('input').dataset.id = lib.ItemId;
                 });
                 card.appendChild(libs);
-                field(card, 'Genres (any; comma between)', 'srGenres', listText(r.Genres));
+                field(card, 'Genres (any; separated by commas)', 'srGenres', listText(r.Genres));
                 field(card, 'Tags (any)', 'srTags', listText(r.Tags));
                 field(card, 'Studios (any)', 'srStudios', listText(r.Studios));
                 field(card, 'Age ratings (any, e.g. PG, PG-13)', 'srAgeRatings', listText(r.AgeRatings));
@@ -447,7 +447,7 @@
                 field(card, 'Added in the last (days)', 'srAddedWithinDays', r.AddedWithinDays, 'number');
                 check(card, 'Only 4K', 'srOnly4K', r.Only4K);
                 check(card, 'Only HDR (HDR10, HDR10+, HLG, Dolby Vision)', 'srOnlyHdr', r.OnlyHdr);
-                field(card, 'At most (newest added first; empty: no limit)', 'srLimit', r.Limit || '', 'number');
+                field(card, 'At most (newest added first; empty for no limit)', 'srLimit', r.Limit || '', 'number');
                 var remove = document.createElement('button');
                 remove.type = 'button';
                 remove.setAttribute('is', 'emby-button');
@@ -505,7 +505,7 @@
                 field(card, 'Address (OPDS: the feed, e.g. http://server:25600/opds/v1.2/catalog; CLU: http://server:5000)', 'ccUrl', c.Url, 'url');
                 field(card, 'User name (OPDS)', 'ccUser', c.User);
                 field(card, 'Password (OPDS)', 'ccPassword', c.Password, 'password');
-                field(card, 'Token (CLU\'s API token, or an OPDS server that takes one)', 'ccToken', c.Token, 'password');
+                field(card, 'Token (CLU\'s API token, or one for an OPDS server that accepts tokens)', 'ccToken', c.Token, 'password');
                 var remove = document.createElement('button');
                 remove.type = 'button';
                 remove.setAttribute('is', 'emby-button');
@@ -555,7 +555,7 @@
                     var saveLogic = Object.keys(logicValues).length === 0 ? Promise.resolve() : ApiClient.ajax({
                         type: 'POST', url: ApiClient.getUrl('Nitrate/Settings'), contentType: 'application/json',
                         data: JSON.stringify({ Values: logicValues }),
-                    }).then(function () {}, function () { Dashboard.alert({ message: "The chat settings weren't saved." }); });
+                    }).then(function () {}, function () { Dashboard.alert({ message: "The chat settings were not saved." }); });
                     saveLogic.then(function () {
                         return ApiClient.updatePluginConfiguration(pluginId, config);
                     }).then(function (result) {

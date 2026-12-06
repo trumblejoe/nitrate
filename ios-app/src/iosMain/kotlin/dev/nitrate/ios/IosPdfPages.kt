@@ -29,7 +29,7 @@ class IosPdfPages : PdfPages {
         val scale = platform.UIKit.UIScreen.mainScreen.scale
         val widthPt = widthPx / scale
         val image = page.thumbnailOfSize(CGSizeMake(widthPt, widthPt * h / w), kPDFDisplayBoxCropBox)
-        val data = UIImageJPEGRepresentation(image, 0.9) ?: error("Page $index couldn't be drawn")
-        if (!data.writeToFile(outPath, atomically = true)) error("Page $index couldn't be saved")
+        val data = UIImageJPEGRepresentation(image, 0.9) ?: error("Page $index could not be drawn")
+        if (!data.writeToFile(outPath, atomically = true)) error("Page $index could not be saved")
     }
 }

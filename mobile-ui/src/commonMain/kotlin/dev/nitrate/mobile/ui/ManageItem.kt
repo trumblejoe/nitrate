@@ -137,7 +137,7 @@ private fun ThemeMusicInfoRow(actions: AppActions, item: MediaItem) {
         Text("Theme music", style = MaterialTheme.typography.titleSmall)
         when {
             info == null -> Text("Checking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            i == null -> Text("Couldn't check", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            i == null -> Text("Could not check", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             i.songs.isEmpty() -> Text(
                 "None · add a theme.mp3 to its folder",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -202,7 +202,7 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
                 if (step != null) TextButton(onClick = { at++ }) { Text("Skip ›") } else TextButton(onClick = { actions.nav.popBackStack() }) { Text("Done") }
             }
             val i = item
-            if (fixRun.isNotEmpty() && step == null) Text("All done ✓", modifier = Modifier.padding(ScreenPadding))
+            if (fixRun.isNotEmpty() && step == null) Text("All done", modifier = Modifier.padding(ScreenPadding))
             else if (i == null) Loading() else when (tab) {
                 ManageTab.DETAILS -> MetadataEditor(actions, i, ::notify)
                 ManageTab.IDENTIFY -> IdentifyPane(actions, i, ::notify)
@@ -228,7 +228,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     val meta = m
     when {
         loaded == null -> { Loading(); return }
-        meta == null -> { ErrorMessage("Couldn't load metadata: ${loaded?.exceptionOrNull()?.message}"); return }
+        meta == null -> { ErrorMessage("Could not load metadata: ${loaded?.exceptionOrNull()?.message}"); return }
     }
     meta!!
     val episodic = item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON
@@ -317,7 +317,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
                 scope.launch {
                     runCatching { server.saveMetadata(meta) }
                         .onSuccess { notify("Saved") }
-                        .onFailure { notify("Couldn't save: ${it.message}") }
+                        .onFailure { notify("Could not save: ${it.message}") }
                     saving = false
                 }
             })
@@ -498,7 +498,7 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
                     scope.launch {
                         runCatching { server.applyMatch(item.id, match, replaceImages) }
                             .onSuccess { notify("Identified as ${match.name}") }
-                            .onFailure { notify("Couldn't apply: ${it.message}") }
+                            .onFailure { notify("Could not apply: ${it.message}") }
                     }
                 }) { Text("Apply") }
             },
@@ -530,7 +530,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
         scope.launch {
             runCatching { dev.nitrate.core.admin.ImagePlacing.place(server, item.id, type, placement, add) }
                 .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) "${placement.label}: done" else "Image set"); reload++; onPlaced() }
-                .onFailure { notify("Couldn't set the image: ${it.message}") }
+                .onFailure { notify("Could not set the image: ${it.message}") }
         }
     }
     val picker = dev.nitrate.mobile.platform.rememberImagePicker { bytes, mime ->
@@ -541,7 +541,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     }
     val list = images?.getOrNull()
     if (list == null) {
-        if (images?.isFailure == true) ErrorMessage("Couldn't load images: ${images?.exceptionOrNull()?.message}") else Loading()
+        if (images?.isFailure == true) ErrorMessage("Could not load images: ${images?.exceptionOrNull()?.message}") else Loading()
         return
     }
     // The kinds the providers have for this title, and any the title already has.
@@ -580,7 +580,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                                     )
                                     IconButton(onClick = {
                                         scope.launch {
-                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify("Couldn't delete: ${it.message}") }
+                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify("Could not delete: ${it.message}") }
                                         }
                                     }, modifier = Modifier.align(Alignment.TopEnd)) {
                                         Icon(Icons.Default.Delete, "Delete", tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp))
@@ -589,7 +589,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                                 val index = img.index
                                 if (several && index != null && index > 0) TextButton(onClick = {
                                     scope.launch {
-                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify("Main backdrop set"); reload++ }.onFailure { notify("Couldn't move it: ${it.message}") }
+                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify("Main backdrop set"); reload++ }.onFailure { notify("Could not move it: ${it.message}") }
                                     }
                                 }) { Text("Make main") }
                             }
@@ -683,7 +683,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
             }
             when {
                 found == null -> Loading()
-                list == null -> ErrorMessage("Couldn't search: ${found?.exceptionOrNull()?.message}")
+                list == null -> ErrorMessage("Could not search: ${found?.exceptionOrNull()?.message}")
                 list.isEmpty() -> Text(
                     if (textlessOnly || hideSmall) "None left with these filters"
                     else if (allLanguages) "No ${type.label.lowercase()} found. The server may not have internet access or a matching provider ID."
@@ -816,7 +816,7 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
             scope.launch {
                 runCatching { actions.server.refreshItem(item.id, mode, replaceImages, trickplay) }
                     .onSuccess { notify("Refresh started on the server") }
-                    .onFailure { notify("Couldn't refresh: ${it.message}") }
+                    .onFailure { notify("Could not refresh: ${it.message}") }
             }
         })
         val account by actions.container.account.collectAsState()
@@ -844,7 +844,7 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
         scope.launch {
             runCatching { actions.server.creditsReport(item.id) }
                 .onSuccess { report = it; error = null }
-                .onFailure { error = "Couldn't check: ${it.message}" }
+                .onFailure { error = "Could not check: ${it.message}" }
             asking = false
         }
     }

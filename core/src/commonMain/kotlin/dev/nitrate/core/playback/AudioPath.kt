@@ -35,14 +35,14 @@ data class AudioPath(
     /** Rows for the Info panel, after the general ones. */
     fun rows(): List<Pair<String, String>> = buildList {
         val file = listOfNotNull(inCodec?.uppercase(), channels(inChannels), rate(inRateHz), inBits?.let { "$it-bit" })
-        if (file.isNotEmpty()) add("Sound in file" to file.joinToString(" · "))
+        if (file.isNotEmpty()) add("Audio in file" to file.joinToString(" · "))
         when (delivery) {
             AudioDelivery.BITSTREAM -> add("Handling" to "Sent untouched for the TV or receiver to decode")
             AudioDelivery.DECODED -> add("Handling" to listOfNotNull("Decoded on this device", upmixedTo?.let { "upmixed stereo → $it" }).plus(processing).joinToString(" · "))
             null -> Unit
         }
         val out = listOfNotNull(outFormat, channels(outChannels), rate(outRateHz))
-        if (out.isNotEmpty()) add("Sound out" to out.joinToString(" · "))
+        if (out.isNotEmpty()) add("Audio out" to out.joinToString(" · "))
         output?.let { add("Output" to it) }
         decodedWhy?.takeIf { delivery == AudioDelivery.DECODED }?.let { add("Why decoded" to it) }
         if (delivery == AudioDelivery.DECODED && mixerRateHz != null && outRateHz != null && mixerRateHz != outRateHz) {
@@ -56,9 +56,9 @@ data class AudioPath(
         val sent = if (delivery == AudioDelivery.DECODED) (mixerRateHz?.takeIf { outRateHz == null } ?: outRateHz) else null
         return when {
             delivery == AudioDelivery.DECODED && outChannels == 2 && (sent ?: 0) > 48_000 ->
-                "Stereo above 48 kHz: many receivers (Denon, Marantz) won't upmix it to surround, offering only Stereo or Direct."
+                "Stereo above 48 kHz: many receivers (Denon, Marantz) will not upmix it to surround, offering only Stereo or Direct."
             delivery == AudioDelivery.DECODED && outChannels == 2 ->
-                "Stereo PCM: a receiver can upmix it to all your speakers (e.g. Dolby Surround or DTS Neural:X) if its sound mode isn't Direct or Stereo."
+                "Stereo PCM: a receiver can upmix it to all your speakers (e.g. Dolby Surround or DTS Neural:X) if its sound mode is not Direct or Stereo."
             else -> null
         }
     }
@@ -90,10 +90,10 @@ data class AudioPath(
             return when {
                 // The user's own choice (Picture & sound → Sync, or the drift fix): no trouble to explain.
                 chosen -> "$name decoded here, as chosen in Picture & sound."
-                processing.isNotEmpty() -> "${processing.joinToString(" and ").replaceFirstChar { it.uppercase() }} is on, and works only on decoded sound; Sound: Normal sends $name untouched."
-                speed != 1f -> "Playing at ${formatOneDecimal(speed.toDouble())}×: sound at another speed has to be decoded."
-                outputAccepts == false -> "Android says this output won't take $name untouched: check the device's own surround setting (Fire TV: Display & Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital)."
-                outputAccepts == true -> "The output takes $name untouched, but the player decoded it; Send log would show why."
+                processing.isNotEmpty() -> "${processing.joinToString(" and ").replaceFirstChar { it.uppercase() }} is on, and works only on decoded audio; Sound: Normal sends $name untouched."
+                speed != 1f -> "Playing at ${formatOneDecimal(speed.toDouble())}×: audio at another speed has to be decoded."
+                outputAccepts == false -> "Android reports that this output will not accept $name untouched: check the device's own surround setting (Fire TV: Display & Sounds → Audio → Surround Sound, Best Available or Dolby Digital Plus) and that the TV or receiver supports it (over ARC some TVs pass only Dolby Digital)."
+                outputAccepts == true -> "The output accepts $name untouched, but the player decoded it; Send log would show why."
                 else -> null
             }
         }

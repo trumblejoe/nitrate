@@ -26,7 +26,7 @@ data class SubtitleStyle(
 enum class StyledSubtitles(val label: String, val detail: String) {
     FILE("As the file styles them", "Exactly as styled, with the file's fonts, outlines, karaoke and effects, drawn on this device (libass)"),
     SIMPLE("Simpler", "Colours, sizes and positions only, no file fonts or effects; lighter for slower devices"),
-    EXACT("Drawn into the picture by the server", "Exactly as styled, but the server converts the video while they're on"),
+    EXACT("Drawn into the picture by the server", "Exactly as styled, but the server converts the video while they are on"),
     MINE("In my subtitle style", "Like any other subtitles"),
 }
 

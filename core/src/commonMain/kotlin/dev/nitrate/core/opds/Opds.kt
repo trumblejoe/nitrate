@@ -59,7 +59,7 @@ object Opds {
 
     fun parse(xml: String, baseUrl: String): OpdsFeed {
         val root = Xml.parse(xml)
-        if (root.localName != "feed") throw IllegalArgumentException("This isn't an OPDS catalog (no Atom feed).")
+        if (root.localName != "feed") throw IllegalArgumentException("This is not an OPDS catalog (no Atom feed).")
         val links = root.all("link").map { link(it, baseUrl) }
         val entries = root.all("entry").map { e ->
             OpdsEntry(

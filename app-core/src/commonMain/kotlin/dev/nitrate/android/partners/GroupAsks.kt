@@ -65,7 +65,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
 
     /** Asks [groupId] to watch [itemId] together, now (0) or 15, 30 or 60 minutes later. An error, if any. */
     suspend fun ask(groupId: String, itemId: String, laterMinutes: Int): String? =
-        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.message ?: "Couldn't ask the group" }
+        runCatching { server.askToWatch(groupId, itemId, laterMinutes) }.exceptionOrNull()?.let { it.message ?: "Could not send the request to the group" }
 
     /** "Start it": this user hosts it (now: [starts] at once; later: [due] at its time). An error, if any. */
     suspend fun take(a: WatchAsk): String? {
@@ -73,7 +73,7 @@ class GroupAsks(private val server: MediaServer, private val scope: CoroutineSco
         askingState.value = null
         return runCatching { server.answerAsk(a.id, take = true) }
             .onSuccess { if (!it.later) startState.tryEmit(it) }
-            .exceptionOrNull()?.let { it.message ?: "Couldn't take it" }
+            .exceptionOrNull()?.let { it.message ?: "Could not accept the request" }
     }
 
     /** Not now (the asker is told). */

@@ -93,7 +93,7 @@ public class ReportHub
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            lines = "The server's log couldn't be read: " + e.Message;
+            lines = "The server's log could not be read: " + e.Message;
         }
 
         var summary = new ReportSummary(number, userName, Clean(post.DeviceName, 120), Clean(post.App, 120), now.ToUnixTimeMilliseconds(), post.Crash, Clean(post.Note ?? string.Empty, 2_000), false);

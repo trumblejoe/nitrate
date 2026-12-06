@@ -80,7 +80,7 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
         }
         when {
             channels == null -> item { Text("Loading…", Modifier.padding(horizontal = PagePadding)) }
-            channels.isEmpty() -> item { Text(state.error ?: "No channels. Live TV needs a tuner set up on the server.", Modifier.padding(horizontal = PagePadding)) }
+            channels.isEmpty() -> item { Text(state.error ?: "No channels. Live TV requires a tuner to be set up on the server.", Modifier.padding(horizontal = PagePadding)) }
             else -> {
                 item {
                     // Time ruler.
@@ -124,7 +124,7 @@ fun LiveTvScreen(repository: MediaServer, header: @Composable () -> Unit, onPlay
             p.episodeTitle?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
             p.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let { Text(it) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { vm.toggleRecording(p); chosen = null }, modifier = Modifier.focusRequester(focus)) { Text(if (p.timerId != null) "Don't record" else "Record") }
+                Button(onClick = { vm.toggleRecording(p); chosen = null }, modifier = Modifier.focusRequester(focus)) { Text(if (p.timerId != null) "Cancel recording" else "Record") }
                 OutlinedButton(onClick = { chosen = null }) { Text("Close") }
             }
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

@@ -155,7 +155,7 @@ internal fun PlaybackDecisionDialog(repository: MediaServer, item: MediaItem, on
     Dialog(onDismissRequest = onDismiss) {
         val p = plan
         when {
-            p == null -> Text("Asking the server…")
+            p == null -> Text("Contacting the server…")
             p.isFailure -> Text(p.exceptionOrNull()?.message ?: "Failed", color = MaterialTheme.colorScheme.error)
             else -> PlaybackInfoPanel(p.getOrThrow(), videoDecoder = null, audioDecoder = null, modifier = Modifier.focusable())
         }

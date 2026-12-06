@@ -67,7 +67,7 @@ fun GroupMarkQuestion(marker: GroupMarker) {
     NitrateDialog(
         onDismissRequest = { answer(false) },
         title = { Text(GroupMarks.question(others)) },
-        text = { Text("Marked watched with ${GroupMarks.caption(group)} ✓") },
+        text = { Text("Marked as watched with ${GroupMarks.caption(group)}") },
         confirmButton = { TextButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL) } },
         dismissButton = { TextButton(onClick = { answer(false) }) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS) } },
     )

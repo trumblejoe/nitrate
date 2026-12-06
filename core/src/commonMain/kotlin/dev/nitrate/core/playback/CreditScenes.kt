@@ -525,7 +525,7 @@ class CreditSkipper(private val info: CreditScenesInfo, private val autoSkip: Bo
 
         fun message(action: Action): String = when (action) {
             is Action.Skip -> if (action.afterCredits) "Scene after the credits" else "Scene during the credits"
-            is Action.Offer -> if (action.afterCredits) "There's a scene after the credits" else "There's a scene during the credits"
+            is Action.Offer -> if (action.afterCredits) "There is a scene after the credits" else "There is a scene during the credits"
             is Action.HeadsUp -> when {
                 action.during && action.after -> "Stay for scenes during and after the credits"
                 action.during -> "Stay for a scene during the credits"

@@ -23,7 +23,7 @@ data class PreviousEpisodeSettings(
 object PreviousEpisodePlugin : PlaybackGuard {
     override val id = "previous-episode"
     override val name = "Unwatched previous episode"
-    override val description = "Before an episode plays: the ones before it watched? Any missing?"
+    override val description = "Before an episode plays, checks whether earlier episodes are unwatched or missing."
     override val enabledByDefault = true
 
     private const val MAX_LISTED = 3
@@ -40,7 +40,7 @@ object PreviousEpisodePlugin : PlaybackGuard {
         if (check.clear) return GuardDecision.Allow
 
         val lines = buildList {
-            check.unwatched.take(MAX_LISTED).forEach { add("• ${it.label} hasn't been watched") }
+            check.unwatched.take(MAX_LISTED).forEach { add("• ${it.label} has not been watched") }
             if (check.unwatched.size > MAX_LISTED) add("• …and ${check.unwatched.size - MAX_LISTED} more")
             check.gaps.forEach { add("• ${it.describe()} not in your library") }
         }

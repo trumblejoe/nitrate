@@ -1001,7 +1001,7 @@ class TvScreenshotTest {
         press("ok")
         settle(800)
         check(shows("This page") && !shows("Main menu") && !shows("Everywhere")) { "the page's Customize panel, This page only" }
-        check(shows("Sections") && shows("Theme") && shows("How it's laid out")) { "its sections, theme and layout" }
+        check(shows("Sections") && shows("Theme") && shows("How it is laid out")) { "its sections, theme and layout" }
     }) { c -> dev.nitrate.tv.ui.pages.PageSetupScreen(c) }
 
     @Test fun homeSetup() = shoot("tv-home-setup", { c -> c.displaySettings.saveCustomPages("user-1", listOf(dev.nitrate.core.pages.CustomPage("kids", "Kids"), dev.nitrate.core.pages.CustomPage("uhd", "4K films", pinned = false))) }) { c -> dev.nitrate.tv.ui.pages.HomeSetupScreen(c) }
@@ -1721,7 +1721,7 @@ class TvScreenshotTest {
         settle(800)
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
-    /** Customize → This page → How it's laid out, over Home: a change is this page's own, every other page keeps its layout. */
+    /** Customize → This page → How it is laid out, over Home: a change is this page's own, every other page keeps its layout. */
     @Test fun customizeLayoutPerPage() {
         lateinit var container: AppContainer
         shoot("tv-customize-layout", setup = { c -> container = c; c.displaySettings.savePrefs("user-1", rowsHome) }, act = {
@@ -2371,7 +2371,7 @@ class TvScreenshotTest {
     }, act = {
         settle(300)
         check(focusedHasText("Check again")) { "Check again takes focus; focused: ${focusedNodes()}" }
-        check(shows("DTS-HD MA 5.1 · Dolby TrueHD 7.1 · plays sound from your library through your receiver")) { "files described by their sound only" }
+        check(shows("DTS-HD MA 5.1 · Dolby TrueHD 7.1 · plays audio from your library through your receiver")) { "files described by their sound only" }
         check(shows("DTS-HD MA 5.1 · Drifts passed through → Decoded here")) { "the result and what changed" }
         press("down")
         check(focusedHasText("Undo")) { "Undo is reached; focused: ${focusedNodes()}" }
@@ -2454,7 +2454,7 @@ class TvScreenshotTest {
         settle(300)
         check(shows("Needs your phone · Film motion · 23.976")) { "OK says why" }
         check(shows("Waiting for your phone · open Nitrate on your phone")) { "and asks the phones" }
-        check(!shows("Go on without it")) { "only a phone measures it" }
+        check(!shows("Continue without it")) { "only a phone measures it" }
         check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
         press("back")
         settle(300)
@@ -2484,7 +2484,7 @@ class TvScreenshotTest {
         check(shows("DENON-AVR (HDMI)")) { "every sound output known, connected or not" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Software", substring = true))
         repeat(40) { if (!shows("Software")) { Thread.sleep(25); settle(100) } }
-        check(shows("Software")) { "the software the Checkup watches, and TV or receiver updated" }
+        check(shows("Software")) { "the software the Checkup watches, and TV or receiver was updated" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Settings from before", substring = true))
         check(shows("Undo")) { "Undo for the last sitting of checks" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToIndex(0)
@@ -3178,7 +3178,7 @@ class TvScreenshotTest {
 
     /** Menu stops: suggested groups at the top, then the stops in the menu, in More and hidden. */
     @Test fun menuStopsSuggestion() = shoot("tv-menu-stops-suggestion", act = {
-        check(focusedHasText("Make group")) { "the first suggestion's button should have focus; focused: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() } }
+        check(focusedHasText("Create group")) { "the first suggestion's button should have focus; focused: " + compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().joinToString { it.config.toString() } }
     }) { _ ->
         val catalog = dev.nitrate.tv.ui.home.menuCatalog(groupLibraries, emptyList(), dev.nitrate.tv.ui.home.MenuActions(), current = "")
         dev.nitrate.tv.ui.settings.MenuStopsEditor(dev.nitrate.core.pages.DisplayPrefs(tvMenu = dev.nitrate.core.pages.TvMenuStyle.LEFT), catalog) {}
@@ -3465,15 +3465,15 @@ class TvScreenshotTest {
     }
 
     /**
-     * Drift: "Keep sound in sync" (on by default); DTS's own line (here Decode here, as the drift
+     * Drift: "Keep audio in sync" (on by default); DTS's own line (here Decode here, as the drift
      * fix sets it) cycles to Pass through DTS-HD, then Core only; another format chosen to decode
      * here can go back to the receiver.
      */
     @Test fun driftSettings() = shoot("tv-drift-settings", setup = { c ->
         c.playbackSettings.update { it.copy(decodeHere = setOf("dts", "eac3")) }
     }, act = {
-        repeat(30) { if (!focusedHasText("Keep sound in sync")) press("down") }
-        check(focusedHasText("Keep sound in sync")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
+        repeat(30) { if (!focusedHasText("Keep audio in sync")) press("down") }
+        check(focusedHasText("Keep audio in sync")) { "the drift line is in Picture & sound; focused: ${focusedNodes()}" }
         press("down")
         check(focusedHasText("Decode here")) { "DTS has its own line; focused: ${focusedNodes()}" }
         press("ok")
@@ -3630,9 +3630,9 @@ class TvScreenshotTest {
         }
     }, act = {
         repeat(40) { if (!shows("Your TV doesn't take HDR from devices")) { Thread.sleep(25); settle(100) } }
-        check(shows("Your TV doesn't take HDR from devices · nothing to fix")) { "the HDR verdict from the straight-in test" }
+        check(shows("Your TV does not take HDR from devices · nothing to fix")) { "the HDR verdict from the straight-in test" }
         check(shows("Straight into the TV it offered no HDR")) { "its evidence beside it" }
-        check(shows("Look closer")) { "the details stay one press away" }
+        check(shows("Take a closer look")) { "the details stay one press away" }
         check(focusedNodes().isNotBlank()) { "focus lands on the first verdict" }
     }) { c -> dev.nitrate.tv.ui.settings.YourSetupScreen(c) }
 
@@ -3649,7 +3649,7 @@ class TvScreenshotTest {
                     "look_cadence" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "cadence", "Film motion · 23.976", 1,
                         phone = "Pictures held 33 and 50 ms in turn: 3:2 judder", frameRateMatch = dev.nitrate.core.playback.FrameRateMatch.SEAMLESS),
                     "look_blacklevel" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.NO, "blacklevel", "Black level", 1,
-                        phone = "The darkest step didn't show: blacks crushed"),
+                        phone = "The darkest step did not show: blacks crushed"),
                 )),
             )
         }
@@ -3720,7 +3720,7 @@ class TvScreenshotTest {
             clip("HEVC 4K HDR10") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = true),
             clip("HEVC 1080p HLG") to dev.nitrate.core.playback.CheckedClip(dev.nitrate.core.playback.Outcome.PASSED, toneMapped = false),
         ), seen = mapOf(
-            // The TV showed HLG in the TV check, though Android doesn't report it: HLG is left as HDR.
+            // The TV showed HLG in the TV check, though Android does not report it: HLG is left as HDR.
             "hlg" to dev.nitrate.core.playback.SeenClip(dev.nitrate.core.playback.Answer.YES, "HLG", "HLG · 4K", 1_700_000_000_000),
         ))) }
     }, act = {
@@ -3745,7 +3745,7 @@ class TvScreenshotTest {
         check(shows("What this device plays")) { "the page's heading" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ HDR10"))
         settle(300)
-        check(shows("Your TV showed it, though Android doesn't report it")) { "the disagreement, in words" }
+        check(shows("Your TV showed it, though Android does not report it")) { "the disagreement, in words" }
         check(shows("OK: Set HDR10 to This device")) { "the change that settles it" }
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToIndex(0)
         settle(300)
@@ -4333,7 +4333,7 @@ class TvScreenshotTest {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Start it") } }
         check(focusedHasText("Start it")) { "Start it is focused; focused: ${focusedNodes()}" }
     }) { _ ->
-        dev.nitrate.tv.ui.partners.AskDialog("a1", "Will would like to watch together", "S1:E2 of The Night Reel · now. You'd host it: your device starts it and they join.", null, "Start it", onYes = {}, onNo = {})
+        dev.nitrate.tv.ui.partners.AskDialog("a1", "Will would like to watch together", "S1:E2 of The Night Reel · now. You would host it: your device starts it and they join.", null, "Start it", onYes = {}, onNo = {})
     }
 
     /** "Ask Will to watch together": when, Now focused. */
@@ -4596,9 +4596,9 @@ class TvScreenshotTest {
 
     /** Sending the invite: Done takes focus (the Send button it replaces had it), plainly focused. */
     @Test fun groupSetupSentFocusesDone() = shoot("tv-group-setup-sent", setup = { c -> c.refreshCompanionForTests() }, act = {
-        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invite"))
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invitation"))
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
-        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invite"))
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.hasText("Send the invitation"))
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         runCatching { compose.waitUntil(timeoutMillis = 10_000) { settle(100); focusedHasText("Done") } }
         check(focusedHasText("Done")) { "Done should have focus after sending; focused: ${focusedNodes()}" }
@@ -4611,17 +4611,17 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.partners.GroupSetupDialog(c, start) {}
     }
 
-    /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Don't allow shows in the summary. */
+    /** The last step with a paced schedule: "If someone plays ahead" under the switch, reached with ▼; Do not allow shows in the summary. */
     @Test fun groupSetupPlayAhead() = shoot("tv-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }, act = {
         check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule.PLAY_AHEAD)).fetchSemanticsNodes().isNotEmpty()) { "the play-ahead line" }
         check(focusedHasText("Together: Off")) { "focus on the switch; focused: ${focusedNodes()}" }
         press("down")
-        check(focusedHasText("Ask first") || focusedHasText("Don't allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
+        check(focusedHasText("Ask first") || focusedHasText("Do not allow")) { "▼ reaches the choice; focused: ${focusedNodes()}" }
         if (focusedHasText("Ask first")) press("right")
-        check(focusedHasText("Don't allow")) { "Don't allow is reachable; focused: ${focusedNodes()}" }
+        check(focusedHasText("Do not allow")) { "Do not allow is reachable; focused: ${focusedNodes()}" }
         press("ok")
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Thursdays 7pm, locked", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the summary says locked" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, locked = true).lockNote)).fetchSemanticsNodes().isNotEmpty()) { "what Don't allow means" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText(dev.nitrate.core.partners.GroupSchedule(dev.nitrate.core.partners.GroupSchedule.WEEKLY, locked = true).lockNote)).fetchSemanticsNodes().isNotEmpty()) { "what Do not allow means" }
     }) { c ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -5033,13 +5033,13 @@ class TvScreenshotTest {
     /** An editor's Manage: the same tabs with the note that admins see their changes; a refused save says why. */
     @Test fun editorManageRefused() = shoot("tv-editor-manage-refused", setup = { c ->
         asEditor(c)
-        (c.server as dev.nitrate.testing.FakeServer).metadataRefusal = "You can't edit this title"
+        (c.server as dev.nitrate.testing.FakeServer).metadataRefusal = "You cannot edit this title"
     }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Save changes"))
         compose.onAllNodesWithText("Save changes").onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         settle(500)
         compose.waitForIdle()
-        compose.onAllNodesWithText("Couldn't save: You can't edit this title").onFirst().assertExists()
+        compose.onAllNodesWithText("Could not save: You cannot edit this title").onFirst().assertExists()
     }) { c -> dev.nitrate.tv.ui.admin.ManageItemScreen(c.server, "m1", asEditor = true) }
 
     /** Users with the Companion's metadata editors: Sam's "Metadata editor" switch and the libraries it covers. */
@@ -5389,7 +5389,7 @@ class TvScreenshotTest {
     /**
      * Settings → Checkup with the TV check and audio sync due: Check with your phone beside Run
      * what's due (Right reaches it), the due parts saying the phone can do them, and OK on it asks
-     * the phones: "Waiting for your phone", what it'll run, Go on without it focused, then Cancel.
+     * the phones: "Waiting for your phone", what it'll run, Continue without it focused, then Cancel.
      */
     @Test fun checkupPhoneWaiting() = shoot("tv-checkup-phone-waiting", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = null, measuredSync = emptyMap()) }
@@ -5403,7 +5403,7 @@ class TvScreenshotTest {
         settle(300)
         check(shows("Waiting for your phone · open Nitrate on your phone")) { "the TV waits for a phone" }
         check(shows("TV & receiver check, then audio sync")) { "what the phone will run" }
-        check(focusedHasText("Go on without it")) { "going on without it takes focus; focused: ${focusedNodes()}" }
+        check(focusedHasText("Continue without it")) { "going on without it takes focus; focused: ${focusedNodes()}" }
         press("right")
         check(focusedHasText("Cancel")) { "Right reaches Cancel; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.settings.CheckupScreen(c, onOpen = {}, onFromPlays = {}) }

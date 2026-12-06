@@ -65,7 +65,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done = emptySet() }
-                .onFailure { error = it.message ?: "Couldn't read the library" }
+                .onFailure { error = it.message ?: "Could not read the library" }
             checking = false
         }
     }
@@ -97,7 +97,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     if (checking) Text("Reading the library…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (found?.isEmpty() == true) Text("All good: nothing to fix.", color = MaterialTheme.colorScheme.primary)
+                if (found?.isEmpty() == true) Text("No problems found.", color = MaterialTheme.colorScheme.primary)
             }
         }
         found?.forEach { (check, list) ->
@@ -117,7 +117,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
                     Text(f.label, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (fixed) "✓ Asked the server" else f.detail,
+                        if (fixed) "Request sent to the server" else f.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )

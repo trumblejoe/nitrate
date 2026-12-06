@@ -111,7 +111,7 @@ class LibMpvPlayer(
         wid?.let { api.setOption("wid", it.toString()) }
         val result = api.initialize()
         if (result < 0) {
-            _state.update { it.copy(error = "mpv didn't start: ${api.errorString(result)}") }
+            _state.update { it.copy(error = "mpv did not start: ${api.errorString(result)}") }
             return
         }
         initialized = true
@@ -223,8 +223,8 @@ class LibMpvPlayer(
             s("estimated-vf-fps")?.let { "Frame rate" to it.take(6) },
             s("frame-drop-count")?.let { "Dropped frames" to it },
             s("audio-codec")?.let { "Audio decoder" to it },
-            s("audio-params/channels")?.let { "Sound from the file" to it },
-            s("audio-out-params/format")?.let { f -> "Sound out" to listOfNotNull(f, s("audio-out-params/channels"), s("current-ao")).joinToString(" · ") },
+            s("audio-params/channels")?.let { "Audio from the file" to it },
+            s("audio-out-params/format")?.let { f -> "Audio output" to listOfNotNull(f, s("audio-out-params/channels"), s("current-ao")).joinToString(" · ") },
             s("demuxer-cache-duration")?.let { "Buffered" to (it.toDoubleOrNull()?.let { d -> "${d.toInt()} s" } ?: it) },
             lastLog()?.let { "Last message" to it },
         )

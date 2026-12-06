@@ -156,7 +156,7 @@ class DeviceBackupManager(
         val user = server.userId ?: error("Not signed in")
         val (profileId, profileName) = currentProfile() ?: error("Not signed in")
         val taken = cloud.saved(listOf(profileId)).map { it.slot }
-        val slot = SavedBackups.freeSlot(taken) ?: error("This profile already has ${SavedBackups.MAX} saved backups: delete one first")
+        val slot = SavedBackups.freeSlot(taken) ?: error("This profile already has ${SavedBackups.MAX} saved backups. Delete one first.")
         val backup = SavedBackup(
             slot = slot, profileId = profileId, profileName = profileName, savedAtMs = dev.nitrate.android.nowMs(),
             device = backupOfThisDevice(), display = display.profileEntries(user, profileId),
@@ -181,7 +181,7 @@ class DeviceBackupManager(
         val displayChanges = now != saved.display
         val diffs = DeviceBackups.differences(base.current, next, pluginList().associate { it.id to it.name }, pluginList().associate { it.id to it.enabledByDefault },
             (dev.nitrate.core.pages.DisplayProfiles.BUILT_IN + user?.let { display.profiles(it).first() }.orEmpty()).associate { it.id to it.name }) +
-            listOfNotNull(Difference("Display", "Display settings", "This device's now", "${saved.profileName}'s, saved ${saved.name}").takeIf { displayChanges })
+            listOfNotNull(Difference("Display", "Display settings", "This device's current settings", "${saved.profileName}'s, saved ${saved.name}").takeIf { displayChanges })
         return base.copy(next = next, differences = diffs, display = saved.display.takeIf { displayChanges })
     }
 

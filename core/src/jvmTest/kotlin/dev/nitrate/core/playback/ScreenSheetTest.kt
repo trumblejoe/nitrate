@@ -20,7 +20,7 @@ class ScreenSheetTest {
         assertTrue(by.getValue("Plugged into").startsWith("a device in front of the TV"))
         assertEquals("None: HDR goes out as ordinary picture", by["HDR the box will send"])
         assertEquals("3840×2160 at 60 Hz", by["Now"])
-        assertTrue("Dolby TrueHD and Atmos" in by.getValue("Untouched sound it takes"))
+        assertTrue("Dolby TrueHD and Atmos" in by.getValue("Untouched audio it takes"))
     }
 
     @Test fun comparingTwoReadingsMarksWhatChanged() {

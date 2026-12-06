@@ -50,7 +50,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
             when {
                 l == null || shown == null -> Text("Loading…")
                 shown.isEmpty() -> Text(
-                    if (l.isEmpty()) "Nothing yet" else "${l.size} further on",
+                    if (l.isEmpty()) "No notes yet" else "${l.size} further on",
                 )
                 else -> FadingLazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(shown, key = { it.id }) { n ->

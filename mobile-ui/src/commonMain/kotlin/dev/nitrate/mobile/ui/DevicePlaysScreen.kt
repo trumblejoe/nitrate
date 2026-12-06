@@ -46,7 +46,7 @@ fun DevicePlaysScreen(
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("What this device plays", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (disagree == 0) "What it reports and the checks agree" else "⚠ $disagree disagree",
+                    if (disagree == 0) "What it reports and the checks agree" else "Warning: $disagree disagree",
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (disagree == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )

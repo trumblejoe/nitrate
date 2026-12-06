@@ -47,7 +47,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
         scope.launch {
             runCatching { actions.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = "Couldn't read them: ${it.message ?: it::class.simpleName}. They need the Nitrate Companion plugin on the server." }
+                .onFailure { error = "Could not read them: ${it.message ?: it::class.simpleName}. They require the Nitrate Companion plugin on the server." }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -76,7 +76,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             }
         }
         if (trouble.isNotEmpty()) {
-            item { SectionHeader("Titles with trouble (90 days)") }
+            item { SectionHeader("Titles with problems (90 days)") }
             items(trouble.take(30), key = { "p" + it.itemId }) { t ->
                 Column(Modifier.fillMaxWidth().clickable { actions.nav.navigate(DetailsRoute(t.itemId)) }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(t.name, style = MaterialTheme.typography.titleSmall)
@@ -98,7 +98,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                     ).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (d.problems.isNotEmpty()) Text("${d.problems.size} to look at", style = MaterialTheme.typography.bodySmall, color = Amber)
+                if (d.problems.isNotEmpty()) Text("${d.problems.size} to review", style = MaterialTheme.typography.bodySmall, color = Amber)
             }
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
@@ -111,7 +111,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
             title = { Text("${d.userName} · ${d.deviceName}") },
             text = {
                 Column(Modifier.heightIn(max = 520.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (s == null) Text("Can't read this summary · update Nitrate on that device")
+                    if (s == null) Text("Cannot read this summary · update Nitrate on that device")
                     s?.let {
                         @Composable
                         fun group(title: String, lines: List<String>) {
@@ -131,7 +131,7 @@ fun HouseholdDevicesScreen(actions: AppActions) {
                         group("Plays, last 30 days", it.quality.map { l -> "${l.label}: ${l.value}" })
                         group("TV & receiver check", it.seen.map { l -> "${l.label}: ${l.value}" })
                         if (d.problems.isNotEmpty()) {
-                            Text("To look at", style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))
+                            Text("To review", style = MaterialTheme.typography.titleSmall, color = Amber, modifier = Modifier.padding(top = 8.dp))
                             d.problems.forEach { p -> Text(p, style = MaterialTheme.typography.bodySmall) }
                         }
                         group("Test plays", it.tests.flatMap { t -> listOf("${t.name}: ${t.summary}") + (t.answers.map { a -> "   ${a.label} ${a.value}" } + t.differences.map { x -> "   $x" }) })

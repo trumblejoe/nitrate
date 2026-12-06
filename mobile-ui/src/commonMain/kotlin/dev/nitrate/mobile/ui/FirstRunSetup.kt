@@ -156,7 +156,7 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
             modifier = Modifier.pressable({
                 scope.launch {
                     if (container.profiles.hasPin(a.key)) unlocking = a
-                    else if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Couldn't open ${a.userName} right now."
+                    else if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Could not open ${a.userName} right now."
                 }
             }),
         )
@@ -170,9 +170,9 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        if (!container.profiles.check(a.key, pin)) { message = "That PIN isn't right."; unlocking = null; return@launch }
+                        if (!container.profiles.check(a.key, pin)) { message = "That PIN is incorrect."; unlocking = null; return@launch }
                         unlocking = null
-                        if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Couldn't open ${a.userName} right now."
+                        if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Could not open ${a.userName} right now."
                     }
                 }) { Text("Open") }
             },
@@ -191,7 +191,7 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
         ListItem(
             headlineContent = { Text(backupTitle(b, container.backups.deviceId), style = MaterialTheme.typography.titleMedium) },
             supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${backupAge(b.savedAtMs)}") },
-            modifier = Modifier.pressable({ message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Couldn't read that backup"; null } } }),
+            modifier = Modifier.pressable({ message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } } }),
         )
     }
     PillButton("Start fresh", null, primary = false, onClick = { scope.launch { container.backups.notNow(); onNext() } }, modifier = Modifier.fillMaxWidth())
@@ -201,8 +201,8 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
 @Composable
 private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
-    if (output == null) { SetupIntro("No sound output to set up."); PillButton("Next", null, primary = true, onClick = onNext); return }
-    SetupIntro("What's connected to ${output.label}?")
+    if (output == null) { SetupIntro("No audio output to set up."); PillButton("Next", null, primary = true, onClick = onNext); return }
+    SetupIntro("What is connected to ${output.label}?")
     SpeakerLayout.entries.forEach { l ->
         ListItem(
             headlineContent = { Text(l.label, style = MaterialTheme.typography.titleMedium) },
@@ -214,7 +214,7 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
 
 @Composable
 private fun PhoneDoneStep(onFinish: () -> Unit) {
-    SetupIntro("Change any of it later:")
+    SetupIntro("You can change any of this later:")
     listOf(
         "Copying another device's settings" to "Settings → Device backup",
         "Your speakers" to "Settings → Picture & sound",

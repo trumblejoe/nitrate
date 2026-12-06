@@ -51,8 +51,8 @@ data class PartyDelay(val name: String, val minutes: Int, val mine: Boolean)
 data class PartyAsk(val id: String, val fromName: String, val kind: String, val minutes: Int, val yes: List<String>, val no: List<String>, val voted: Boolean, val mine: Boolean) {
     val skip get() = kind == SKIP
 
-    /** "Suzy postponed 30 minutes", "Suzy asks to skip tonight's Group Watch Session". */
-    val text: String get() = if (skip) "$fromName asks to skip tonight's Group Watch Session" else "$fromName postponed $minutes minutes"
+    /** "Suzy asks to postpone by 30 minutes", "Suzy asks to skip tonight's Group Watch Session". */
+    val text: String get() = if (skip) "$fromName asks to skip tonight's Group Watch Session" else "$fromName asks to postpone by $minutes minutes"
 
     companion object {
         const val LATER = "later"
@@ -193,11 +193,11 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
             return when (news.kind) {
                 PartyNews.REMINDER -> if (!p.going) null else reminder(news.groupId, with, news.seriesName, p, easy)
                 PartyNews.OPEN -> if (p.skipped) PartyPrompt(
-                    news.groupId, news.seriesName, "The Group Watch Session with $with is off this time. ${news.seriesName} still goes on as the group's schedule says.",
+                    news.groupId, news.seriesName, "The Group Watch Session with $with is off this time. ${news.seriesName} continues as the group's schedule says.",
                     listOf(PartyChoice.Ok), p,
                 ) else reminder(news.groupId, with, news.seriesName, p, easy)
                 PartyNews.PUSHED -> if (news.byMe) null else PartyPrompt(
-                    news.groupId, "Group Watch Session moved", "$by pushed it back ${news.minutes} min (${p.clock})",
+                    news.groupId, "Group Watch Session moved", "$by postponed it by ${news.minutes} min (${p.clock})",
                     listOf(PartyChoice.Ok), p,
                 )
                 PartyNews.ASKED -> {
@@ -209,7 +209,7 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
                     )
                 }
                 PartyNews.SKIPPED -> if (news.byMe) null else PartyPrompt(
-                    news.groupId, "No Group Watch Session tonight", "Tonight's Group Watch Session with $with is off. ${news.seriesName} still goes on as the group's schedule says.",
+                    news.groupId, "No Group Watch Session tonight", "Tonight's Group Watch Session with $with is off. ${news.seriesName} continues as the group's schedule says.",
                     listOf(PartyChoice.Ok), p,
                 )
                 PartyNews.WITHOUT -> {
@@ -217,7 +217,7 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
                     val missing = names(p.cantMake)
                     PartyPrompt(
                         news.groupId, "Group Watch Session with $with",
-                        "$missing can't tonight. Start the Group Watch Session without ${if (p.cantMake.size == 1) "them" else "them all"}? $missing will fall behind.",
+                        "$missing cannot make it tonight. Start the Group Watch Session without ${if (p.cantMake.size == 1) "them" else "them all"}? $missing will fall behind.",
                         listOf(PartyChoice.Join, PartyChoice.NotTonight), p,
                     )
                 }
@@ -242,7 +242,7 @@ data class PartyPrompt(val groupId: String, val title: String, val text: String,
                 p.ask?.takeIf { !it.voted && !it.mine && !easy }?.let { add(PartyChoice.Vote(it.id, true)); add(PartyChoice.Vote(it.id, false)) }
             }
             val note = p.ask?.takeIf { !it.mine }?.let { "\n${it.text}." }.orEmpty() +
-                p.delays.lastOrNull()?.let { d -> "\n${if (d.mine) "You" else d.name} pushed it back ${d.minutes} min." }.orEmpty()
+                p.delays.lastOrNull()?.let { d -> "\n${if (d.mine) "You" else d.name} postponed it by ${d.minutes} min." }.orEmpty()
             return PartyPrompt(groupId, title, text + note, choices, p)
         }
     }
@@ -262,7 +262,7 @@ sealed interface PartyChoice {
     data object NotTonight : PartyChoice { override val label = "Not tonight" }
 
     /** Just the user can't make it; the others go ahead without them. */
-    data object CantMake : PartyChoice { override val label = "Can't make it" }
+    data object CantMake : PartyChoice { override val label = "Cannot make it" }
 
     data class Vote(val requestId: String, val yes: Boolean) : PartyChoice { override val label = if (yes) "Yes" else "No" }
 

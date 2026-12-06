@@ -103,8 +103,8 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
                 Text("Also in your library", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val list = also
                 when {
-                    list == null -> Text("Looking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    list.isEmpty() -> Text("Nothing else.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list == null -> Text("Searching…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list.isEmpty() -> Text("No other titles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)) {
                         items(list, key = { it.id }) { item -> AlsoCard(item, server.imageUrl(item, ImageKind.PRIMARY, 300)) }
                     }

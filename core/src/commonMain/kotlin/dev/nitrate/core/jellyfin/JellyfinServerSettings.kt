@@ -27,7 +27,7 @@ internal object JellyfinServerSettings {
         fun JsonObject.list(key: String) = (this[key] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.orEmpty()
         fun onOff(v: Boolean?) = when (v) { true -> "On"; false -> "Off"; null -> "Not set" }
         fun yesNo(v: Boolean?) = when (v) { true -> "Yes"; false -> "No"; null -> "Not set" }
-        fun language(code: String?) = code?.let { "${languageName(it)} ($it)" } ?: "Any: the file's default"
+        fun language(code: String?) = code?.let { "${languageName(it)} ($it)" } ?: "Any (the file's default)"
         fun names(ids: List<String>) = if (ids.isEmpty()) "None" else ids.joinToString(", ") { id -> libraries[normalizeId(id)] ?: id }
 
         val subtitleMode = config.text("SubtitleMode")
@@ -35,11 +35,11 @@ internal object JellyfinServerSettings {
             "Languages and subtitles", "Jellyfin → your profile → Playback and Subtitles",
             listOf(
                 ServerSetting("Preferred audio language", language(config.text("AudioLanguagePreference")), APPLIES,
-                    "The audio a title starts with, unless you picked one for it."),
+                    "The audio a title starts with, unless you chose one for it."),
                 ServerSetting("Play default audio track", onOff(config.flag("PlayDefaultAudioTrack")), APPLIES,
                     "On: the track the file marks as default wins over your preferred language."),
                 ServerSetting("Preferred subtitle language", language(config.text("SubtitleLanguagePreference")), APPLIES,
-                    "Which subtitles start, by the subtitle mode below."),
+                    "Which subtitles start, according to the subtitle mode below."),
                 ServerSetting("Subtitle mode", subtitleModeLabel(subtitleMode), APPLIES, subtitleModeNote(subtitleMode)),
                 ServerSetting("Remember audio selections", onOff(config.flag("RememberAudioSelections")), APPLIES, REMEMBER_NOTE),
                 ServerSetting("Remember subtitle selections", onOff(config.flag("RememberSubtitleSelections")), APPLIES, REMEMBER_NOTE),
@@ -51,23 +51,23 @@ internal object JellyfinServerSettings {
             listOf(
                 ServerSetting("Media playback allowed", yesNo(policy.flag("EnableMediaPlayback")), APPLIES),
                 ServerSetting("Video can be converted", yesNo(policy.flag("EnableVideoPlaybackTranscoding")), APPLIES,
-                    "Off: files this device can't play as they are won't play at all."),
+                    "Off: files this device cannot play as they are will not play at all."),
                 ServerSetting("Audio can be converted", yesNo(policy.flag("EnableAudioPlaybackTranscoding")), APPLIES),
                 ServerSetting("Files can be repackaged (remux)", yesNo(policy.flag("EnablePlaybackRemuxing")), APPLIES),
                 ServerSetting("Always convert away from home", yesNo(policy.flag("ForceRemoteSourceTranscoding")), APPLIES),
                 ServerSetting("Bitrate limit away from home", if (bitrate == null || bitrate <= 0) "No limit" else "${bitrate / 1_000_000.0} Mbps".replace(".0 ", " "), APPLIES,
                     "On top of this device's own limit in Settings → Picture & sound."),
                 ServerSetting("Downloads allowed", yesNo(policy.flag("EnableContentDownloading")), APPLIES,
-                    "Off: Nitrate can't save titles to this device."),
+                    "Off: Nitrate cannot save titles to this device."),
             ),
         )
         val home = ServerSettingsGroup(
             "Home and libraries", "Jellyfin → your profile → Home and Display",
             listOf(
                 ServerSetting("Show missing episodes", onOff(config.flag("DisplayMissingEpisodes")), APPLIES,
-                    "Episodes the show has but your library doesn't, listed (not playable) in seasons."),
+                    "Episodes the show has but your library does not, listed in seasons (not playable)."),
                 ServerSetting("Hide watched in Latest", onOff(config.flag("HidePlayedInLatest")), APPLIES),
-                ServerSetting("Library order", names(config.list("OrderedViews")).let { if (it == "None") "Server's order" else it }, APPLIES,
+                ServerSetting("Library order", names(config.list("OrderedViews")).let { if (it == "None") "The server's order" else it }, APPLIES,
                     "The order libraries are listed in Nitrate's menus."),
                 ServerSetting("Left out of My Media", names(config.list("MyMediaExcludes")), APPLIES),
                 ServerSetting("Left out of Latest", names(config.list("LatestItemsExcludes")), APPLIES),
@@ -129,7 +129,7 @@ internal object JellyfinServerSettings {
                     if (hardware) "Converting is done by the graphics chip: fast enough for 4K HDR."
                     else "Check: the processor does all converting. A 4K HDR film converted and tone-mapped on the processor is often too slow to play smoothly."),
                 if (hardware) ServerSetting("Hardware decoding", decodes.ifEmpty { listOf("none") }.joinToString(", ") { CODECS[it] ?: it }, APPLIES,
-                    if (!hevc) "Check: HEVC isn't decoded by the graphics chip, so 4K HDR films are read on the processor first."
+                    if (!hevc) "Check: HEVC is not decoded by the graphics chip, so 4K HDR films are read on the processor first."
                     else null) else null,
                 if (hardware && hevc) ServerSetting("10-bit HEVC decoding", onOff(hevc10), APPLIES,
                     if (!hevc10) "Check: off means every HDR film (10-bit HEVC) is decoded on the processor." else null) else null,
@@ -149,10 +149,10 @@ internal object JellyfinServerSettings {
                         else -> "BT.2390 usually looks most natural."
                     }) else null,
                 if (toneMapping) ServerSetting("Tone-mapping mode / range", "${text("TonemappingMode") ?: "?"} / ${text("TonemappingRange") ?: "?"}", APPLIES,
-                    "Auto / Auto unless something looks wrong.") else null,
+                    "Leave both on Auto unless something looks wrong.") else null,
                 if (toneMapping) text("TonemappingDesat")?.let { d ->
                     ServerSetting("Desaturation", d, APPLIES,
-                        if ((d.toDoubleOrNull() ?: 0.0) > 0.5) "Check: high values wash colours out in bright scenes. 0 keeps them." else null)
+                        if ((d.toDoubleOrNull() ?: 0.0) > 0.5) "Check: high values wash colours out in bright scenes. A value of 0 keeps them." else null)
                 } else null,
                 if (toneMapping) text("TonemappingPeak")?.let { ServerSetting("Target peak (nits)", it, APPLIES, "100 suits most SDR screens.") } else null,
                 ServerSetting("HEVC encoding allowed", onOff(flag("AllowHevcEncoding")), APPLIES,
@@ -173,8 +173,8 @@ internal object JellyfinServerSettings {
     )
 
     /** What Jellyfin's remembering does, next to Nitrate's own. */
-    private const val REMEMBER_NOTE = "The server keeps your last pick for each title (by track number) and offers it next time, in any app. " +
-        "Nitrate's own picks come first: per show, so the next episode follows, matched by language and track name."
+    private const val REMEMBER_NOTE = "The server keeps your last choice for each title (by track number) and offers it next time, in any app. " +
+        "Nitrate's own choices come first: they are kept per show, so the next episode follows, matched by language and track name."
 
     private fun subtitleModeLabel(mode: String?) = when (mode) {
         "Default" -> "Default"
@@ -187,11 +187,11 @@ internal object JellyfinServerSettings {
     }
 
     private fun subtitleModeNote(mode: String?) = when (mode) {
-        "Default" -> "Subtitles the file marks default or forced start; otherwise off."
+        "Default" -> "Subtitles the file marks as default or forced start; otherwise, subtitles are off."
         "Always" -> "Subtitles in your preferred language always start."
-        "OnlyForced" -> "Only forced subtitles (signs, foreign lines) start."
+        "OnlyForced" -> "Only forced subtitles (signs and foreign-language lines) start."
         "None" -> "Subtitles never start by themselves."
-        "Smart" -> "Subtitles in your language start when the audio isn't in it."
+        "Smart" -> "Subtitles in your language start when the audio is not in your language."
         else -> null
     }
 }

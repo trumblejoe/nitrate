@@ -314,7 +314,7 @@ enum class TvMenuStyle(val label: String, val detail: String) {
     /** The side rail: hidden until called, then a column of icons and words at the edge, over the page. */
     LEFT("Side rail", "Hidden until you move off the page's left edge or press Menu; then icons and words down the left"),
     RIGHT("Side rail", "Hidden until you move off the page's right edge or press Menu; then icons and words down the right"),
-    TOP("Top bar", "A bar at the top while you're on the first row, at the bottom on the last row"),
+    TOP("Top bar", "A bar at the top while you are on the first row, and at the bottom on the last row"),
     /** Kept so older saved settings still read; shown as Top/Bottom with "Fade in" on. */
     FADE("Fade in", "Top/Bottom, hidden until you reach it"),
     RADIAL("Dial", "Rings of destinations straight up, right, down and left; move up past the top or press Menu"),

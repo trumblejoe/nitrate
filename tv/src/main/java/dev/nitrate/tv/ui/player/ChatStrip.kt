@@ -151,7 +151,7 @@ fun ChatStrip(
     fun send(text: String, kind: ChatKind) {
         scope.launch {
             chat.send(text, kind, positionMs()).onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: "Couldn't send" }
+                .onFailure { sendProblem = it.message ?: "Could not send" }
         }
     }
     Box(
@@ -273,7 +273,7 @@ private fun ChatSoFar(chat: TimelineChat, modifier: Modifier) {
         if (missed.isNotEmpty()) OutlinedButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
         LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (history.isEmpty()) item {
-                Text("Nothing yet up to here", color = Color.White.copy(alpha = 0.7f))
+                Text("No messages up to this point", color = Color.White.copy(alpha = 0.7f))
             }
             items(history, key = { it.id }) { NoteLine(it) }
         }

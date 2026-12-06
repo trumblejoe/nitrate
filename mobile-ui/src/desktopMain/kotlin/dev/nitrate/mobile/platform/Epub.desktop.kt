@@ -96,7 +96,7 @@ actual fun EpubScreen(book: OpenedBook.Epub, onExit: () -> Unit) {
         when {
             result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             result.isFailure -> Column(Modifier.align(Alignment.Center).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(result.exceptionOrNull()?.message ?: "This EPUB can't be opened.", color = Color.White)
+                Text(result.exceptionOrNull()?.message ?: "This EPUB cannot be opened.", color = Color.White)
                 TextButton(onClick = onExit) { Text("Back") }
             }
             else -> {

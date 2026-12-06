@@ -67,7 +67,7 @@ internal fun SubtitleSearch(repository: MediaServer, session: PlaybackSession, o
     val list = results?.getOrNull()
     when {
         results == null -> Text("Searching…")
-        list == null -> Text("Search failed. The server needs a subtitle provider plugin such as OpenSubtitles.", color = MaterialTheme.colorScheme.error)
+        list == null -> Text("Search failed. The server requires a subtitle provider plugin such as OpenSubtitles.", color = MaterialTheme.colorScheme.error)
         list.isEmpty() -> Text("No subtitles found in that language.")
         else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
             items(list, key = { it.id }) { sub ->

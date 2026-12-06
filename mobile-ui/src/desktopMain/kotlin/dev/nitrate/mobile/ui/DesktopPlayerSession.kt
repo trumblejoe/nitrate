@@ -181,7 +181,7 @@ class DesktopPlayerSession(
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = "Couldn't start: ${it.message}" }
+            }.onFailure { _error.value = "Could not start: ${it.message}" }
         }
     }
 
@@ -190,7 +190,7 @@ class DesktopPlayerSession(
         scope.launch {
             runCatching {
                 val downloads = container.downloads
-                var record = downloads.find(itemId) ?: error("This download isn't on the PC any more.")
+                var record = downloads.find(itemId) ?: error("This download is no longer on the PC.")
                 travel.local()
                 downloads.makeSeekable(record)
                 record = downloads.withServerDefaults(downloads.find(itemId) ?: record)
@@ -209,7 +209,7 @@ class DesktopPlayerSession(
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = "Couldn't play the download: ${it.message}" }
+            }.onFailure { _error.value = "Could not play the download: ${it.message}" }
         }
     }
 
@@ -305,9 +305,9 @@ class DesktopPlayerSession(
         if (p != null && item != null && download == null && p.method == PlayMethod.DIRECT_PLAY && !convertedAfterFailure) {
             convertedAfterFailure = true
             runCatching { play(item.id, _positionMs.value, p.audioIndex, p.subtitleIndex, forceTranscode = true) }
-                .onFailure { _error.value = "Couldn't play this: $message" }
+                .onFailure { _error.value = "Could not play this: $message" }
         } else if (_error.value == null) {
-            _error.value = "Couldn't play this: $message"
+            _error.value = "Could not play this: $message"
             progressJob?.cancel()
         }
     }
@@ -339,7 +339,7 @@ class DesktopPlayerSession(
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-            .onFailure { _error.value = "Couldn't lower the quality: ${it.message}" }
+            .onFailure { _error.value = "Could not lower the quality: ${it.message}" }
     }
 
     /** Refresh-rate matching: the display switched to suit the film before it starts, put back on leaving ([DesktopRefresh]). */
@@ -617,7 +617,7 @@ class DesktopPlayerSession(
                 if (reported && download == null) runCatching { server.reportProgress(_plan.value!!, currentMs(), isPaused = isPaused) }
                 return@launch
             }
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Couldn't change the track: ${it.message}" }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Could not change the track: ${it.message}" }
         }
     }
 

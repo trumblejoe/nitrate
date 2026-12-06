@@ -348,7 +348,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
             {
                 _log.LogError(e, "Nitrate Companion: logic {Version} couldn't be loaded; {Running} keeps running", package.Version, from ?? "nothing");
                 _store.MarkBad(package.Version);
-                _lastSwap = $"Logic {package.Version} couldn't be loaded ({e.Message}); {(from is null ? "no logic runs" : from + " keeps running")}.";
+                _lastSwap = $"Logic {package.Version} could not be loaded ({e.Message}); {(from is null ? "no logic is running" : from + " keeps running")}.";
                 return SwapOutcome.Refused;
             }
 
@@ -388,8 +388,8 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
                     }
 
                     _lastSwap = outcome == SwapOutcome.RolledBack
-                        ? $"Logic {package.Version} failed to start ({e.Message}); went back to {from}."
-                        : $"Logic {package.Version} failed to start ({e.Message}); no logic runs.";
+                        ? $"Logic {package.Version} failed to start ({e.Message}); reverted to {from}."
+                        : $"Logic {package.Version} failed to start ({e.Message}); no logic is running.";
                 }
             }
             finally
@@ -464,7 +464,7 @@ public sealed class LogicHost : IHostedService, IAsyncDisposable
             }
 
             var factory = Activator.CreateInstance(entry.Factory) as ICompanionLogicFactory
-                ?? throw new LogicPackageException($"{entry.Factory} isn't a logic factory.");
+                ?? throw new LogicPackageException($"{entry.Factory} is not a logic factory.");
             return new Prepared(package, context, factory);
         }
         catch

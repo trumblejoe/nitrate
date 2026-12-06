@@ -120,13 +120,13 @@ fun GroupPanel(
             GroupPage.ROOM -> chip.group?.let { g ->
                 var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == g.id }?.present?.toSet() ?: g.others.map { it.id }.toSet()) }
                 Text("We're in the same room", style = MaterialTheme.typography.headlineSmall)
-                Text("Who's here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Who is here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 g.others.forEachIndexed { i, p ->
                     Toggle(p.name, p.id in here, if (i == 0) Modifier.focusRequester(first) else Modifier) { here = if (p.id in here) here - p.id else here + p.id }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.tv.material3.Button(onClick = { onSameRoom(g.id, g.others.map { it.id }.filter { it in here }); page = GroupPage.MAIN }) {
-                        Text(if (here.isEmpty()) "Nobody else here" else "Done")
+                        Text(if (here.isEmpty()) "Nobody else is here" else "Done")
                     }
                     OutlinedButton(onClick = { page = GroupPage.MAIN }) { Text("Back") }
                 }
@@ -175,7 +175,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
         "We're in the same room",
-        if (chip.roomNames.isEmpty()) "Pick who's here" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+        if (chip.roomNames.isEmpty()) "Choose who is here" else "Here: " + WithChip.and(chip.roomNames) + " · change",
         firstOne(roomLine), onRoom,
     )
     // Individual, or nothing to start here: focus still has somewhere to be.

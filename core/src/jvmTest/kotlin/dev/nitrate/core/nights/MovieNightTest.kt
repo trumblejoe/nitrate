@@ -82,7 +82,7 @@ class MovieNightTest {
         assertEquals("gbh", picks.first().id)
         assertTrue(picks.first().fromQueue)
         assertEquals("From tonight's queue, added by Kim", picks.first().why)
-        assertEquals(1, picks.size, "the queue's title isn't held to the mood; the others are")
+        assertEquals(1, picks.size, "the queue's title is not held to the mood; the others are")
     }
 
     @Test fun dealAgainPutsWhatWasDealtLast() {
@@ -126,7 +126,7 @@ class MovieNightTest {
         val keepUp = KeepUp("show", order, mine = setOf("e1"), progress = listOf(PartnerProgress("g", "tommy", "Tommy", setOf("e1", "e2"), "e2", "e3")),
             own = mapOf("g" to setOf("e1", "e2", "e3")))
         val title = GroupTitle("show", "The Bear")
-        assertEquals("e3", GroupPlace.next(group, title, keepUp), "Tommy hasn't watched e3 with the group")
+        assertEquals("e3", GroupPlace.next(group, title, keepUp), "Tommy has not watched e3 with the group")
         assertNull(GroupPlace.next(group, title.copy(lockedFromId = "e3"), keepUp))
         assertEquals("e3", GroupPlace.next(group, title.copy(lockedFromId = "e4"), keepUp))
         val done = keepUp.copy(own = mapOf("g" to order.toSet()), progress = listOf(PartnerProgress("g", "tommy", "Tommy", order.toSet(), "e4", null)))
@@ -139,7 +139,7 @@ class MovieNightTest {
     @Test fun aGroupPickSaysWhoItsWith() {
         val pick = Deal.deal(listOf(Candidate(listOf(ep("e3", "show", 1, 3)), groupId = "g", groupName = "Tommy")), NightTime.HOUR, Mood.ANYTHING).single()
         assertEquals("g", pick.groupId)
-        assertEquals("Next with Tommy, who's here", pick.why)
+        assertEquals("Next with Tommy, who is here", pick.why)
     }
 
     @Test fun guestsVoteButHaveNoHistory() {

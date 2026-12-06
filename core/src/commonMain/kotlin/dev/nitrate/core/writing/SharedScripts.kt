@@ -47,7 +47,7 @@ data class ScriptEditsPage(val edits: List<ScriptEdit>, val version: Long, val p
 data class ScriptEditResult(val accepted: Boolean, val version: Long)
 
 /** The script is gone for this user: deleted by its owner, or they were removed from it. */
-class ScriptUnavailable : Exception("This script isn't shared with you any more")
+class ScriptUnavailable : Exception("This script is no longer shared with you")
 
 /** The changes asked for are no longer kept on the server: load the script again. */
 class ScriptTooFarBehind : Exception("Too far behind the shared script")

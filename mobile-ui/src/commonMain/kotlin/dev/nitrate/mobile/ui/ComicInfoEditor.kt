@@ -85,7 +85,7 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                 scope.launch {
                     runCatching { actions.server.saveComicInfo(item.id, changes) }
                         .onSuccess { onDone() }
-                        .onFailure { message = it.message ?: "Couldn't save."; saving = false }
+                        .onFailure { message = it.message ?: "Could not save."; saving = false }
                 }
             }) { Text(if (saving) "Saving…" else "Save") }
         },

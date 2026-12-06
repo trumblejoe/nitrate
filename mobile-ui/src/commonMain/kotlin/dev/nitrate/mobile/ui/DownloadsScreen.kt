@@ -124,7 +124,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(NitrateIcons.Auto, null, tint = accentColor(), modifier = Modifier.padding(end = 8.dp))
-                    Text("Shows you're watching", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text("Shows you are watching", style = MaterialTheme.typography.titleMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
                 }
                 Text(
                     "Next ${settings.followCount} episodes of each, kept here · ${if (settings.wifiOnly) "Wi-Fi only" else "any network"} · up to ${DownloadSizing.formatBytes(settings.keepLimitBytes)}",
@@ -147,7 +147,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         item { SectionTitle("Keep downloaded", Modifier.padding(top = 16.dp)) }
         item {
             SwitchRow(
-                "Shows you're watching",
+                "Shows you are watching",
                 if (settings.follow) followWords(settings) else null,
                 settings.follow,
                 Modifier.padding(horizontal = ScreenPadding),
@@ -251,7 +251,7 @@ fun DownloadsScreen(actions: AppActions, modifier: Modifier = Modifier, onBack: 
         NitrateDialog(
             onDismissRequest = { removing = null },
             title = { Text(if (r.state == DownloadState.COMPLETED) "Delete download?" else "Cancel download?") },
-            text = { Text(if (r.keptFor != null) "It stays on your server. Kept downloads may bring it back while it's next." else "It stays on your server.") },
+            text = { Text(if (r.keptFor != null) "It stays on your server. Kept downloads may download it again while it is next." else "It stays on your server.") },
             confirmButton = { TextButton(onClick = { scope.launch { downloads.remove(r.itemId) }; removing = null }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { removing = null }) { Text("Keep") } },
         )
@@ -294,7 +294,7 @@ private fun hereGroups(done: List<DownloadRecord>, status: dev.nitrate.core.down
     val (inPlaylists, rest) = done.partition { it.keptFor?.startsWith("playlist:") == true }
     val out = mutableListOf<HereGroup>()
     inPlaylists.groupBy { it.keptFor!! }.forEach { (key, list) ->
-        out += HereGroup(key, byKey[key]?.name ?: "Playlist", "Kept: playlist you're part-way through", list.sortedBy { it.createdAtMs }, playlistId = key.removePrefix("playlist:"))
+        out += HereGroup(key, byKey[key]?.name ?: "Playlist", "Kept: a playlist you are part-way through", list.sortedBy { it.createdAtMs }, playlistId = key.removePrefix("playlist:"))
     }
     rest.filter { it.item.kind == ItemKind.EPISODE }
         .groupBy { it.item.seriesName ?: "Other" }
@@ -324,7 +324,7 @@ private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, 
     fun save(change: (DownloadSettings) -> DownloadSettings) = scope.launch { downloads.updateSettings(change); runCatching { downloads.refreshSmart(force = true) } }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Shows you're watching", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+            Text("Shows you are watching", style = MaterialTheme.typography.titleLarge, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
             Text("Episodes kept · ${settings.followCount}", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.downloads.Keeping.EPISODE_CHOICES.forEach { n -> FilterChip(selected = settings.followCount == n, onClick = { save { it.copy(followCount = n) } }, label = { Text("$n") }) }
@@ -333,7 +333,7 @@ private fun FollowOptionsSheet(actions: AppActions, settings: DownloadSettings, 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 dev.nitrate.core.downloads.Keeping.LIMITS.forEach { b -> FilterChip(selected = settings.keepLimitBytes == b, onClick = { save { it.copy(keepLimitBytes = b) } }, label = { Text(DownloadSizing.formatBytes(b)) }) }
             }
-            SwitchRow("Playlists you're part-way through", null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
+            SwitchRow("Playlists you are part-way through", null, settings.followPlaylists) { on -> save { it.copy(followPlaylists = on) } }
             if (groupsThere) SwitchRow("Your watch groups' titles", "Counted for the group", settings.followGroups) { on -> save { it.copy(followGroups = on) } }
             if (settings.followSkip.isNotEmpty()) {
                 Text("Stopped", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
@@ -650,7 +650,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                 Text(title, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
                 when {
                     options == null -> Box(Modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator() }
-                    list == null -> Text("Couldn't reach the server: ${options?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
+                    list == null -> Text("Could not reach the server: ${options?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
                     else -> list.forEach { o ->
                         val size = o.estimatedBytes?.let { (if (o.quality.isOriginal) "" else "about ") + DownloadSizing.formatBytes(it) }
                         val detail = when {
@@ -685,7 +685,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                             Column(Modifier.weight(1f)) {
                                 Text("Burn in subtitles", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    "Drawn into the picture · can't be turned off",
+                                    "Drawn into the picture · cannot be turned off",
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -694,7 +694,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                     }
                 }
                 if (settings.wifiOnly) {
-                    Text("Starts when you're on Wi-Fi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text("Starts when connected to Wi-Fi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         },

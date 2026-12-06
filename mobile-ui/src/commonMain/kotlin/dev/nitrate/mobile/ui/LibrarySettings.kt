@@ -65,7 +65,7 @@ internal fun LibrariesPane(actions: AppActions, notify: (String) -> Unit) {
     val list = libraries?.getOrNull()
     when {
         libraries == null -> Loading()
-        list == null -> ErrorMessage("Couldn't read the libraries: ${libraries?.exceptionOrNull()?.message}")
+        list == null -> ErrorMessage("Could not read the libraries: ${libraries?.exceptionOrNull()?.message}")
         else -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(list, key = { it.libraryId }) { lib ->
                 Column(
@@ -106,7 +106,7 @@ private fun LibraryEditor(actions: AppActions, start: LibraryMetadataSettings, o
                     scope.launch {
                         runCatching { actions.server.saveLibraryMetadataSettings(s) }
                             .onSuccess { onDone(true) }
-                            .onFailure { notify("Couldn't save: ${it.message}"); saving = false }
+                            .onFailure { notify("Could not save: ${it.message}"); saving = false }
                     }
                 }) { Text(if (saving) "Saving…" else "Save") }
             }

@@ -254,7 +254,7 @@ fun PlaylistScreen(
                         )
                     }
                     ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text("Rename") })
-                    ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text("Delete playlist") }, supportingContent = { Text("What's in it stays") })
+                    ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text("Delete playlist") }, supportingContent = { Text("The titles in it are kept") })
                 }
                 LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             }
@@ -346,7 +346,7 @@ fun PlaylistScreen(
         val confirm = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ deleting = false }) {
             Text("Delete “${pl.name}”?", style = MaterialTheme.typography.headlineSmall)
-            Text("The playlist goes; what's in it stays.")
+            Text("The playlist is deleted; the titles in it are kept.")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { deleting = false }, modifier = Modifier.focusRequester(confirm)) { Text("Keep it") }
                 Button(onClick = { deleting = false; scope.launch { runCatching { repository.deleteList(id) }.onSuccess { onDeleted() } } }) { Text("Delete") }

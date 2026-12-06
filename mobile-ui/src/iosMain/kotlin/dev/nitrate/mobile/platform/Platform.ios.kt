@@ -180,7 +180,7 @@ actual fun rememberFilePickers(onOpened: (ByteArray) -> Unit, onResult: (String)
             override fun documentPicker(controller: platform.UIKit.UIDocumentPickerViewController, didPickDocumentsAtURLs: List<*>) {
                 val url = didPickDocumentsAtURLs.firstOrNull() as? NSURL ?: return
                 val data = platform.Foundation.NSData.create(contentsOfURL = url)
-                if (data == null) result.value("Couldn't read that file") else opened.value(data.toByteArray())
+                if (data == null) result.value("Could not read that file") else opened.value(data.toByteArray())
             }
         }
     }

@@ -197,7 +197,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = "Couldn't start: ${it.message}" }
+            }.onFailure { _error.value = "Could not start: ${it.message}" }
         }
     }
 
@@ -215,7 +215,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         scope.launch {
             runCatching {
                 val downloads = container.downloads
-                var record = downloads.find(itemId) ?: error("This download isn't on the device any more.")
+                var record = downloads.find(itemId) ?: error("This download is no longer on the device.")
                 travel.local()
                 downloads.makeSeekable(record)
                 record = downloads.withServerDefaults(downloads.find(itemId) ?: record)
@@ -252,7 +252,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = "Couldn't play the download: ${it.message}" }
+            }.onFailure { _error.value = "Could not play the download: ${it.message}" }
         }
     }
 
@@ -297,7 +297,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         }
         mpv?.pause()
         _engine.value = IosEngine.APPLE
-        val url = NSURL.URLWithString(p.url) ?: error("The server gave an address the player can't open.")
+        val url = NSURL.URLWithString(p.url) ?: error("The server gave an address the player cannot open.")
         val headers = mapOf<Any?, Any?>("Authorization" to server.authorizationHeader())
         val asset = AVURLAsset(uRL = url, options = mapOf<Any?, Any?>(HEADER_FIELDS to headers))
         val playerItem = AVPlayerItem(asset = asset)
@@ -392,7 +392,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex) }
-            .onFailure { _error.value = "Couldn't lower the quality: ${it.message}" }
+            .onFailure { _error.value = "Could not lower the quality: ${it.message}" }
     }
 
     private fun showNotice(message: String) {
@@ -449,7 +449,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             }
             // A download in Apple's player has the tracks it was saved with.
             if (download != null) return@launch
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Couldn't change the track: ${it.message}" }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Could not change the track: ${it.message}" }
         }
     }
 

@@ -171,7 +171,7 @@ internal fun Header(
             item.albumArtistId?.takeIf { item.kind == ItemKind.MUSIC_ALBUM }?.let { artistId ->
                 OutlinedButton(onClick = { onOpen(MediaItem(artistId, item.albumArtist.orEmpty(), ItemKind.MUSIC_ARTIST)) }) { Text("Artist") }
             }
-            OutlinedButton(onClick = vm::toggleFavorite) { Text(if (item.user.isFavorite) "Favorite ♥" else "Favorite ♡") }
+            OutlinedButton(onClick = vm::toggleFavorite) { Text(if (item.user.isFavorite) "Favourite" else "Add to favourites") }
             if (item.kind == ItemKind.MUSIC_ALBUM) {
                 var adding by remember { mutableStateOf(false) }
                 OutlinedButton(onClick = { adding = true }) { Text("Add to…") }
@@ -236,7 +236,7 @@ internal fun Header(
                 }
                 RoundAction(
                     if (item.user.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    if (item.user.isFavorite) "Favorite" else "Add to favorites",
+                    if (item.user.isFavorite) "Favourite" else "Add to favourites",
                     active = item.user.isFavorite, onHint = { hint = it }, onClick = vm::toggleFavorite,
                 )
                 RoundAction(Icons.Filled.MoreVert, "More", active = false, onHint = { hint = it }, onClick = { moreOpen = true })
@@ -408,7 +408,7 @@ internal fun StartsWithLine(
                         ListItem(selected = chatPick == on, onClick = { pick(on) }, headlineContent = { Text("On") },
                             modifier = if (chatPick == on || !pickedListed) Modifier.focusRequester(first) else Modifier)
                     }
-                    if (groups == null) item { Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (groups == null) item { Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     groups.orEmpty().forEach { g ->
                         if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
                             ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
@@ -587,7 +587,7 @@ private fun IndividualChatChoices(
                 val already = t.sharedWith.mapNotNull { it.groupId ?: it.userId }.toSet()
                 val c = choices
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    if (c == null) item { Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    if (c == null) item { Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     val rows = c?.groups.orEmpty().map { Triple(it.id, it.title, true) } + c?.people.orEmpty().map { Triple(it.id, it.name, false) }
                     items(rows.size, key = { rows[it].first }) { i ->
                         val (id, name, group) = rows[i]

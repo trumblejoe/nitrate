@@ -87,12 +87,12 @@ class MetadataEditRefused(message: String, val status: Int) : Exception(message)
         /** The words shown when the server gave none. */
         fun defaultMessage(status: Int): String = when (status) {
             401 -> "Sign in again to edit this title"
-            403 -> "You can't edit this title"
-            404 -> "This title isn't on the server any more"
-            413 -> "That image is too big (20 MB at most)"
+            403 -> "You cannot edit this title"
+            404 -> "This title is no longer on the server"
+            413 -> "That image is too large (20 MB at most)"
             415 -> "Only JPEG, PNG or WebP images can be added"
-            429 -> "Too many changes: wait a minute"
-            else -> "The server didn't take that change"
+            429 -> "Too many changes. Wait a minute, then try again."
+            else -> "The server did not accept that change"
         }
     }
 }

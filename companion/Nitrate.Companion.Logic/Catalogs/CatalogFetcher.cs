@@ -60,7 +60,7 @@ public sealed class CatalogFetcher
         {
             if (!CatalogAccess.Allows(catalog, current, out var target))
             {
-                throw new CatalogFetchException("That address isn't on the catalog's server.", 400);
+                throw new CatalogFetchException("That address is not on the catalog's server.", 400);
             }
 
             using var request = new HttpRequestMessage(HttpMethod.Get, target);
@@ -76,11 +76,11 @@ public sealed class CatalogFetcher
             }
             catch (HttpRequestException e)
             {
-                throw new CatalogFetchException("The catalog couldn't be reached: " + e.Message);
+                throw new CatalogFetchException("The catalog could not be reached: " + e.Message);
             }
             catch (TaskCanceledException) when (!cancel.IsCancellationRequested)
             {
-                throw new CatalogFetchException("The catalog took too long to answer.", 504);
+                throw new CatalogFetchException("The catalog took too long to respond.", 504);
             }
 
             var status = (int)response.StatusCode;
@@ -89,7 +89,7 @@ public sealed class CatalogFetcher
                 response.Dispose();
                 if (hop >= MaxRedirects)
                 {
-                    throw new CatalogFetchException("The catalog sent the request round in circles.");
+                    throw new CatalogFetchException("The catalog redirected the request in a loop.");
                 }
 
                 current = new Uri(target, location).ToString();
@@ -127,7 +127,7 @@ public sealed class CatalogFetcher
             using var response = await GetAsync(catalog, url, cancel).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw new CatalogFetchException($"The catalog answered {(int)response.StatusCode} for this book.", (int)response.StatusCode is 401 or 403 or 404 ? (int)response.StatusCode : 502);
+                throw new CatalogFetchException($"The catalog responded with {(int)response.StatusCode} for this book.", (int)response.StatusCode is 401 or 403 or 404 ? (int)response.StatusCode : 502);
             }
 
             var part = file + ".part";

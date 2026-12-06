@@ -22,7 +22,7 @@ public partial class PartnerHub
         // Outside the lock: it reads the library.
         if (!Holds(titles, itemId, user))
         {
-            throw new PartnerException(PartnerError.Invalid, "Only what's in the group's titles can be watched in its Group Watch Session.");
+            throw new PartnerException(PartnerError.Invalid, "Only what is in the group's titles can be watched in its Group Watch Session.");
         }
 
         return result;

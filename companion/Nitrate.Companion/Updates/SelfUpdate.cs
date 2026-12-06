@@ -272,7 +272,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                logicCheck = "Couldn't look for newer logic: " + e.Message;
+                logicCheck = "Could not check for newer logic: " + e.Message;
                 _log.LogWarning(e, "Nitrate Companion: couldn't check for newer logic");
             }
 
@@ -296,7 +296,7 @@ public sealed class SelfUpdater : IHostedService, IDisposable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             _lastCheckedAt = DateTimeOffset.UtcNow;
-            _lastCheck = "Couldn't reach the plugin repository: " + e.Message;
+            _lastCheck = "Could not reach the plugin repository: " + e.Message;
             _log.LogWarning(e, "Nitrate Companion: couldn't check for a newer version");
         }
         finally

@@ -119,7 +119,7 @@ class GroupWatchSessionTest {
         assertEquals("Sam joined", SessionSync.noticeOf(news(SessionNews.JOINED))!!.text)
         assertNull(SessionSync.noticeOf(news(SessionNews.PAUSE, byMe = true)))
         assertNull(SessionSync.noticeOf(news(SessionNews.COUNTDOWN)))
-        assertEquals("Sam ended the Group Watch Session. You carry on by yourself.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text)
+        assertEquals("Sam ended the Group Watch Session. You continue on your own.", SessionSync.noticeOf(news(SessionNews.ENDED))!!.text)
     }
 
     @Test

@@ -153,7 +153,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
                     if (asking) NitrateDialog(
                         onDismissRequest = { asking = false },
                         title = { Text("Sign out?") },
-                        text = { Text("You'll need your password to sign in again.") },
+                        text = { Text("You will need your password to sign in again.") },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text("Sign out") } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text("Cancel") } },
                     )
@@ -184,7 +184,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
         item { Link("Advanced playback settings", "Formats, direct play, resolution") { open(SettingsPage.ADVANCED) } }
         item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).
-        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, "Your phone answers the TV & receiver check and times its sound") { actions.nav.navigate(PhoneCheckRoute()) } }
+        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, "Your phone answers the TV & receiver check and times its audio") { actions.nav.navigate(PhoneCheckRoute()) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
         item { Link("Query analyzer", "Requests to your server") { actions.nav.navigate(QueryAnalyzerRoute) } }
@@ -230,7 +230,7 @@ private fun ReportsLink(actions: AppActions) {
 private fun AppLogRows(log: dev.nitrate.android.AppLog) {
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     androidx.compose.foundation.layout.Column {
-        Link("Open log folder", log.folder) { if (!log.openFolder()) platform.toast("Couldn't open ${log.folder}") }
+        Link("Open log folder", log.folder) { if (!log.openFolder()) platform.toast("Could not open ${log.folder}") }
         Link("Copy log", "This run's, the one before and the player's, for a bug report") { platform.copy(log.text(), "Nitrate log") }
     }
 }

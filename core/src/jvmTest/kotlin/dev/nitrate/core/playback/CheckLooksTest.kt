@@ -11,7 +11,7 @@ class CheckLooksTest {
 
     @Test fun grainLeftOutOffersTheServer() {
         val advice = TvCheck.advice(mapOf(seen(TvCheck.FILM_GRAIN, Answer.NO, "AV1 film grain", "c2.mtk.av1.decoder")), caps(), PlaybackSettings()).single()
-        assertTrue(advice.text.startsWith("AV1's film grain isn't drawn here (hardware decoder)"), advice.text)
+        assertTrue(advice.text.startsWith("AV1's film grain is not drawn here (hardware decoder)"), advice.text)
         assertEquals(SettingsChange.ConvertHere(TvCheck.AV1), advice.change)
         assertEquals("Server converts AV1", advice.changeLabel)
     }

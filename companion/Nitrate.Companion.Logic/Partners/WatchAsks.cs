@@ -122,7 +122,7 @@ public class WatchAsks
         var group = _partners.SessionGroup(user, groupId, itemId);
         if (group.Members.Count <= 1)
         {
-            throw new PartnerException(PartnerError.Invalid, "There's nobody else in the group to ask.");
+            throw new PartnerException(PartnerError.Invalid, "There is nobody else in the group to ask.");
         }
 
         AskAnnouncement told;
@@ -177,12 +177,12 @@ public class WatchAsks
             var a = Visible(user, askId, now);
             if (a.From == user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Someone else in the group starts what you asked for.");
+                throw new PartnerException(PartnerError.Invalid, "Someone else in the group must start what you asked for.");
             }
 
             if (a.State != Open)
             {
-                throw new PartnerException(PartnerError.Invalid, a.State == Taken ? $"{_partners.NameOf(a.TakenBy!.Value) ?? "Someone"} is already starting it." : "That ask is over.");
+                throw new PartnerException(PartnerError.Invalid, a.State == Taken ? $"{_partners.NameOf(a.TakenBy!.Value) ?? "Someone"} is already starting it." : "That request is no longer open.");
             }
 
             a.State = Taken;
@@ -238,7 +238,7 @@ public class WatchAsks
             var a = Visible(user, askId, now);
             if (a.From != user)
             {
-                throw new PartnerException(PartnerError.Invalid, "Only who asked can call it off.");
+                throw new PartnerException(PartnerError.Invalid, "Only the person who asked can cancel it.");
             }
 
             if (a.State is not (Open or Taken))

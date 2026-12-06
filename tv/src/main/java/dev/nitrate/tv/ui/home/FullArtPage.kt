@@ -77,7 +77,7 @@ fun FullArtPage(
     val pageFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     val shown = rows.filter { it.items.isNotEmpty() }
     if (shown.isEmpty()) {
-        Box(modifier.fillMaxSize(), Alignment.Center) { Text("Nothing here yet") }
+        Box(modifier.fillMaxSize(), Alignment.Center) { Text("No titles yet") }
         return
     }
     // Where you are, by row key (rows can come and go on a refresh), kept when you come back

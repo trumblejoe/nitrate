@@ -58,7 +58,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             trailingContent = { Switch(checked = settings.upmixStereo, onCheckedChange = null) },
         )
         if (output != null) {
-            Text("Sound is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+            Text("Audio is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             if (output.stereoOnly) {
                 Text("Stereo only", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
             } else {
@@ -97,7 +97,7 @@ fun SpeakersQuestionDialog(
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onLater) { Text(laterLabel) }
             }
-            Text("What's connected to ${output.label}?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("What is connected to ${output.label}?", color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Two columns, so every answer fits on screen.
             SpeakerLayout.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -128,7 +128,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         onDone()
     }
     Text(
-        "New sound output: ${output.label} · its speakers: More",
+        "New audio output: ${output.label} · set its speakers in More",
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)

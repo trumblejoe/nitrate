@@ -98,7 +98,7 @@ fun RestoreChooser(
                         ListItem(
                             modifier = Modifier.clickable {
                                 message = null
-                                scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = "Couldn't read that backup"; null } }
+                                scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(backupTitle(b, manager.deviceId)) },
@@ -172,7 +172,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
     var choosing by remember { mutableStateOf<List<BackupSummary>?>(null) }
     var filePreview by remember { mutableStateOf<RestorePreview?>(null) }
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { filePreview = manager.previewFile(bytes) ?: run { status = "That file isn't a Nitrate settings backup"; null } } },
+        onOpened = { bytes -> scope.launch { filePreview = manager.previewFile(bytes) ?: run { status = "That file is not a Nitrate settings backup"; null } } },
         onResult = { status = it },
     )
     Column {
@@ -182,7 +182,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
             trailingContent = {
                 OutlinedButton(onClick = {
                     status = "Saving…"
-                    scope.launch { status = manager.backUpNow().fold({ "Saved" }, { "Couldn't save: ${it.message ?: "server unreachable"}" }) }
+                    scope.launch { status = manager.backUpNow().fold({ "Saved" }, { "Could not save: ${it.message ?: "server unreachable"}" }) }
                 }) { Text("Back up now") }
             },
         )
@@ -192,7 +192,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
                 scope.launch {
                     runCatching { manager.backups().filter { it.deviceId != manager.deviceId } }
                         .onSuccess { if (it.isEmpty()) status = "No other devices have backed up yet" else choosing = it }
-                        .onFailure { status = "Couldn't reach your server" }
+                        .onFailure { status = "Could not reach your server" }
                 }
             },
             headlineContent = { Text("Restore from another device") },
@@ -201,7 +201,7 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
         ListItem(
             modifier = Modifier.clickable { scope.launch { pickers.save("nitrate-settings.json", "text/plain", manager.exportFile()) } },
             headlineContent = { Text("Export to a file") },
-            supportingContent = { Text("No PINs, no scripts") },
+            supportingContent = { Text("Excludes PINs and scripts") },
         )
         ListItem(
             modifier = Modifier.clickable { status = null; pickers.open() },
@@ -246,7 +246,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
             trailingContent = {
                 OutlinedButton(enabled = profile != null && mine < max, onClick = {
                     onStatus("Saving…")
-                    scope.launch { onStatus(manager.saveBackup().fold({ "Saved ${it.name}" }, { "Couldn't save: ${it.message ?: "server unreachable"}" })); refresh++ }
+                    scope.launch { onStatus(manager.saveBackup().fold({ "Saved ${it.name}" }, { "Could not save: ${it.message ?: "server unreachable"}" })); refresh++ }
                 }) { Text("Save") }
             },
         )
@@ -263,7 +263,7 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
                     supportingContent = { Text("${b.profileName} · saved ${backupAge(b.savedAtMs)} · ${if (open) "Unlocked" else "Locked"}") },
                     trailingContent = {
                         androidx.compose.foundation.layout.Row {
-                            TextButton(onClick = { scope.launch { preview = runCatching { manager.preview(b) }.getOrNull(); if (preview == null) onStatus("Couldn't read that backup") } }) { Text("Restore") }
+                            TextButton(onClick = { scope.launch { preview = runCatching { manager.preview(b) }.getOrNull(); if (preview == null) onStatus("Could not read that backup") } }) { Text("Restore") }
                             if (open) TextButton(onClick = { deleting = b }) { Text("Delete") }
                             else TextButton(onClick = { unlocked = unlocked + key }) { Text("Unlock") }
                         }
@@ -279,8 +279,8 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
         NitrateDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete ${b.name}?") },
-            text = { Text("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It can't be brought back.") },
-            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Couldn't delete: ${it.message ?: "server unreachable"}" })); refresh++ } }) { Text("Delete") } },
+            text = { Text("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It cannot be recovered.") },
+            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Could not delete: ${it.message ?: "server unreachable"}" })); refresh++ } }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }

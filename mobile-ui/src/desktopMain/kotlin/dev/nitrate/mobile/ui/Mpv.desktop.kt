@@ -94,7 +94,7 @@ object DesktopMpv {
     @Volatile var factory: ((MpvConfig) -> MpvPlayer)? = null
 
     /** Why mpv isn't there (shown in the player), when [factory] is null. */
-    @Volatile var missing: String = "This build has no mpv (libmpv-2.dll), so it can't play videos."
+    @Volatile var missing: String = "This build has no mpv (libmpv-2.dll), so it cannot play videos."
 
     val available: Boolean get() = factory != null
 }

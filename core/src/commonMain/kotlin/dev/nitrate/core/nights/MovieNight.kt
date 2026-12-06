@@ -238,7 +238,7 @@ object Deal {
     }
 
     fun why(c: Candidate): String = when {
-        c.groupId != null -> "Next with ${c.groupName ?: "your group"}, who's here"
+        c.groupId != null -> "Next with ${c.groupName ?: "your group"}, who is here"
         c.collection != null -> "Next in ${c.collection}"
         c.because != null -> "Because you watched ${c.because}"
         else -> "Nobody here has seen it"

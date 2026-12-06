@@ -83,7 +83,7 @@ class ImageOverviewTest {
         assertEquals("0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0", pilot.itemId)
         assertEquals(ItemKind.EPISODE, pilot.kind)
         assertEquals("Show · S1E1", pilot.title)
-        assertEquals("Still: file gone", pilot.line)
+        assertEquals("Still: file missing", pilot.line)
         assertEquals("Missing logo, backdrop · Poster small: 600×900", o.problems[1].line)
         assertEquals(4_000_000L, o.largest.single().bytes)
     }

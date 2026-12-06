@@ -89,7 +89,7 @@ class WatchPartyTest {
         val p = WatchParty("g", thursday8pm, thursday8pm, partLabel = "S1:E4")
         val reminder = PartyPrompt.of(news(PartyNews.REMINDER, p))!!
         assertEquals("Group Watch Session with Tommy & Suzy · 8:00 · S1:E4", reminder.text)
-        assertEquals(listOf("Join", "+15 min", "+30 min", "+60 min", "Not tonight", "Can't make it"), reminder.choices.map { it.label })
+        assertEquals(listOf("Join", "+15 min", "+30 min", "+60 min", "Not tonight", "Cannot make it"), reminder.choices.map { it.label })
         assertEquals(listOf("Join", "Not tonight"), PartyPrompt.of(news(PartyNews.REMINDER, p), easy = true)!!.choices.map { it.label })
         // +15 used: not offered again.
         assertFalse(PartyPrompt.of(news(PartyNews.REMINDER, p.copy(canPushBack = false)))!!.choices.contains(PartyChoice.Later(15)))
@@ -97,20 +97,20 @@ class WatchPartyTest {
         assertNull(PartyPrompt.of(news(PartyNews.REMINDER, p.copy(skipped = true))))
 
         val pushed = PartyPrompt.of(news(PartyNews.PUSHED, p.copy(startsAtMs = thursday8pm + 15 * 60_000), minutes = 15))!!
-        assertEquals("Suzy pushed it back 15 min (8:15)", pushed.text)
+        assertEquals("Suzy postponed it by 15 min (8:15)", pushed.text)
         assertNull(PartyPrompt.of(news(PartyNews.PUSHED, p, byMe = true, minutes = 15)))
 
         val ask = PartyAsk("r", "Suzy", PartyAsk.LATER, 30, listOf("Suzy"), emptyList(), voted = false, mine = false)
         val asked = PartyPrompt.of(news(PartyNews.ASKED, p.copy(ask = ask)))!!
-        assertEquals("Suzy postponed 30 minutes. Agree?", asked.text)
+        assertEquals("Suzy asks to postpone by 30 minutes. Agree?", asked.text)
         assertEquals(listOf(PartyChoice.Vote("r", true), PartyChoice.Vote("r", false)), asked.choices)
         assertNull(PartyPrompt.of(news(PartyNews.ASKED, p.copy(ask = ask.copy(voted = true)))))
         // While someone else's request waits, only they can ask: the reminder offers the vote instead.
         val withAsk = PartyPrompt.of(news(PartyNews.REMINDER, p.copy(ask = ask)))!!
-        assertEquals(listOf("Join", "+15 min", "Can't make it", "Yes", "No"), withAsk.choices.map { it.label })
+        assertEquals(listOf("Join", "+15 min", "Cannot make it", "Yes", "No"), withAsk.choices.map { it.label })
 
         val without = PartyPrompt.of(news(PartyNews.WITHOUT, p.copy(cantMake = listOf("Suzy"))))!!
-        assertEquals("Suzy can't tonight. Start the Group Watch Session without them? Suzy will fall behind.", without.text)
+        assertEquals("Suzy cannot make it tonight. Start the Group Watch Session without them? Suzy will fall behind.", without.text)
         assertEquals(listOf(PartyChoice.Join, PartyChoice.NotTonight), without.choices)
         assertNull(PartyPrompt.of(news(PartyNews.WITHOUT, p.copy(cantMake = listOf("Suzy"), iCantMake = true))))
         assertNull(PartyPrompt.of(news(PartyNews.CHANGED, p)))

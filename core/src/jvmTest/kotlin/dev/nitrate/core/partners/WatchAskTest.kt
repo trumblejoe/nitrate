@@ -30,15 +30,15 @@ class WatchAskTest {
     @Test fun theQuestionSaysWhoWhatAndWhenAndTheAskerHearsHowItWent() {
         val later = AskNews.decode(news)!!.ask
         val clock = { _: Long -> "9:30" }
-        assertEquals("Grandma would like to watch together" to "S1:E4 of The Bear · at 9:30, in 30 min. You'd host it: your device starts it then.", AskPrompt.question(later, clock))
+        assertEquals("Grandma would like to watch together" to "S1:E4 of The Bear · at 9:30, in 30 min. You would host it: your device starts it then.", AskPrompt.question(later, clock))
         assertEquals("Start it at 9:30", AskPrompt.startLabel(later, clock))
         val now = later.copy(atMs = later.serverTimeMs)
         assertFalse(now.later)
         assertEquals("Start it", AskPrompt.startLabel(now, clock))
-        assertTrue(AskPrompt.question(now, clock).second.endsWith("now. You'd host it: your device starts it and they join."))
+        assertTrue(AskPrompt.question(now, clock).second.endsWith("now. You would host it: your device starts it and they join."))
 
-        assertEquals("Suzy is starting S1:E4 of The Bear: you'll be asked to join", AskPrompt.toAsker(AskNews(AskNews.TAKEN, now.copy(state = WatchAsk.TAKEN), "Suzy")))
-        assertEquals("Suzy can't right now", AskPrompt.toAsker(AskNews(AskNews.DECLINED, now, "Suzy")))
+        assertEquals("Suzy is starting S1:E4 of The Bear: you will be asked to join", AskPrompt.toAsker(AskNews(AskNews.TAKEN, now.copy(state = WatchAsk.TAKEN), "Suzy")))
+        assertEquals("Suzy cannot watch right now", AskPrompt.toAsker(AskNews(AskNews.DECLINED, now, "Suzy")))
         assertEquals("Nobody can watch S1:E4 of The Bear with you right now", AskPrompt.toAsker(AskNews(AskNews.DECLINED, now.copy(state = WatchAsk.DECLINED), "Kim")))
         assertNull(AskPrompt.toAsker(AskNews(AskNews.ASKED, now, "Grandma")))
         assertEquals(listOf("Now", "In 15 minutes", "In 30 minutes", "In an hour"), WatchAsk.WHEN.map(WatchAsk::whenLabel))

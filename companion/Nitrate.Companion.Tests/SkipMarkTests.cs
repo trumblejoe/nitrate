@@ -25,7 +25,7 @@ public class SkipMarkTests
         Assert.Equal("no sound track ffmpeg can read (ffmpeg: Output file does not contain any stream)", FfmpegErrors.Reason(noSound, 234, "sound"));
 
         var gone = new[] { "[in#0 @ 0x5600] Error opening input: No such file or directory", "Error opening input file /tv/X/x.mkv.", "Error opening input files: No such file or directory" };
-        Assert.Equal("the file isn't on disk (ffmpeg: Error opening input: No such file or directory)", FfmpegErrors.Reason(gone, 254, "sound"));
+        Assert.Equal("the file is not on disk (ffmpeg: Error opening input: No such file or directory)", FfmpegErrors.Reason(gone, 254, "sound"));
 
         Assert.Equal("the file is damaged or incomplete (ffmpeg: /m/x.mkv: Invalid data found when processing input)", FfmpegErrors.Reason(new[] { "/m/x.mkv: Invalid data found when processing input" }, 1, "picture"));
         Assert.Equal("ffmpeg: something odd happened", FfmpegErrors.Reason(new[] { "something odd happened" }, 1, "sound"));
@@ -41,7 +41,7 @@ public class SkipMarkTests
         failures.Missing(item, "v1");
         // Looked for again at once (it costs nothing), and says why meanwhile.
         Assert.True(failures.MayRead(item, "v1"));
-        Assert.Equal("the file isn't on disk", failures.Get(item)!.Why);
+        Assert.Equal("the file is not on disk", failures.Get(item)!.Why);
         // A real failure keeps its reason and waits.
         failures.Failed(item, "v1", why: "no sound track");
         Assert.False(failures.MayRead(item, "v1"));

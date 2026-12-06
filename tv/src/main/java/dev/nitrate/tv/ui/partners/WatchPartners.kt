@@ -173,7 +173,7 @@ fun WatchWithDialog(container: AppContainer, series: MediaItem, groupId: String?
             }
         } else {
             if (groups.isNotEmpty()) {
-                Text("Invite into", style = MaterialTheme.typography.titleSmall)
+                Text("Invite to", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(target == null, { target = null }) { Text("A new group") }
                     groups.forEach { g -> FilterChip(target == g.id, { target = g.id }) { Text("With ${g.label}") } }
@@ -421,14 +421,14 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
                 }
                 Text(
                     if (p?.byAdmin == true) "Set by your server's admin"
-                    else "Not listed · not found by name",
+                    else "Not listed · cannot be found by name",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         val incoming = info?.incoming.orEmpty()
         if (incoming.isNotEmpty()) {
-            item { Text("Asking you", style = MaterialTheme.typography.titleLarge) }
+            item { Text("Invitations for you", style = MaterialTheme.typography.titleLarge) }
             incoming.forEach { r ->
                 item(key = "in-${r.id}") {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -486,7 +486,7 @@ fun WatchPartnersScreen(container: AppContainer, onOpenShow: (id: String, groupI
         val focus = remember { FocusRequester() }
         TvDialog({ leaving = null }) {
             Text("Leave ${g.titleNames} with ${g.label}?", style = MaterialTheme.typography.headlineSmall)
-            Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.")
+            Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others continue without you. Nothing you have watched changes.")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { leaving = null }, modifier = Modifier.focusRequester(focus)) { Text("Stay") }
                 Button(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text("Leave") }
@@ -646,7 +646,7 @@ fun TogetherChoicesDialog(
         val stay = remember { FocusRequester() }
         TvDialog({ leaving = null }) {
             Text("Leave ${g.titleNames} with ${g.label}?", style = MaterialTheme.typography.headlineSmall)
-            Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.")
+            Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others continue without you. Nothing you have watched changes.")
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(onClick = { leaving = null }, modifier = Modifier.focusRequester(stay)) { Text("Stay") }
                 Button(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); leaving = null; onDismiss() } }) { Text("Leave") }
@@ -751,7 +751,7 @@ fun TitlePicker(container: AppContainer, isPicked: (String) -> Boolean, picked: 
             PosterPicks(container, spoilerSafe(pages.items), 7, isPicked, onToggle, onLastRow = ::more)
             when {
                 loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                pages.items.isEmpty() -> Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.items.isEmpty() -> Text("No titles here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -889,7 +889,7 @@ private fun RecentlyWatchedPanel(container: AppContainer, isPicked: (String) -> 
             if (!easy) Text("Pick as many as you like", color = MaterialTheme.colorScheme.onSurfaceVariant)
             when {
                 shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                shows!!.isEmpty() -> Text("Nothing watched lately.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                shows!!.isEmpty() -> Text("Nothing watched recently.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 else -> PosterPicks(container, spoilerSafe(shows!!), 4, isPicked, onToggle, first = Modifier.focusRequester(first).onFocusChanged { firstFocused = it.hasFocus })
             }
             // Room around it so its focused (larger) look isn't cut off.
@@ -940,7 +940,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
         scope.launch {
             runCatching { setup.send(container.server) }
                 .onSuccess { sent = true; container.refreshPartners() }
-                .onFailure { error = it.message ?: "Couldn't send the invite" }
+                .onFailure { error = it.message ?: "Could not send the invitation" }
             sending = false
         }
     }
@@ -996,7 +996,7 @@ fun GroupSetupDialog(container: AppContainer, start: dev.nitrate.core.partners.G
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Kept focusable while sending (a disabled button lets focus fall out of the dialog); a second press does nothing.
-                Button(onClick = { if (!sending) go() }, enabled = setup.canGoOn) { Text(if (setup.last) (if (sending) "Sending…" else "Send the invite") else "Next") }
+                Button(onClick = { if (!sending) go() }, enabled = setup.canGoOn) { Text(if (setup.last) (if (sending) "Sending…" else "Send the invitation") else "Next") }
                 OutlinedButton(onClick = back) { Text(if (setup.back() == null) "Cancel" else "Back") }
             }
         }

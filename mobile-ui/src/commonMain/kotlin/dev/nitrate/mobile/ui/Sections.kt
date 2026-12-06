@@ -208,7 +208,7 @@ fun SectionRows(
 
 /** Titles [load]ed once, as a grid of Home's cards (a library's Collections, a music library's Playlists). */
 @Composable
-fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: String = "Nothing here yet.", load: suspend () -> List<MediaItem>) {
+fun ItemsGrid(actions: AppActions, key: String, square: Boolean = false, empty: String = "There is nothing here yet.", load: suspend () -> List<MediaItem>) {
     val items by produceState<List<MediaItem>?>(null, key) { value = runCatching { load() }.getOrDefault(emptyList()) }
     val shape = if (square) CardShape.SQUARE else CardShape.POSTER
     val list = items

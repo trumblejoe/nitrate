@@ -17,7 +17,7 @@ class PlayQualityTest {
         assertEquals(2, q.plays)
         assertEquals(2_100, q.averageStartMs)
         assertEquals(
-            listOf("Plays: 2 in 2 days · 2 h watched", "Start: 2.1 s on average · slowest 2.4 s", "Buffering: 2 times · 0.1% of watching", "Converted: picture 0 · sound only 1 · repackaged 0 of 2"),
+            listOf("Plays: 2 in 2 days · 2 h watched", "Start: 2.1 s on average · slowest 2.4 s", "Buffering: 2 times · 0.1% of watching", "Converted: picture 0 · audio only 1 · repackaged 0 of 2"),
             PlayQuality.lines(q, 12 * day).map { "${it.label}: ${it.value}" },
         )
         assertTrue(PlayQuality.problems(PlayQuality.lines(q, 12 * day)).isEmpty())

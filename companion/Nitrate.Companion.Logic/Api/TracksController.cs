@@ -134,7 +134,7 @@ public class TracksController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        return _ways.SetHousehold(language, body?.Way) ? NoContent() : BadRequest("Unknown language or way.");
+        return _ways.SetHousehold(language, body?.Way) ? NoContent() : BadRequest("Unknown language or way of watching.");
     }
 
     /// <summary>Keeps the caller's own most chosen way per original language, for the household's counts.</summary>

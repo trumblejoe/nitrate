@@ -57,7 +57,7 @@ fun DevicePlaysScreen(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 Text("What this device plays", style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    if (disagree == 0) "Android, the HDMI report and the checks agree" else "⚠ $disagree disagree",
+                    if (disagree == 0) "Android, the HDMI report and the checks agree" else "Warning: $disagree disagree",
                     style = MaterialTheme.typography.titleMedium,
                     color = if (disagree == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
@@ -78,7 +78,7 @@ fun DevicePlaysScreen(
                         if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) }
                         else if (r.group == DevicePlays.Group.SUBTITLES) onSubtitles() else onFormats()
                     },
-                    headlineContent = { Text((if (r.disagreement != null) "⚠ " else "") + r.name) },
+                    headlineContent = { Text((if (r.disagreement != null) "Warning: " else "") + r.name) },
                     supportingContent = {
                         Column {
                             Text(

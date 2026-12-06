@@ -251,7 +251,7 @@ class ScreenshotTest {
 
     /**
      * The group panel: what the play is for ("Group · Will", locked while it plays), "Watching on
-     * your own", "We're in the same room" and Start a Group Watch Session; no chat (that's the Chat button's).
+     * your own", "We are in the same room" and Start a Group Watch Session; no chat (that's the Chat button's).
      */
     @Test fun groupPanel() = shoot("phone-group-panel", setup = { c ->
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += listOf("notes", "threads", "sessions")
@@ -293,7 +293,7 @@ class ScreenshotTest {
         }
     }
 
-    /** "We're in the same room": who's here of the group it counts for. */
+    /** "We are in the same room": who's here of the group it counts for. */
     @Test fun withRoom() = shoot("phone-with-room") { actions ->
         // The room page belongs to the group the playback counts for.
         val chip = withChip(actions, with = dev.nitrate.core.partners.WatchingWith.Group("g2"), room = dev.nitrate.core.partners.SameRoom("g2", listOf("user-5")))
@@ -366,7 +366,7 @@ class ScreenshotTest {
         ))) }
     }, act = {
         compose.onNodeWithText("What this device plays").assertExists()
-        compose.onNodeWithText("This device reports it, but it didn't play well in the checks").assertExists()
+        compose.onNodeWithText("This device reports it, but it did not play well in the checks").assertExists()
         compose.onNodeWithText("Server converts HEVC (H.265)").assertExists()
     }) {
         // A phone with a hardware HEVC decoder, which the playback test found wanting.
@@ -587,7 +587,7 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.GroupSetupPages(actions, start) {}
     }
 
-    /** The last step with a paced schedule and Together on: "If someone plays ahead", Don't allow chosen, and the summary saying locked. */
+    /** The last step with a paced schedule and Together on: "If someone plays ahead", Do not allow chosen, and the summary saying locked. */
     @Test fun groupSetupPlayAhead() = shoot("phone-group-setup-play-ahead", setup = { c -> c.refreshCompanionForTests() }) { actions ->
         val start = dev.nitrate.core.partners.GroupSetup(
             dev.nitrate.core.partners.GroupSetup.Step.TOGETHER,
@@ -630,7 +630,7 @@ class ScreenshotTest {
         dev.nitrate.mobile.ui.TogetherChoicesList(card, info, emptyMap(), choices) {}
     }
 
-    /** After a playback from a group's card that's next in another group too: "Just this group / All groups where it's next". */
+    /** After a playback from a group's card that's next in another group too: "Just this group / All groups where it is next". */
     @Test fun countingPrompt() = shoot("phone-counting-prompt") { actions ->
         val info = (actions.server as dev.nitrate.testing.FakeServer).partnerInfo
         val counting = dev.nitrate.core.partners.Counting(dev.nitrate.core.partners.PlayOrigin.GroupCard("g1"), listOf(info.groups[0]), listOf(info.groups[1]))
@@ -752,7 +752,7 @@ class ScreenshotTest {
         shoot("phone-watched-refused", setup = { c -> (c.server as dev.nitrate.testing.FakeServer).setPlayedRefusal = "the server said 403 Forbidden" }) { DetailsScreen(it, "m2", null) }
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Watched")).onFirst().performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("Couldn't mark it watched: the server said 403 Forbidden").onFirst().assertExists()
+        compose.onAllNodesWithText("Could not mark it as watched: the server said 403 Forbidden").onFirst().assertExists()
     }
 
     @Test fun episode() {
@@ -954,7 +954,7 @@ class ScreenshotTest {
         return DownloadsData(
             records = listOf(
                 record(episode(4), DownloadQuality.MEDIUM, DownloadState.DOWNLOADING, 412_000_000, 1_310_000_000),
-                record(episode(5), DownloadQuality.MEDIUM, DownloadState.FAILED, 0, 1_310_000_000, "Your account isn't allowed to download from this server"),
+                record(episode(5), DownloadQuality.MEDIUM, DownloadState.FAILED, 0, 1_310_000_000, "Your account is not allowed to download from this server"),
                 record(MediaItem("m1", "Nitrate", ItemKind.MOVIE, runtimeMs = 7_000_000), DownloadQuality.ORIGINAL, DownloadState.COMPLETED, 6_400_000_000, 6_400_000_000),
                 record(episode(1, watched = true), DownloadQuality.LOW, DownloadState.COMPLETED, 480_000_000, 480_000_000),
                 record(episode(2, positionMs = 754_000).let { it }, DownloadQuality.LOW, DownloadState.COMPLETED, 470_000_000, 470_000_000).copy(pendingSync = true),
@@ -962,7 +962,7 @@ class ScreenshotTest {
         )
     }
 
-    /** The Downloads tab with "Shows you're watching" on: a show set by hand, what's followed (a playlist, a group's title), what needs room. */
+    /** The Downloads tab with "Shows you are watching" on: a show set by hand, what's followed (a playlist, a group's title), what needs room. */
     @Test
     fun downloadsKept() = shoot("phone-downloads-kept", keptDownloads(), setup = ::followSamples) { DownloadsScreen(it) }
 
@@ -2216,27 +2216,27 @@ class ScreenshotTest {
         timedResult("dts", "dts", 80),
         timedResult("picture:60", "pcm2", 26, rate = "60"),
         timedResult("picture:dovi", "pcm2", 61),
-        dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Didn't hear the beeps: turn the sound up", "24"),
+        dev.nitrate.core.playback.AvSync.Result("truehd", "truehd", null, "Could not hear the beeps: turn the volume up", "24"),
         timedResult("again:pcm", "pcm2", 14),
     )
 
     /**
      * Check with your phone: the account's Nitrate TVs to choose from (the one taking Nitrate's remote
-     * commands first and chosen), Look again, both parts or one alone, the two parts in order with
+     * commands first and chosen), Search again, both parts or one alone, the two parts in order with
      * what to point at, the flashing warning, Start on the chosen TV.
      */
     @Test fun phoneCheck() = shoot("phone-check", act = {
         waitFor("Start on Living room TV")
         compose.onNodeWithText("Check with your phone").assertExists()
         compose.onNodeWithText("Bedroom TV").assertExists()
-        compose.onNodeWithText("Look again").assertExists()
+        compose.onNodeWithText("Search again").assertExists()
         compose.onNodeWithText("Both").assertExists()
         compose.onNodeWithText("Only the TV & receiver check").assertExists()
         compose.onNodeWithText("Only audio sync").assertExists()
         compose.onNodeWithText("1 of 2 · TV & receiver check").assertExists()
         compose.onNodeWithText("2 of 2 · Audio sync").assertExists()
         compose.onNodeWithText("The camera at the TV from where you sit · about 2 min").assertExists()
-        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertExists()
+        compose.onNodeWithText("Warning: flashing light and loud beeps").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertExists()
     }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter) }
 
@@ -2256,7 +2256,7 @@ class ScreenshotTest {
         settle(200)
         compose.onNodeWithText("TV & receiver check").assertExists()
         compose.onNodeWithText("2 of 2 · Audio sync").assertDoesNotExist()
-        compose.onNodeWithText("⚠ Flashing light and loud beeps").assertDoesNotExist()
+        compose.onNodeWithText("Warning: flashing light and loud beeps").assertDoesNotExist()
     }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, NoWatcher, NoMeter) }
 
     /** Opened from the Bedroom TV's Checkup: that TV chosen, and only the TV check's new clips (New ones only, on). */
@@ -2334,7 +2334,7 @@ class ScreenshotTest {
         compose.onNodeWithText("✓ Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
         compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
         // Then the way to run it again.
-        compose.onNodeWithText("Again on Living room TV").performScrollTo().assertExists()
+        compose.onNodeWithText("Run again on Living room TV").performScrollTo().assertExists()
         compose.onNodeWithText("Summary").performScrollTo()
     }) { a ->
         dev.nitrate.mobile.ui.PhoneCheckScreen(
@@ -2394,7 +2394,7 @@ class ScreenshotTest {
     /** Start refused the camera and microphone for good: said plainly, with the app's system settings to allow them. */
     @Test fun phoneCheckRefused() = shoot("phone-check-refused", act = {
         waitFor("Start on Living room TV")
-        compose.onNodeWithText("⚠ Camera and microphone not allowed · allow them in the phone's settings for Nitrate").performScrollTo().assertExists()
+        compose.onNodeWithText("Warning: camera and microphone not allowed · allow them in the phone's settings for Nitrate").performScrollTo().assertExists()
         compose.onNodeWithText("Open settings").performScrollTo().assertExists()
         compose.onNodeWithText("Ask again").assertDoesNotExist()
         // Nothing ran: no summary, still Start.
@@ -2407,7 +2407,7 @@ class ScreenshotTest {
     /** Refused once, where the system will ask again: Ask again. */
     @Test fun phoneCheckRefusedAskAgain() = shoot("phone-check-refused-ask", act = {
         waitFor("Start on Living room TV")
-        compose.onNodeWithText("⚠ Camera and microphone not allowed").performScrollTo().assertExists()
+        compose.onNodeWithText("Warning: camera and microphone not allowed").performScrollTo().assertExists()
         compose.onNodeWithText("Ask again").performScrollTo().assertExists()
         compose.onNodeWithText("Open settings").assertDoesNotExist()
     }) { a ->
@@ -2430,7 +2430,7 @@ class ScreenshotTest {
 
     /** Where there's no camera and microphone (Windows): said, and nothing to start. */
     @Test fun phoneCheckNotHere() = shoot("phone-check-not-here", act = {
-        compose.onNodeWithText("Not on this device: it needs a phone's camera and microphone").assertExists()
+        compose.onNodeWithText("Not available on this device: it requires a phone's camera and microphone").assertExists()
         compose.onNodeWithText("Open it in Nitrate on your phone · Settings › Tools").assertExists()
         compose.onNodeWithText("Start on Living room TV").assertDoesNotExist()
     }) { a -> dev.nitrate.mobile.ui.PhoneCheckScreen(a, null, null) }
@@ -2591,12 +2591,12 @@ class ScreenshotTest {
     /** An editor's Manage: the note that admins see their changes, and a refused save saying why. */
     @Test fun editorManageRefused() = shoot("phone-editor-manage-refused", setup = { c ->
         asEditor(c)
-        (c.server as FakeServer).metadataRefusal = "You can't edit this title"
+        (c.server as FakeServer).metadataRefusal = "You cannot edit this title"
     }, act = {
         compose.onNodeWithText("Save changes").performClick()
         compose.waitForIdle()
         settle(500)
-        compose.onAllNodesWithText("Couldn't save: You can't edit this title").onFirst().assertExists()
+        compose.onAllNodesWithText("Could not save: You cannot edit this title").onFirst().assertExists()
     }) { ManageItemScreen(it, "m1") }
 
     /** Users with the Companion's metadata editors: Sam's "Metadata editor" switch and the libraries it covers. */

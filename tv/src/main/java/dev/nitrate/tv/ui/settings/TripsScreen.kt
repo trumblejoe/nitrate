@@ -82,7 +82,7 @@ fun TripsScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 headlineContent = { Text(trip.name) },
                 supportingContent = {
                     Text(dates(trip) + " · " + (if (now >= trip.returnMs) "over" else if (now >= trip.leaveMs) "under way" else "${TripPlanner.days(now, trip.leaveMs)} days to go") +
-                        " · on " + trip.devices.joinToString { it.name }.ifEmpty { "no device yet" })
+                        " · on " + trip.devices.joinToString { it.name }.ifEmpty { "no device chosen yet" })
                 },
             )
         }
@@ -165,7 +165,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 item(key = "r-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(roomBytes = ROOMS.after(it.roomBytes)) else it })) },
-                        headlineContent = { Text("Room on ${packer.name}") },
+                        headlineContent = { Text("Space on ${packer.name}") },
                         trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it) } ?: "All free space") }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
@@ -200,7 +200,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             ListItem(
                 selected = false, onClick = { change(trip.copy(topUpOnWifi = !trip.topUpOnWifi)) },
                 headlineContent = { Text("Top up on hotel Wi-Fi") },
-                supportingContent = { Text("Watched episodes → the next ones") },
+                supportingContent = { Text("Replace watched episodes with the next ones") },
                 trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
@@ -256,7 +256,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             }
             ListItem(
                 selected = false, onClick = { change(trip.copy(picks = trip.picks.filterNot { it.id == pick.id })); pickOpen = null },
-                headlineContent = { Text("Take it out") },
+                headlineContent = { Text("Remove") },
                 modifier = if (pick.kind != PickKind.SHOW && trip.devices.size <= 1) Modifier.focusRequester(focus) else Modifier,
             )
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -271,7 +271,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
     if (confirmDelete) TvDialog(onDismiss = { confirmDelete = false }) {
         val focus = remember { FocusRequester() }
         Text("Delete ${trip.name}?", style = MaterialTheme.typography.titleLarge)
-        Text("From every device. Downloads stay until cleared.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Deleted from every device. Downloads stay until cleared.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text("Cancel") }
             Button(onClick = { scope.launch { trips.delete(trip.id); onDone() } }) { Text("Delete") }

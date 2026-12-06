@@ -38,7 +38,7 @@ object PreviousEpisodeUi : TvPluginUi {
                 trailingContent = {
                     Text(
                         when (s.scope) {
-                            Scope.PREVIOUS -> "Just the one before  ›"
+                            Scope.PREVIOUS -> "Only the previous episode  ›"
                             Scope.SEASON -> "The whole season  ›"
                             Scope.SERIES -> "The whole series  ›"
                         },

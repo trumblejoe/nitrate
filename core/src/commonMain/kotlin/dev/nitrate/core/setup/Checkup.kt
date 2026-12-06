@@ -20,10 +20,10 @@ import kotlinx.serialization.Serializable
  * and when the HDMI setup last changed ([HdmiStamp]); nothing here runs a check or changes a setting.
  */
 enum class CheckupPart(val id: String, val title: String, val covers: String, val takes: String, val tvOnly: Boolean = true) {
-    SPEAKERS("speakers", "Speakers", "What speakers this sound output has, for spreading stereo over them", "a moment", tvOnly = false),
+    SPEAKERS("speakers", "Speakers", "Which speakers this sound output has, for spreading stereo across them", "a moment", tvOnly = false),
     PLAYBACK_TEST("playback", "Playback test", "Which formats this device decodes itself, and a refresh-rate switch", "about 3 min"),
-    TV_CHECK("tvcheck", "TV & receiver check", "HDR badges, sound formats, black level and what plays here, as you see them", "about half a minute a clip"),
-    SOUND_TIMING("soundtiming", "Sound timing check", "Surround formats sent to the receiver keep time", "about 4 min a format"),
+    TV_CHECK("tvcheck", "TV & receiver check", "HDR badges, sound formats, black level and what plays here, as you see them", "about half a minute per clip"),
+    SOUND_TIMING("soundtiming", "Sound timing check", "Whether surround formats sent to the receiver keep time", "about 4 min per format"),
     AUDIO_SYNC("avsync", "Audio sync check", "Sound against picture for each format, timed by your phone", "about 10 min"),
 }
 
@@ -240,12 +240,12 @@ object Checkup {
     private fun playbackTest(f: CheckupFacts): CheckupItem {
         val dc = f.settings.deviceCheck
         if (dc == null || dc.clips.isEmpty()) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.TO_DO)
-        if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Run on another model (${dc.model})"), dc.atMs)
+        if (dc.model != f.model) return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Last run on another model (${dc.model})"), dc.atMs)
         f.settings.versions[VERSION_ASKED]?.takeIf { it.sinceMs > dc.atMs }?.let {
             return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("Your server's admin asked for a checkup"), dc.atMs)
         }
         if (dc.system.isNotBlank() && f.system != null && dc.system != f.system) {
-            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software updated"), dc.atMs)
+            return CheckupItem(CheckupPart.PLAYBACK_TEST, CheckupState.RUN_AGAIN, listOf("This device's software was updated"), dc.atMs)
         }
         val new = newPlaybackClips(f.settings, f.caps)
         return if (new.isNotEmpty()) {
@@ -280,7 +280,7 @@ object Checkup {
     private fun tvCheck(f: CheckupFacts): CheckupItem {
         val seen = f.settings.deviceCheck?.seen.orEmpty()
         val clips = f.clips
-        if (clips != null && clips.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.NOT_HERE, listOf("Needs the Nitrate Companion on your server"))
+        if (clips != null && clips.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.NOT_HERE, listOf("Requires the Nitrate Companion on your server"))
         val last = seen.values.maxOfOrNull { it.atMs }
         if (seen.isEmpty()) return CheckupItem(CheckupPart.TV_CHECK, CheckupState.TO_DO)
         changedSince(f, last)?.let { return CheckupItem(CheckupPart.TV_CHECK, CheckupState.RUN_AGAIN, listOf(it), last) }
@@ -307,7 +307,7 @@ object Checkup {
 
     private fun soundTiming(f: CheckupFacts): CheckupItem? {
         if (f.timeable.isEmpty()) return null
-        if (!f.companion) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NOT_HERE, listOf("Needs the Nitrate Companion on your server"))
+        if (!f.companion) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.NOT_HERE, listOf("Requires the Nitrate Companion on your server"))
         val results = f.settings.deviceCheck?.sound.orEmpty()
         if (results.isEmpty()) return CheckupItem(CheckupPart.SOUND_TIMING, CheckupState.TO_DO)
         val last = results.values.maxOfOrNull { it.atMs }
@@ -323,7 +323,7 @@ object Checkup {
         val m = f.settings.measuredSync[key]
             ?: return CheckupItem(
                 CheckupPart.AUDIO_SYNC, CheckupState.TO_DO,
-                listOfNotNull(o?.let { "Not timed for ${it.label}" + if (f.settings.tunneling) " · tunneled" else "" }),
+                listOfNotNull(o?.let { "Not timed for ${it.label}" + if (f.settings.tunneling) " · tunnelled" else "" }),
             )
         if (!m.byPhone) {
             return CheckupItem(CheckupPart.AUDIO_SYNC, CheckupState.RUN_AGAIN, listOf("Starting point from the HDMI report: time it to be sure"), m.atMs.takeIf { it > 0 })
@@ -341,10 +341,10 @@ object Checkup {
         lastMs ?: return null
         val s = f.settings
         s.hdmi?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver changed: ${it.label}" }
-        s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return "Receiver software updated: ${it.label} ${it.version}" }
-        s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver updated" }
+        s.versions[VERSION_RECEIVER]?.takeIf { it.sinceMs > lastMs }?.let { return "Receiver software was updated: ${it.label} ${it.version}" }
+        s.versions[VERSION_SAID]?.takeIf { it.sinceMs > lastMs }?.let { return "TV or receiver was updated" }
         s.versions[VERSION_ASKED]?.takeIf { it.sinceMs > lastMs }?.let { return "Your server's admin asked for a checkup" }
-        s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return "This device's software updated" }
+        s.versions[VERSION_SYSTEM]?.takeIf { it.sinceMs > lastMs }?.let { return "This device's software was updated" }
         return null
     }
 
@@ -496,9 +496,9 @@ object SettingsUndo {
             line("DTS", current.dtsOutput.label, back.dtsOutput.label)
             line("Night mode", onOff(current.nightMode), onOff(back.nightMode))
             line("Dialogue boost", onOff(current.dialogueBoost), onOff(back.dialogueBoost))
-            line("Sync drifting sound", onOff(current.autoResync), onOff(back.autoResync))
+            line("Sync drifting audio", onOff(current.autoResync), onOff(back.autoResync))
             line("Receiver models", list(current.receiverModels.values), list(back.receiverModels.values))
-            line("TV model", current.tvModel.ifBlank { "Not said" }, back.tvModel.ifBlank { "Not said" })
+            line("TV model", current.tvModel.ifBlank { "Not set" }, back.tvModel.ifBlank { "Not set" })
         }
         return listed.ifEmpty { listOf(Difference("Playback", "Other settings", "Changed", "As before")) }
     }

@@ -131,8 +131,8 @@ private object LoggingWindowErrors : androidx.compose.ui.window.WindowExceptionH
         runCatching {
             javax.swing.JOptionPane.showMessageDialog(
                 window,
-                "Nitrate ran into a problem and has to close.\n\nWhat happened is saved in ${DesktopApp.platform.folders.logs.absolutePath} " +
-                    "and shows in Settings → Tools next time.",
+                "Nitrate encountered a problem and must close.\n\nThe details are saved in ${DesktopApp.platform.folders.logs.absolutePath} " +
+                    "and will appear in Settings → Tools next time.",
                 "Nitrate",
                 javax.swing.JOptionPane.ERROR_MESSAGE,
             )
@@ -147,7 +147,7 @@ private fun registerMpv() {
     WindowsDisplayModes.install()
     when (val lib = dev.nitrate.desktop.mpv.LibMpvLoader.load()) {
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Loaded -> dev.nitrate.mobile.ui.DesktopMpv.factory = { config ->
-            val api = dev.nitrate.desktop.mpv.JnaMpvApi.create(lib) ?: error("libmpv couldn't start a player")
+            val api = dev.nitrate.desktop.mpv.JnaMpvApi.create(lib) ?: error("libmpv could not start a player")
             dev.nitrate.desktop.mpv.LibMpvPlayer(api, config, windowId = { com.sun.jna.Native.getComponentID(it) }, logFile = DesktopLog.mpvLog())
         }
         is dev.nitrate.desktop.mpv.LibMpvLoader.Result.Missing -> dev.nitrate.mobile.ui.DesktopMpv.missing = lib.reason

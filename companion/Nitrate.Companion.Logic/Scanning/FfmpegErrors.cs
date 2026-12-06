@@ -5,7 +5,7 @@ namespace Nitrate.Companion.Scanning;
 
 /// <summary>
 /// Why ffmpeg couldn't read a file, from what it wrote to stderr: the plain reason first ("no sound
-/// track ffmpeg can read", "the file isn't on disk"…) and ffmpeg's own words after it, so a log
+/// track ffmpeg can read", "the file is not on disk"…) and ffmpeg's own words after it, so a log
 /// line or a report says what went wrong rather than only ffmpeg's last line ("Error opening output
 /// files: Invalid argument" said nothing about the file having no sound).
 /// </summary>
@@ -47,12 +47,12 @@ public static partial class FfmpegErrors
 
         if (Any("No such file or directory"))
         {
-            return "the file isn't on disk";
+            return "the file is not on disk";
         }
 
         if (Any("Permission denied"))
         {
-            return "the server isn't allowed to read the file";
+            return "the server is not allowed to read the file";
         }
 
         if (Any("Input/output error"))
@@ -67,7 +67,7 @@ public static partial class FfmpegErrors
 
         if (Any("Decoder (codec", "Unknown decoder", "decoder not found", "Function not implemented"))
         {
-            return "the server's ffmpeg can't decode its " + what;
+            return "the server's ffmpeg cannot decode its " + what;
         }
 
         return null;

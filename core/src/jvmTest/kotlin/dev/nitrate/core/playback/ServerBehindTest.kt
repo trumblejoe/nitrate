@@ -12,7 +12,7 @@ class ServerBehindTest {
         val slow = List(3) { reading(18f) }
         val r = assertNotNull(ServerBehind.behind(slow, 23.976f, null, 0))
         assertEquals("The server converts at 18 fps · the film is 23.976", r.headline)
-        assertEquals("The server can't keep up", r.short)
+        assertEquals("The server cannot keep up", r.short)
         // Two readings aren't enough; one quick one in between keeps it up.
         assertNull(ServerBehind.behind(slow.take(2), 23.976f, null, 0))
         assertNull(ServerBehind.behind(listOf(reading(18f), reading(30f), reading(18f)), 23.976f, null, 0))

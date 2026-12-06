@@ -7,7 +7,7 @@ enum class ImageFlawKind(val wire: String, val label: String) {
     MISSING("missing", "Missing"),
     SMALL("small", "Small"),
     SHAPE("shape", "Wrong shape"),
-    GONE("gone", "File gone"),
+    GONE("gone", "File missing"),
     OPAQUE("opaque", "No transparency"),
     ;
 
@@ -38,10 +38,10 @@ data class ImageTypeTotals(
         bytesLabel(bytes),
         "$small small".takeIf { small > 0 },
         "$misshapen wrong shape".takeIf { misshapen > 0 },
-        "$gone file gone".takeIf { gone > 0 },
+        "$gone with the file missing".takeIf { gone > 0 },
         "$opaque with no transparency".takeIf { opaque > 0 },
         "$notSaved not saved on the server".takeIf { notSaved > 0 },
-        "$unknownSize size unknown".takeIf { unknownSize > 0 },
+        "$unknownSize of unknown size".takeIf { unknownSize > 0 },
     ).joinToString(" · ")
 }
 
@@ -64,7 +64,7 @@ data class ImageFlaw(val type: ImageType?, val typeName: String, val index: Int,
         val name = ImageGuide.label(type, typeName, of) + if (index > 0) " ${index + 1}" else ""
         val size = RemoteImages.size(width, height)
         return when (kind) {
-            ImageFlawKind.GONE -> "$name: file gone"
+            ImageFlawKind.GONE -> "$name: file missing"
             ImageFlawKind.OPAQUE -> "$name: no transparency"
             else -> "$name ${kind.label.lowercase()}" + (size?.let { ": $it" } ?: "")
         }

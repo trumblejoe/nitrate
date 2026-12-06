@@ -21,7 +21,7 @@ class CompanionStatusTest {
 
     @Test fun nothingIndexedYet() {
         val g = CompanionStatus.group(Result.success(CompanionInfo("0.1.38", setOf("lines"))), 0 to 0L)
-        assertTrue(value(g, "Search what people say").note!!.contains("Nothing indexed yet"))
+        assertTrue(value(g, "Search what people say").note!!.contains("Nothing has been indexed yet"))
     }
 
     @Test fun missingOrBroken() {

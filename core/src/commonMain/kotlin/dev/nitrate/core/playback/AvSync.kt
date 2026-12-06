@@ -221,8 +221,8 @@ object AvSync {
     /** The speaker walk in a line: "✓ All 5 speakers heard", or the missing and quiet ones. */
     fun speakerSummary(speakers: List<HeardSpeaker>): String {
         val off = speakers.filter { it.missing || it.quiet }
-        return if (off.isEmpty()) "✓ All ${speakers.size} speakers heard"
-        else "✗ " + off.joinToString(" · ") { s -> if (s.missing) "${s.name}: not heard" else "${s.name}: ${s.db} dB" }
+        return if (off.isEmpty()) "All ${speakers.size} speakers heard"
+        else off.joinToString(" · ") { s -> if (s.missing) "${s.name}: not heard" else "${s.name}: ${s.db} dB" }
     }
 
     /** Decoded sound's way out, by its channels: "pcm2", "pcm6", "pcm8". */
@@ -382,14 +382,14 @@ object AvSync {
     fun whyNot(light: List<LightSample>, tone: List<ToneSample>): String = when {
         beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } && !heardSound(tone) -> HEARD_NOTHING
         beeps(tone).size < MIN_PAIRS && tone.any { it.loudness > 0f } -> HEARD_NOISE
-        flashes(light).size < MIN_PAIRS -> "Didn't see the flashes: point the camera at the screen"
-        beeps(tone).size < MIN_PAIRS -> "Didn't hear the beeps: turn the sound up"
+        flashes(light).size < MIN_PAIRS -> "Could not see the flashes: point the camera at the screen"
+        beeps(tone).size < MIN_PAIRS -> "Could not hear the beeps: turn the volume up"
         else -> "The timings disagreed: hold the phone still and try again"
     }
 
-    const val HEARD_NOTHING = "✗ Heard nothing"
-    const val HEARD_NOISE = "✗ Heard sound, not the beeps"
-    const val HEARD_IT = "✓ Heard"
+    const val HEARD_NOTHING = "Nothing heard"
+    const val HEARD_NOISE = "Heard sound, but not the beeps"
+    const val HEARD_IT = "Heard"
 
     /**
      * Ways out sent untouched that played nothing, or not the beeps (the receiver couldn't play
@@ -411,7 +411,7 @@ object AvSync {
     fun displayKey(name: String): String = "DISPLAY:" + name.trim()
 
     /** The output in words for [MeasuredSync.label]. */
-    fun deviceLabel(output: String, tunneled: Boolean): String = output + if (tunneled) " · tunneled" else ""
+    fun deviceLabel(output: String, tunneled: Boolean): String = output + if (tunneled) " · tunnelled" else ""
 
     /**
      * [settings] with a check's corrections for the output [device] in place of any earlier ones for
@@ -585,7 +585,7 @@ object AvSync {
             if (answer == null) {
                 recording.cancel()
                 stop()
-                results += Result(format, null, null, "The TV didn't answer: is Nitrate open on it?")
+                results += Result(format, null, null, "The TV did not respond: is Nitrate open on it?")
                 break
             }
             step(Step(entry, i, ordered.size, answer.output, answer.rate))
@@ -608,11 +608,11 @@ object AvSync {
                 continue
             }
             val heard = recording.await()
-            results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone couldn't be used", answer.rate)
+            results += if (heard == null) Result(entry, answer.output, null, "The camera or microphone could not be used", answer.rate)
             else if (isLibrary(format)) Result(entry, answer.output, null, if (heardSound(heard.second)) HEARD_IT else HEARD_NOTHING, answer.rate)
             else if (isWalk(format)) speakers(heard.first, heard.second, walkChannels(format))
                 ?.let { Result(entry, answer.output, null, speakerSummary(it), answer.rate, speakers = it) }
-                ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else "Didn't see every flash: point the camera at the screen", answer.rate)
+                ?: Result(entry, answer.output, null, if (!heardSound(heard.second) && heard.second.any { it.loudness > 0f }) HEARD_NOTHING else "Could not see every flash: point the camera at the screen", answer.rate)
             else measure(heard.first, heard.second)?.let { Result(entry, answer.output, it, rate = answer.rate) }
                 ?: Result(entry, answer.output, null, whyNot(heard.first, heard.second), answer.rate)
         }

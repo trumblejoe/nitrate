@@ -14,7 +14,7 @@ enum class DetailsPart(val label: String, val detail: String, val page: DetailsP
     AIRING("Airing", "Continuing · Sundays 21:00, and the next new episode", DetailsPageKind.SHOW),
     NETWORK("Network and creators", "HBO · Created by …", DetailsPageKind.SHOW),
     PROGRESS("Watched so far", "34 of 62 watched, with a bar; each season's too", DetailsPageKind.SHOW),
-    CAST_SO_FAR("Cast so far", "With spoilers hidden: only people from episodes you've seen", DetailsPageKind.SHOW),
+    CAST_SO_FAR("Cast so far", "With spoilers hidden: only people from episodes you have seen", DetailsPageKind.SHOW),
     SEASON_FACTS("Season facts", "2018–2019 · 10 episodes · 7h 30m", DetailsPageKind.SEASON),
     SPECIALS("Specials in their season", "Where they aired, marked Special", DetailsPageKind.SEASON),
     AIR_DATES("Air dates", "On each episode", DetailsPageKind.SEASON),

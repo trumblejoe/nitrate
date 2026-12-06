@@ -107,7 +107,7 @@ private fun ComicLoader(actions: AppActions, key: String, load: suspend ((Float)
                 // An EPUB goes to the platform's book reader (Readium on Android), else Nitrate's own.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> actions.container.platform.epubReader()?.let { it.open(opened); onExit() } ?: run { epub = opened }
             }
-        }.onFailure { error = it.message ?: "Couldn't open this book." }
+        }.onFailure { error = it.message ?: "Could not open this book." }
     }
     epub?.let { return dev.nitrate.mobile.platform.EpubScreen(it, onExit) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {

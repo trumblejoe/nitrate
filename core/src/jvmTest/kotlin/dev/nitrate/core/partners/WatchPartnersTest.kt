@@ -384,7 +384,7 @@ class WatchPartnersTest {
         fun host(g: WatchGroup) = dev.nitrate.core.plugins.PluginHost(serverWith(g), noStore, session)
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
-        assertEquals("Sam hasn't watched this yet", ask.title)
+        assertEquals("Sam has not watched this yet", ask.title)
         assertEquals(listOf("Start a Group Watch Session", "We're in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
         assertTrue(ask.message, ask.message.contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.

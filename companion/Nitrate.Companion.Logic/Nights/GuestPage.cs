@@ -29,7 +29,7 @@ input{font:inherit;width:100%;padding:12px;border-radius:10px;border:1px solid #
 <body><main>
 <h1 id="title">Movie night</h1><div class="soft" id="sub"></div><div id="msg" role="status"></div>
 <section id="join" class="hidden"><label for="name">Your first name</label><input id="name" autocomplete="given-name" maxlength="20"><button class="main" id="joinBtn">Join</button>
-<p class="soft">Your name is shown on the TV and goes when the night ends. Nothing else is kept.</p></section>
+<p class="soft">Your name is shown on the TV and is removed when the night ends. Nothing else is kept.</p></section>
 <section id="in" class="hidden">
 <h2 id="picksHead" class="hidden">Vote for tonight</h2><div id="picks"></div>
 <div id="addBox"><h2>Add a title</h2><input id="q" placeholder="Search movies and TV" autocomplete="off" aria-label="Search movies and TV"><div id="found"></div></div>
@@ -50,7 +50,7 @@ function pic(id){var i=el('img');i.alt='';i.loading='lazy';i.src=root+'/Items/'+
 function say(t){$('msg').textContent=t||''}
 function call(method,path,body){
   return fetch(base+path,{method:method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined})
-    .then(function(r){if(r.status===404){over();throw new Error('ended')}return r.text().then(function(t){if(!r.ok)throw new Error(t.replace(/^"|"$/g,'')||'Something went wrong');return t?JSON.parse(t):null})});
+    .then(function(r){if(r.status===404){over();throw new Error('ended')}return r.text().then(function(t){if(!r.ok)throw new Error(t.replace(/^"|"$/g,'')||'Something went wrong.');return t?JSON.parse(t):null})});
 }
 function over(){$('join').className='hidden';$('in').className='hidden';$('over').className='';$('sub').textContent='';try{localStorage.removeItem(key)}catch(e){}}
 function show(v){
@@ -61,10 +61,10 @@ function show(v){
   v.Picks.forEach(function(k){var t=k.Title||{Name:'A title',Kind:'Movie'};var r=el('div',null,'row');r.appendChild(pic(t.Id||k.ItemId));
     var d=el('div');d.appendChild(el('b',t.Name));d.appendChild(el('span',facts(t)+' · '+(k.Votes===1?'1 vote':k.Votes+' votes'),'soft'));r.appendChild(d);
     var b=el('button',v.MyVote===k.ItemId?'Your vote':'Vote',v.MyVote===k.ItemId?'on':'');b.onclick=function(){call('POST','/Vote',{Guest:guest,ItemId:k.ItemId}).then(show).catch(function(e){say(e.message)})};r.appendChild(b);p.appendChild(r)});
-  var q=$('queue');q.textContent='';if(!v.Queue.length)q.appendChild(el('p','Nothing yet.','soft'));
+  var q=$('queue');q.textContent='';if(!v.Queue.length)q.appendChild(el('p','The queue is empty.','soft'));
   v.Queue.forEach(function(t){var r=el('div',null,'row');r.appendChild(pic(t.ItemId));var d=el('div');d.appendChild(el('b',t.Name));
-    d.appendChild(el('span',facts(t)+(t.Mine?' · you added':''),'soft'));r.appendChild(d);
-    var b=el('button','Up · '+t.Ups,t.UpByMe?'on':'');b.setAttribute('aria-label',(t.UpByMe?'Take back your vote for ':'Vote up ')+t.Name+', '+t.Ups+' up');
+    d.appendChild(el('span',facts(t)+(t.Mine?' · Added by you':''),'soft'));r.appendChild(d);
+    var b=el('button','Up · '+t.Ups,t.UpByMe?'on':'');b.setAttribute('aria-label',(t.UpByMe?'Remove your vote for ':'Vote up ')+t.Name+', '+t.Ups+(t.Ups===1?' vote':' votes'));
     b.onclick=function(){call('POST','/Up',{Guest:guest,ItemId:t.ItemId,Up:!t.UpByMe}).then(show).catch(function(e){say(e.message)})};r.appendChild(b);q.appendChild(r)});
 }
 function load(){return call('GET','/State'+(guest?'?guest='+encodeURIComponent(guest):'')).then(show).catch(function(e){if(e.message!=='ended')say(e.message)})}

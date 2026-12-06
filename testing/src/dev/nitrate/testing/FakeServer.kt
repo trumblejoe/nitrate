@@ -298,7 +298,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.diagnostics.SpeedStep(S.SIGNED_IN, "Signed-in call", "A small request that checks your sign-in (your account)", listOf(260, 240, 250)),
             dev.nitrate.core.diagnostics.SpeedStep(S.LIBRARIES, "Library list", "Your libraries, as the menu shows them", listOf(320, 300, 310)),
             dev.nitrate.core.diagnostics.SpeedStep(S.SEARCH, "Library search", "Searching the whole library for 100 titles with details: the server's database at work", listOf(1800, 1650, 1700), extra = "18,402 items in the library"),
-            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, "Home page", "Loading every row of Home, all at once as Nitrate does; each part timed on its own", listOf(4100, 3900), extra = "9 rows", parts = listOf("Because you watched" to 3800L, "Next Up" to 900L, "Latest in each library" to 650L, "Continue Watching" to 420L)),
+            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, "Home page", "Loading every row of Home, all at once as Nitrate does; each part is timed on its own", listOf(4100, 3900), extra = "9 rows", parts = listOf("Because you watched" to 3800L, "Next Up" to 900L, "Latest in each library" to 650L, "Continue Watching" to 420L)),
             dev.nitrate.core.diagnostics.SpeedStep(S.DOWNLOAD, "Download speed", "Downloading 2 MB from the server", listOf(700, 650), mbps = 24.6),
             dev.nitrate.core.diagnostics.SpeedStep(S.PARSE, "Reading on this device", "Turning the library search's answer (184 KB) into titles, here on this device", listOf(120, 110, 115)),
         ).onEach(onStep)
@@ -714,7 +714,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.playback.DeviceSummary(name, model, "Nitrate 0.0.0-dev.54", 0, "All libraries",
                 settings = listOf(dev.nitrate.core.playback.SummaryLine("Bitrate limit", "No limit"), dev.nitrate.core.playback.SummaryLine("Refresh rate", "Always")),
                 displayHdr = hdr,
-                counts = listOf(dev.nitrate.core.playback.SummaryLine("Everything", "240"), dev.nitrate.core.playback.SummaryLine("Plays as it is", "${240 - converted.size}"), dev.nitrate.core.playback.SummaryLine("Picture converted", "${converted.size}"), dev.nitrate.core.playback.SummaryLine("Sound converted", "0")),
+                counts = listOf(dev.nitrate.core.playback.SummaryLine("Everything", "240"), dev.nitrate.core.playback.SummaryLine("Plays as it is", "${240 - converted.size}"), dev.nitrate.core.playback.SummaryLine("Picture converted", "${converted.size}"), dev.nitrate.core.playback.SummaryLine("Audio converted", "0")),
                 converted = converted, tests = tests, seen = seen)
         return listOf(
             dev.nitrate.core.playback.HouseholdDevice("u1", "joe", "tv-1", "Living room", System.currentTimeMillis() - 2 * 3_600_000, summary("Living room", "AFTKRT", emptyList(), listOf(avatar, reel),
@@ -736,7 +736,7 @@ class FakeServer : MediaServer {
     override suspend fun checkClips() = listOf(
         dev.nitrate.core.playback.CheckClip("hdr10", "HDR10 · 4K", "Picture", "HDR10", "The TV shows HDR (or HDR10), or switches to its HDR picture mode."),
         dev.nitrate.core.playback.CheckClip("dolby_vision_81", "Dolby Vision 8.1 · 4K", "Picture", "DOVI", "A Dolby Vision TV shows Dolby Vision; other HDR TVs show HDR10."),
-        dev.nitrate.core.playback.CheckClip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd", "The receiver shows Dolby TrueHD, and each speaker plays when it's named."),
+        dev.nitrate.core.playback.CheckClip("dolby_truehd_51", "Dolby TrueHD 5.1", "Sound", "truehd", "The receiver shows Dolby TrueHD, and each speaker plays when it is named."),
         dev.nitrate.core.playback.CheckClip("look_blacklevel", "Black level", "Look", "blacklevel", "Five numbered dark bars show; the bar marked × doesn't."),
         dev.nitrate.core.playback.CheckClip("decode_av1", "AV1", "Decode", "av1", "Plays smoothly."),
         dev.nitrate.core.playback.CheckClip("decode_interlaced", "Interlaced 1080i", "Decode", "interlaced", "The moving bars' edges are smooth, not combed."),
@@ -750,7 +750,7 @@ class FakeServer : MediaServer {
     /** The Companion's features; tests add `notes` for group chat pinned to the timeline. */
     var companionFeatures = setOf(dev.nitrate.core.companion.CompanionInfo.CHAT, "scripts", "channels", "partners", "diary", "lines", "invitebatch", "schedulelock")
 
-    /** A file per surround format for the sound timing check (one watched, as the Companion picks). */
+    /** A file per surround format for the audio timing check (one watched, as the Companion picks). */
     override suspend fun soundFiles(codecs: Collection<String>) = listOf(
         dev.nitrate.core.playback.SoundFile("dts", "movie-1", "DTS-HD MA", 6, 7_200_000, watched = true),
         dev.nitrate.core.playback.SoundFile("truehd", "movie-2", null, 8, 8_400_000, watched = true),
@@ -838,7 +838,7 @@ class FakeServer : MediaServer {
                     ),
                     dev.nitrate.core.companion.SkipEpisode(
                         "ep-2", 1, 2, "Chestnut", 3_600_000,
-                        intro = dev.nitrate.core.companion.SkipMark("none", why = "no sound 15 s to 2.5 min long shared with the episodes beside it in the first 10 min"),
+                        intro = dev.nitrate.core.companion.SkipMark("none", why = "no audio 15 s to 2.5 min long shared with the neighbouring episodes in the first 10 min"),
                         recap = dev.nitrate.core.companion.SkipMark("none"),
                         credits = dev.nitrate.core.companion.SkipMark("notYet", why = "waiting for Find scenes in the credits (episodes: newest first, 2 h a night)"),
                     ),
@@ -847,7 +847,7 @@ class FakeServer : MediaServer {
         ),
     )
     override suspend fun skipDetail(itemId: String) = skipDetailAnswer
-    var skipHintsAnswer = listOf(dev.nitrate.core.companion.SkipHint("ep-2", null, null, "Shares no sound with the episodes beside it in the first 10 min: the intro may start later, or change each episode"))
+    var skipHintsAnswer = listOf(dev.nitrate.core.companion.SkipHint("ep-2", null, null, "Shares no audio with the neighbouring episodes in the first 10 min: the intro may start later, or change in each episode"))
     override suspend fun skipHints(seriesId: String, season: Int?) = skipHintsAnswer
     val skipChecks = mutableListOf<String>()
     override suspend fun checkSkipsNow(itemId: String) { skipChecks += itemId }
@@ -1041,7 +1041,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.account.ServerSettingsGroup(
                 "Languages and subtitles", "Jellyfin → your profile → Playback and Subtitles",
                 listOf(
-                    dev.nitrate.core.account.ServerSetting("Preferred audio language", "Japanese (jpn)", dev.nitrate.core.account.SettingReach.APPLIES, "The audio a title starts with when you haven't picked one for that show or film."),
+                    dev.nitrate.core.account.ServerSetting("Preferred audio language", "Japanese (jpn)", dev.nitrate.core.account.SettingReach.APPLIES, "The audio a title starts with when you have not picked one for that show or film."),
                     dev.nitrate.core.account.ServerSetting("Subtitle mode", "Smart", dev.nitrate.core.account.SettingReach.APPLIES, "Subtitles in your preferred language start when the audio isn't in your preferred audio language."),
                     dev.nitrate.core.account.ServerSetting("Play the next episode automatically", "On", dev.nitrate.core.account.SettingReach.JELLYFIN_APPS, "Nitrate's Up Next card works either way."),
                 ),

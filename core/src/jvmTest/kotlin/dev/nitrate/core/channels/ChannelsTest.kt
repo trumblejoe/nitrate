@@ -36,7 +36,7 @@ class ChannelsTest {
         val src = ChannelSource(SourceKind.SERIES, "s", "S")
         assertEquals("Give the channel a name.", Channels.problem(HouseChannel(sources = listOf(src))))
         assertEquals("Add something for the channel to play.", Channels.problem(HouseChannel(name = "A")))
-        assertEquals("Choose who can watch it, or let everyone.", Channels.problem(HouseChannel(name = "A", sources = listOf(src), everyone = false)))
+        assertEquals("Choose who can watch it, or allow everyone.", Channels.problem(HouseChannel(name = "A", sources = listOf(src), everyone = false)))
         assertNull(Channels.problem(HouseChannel(name = "A", sources = listOf(src))))
         assertEquals(4, Channels.nextNumber(listOf(HouseChannel(number = 3), HouseChannel(number = 1))))
     }

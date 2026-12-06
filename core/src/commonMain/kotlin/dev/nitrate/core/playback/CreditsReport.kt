@@ -50,10 +50,10 @@ data class CreditsReport(
             parts += if (s.afterCredits) "A scene after them at ${formatClock(s.sceneStartMs)}$heard." else "A scene during them at ${formatClock(s.sceneStartMs)}$heard."
         }
         if (skips.isNotEmpty() && outroStartMs != null && outroStartMs > skips.maxOf { it.sceneStartMs }) parts += "Final credits from ${formatClock(outroStartMs)}."
-        if (outroRejected) parts += "Viewers marked the final credits wrong, so they aren't used."
+        if (outroRejected) parts += "Viewers marked the final credits as wrong, so they are not used."
         vetoed.forEach { parts += "Not credits: ${formatClock(it.startMs)}–${formatClock(it.endMs)}, ${it.why}." }
         parts += when (dialogueLines) {
-            null -> "No subtitles indexed: the pictures decided alone."
+            null -> "No subtitles indexed: the picture alone decided."
             0 -> "No subtitle lines in this part."
             else -> "$dialogueLines subtitle lines voted."
         }

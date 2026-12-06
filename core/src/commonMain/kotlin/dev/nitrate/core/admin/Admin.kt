@@ -177,10 +177,10 @@ object RemoteImages {
     fun linkProblem(text: String): String? {
         val t = text.trim()
         if (t.isEmpty()) return "Paste an image's address"
-        if (!t.startsWith("https://") && !t.startsWith("http://")) return "It needs to start with https://"
+        if (!t.startsWith("https://") && !t.startsWith("http://")) return "The address needs to start with https://"
         val host = t.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore(':').lowercase()
-        if (host == "localhost" || host.endsWith(".local") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) return "Only addresses on the internet"
-        if (host.isBlank() || '.' !in host) return "That isn't a web address"
+        if (host == "localhost" || host.endsWith(".local") || host.startsWith("127.") || host.startsWith("10.") || host.startsWith("192.168.")) return "Only internet addresses can be used"
+        if (host.isBlank() || '.' !in host) return "That is not a web address"
         return null
     }
 
@@ -211,9 +211,9 @@ object RemoteImages {
 
 /** Where a new image goes among a kind that holds several (backdrops). */
 enum class ImagePlacement(val label: String, val note: String) {
-    REPLACE_MAIN("Replace main", "Becomes the main one; the old main is deleted"),
-    ADD_AS_MAIN("Add and make main", "Becomes the main one; the old main stays in the rotation"),
-    ADD("Add", "Joins the rotation; the main one stays"),
+    REPLACE_MAIN("Replace main image", "Becomes the main image; the old main image is deleted"),
+    ADD_AS_MAIN("Add as main image", "Becomes the main image; the old main image stays in the rotation"),
+    ADD("Add", "Joins the rotation; the main image stays"),
 }
 
 /** Adding an image where it was asked to go (Jellyfin always adds a backdrop at the end). */

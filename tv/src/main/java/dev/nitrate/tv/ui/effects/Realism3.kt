@@ -184,7 +184,7 @@ object PrerollDrawing {
             else -> {
                 drawRect(Color.Black)
                 drawContext.canvas.nativeCanvas.drawText(
-                    "${scene.label}: its film clip isn't in this build", size.width / 2, size.height / 2,
+                    "${scene.label}: its film clip is not included in this build", size.width / 2, size.height / 2,
                     android.graphics.Paint().apply { color = android.graphics.Color.GRAY; textSize = 28f; isAntiAlias = true; textAlign = android.graphics.Paint.Align.CENTER },
                 )
             }

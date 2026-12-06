@@ -31,8 +31,8 @@ class SpeedCheckTest {
                 step(SpeedCheck.DOWNLOAD, 100, mbps = 4.2),
             ),
         )
-        assertTrue(f[0].startsWith("Network slow: 250 ms"))
-        assertTrue(f[1].startsWith("Search slow: 1750 ms"))
+        assertTrue(f[0].startsWith("Slow network: 250 ms"))
+        assertTrue(f[1].startsWith("Slow search: 1750 ms"))
         assertTrue(f[2].startsWith("This device reads slowly: 410 ms"))
         assertTrue(f[3].startsWith("Download: 4.2 Mbps"))
     }
@@ -48,7 +48,7 @@ class SpeedCheckTest {
     fun `a slow library list says whether plugin channels are the cause`() {
         val ping = step(SpeedCheck.PING, 120, 123, 110)
         val plugins = SpeedCheck.findings(listOf(ping, step(SpeedCheck.LIBRARIES, 2727, 2718, 2903), step(SpeedCheck.LIBRARIES_NO_CHANNELS, 180, 170, 190)))
-        assertTrue(plugins.single().startsWith("Library list slow: 2607 ms"), plugins.toString())
+        assertTrue(plugins.single().startsWith("Slow library list: 2607 ms"), plugins.toString())
         assertTrue("Dashboard → Plugins" in plugins.single())
         val server = SpeedCheck.findings(listOf(ping, step(SpeedCheck.LIBRARIES, 2727, 2718, 2903), step(SpeedCheck.LIBRARIES_NO_CHANNELS, 2600, 2650, 2700)))
         assertTrue("No quicker without plugin channels" in server.single(), server.toString())

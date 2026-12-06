@@ -67,7 +67,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
     LaunchedEffect(channelId) {
         runCatching { server.houseChannels() }
             .onSuccess { all -> channel = all.firstOrNull { it.id == channelId } ?: HouseChannel(name = "", number = Channels.nextNumber(all)) }
-            .onFailure { error = it.message ?: "Couldn't load the channels" }
+            .onFailure { error = it.message ?: "Could not load the channels" }
     }
     fun save(startOver: Boolean) {
         val c = channel ?: return
@@ -75,7 +75,7 @@ fun ChannelEditorScreen(server: MediaServer, channelId: String?, onDone: () -> U
         busy = true
         error = null
         scope.launch {
-            runCatching { server.saveChannel(c, startOver) }.onSuccess { onDone() }.onFailure { error = it.message ?: "Couldn't save" }
+            runCatching { server.saveChannel(c, startOver) }.onSuccess { onDone() }.onFailure { error = it.message ?: "Could not save" }
             busy = false
         }
     }
@@ -233,7 +233,7 @@ private fun LineupEditor(server: MediaServer, sources: List<ChannelSource>, onCh
         found = runCatching { ChannelsViewModel.findSources(server, query) }.getOrDefault(emptyList()).take(12)
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (sources.isEmpty()) Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (sources.isEmpty()) Text("Nothing added yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         sources.forEachIndexed { i, s ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${i + 1}. ${s.name}", modifier = Modifier.width(340.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -94,7 +94,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
 
             // ---- Microphone (sound clips) ----
             if (kind.listens) {
-                val rec = openMicrophone(rate) ?: return@withContext WatchCapture(error = "The microphone couldn't be used")
+                val rec = openMicrophone(rate) ?: return@withContext WatchCapture(error = "The microphone could not be used")
                 audio = rec
                 rec.startRecording()
                 audioThread = Thread {
@@ -154,7 +154,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
                     }
                 }
                 device = opened
-                if (opened == null) cameraError = "The camera couldn't be opened"
+                if (opened == null) cameraError = "The camera could not be opened"
                 else {
                     val surface = images.surface
                     @Suppress("DEPRECATION")
@@ -165,7 +165,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
                         }, handler)
                     }
                     session = s
-                    if (s == null) cameraError = "The camera couldn't be used"
+                    if (s == null) cameraError = "The camera could not be used"
                     else {
                         val compRange = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
                         val compStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat()

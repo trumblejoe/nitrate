@@ -160,7 +160,7 @@ class JellyfinContractTest {
         assertEquals(playlistAsks, asked.count { it.contains("/Playlists/") })
         // Not found either way (a library the account lacks, a parental rating): said in words, not as a 404.
         val e = runCatching { c.getItem("00000000-0000-0000-0000-000000000001") }.exceptionOrNull()
-        assertTrue("$e", e is dev.nitrate.core.ItemUnavailable && e.message!!.startsWith("You can't open this on this server"))
+        assertTrue("$e", e is dev.nitrate.core.ItemUnavailable && e.message!!.startsWith("You cannot open this on this server"))
     }
 
     @Test
@@ -340,7 +340,7 @@ class JellyfinContractTest {
         client.followedSeries()
         // What the server reports doing with this device's stream.
         val conversion = client.serverConversion()!!
-        assertEquals("Picture converted to HEVC 3840×2160 on Intel Quick Sync (the server's setting) at 41 fps (the film is 23.976 fps: keeps up); sound copied untouched", conversion.describe(23.976f))
+        assertEquals("Picture converted to HEVC 3840×2160 on Intel Quick Sync (the server's setting) at 41 fps (the film is 23.976 fps: keeps up); audio copied untouched", conversion.describe(23.976f))
         client.watchedSeries()
         // An admin also gets how the server converts, with tone mapping off flagged.
         val converting = client.serverSettings().groups.single { it.title == "Converting on the server" }

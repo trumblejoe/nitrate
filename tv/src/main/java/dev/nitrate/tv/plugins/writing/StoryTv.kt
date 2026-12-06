@@ -199,7 +199,7 @@ private fun SceneDetail(ctx: StoryContext, sceneId: String, onDone: () -> Unit) 
             FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }) { Text("Not set") }
             SceneStatus.entries.forEach { st -> FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }) { Text(st.label) } }
         }
-        Text("Writing it", style = MaterialTheme.typography.labelLarge)
+        Text("Who is writing it", style = MaterialTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(meta.assigneeId == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) }) { Text("No one") }
             ctx.people.forEach { p -> FilterChip(meta.assigneeId == p.id, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = p.id to p.name))) }) { Text(p.name) } }
@@ -384,7 +384,7 @@ private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.St
                 }
             },
             headlineContent = { Text("${e.userName} $what") },
-            supportingContent = { Text(whenText(e.atMs) + if (restorable) " · select to put it back like this" else "") },
+            supportingContent = { Text(whenText(e.atMs) + if (restorable) " · select to restore this version" else "") },
         )
     }
 }
@@ -395,7 +395,7 @@ private fun HistoryTv(ctx: StoryContext, history: dev.nitrate.android.writing.St
 private fun ActivityTv(ctx: StoryContext, onOpen: (Activity) -> Unit) {
     val history = ctx.history
     if (history == null) {
-        Text("History starts once it's shared", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("History starts once it is shared", color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     val log by produceState<List<ScriptEdit>?>(null) { value = runCatching { history.log() }.getOrNull() ?: emptyList() }

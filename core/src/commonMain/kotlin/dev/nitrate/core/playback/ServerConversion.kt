@@ -93,10 +93,10 @@ data class ServerConversion(
             fps?.takeIf { it > 0 }?.let { append(if (parts != null) ", running at ${it.toInt()} fps" else " at ${it.toInt()} fps") }
             filmFps?.takeIf { it > 0 && fps != null }?.let { f ->
                 append(" (the film is ${PlaybackPredictor.hz(f)} fps: ")
-                append(if (keepsUp(f) == true) "keeps up)" else "can't keep up, expect pauses)")
+                append(if (keepsUp(f) == true) "keeps up)" else "cannot keep up; expect pauses)")
             }
         }
-        append("; sound ")
+        append("; audio ")
         append(if (audioDirect == true) "copied untouched" else "converted" + (audioCodec?.let { " to ${codecLabel(it)}" } ?: "") + (PlaybackPredictor.channels(audioChannels)?.let { " $it" } ?: ""))
     }
 }

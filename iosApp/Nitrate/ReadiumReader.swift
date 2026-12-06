@@ -24,17 +24,17 @@ final class ReadiumReader: NSObject, NitrateBookReader {
         Task { @MainActor in
             guard let url = FileURL(path: path, isDirectory: false),
                   case .success(let asset) = await assetRetriever.retrieve(url: url)
-            else { return opened("This EPUB can't be opened.") }
+            else { return opened("This EPUB cannot be opened.") }
             guard case .success(let publication) = await opener.open(asset: asset, allowUserInteraction: false)
-            else { return opened("This EPUB can't be opened (it may be protected).") }
+            else { return opened("This EPUB cannot be opened (it may be protected).") }
             var start = locator.flatMap(Self.locator(from:))
             if start == nil, progression > 0 { start = await publication.locate(progression: progression) }
             guard let navigator = try? EPUBNavigatorViewController(
                 publication: publication,
                 initialLocation: start,
                 config: .init(preferences: EPUBPreferences(theme: .dark))
-            ) else { return opened("This EPUB can't be shown.") }
-            guard let top = Self.topController() else { return opened("The reader couldn't open here.") }
+            ) else { return opened("This EPUB cannot be shown.") }
+            guard let top = Self.topController() else { return opened("The reader could not be opened.") }
             top.present(ReaderController(navigator: navigator, title: title, place: place), animated: true)
             opened(nil)
         }

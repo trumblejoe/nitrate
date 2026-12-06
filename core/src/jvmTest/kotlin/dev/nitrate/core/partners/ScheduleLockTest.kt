@@ -14,7 +14,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** "If someone plays ahead: Ask first / Don't allow" in a group's schedule, and where a playback started from a details page. */
+/** "If someone plays ahead: Ask first / Do not allow" in a group's schedule, and where a playback started from a details page. */
 class ScheduleLockTest {
     private fun ep(n: Int, played: Boolean = false) =
         MediaItem("e1-$n", "Episode $n", ItemKind.EPISODE, seriesId = "bear", seasonNumber = 1, indexNumber = n, user = UserState(played = played))
@@ -65,9 +65,9 @@ class ScheduleLockTest {
         assertEquals("Binge", GroupSchedule(locked = true).label)
         assertFalse(group("g", sam, GroupSchedule(locked = true)).locked)
         assertTrue(group("g", sam, weekly.copy(locked = true)).locked)
-        assertEquals("Don't allow", weekly.copy(locked = true).playAhead)
+        assertEquals("Do not allow", weekly.copy(locked = true).playAhead)
         assertEquals("Ask first", weekly.playAhead)
-        assertTrue(weekly.copy(locked = true).terms.contains("Playing ahead isn't allowed"))
+        assertTrue(weekly.copy(locked = true).terms.contains("Playing ahead is not allowed"))
         assertTrue(weekly.terms.contains("Nothing is locked"))
         assertTrue(GroupSchedule(together = true, locked = true).terms.contains("plays only when you watch it together"))
         // The old SoftLock is never read as the new choice.
@@ -82,7 +82,7 @@ class ScheduleLockTest {
             assertEquals("Opens Thursday 7pm", refused.title)
             assertEquals(listOf("OK"), refused.choices.map { it.label })
             assertEquals(GuardAction.Cancel, refused.choices.single().action)
-            assertTrue(refused.message, refused.message.contains("Sam") && refused.message.contains("doesn't allow playing ahead"))
+            assertTrue(refused.message, refused.message.contains("Sam") && refused.message.contains("does not allow playing ahead"))
             // Everything after it too.
             assertEquals(listOf("OK"), ask(plugin.beforePlay(eps[3], host, origin)).choices.map { it.label })
             // Catching up to what's out stays free.
@@ -99,7 +99,7 @@ class ScheduleLockTest {
     @Test fun aSessionIsNotStartedOnWhatTheLockRefuses() = runBlocking {
         val plugin = WatchPartnersPlugin()
         val host = PluginHost(server(group("g1", sam, weekly.copy(locked = true))), noStore, Session(emptyList()))
-        assertTrue(plugin.refusedInSession(host, "g1", eps[2])!!.contains("doesn't allow playing ahead"))
+        assertTrue(plugin.refusedInSession(host, "g1", eps[2])!!.contains("does not allow playing ahead"))
         assertNull(plugin.refusedInSession(host, "g1", eps[1]))
         // Seen already, another group, or Ask first: nothing stops the session.
         assertNull(plugin.refusedInSession(host, "g1", eps[2].copy(user = UserState(played = true))))
@@ -115,7 +115,7 @@ class ScheduleLockTest {
         val host = PluginHost(server(g), noStore, session)
         for (origin in origins) {
             val only = ask(plugin.beforePlay(eps[2], host, origin))
-            assertEquals("Sam hasn't watched this yet", only.title)
+            assertEquals("Sam has not watched this yet", only.title)
             assertEquals(listOf("Start a Group Watch Session", "We're in the same room", "Not now"), only.choices.map { it.label })
             assertEquals(GuardDecision.Allow, plugin.beforePlay(eps[1], host, origin))
         }
@@ -166,11 +166,11 @@ class ScheduleLockTest {
         // Sam's group says not out yet (ask first); Kim's plays only together: watching together wins.
         val both = PluginHost(server(group("g1", sam, weekly), group("g2", kim, GroupSchedule(together = true, locked = true))), noStore, Session(emptyList()))
         val only = ask(plugin.beforePlay(eps[2], both))
-        assertEquals("Kim hasn't watched this yet", only.title)
+        assertEquals("Kim has not watched this yet", only.title)
         assertFalse(only.choices.any { it.label == "Watch individually" })
         // Nothing locked in either: the first group's question, as before.
         val open = PluginHost(server(group("g1", sam, GroupSchedule(together = true)), group("g2", kim, GroupSchedule(together = true))), noStore, Session(emptyList()))
-        assertEquals("Sam hasn't watched this yet", ask(plugin.beforePlay(eps[2], open)).title)
+        assertEquals("Sam has not watched this yet", ask(plugin.beforePlay(eps[2], open)).title)
     }
 
     @Test fun aDetailsPageOpenedFromAGroupsCardPlaysFromThatCard() = runBlocking {

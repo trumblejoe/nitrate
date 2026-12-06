@@ -217,7 +217,7 @@ fun WatchAskPrompt(actions: AppActions, inPlayer: Boolean) {
     problem?.takeIf { asking == null && due == null }?.let { p ->
         NitrateDialog(
             onDismissRequest = { problem = null },
-            title = { Text("Couldn't start the Group Watch Session") },
+            title = { Text("Could not start the Group Watch Session") },
             text = { Text(p) },
             confirmButton = { TextButton(onClick = { problem = null }) { Text("OK") } },
         )

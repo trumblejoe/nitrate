@@ -129,7 +129,7 @@ private suspend fun load(context: Context, kind: WidgetKind): Shown = withContex
     }
     // Offline: what it showed last time.
     val old = runCatching { json.decodeFromString(ListSerializer(WidgetCardJson.serializer()), kept.readText()) }.getOrNull().orEmpty()
-    Shown(old.map { c -> c.card() to File(dir, "${c.itemId}.png").takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }, if (old.isEmpty()) "Can't reach your server" else null)
+    Shown(old.map { c -> c.card() to File(dir, "${c.itemId}.png").takeIf { it.exists() }?.let { android.graphics.BitmapFactory.decodeFile(it.path) } }, if (old.isEmpty()) "Cannot reach your server" else null)
 }
 
 /** A small copy of the picture, kept beside the cards so the widget still shows it offline. */

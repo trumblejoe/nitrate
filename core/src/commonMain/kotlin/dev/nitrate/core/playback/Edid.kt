@@ -82,9 +82,9 @@ data class EdidFacts(
         fun named(k: String) = when (k) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> k }
         return buildList {
             val unreported = hdr.filter { it !in androidHdr }
-            if (unreported.isNotEmpty()) add("$who lists ${unreported.joinToString(", ") { named(it) }}, but Android doesn't report ${if (unreported.size == 1) "it" else "them"} on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)")
+            if (unreported.isNotEmpty()) add("$who lists ${unreported.joinToString(", ") { named(it) }}, but Android does not report ${if (unreported.size == 1) "it" else "them"} on this display: the box's display settings (Dolby Vision on; Fire TV: Dynamic range Adaptive)")
             val unlisted = androidHdr.filter { it in setOf("HDR10", "HLG", "DOVI", "HDR10Plus") && it !in hdr }
-            if (unlisted.isNotEmpty()) add("Android reports ${unlisted.joinToString(", ") { named(it) }}, but $who doesn't list ${if (unlisted.size == 1) "it" else "them"}: another device in between, or its input's HDR setting off")
+            if (unlisted.isNotEmpty()) add("Android reports ${unlisted.joinToString(", ") { named(it) }}, but $who does not list ${if (unlisted.size == 1) "it" else "them"}: another device in between, or its input's HDR setting is off")
         }
     }
     /**
@@ -102,7 +102,7 @@ data class EdidFacts(
     /** "LG TV SSCR2 · picture 40 ms, sound 0 ms · Dolby Digital Plus with Atmos, Dolby TrueHD, DTS-HD MA / DTS:X, PCM 8 ch". */
     fun describe(): String = listOfNotNull(
         name.ifBlank { maker }.takeIf { it.isNotBlank() },
-        listOfNotNull(videoLatencyMs?.let { "picture $it ms" }, audioLatencyMs?.let { "sound $it ms" }).takeIf { it.isNotEmpty() }?.joinToString(", "),
+        listOfNotNull(videoLatencyMs?.let { "picture $it ms" }, audioLatencyMs?.let { "audio $it ms" }).takeIf { it.isNotEmpty() }?.joinToString(", "),
         (formats.map { formatName(it) } + listOfNotNull(pcmChannels?.let { "PCM $it ch" })).takeIf { it.isNotEmpty() }?.joinToString(", "),
         speakerLayout?.let { l -> "speakers ${l.label}" + (heightSpeakers.takeIf { it > 0 }?.let { ".$it" } ?: "") },
         hdr.takeIf { it.isNotEmpty() }?.joinToString(", ") { when (it) { "DOVI" -> "Dolby Vision"; "HDR10Plus" -> "HDR10+"; else -> it } }
@@ -132,9 +132,9 @@ data class EdidFacts(
         val compared = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd")
         return buildList {
             val unsent = compared.filter { it in formats && it !in claims }
-            if (unsent.isNotEmpty()) add("$who lists ${unsent.joinToString(", ") { formatName(it) }}, but this box doesn't send ${if (unsent.size == 1) "it" else "them"} untouched: the box's sound settings (Surround: Auto or Best available, not Stereo or PCM), or the box can't")
+            if (unsent.isNotEmpty()) add("$who lists ${unsent.joinToString(", ") { formatName(it) }}, but this box does not send ${if (unsent.size == 1) "it" else "them"} untouched: the box's sound settings (Surround: Auto or Best available, not Stereo or PCM), or the box cannot")
             val unlisted = compared.filter { it in claims && it !in formats }
-            if (unlisted.isNotEmpty()) add("This box says it can send ${unlisted.joinToString(", ") { formatName(it) }} untouched, but $who doesn't list ${if (unlisted.size == 1) "it" else "them"}: the device's input settings, or another device in between")
+            if (unlisted.isNotEmpty()) add("This box says it can send ${unlisted.joinToString(", ") { formatName(it) }} untouched, but $who does not list ${if (unlisted.size == 1) "it" else "them"}: the device's input settings, or another device in between")
         }
     }
 

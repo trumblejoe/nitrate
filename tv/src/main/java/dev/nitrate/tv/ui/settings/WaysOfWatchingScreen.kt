@@ -45,7 +45,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
     suspend fun reload() {
-        runCatching { container.householdWays(fresh = true) ?: error("No answer") }.onSuccess { ways = it; error = null }.onFailure { error = "Couldn't ask the server: ${it.message}" }
+        runCatching { container.householdWays(fresh = true) ?: error("No response") }.onSuccess { ways = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
     }
     LaunchedEffect(available) { if (available) reload() }
     // Focus lands on the first language once they're in (never left nowhere).
@@ -60,9 +60,9 @@ fun WaysOfWatchingScreen(container: AppContainer) {
                 Text("Starting ways of watching", style = MaterialTheme.typography.headlineMedium)
                 Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
-                    !available -> Text("Needs the Nitrate Companion on the server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    ways == null -> Text("Asking the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ways == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -93,7 +93,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
                         onClick = {
                             editing = null
                             scope.launch {
-                                runCatching { container.setHouseholdWay(line.language, way) }.onFailure { error = "Couldn't save: ${it.message}" }
+                                runCatching { container.setHouseholdWay(line.language, way) }.onFailure { error = "Could not save: ${it.message}" }
                                 reload()
                             }
                         },

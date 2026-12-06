@@ -93,7 +93,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
         }
         item { Toggle("Play something first", null, pre.on, Modifier.focusRequester(first)) { update { it.copy(on = !it.on) } } }
         item { Toggle("Before films", null, pre.films, enabled = live) { update { it.copy(films = !it.films) } } }
-        item { Toggle("Before episodes", "First of a sitting", pre.episodes, enabled = live) { update { it.copy(episodes = !it.episodes) } } }
+        item { Toggle("Before episodes", "Only the first in a sitting", pre.episodes, enabled = live) { update { it.copy(episodes = !it.episodes) } } }
 
         item { Heading("On black") }
         item {
@@ -134,7 +134,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
                     selected = false, enabled = live && usable,
                     onClick = { update { it.copy(scenes = if (scene in it.scenes) it.scenes - scene else it.scenes + scene) } },
                     headlineContent = { Text(scene.label) },
-                    supportingContent = { Text("${scene.detail} · " + when { hasClip -> "film"; scene.drawn -> "drawn"; else -> "needs its film clip, not in this build" }) },
+                    supportingContent = { Text("${scene.detail} · " + when { hasClip -> "film"; scene.drawn -> "drawn"; else -> "requires its film clip (not in this build)" }) },
                     trailingContent = { Switch(checked = scene in pre.scenes, onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )
@@ -143,7 +143,7 @@ fun PrerollSettingsScreen(container: AppContainer) {
         }
 
         item { Heading("Videos") }
-        item { Toggle("The server's intros", "Needs a cinema-mode plugin", pre.serverIntros, enabled = live) { update { it.copy(serverIntros = !it.serverIntros) } } }
+        item { Toggle("The server's intros", "Requires a cinema-mode plugin", pre.serverIntros, enabled = live) { update { it.copy(serverIntros = !it.serverIntros) } } }
         item { Choice("At most", null, "${pre.maxIntros}", enabled = live && pre.serverIntros) { update { it.copy(maxIntros = it.maxIntros % 3 + 1) } } }
         item { Choice("Your own pre-roll videos", "A playlist or collection", pre.ownVideos?.name ?: "None", enabled = live) { choosingVideos = true } }
     }

@@ -18,8 +18,8 @@ object OpenSource {
         OpenSourceComponent(
             "FFmpeg", "GNU LGPL 2.1 or later", "LGPL-2.1.txt", "https://ffmpeg.org",
             note = "Decodes DTS, Dolby TrueHD, Dolby Digital (Plus), ALAC, MPEG audio (MP1, MP2, MP3) and Opus with more than two channels, and H.264 (including 10-bit), MPEG-2, " +
-                "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device can't. Built from FFmpeg release/6.0 with only " +
-                "those decoders (plus libswscale and libswresample) and nothing GPL or non-free; it's a separate library " +
+                "MPEG-4 Part 2, VC-1, VP9 and (through dav1d) AV1 video up to 1080p, when the device cannot. Built from FFmpeg release/6.0 with only " +
+                "those decoders (plus libswscale and libswresample) and nothing GPL or non-free; it is a separate library " +
                 "(libffmpegJNI.so) the app loads at run time. Source: https://ffmpeg.org/download.html; build script and " +
                 "options: tools/build-ffmpeg.sh in https://github.com/trumblejoe/nitrate.",
         ),
@@ -67,7 +67,7 @@ object OpenSource {
         ),
         OpenSourceComponent(
             "mpv, via MPVKit (iPhone and iPad)", "GNU LGPL 3.0 (the LGPL build)", "LGPL-3.0.txt", "https://github.com/mpvkit/MPVKit",
-            note = "The iPhone/iPad app only: plays what Apple's player can't (styled subtitles exactly, DTS and TrueHD, " +
+            note = "The iPhone/iPad app only: plays what Apple's player cannot (styled subtitles exactly, DTS and TrueHD, " +
                 "Hi10P, MKV and other containers as they are). MPVKit 1.1.0-n9.0.2's LGPL product, never its GPL one: " +
                 "libmpv with FFmpeg, libplacebo and libass (LGPL), MoltenVK (Apache 2.0), dav1d (BSD), FreeType, HarfBuzz, " +
                 "FriBidi, GnuTLS/Nettle (LGPL) and their own licences. Sources: https://github.com/mpvkit/MPVKit and the " +

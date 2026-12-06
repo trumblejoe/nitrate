@@ -44,7 +44,7 @@ class PlaybackDoctorTest {
         val d = PlaybackDoctor.diagnose(plan(reasons = listOf("AudioCodecNotSupported")), caps(), PlaybackSettings())
         assertEquals(PlaybackQuality.SOUND_CONVERTED, d.quality)
         val f = d.findings.single()
-        assertTrue(f.text, "Dolby TrueHD" in f.text && "picture isn't touched" in f.text)
+        assertTrue(f.text, "Dolby TrueHD" in f.text && "picture is not touched" in f.text)
         assertEquals(PlaybackFix.UseAudio(2, "Switch to English AC3 5.1", "This track plays as it is here."), f.fixes.single())
     }
 
@@ -111,7 +111,7 @@ class PlaybackDoctorTest {
             caps(), PlaybackSettings(),
         )
         val f = d.findings.single()
-        assertTrue(f.title, "can't decode AV1" in f.title)
+        assertTrue(f.title, "cannot decode AV1" in f.title)
         assertEquals("s2", (f.fixes[0] as PlaybackFix.UseVersion).versionId)
         assertEquals(SettingsChange.ForceAllow("av1"), (f.fixes[1] as PlaybackFix.Change).change)
     }

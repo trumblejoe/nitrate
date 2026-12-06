@@ -377,7 +377,7 @@ private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> U
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = "You're here" },
+        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = "You are here" },
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(8.dp).background(if (entry.selected) accent else Color.Transparent, CircleShape))

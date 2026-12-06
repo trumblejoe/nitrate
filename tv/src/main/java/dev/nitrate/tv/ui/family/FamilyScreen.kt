@@ -76,14 +76,14 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             item {
                 ListItem(selected = false, onClick = { pad = "set" }, modifier = Modifier.focusRequester(first),
                     headlineContent = { Text("Set a parent PIN") },
-                    supportingContent = { Text("Needed to lock grown-up titles") })
+                    supportingContent = { Text("Required to lock grown-up titles") })
             }
         } else {
             item { Text("Locked titles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) }
             item {
                 ListItem(selected = false, onClick = { choosingAge = true }, modifier = Modifier.focusRequester(first),
                     headlineContent = { Text("Lock titles rated above") },
-                    supportingContent = { Text("Hidden until unlocked, and the PIN before they play") },
+                    supportingContent = { Text("Hidden until unlocked, and the PIN is asked for before they play") },
                     trailingContent = { Text(lockAgeLabel(lock.aboveAge)) })
             }
             if (lock.on) {
@@ -101,7 +101,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
             }
             item { Text("Children's profiles", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) }
             // With the Companion: kept there for every one of the child's devices; set by accounts that manage the server.
-            if (onServer) item { Text("Every device of theirs", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
+            if (onServer) item { Text("On all of their devices", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
             if (displayProfiles.isEmpty()) item {
                 ListItem(selected = false, onClick = {}, enabled = false, headlineContent = { Text("Make a display profile for each child first") },
                     supportingContent = { Text("Settings → Display profile") })
@@ -151,7 +151,7 @@ fun FamilyScreen(container: AppContainer, onBack: () -> Unit, startOpen: Boolean
         val yes = remember { FocusRequester() }
         TvDialog({ suggestEasy = null }) {
             Text("Easy mode for $name too?", style = MaterialTheme.typography.headlineSmall)
-            Text("Bigger words, fewer menus.", style = MaterialTheme.typography.bodyMedium)
+            Text("Bigger text, fewer menus.", style = MaterialTheme.typography.bodyMedium)
             ListItem(selected = false, onClick = {
                 scope.launch { userId?.let { u -> container.displaySettings.savePrefs(u, container.displaySettings.prefs(u).first().withEasyMode(true)) }; suggestEasy = null }
             }, headlineContent = { Text("Use easy mode") }, modifier = Modifier.focusRequester(yes))
@@ -202,7 +202,7 @@ fun ChildLimitsDialog(name: String, limits: dev.nitrate.core.family.ChildLimits?
             Choice("Wake up", dev.nitrate.core.family.ScreenTime.clockLabel(limits.wakeUp)) { limits.copy(wakeUp = c.next(c.wakeUp, limits.wakeUp)) }
             Choice("One more at bedtime", c.oneMoreLabel(limits.oneMoreMinutes)) { limits.copy(oneMoreMinutes = c.next(c.oneMore, limits.oneMoreMinutes)) }
             ListItem(selected = false, onClick = { onChange(limits.copy(windDown = !limits.windDown)) },
-                headlineContent = { Text("Wind down") }, supportingContent = { Text("The last minutes dimmer and quieter") },
+                headlineContent = { Text("Wind down") }, supportingContent = { Text("The last minutes are dimmer and quieter") },
                 trailingContent = { Switch(checked = limits.windDown, onCheckedChange = null) })
         }
     }

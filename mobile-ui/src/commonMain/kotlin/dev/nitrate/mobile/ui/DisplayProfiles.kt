@@ -65,7 +65,7 @@ private fun DisplayProfilesDialog(actions: AppActions, user: String, mine: List<
         NitrateDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete “${p.name}” everywhere?") },
-            text = { Text("Every device using it goes back to its built-in profile. This can't be undone.") },
+            text = { Text("Every device using it goes back to its built-in profile. This cannot be undone.") },
             confirmButton = { TextButton(onClick = { scope.launch { store.deleteProfile(user, p.id); deleting = null } }) { Text("Delete") } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep it") } },
         )

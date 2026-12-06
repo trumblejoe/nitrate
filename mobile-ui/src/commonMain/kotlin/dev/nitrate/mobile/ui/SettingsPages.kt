@@ -109,7 +109,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                 troubles.forEach { t ->
                     item {
                         ListItem(
-                            headlineContent = { Text("⚠ ${t.headline}") },
+                            headlineContent = { Text("Warning: ${t.headline}") },
                             supportingContent = if (t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE)) null else { { Text(t.tally.label.substringBefore(" · ")) } },
                             trailingContent = {
                                 androidx.compose.foundation.layout.Row {
@@ -213,7 +213,7 @@ fun SettingsPageScreen(actions: AppActions, page: SettingsPage) {
                     report?.let { (r, notes) ->
                         ListItem(
                             headlineContent = { Text("HDMI device report") },
-                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text("⚠ $it", color = accentColor()) } } },
+                            supportingContent = { Column { Text(r.describe()); notes.forEach { Text("Warning: $it", color = accentColor()) } } },
                         )
                     }
                 }
@@ -394,12 +394,12 @@ internal fun LazyListScope.pluginSettings(actions: AppActions) {
                         }
                         dev.nitrate.core.partners.WatchPartnersPlugin.ID -> if (partnersAvailable(actions)) PluginLink("Watch groups", null) {
                             actions.nav.navigate(WatchPartnersRoute)
-                        } else PluginNote("Needs Nitrate Companion on your server")
+                        } else PluginNote("Requires the Nitrate Companion on your server")
                         dev.nitrate.core.channels.ChannelsPlugin.id -> {
                             val companion by c.companion.collectAsState()
                             if (companion?.features?.contains(dev.nitrate.core.channels.ChannelsPlugin.FEATURE) == true) PluginLink("Open Channels", null) {
                                 actions.nav.navigate(ChannelsRoute)
-                            } else PluginNote("Needs Nitrate Companion on your server")
+                            } else PluginNote("Requires the Nitrate Companion on your server")
                         }
                         else -> Unit
                     }
@@ -588,7 +588,7 @@ internal fun Capability(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Text(
-                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) "Device supports it" else "Device doesn't report it") +
+                (if (cap.id == dev.nitrate.core.playback.ToneMapping.ID) "HDR on this screen without HDR" + (caps?.let { c -> dev.nitrate.core.playback.ToneMapping.leftAsHdr(c, settings) }?.let { " · $it" } ?: "") else if (cap.claimed) "Device supports it" else "Device does not report it") +
                     (decodedBy?.let { " · decoded by $it" } ?: "") +
                     (dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id)?.let { " · $it" } ?: ""),
             )
@@ -674,7 +674,7 @@ internal fun RemoteTargets(actions: AppActions) {
     val list = rememberRemoteDevices(actions)?.let { it.getOrNull() ?: emptyList() }
     Column {
         when {
-            list == null -> ListItem(headlineContent = { Text("Looking for devices…") })
+            list == null -> ListItem(headlineContent = { Text("Searching for devices…") })
             list.isEmpty() -> ListItem(headlineContent = { Text("No devices to control") }, supportingContent = { Text("Open Nitrate or Jellyfin on your TV") })
             else -> list.forEach { t ->
                 ListItem(
@@ -748,11 +748,11 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater, desk
                 Text(
                     when (val s = state) {
                         dev.nitrate.android.update.UpdateState.Checking -> "Checking…"
-                        dev.nitrate.android.update.UpdateState.UpToDate -> "You're up to date"
+                        dev.nitrate.android.update.UpdateState.UpToDate -> "Nitrate is up to date"
                         is dev.nitrate.android.update.UpdateState.Available -> "${s.release.title} is available"
                         is dev.nitrate.android.update.UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
                         is dev.nitrate.android.update.UpdateState.Installing -> "Installing…"
-                        else -> if (channel == dev.nitrate.core.update.UpdateChannel.NONE) "Local build; doesn't update" else if (channel == dev.nitrate.core.update.UpdateChannel.BETA) "Stable and beta updates" else "Stable updates"
+                        else -> if (channel == dev.nitrate.core.update.UpdateChannel.NONE) "Local build; does not update" else if (channel == dev.nitrate.core.update.UpdateChannel.BETA) "Stable and beta updates" else "Stable updates"
                     },
                 )
             },
@@ -776,7 +776,7 @@ internal fun UpdatesSection(updater: dev.nitrate.android.update.AppUpdater, desk
 /** Under "Install updates automatically": when it happens here, or why this device still asks. */
 internal fun installNote(quietly: Boolean, desktop: Boolean): String = when {
     !quietly && desktop -> "Only the installed copy updates itself; this one opens the download page"
-    !quietly -> "This device asks once: after Nitrate has updated itself one time (Android 12 and later), the next ones need nothing"
+    !quietly -> "This device asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no approval"
     desktop -> "Downloaded quietly, installed as you close Nitrate"
     else -> "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
 }
@@ -815,7 +815,7 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
         title = { Text("Restart the server now?") },
-        text = { Text("Everyone on the server is cut off for a minute or two.") },
+        text = { Text("Everyone on the server is disconnected for a minute or two.") },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { confirming = false; scope.launch { note = c.restartForCompanionUpdate() ?: "Restarting the server…" } }) { Text("Restart") } },
         dismissButton = { androidx.compose.material3.TextButton(onClick = { confirming = false }) { Text("Not now") } },
     )
@@ -850,7 +850,7 @@ internal fun ScriptSyncSettings(actions: AppActions) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text("Sync scripts with", style = MaterialTheme.typography.titleSmall)
         if (!available) Text(
-            "Needs Nitrate Companion on your server",
+            "Requires the Nitrate Companion on your server",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -880,7 +880,7 @@ fun ReceiverModelLine(
 ) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val chosen = playback.receiverModels[output.key]
-    Choice("Receiver model", chosen ?: "Choose", output.label) { open = true }
+    Choice("Receiver model", chosen ?: "Not set", output.label) { open = true }
     if (open) NitrateSheet(onDismissRequest = { open = false }) {
         val brands = androidx.compose.runtime.remember(output.name) { models(output.name) }
         // Receivers and soundbars announced on the home network, with their full model numbers.
@@ -905,7 +905,7 @@ fun ReceiverModelLine(
                 ListItem(headlineContent = { Text("Use \u201c$typed\u201d") }, modifier = Modifier.clickable { choose(typed) })
             }
             if (typed.isEmpty()) {
-                if (nearby == null) Text("Looking on your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (nearby == null) Text("Searching your network…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 nearby.orEmpty().forEach { d ->
                     val series = dev.nitrate.core.playback.ReceiverModels.seriesOf(d.model, brands, d.brand)
                     val value = series?.model ?: d.model

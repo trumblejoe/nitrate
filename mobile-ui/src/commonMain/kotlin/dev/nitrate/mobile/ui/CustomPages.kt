@@ -79,7 +79,7 @@ fun CustomPagesSection(actions: AppActions) {
         }
         if (pages.isEmpty()) {
             Text(
-                "None yet",
+                "No pages yet",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding),

@@ -73,7 +73,7 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             Button(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = true)) }) { Text("Turn on") }
             return@Column
         }
-        if (chat.recent.isEmpty()) Text("Nothing yet up to here.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        if (chat.recent.isEmpty()) Text("No messages up to this point.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         chat.recent.forEach { m ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(m.name, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)

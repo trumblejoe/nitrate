@@ -98,6 +98,6 @@ data class GroupSetup(
         fun newBatchId(): String = kotlin.uuid.Uuid.random().toString()
 
         /** What the invite says once sent (whether the account exists is never told). */
-        const val SENT = "Sent. If that's someone on this server, they'll see it next time they open Nitrate."
+        const val SENT = "Sent. If this person is on this server, they will see it the next time they open Nitrate."
     }
 }

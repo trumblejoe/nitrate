@@ -55,7 +55,7 @@ data class NightQueued(
         year?.toString(),
         runtimeMs?.takeIf { it > 0 }?.let { dev.nitrate.core.model.formatRuntime(it) },
         addedBy?.let { "added by $it" },
-        "$ups up",
+        if (ups == 1) "1 vote" else "$ups votes",
     ).joinToString(" · ")
 }
 
@@ -85,8 +85,8 @@ object NightWords {
 
     /** "Guests: scan to add titles and vote" and the rules under it. */
     fun rules(rules: GuestRules?, libraryNames: Map<String, String>, guests: Int): String {
-        val r = rules ?: return "Guests can't join"
-        if (!r.open) return "Guests can't join right now"
+        val r = rules ?: return "Guests cannot join"
+        if (!r.open) return "Guests cannot join right now"
         val from = r.libraryIds.mapNotNull { libraryNames[it] }.ifEmpty { listOf("nothing yet") }.joinToString(", ")
         val rating = r.maxAge?.let { age -> " · " + (AgeLimit.entries.firstOrNull { it.maxAge == age }?.label ?: "$age+") }.orEmpty()
         return "Adding from $from$rating · ${if (guests == 1) "1 guest" else "$guests guests"} of ${MAX_GUESTS}"

@@ -153,7 +153,7 @@ private fun GroupMain(
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
-        "We're in the same room",
+        "We are in the same room",
         if (chip.roomNames.isEmpty()) null else "Here: " + WithChip.and(chip.roomNames),
     ) { go(GroupPage.ROOM) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -247,7 +247,7 @@ private fun Conversation(
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: "Couldn't send" }
+                .onFailure { sendProblem = it.message ?: "Could not send" }
         }
     }
     // Which conversation this is (chosen before playing), and Turn off for this playback.
@@ -265,7 +265,7 @@ private fun Conversation(
     if (missed.isNotEmpty()) TextButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
     LazyColumn(Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 300.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (history.isEmpty()) item {
-            Text("Nothing yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(history, key = { it.id }) { n ->
             Column {
@@ -325,8 +325,8 @@ internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPi
 @Composable
 private fun RoomPicker(chip: WithChip, group: dev.nitrate.core.partners.WatchGroup, onDone: (List<String>) -> Unit, onBack: () -> Unit) {
     var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == group.id }?.present?.toSet() ?: group.others.map { it.id }.toSet()) }
-    Text("We're in the same room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Text("Who's here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("We are in the same room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text("Who is here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
     group.others.forEach { p ->
         Row(
             Modifier.fillMaxWidth().toggleable(value = p.id in here, role = Role.Checkbox) { on -> here = if (on) here + p.id else here - p.id }.padding(vertical = 6.dp),
@@ -337,7 +337,7 @@ private fun RoomPicker(chip: WithChip, group: dev.nitrate.core.partners.WatchGro
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { onDone(group.others.map { it.id }.filter { it in here }) }) { Text(if (here.isEmpty()) "Nobody else here" else "Done") }
+        TextButton(onClick = { onDone(group.others.map { it.id }.filter { it in here }) }) { Text(if (here.isEmpty()) "Nobody else is here" else "Done") }
         TextButton(onClick = onBack) { Text("Back") }
     }
 }

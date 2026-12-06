@@ -277,7 +277,7 @@ class Trips(
                     local.put(SAID + trip.id, READY)
                 }
                 r.late && said == null -> {
-                    notifier().tripNews(trip.id, "${trip.name} won't be packed in time", "${r.done} of ${r.titles} so far. Pick a smaller quality or fewer titles, or keep this ${mine.kind} on Wi-Fi.")
+                    notifier().tripNews(trip.id, "${trip.name} will not be packed in time", "${r.done} of ${r.titles} so far. Pick a smaller quality or fewer titles, or keep this ${mine.kind} on Wi-Fi.")
                     local.put(SAID + trip.id, LATE)
                 }
             }

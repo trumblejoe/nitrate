@@ -65,7 +65,7 @@ class EdidTest {
         assertEquals("1.1.0.0", f.address)
         // The picture takes 60 ms longer than the sound: start the sound 60 ms later.
         assertEquals(60, f.suggestedDelayMs)
-        assertTrue(f.describe().startsWith("LG TV SSCR2 · picture 80 ms, sound 20 ms · Dolby Digital Plus, Dolby Digital Plus with Atmos"), f.describe())
+        assertTrue(f.describe().startsWith("LG TV SSCR2 · picture 80 ms, audio 20 ms · Dolby Digital Plus, Dolby Digital Plus with Atmos"), f.describe())
     }
 
     @Test
@@ -120,7 +120,7 @@ class EdidTest {
         val output = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8)
         val device = AvSync.deviceKey(output.key, tunneled = false)
         val offer = ReceiverFixes.reportedOffer(PlaybackSettings(), device, output.label, Edid.parse(edid()))!!
-        assertEquals("LG TV SSCR2 reports picture 80 ms, sound 20 ms: audio sync +60 ms", offer.headline)
+        assertEquals("LG TV SSCR2 reports picture 80 ms, audio 20 ms: audio sync +60 ms", offer.headline)
         val taken = ReceiverFixes.take(PlaybackSettings(), offer)
         // Every way out and picture gets it.
         assertEquals(60, AvSync.delayFor(taken, device, "dts", "60", "hdr10"))
@@ -185,10 +185,10 @@ class EdidTest {
         val box = SoundOutput(OutputKind.HDMI, "DENON-AVR", 8, claims = listOf("ac3", "dts"))
         val notes = avr.disagreements(box)
         assertEquals(1, notes.size)
-        assertTrue(notes[0].startsWith("DENON-AVR lists Dolby Digital Plus, Dolby Digital Plus with Atmos, DTS-HD and DTS:X, Dolby TrueHD with Atmos, but this box doesn't send them untouched"), notes[0])
+        assertTrue(notes[0].startsWith("DENON-AVR lists Dolby Digital Plus, Dolby Digital Plus with Atmos, DTS-HD and DTS:X, Dolby TrueHD with Atmos, but this box does not send them untouched"), notes[0])
         // The box claims more than a stereo soundbar lists.
         val bar = real("yamaha-yas-207.hex").disagreements(SoundOutput(OutputKind.HDMI, "YAS-207", 2, claims = listOf("ac3")))
-        assertTrue(bar.single().startsWith("This box says it can send Dolby Digital untouched, but YAS-207 doesn't list it"), bar.single())
+        assertTrue(bar.single().startsWith("This box says it can send Dolby Digital untouched, but YAS-207 does not list it"), bar.single())
         // In agreement, or over ARC (the EDID is the TV's then): nothing to say.
         assertTrue(avr.disagreements(box.copy(claims = listOf("ac3", "eac3", "eac3joc", "dts", "dtshd", "truehd"))).isEmpty())
         assertTrue(avr.disagreements(box.copy(kind = OutputKind.HDMI_ARC)).isEmpty())
@@ -264,10 +264,10 @@ class EdidTest {
         assertEquals(listOf("HDR10", "HLG", "DOVI"), lg.hdr)
         // A Fire TV that reports only HDR10 on a Dolby Vision TV.
         val notes = lg.hdrNotes(setOf("HDR10"))
-        assertTrue(notes.single().startsWith("LG TV SSCR2 lists HLG, Dolby Vision, but Android doesn't report them"), notes.single())
+        assertTrue(notes.single().startsWith("LG TV SSCR2 lists HLG, Dolby Vision, but Android does not report them"), notes.single())
         assertTrue(lg.hdrNotes(setOf("HDR10", "HLG", "DOVI")).isEmpty())
         // Android reporting what the device doesn't list points at what's in between.
-        assertTrue(real("denon-avrhd.hex").hdrNotes(setOf("HDR10", "HLG", "DOVI")).single().startsWith("Android reports Dolby Vision, but DENON-AVRHD doesn't list it"))
+        assertTrue(real("denon-avrhd.hex").hdrNotes(setOf("HDR10", "HLG", "DOVI")).single().startsWith("Android reports Dolby Vision, but DENON-AVRHD does not list it"))
         assertEquals(1015, real("marantz-avr-mji0059-2022.hex").hdrMaxNits)
     }
 

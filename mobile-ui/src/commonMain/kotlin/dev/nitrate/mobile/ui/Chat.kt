@@ -154,14 +154,14 @@ fun ChatContent(chat: GroupChat, positionMs: () -> Long?, modifier: Modifier = M
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: "Couldn't send" }
+                .onFailure { problem = it.message ?: "Could not send" }
         }
     }
     Column(modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (status) {
             GroupChat.Status.CONNECTING -> "Connecting…"
             GroupChat.Status.RECONNECTING -> "Reconnecting…"
-            GroupChat.Status.NOT_ALLOWED -> "This group's chat isn't available: nobody on your account is watching in it now."
+            GroupChat.Status.NOT_ALLOWED -> "This group's chat is not available: nobody on your account is watching in it now."
             else -> null
         }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 420.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -81,7 +81,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: "All libraries"
             runCatching { container.playbackOverview(libraryId, name) { done, total -> reading = done to total } }
                 .onSuccess { overview = it; container.lastOverview = libraryId to it }
-                .onFailure { error = it.message ?: "Couldn't read the library" }
+                .onFailure { error = it.message ?: "Could not read the library" }
             reading = null
         }
     }
@@ -117,7 +117,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                             scope.launch {
                                 sent = container.sendPlaybackOverview(o).fold(
                                     { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                                    { e -> "Couldn't send it: ${e.message ?: e::class.simpleName}" },
+                                    { e -> "Could not send it: ${e.message ?: e::class.simpleName}" },
                                 )
                             }
                         }) { Text("Send to server log") }
@@ -132,7 +132,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                 }
             }
             val shown = o.entries.filter(filter::matches)
-            if (shown.isEmpty()) item { Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding)) }
+            if (shown.isEmpty()) item { Text("No titles here.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding)) }
             items(shown, key = { it.item.id }) { e ->
                 Column(Modifier.fillMaxWidth().clickable { detail = e }.padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(e.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -251,7 +251,7 @@ private fun TestQuestionsAndAdvice(container: dev.nitrate.android.AppContainer, 
             val change = a.change
             if (change != null) {
                 val key = a.changeLabel ?: a.text
-                if (key in applied) Text("Done: test again to see", style = MaterialTheme.typography.labelMedium, color = accentColor())
+                if (key in applied) Text("Done. Test again to check.", style = MaterialTheme.typography.labelMedium, color = accentColor())
                 else OutlinedButton(onClick = { scope.launch { container.playbackSettings.update(change::apply); applied = applied + key } }) { Text(a.changeLabel ?: "Change it") }
             }
         }

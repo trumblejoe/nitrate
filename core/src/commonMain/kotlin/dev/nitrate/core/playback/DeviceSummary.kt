@@ -205,7 +205,7 @@ data class DeviceSummary(
             seen = settings.deviceCheck?.seen.orEmpty().values.sortedBy { it.title }.map { s ->
                 SummaryLine(
                     if (s.format in TvCheck.DECODE_FORMATS) "${DECODE_LABEL}${s.title}" else if (s.format == TvCheck.BLACK_LEVEL || s.format == TvCheck.FILM_GRAIN || s.format == TvCheck.CADENCE) "Look · ${s.title}" else s.title,
-                    s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver said $it" } ?: "") +
+                    s.answer.label + (s.passthrough?.let { if (it) " (sent untouched)" else " (decoded on the device)" } ?: "") + (s.receiver?.let { " · receiver reported $it" } ?: "") +
                         (s.phone?.let { " · phone: $it" } ?: "") +
                         (s.decoder?.let { " · ${TvCheck.decoderKind(it)} ($it)" } ?: "") + (s.dropped?.takeIf { it > 0 }?.let { " · $it frames dropped" } ?: "") + (s.error?.let { " · $it" } ?: ""),
                 )
@@ -253,11 +253,11 @@ data class HouseholdDevice(
             s.seen.filter { it.value.startsWith(Answer.NO.label) && it.label !in disagreed }.forEach {
                 // Decode clips' lines name their decoder; the others are what the TV or receiver showed.
                 add(when {
-                    it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: didn't play smoothly here"
+                    it.label.startsWith(DeviceSummary.DECODE_LABEL) -> "${it.label.removePrefix(DeviceSummary.DECODE_LABEL)}: did not play smoothly here"
                     it.label.startsWith("Look · ") -> it.label.removePrefix("Look · ").let { l ->
                         when {
                             "grain" in l.lowercase() -> "$l: grain not drawn"
-                            "motion" in l.lowercase() -> "$l: judders (the display didn't match the film's rate)"
+                            "motion" in l.lowercase() -> "$l: judders (the display did not match the film's frame rate)"
                             else -> "$l: looked wrong (colour range)"
                         }
                     }

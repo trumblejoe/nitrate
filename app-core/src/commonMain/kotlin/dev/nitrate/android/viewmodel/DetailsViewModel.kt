@@ -173,7 +173,7 @@ class DetailsViewModel(
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             runCatching { repository.removeFromCollection(itemId, listOf(member.id)) }
                 .onSuccess { _state.update { s -> s.copy(contents = s.contents.filterNot { it.id == member.id }) } }
-                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Couldn't remove it") } }
+                .onFailure { e -> _state.update { it.copy(error = e.message ?: "Could not remove it") } }
         }
     }
 
@@ -243,13 +243,13 @@ class DetailsViewModel(
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             val saved = runCatching { if (container) repository.setPlayed(item.id, played, item.user, parts.ifEmpty { mapOf(item.id to item.user) }) else repository.setPlayed(item.id, played, item.user) }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(actionError = (if (played) "Couldn't mark it watched: " else "Couldn't mark it unwatched: ") + (e.message ?: "no answer from the server")) }
+                _state.update { it.copy(actionError = (if (played) "Could not mark it as watched: " else "Could not mark it as unwatched: ") + (e.message ?: "the server did not respond")) }
             }.getOrNull()
             if (saved != false) refresh()
         }
     }
 
-    fun toggleFavorite() = mutate(if (_state.value.item?.user?.isFavorite == true) "Couldn't take it out of favourites" else "Couldn't add it to favourites") { item ->
+    fun toggleFavorite() = mutate(if (_state.value.item?.user?.isFavorite == true) "Could not remove it from favourites" else "Could not add it to favourites") { item ->
         repository.setFavorite(item.id, item.user.isFavorite.not())
     }
 
@@ -263,7 +263,7 @@ class DetailsViewModel(
         viewModelScope.launch(dev.nitrate.core.diagnostics.QueryOrigin("Details")) {
             runCatching { action(item) }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                _state.update { it.copy(actionError = "$failed: " + (e.message ?: "no answer from the server")) }
+                _state.update { it.copy(actionError = "$failed: " + (e.message ?: "the server did not respond")) }
             }
             refresh()
         }

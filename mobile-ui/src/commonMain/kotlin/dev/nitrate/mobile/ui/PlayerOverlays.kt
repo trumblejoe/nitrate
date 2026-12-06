@@ -188,7 +188,7 @@ fun BoxScope.RepackagePrompt(show: Boolean, onRepackage: () -> Unit, onDismiss: 
             Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xE6101216)).padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Can't skip in this file", color = Color.White, style = MaterialTheme.typography.labelLarge)
+            Text("Cannot skip in this file", color = Color.White, style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.width(12.dp))
             Text(
                 "Repackage",

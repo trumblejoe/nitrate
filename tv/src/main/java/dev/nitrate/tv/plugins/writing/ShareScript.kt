@@ -51,7 +51,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: "Couldn't reach the server" }
+        }.onFailure { error = it.message ?: "Could not reach the server" }
         loading = false
         runCatching { first.requestFocus() }
     }
@@ -59,7 +59,7 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Couldn't reach the server" }
+            runCatching { block() }.onFailure { error = it.message ?: "Could not reach the server" }
             busy = false
         }
     }
@@ -69,19 +69,19 @@ internal fun SharePanel(shared: SharedWriting, localId: String, onMessage: (Stri
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(if (current == null) "Share this script" else "Shared script", style = MaterialTheme.typography.titleLarge)
         when {
-            loading -> Text("Asking the server…")
+            loading -> Text("Contacting the server…")
             current != null && !isOwner -> {
                 Text("${current.owner.name} shared this with you. Writing with: " +
                     (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name })
                 Text("Leaving keeps your own copy on this TV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { act { shared.leave(localId); onMessage("Left: the script stays here as your own"); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text("Leave") }
+                    OutlinedButton(onClick = { act { shared.leave(localId); onMessage("You left: the script stays here as your own copy"); onDone() } }, enabled = !busy, modifier = Modifier.focusRequester(first)) { Text("Leave") }
                     OutlinedButton(onClick = onDone) { Text("Back") }
                 }
             }
             else -> {
                 Text(
-                    "Only those ticked can open it",
+                    "Only those selected can open it",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

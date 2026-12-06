@@ -79,7 +79,7 @@ data class PlayQuality(
                 SummaryLine("Plays", "${q.plays} in $days ${if (days == 1L) "day" else "days"} · ${q.watchedMs / 3_600_000} h watched"),
                 q.averageStartMs?.let { SummaryLine("Start", "${seconds(it)} on average · slowest ${seconds(q.slowestStartMs)}") },
                 SummaryLine("Buffering", if (q.stalls == 0) "none" else "${q.stalls} ${if (q.stalls == 1) "time" else "times"} · ${formatOneDecimal(q.stalledPercent)}% of watching"),
-                SummaryLine("Converted", listOf("picture ${q.pictureConverted}", "sound only ${q.soundConverted}", "repackaged ${q.repackaged}").joinToString(" · ") + " of ${q.plays}"),
+                SummaryLine("Converted", listOf("picture ${q.pictureConverted}", "audio only ${q.soundConverted}", "repackaged ${q.repackaged}").joinToString(" · ") + " of ${q.plays}"),
                 q.decoders.takeIf { it.isNotEmpty() }?.let { d ->
                     val decoded = d.values.sum()
                     SummaryLine("Picture decoded", DecoderTier.entries.mapNotNull { t -> d[t.name]?.let { n -> "$n by ${t.plain.replaceFirstChar { it.lowercase() }}" } }.joinToString(" · ") +

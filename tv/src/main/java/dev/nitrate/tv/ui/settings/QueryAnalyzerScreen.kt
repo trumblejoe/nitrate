@@ -72,7 +72,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 900.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Query analyzer", style = MaterialTheme.typography.headlineMedium)
-                if (log == null) Text("This server connection doesn't record requests.")
+                if (log == null) Text("This server connection does not record requests.")
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     val r = recording
                     Button(
@@ -88,11 +88,11 @@ fun QueryAnalyzerScreen(container: AppContainer) {
                     OutlinedButton(onClick = {
                         message = "Saving…"
                         scope.launch {
-                            message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Couldn't save: ${it.message}" })
+                            message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" })
                         }
                     }) { Text("Save to server logs") }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {
-                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server didn't answer" }
+                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server did not respond" }
                     }) { Text("Server times") }
                     OutlinedButton(onClick = { log?.clear(); message = "Cleared" }) { Text("Clear") }
                 }
@@ -132,7 +132,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
         if (trends.isNotEmpty()) item {
             Column {
                 QueryHeading("Over time")
-                Text("Last 7 days vs the 7 before", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Last 7 days compared with the 7 before", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         items(trends.take(25), key = { "t" + it.shape }) { t ->

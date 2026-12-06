@@ -72,7 +72,7 @@ class CheckupTest {
         val same = Checkup.items(facts(s).copy(system = "Android 11 · PS7614")).first { it.part == CheckupPart.PLAYBACK_TEST }
         assertEquals(CheckupState.UP_TO_DATE, same.state)
         val updated = Checkup.items(facts(s).copy(system = "Android 11 · PS7633")).first { it.part == CheckupPart.PLAYBACK_TEST }
-        assertEquals(listOf("This device's software updated"), updated.reasons)
+        assertEquals(listOf("This device's software was updated"), updated.reasons)
         // Not known here (or not kept with an older test): nothing to say.
         assertEquals(CheckupState.UP_TO_DATE, item(s.copy(deviceCheck = s.deviceCheck!!.copy(system = "")), CheckupPart.PLAYBACK_TEST).state)
     }
@@ -231,11 +231,11 @@ class CheckupTest {
         // Nothing read says nothing.
         assertEquals(first, Checkup.noteVersion(first, Checkup.VERSION_RECEIVER, null, "Denon AVR-X3800H", 200))
         val updated = Checkup.noteVersion(first, Checkup.VERSION_RECEIVER, "1.31", "Denon AVR-X3800H", 200)
-        assertEquals(listOf("Receiver software updated: Denon AVR-X3800H 1.31"), item(updated, CheckupPart.AUDIO_SYNC).reasons)
+        assertEquals(listOf("Receiver software was updated: Denon AVR-X3800H 1.31"), item(updated, CheckupPart.AUDIO_SYNC).reasons)
         // This device's own update, and one the user says happened.
         val system = Checkup.noteVersion(Checkup.noteVersion(timed, Checkup.VERSION_SYSTEM, "Android 11 · A", "This device", 50), Checkup.VERSION_SYSTEM, "Android 11 · B", "This device", 300)
-        assertEquals(listOf("This device's software updated"), item(system, CheckupPart.AUDIO_SYNC).reasons)
-        assertEquals(listOf("TV or receiver updated"), item(Checkup.saidUpdated(timed, 400), CheckupPart.AUDIO_SYNC).reasons)
+        assertEquals(listOf("This device's software was updated"), item(system, CheckupPart.AUDIO_SYNC).reasons)
+        assertEquals(listOf("TV or receiver was updated"), item(Checkup.saidUpdated(timed, 400), CheckupPart.AUDIO_SYNC).reasons)
         // Timed again afterwards: up to date.
         val again = Checkup.saidUpdated(timed, 400).let { it.copy(measuredSync = mapOf(key to MeasuredSync("Denon", mapOf("ac3" to 40), atMs = 500))) }
         assertEquals(CheckupState.UP_TO_DATE, item(again, CheckupPart.AUDIO_SYNC).state)

@@ -118,17 +118,17 @@ public sealed class LogicUpdater
             NeedsPlugin = newer.FirstOrDefault(l => l.Contract > ShellContract.Version && (fits is null || LogicPackage.ParseVersion(l.Version) > LogicPackage.ParseVersion(fits.Version)))?.Version;
             if (fits is null)
             {
-                return NeedsPlugin is { } needs ? $"Logic {needs} needs a newer plugin; it comes with the next plugin update." : "The logic is up to date.";
+                return NeedsPlugin is { } needs ? $"Logic {needs} requires a newer plugin; it will arrive with the next plugin update." : "The logic is up to date.";
             }
 
             var package = await DownloadAsync(fits, cancellationToken).ConfigureAwait(false);
             var outcome = await _host.SwapAsync(package, cancellationToken).ConfigureAwait(false);
             return outcome switch
             {
-                SwapOutcome.Swapped => $"Logic {package.Version} runs now (no restart needed).",
-                SwapOutcome.RolledBack => $"Logic {package.Version} failed to start; the previous logic runs again.",
-                SwapOutcome.Refused => $"Logic {package.Version} couldn't be loaded; the running logic carries on.",
-                _ => $"Logic {package.Version} failed to start, and no logic runs now.",
+                SwapOutcome.Swapped => $"Logic {package.Version} is now running (no restart needed).",
+                SwapOutcome.RolledBack => $"Logic {package.Version} failed to start; the previous logic is running again.",
+                SwapOutcome.Refused => $"Logic {package.Version} could not be loaded; the running logic continues.",
+                _ => $"Logic {package.Version} failed to start, and no logic is running now.",
             };
         }
         catch (LogicPackageException e)
@@ -154,7 +154,7 @@ public sealed class LogicUpdater
     {
         if (!string.Equals(LogicSignature.Sha256(zip), listing.Sha256, StringComparison.OrdinalIgnoreCase))
         {
-            throw new LogicPackageException($"Logic {listing.Version}'s download doesn't match its SHA-256.");
+            throw new LogicPackageException($"Logic {listing.Version}'s download does not match its SHA-256.");
         }
 
         byte[] signature;
@@ -164,12 +164,12 @@ public sealed class LogicUpdater
         }
         catch (FormatException)
         {
-            throw new LogicPackageException($"Logic {listing.Version}'s signature isn't readable.");
+            throw new LogicPackageException($"Logic {listing.Version}'s signature is not readable.");
         }
 
         if (!LogicSignature.Verify(zip, signature, publicKey))
         {
-            throw new LogicPackageException($"Logic {listing.Version} isn't signed with this plugin's key.");
+            throw new LogicPackageException($"Logic {listing.Version} is not signed with this plugin's key.");
         }
 
         var package = LogicPackage.Read(zip, LogicStore.Downloaded, signature);

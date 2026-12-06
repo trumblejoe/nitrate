@@ -120,7 +120,7 @@ public sealed class LogicHostTests : IDisposable
         Assert.Equal("1.0.0.1", now.Version);
         Assert.Equal(1, now.Count);
         Assert.True(store.IsBad("1.0.0.13"));
-        Assert.Contains("went back to 1.0.0.1", host.Status.LastSwap);
+        Assert.Contains("reverted to 1.0.0.1", host.Status.LastSwap);
         Assert.True(await host.WaitForUnloadAsync(TimeSpan.FromSeconds(30)), "the failed logic's context is still in memory");
         await host.DisposeAsync();
     }

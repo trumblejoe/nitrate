@@ -86,7 +86,7 @@ public class DeviceHub
     {
         if (string.IsNullOrWhiteSpace(deviceId) || deviceId.Length > 200)
         {
-            throw new DeviceReportException("A device id is needed.");
+            throw new DeviceReportException("A device id is required.");
         }
 
         if (summary.ValueKind != JsonValueKind.Object)

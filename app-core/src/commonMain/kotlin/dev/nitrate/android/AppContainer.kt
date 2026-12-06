@@ -425,7 +425,7 @@ class AppContainer(
      * group, as "Start a Group Watch Session" does. The part to play, or an error.
      */
     suspend fun startAsked(ask: dev.nitrate.core.partners.WatchAsk): Pair<dev.nitrate.core.model.MediaItem?, String?> {
-        val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to "That title isn't on the server"
+        val item = runCatching { server.getItem(ask.itemId) }.getOrNull() ?: return null to "That title is not on the server"
         val group = partners.value?.groups?.firstOrNull { it.id == ask.groupId } ?: run { refreshPartners(); partners.value?.groups?.firstOrNull { it.id == ask.groupId } }
         val error = startWatchingNow(item, group)
         return (if (error == null) item.copy(watchGroupId = ask.groupId) else null) to error
@@ -791,7 +791,7 @@ class AppContainer(
         refreshPartners()
         refreshGroupStandings(1_000)
         pagesChanged()
-        return result.exceptionOrNull()?.let { it.message ?: "That didn't work" }
+        return result.exceptionOrNull()?.let { it.message ?: "That did not work" }
     }
 
     /** Adds [titles] to [groupId] (any member may). Returns an error, if any. */
@@ -800,7 +800,7 @@ class AppContainer(
         refreshPartners()
         refreshGroupStandings(1_000)
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That didn't work" }
+        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
     }
 
     /**
@@ -872,7 +872,7 @@ class AppContainer(
         val r = runCatching { server.markForGroups(ask.others, ask.itemIds) }
         refreshGroupStandings(1_000)
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That didn't work" }
+        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
     }
 
     /** Asks [groupId] to change its schedule (it takes effect once most of the group agrees). Returns an error, if any. */
@@ -880,7 +880,7 @@ class AppContainer(
         val r = runCatching { server.proposeSchedule(groupId, schedule) }
         refreshPartners()
         pagesChanged()
-        return r.exceptionOrNull()?.let { it.message ?: "That didn't work" }
+        return r.exceptionOrNull()?.let { it.message ?: "That did not work" }
     }
 
     /**
@@ -926,7 +926,7 @@ class AppContainer(
      * the countdown (everyone joining within the first minute starts together).
      */
     private suspend fun startWatchingNow(choice: dev.nitrate.core.partners.TogetherChoice.WatchNow, startMs: Long = 0, gatherMinutes: Int = 0) {
-        if (!sessionsAvailable()) error("Group Watch Sessions need a newer Nitrate Companion on the server")
+        if (!sessionsAvailable()) error("Group Watch Sessions require a newer Nitrate Companion on the server")
         if (choice.groupId.isEmpty()) error("Pick a watch group to watch with")
         // A part the group's schedule hasn't let out: said before anyone is asked to join.
         watchPartners.refusedInSession(plugins.host, choice.groupId, choice.episode)?.let { error(it) }
@@ -935,7 +935,7 @@ class AppContainer(
         // The group's live session is on something else: that one's to join, not this part.
         if (joined.session.itemId != choice.episode.id) {
             if (wasIn != joined.session.id) groupSessions.leave()
-            error("Your group already has a Group Watch Session going on something else: join it from the group's card, or end it first")
+            error("Your group already has a Group Watch Session in progress for another title: join it from the group's card, or end it first")
         }
         // While this device stays in it, what the group hasn't watched plays as watching together (a schedule that doesn't allow playing ahead).
         watchPartners.watchingNow(plugins.host, choice.groupId, joined.session.id)
@@ -1016,7 +1016,7 @@ class AppContainer(
             val parts = buildList {
                 addAll(extra)
                 lastCrash()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Nitrate closed unexpectedly", it, keepEnd = false)) }
-                addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Couldn't read: ${it.message}")) })
+                addAll(runCatching { platform.reportParts() }.getOrElse { listOf(dev.nitrate.core.diagnostics.ReportPart("This device", "Could not read: ${it.message}")) })
                 runCatching { playbackReport(null, screens) }.getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("Playback report", it, keepEnd = false)) }
                 runCatching { dev.nitrate.android.files.File("${platform.filesDir}/$LAST_PLAYBACK_FILE").takeIf { it.exists() }?.readText()?.substringAfter('\n') }
                     .getOrNull()?.let { add(dev.nitrate.core.diagnostics.ReportPart("The last playback", it, keepEnd = false)) }
@@ -1063,7 +1063,7 @@ class AppContainer(
         else try {
             SentReport(report.number, "your server's logs as ${server.sendClientLog(report.render(dev.nitrate.core.diagnostics.ProblemReport.CLIENT_LOG_CHARS, home))} (Jellyfin Dashboard → Logs)")
         } catch (e: Exception) {
-            if (e.message.orEmpty().contains("403")) error("Your server doesn't take app logs: Jellyfin Dashboard → General → Allow client log upload")
+            if (e.message.orEmpty().contains("403")) error("Your server does not accept app logs: Jellyfin Dashboard → General → Allow client log upload")
             throw e
         }
         clearLastCrash()
@@ -1169,13 +1169,13 @@ class AppContainer(
     suspend fun startWatchingNow(item: dev.nitrate.core.model.MediaItem, group: dev.nitrate.core.partners.WatchGroup?, startMs: Long = 0, gatherMinutes: Int = 0): String? = runCatching {
         val g = group ?: error("Pick a watch group to watch with")
         startWatchingNow(dev.nitrate.core.partners.TogetherChoice.WatchNow(item, g.id, g.others.map { it.id }, dev.nitrate.core.partners.WithChip.nameOf(g)), startMs, gatherMinutes)
-    }.exceptionOrNull()?.let { it.message ?: "Couldn't start the Group Watch Session" }
+    }.exceptionOrNull()?.let { it.message ?: "Could not start the Group Watch Session" }
 
     /** "Add them to the group too?": the usual watch-group invite of [userIds] into [group] (each reads "sent"). */
     suspend fun inviteToGroup(group: dev.nitrate.core.partners.WatchGroup, userIds: List<String>): String? {
         val r = runCatching { userIds.forEach { server.askPartner(it, null, group.seriesId, group.seriesName, group.id, titles = group.titles) } }
         refreshPartners()
-        return r.exceptionOrNull()?.let { it.message ?: "Couldn't send the invites" }
+        return r.exceptionOrNull()?.let { it.message ?: "Could not send the invites" }
     }
 
     /** Comics read from the server, kept on the device (see [dev.nitrate.android.comics.ComicLibrary]). */
@@ -1238,14 +1238,14 @@ class AppContainer(
     /** "Check for updates now": the Companion looks and installs a newer version at once. Returns an error, if any. */
     suspend fun checkCompanionUpdates(): String? {
         if (!canSeeCompanionUpdates()) return "Only an administrator can update the Nitrate Companion."
-        return runCatching { server.checkCompanionUpdates() }.fold({ companionUpdatesState.value = it; null }, { it.message ?: "Couldn't check for updates" })
+        return runCatching { server.checkCompanionUpdates() }.fold({ companionUpdatesState.value = it; null }, { it.message ?: "Could not check for updates" })
     }
 
     /** "Restart now": restarts the server to finish the Companion's update. Returns why it didn't, if it didn't. */
     suspend fun restartForCompanionUpdate(): String? =
         runCatching { server.restartForCompanionUpdate() }.fold(
             { companionUpdatesState.value = companionUpdatesState.value?.copy(restartNeeded = false, lastCheck = "Restarting the server…"); null },
-            { e -> refreshCompanionUpdates(); e.message ?: "The server wasn't restarted" },
+            { e -> refreshCompanionUpdates(); e.message ?: "The server was not restarted" },
         )
 
     /** New-episode notifications (phone). */
@@ -1916,7 +1916,7 @@ class AppContainer(
     suspend fun saveChildLimits(userId: String, profile: dev.nitrate.core.pages.DisplayProfile, limits: dev.nitrate.core.family.ChildLimits?): String? {
         if (familyOnServer()) {
             if (account.value?.isAdmin != true) return "Only an account that manages the server can change this."
-            runCatching { server.saveFamilyLimits(userId, profile.id, profile.name, limits) }.onFailure { return it.message ?: "Couldn't save it. Try again in a moment." }
+            runCatching { server.saveFamilyLimits(userId, profile.id, profile.name, limits) }.onFailure { return it.message ?: "Could not save the change. Try again in a moment." }
         }
         childTime.setLimits(childKey(userId, profile.id), limits)
         return null

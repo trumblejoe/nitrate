@@ -65,7 +65,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done.value = emptySet() }
-                .onFailure { error = it.message ?: "Couldn't read the library" }
+                .onFailure { error = it.message ?: "Could not read the library" }
             checking = false
         }
     }
@@ -94,7 +94,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                     if (checking) { CircularProgressIndicator(Modifier.padding(4.dp)); Text("Reading the library…", style = MaterialTheme.typography.bodySmall) }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (found?.isEmpty() == true) Text("All good: nothing to fix.", color = accentColor())
+                if (found?.isEmpty() == true) Text("No problems found.", color = accentColor())
             }
         }
         found?.forEach { (check, list) ->
@@ -115,7 +115,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding + 8.dp, vertical = 6.dp)) {
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
                     Text(f.label, style = MaterialTheme.typography.bodyLarge)
-                    Text(if (fixed) "Asked the server; it'll update shortly." else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (fixed) "Request sent to the server. It will update shortly." else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
                     f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         f.fixes.filter { admin || !it.needsAdmin }.forEach { x ->

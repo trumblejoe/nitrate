@@ -131,7 +131,7 @@ object WiringDetect {
         val sound = id.lowercase()
         return when {
             w.wiring == Wiring.TV_THEN_RECEIVER && w.earc != true && sound in setOf("truehd", "dtshd", "dtsx", "mat", "dtsuhd") ->
-                "Sound goes back through the TV: only eARC carries it (check the TV's eARC setting)"
+                "Audio goes back through the TV: only eARC carries it (check the TV's eARC setting)"
             w.wiring == Wiring.RECEIVER_THEN_TV && (id.startsWith("range:") || id.uppercase() in setOf("DOVI", "HDR10", "HDR10PLUS", "HLG")) ->
                 "The picture passes through the receiver: its HDMI input needs 4K HDR passthrough (its enhanced mode)"
             else -> null

@@ -50,14 +50,14 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: "Couldn't reach the server" }
+        }.onFailure { error = it.message ?: "Could not reach the server" }
         loading = false
     }
     fun act(block: suspend () -> Unit) {
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Couldn't reach the server" }
+            runCatching { block() }.onFailure { error = it.message ?: "Could not reach the server" }
             busy = false
         }
     }
@@ -70,7 +70,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    loading -> Text("Asking the server…")
+                    loading -> Text("Contacting the server…")
                     current != null && !isOwner -> {
                         Text("From ${current.owner.name}", style = MaterialTheme.typography.bodyMedium)
                         Text("Writing with: " + (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name })
@@ -95,7 +95,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                             TextButton(onClick = {
                                 act {
                                     val found = shared.findPerson(byName.trim())
-                                    if (found == null) error = "No one called \"${byName.trim()}\" on this server."
+                                    if (found == null) error = "There is no one called \"${byName.trim()}\" on this server."
                                     else { people = (people.orEmpty() + found).distinctBy { it.id }; chosen = chosen + found.id; byName = "" }
                                 }
                             }, enabled = byName.isNotBlank() && !busy) { Text("Add") }
@@ -104,7 +104,7 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                             if (confirmStop) {
                                 TextButton(onClick = {
                                     act { shared.stopSharing(localId); onMessage("Stopped sharing"); onDismiss() }
-                                }) { Text("Stop sharing with everyone? Tap to confirm", color = MaterialTheme.colorScheme.error) }
+                                }) { Text("Stop sharing with everyone? Tap to confirm.", color = MaterialTheme.colorScheme.error) }
                             } else {
                                 TextButton(onClick = { confirmStop = true }) { Text("Stop sharing…", color = MaterialTheme.colorScheme.error) }
                             }

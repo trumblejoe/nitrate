@@ -95,7 +95,7 @@ public sealed class LogicPackage
 
             if (!System.Version.TryParse(manifest.Version, out _))
             {
-                throw new LogicPackageException($"The package's version '{manifest.Version}' isn't a version.");
+                throw new LogicPackageException($"The package's version '{manifest.Version}' is not a valid version.");
             }
 
             var assemblies = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
@@ -103,16 +103,16 @@ public sealed class LogicPackage
             {
                 if (file != Path.GetFileName(file) || !file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
                 {
-                    throw new LogicPackageException($"'{file}' isn't an assembly file name.");
+                    throw new LogicPackageException($"'{file}' is not an assembly file name.");
                 }
 
                 var name = Path.GetFileNameWithoutExtension(file);
                 if (LogicLoadContext.IsHostOwned(name))
                 {
-                    throw new LogicPackageException($"'{file}' is the server's own and can't come from a package.");
+                    throw new LogicPackageException($"'{file}' is the server's own and cannot come from a package.");
                 }
 
-                var entry = archive.GetEntry(file) ?? throw new LogicPackageException($"The package lists '{file}' but doesn't have it.");
+                var entry = archive.GetEntry(file) ?? throw new LogicPackageException($"The package lists '{file}' but does not contain it.");
                 using var s = entry.Open();
                 using var copy = new MemoryStream();
                 s.CopyTo(copy);
@@ -123,7 +123,7 @@ public sealed class LogicPackage
         }
         catch (Exception e) when (e is InvalidDataException or JsonException or IOException)
         {
-            throw new LogicPackageException("The package can't be read: " + e.Message, e);
+            throw new LogicPackageException("The package cannot be read: " + e.Message, e);
         }
     }
 }

@@ -47,7 +47,7 @@ class WiringTest {
         val s = PlaybackSettings(wiringFound = found)
         assertEquals(found, s.wiringNow)
         assertEquals(WiringSource.CHOSEN, s.copy(wiring = Wiring.RECEIVER_THEN_TV).wiringNow!!.source)
-        assertTrue(WiringDetect.hint("truehd", found)!!.startsWith("Sound goes back through the TV"))
+        assertTrue(WiringDetect.hint("truehd", found)!!.startsWith("Audio goes back through the TV"))
         assertNull(WiringDetect.hint("truehd", found.copy(earc = true)))
         assertTrue(WiringDetect.hint("range:DOVI", WiringFound(Wiring.RECEIVER_THEN_TV, WiringSource.CHOSEN))!!.startsWith("The picture passes through the receiver"))
         assertNull(WiringDetect.hint("ac3", found))

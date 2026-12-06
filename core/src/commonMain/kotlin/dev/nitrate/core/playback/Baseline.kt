@@ -23,7 +23,7 @@ data class Baseline(
         if (clip.isPicture) {
             val hdr = hdr ?: return null
             if (shownUnreported(seen)) return null
-            if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(clip.format)}"
+            if (clip.format in TvCheck.PICTURES && clip.format !in hdr) return if (hdr.isEmpty()) "The screen takes no HDR" else "The screen does not take ${pictureName(clip.format)}"
             return null
         }
         // The phone's HDR highlights clips stand in for the HDR10 and HLG pictures: known alike.
@@ -31,13 +31,13 @@ data class Baseline(
             val hdr = hdr ?: return null
             if (shownUnreported(seen)) return null
             val format = clip.format.removePrefix(TvCheck.PEAKS_PREFIX)
-            return if (format !in hdr) (if (hdr.isEmpty()) "The screen takes no HDR" else "The screen doesn't take ${pictureName(format)}") else null
+            return if (format !in hdr) (if (hdr.isEmpty()) "The screen takes no HDR" else "The screen does not take ${pictureName(format)}") else null
         }
         if (clip.isDecode || clip.isLook || !clip.kind.equals("Sound", ignoreCase = true)) return null
         return when (clip.format.lowercase()) {
             "pcm" -> channels?.takeIf { it < 8 }?.let { "The sound output takes $it channels" }
             "ac3", "eac3", "truehd", "dts" -> untouched?.takeIf { clip.format.lowercase() !in it && !(clip.format.equals("truehd", true) && "mat" in it) }
-                ?.let { "Not taken untouched: decoded here" }
+                ?.let { "Not accepted untouched: decoded here" }
             else -> null
         }
     }

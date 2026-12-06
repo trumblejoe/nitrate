@@ -72,7 +72,7 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
             when (step) {
                 "edit" -> {
                     Text("Genres", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addGenres, { addGenres = it }, label = { Text("Add (comma between)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addGenres, { addGenres = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
                     if (presentGenres.isNotEmpty()) {
                         Text("Remove", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -80,10 +80,10 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                         }
                     }
                     Text("Tags", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addTags, { addTags = it }, label = { Text("Add (comma between)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addTags, { addTags = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(removeTags, { removeTags = it }, label = { Text("Remove") }, modifier = Modifier.fillMaxWidth())
                     Text("Studios", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addStudios, { addStudios = it }, label = { Text("Add (comma between)") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(addStudios, { addStudios = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(removeStudios, { removeStudios = it }, label = { Text("Remove") }, modifier = Modifier.fillMaxWidth())
                     Text("Age rating", style = MaterialTheme.typography.titleSmall)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -130,7 +130,7 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                     LinearProgressIndicator(progress = { if (progress.second == 0) 0f else progress.first.toFloat() / progress.second }, modifier = Modifier.fillMaxWidth())
                 }
                 else -> result?.let { r ->
-                    Text("Changed ${r.changed}" + (if (r.unchanged > 0) " · already so: ${r.unchanged}" else "") + if (r.failed.isNotEmpty()) " · couldn't: ${r.failed.size}" else "", style = MaterialTheme.typography.bodyLarge)
+                    Text("Changed ${r.changed}" + (if (r.unchanged > 0) " · already set: ${r.unchanged}" else "") + if (r.failed.isNotEmpty()) " · failed: ${r.failed.size}" else "", style = MaterialTheme.typography.bodyLarge)
                     r.failed.forEach { Text("${it.item.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     TextButton(onClick = { onDone(r.changed > 0) }) { Text("Done") }
                 }

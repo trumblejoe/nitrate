@@ -153,7 +153,7 @@ class SyncPart(
             val run = "decode-" + dev.nitrate.android.nowMs()
             val answer = async { withTimeoutOrNull(10_000) { container.remote.syncNews.first { it.run == run && it.kind == RemoteSync.Kind.SAVED } } }
             runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.SAVE, run, decode = codecs)) }
-            decodeNote = if (answer.await() != null) "✓ Decoded on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
+            decodeNote = if (answer.await() != null) "Decoded on ${RemoteDevices.name(target)}" else "${RemoteDevices.name(target)} did not respond. Is Nitrate open on it?"
         }
     }
 
@@ -180,7 +180,7 @@ class SyncPart(
             // The TV worked out (or knew) this iPhone's offset against an Android phone: kept here for every TV.
             reply?.calibration?.let { c -> container.playbackSettings.update { it.copy(ownMeterCorrection = c) } }
             saved = when {
-                reply == null -> "${RemoteDevices.name(target)} didn't answer: is Nitrate open on it?"
+                reply == null -> "${RemoteDevices.name(target)} did not respond. Is Nitrate open on it?"
                 reply.calibration != null && own == null -> "Calibrated against an Android phone's check · ${dev.nitrate.core.playback.AudioSync.label(reply.calibration ?: 0)} off, corrected from now on"
                 else -> "Saved on ${RemoteDevices.name(target)}"
             }
@@ -239,9 +239,9 @@ fun SyncResults(part: SyncPart, target: ServerSession?, library: List<dev.nitrat
     val gap = check.gapMs
     Text(
         when {
-            check.reliable -> "✓ Checked: the first clip timed again within $gap ms"
-            gap != null -> "✗ Not reliable: the first clip timed again ${gap} ms apart. Hold the phone still and check again"
-            else -> "✗ Not checked: the first clip couldn't be timed again. Check again"
+            check.reliable -> "Checked: the first clip timed again within $gap ms"
+            gap != null -> "Not reliable: the first clip timed again ${gap} ms apart. Hold the phone still and check again."
+            else -> "Not checked: the first clip could not be timed again. Check again."
         },
         style = MaterialTheme.typography.titleSmall,
         color = if (check.reliable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
@@ -289,7 +289,7 @@ private fun Line(what: String, correction: Int?, why: String? = null) {
             when {
                 correction == null -> why ?: "No answer"
                 correction == 0 -> "In sync"
-                else -> "${AvSync.signed(correction)} (sound ${if (correction < 0) "earlier" else "later"})"
+                else -> "${AvSync.signed(correction)} (audio ${if (correction < 0) "earlier" else "later"})"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

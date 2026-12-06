@@ -122,7 +122,7 @@ class SyncPlayController(
             is SyncPlayUpdate.Refused -> {
                 notice(
                     when (update.reason) {
-                        "LibraryAccessDenied" -> "Someone in the group can't see this item"
+                        "LibraryAccessDenied" -> "Someone in the group cannot see this item"
                         "GroupDoesNotExist" -> "That group has ended"
                         else -> "Not in a group"
                     },
@@ -291,7 +291,7 @@ class SyncPlayController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                notice("Couldn't reach the group: ${e.message ?: "error"}")
+                notice("Could not reach the group: ${e.message ?: "error"}")
             }
         }
     }

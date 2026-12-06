@@ -411,7 +411,7 @@ fun DisplaySettingsScreen(container: AppContainer, page: DisplayPage = DisplayPa
                 selected = false,
                 onClick = { update { it.copy(tvGridDetails = !it.tvGridDetails) } },
                 headlineContent = { Text("Stationary title details") },
-                supportingContent = { Text((if (on) "The focused title's details stay at the top of library lists" else "Library lists' posters have the page, names under them") + " · a section can have its own in Customize") },
+                supportingContent = { Text((if (on) "The focused title's details stay at the top of library lists" else "Library list posters fill the page, with names under them") + " · a section can have its own in Customize") },
                 trailingContent = { Text(if (on) "On" else "Off", color = dev.nitrate.tv.ui.theme.accentText()) },
                 modifier = Modifier.semantics { stateDescription = if (on) "On" else "Off" },
             )
@@ -720,7 +720,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.menuSettingItems(
                 selected = false,
                 onClick = { update { it.copy(tvMenuShowAllSections = !it.tvMenuShowAllSections) } },
                 headlineContent = { Text("Show every library's sections") },
-                supportingContent = { Text(if (prefs.tvMenuShowAllSections) "Under every page in the menu" else "Only under the page you're on") },
+                supportingContent = { Text(if (prefs.tvMenuShowAllSections) "Under every page in the menu" else "Only under the page you are on") },
                 trailingContent = { Switch(checked = prefs.tvMenuShowAllSections, onCheckedChange = null) },
             )
         }

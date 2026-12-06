@@ -11,17 +11,17 @@ class AudioPathTest {
     @Test fun hiResFlacStereoWarnsAboutUpmixing() {
         val p = AudioPath("flac", 2, 96_000, 24, AudioDelivery.DECODED, "PCM float", 2, 96_000, 96_000, processing = listOf("dialogue boost"))
         val r = rows(p)
-        assertEquals("FLAC · stereo · 96 kHz · 24-bit", r["Sound in file"])
+        assertEquals("FLAC · stereo · 96 kHz · 24-bit", r["Audio in file"])
         assertEquals("Decoded on this device · dialogue boost", r["Handling"])
-        assertEquals("PCM float · stereo · 96 kHz", r["Sound out"])
-        assertTrue(r["Note"]!!.contains("won't upmix"))
+        assertEquals("PCM float · stereo · 96 kHz", r["Audio out"])
+        assertTrue(r["Note"]!!.contains("will not upmix"))
     }
 
     @Test fun mixerRateIsShownWhenItDiffers() {
         val p = AudioPath("flac", 2, 96_000, 24, AudioDelivery.DECODED, "PCM float", 2, 96_000, 48_000)
         val r = rows(p)
         assertEquals("48 kHz (converted to this unless the device sends audio directly)", r["Android mixer"])
-        assertTrue(r["Note"]!!.contains("won't upmix"))
+        assertTrue(r["Note"]!!.contains("will not upmix"))
     }
 
     @Test fun stereoAt48SuggestsTheReceiversUpmixer() {
@@ -33,7 +33,7 @@ class AudioPathTest {
     @Test fun bitstream() {
         val r = rows(AudioPath("truehd", 8, 48_000, null, AudioDelivery.BITSTREAM, "Dolby TrueHD", 8, 192_000))
         assertEquals("Sent untouched for the TV or receiver to decode", r["Handling"])
-        assertEquals("Dolby TrueHD · 7.1 · 192 kHz", r["Sound out"])
+        assertEquals("Dolby TrueHD · 7.1 · 192 kHz", r["Audio out"])
         assertNull(r["Note"])
     }
 

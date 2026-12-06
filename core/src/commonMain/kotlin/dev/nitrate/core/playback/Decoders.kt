@@ -33,10 +33,10 @@ object Decoders {
                     c in settings.nitrateDecoder -> "$label is set to Nitrate's decoder (Formats)"
                     v == null || v.decoderName == DeviceCapabilities.SOFTWARE_VIDEO_DECODER -> "This device has no decoder for $label"
                     (bitDepth ?: 8) > 8 && !v.tenBit -> "The hardware decodes $label in 8-bit only; 10-bit goes to Nitrate's decoder (to 1080p)"
-                    profile != null && profile.lowercase() in v.missingProfiles -> "The hardware doesn't take $label's ${profile} profile"
+                    profile != null && profile.lowercase() in v.missingProfiles -> "The hardware does not support $label's ${profile} profile"
                     level != null && v.maxLevel != null && level > v.maxLevel && (height ?: 0) <= CapabilityRules.SOFTWARE_MAX_HEIGHT ->
                         "Level ${CodecLevels.label(c, level)} is above the hardware's ${CodecLevels.label(c, v.maxLevel)}; Nitrate's decoder takes it at this size"
-                    else -> "The device's decoder didn't take it"
+                    else -> "The device's decoder did not accept it"
                 }
             }
         }
@@ -109,7 +109,7 @@ object Decoders {
     /** What the server does with format [id] when it isn't played as it is: converts the sound, or the picture. */
     fun serverConverts(id: String): String = when {
         id == ToneMapping.ID -> "server tone-maps"
-        id in DeviceCapabilities.AUDIO_CODECS -> "server converts the sound"
+        id in DeviceCapabilities.AUDIO_CODECS -> "server converts the audio"
         else -> "server converts the picture"
     }
 
@@ -120,7 +120,7 @@ object Decoders {
     fun serverWords(plan: PlaybackPlan): String = when (plan.method) {
         PlayMethod.DIRECT_PLAY -> "Plays as it is"
         PlayMethod.DIRECT_STREAM -> "Repackaged (nothing converted)"
-        PlayMethod.TRANSCODE -> if (soundOnly(plan)) "Converting the sound only (the picture passes through)" else "Converting picture and sound"
+        PlayMethod.TRANSCODE -> if (soundOnly(plan)) "Converting the audio only (the picture passes through)" else "Converting picture and audio"
     }
 
     /** The codec a player's video MIME type names ("video/avc" → "h264"), as the server names it; null when unknown. */
@@ -144,10 +144,10 @@ object Decoders {
     fun sends(plan: PlaybackPlan, report: ServerConversion? = null): String = when {
         plan.method == PlayMethod.DIRECT_PLAY -> "The file as it is"
         plan.method == PlayMethod.DIRECT_STREAM -> "The file repackaged (nothing converted)"
-        report?.videoDirect == false && report.audioDirect == true -> "The picture converted, the sound as it is"
-        report?.videoDirect == true && report.audioDirect == false -> "The picture as it is, the sound converted"
-        report?.videoDirect == false && report.audioDirect == false -> "Picture and sound converted"
-        soundOnly(plan) -> "The picture as it is, the sound converted"
+        report?.videoDirect == false && report.audioDirect == true -> "The picture converted, the audio as it is"
+        report?.videoDirect == true && report.audioDirect == false -> "The picture as it is, the audio converted"
+        report?.videoDirect == false && report.audioDirect == false -> "Picture and audio converted"
+        soundOnly(plan) -> "The picture as it is, the audio converted"
         else -> "Converted"
     }
 

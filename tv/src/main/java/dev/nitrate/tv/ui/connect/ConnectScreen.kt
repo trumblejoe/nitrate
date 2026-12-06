@@ -71,7 +71,7 @@ fun ConnectScreen(
                     val name = server.name
                     onConnected(server.address, name)
                 }
-                .onFailure { error = it.message ?: "Could not reach server" }
+                .onFailure { error = it.message ?: "Could not reach the server" }
             busy = false
         }
     }
@@ -84,7 +84,7 @@ fun ConnectScreen(
             Text(
                 when {
                     found.isNotEmpty() -> "Found on your network"
-                    searching -> "Looking for servers on your network…"
+                    searching -> "Searching for servers on your network…"
                     else -> "No servers found on your network"
                 },
                 style = MaterialTheme.typography.labelLarge,

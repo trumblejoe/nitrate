@@ -61,7 +61,7 @@ fun CheckupRunScreen(
         if (fixed == null) value = Checkup.runOrder(Checkup.items(container.checkupFacts(tv = true)))
     }
     var at by rememberSaveable { mutableStateOf(0) }
-    val parts = plan ?: return Box(Modifier.fillMaxSize().padding(58.dp)) { Text("Looking…", style = MaterialTheme.typography.titleLarge) }
+    val parts = plan ?: return Box(Modifier.fillMaxSize().padding(58.dp)) { Text("Loading…", style = MaterialTheme.typography.titleLarge) }
     if (parts.isEmpty() || at >= parts.size) {
         CheckupSummary(container, parts.map { it.part }, onDone)
         return
@@ -98,7 +98,7 @@ fun CheckupRunScreen(
                     Text("Audio sync check", style = MaterialTheme.typography.headlineMedium)
                     Text("On your phone: Nitrate › Settings › Tools › ${dev.nitrate.core.setup.PhoneCheck.TITLE}", style = MaterialTheme.typography.titleLarge)
                     Text("Keep Nitrate open here · sit where you watch · ${CheckupPart.AUDIO_SYNC.takes}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Saved on the phone, it comes here by itself; then Finish", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Once saved on the phone, it arrives here automatically; then choose Finish", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Button(onClick = { waiting = true }, modifier = Modifier.focusRequester(ask)) { Text("Ask my phone") }
                     if (waiting) PhoneCheckWaiting(
                         container, dev.nitrate.core.setup.PhoneCheckPlan(tvCheck = false, audioSync = true), onWithout = null,

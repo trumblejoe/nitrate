@@ -40,7 +40,7 @@ class TvCheckDecodeTest {
             listOf(SettingsChange.ConvertHere("av1"), SettingsChange.EightBitOnly("h264"), SettingsChange.DeinterlaceOnServer, SettingsChange.ConvertHere("mp2")),
             changes,
         )
-        assertEquals("AV1 didn't play here.", advice.first().text)
+        assertEquals("AV1 did not play here.", advice.first().text)
         assertEquals("Server converts MP2 sound", advice.first { it.change == SettingsChange.ConvertHere("mp2") }.changeLabel)
         assertTrue(advice.any { it.change == null && it.text.startsWith("H.264 4:2:2 stuttered") })
         // Decode clips aren't receiver answers.
@@ -74,6 +74,6 @@ class TvCheckDecodeSummaryTest {
         assertEquals("No · software (c2.android.av1.decoder) · 90 frames dropped", summary.seen.first { it.label == "Decode · AV1" }.value)
         val device = HouseholdDevice("u", "U", "d", "TV", 1, summary)
         // HDR10 once: as the disagreement with what Android reports, not also as "not seen".
-        assertEquals(listOf("AV1: didn't play smoothly here", "Formats · HDR10: Android reports it, but your TV didn't show it"), device.problems)
+        assertEquals(listOf("AV1: did not play smoothly here", "Formats · HDR10: Android reports it, but your TV did not show it"), device.problems)
     }
 }

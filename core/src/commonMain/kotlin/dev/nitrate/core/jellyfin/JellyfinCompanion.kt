@@ -191,7 +191,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         } catch (e: io.ktor.client.plugins.ClientRequestException) {
             // 409: nothing waiting, or something playing; the plugin says which.
             if (e.response.status.value != 409) throw e
-            throw dev.nitrate.core.companion.RestartRefused(e.response.bodyAsText().trim().trim('"').ifBlank { "The server wasn't restarted." })
+            throw dev.nitrate.core.companion.RestartRefused(e.response.bodyAsText().trim().trim('"').ifBlank { "The server was not restarted." })
         }
     }
 
@@ -409,7 +409,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
         } catch (e: ClientRequestException) {
             val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-            throw IllegalStateException(why ?: "The server didn't accept the change (${e.response.status.value}).")
+            throw IllegalStateException(why ?: "The server did not accept the change (${e.response.status.value}).")
         }
         return JellyfinJson.decodeFromString<ComicInfoOutDto>(response.bodyAsText()).comicInfo
     }
@@ -454,7 +454,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
                     val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-                    throw ChatRejected(why ?: "The server didn't take that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
+                    throw ChatRejected(why ?: "The server did not accept that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
             }
@@ -475,7 +475,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
                     val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-                    throw ChatRejected(why ?: "The server didn't take that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
+                    throw ChatRejected(why ?: "The server did not accept that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
             }
@@ -695,9 +695,9 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
         override suspend fun text(url: String): String = try {
             client.get("Nitrate", "Catalogs", id, "Fetch", query = mapOf("url" to url)).bodyAsText()
         } catch (e: ClientRequestException) {
-            throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The catalog answered ${e.response.status.value}.")
+            throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The catalog returned an error (${e.response.status.value}).")
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog couldn't be reached.")
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog could not be reached.")
         }
 
         override fun fetchUrl(url: String) = client.url("Nitrate", "Catalogs", id, "Fetch", query = mapOf("url" to url))
@@ -706,9 +706,9 @@ internal class JellyfinCatalogs(private val client: JellyfinClient) {
             val dto: ComicListingDto = JellyfinJson.decodeFromString(client.get("Nitrate", "Catalogs", id, "Book", query = mapOf("url" to url)).bodyAsText())
             dev.nitrate.core.comics.ComicListing(dto.format, dto.pages.map { dev.nitrate.core.comics.ComicPageInfo(it.name, it.width, it.height, it.size) }, dto.comicInfo)
         } catch (e: ClientRequestException) {
-            if (e.response.status.value == 422) null else throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The server couldn't fetch this book (${e.response.status.value}).")
+            if (e.response.status.value == 422) null else throw dev.nitrate.core.catalogs.CatalogException(problem(e) ?: "The server could not fetch this book (${e.response.status.value}).")
         } catch (e: io.ktor.client.plugins.ServerResponseException) {
-            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog couldn't be reached.")
+            throw dev.nitrate.core.catalogs.CatalogException(runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull() ?: "The catalog could not be reached.")
         }
 
         override fun pageUrl(url: String, index: Int) = client.url("Nitrate", "Catalogs", id, "Book", "Pages", index.toString(), query = mapOf("url" to url))

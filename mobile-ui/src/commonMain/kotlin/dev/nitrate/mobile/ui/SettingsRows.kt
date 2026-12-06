@@ -158,7 +158,7 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
                         busy = true
                         scope.launch {
                             status = runCatching { actions.server.authorizeQuickConnect(code) }
-                                .fold({ true to "Approved ✓" }, { false to (it.message ?: "Couldn't approve that code") })
+                                .fold({ true to "Approved" }, { false to (it.message ?: "Could not approve that code") })
                             busy = false
                         }
                     },
@@ -180,7 +180,7 @@ internal fun DeviceReportRow(actions: AppActions) {
             scope.launch {
                 message = actions.container.sendPlaybackReport().fold(
                     { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                    { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
+                    { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
                 )
             }
         },

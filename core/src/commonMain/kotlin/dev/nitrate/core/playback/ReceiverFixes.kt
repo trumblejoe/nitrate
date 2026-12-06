@@ -43,9 +43,9 @@ object ReceiverFixes {
         if (device in own.measuredSync) return null
         return ReceiverOffer(
             decode = null, devices = 0,
-            headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, sound ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
+            headline = "${r.name.ifBlank { "The HDMI device" }} reports picture ${r.videoLatencyMs} ms, audio ${r.audioLatencyMs} ms: audio sync ${AvSync.signed(delay)}",
             change = SettingsChange.UseReportedDelay(device, label, delay, r.interlacedExtraMs),
-            action = "Use as a start",
+            action = "Use as a starting point",
         )
     }
 

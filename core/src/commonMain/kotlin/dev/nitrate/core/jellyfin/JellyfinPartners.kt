@@ -191,7 +191,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
         block()
     } catch (e: ClientRequestException) {
         val why = runCatching { e.response.bodyAsText().trim().trim('"') }.getOrNull()
-        error(why?.takeIf { it.isNotBlank() && !it.startsWith("{") } ?: "The server refused (${e.response.status.value}).")
+        error(why?.takeIf { it.isNotBlank() && !it.startsWith("{") } ?: "The server refused the request (${e.response.status.value}).")
     }
 
     private suspend inline fun <reified T> HttpResponse.decode(): T = JellyfinJson.decodeFromString(bodyAsText())

@@ -342,7 +342,7 @@ public class WatchSessions
 
             if (s.StartedBy != user && In(s, s.StartedBy))
             {
-                throw new PartnerException(PartnerError.Invalid, "Only whoever started it can end it for everyone. Leave it instead.");
+                throw new PartnerException(PartnerError.Invalid, "Only the person who started it can end it for everyone. Leave it instead.");
             }
 
             End(s, now, user);

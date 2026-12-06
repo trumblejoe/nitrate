@@ -94,20 +94,20 @@ object SpeedCheck {
         val out = mutableListOf<String>()
         steps.filter { it.error != null }.forEach { out += "${it.label} failed: ${it.error}" }
         val ping = med(PING)
-        if (ping != null && ping > 150) out += "Network slow: $ping ms to the server and back on every request (a VPN, remote access or a weak signal)."
+        if (ping != null && ping > 150) out += "Slow network: $ping ms to the server and back on every request (a VPN, remote access or a weak signal)."
         val libraries = med(LIBRARIES)
         if (libraries != null && libraries - (ping ?: 0) > 800) {
             val work = libraries - (ping ?: 0)
             val plain = med(LIBRARIES_NO_CHANNELS)
-            out += "Library list slow: $work ms of work on the server. " + when {
+            out += "Slow library list: $work ms of work on the server. " + when {
                 plain != null && plain * 2 < libraries && libraries - plain > 500 ->
                     "$plain ms without plugin channels: a channel plugin slows it (Dashboard → Plugins). "
                 plain != null -> "No quicker without plugin channels ($plain ms): the server's disk or processor, or very many libraries. "
                 else -> ""
-            } + "Home's Latest rows don't wait for it."
+            } + "Home's Latest rows do not wait for it."
         }
         val search = med(SEARCH)
-        if (search != null && search - (ping ?: 0) > 700) out += "Search slow: ${search - (ping ?: 0)} ms of work on the server (its disk or processor, or a very large library)."
+        if (search != null && search - (ping ?: 0) > 700) out += "Slow search: ${search - (ping ?: 0)} ms of work on the server (its disk or processor, or a very large library)."
         val parse = med(PARSE)
         if (parse != null && parse > 250) out += "This device reads slowly: $parse ms for one large answer."
         val home = med(HOME)
@@ -115,7 +115,7 @@ object SpeedCheck {
         if (home != null && home > 3000) {
             val slowest = homeStep?.parts?.firstOrNull()
             out += "Home: ${home / 1000.0} s in full" +
-                (slowest?.let { (name, ms) -> ", held up by \"$name\" (${ms / 1000.0} s); the other rows don't wait for it." } ?: ".")
+                (slowest?.let { (name, ms) -> ", held up by \"$name\" (${ms / 1000.0} s); the other rows do not wait for it." } ?: ".")
         }
         steps.firstOrNull { it.id == DOWNLOAD }?.mbps?.let { if (it < 10) out += "Download: ${(it * 10).toLong() / 10.0} Mbps, which limits video quality." }
         if (out.isEmpty()) out += "All normal from this device."

@@ -447,7 +447,7 @@ fun WatchPartnersScreen(actions: AppActions) {
 
         val incoming = info?.incoming.orEmpty()
         if (incoming.isNotEmpty()) {
-            SectionTitleSmall("Asking you")
+            SectionTitleSmall("Invitations for you")
             // Each opens the invite's own prompt (what it agrees to, the schedule included) to answer there.
             incoming.forEach { r ->
                 androidx.compose.material3.ListItem(
@@ -465,7 +465,7 @@ fun WatchPartnersScreen(actions: AppActions) {
         SectionTitleSmall("Your groups")
         TextButton(onClick = { starting = true }) { Text("Watch something with someone") }
         val groups = info?.groups.orEmpty()
-        if (groups.isEmpty()) Text(if (info == null) "Loading…" else "None yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (groups.isEmpty()) Text(if (info == null) "Loading…" else "No groups yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         groups.forEach { g ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Each title opens its page.
@@ -504,7 +504,7 @@ fun WatchPartnersScreen(actions: AppActions) {
         NitrateDialog(
             onDismissRequest = { leaving = null },
             title = { Text("Leave ${g.titleNames} with ${g.label}?") },
-            text = { Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.") },
+            text = { Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others carry on without you. Nothing you have watched changes.") },
             confirmButton = { TextButton(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { leaving = null }) { Text("Stay") } },
         )
@@ -641,7 +641,7 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         NitrateDialog(
             onDismissRequest = { leaving = null },
             title = { Text("Leave ${g.titleNames} with ${g.label}?") },
-            text = { Text(if (g.others.size == 1) "The group ends. Nothing you've watched changes." else "The others carry on without you. Nothing you've watched changes.") },
+            text = { Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others carry on without you. Nothing you have watched changes.") },
             confirmButton = { TextButton(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); leaving = null; onDismiss() } }) { Text("Leave") } },
             dismissButton = { TextButton(onClick = { leaving = null }) { Text("Stay") } },
         )
@@ -781,7 +781,7 @@ fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List
             PosterPicks(actions, spoilerSafe(pages.items), isPicked, onToggle, onLastRowSeen = ::more)
             when {
                 loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                pages.items.isEmpty() -> Text("Nothing here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.items.isEmpty() -> Text("No titles here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -872,7 +872,7 @@ fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onT
         if (!easy) Text("Pick as many as you like", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            shows!!.isEmpty() -> Text("Nothing watched lately.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            shows!!.isEmpty() -> Text("Nothing watched recently.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> PosterPicks(actions, spoilerSafe(shows!!), isPicked, onToggle)
         }
     }
@@ -915,7 +915,7 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
         scope.launch {
             runCatching { setup.send(container.server) }
                 .onSuccess { sent = true; container.refreshPartners() }
-                .onFailure { error = it.message ?: "Couldn't send the invite" }
+                .onFailure { error = it.message ?: "Could not send the invite" }
             sending = false
         }
     }

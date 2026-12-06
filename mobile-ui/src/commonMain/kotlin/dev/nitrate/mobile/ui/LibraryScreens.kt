@@ -176,7 +176,7 @@ fun LibraryScreen(actions: AppActions, libraryId: String, startSection: String? 
             if (editingSections && lib != null) EditSectionsSheet(actions, lib, saved, hasRecommended, music) { editingSections = false }
             when {
                 library == null -> Loading()
-                lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: "Couldn't load library")
+                lib == null -> ErrorMessage(library?.exceptionOrNull()?.message ?: "Could not load the library")
                 lib.collection == CollectionKind.LIVE_TV -> Box(Modifier.fillMaxSize()) { LiveTvScreen(actions) }
                 lib.collection == CollectionKind.PLAYLISTS -> LibraryGrid(actions, lib)
                 section == null || tab == null -> Loading()
@@ -349,7 +349,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
     var error by remember { mutableStateOf<String?>(null) }
     fun change(block: suspend () -> Unit) {
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Couldn't change the playlist" }
+            runCatching { block() }.onFailure { error = it.message ?: "Could not change the playlist" }
             refresh++
         }
     }
@@ -504,7 +504,7 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         val playing = actions.container.playlists
         ChoiceSheet(item.displayTitle, onDismiss = { menuFor = null }) { choice ->
             choice("Play from here", null) { scope.launch { playing.startedFrom(playlistId, item.id); actions.play(item.copy(playlistId = playlistId), false) } }
-            choice("Open it", null) { actions.open(item.copy(playlistId = playlistId)) }
+            choice("Open", null) { actions.open(item.copy(playlistId = playlistId)) }
             choice("Mark watched up to here", null) { change { playing.markUpTo(playlistId, item.id, true) } }
             choice("Mark unwatched from here on", null) { change { playing.markUpTo(playlistId, item.id, false) } }
         }
@@ -523,14 +523,14 @@ private fun PlaylistPage(actions: AppActions, playlistId: String, at: String? = 
         NitrateDialog(
             onDismissRequest = { deleting = false },
             title = { Text("Delete “${playlist?.name}”?") },
-            text = { Text("The playlist goes; the movies and episodes in it stay.") },
+            text = { Text("The playlist is deleted; the movies and episodes in it remain.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = false
                     scope.launch {
                         runCatching { server.deleteList(playlistId) }
                             .onSuccess { actions.nav.popBackStack() }
-                            .onFailure { error = it.message ?: "Couldn't delete it" }
+                            .onFailure { error = it.message ?: "Could not delete it" }
                     }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },

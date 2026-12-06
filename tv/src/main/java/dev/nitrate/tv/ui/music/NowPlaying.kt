@@ -159,7 +159,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                     Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (lyrics != null) OutlinedButton(onClick = { lyricsShown = !lyricsShown }, modifier = Modifier.padding(top = 10.dp)) {
-                    Text(if (lyricsShown) "Show what's next" else "Lyrics")
+                    Text(if (lyricsShown) "Show up next" else "Lyrics")
                 }
                 state.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
             }

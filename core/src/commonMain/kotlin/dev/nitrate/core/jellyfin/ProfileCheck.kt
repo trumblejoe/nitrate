@@ -55,7 +55,7 @@ object ProfileCheck {
         val convertsSoundTo = list(profile.transcodingProfiles.firstOrNull { it.type == "Video" }?.audioCodec).firstOrNull()
 
         val reasons = buildList {
-            if (!videoListed) add("${codecLabel(videoCodec)} video isn't something this device decodes")
+            if (!videoListed) add("This device cannot decode ${codecLabel(videoCodec)} video")
             addAll(pictureLimits)
             if (!bitrateOk) add("Its bitrate (${mbps(source.bitrate)}) is above this device's limit (${mbps(profile.maxStreamingBitrate)})")
             if (burns) add("The subtitles chosen are drawn into the picture by the server")
@@ -67,14 +67,14 @@ object ProfileCheck {
             videoOk && audioOk && containerOk && bitrateOk && !burns && settings.allowDirectPlay ->
                 DeliveryVerdict(PredictedDelivery.DIRECT, emptyList())
             copyable && settings.allowDirectStream && !audioOk ->
-                DeliveryVerdict(PredictedDelivery.SOUND_CONVERTED, reasons + "${codecLabel(audioCodec)} sound isn't something this device plays, so the server converts it to ${codecLabel(convertsSoundTo)}", convertsSoundTo)
+                DeliveryVerdict(PredictedDelivery.SOUND_CONVERTED, reasons + "This device cannot play ${codecLabel(audioCodec)} audio, so the server converts it to ${codecLabel(convertsSoundTo)}", convertsSoundTo)
             copyable && settings.allowDirectStream ->
-                DeliveryVerdict(PredictedDelivery.REMUX, reasons + "The ${containers.firstOrNull()?.uppercase() ?: "file"} container is repackaged by the server; picture and sound stay as they are")
+                DeliveryVerdict(PredictedDelivery.REMUX, reasons + "The ${containers.firstOrNull()?.uppercase() ?: "file"} container is repackaged by the server; the picture and audio stay as they are")
             else -> DeliveryVerdict(
                 PredictedDelivery.CONVERTED,
                 (reasons + listOfNotNull(
-                    "${subtitleName(subtitle)} subtitles can't travel in the converted stream, so the server draws them into the picture: the picture is converted too".takeIf { burnsWhenConverted && converting },
-                )).ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) "The server can't repackage ${codecLabel(videoCodec)} from this container, so it converts the picture" else "The server converts it") },
+                    "${subtitleName(subtitle)} subtitles cannot be carried in the converted stream, so the server draws them into the picture, which means the picture is converted too".takeIf { burnsWhenConverted && converting },
+                )).ifEmpty { listOf(if (videoCodec != null && videoCodec !in transcodeVideo && !containerOk) "The server cannot repackage ${codecLabel(videoCodec)} from this container, so it converts the picture" else "The server converts it") },
                 convertsSoundTo.takeIf { !audioOk },
             )
         }
@@ -89,15 +89,15 @@ object ProfileCheck {
             .filterNot { holds(it, video) }
             .map { c ->
                 when (c.property) {
-                    "Width", "Height" -> "${video.height ?: "?"}p $name is more than this device decodes it at (up to ${if (c.property == "Height") c.value else (c.value.toIntOrNull()?.let { it * 9 / 16 } ?: c.value)}p)"
-                    "VideoBitDepth" -> "${video.bitDepth}-bit $name isn't something this device decodes"
+                    "Width", "Height" -> "${video.height ?: "?"}p $name is beyond what this device decodes (up to ${if (c.property == "Height") c.value else (c.value.toIntOrNull()?.let { it * 9 / 16 } ?: c.value)}p)"
+                    "VideoBitDepth" -> "This device cannot decode ${video.bitDepth}-bit $name"
                     "VideoRangeType" -> rangeReason(video.rangeType, caps, settings)
-                    "IsInterlaced" -> "It's interlaced, which the software decoder can't show; the server deinterlaces it"
-                    "VideoProfile" -> "$name ${video.profile} (4:2:2/4:4:4) isn't something any decoder here takes"
+                    "IsInterlaced" -> "It is interlaced, which the software decoder cannot show, so the server deinterlaces it"
+                    "VideoProfile" -> "No decoder on this device accepts $name ${video.profile} (4:2:2/4:4:4)"
                     "VideoLevel" -> "$name level ${video.level?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) }} is beyond this device's decoder (up to ${c.value.toIntOrNull()?.let { dev.nitrate.core.playback.CodecLevels.label(codec, it) } ?: c.value})"
-                    "VideoFramerate" -> "${video.height ?: "?"}p at ${video.frameRate?.let { dev.nitrate.core.playback.formatFps(it) }} fps is faster than this device's decoder sustains at that size (up to ${c.value} fps)"
+                    "VideoFramerate" -> "${video.height ?: "?"}p at ${video.frameRate?.let { dev.nitrate.core.playback.formatFps(it) }} fps is faster than this device's decoder can sustain at that size (up to ${c.value} fps)"
                     "RefFrames" -> "$name with ${video.refFrames} reference frames at ${video.height ?: "?"}p needs level ${video.refFrames?.let { r -> dev.nitrate.core.playback.CodecLevels.label("h264", dev.nitrate.core.playback.CodecLevels.h264LevelForRefs(r, video.width ?: 1920, video.height ?: 1080)) }}; this device's decoder holds ${c.value}"
-                    else -> "$name ${c.property} isn't within this device's limits"
+                    else -> "$name ${c.property} is not within this device's limits"
                 }
             }.distinct()
     }
@@ -178,9 +178,9 @@ object ProfileCheck {
         val unreported = formats.filter { it !in never && it !in caps.hdr && settings.overrides[PlaybackSettings.hdrId(it)] == null }
         val causes = buildList {
             if (never.isNotEmpty()) add("${names(never)} ${if (never.size == 1) "is" else "are"} set to Server converts (Picture & sound → Advanced → Formats)")
-            if (unreported.isNotEmpty()) add("the display doesn't report ${names(unreported)} (Android says it shows ${caps.hdr.sorted().joinToString { name(it) }.ifEmpty { "no HDR" }})")
+            if (unreported.isNotEmpty()) add("the display does not report ${names(unreported)} (Android says it shows ${caps.hdr.sorted().joinToString { name(it) }.ifEmpty { "no HDR" }})")
         }
-        return if (causes.isEmpty()) "${rangeName(range)} isn't shown as it is here, so the server tone-maps it to SDR"
+        return if (causes.isEmpty()) "${rangeName(range)} is not shown as it is here, so the server tone-maps it to SDR"
         else "${rangeName(range)} is tone-mapped to SDR by the server: ${causes.joinToString("; ")}"
     }
 

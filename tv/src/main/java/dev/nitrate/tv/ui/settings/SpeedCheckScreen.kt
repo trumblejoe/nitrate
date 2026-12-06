@@ -96,7 +96,7 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
                     report?.let { r ->
                         OutlinedButton(onClick = {
                             saved = "Saving…"
-                            scope.launch { saved = container.sendSpeedReport(r).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Couldn't save: ${it.message}" }) }
+                            scope.launch { saved = container.sendSpeedReport(r).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" }) }
                         }) { Text("Save to server logs") }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)

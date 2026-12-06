@@ -89,7 +89,7 @@ fun ProfilesScreen(
             when (c.switchAccount(account.key)) {
                 SessionState.VALID -> onOpened()
                 SessionState.EXPIRED -> onSignInAgain(account)
-                SessionState.UNREACHABLE -> message = "Can't reach ${account.serverName} right now."
+                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
                 SessionState.NONE -> refresh++
             }
         }
@@ -107,7 +107,7 @@ fun ProfilesScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Spacer(Modifier.height(40.dp))
-                    Text(if (editing) "Manage profiles" else "Who's watching?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(if (editing) "Manage profiles" else "Who is watching?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
                     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
@@ -144,10 +144,10 @@ fun ProfilesScreen(
                     if (editing) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Ask who's watching", style = MaterialTheme.typography.bodyLarge)
+                                Text("Ask who is watching", style = MaterialTheme.typography.bodyLarge)
                                 Text("Every time Nitrate opens", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(askAtStart, { scope.launch { c.profiles.setAskAtStart(it) } }, Modifier.labelled("Ask who's watching"))
+                            Switch(askAtStart, { scope.launch { c.profiles.setAskAtStart(it) } }, Modifier.labelled("Ask who is watching"))
                         }
                     }
                     PillButton(if (editing) "Done" else "Manage profiles", null, primary = editing, onClick = { editing = !editing })
@@ -225,7 +225,7 @@ private fun ManageProfile(actions: AppActions, account: SavedAccount, hasPin: Bo
         "confirm" -> NitrateDialog(
             onDismissRequest = onDismiss,
             title = { Text("Remove ${account.userName}?") },
-            text = { Text("You'll need the password to add it again.") },
+            text = { Text("You will need the password to add it again.") },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
@@ -263,14 +263,14 @@ fun PinDialog(
             when {
                 first == null -> { again = pin; pin = ""; error = null }
                 first == pin -> onDone(pin)
-                else -> { again = null; pin = ""; error = "Those didn't match. Try again." }
+                else -> { again = null; pin = ""; error = "Those PINs did not match. Try again." }
             }
             return
         }
         scope.launch {
             if (check(pin)) onDone(pin) else {
                 val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
-                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Wrong PIN"
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Incorrect PIN"
                 pin = ""
             }
         }

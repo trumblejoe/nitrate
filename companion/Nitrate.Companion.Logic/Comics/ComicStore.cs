@@ -88,7 +88,7 @@ public sealed class ComicStore
                 return new ComicListing(format, [], null);
             default:
                 var dir = await UnpackAsync(key, path, format, cancel).ConfigureAwait(false);
-                return Read(dir) ?? throw new InvalidDataException("The book couldn't be unpacked.");
+                return Read(dir) ?? throw new InvalidDataException("The book could not be unpacked.");
         }
     }
 

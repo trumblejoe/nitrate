@@ -26,7 +26,7 @@ object ServerBehind {
 
     data class Reason(val fps: Float, val filmFps: Float) : LowerReason {
         override val headline: String get() = "The server converts at ${fps.toInt()} fps · the film is ${formatFps(filmFps)}"
-        override val short: String get() = "The server can't keep up"
+        override val short: String get() = "The server cannot keep up"
     }
 
     /** Why it's behind, from the latest readings (oldest first); null while it keeps up or can't be told. */

@@ -65,7 +65,7 @@ public class CatalogsController : ControllerBase
             {
                 // The app's own sign-in is fine: a refusal is the catalog's, said in words.
                 return Problem(
-                    status is 401 or 403 ? "The catalog didn't accept the sign-in details set up on the server." : $"The catalog answered {status}.",
+                    status is 401 or 403 ? "The catalog did not accept the sign-in details set up on the server." : $"The catalog responded with {status}.",
                     statusCode: status == 404 ? 404 : 502);
             }
 
@@ -106,7 +106,7 @@ public class CatalogsController : ControllerBase
         }
         catch (Exception e) when (e is InvalidDataException or IOException or InvalidOperationException or NotSupportedException)
         {
-            return Problem("The book's file couldn't be read: " + e.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
+            return Problem("The book's file could not be read: " + e.Message, statusCode: StatusCodes.Status422UnprocessableEntity);
         }
     }
 

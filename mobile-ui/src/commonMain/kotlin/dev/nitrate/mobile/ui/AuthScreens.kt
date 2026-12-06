@@ -89,7 +89,7 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
         scope.launch {
             runCatching { actions.server.findServer(input.trim()) }
                 .onSuccess { onConnected(it.address, it.name) }
-                .onFailure { error = it.message ?: "Could not reach server" }
+                .onFailure { error = it.message ?: "Could not reach the server" }
             busy = false
         }
     }
@@ -100,7 +100,7 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
         Text(
             when {
                 found.isNotEmpty() -> "Found on your network"
-                searching -> "Looking for servers on your network…"
+                searching -> "Searching for servers on your network…"
                 else -> "No servers found on your network"
             },
             style = MaterialTheme.typography.labelLarge,
@@ -149,7 +149,7 @@ fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLo
         scope.launch {
             runCatching { actions.server.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
-                .onFailure { error = if (it is InvalidCredentialsException) "Wrong username or password" else it.message ?: "Sign-in failed" }
+                .onFailure { error = if (it is InvalidCredentialsException) "Incorrect username or password" else it.message ?: "Sign-in failed" }
             busy = false
         }
     }
@@ -248,7 +248,7 @@ private fun SingleSignOn(actions: AppActions, serverUrl: String, provider: dev.n
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     fun open(url: String) {
-        if (!platformActions.openUrl(url)) error = "No browser to open the sign-in page in."
+        if (!platformActions.openUrl(url)) error = "No browser is available to open the sign-in page."
     }
     LaunchedEffect(attempt) {
         error = null
@@ -323,7 +323,7 @@ fun OfflineScreen(actions: AppActions, onOnline: () -> Unit, onSignedOut: () -> 
     FormPage {
         Text("Working offline", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Can't reach ${actions.server.serverUrl ?: "your server"}",
+            "Cannot reach ${actions.server.serverUrl ?: "your server"}",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Button(onClick = { downloads = true }, modifier = Modifier.fillMaxWidth()) { Text("Downloads") }

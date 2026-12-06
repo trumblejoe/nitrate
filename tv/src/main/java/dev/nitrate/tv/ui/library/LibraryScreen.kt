@@ -76,7 +76,7 @@ fun LibraryScreen(
     val lib = library?.getOrNull()
     if (lib == null) {
         val failed = library?.exceptionOrNull()
-        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.message ?: "Couldn't open the library") }
+        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.message ?: "Could not open the library") }
         else dev.nitrate.tv.ui.components.RowsPlaceholder()
         return
     }
@@ -231,7 +231,7 @@ private fun TabRows(
     /** The section's name (Customize → View) and the page's focus (after a view changes). */
     tabName: String,
     tabFocus: androidx.compose.ui.focus.FocusRequester,
-    empty: String = "Nothing here yet.",
+    empty: String = "No titles yet.",
 ) {
     val vm = viewModel(key = vmKey) {
         RowsViewModel(pageKey, loadBuiltIn, displaySettings, repository, changes, cache = dataCache, loadProgressSkipping = loadProgress)

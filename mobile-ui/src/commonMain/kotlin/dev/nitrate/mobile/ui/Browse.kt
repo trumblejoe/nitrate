@@ -454,7 +454,7 @@ fun JumpStrip(stops: List<dev.nitrate.core.pages.JumpStop>, modifier: Modifier, 
 @Composable
 private fun EmptyResults(options: BrowseOptions, onClear: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(if (options.filterCount > 0) "Nothing matches these filters" else "Nothing here yet", style = MaterialTheme.typography.titleMedium)
+        Text(if (options.filterCount > 0) "Nothing matches these filters" else "No titles yet", style = MaterialTheme.typography.titleMedium)
         if (options.filterCount > 0) TextButton(onClick = onClear) { Text("Clear filters") }
     }
 }
@@ -637,7 +637,7 @@ fun ArtistsGrid(actions: AppActions, library: MediaItem) {
 @Composable
 private fun LoadMoreFailed(error: String, onRetry: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Couldn't load more: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text("Could not load more: $error", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         TextButton(onClick = onRetry) { Text("Try again") }
     }
 }

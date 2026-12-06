@@ -94,7 +94,7 @@ data class ChannelGuide(val channel: HouseChannel, val programs: List<ChannelPro
 object ChannelsPlugin : NitratePlugin {
     override val id = "channels"
     override val name = "Channels"
-    override val description = "TV channels from your library, a guide the house shares. Needs Nitrate Companion."
+    override val description = "TV channels from your library, with a guide the household shares. Requires the Nitrate Companion."
     override val enabledByDefault = true
 
     /** The Companion feature it needs. */
@@ -162,7 +162,7 @@ object Channels {
         channel.name.isBlank() -> "Give the channel a name."
         channel.sources.isEmpty() && channel.blocks.all { it.sources.isEmpty() } -> "Add something for the channel to play."
         channel.blocks.any { it.days.isEmpty() } -> "Each time slot needs at least one day."
-        !channel.everyone && channel.users.isEmpty() -> "Choose who can watch it, or let everyone."
+        !channel.everyone && channel.users.isEmpty() -> "Choose who can watch it, or allow everyone."
         else -> null
     }
 

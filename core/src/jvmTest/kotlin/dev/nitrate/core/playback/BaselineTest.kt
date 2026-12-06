@@ -11,7 +11,7 @@ class BaselineTest {
 
     @Test fun hdrTheScreenDoesntTakeIsKnown() {
         assertEquals("The screen takes no HDR", throughReceiver.known(clip("Picture", "HDR10")))
-        assertEquals("The screen doesn't take Dolby Vision", Baseline(setOf("HDR10", "HLG"), null, null).known(clip("Picture", "DOVI")))
+        assertEquals("The screen does not take Dolby Vision", Baseline(setOf("HDR10", "HLG"), null, null).known(clip("Picture", "DOVI")))
         assertNull(Baseline(setOf("HDR10"), null, null).known(clip("Picture", "HDR10")))
         // Not known: every picture clip is played.
         assertNull(Baseline(null, null, null).known(clip("Picture", "HDR10")))
@@ -25,8 +25,8 @@ class BaselineTest {
 
     @Test fun soundTheOutputDoesntTakeIsKnown() {
         assertNull(throughReceiver.known(clip("Sound", "truehd")))
-        assertEquals("Not taken untouched: decoded here", straightIn.known(clip("Sound", "truehd")))
-        assertEquals("Not taken untouched: decoded here", straightIn.known(clip("Sound", "dts")))
+        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "truehd")))
+        assertEquals("Not accepted untouched: decoded here", straightIn.known(clip("Sound", "dts")))
         assertNull(straightIn.known(clip("Sound", "eac3")))
         assertEquals("The sound output takes 2 channels", Baseline(null, null, 2).known(clip("Sound", "pcm")))
         // Decoding and looks are about the box: always played.

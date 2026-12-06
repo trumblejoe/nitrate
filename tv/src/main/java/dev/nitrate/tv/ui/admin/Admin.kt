@@ -161,7 +161,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(item.id) { runCatching { repository.metadata(item.id) }.onSuccess { m = it }.onFailure { error = it.message } }
-    val meta = m ?: run { Text(error?.let { "Couldn't load: $it" } ?: "Loading…"); return }
+    val meta = m ?: run { Text(error?.let { "Could not load: $it" } ?: "Loading…"); return }
     var newGenre by remember { mutableStateOf("") }
     val theme by produceState<Result<dev.nitrate.core.model.ThemeMusicInfo>?>(null, item.id) { value = runCatching { repository.themeMusicInfo(item.id) } }
     var previewing by remember { mutableStateOf(false) }
@@ -188,7 +188,7 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 Text(
                     "Theme music: " + when {
                         theme == null -> "checking…"
-                        t == null -> "couldn't check"
+                        t == null -> "could not check"
                         t.songs.isEmpty() -> "none"
                         else -> (if (t.songs.size == 1) "“${t.songs.first().name}”" else "${t.songs.size} songs") + if (t.inheritedFrom(item.id) != null) " (the series')" else " (its own)"
                     },
@@ -271,14 +271,14 @@ private fun MetadataTab(repository: MediaServer, item: MediaItem, themePreview: 
                 Text("Locked against refreshes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
-                        FilterChip(selected = f in locked, onClick = { toggleLock(f) }) { Text((if (f in locked) "🔒 " else "") + f.label) }
+                        FilterChip(selected = f in locked, onClick = { toggleLock(f) }) { Text((if (f in locked) "Locked: " else "") + f.label) }
                     }
                 }
             }
         }
         item {
             Button(onClick = {
-                scope.launch { runCatching { repository.saveMetadata(meta) }.onSuccess { notify("Saved") }.onFailure { notify("Couldn't save: ${it.message}") } }
+                scope.launch { runCatching { repository.saveMetadata(meta) }.onSuccess { notify("Saved") }.onFailure { notify("Could not save: ${it.message}") } }
             }) { Text("Save changes") }
         }
     }
@@ -316,11 +316,11 @@ private fun IdentifyTab(repository: MediaServer, item: MediaItem, notify: (Strin
         when {
             results == null -> Text("Searching…")
             list == null -> Text("Search failed: ${results?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
-            list.isEmpty() -> Text("No matches. The server may not have internet access, or try another title or year.")
+            list.isEmpty() -> Text("No matches. The server may not have internet access; otherwise, try another title or year.")
             else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 items(list) { r ->
                     Card(onClick = {
-                        scope.launch { runCatching { repository.applyMatch(item.id, r, replaceImages) }.onSuccess { notify("Identified as ${r.name}") }.onFailure { notify("Couldn't apply: ${it.message}") } }
+                        scope.launch { runCatching { repository.applyMatch(item.id, r, replaceImages) }.onSuccess { notify("Identified as ${r.name}") }.onFailure { notify("Could not apply: ${it.message}") } }
                     }, modifier = Modifier.width(200.dp)) {
                         Column {
                             Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).background(MaterialTheme.colorScheme.surfaceVariant)) {
@@ -412,7 +412,7 @@ private fun ImagesTab(repository: MediaServer, item: MediaItem, openOn: ImageTyp
                 if (img.type == ImageType.BACKDROP && index != null && index > 0) Button(onClick = {
                     choosing = null
                     scope.launch { runCatching { repository.moveImage(item.id, img.type, index, 0) }.onSuccess { notify("Main backdrop set"); reload++ }.onFailure { notify("${it.message}") } }
-                }) { Text("Make main") }
+                }) { Text("Set as main") }
                 OutlinedButton(onClick = {
                     choosing = null
                     scope.launch { runCatching { repository.deleteImage(item.id, img.type, img.index) }.onSuccess { notify("Deleted"); reload++ }.onFailure { notify("${it.message}") } }
@@ -527,7 +527,7 @@ private fun RefreshTab(repository: MediaServer, item: MediaItem, creditsCheck: B
         ListItem(selected = false, onClick = { images = !images }, headlineContent = { Text("Replace existing images") }, trailingContent = { Switch(checked = images, onCheckedChange = null) })
         ListItem(selected = false, onClick = { trickplay = !trickplay }, headlineContent = { Text("Regenerate scrubbing thumbnails") }, trailingContent = { Switch(checked = trickplay, onCheckedChange = null) })
         Button(onClick = {
-            scope.launch { runCatching { repository.refreshItem(item.id, mode, images, trickplay) }.onSuccess { notify("Refresh started on the server") }.onFailure { notify("Couldn't refresh: ${it.message}") } }
+            scope.launch { runCatching { repository.refreshItem(item.id, mode, images, trickplay) }.onSuccess { notify("Refresh started on the server") }.onFailure { notify("Could not refresh: ${it.message}") } }
         }, modifier = Modifier.padding(top = 8.dp)) { Text("Refresh") }
         if (creditsCheck) CreditsCheck(repository, item)
     }
@@ -547,7 +547,7 @@ private fun CreditsCheck(repository: MediaServer, item: MediaItem) {
     fun ask() {
         asking = true
         scope.launch {
-            runCatching { repository.creditsReport(item.id) }.onSuccess { report = it; error = null }.onFailure { error = "Couldn't check: ${it.message}" }
+            runCatching { repository.creditsReport(item.id) }.onSuccess { report = it; error = null }.onFailure { error = "Could not check: ${it.message}" }
             asking = false
         }
     }
@@ -710,7 +710,7 @@ private fun DevicesTab(repository: MediaServer, notify: (String) -> Unit) {
 private val PERMISSIONS: List<Triple<String, (UserPermissions) -> Boolean, (UserPermissions, Boolean) -> UserPermissions>> = listOf(
     Triple("Administrator", { p -> p.isAdministrator }, { p, v -> p.copy(isAdministrator = v) }),
     Triple("Disabled", { p -> p.isDisabled }, { p, v -> p.copy(isDisabled = v) }),
-    Triple("Access from outside home", { p -> p.enableRemoteAccess }, { p, v -> p.copy(enableRemoteAccess = v) }),
+    Triple("Access from outside the home", { p -> p.enableRemoteAccess }, { p, v -> p.copy(enableRemoteAccess = v) }),
     Triple("Video transcoding", { p -> p.enableVideoTranscoding }, { p, v -> p.copy(enableVideoTranscoding = v) }),
     Triple("Downloads", { p -> p.enableContentDownloading }, { p, v -> p.copy(enableContentDownloading = v) }),
     Triple("Delete media", { p -> p.enableContentDeletion }, { p, v -> p.copy(enableContentDeletion = v) }),
@@ -812,7 +812,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
     var undoing by remember { mutableStateOf<dev.nitrate.core.admin.MetadataEdit?>(null) }
     val scope = rememberCoroutineScope()
     val list = result?.getOrNull() ?: run {
-        Text(result?.exceptionOrNull()?.let { "Couldn't load the edits: ${it.message}" } ?: "Loading…")
+        Text(result?.exceptionOrNull()?.let { "Could not load the edits: ${it.message}" } ?: "Loading…")
         return
     }
     if (list.isEmpty()) {
@@ -845,7 +845,7 @@ private fun MetadataEditsTab(repository: MediaServer, notify: (String) -> Unit) 
                         scope.launch {
                             runCatching { repository.undoMetadataEdit(e.id) }
                                 .onSuccess { notify("Undone: ${e.itemName}"); tick++ }
-                                .onFailure { notify("Couldn't undo: ${it.message}") }
+                                .onFailure { notify("Could not undo: ${it.message}") }
                         }
                     }, modifier = Modifier.focusRequester(confirm)) { Text("Undo") }
                     OutlinedButton(onClick = { undoing = null }) { Text("Cancel") }
@@ -920,7 +920,7 @@ private fun FromLink(repository: MediaServer, item: MediaItem, type: ImageType, 
                     AsyncImage(url, "The ${type.label.lowercase()} at that address", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (facts == null) "Reading it…" else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodyMedium)
+                    Text(if (facts == null) "Loading the image…" else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodyMedium)
                     Text("Best size: " + dev.nitrate.core.admin.RemoteImages.spec(type, episode).line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

@@ -54,7 +54,7 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             Switch(checked = settings.upmixStereo, onCheckedChange = { v -> update { it.copy(upmixStereo = v) } }, modifier = Modifier.labelled("Upmix stereo"))
         }
         if (output != null) {
-            Text("Sound is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
+            Text("Audio is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 4.dp))
             if (output.stereoOnly) {
                 Text("Stereo only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -90,7 +90,7 @@ fun SpeakersQuestion(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("What's connected to ${output.label}?", style = MaterialTheme.typography.bodySmall)
+                Text("What is connected to ${output.label}?", style = MaterialTheme.typography.bodySmall)
                 SpeakerLayout.entries.forEach { l ->
                     Row(Modifier.fillMaxWidth().clickable { onAnswer(l) }.padding(vertical = 8.dp)) {
                         Text(l.label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(end = 14.dp))
@@ -118,7 +118,7 @@ fun androidx.compose.foundation.layout.BoxScope.SpeakersBanner(output: SoundOutp
             .background(androidx.compose.ui.graphics.Color(0xE6101216)).padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("New sound output: ${output.label}", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
+        Text("New audio output: ${output.label}", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.labelLarge)
         TextButton(onClick = { onSetUp(); onDone() }) { Text("Set up speakers") }
     }
 }

@@ -70,7 +70,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
                     OutlinedButton(onClick = { onDone(false) }, modifier = Modifier.focusRequester(first)) { Text("Cancel") }
                     Button(onClick = { step = "review" }, enabled = !edit.isEmpty) { Text("Review") }
                 }
-                Text("Blank: unchanged · commas between several", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Blank: unchanged · separate several with commas", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("Genres", style = MaterialTheme.typography.titleSmall)
                 TvTextField(addGenres, { addGenres = it }, "Add genres")
                 if (presentGenres.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,7 +93,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
                     LockableField.entries.forEach { f ->
                         val state = locks[f]
                         FilterChip(state != null, { locks = when (state) { null -> locks + (f to true); true -> locks + (f to false); false -> locks - f } }) {
-                            Text(when (state) { true -> "🔒 "; false -> "🔓 "; null -> "" } + f.label)
+                            Text(when (state) { true -> "Lock: "; false -> "Unlock: "; null -> "" } + f.label)
                         }
                     }
                 }
@@ -120,7 +120,7 @@ fun BulkEditDialog(server: MediaServer, items: List<MediaItem>, libraryGenres: L
             }
             "running" -> Text("Saving ${progress.first} of ${progress.second}…")
             else -> result?.let { r ->
-                Text("Changed ${r.changed}" + (if (r.unchanged > 0) " · already so: ${r.unchanged}" else "") + if (r.failed.isNotEmpty()) " · couldn't: ${r.failed.size}" else "")
+                Text("Changed ${r.changed}" + (if (r.unchanged > 0) " · already set: ${r.unchanged}" else "") + if (r.failed.isNotEmpty()) " · failed: ${r.failed.size}" else "")
                 r.failed.forEach { Text("${it.item.name}: ${it.reason}", color = MaterialTheme.colorScheme.error) }
                 Button(onClick = { onDone(r.changed > 0) }, modifier = Modifier.focusRequester(first)) { Text("Done") }
             }

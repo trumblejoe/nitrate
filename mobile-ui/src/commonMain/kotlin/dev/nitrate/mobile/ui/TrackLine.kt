@@ -141,7 +141,7 @@ private fun ChatPicker(
             androidx.compose.foundation.lazy.LazyColumn {
                 item { ChatChoice("Off", null, chosen == ChatPick.Off) { onPick(ChatPick.Off) } }
                 item { ChatChoice("On", null, chosen == ChatPick.On) { onPick(ChatPick.On) } }
-                if (groups == null) item { Text("Looking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (groups == null) item { Text("Loading…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 groups.orEmpty().forEach { g ->
                     if (g.older.isNotEmpty() || g.canStart) item(key = "h-${g.groupId}") {
                         ChatHeading(group = true, if (groups.orEmpty().size > 1) dev.nitrate.core.partners.Viewing.GROUP + " · " + g.title else dev.nitrate.core.partners.Viewing.GROUP)
@@ -381,7 +381,7 @@ fun ShareChatForm(
     onTyped: (String) -> Unit,
 ) {
     Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (choices == null) Text("Looking…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (choices == null) Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (!choices?.groups.isNullOrEmpty()) {
             Text("Groups", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
