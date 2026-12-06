@@ -41,8 +41,53 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.stats.Tally
 import dev.nitrate.core.stats.WatchStats
 import dev.nitrate.core.stats.WatchStatsBuilder
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.stats_screen_by_group
+import dev.nitrate.mobile.ui.res.stats_screen_episodes_of_shows
+import dev.nitrate.mobile.ui.res.stats_screen_episodes_time
+import dev.nitrate.mobile.ui.res.stats_screen_films
+import dev.nitrate.mobile.ui.res.stats_screen_films_and_episodes
+import dev.nitrate.mobile.ui.res.stats_screen_from_diary
+import dev.nitrate.mobile.ui.res.stats_screen_from_history
+import dev.nitrate.mobile.ui.res.stats_screen_history_failed
+import dev.nitrate.mobile.ui.res.stats_screen_month_apr
+import dev.nitrate.mobile.ui.res.stats_screen_month_aug
+import dev.nitrate.mobile.ui.res.stats_screen_month_by_month
+import dev.nitrate.mobile.ui.res.stats_screen_month_dec
+import dev.nitrate.mobile.ui.res.stats_screen_month_feb
+import dev.nitrate.mobile.ui.res.stats_screen_month_jan
+import dev.nitrate.mobile.ui.res.stats_screen_month_jul
+import dev.nitrate.mobile.ui.res.stats_screen_month_jun
+import dev.nitrate.mobile.ui.res.stats_screen_month_mar
+import dev.nitrate.mobile.ui.res.stats_screen_month_may
+import dev.nitrate.mobile.ui.res.stats_screen_month_nov
+import dev.nitrate.mobile.ui.res.stats_screen_month_oct
+import dev.nitrate.mobile.ui.res.stats_screen_month_sep
+import dev.nitrate.mobile.ui.res.stats_screen_plays
+import dev.nitrate.mobile.ui.res.stats_screen_songs
+import dev.nitrate.mobile.ui.res.stats_screen_times
+import dev.nitrate.mobile.ui.res.stats_screen_top_artists
+import dev.nitrate.mobile.ui.res.stats_screen_top_genres
+import dev.nitrate.mobile.ui.res.stats_screen_top_shows
+import dev.nitrate.mobile.ui.res.stats_screen_watched_again
+import dev.nitrate.mobile.ui.res.stats_screen_watched_time
+import dev.nitrate.mobile.ui.res.stats_screen_watching
+import dev.nitrate.mobile.ui.res.stats_screen_with_groups
+import dev.nitrate.mobile.ui.res.stats_screen_your_watching
+import dev.nitrate.mobile.ui.res.stats_screen_your_year
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.stats_screen_all_time
+import dev.nitrate.mobile.ui.res.stats_screen_back
+import dev.nitrate.mobile.ui.res.stats_screen_calculating
+import dev.nitrate.mobile.ui.res.stats_screen_nothing_finished
+import dev.nitrate.mobile.ui.res.stats_screen_screen_time
+import dev.nitrate.mobile.ui.res.stats_screen_with_watch_groups
 
-private val MONTHS = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
+private val MONTHS = listOf(
+    Res.string.stats_screen_month_jan, Res.string.stats_screen_month_feb, Res.string.stats_screen_month_mar, Res.string.stats_screen_month_apr, Res.string.stats_screen_month_may, Res.string.stats_screen_month_jun,
+    Res.string.stats_screen_month_jul, Res.string.stats_screen_month_aug, Res.string.stats_screen_month_sep, Res.string.stats_screen_month_oct, Res.string.stats_screen_month_nov, Res.string.stats_screen_month_dec,
+)
 
 /** "Your year": what you watched and listened to, from your server's record. */
 @Composable
@@ -82,28 +127,28 @@ fun StatsScreen(actions: AppActions) {
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-            Text(year?.let { "Your $it" } ?: "Your watching", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+            IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.stats_screen_back)) }
+            Text(year?.let { stringResource(Res.string.stats_screen_your_year, it) } ?: stringResource(Res.string.stats_screen_your_watching), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         }
         when {
-            history == null -> Text("Calculating…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            history?.isFailure == true -> Text("Could not read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error)
-            stats == null || (stats.isEmpty && years.isEmpty()) -> Text("Nothing finished yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            history == null -> Text(stringResource(Res.string.stats_screen_calculating), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            history?.isFailure == true -> Text(stringResource(Res.string.stats_screen_history_failed, history?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error)
+            stats == null || (stats.isEmpty && years.isEmpty()) -> Text(stringResource(Res.string.stats_screen_nothing_finished), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     years.forEach { y -> FilterChip(selected = year == y, onClick = { year = y }, label = { Text("$y") }) }
-                    FilterChip(selected = year == null, onClick = { year = null }, label = { Text("All time") })
+                    FilterChip(selected = year == null, onClick = { year = null }, label = { Text(stringResource(Res.string.stats_screen_all_time)) })
                 }
                 StatsBody(stats)
                 split?.takeIf { it.groups.isNotEmpty() || !it.withGroups.isEmpty }?.let { GroupsBody(it) }
                 watchTime?.let { w ->
                     Column {
-                        Text("Time in front of the screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.stats_screen_screen_time), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Text(
-                    fromDiary?.let { "From your watch diary since ${dev.nitrate.mobile.platform.formatDate(it)}" } ?: "From your server's watch history",
+                    fromDiary?.let { stringResource(Res.string.stats_screen_from_diary, dev.nitrate.mobile.platform.formatDate(it)) } ?: stringResource(Res.string.stats_screen_from_history),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -114,30 +159,30 @@ fun StatsScreen(actions: AppActions) {
 @Composable
 private fun StatsBody(s: WatchStats) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigNumber(WatchStatsBuilder.duration(s.watchMinutes), "watching", Modifier.weight(1f))
-        BigNumber("${s.films}", if (s.films == 1) "film" else "films", Modifier.weight(1f))
+        BigNumber(WatchStatsBuilder.duration(s.watchMinutes), stringResource(Res.string.stats_screen_watching), Modifier.weight(1f))
+        BigNumber("${s.films}", pluralStringResource(Res.plurals.stats_screen_films, s.films), Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigNumber("${s.episodes}", "episodes of ${s.shows} show${if (s.shows == 1) "" else "s"}", Modifier.weight(1f))
-        BigNumber("${s.songs}", if (s.songs == 1) "song" else "songs", Modifier.weight(1f))
+        BigNumber("${s.episodes}", pluralStringResource(Res.plurals.stats_screen_episodes_of_shows, s.shows, s.shows), Modifier.weight(1f))
+        BigNumber("${s.songs}", pluralStringResource(Res.plurals.stats_screen_songs, s.songs), Modifier.weight(1f))
     }
     if (s.byMonth.any { it > 0 }) Months(s.byMonth)
-    Tallies("Top shows", s.topShows) { "${it.count} episode${if (it.count == 1) "" else "s"} · ${WatchStatsBuilder.duration(it.minutes)}" }
-    Tallies("Top genres", s.topGenres) { WatchStatsBuilder.duration(it.minutes) }
-    Tallies("Watched again", s.rewatched) { "${it.count} times" }
-    Tallies("Top artists", s.topArtists) { "${it.count} play${if (it.count == 1) "" else "s"}" }
+    Tallies(stringResource(Res.string.stats_screen_top_shows), s.topShows) { pluralStringResource(Res.plurals.stats_screen_episodes_time, it.count, it.count, WatchStatsBuilder.duration(it.minutes)) }
+    Tallies(stringResource(Res.string.stats_screen_top_genres), s.topGenres) { WatchStatsBuilder.duration(it.minutes) }
+    Tallies(stringResource(Res.string.stats_screen_watched_again), s.rewatched) { pluralStringResource(Res.plurals.stats_screen_times, it.count, it.count) }
+    Tallies(stringResource(Res.string.stats_screen_top_artists), s.topArtists) { pluralStringResource(Res.plurals.stats_screen_plays, it.count, it.count) }
 }
 
 /** Watching with groups, kept apart from the user's own: the total, then each group's share. */
 @Composable
 private fun GroupsBody(s: dev.nitrate.core.stats.SplitStats) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("With your watch groups", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.stats_screen_with_watch_groups), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes), "with groups", Modifier.weight(1f))
-            BigNumber("${s.withGroups.films + s.withGroups.episodes}", "films and episodes", Modifier.weight(1f))
+            BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes), stringResource(Res.string.stats_screen_with_groups), Modifier.weight(1f))
+            BigNumber("${s.withGroups.films + s.withGroups.episodes}", stringResource(Res.string.stats_screen_films_and_episodes), Modifier.weight(1f))
         }
-        Tallies("By group", s.groups.map { Tally(it.name, it.count, it.minutes, it.groupId) }) { "${it.count} watched · ${WatchStatsBuilder.duration(it.minutes)}" }
+        Tallies(stringResource(Res.string.stats_screen_by_group), s.groups.map { Tally(it.name, it.count, it.minutes, it.groupId) }) { stringResource(Res.string.stats_screen_watched_time, it.count, WatchStatsBuilder.duration(it.minutes)) }
     }
 }
 
@@ -153,7 +198,7 @@ private fun BigNumber(value: String, label: String, modifier: Modifier) {
 private fun Months(months: List<Int>) {
     val most = (months.maxOrNull() ?: 0).coerceAtLeast(1)
     Column {
-        SectionLabel("Month by month")
+        SectionLabel(stringResource(Res.string.stats_screen_month_by_month))
         Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
             months.forEachIndexed { i, n ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
@@ -161,7 +206,7 @@ private fun Months(months: List<Int>) {
                         Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(RoundedCornerShape(6.dp))
                             .background(if (n > 0) accentColor() else Color.White.copy(alpha = 0.08f)),
                     )
-                    Text(MONTHS[i], style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
+                    Text(stringResource(MONTHS[i]), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
@@ -169,7 +214,7 @@ private fun Months(months: List<Int>) {
 }
 
 @Composable
-private fun Tallies(title: String, items: List<Tally>, detail: (Tally) -> String) {
+private fun Tallies(title: String, items: List<Tally>, detail: @Composable (Tally) -> String) {
     if (items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SectionLabel(title)

@@ -34,6 +34,12 @@ import dev.nitrate.core.details.DetailsFacts
 import dev.nitrate.core.details.DetailsPart
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.details_parts_chapter
+import dev.nitrate.mobile.ui.res.details_parts_chapters
+import dev.nitrate.mobile.ui.res.details_parts_ends
+import dev.nitrate.mobile.ui.res.details_parts_watched
+import org.jetbrains.compose.resources.stringResource
 
 /*
  * The parts of a details page each user can turn off (Settings → Display → Details pages, core
@@ -80,7 +86,7 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     if (!prefs.shows(DetailsPart.SEASON_FACTS)) return
     val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
     val watched = episodes.count { !it.isMissing && it.user.played }
-    Quiet(listOfNotNull(facts, "$watched watched".takeIf { watched > 0 }).joinToString(" · "))
+    Quiet(listOfNotNull(facts, stringResource(Res.string.details_parts_watched, watched).takeIf { watched > 0 }).joinToString(" · "))
 }
 
 /** "Directed by … · Written by …" for a film or episode (nothing for an episode still a spoiler). */
@@ -104,7 +110,7 @@ internal fun FinishTime(target: MediaItem?) {
     val prefs = LocalDisplayPrefs.current
     if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
     val at = DetailsFacts.endsAtMs(target, dev.nitrate.android.nowMs()) ?: return
-    Quiet("Ends " + dev.nitrate.mobile.platform.formatTime(at))
+    Quiet(stringResource(Res.string.details_parts_ends, dev.nitrate.mobile.platform.formatTime(at)))
 }
 
 /** A film's or episode's file in a few quiet lines. */
@@ -145,10 +151,10 @@ internal fun ChaptersRow(actions: AppActions, item: MediaItem) {
     if (!LocalDisplayPrefs.current.shows(DetailsPart.CHAPTERS) || item.chapters.size < 2) return
     val hidden = spoilerStill(item) || spoilerSafe(item).spoiler || descriptionHidden(item)
     Column(Modifier.padding(top = 28.dp)) {
-        SectionHeader("Chapters")
+        SectionHeader(stringResource(Res.string.details_parts_chapters))
         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             itemsIndexed(item.chapters) { i, chapter ->
-                val name = if (hidden || chapter.name.isBlank()) "Chapter ${i + 1}" else chapter.name
+                val name = if (hidden || chapter.name.isBlank()) stringResource(Res.string.details_parts_chapter, i + 1) else chapter.name
                 Column(Modifier.width(160.dp).pressable({ dev.nitrate.android.playback.ChatChoices.arm(item.id); actions.playFrom(item, chapter.startMs) })) {
                     Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
                         val url = chapter.imageTag?.let { actions.server.chapterImageUrl(item, i, 320) }

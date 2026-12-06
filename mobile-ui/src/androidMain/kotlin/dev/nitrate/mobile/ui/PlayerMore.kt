@@ -37,6 +37,30 @@ import dev.nitrate.android.playback.PlaybackSession
 import dev.nitrate.core.admin.ServerSession
 import dev.nitrate.core.playback.RemoteSubtitle
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.player_more_audio_sync
+import dev.nitrate.mobile.ui.res.player_more_back
+import dev.nitrate.mobile.ui.res.player_more_in_sync
+import dev.nitrate.mobile.ui.res.player_more_minutes
+import dev.nitrate.mobile.ui.res.player_more_normal
+import dev.nitrate.mobile.ui.res.player_more_sleep_end_of_this
+import dev.nitrate.mobile.ui.res.player_more_sleep_stops_at
+import dev.nitrate.mobile.ui.res.player_more_sleep_timer
+import dev.nitrate.mobile.ui.res.player_more_subtitle_timing
+import dev.nitrate.mobile.ui.res.player_more_title_playback
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.player_more_end_of_this
+import dev.nitrate.mobile.ui.res.player_more_find_subtitles
+import dev.nitrate.mobile.ui.res.player_more_find_subtitles_more
+import dev.nitrate.mobile.ui.res.player_more_off
+import dev.nitrate.mobile.ui.res.player_more_pip
+import dev.nitrate.mobile.ui.res.player_more_play_on
+import dev.nitrate.mobile.ui.res.player_more_play_on_more
+import dev.nitrate.mobile.ui.res.player_more_reset
+import dev.nitrate.mobile.ui.res.player_more_second_subtitles
+import dev.nitrate.mobile.ui.res.player_more_sound
+import dev.nitrate.mobile.ui.res.player_more_speed
 
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
@@ -68,9 +92,9 @@ fun PlayerMoreSheet(
         title = {
             Text(
                 when (page) {
-                    MorePage.MAIN -> "Playback"
-                    MorePage.SUBTITLES -> "Find subtitles"
-                    MorePage.PLAY_ON -> "Play on another device"
+                    MorePage.MAIN -> stringResource(Res.string.player_more_title_playback)
+                    MorePage.SUBTITLES -> stringResource(Res.string.player_more_find_subtitles)
+                    MorePage.PLAY_ON -> stringResource(Res.string.player_more_play_on)
                 },
             )
         },
@@ -81,40 +105,40 @@ fun PlayerMoreSheet(
                     val plan by session.plan.collectAsState()
                     val second by session.secondSubtitle.collectAsState()
                     val seconds = plan?.let { dev.nitrate.core.playback.SecondSubtitles.choices(it.source, it.subtitleIndex) }.orEmpty()
-                    if (seconds.isNotEmpty()) Section("Second subtitles (at the top)") {
-                        FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text("Off") })
+                    if (seconds.isNotEmpty()) Section(stringResource(Res.string.player_more_second_subtitles)) {
+                        FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text(stringResource(Res.string.player_more_off)) })
                         seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(c.title + (c.detail?.let { " · $it" } ?: "")) }) }
                     }
                     groupChat?.invoke()
-                    Section("Speed") {
-                        SPEEDS.forEach { s -> FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) "Normal" else "${s}×") }) }
+                    Section(stringResource(Res.string.player_more_speed)) {
+                        SPEEDS.forEach { s -> FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) stringResource(Res.string.player_more_normal) else "${s}×") }) }
                     }
-                    Section("Sleep timer" + (sleepAt?.let { " · stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))}" } ?: if (sleepAtEnd) " · end of this" else "")) {
-                        FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text("Off") })
-                        SLEEP_MINUTES.forEach { m -> FilterChip(selected = false, onClick = { onSleep(System.currentTimeMillis() + m * 60_000L, false) }, label = { Text("$m min") }) }
-                        FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text("End of this") })
+                    Section(sleepAt?.let { stringResource(Res.string.player_more_sleep_stops_at, java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(it))) } ?: if (sleepAtEnd) stringResource(Res.string.player_more_sleep_end_of_this) else stringResource(Res.string.player_more_sleep_timer)) {
+                        FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text(stringResource(Res.string.player_more_off)) })
+                        SLEEP_MINUTES.forEach { m -> FilterChip(selected = false, onClick = { onSleep(System.currentTimeMillis() + m * 60_000L, false) }, label = { Text(stringResource(Res.string.player_more_minutes, m)) }) }
+                        FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.player_more_end_of_this)) })
                     }
-                    Section("Sound") {
+                    Section(stringResource(Res.string.player_more_sound)) {
                         dev.nitrate.core.playback.SoundMode.entries.forEach { m -> FilterChip(selected = sound == m, onClick = { setSound(actions, session, m) }, label = { Text(m.label) }) }
                     }
                     val playbackNow by actions.container.playbackSettings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
                     val output by session.soundOutput.collectAsState()
                     if (output?.stereoOnly == false) SpeakersSettings(playbackNow, output) { f -> actions.scope.launch { actions.container.playbackSettings.update(f) } }
-                    Section("Subtitle timing · " + if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "In sync") {
+                    Section(stringResource(Res.string.player_more_subtitle_timing, if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else stringResource(Res.string.player_more_in_sync))) {
                         listOf(-1000L, -250L, 250L, 1000L).forEach { d -> androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(offset + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") }) }
-                        if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text("Reset") })
+                        if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text(stringResource(Res.string.player_more_reset)) })
                     }
                     // Remembered for this device (Bluetooth headphones, a receiver that adds lag).
-                    Section("Audio sync · " + dev.nitrate.core.playback.AudioSync.label(audioDelay)) {
+                    Section(stringResource(Res.string.player_more_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay))) {
                         dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                             androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, audioDelay + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") })
                         }
-                        if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, 0) }, label = { Text("Reset") })
+                        if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, 0) }, label = { Text(stringResource(Res.string.player_more_reset)) })
                     }
                     HorizontalDivider()
-                    PlayerMenuRow("Find subtitles…", null) { page = MorePage.SUBTITLES }
-                    PlayerMenuRow("Play on another device…", null) { page = MorePage.PLAY_ON }
-                    PlayerMenuRow("Picture-in-picture", null, onPictureInPicture)
+                    PlayerMenuRow(stringResource(Res.string.player_more_find_subtitles_more), null) { page = MorePage.SUBTITLES }
+                    PlayerMenuRow(stringResource(Res.string.player_more_play_on_more), null) { page = MorePage.PLAY_ON }
+                    PlayerMenuRow(stringResource(Res.string.player_more_pip), null, onPictureInPicture)
                 }
                 MorePage.SUBTITLES -> SubtitleSearch(actions.server, session.item.collectAsState().value?.id, onDone = { language ->
                     session.reloadWithNewSubtitle(language)
@@ -123,7 +147,7 @@ fun PlayerMoreSheet(
                 MorePage.PLAY_ON -> PlayOnDevices(actions, session.item.collectAsState().value, positionMs = { session.player.currentPosition }, plan = { session.plan.value }, onPlayed = onPlayedElsewhere)
             }
         },
-        confirmButton = { TextButton(onClick = { if (page == MorePage.MAIN) onDismiss() else page = MorePage.MAIN }) { Text(if (page == MorePage.MAIN) "Close" else "Back") } },
+        confirmButton = { TextButton(onClick = { if (page == MorePage.MAIN) onDismiss() else page = MorePage.MAIN }) { Text(if (page == MorePage.MAIN) stringResource(Res.string.close) else stringResource(Res.string.player_more_back)) } },
     )
 }
 

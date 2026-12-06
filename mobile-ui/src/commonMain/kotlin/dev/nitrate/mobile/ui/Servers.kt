@@ -45,6 +45,26 @@ import dev.nitrate.core.model.looksLocal
 import dev.nitrate.core.model.ok
 import dev.nitrate.core.model.summary
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.servers_saved
+import dev.nitrate.mobile.ui.res.servers_saved_no_response
+import org.jetbrains.compose.resources.getString
+import dev.nitrate.mobile.ui.res.servers_add
+import dev.nitrate.mobile.ui.res.servers_local
+import dev.nitrate.mobile.ui.res.servers_local_hint
+import dev.nitrate.mobile.ui.res.servers_make_primary
+import dev.nitrate.mobile.ui.res.servers_primary
+import dev.nitrate.mobile.ui.res.servers_remote
+import dev.nitrate.mobile.ui.res.servers_remote_hint
+import dev.nitrate.mobile.ui.res.servers_save
+import dev.nitrate.mobile.ui.res.servers_saving
+import dev.nitrate.mobile.ui.res.servers_switch_to
+import dev.nitrate.mobile.ui.res.servers_test
+import dev.nitrate.mobile.ui.res.servers_testing
+import dev.nitrate.mobile.ui.res.servers_title
+import dev.nitrate.mobile.ui.res.servers_vpn
+import dev.nitrate.mobile.ui.res.servers_vpn_hint
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Every server signed in to here, the primary first. Each has a local, VPN and remote address
@@ -59,7 +79,7 @@ fun ServersScreen(actions: AppActions) {
     LaunchedEffect(reload) { servers = actions.server.servers() }
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-        Text("Servers", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(Res.string.servers_title), style = MaterialTheme.typography.headlineSmall)
         servers.forEach { server ->
             ServerCard(
                 actions, server,
@@ -77,7 +97,7 @@ fun ServersScreen(actions: AppActions) {
                 },
             )
         }
-        PillButton("Add a server", null, primary = false, onClick = { actions.nav.navigate(ConnectRoute) })
+        PillButton(stringResource(Res.string.servers_add), null, primary = false, onClick = { actions.nav.navigate(ConnectRoute) })
         Spacer(Modifier.padding(bottom = 32.dp))
     }
 }
@@ -101,7 +121,7 @@ private fun ServerCard(actions: AppActions, server: SavedServer, onChanged: () -
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(server.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (server.primary) Text("PRIMARY", style = MaterialTheme.typography.labelSmall, color = contentOn(accentColor()), modifier = Modifier.background(accentColor(), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
+                    if (server.primary) Text(stringResource(Res.string.servers_primary), style = MaterialTheme.typography.labelSmall, color = contentOn(accentColor()), modifier = Modifier.background(accentColor(), RoundedCornerShape(4.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
                 }
                 Text(server.accounts.joinToString { it.userName }.ifEmpty { server.url }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 server.inUse()?.let { Text("$it  ·  ${server.active}", style = MaterialTheme.typography.labelMedium, color = accentColor()) }
@@ -109,9 +129,9 @@ private fun ServerCard(actions: AppActions, server: SavedServer, onChanged: () -
             Text(if (open) "▴" else "▾", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (open) {
-            AddressField(actions, server.url, "Local address", "On your home network, e.g. 192.168.1.20:8096", local) { local = it }
-            AddressField(actions, server.url, "VPN address", "Through your VPN, e.g. 100.64.0.7:8096", vpn) { vpn = it }
-            AddressField(actions, server.url, "Remote address", "From anywhere, e.g. https://jellyfin.example.com", remote) { remote = it }
+            AddressField(actions, server.url, stringResource(Res.string.servers_local), stringResource(Res.string.servers_local_hint), local) { local = it }
+            AddressField(actions, server.url, stringResource(Res.string.servers_vpn), stringResource(Res.string.servers_vpn_hint), vpn) { vpn = it }
+            AddressField(actions, server.url, stringResource(Res.string.servers_remote), stringResource(Res.string.servers_remote_hint), remote) { remote = it }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(
                     enabled = !saving,
@@ -119,14 +139,14 @@ private fun ServerCard(actions: AppActions, server: SavedServer, onChanged: () -
                         saving = true
                         scope.launch {
                             val state = actions.container.saveServerAddresses(server.url, local, vpn, remote)
-                            message = if (state == SessionState.VALID) "Saved" else "Saved, but no address is responding right now"
+                            message = if (state == SessionState.VALID) getString(Res.string.servers_saved) else getString(Res.string.servers_saved_no_response)
                             saving = false
                             onChanged()
                         }
                     },
-                ) { Text(if (saving) "Saving…" else "Save") }
-                if (!server.primary) TextButton(onClick = { scope.launch { actions.server.setPrimaryServer(server.url); onChanged() } }) { Text("Make primary") }
-                if (!server.isCurrent) TextButton(onClick = onSwitch) { Text("Switch to") }
+                ) { Text(if (saving) stringResource(Res.string.servers_saving) else stringResource(Res.string.servers_save)) }
+                if (!server.primary) TextButton(onClick = { scope.launch { actions.server.setPrimaryServer(server.url); onChanged() } }) { Text(stringResource(Res.string.servers_make_primary)) }
+                if (!server.isCurrent) TextButton(onClick = onSwitch) { Text(stringResource(Res.string.servers_switch_to)) }
             }
             message?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
@@ -156,7 +176,7 @@ private fun AddressField(actions: AppActions, serverUrl: String, label: String, 
                     testing = true
                     scope.launch { result = actions.server.testAddress(value, serverUrl); testing = false }
                 },
-            ) { Text(if (testing) "Testing…" else "Test connection") }
+            ) { Text(if (testing) stringResource(Res.string.servers_testing) else stringResource(Res.string.servers_test)) }
             result?.let { r ->
                 Text(r.summary(), color = if (r.ok) Color(0xFF4CC38A) else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             }

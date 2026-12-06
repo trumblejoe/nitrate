@@ -54,6 +54,45 @@ import dev.nitrate.core.model.ServerUser
 import dev.nitrate.core.model.SessionState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.auth_screens_cannot_reach
+import dev.nitrate.mobile.ui.res.auth_screens_incorrect
+import dev.nitrate.mobile.ui.res.auth_screens_no_browser
+import dev.nitrate.mobile.ui.res.auth_screens_quick_connect_failed
+import dev.nitrate.mobile.ui.res.auth_screens_sign_in_failed
+import dev.nitrate.mobile.ui.res.auth_screens_sign_in_with
+import dev.nitrate.mobile.ui.res.auth_screens_unreachable
+import dev.nitrate.mobile.ui.res.auth_screens_your_server
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.auth_screens_address_hint
+import dev.nitrate.mobile.ui.res.auth_screens_checking
+import dev.nitrate.mobile.ui.res.auth_screens_connect
+import dev.nitrate.mobile.ui.res.auth_screens_connect_title
+import dev.nitrate.mobile.ui.res.auth_screens_connecting
+import dev.nitrate.mobile.ui.res.auth_screens_downloads
+import dev.nitrate.mobile.ui.res.auth_screens_finish_in_browser
+import dev.nitrate.mobile.ui.res.auth_screens_found
+import dev.nitrate.mobile.ui.res.auth_screens_none_found
+import dev.nitrate.mobile.ui.res.auth_screens_offline
+import dev.nitrate.mobile.ui.res.auth_screens_open_again
+import dev.nitrate.mobile.ui.res.auth_screens_or_password
+import dev.nitrate.mobile.ui.res.auth_screens_password
+import dev.nitrate.mobile.ui.res.auth_screens_quick_connect
+import dev.nitrate.mobile.ui.res.auth_screens_quick_connect_where
+import dev.nitrate.mobile.ui.res.auth_screens_search_again
+import dev.nitrate.mobile.ui.res.auth_screens_searching
+import dev.nitrate.mobile.ui.res.auth_screens_server_address
+import dev.nitrate.mobile.ui.res.auth_screens_server_addresses
+import dev.nitrate.mobile.ui.res.auth_screens_sign_in
+import dev.nitrate.mobile.ui.res.auth_screens_signing_in
+import dev.nitrate.mobile.ui.res.auth_screens_try_again
+import dev.nitrate.mobile.ui.res.auth_screens_use_password
+import dev.nitrate.mobile.ui.res.auth_screens_use_quick_connect
+import dev.nitrate.mobile.ui.res.auth_screens_username
+import dev.nitrate.mobile.ui.res.auth_screens_waiting_approval
+import dev.nitrate.mobile.ui.res.auth_screens_waiting_sign_in
+import dev.nitrate.mobile.ui.res.auth_screens_writing
 
 /** Centred, width-limited column so forms read well on tablets too. */
 @Composable
@@ -89,19 +128,19 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
         scope.launch {
             runCatching { actions.server.findServer(input.trim()) }
                 .onSuccess { onConnected(it.address, it.name) }
-                .onFailure { error = it.message ?: "Could not reach the server" }
+                .onFailure { error = it.message ?: getString(Res.string.auth_screens_unreachable) }
             busy = false
         }
     }
 
     FormPage {
         Text("Nitrate", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
-        Text("Connect to your Jellyfin server", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(Res.string.auth_screens_connect_title), style = MaterialTheme.typography.titleMedium)
         Text(
             when {
-                found.isNotEmpty() -> "Found on your network"
-                searching -> "Searching for servers on your network…"
-                else -> "No servers found on your network"
+                found.isNotEmpty() -> stringResource(Res.string.auth_screens_found)
+                searching -> stringResource(Res.string.auth_screens_searching)
+                else -> stringResource(Res.string.auth_screens_none_found)
             },
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -111,19 +150,19 @@ fun ConnectScreen(actions: AppActions, onConnected: (serverUrl: String, serverNa
                 ListItem(headlineContent = { Text(server.name) }, supportingContent = { Text(server.address) })
             }
         }
-        if (!searching && found.isEmpty()) OutlinedButton(onClick = { searchRun++ }) { Text("Search again") }
+        if (!searching && found.isEmpty()) OutlinedButton(onClick = { searchRun++ }) { Text(stringResource(Res.string.auth_screens_search_again)) }
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
-            label = { Text("Server address") },
-            placeholder = { Text("192.168.1.20:8096 or jellyfin.example.com") },
+            label = { Text(stringResource(Res.string.auth_screens_server_address)) },
+            placeholder = { Text(stringResource(Res.string.auth_screens_address_hint)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { connect(address) }),
             modifier = Modifier.fillMaxWidth(),
         )
         Button(onClick = { connect(address) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-            Text(if (busy) "Connecting…" else "Connect")
+            Text(if (busy) stringResource(Res.string.auth_screens_connecting) else stringResource(Res.string.auth_screens_connect))
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -149,7 +188,7 @@ fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLo
         scope.launch {
             runCatching { actions.server.login(serverUrl, username.trim(), password) }
                 .onSuccess { onLoggedIn() }
-                .onFailure { error = if (it is InvalidCredentialsException) "Incorrect username or password" else it.message ?: "Sign-in failed" }
+                .onFailure { error = if (it is InvalidCredentialsException) getString(Res.string.auth_screens_incorrect) else it.message ?: getString(Res.string.auth_screens_sign_in_failed) }
             busy = false
         }
     }
@@ -164,11 +203,11 @@ fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLo
     }
 
     FormPage {
-        Text("Sign in", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(Res.string.auth_screens_sign_in), style = MaterialTheme.typography.headlineMedium)
         Text(serverName, color = MaterialTheme.colorScheme.onSurfaceVariant)
         provider?.let { p ->
-            Button(onClick = { sso = true }, modifier = Modifier.fillMaxWidth()) { Text("Sign in with ${p.name}") }
-            Text("Or with your Jellyfin password:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { sso = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.auth_screens_sign_in_with, p.name)) }
+            Text(stringResource(Res.string.auth_screens_or_password), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (users.isNotEmpty()) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -192,15 +231,15 @@ fun LoginScreen(actions: AppActions, serverUrl: String, serverName: String, onLo
                 }
             }
         }
-        OutlinedTextField(username, { username = it }, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(username, { username = it }, label = { Text(stringResource(Res.string.auth_screens_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next))
-        OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        OutlinedTextField(password, { password = it }, label = { Text(stringResource(Res.string.auth_screens_password)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { signIn() }))
-        Button(onClick = ::signIn, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) "Signing in…" else "Sign in") }
+        Button(onClick = ::signIn, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(if (busy) stringResource(Res.string.auth_screens_signing_in) else stringResource(Res.string.auth_screens_sign_in)) }
         if (quickConnectAvailable) {
-            OutlinedButton(onClick = { quickConnect = true }, modifier = Modifier.fillMaxWidth()) { Text("Use Quick Connect") }
+            OutlinedButton(onClick = { quickConnect = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.auth_screens_use_quick_connect)) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
@@ -219,20 +258,20 @@ private fun QuickConnect(actions: AppActions, serverUrl: String, onLoggedIn: () 
             code = request.code
             while (!actions.server.quickConnectApproved(request.secret)) delay(3_000)
             actions.server.finishQuickConnect(serverUrl, request.secret)
-        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: "Quick Connect failed" }
+        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: getString(Res.string.auth_screens_quick_connect_failed) }
     }
     FormPage {
-        Text("Quick Connect", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(Res.string.auth_screens_quick_connect), style = MaterialTheme.typography.headlineMedium)
         Text(
-            "On a signed-in device: Profile › Quick Connect",
+            stringResource(Res.string.auth_screens_quick_connect_where),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(code?.chunked(3)?.joinToString(" ") ?: "…", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        if (error == null) Text("Waiting for approval…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error == null) Text(stringResource(Res.string.auth_screens_waiting_approval), color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (error != null) Button(onClick = { attempt++ }) { Text("Try again") }
-            TextButton(onClick = onCancel) { Text("Use password instead") }
+            if (error != null) Button(onClick = { attempt++ }) { Text(stringResource(Res.string.auth_screens_try_again)) }
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.auth_screens_use_password)) }
         }
     }
 }
@@ -247,8 +286,9 @@ private fun SingleSignOn(actions: AppActions, serverUrl: String, provider: dev.n
     var request by remember { mutableStateOf<dev.nitrate.core.model.SsoRequest?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
+    val noBrowser = stringResource(Res.string.auth_screens_no_browser)
     fun open(url: String) {
-        if (!platformActions.openUrl(url)) error = "No browser is available to open the sign-in page."
+        if (!platformActions.openUrl(url)) error = noBrowser
     }
     LaunchedEffect(attempt) {
         error = null
@@ -265,21 +305,21 @@ private fun SingleSignOn(actions: AppActions, serverUrl: String, provider: dev.n
                     is dev.nitrate.core.model.SsoStatus.Failed -> error(status.message)
                 }
             }
-        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: "Sign-in failed" }
+        }.onSuccess { onLoggedIn() }.onFailure { error = it.message ?: getString(Res.string.auth_screens_sign_in_failed) }
     }
     FormPage {
-        Text("Sign in with ${provider.name}", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(Res.string.auth_screens_sign_in_with, provider.name), style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Finish in your browser. The page shows:",
+            stringResource(Res.string.auth_screens_finish_in_browser),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(request?.code ?: "…", fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, letterSpacing = 4.sp)
-        if (error == null) Text("Waiting for you to sign in…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (error == null) Text(stringResource(Res.string.auth_screens_waiting_sign_in), color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (error != null) Button(onClick = { attempt++ }) { Text("Try again") }
-            else request?.let { r -> OutlinedButton(onClick = { open(r.url) }) { Text("Open the page again") } }
-            TextButton(onClick = onCancel) { Text("Use password instead") }
+            if (error != null) Button(onClick = { attempt++ }) { Text(stringResource(Res.string.auth_screens_try_again)) }
+            else request?.let { r -> OutlinedButton(onClick = { open(r.url) }) { Text(stringResource(Res.string.auth_screens_open_again)) } }
+            TextButton(onClick = onCancel) { Text(stringResource(Res.string.auth_screens_use_password)) }
         }
     }
 }
@@ -321,16 +361,16 @@ fun OfflineScreen(actions: AppActions, onOnline: () -> Unit, onSignedOut: () -> 
         return
     }
     FormPage {
-        Text("Working offline", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(Res.string.auth_screens_offline), style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Cannot reach ${actions.server.serverUrl ?: "your server"}",
+            stringResource(Res.string.auth_screens_cannot_reach, actions.server.serverUrl ?: stringResource(Res.string.auth_screens_your_server)),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onClick = { downloads = true }, modifier = Modifier.fillMaxWidth()) { Text("Downloads") }
-        OutlinedButton(onClick = { writing = true }, modifier = Modifier.fillMaxWidth()) { Text("Writing") }
-        OutlinedButton(onClick = onServers, modifier = Modifier.fillMaxWidth()) { Text("Server addresses") }
+        Button(onClick = { downloads = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.auth_screens_downloads)) }
+        OutlinedButton(onClick = { writing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.auth_screens_writing)) }
+        OutlinedButton(onClick = onServers, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.auth_screens_server_addresses)) }
         OutlinedButton(onClick = { scope.launch { check() } }, enabled = !checking, modifier = Modifier.fillMaxWidth()) {
-            Text(if (checking) "Checking…" else "Try again")
+            Text(if (checking) stringResource(Res.string.auth_screens_checking) else stringResource(Res.string.auth_screens_try_again))
         }
     }
 }

@@ -48,6 +48,17 @@ import dev.nitrate.core.catalogs.CatalogPage
 import dev.nitrate.core.catalogs.ComicCatalog
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.catalogs_catalog_no_response
+import dev.nitrate.mobile.ui.res.catalogs_search
+import dev.nitrate.mobile.ui.res.catalogs_server_no_response
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.catalogs_loading
+import dev.nitrate.mobile.ui.res.catalogs_no_items
+import dev.nitrate.mobile.ui.res.catalogs_none
+import dev.nitrate.mobile.ui.res.catalogs_open_clu
+import dev.nitrate.mobile.ui.res.catalogs_title
 
 @Serializable object CatalogsRoute
 
@@ -70,7 +81,7 @@ internal fun CatalogsEntry(actions: AppActions) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Comic catalogs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(Res.string.catalogs_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(catalogs.joinToString(" · ") { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
@@ -88,12 +99,12 @@ fun CatalogsScreen(actions: AppActions) {
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Comic catalogs", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                Text(stringResource(Res.string.catalogs_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
                 if (catalogs == null || catalogs?.isFailure == true || list.isEmpty()) Text(
                     when {
-                        catalogs == null -> "Loading…"
-                        catalogs?.isFailure == true -> "The server did not respond: ${catalogs?.exceptionOrNull()?.message}"
-                        else -> "No comic catalogs yet"
+                        catalogs == null -> stringResource(Res.string.catalogs_loading)
+                        catalogs?.isFailure == true -> stringResource(Res.string.catalogs_server_no_response, catalogs?.exceptionOrNull()?.message.toString())
+                        else -> stringResource(Res.string.catalogs_none)
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -136,7 +147,7 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
         error = null
         runCatching { load() }
             .onSuccess { p -> if (p != null) { page = p; items.clear(); items += p.items; next = p.next } }
-            .onFailure { error = it.message ?: "The catalog did not respond." }
+            .onFailure { error = it.message ?: getString(Res.string.catalogs_catalog_no_response) }
     }
     LaunchedEffect(c, target) { show { if (target == null) client.root() else client.open(target) } }
 
@@ -159,17 +170,17 @@ fun CatalogFeedScreen(actions: AppActions, catalogId: String, target: String?) {
                     // Tagging, converting and the rest of managing a library happen in CLU itself.
                     if (c.kind == CatalogKind.CLU && target == null) {
                         val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
-                        TextButton(onClick = { platform.openUrl(c.url) }) { Text("Open CLU") }
+                        TextButton(onClick = { platform.openUrl(c.url) }) { Text(stringResource(Res.string.catalogs_open_clu)) }
                     }
                 }
                 if (page?.searchable == true) OutlinedTextField(
-                    query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search ${c.name}") }, singleLine = true,
+                    query, { query = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.catalogs_search, c.name)) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) scope.launch { show { client.search(query.trim()) } } }),
                 )
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (page == null && error == null) Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (page != null && items.isEmpty()) Text("No items here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (page == null && error == null) Text(stringResource(Res.string.catalogs_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (page != null && items.isEmpty()) Text(stringResource(Res.string.catalogs_no_items), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         // Sections across the width, books as covers.

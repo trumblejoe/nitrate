@@ -27,6 +27,14 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.phone_watch_part_done
+import dev.nitrate.mobile.ui.res.phone_watch_part_quiet
+import dev.nitrate.mobile.ui.res.phone_watch_part_stopped
+import dev.nitrate.mobile.ui.res.phone_watch_part_waiting
+import dev.nitrate.mobile.ui.res.phone_watch_part_watching
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** One clip the phone watched: the clip as the TV named it, and what the phone saw. */
 data class WatchedClip(val clip: CheckClip, val seen: PhoneSeen)
@@ -130,7 +138,7 @@ class WatchPart(
                     }
                     RemoteSync.Kind.UNWATCH -> {
                         byTv = true
-                        ended = m.error ?: "Done"
+                        ended = m.error ?: getString(Res.string.phone_watch_part_done)
                         finished = PhoneCheck.goesOn(m.error)
                         true
                     }
@@ -144,7 +152,7 @@ class WatchPart(
             now = null
             live = null
             if (!byTv) {
-                ended = "Stopped"
+                ended = withContext(NonCancellable) { getString(Res.string.phone_watch_part_stopped) }
                 withContext(NonCancellable) {
                     runCatching { container.remote.sendSync(target.id, RemoteSync(RemoteSync.Kind.UNWATCH, run, error = "Stopped on the phone")) }
                 }
@@ -158,9 +166,9 @@ class WatchPart(
 fun WatchRunning(part: WatchPart, tvName: String) {
     val n = part.now
     if (n == null) {
-        Text("Watching the TV & receiver check on $tvName", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(Res.string.phone_watch_part_watching, tvName), style = MaterialTheme.typography.titleMedium)
         Text(
-            if (part.quiet) "Nothing for the phone yet · is Nitrate open on $tvName?" else "Waiting for a clip the phone can answer · answer the rest on the TV",
+            if (part.quiet) stringResource(Res.string.phone_watch_part_quiet, tvName) else stringResource(Res.string.phone_watch_part_waiting),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {

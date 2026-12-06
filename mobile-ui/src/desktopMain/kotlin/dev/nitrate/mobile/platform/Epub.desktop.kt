@@ -44,6 +44,14 @@ import okio.Path.Companion.toPath
 import okio.buffer
 import okio.openZip
 import okio.use
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.epub_desktop_back
+import dev.nitrate.mobile.ui.res.epub_desktop_cannot_open
+import dev.nitrate.mobile.ui.res.epub_desktop_done
+import dev.nitrate.mobile.ui.res.epub_desktop_next
+import dev.nitrate.mobile.ui.res.epub_desktop_previous
+import dev.nitrate.mobile.ui.res.epub_desktop_progress
+import org.jetbrains.compose.resources.stringResource
 
 /** The book taken out of its file once, beside it, and its package read (as on iOS). */
 private fun unpack(path: String): Pair<EpubPackage, String> {
@@ -96,8 +104,8 @@ actual fun EpubScreen(book: OpenedBook.Epub, onExit: () -> Unit) {
         when {
             result == null -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             result.isFailure -> Column(Modifier.align(Alignment.Center).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(result.exceptionOrNull()?.message ?: "This EPUB cannot be opened.", color = Color.White)
-                TextButton(onClick = onExit) { Text("Back") }
+                Text(result.exceptionOrNull()?.message ?: stringResource(Res.string.epub_desktop_cannot_open), color = Color.White)
+                TextButton(onClick = onExit) { Text(stringResource(Res.string.epub_desktop_back)) }
             }
             else -> {
                 val (pkg, root) = result.getOrThrow()
@@ -138,7 +146,7 @@ private fun Chapters(book: OpenedBook.Epub, pkg: EpubPackage, root: String, onEx
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { save(); onExit() }) { Text("Done") }
+            TextButton(onClick = { save(); onExit() }) { Text(stringResource(Res.string.epub_desktop_done)) }
             Text(pkg.title ?: book.title, color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), contentAlignment = Alignment.TopCenter) {
@@ -147,12 +155,12 @@ private fun Chapters(book: OpenedBook.Epub, pkg: EpubPackage, root: String, onEx
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(enabled = chapter > 0, onClick = { fraction = 0.0; chapter-- }) { Text("‹ Previous") }
+            TextButton(enabled = chapter > 0, onClick = { fraction = 0.0; chapter-- }) { Text(stringResource(Res.string.epub_desktop_previous)) }
             Text(
-                "Chapter ${chapter + 1} of ${pkg.chapters.size} · ${(Epub.progression(pkg, EpubPlace(chapter, fraction)) * 100).toInt()}%",
+                stringResource(Res.string.epub_desktop_progress, chapter + 1, pkg.chapters.size, (Epub.progression(pkg, EpubPlace(chapter, fraction)) * 100).toInt()),
                 color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f), maxLines = 1,
             )
-            TextButton(enabled = chapter < pkg.chapters.lastIndex, onClick = { fraction = 0.0; chapter++ }) { Text("Next ›") }
+            TextButton(enabled = chapter < pkg.chapters.lastIndex, onClick = { fraction = 0.0; chapter++ }) { Text(stringResource(Res.string.epub_desktop_next)) }
         }
     }
 }

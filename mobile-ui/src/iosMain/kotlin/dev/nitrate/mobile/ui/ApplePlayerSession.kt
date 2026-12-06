@@ -40,6 +40,16 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.apple_player_session_bad_address
+import dev.nitrate.mobile.ui.res.apple_player_session_download_failed
+import dev.nitrate.mobile.ui.res.apple_player_session_download_file_missing
+import dev.nitrate.mobile.ui.res.apple_player_session_download_gone
+import dev.nitrate.mobile.ui.res.apple_player_session_lower_failed
+import dev.nitrate.mobile.ui.res.apple_player_session_lowered_quality
+import dev.nitrate.mobile.ui.res.apple_player_session_start_failed
+import dev.nitrate.mobile.ui.res.apple_player_session_track_failed
+import org.jetbrains.compose.resources.getString
 
 /** Which player shows the title. */
 enum class IosEngine { APPLE, MPV }
@@ -197,7 +207,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = "Could not start: ${it.message}" }
+            }.onFailure { _error.value = getString(Res.string.apple_player_session_start_failed, it.message.toString()) }
         }
     }
 
@@ -215,14 +225,14 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         scope.launch {
             runCatching {
                 val downloads = container.downloads
-                var record = downloads.find(itemId) ?: error("This download is no longer on the device.")
+                var record = downloads.find(itemId) ?: error(getString(Res.string.apple_player_session_download_gone))
                 travel.local()
                 downloads.makeSeekable(record)
                 record = downloads.withServerDefaults(downloads.find(itemId) ?: record)
                 download = record
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
-                val p = downloads.chosenPlaybackPlan(record) ?: error("This download's file is missing.")
+                val p = downloads.chosenPlaybackPlan(record) ?: error(getString(Res.string.apple_player_session_download_file_missing))
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 val fileContainer = p.source.container.orEmpty().lowercase()
                 val apple = fileContainer.split(',').any { it.trim() in setOf("mp4", "m4v", "mov") }
@@ -252,7 +262,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = "Could not play the download: ${it.message}" }
+            }.onFailure { _error.value = getString(Res.string.apple_player_session_download_failed, it.message.toString()) }
         }
     }
 
@@ -297,7 +307,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         }
         mpv?.pause()
         _engine.value = IosEngine.APPLE
-        val url = NSURL.URLWithString(p.url) ?: error("The server gave an address the player cannot open.")
+        val url = NSURL.URLWithString(p.url) ?: error(getString(Res.string.apple_player_session_bad_address))
         val headers = mapOf<Any?, Any?>("Authorization" to server.authorizationHeader())
         val asset = AVURLAsset(uRL = url, options = mapOf<Any?, Any?>(HEADER_FIELDS to headers))
         val playerItem = AVPlayerItem(asset = asset)
@@ -349,7 +359,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                     val buffering = if (usingMpv) mpv?.property("paused-for-cache") == "yes"
                     else player.timeControlStatus == platform.AVFoundation.AVPlayerTimeControlStatusWaitingToPlayAtSpecifiedRate
                     travel.look(buffering, playing = !pausedNow && !buffering, streamBps = _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps))
-                        ?.let { to -> restartLower(); showNotice("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(to)} — it kept buffering") }
+                        ?.let { to -> restartLower(); showNotice(getString(Res.string.apple_player_session_lowered_quality, dev.nitrate.core.playback.formatBitrate(to))) }
                 }
                 if (usingMpv) {
                     mpv?.let { m ->
@@ -392,7 +402,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex) }
-            .onFailure { _error.value = "Could not lower the quality: ${it.message}" }
+            .onFailure { _error.value = getString(Res.string.apple_player_session_lower_failed, it.message.toString()) }
     }
 
     private fun showNotice(message: String) {
@@ -449,7 +459,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
             }
             // A download in Apple's player has the tracks it was saved with.
             if (download != null) return@launch
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Could not change the track: ${it.message}" }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.apple_player_session_track_failed, it.message.toString()) }
         }
     }
 

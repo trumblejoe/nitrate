@@ -91,6 +91,20 @@ import dev.nitrate.mobile.platform.rememberArtworkColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.home_screen_details
+import dev.nitrate.mobile.ui.res.home_screen_edit_home
+import dev.nitrate.mobile.ui.res.home_screen_home
+import dev.nitrate.mobile.ui.res.home_screen_ink
+import dev.nitrate.mobile.ui.res.home_screen_ink_colour
+import dev.nitrate.mobile.ui.res.home_screen_play
+import dev.nitrate.mobile.ui.res.home_screen_resume
+import dev.nitrate.mobile.ui.res.home_screen_search
+import dev.nitrate.mobile.ui.res.home_screen_show_cards
+import dev.nitrate.mobile.ui.res.home_screen_time_left
+import dev.nitrate.mobile.ui.res.home_screen_titles_under
+import dev.nitrate.mobile.ui.res.home_screen_watch
+import org.jetbrains.compose.resources.stringResource
 
 /** Home: the user's rows, artwork first, each styled from its own header. */
 @Composable
@@ -103,16 +117,17 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     var sectionId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     val section = dev.nitrate.core.pages.PageSections.showing(sections, sectionId) ?: sections.first()
     var choosing by remember { mutableStateOf(false) }
+    val homeName = stringResource(Res.string.home_screen_home)
     val chooseSection: (String) -> Unit = { id ->
         val playlist = sections.firstOrNull { it.id == id }?.playlistId
         if (playlist != null) actions.nav.navigate(PlaylistRoute(playlist)) else sectionId = id.takeIf { it != dev.nitrate.core.pages.PageSection.HOME }
     }
-    if (choosing) SectionSheet("Home", sections, section.id, onChoose = chooseSection, onEdit = null, onDismiss = { choosing = false })
+    if (choosing) SectionSheet(homeName, sections, section.id, onChoose = chooseSection, onEdit = null, onDismiss = { choosing = false })
     // The wide rail shows them under Home instead of the sheet.
     ReportSections(sections, section.id, chooseSection)
     val railShown = LocalNavRail.current
     val homeTitle: @Composable () -> Unit = {
-        SectionTitle("Home", section.label.takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
+        SectionTitle(homeName, section.label.takeIf { !section.isHome }, onClick = if (railShown) null else ({ choosing = true }), modifier = Modifier.padding(horizontal = ScreenPadding - 4.dp), large = true)
     }
     // A pinned page: its rows in Home's place, Back to Home itself.
     section.customPageId?.let { pageId ->
@@ -134,7 +149,7 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
     LaunchedEffect(reloading) { if (!reloading) pulled = false }
     val refreshing = pulled && reloading
     var editing by remember { mutableStateOf(false) }
-    if (editing) PageEditor("Home", vm, actions, libraryId = null, onDone = { editing = false })
+    if (editing) PageEditor(homeName, vm, actions, libraryId = null, onDone = { editing = false })
 
     // Refresh "Continue Watching" when coming back from the player or details.
     // Saved with the screen, so coming back (from the player) counts as coming back.
@@ -165,13 +180,13 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                         items(s.rows, key = { it.key }) { row ->
                             // Rows added or removed by a reload slide and fade rather than jump.
                             Box(Modifier.animateItem()) {
-                                androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel("Home", vm, null) }) {
+                                androidx.compose.runtime.CompositionLocalProvider(LocalPagePanel provides remember(vm) { PagePanel(homeName, vm, null) }) {
                                     CinematicRow(row, overrides[row.key] ?: row.defaultDisplay, actions, onDisplay = { vm.save(row, it) })
                                 }
                             }
                         }
                         item(key = "edit") {
-                            Box(Modifier.fillMaxWidth(), Alignment.Center) { PillButton("Edit Home", Icons.Default.Edit, primary = false, onClick = { editing = true }) }
+                            Box(Modifier.fillMaxWidth(), Alignment.Center) { PillButton(stringResource(Res.string.home_screen_edit_home), Icons.Default.Edit, primary = false, onClick = { editing = true }) }
                         }
                     }
                 }
@@ -185,8 +200,8 @@ fun HomeTab(actions: AppActions, modifier: Modifier = Modifier, onSearch: () -> 
                 ) {
                     // The rail has the wordmark on a wide window.
                     if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-                    IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, "Edit Home", tint = onPage()) }
-                    IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = onPage()) }
+                    IconButton(onClick = { editing = true }) { Icon(Icons.Default.Edit, stringResource(Res.string.home_screen_edit_home), tint = onPage()) }
+                    IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
                 }
             }
         }
@@ -213,7 +228,7 @@ private fun HomePinnedPage(actions: AppActions, pageId: String, title: String, m
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (LocalNavRail.current) Spacer(Modifier.weight(1f)) else Wordmark(Modifier.weight(1f))
-            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, "Search", tint = onPage()) }
+            IconButton(onClick = onSearch) { Icon(Icons.Default.Search, stringResource(Res.string.home_screen_search), tint = onPage()) }
         }
     }
 }
@@ -370,14 +385,14 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
             if (display.style == RowStyle.WIDE) {
                 HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("Show cards") },
+                    text = { Text(stringResource(Res.string.home_screen_show_cards)) },
                     trailingIcon = { if (display.cards) Icon(Icons.Default.Check, null) },
                     onClick = { onDisplay(display.copy(cards = !display.cards)); open = false },
                 )
             }
             if (display.style == RowStyle.CRESSIDA) {
                 HorizontalDivider()
-                Text("Ink", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                Text(stringResource(Res.string.home_screen_ink), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                 dev.nitrate.core.rows.CressidaInk.entries.forEach { ink ->
                     DropdownMenuItem(
                         text = { Text(ink.label) },
@@ -387,14 +402,14 @@ private fun RowStylePicker(row: MediaRow, display: RowDisplay, onDisplay: (RowDi
                 }
                 HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("Ink colour: ${display.inkColourLabel()}") },
+                    text = { Text(stringResource(Res.string.home_screen_ink_colour, display.inkColourLabel())) },
                     onClick = { colouring = true; open = false },
                 )
             }
             if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
                 HorizontalDivider()
                 DropdownMenuItem(
-                    text = { Text("Titles under pictures") },
+                    text = { Text(stringResource(Res.string.home_screen_titles_under)) },
                     trailingIcon = { if (display.showTitles) Icon(Icons.Default.Check, null) },
                     onClick = { onDisplay(display.copy(showTitles = !display.showTitles)); open = false },
                 )
@@ -474,18 +489,19 @@ private fun FullShowcasePage(item: MediaItem, sharedKey: String, display: RowDis
                 plotOf(item)?.let { Text(it, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                PillButton(if (item.kind == ItemKind.SERIES) "Watch" else if (item.user.positionMs > 0) "Resume" else "Play", Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
-                PillButton("Details", null, primary = false, onClick = { actions.open(item, sharedKey) })
+                PillButton(if (item.kind == ItemKind.SERIES) stringResource(Res.string.home_screen_watch) else if (item.user.positionMs > 0) stringResource(Res.string.home_screen_resume) else stringResource(Res.string.home_screen_play), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
+                PillButton(stringResource(Res.string.home_screen_details), null, primary = false, onClick = { actions.open(item, sharedKey) })
             }
         }
     }
 }
 
 /** "18m left" for something part-watched. */
+@Composable
 fun timeLeft(item: MediaItem): String? {
     val runtime = item.runtimeMs ?: return null
     val pct = item.user.playedPercentage ?: return null
     if (pct <= 0 || item.user.played) return null
     val left = (runtime * (1 - pct / 100)).toLong()
-    return if (left > 60_000) "${formatRuntime(left)} left" else null
+    return if (left > 60_000) stringResource(Res.string.home_screen_time_left, formatRuntime(left)) else null
 }

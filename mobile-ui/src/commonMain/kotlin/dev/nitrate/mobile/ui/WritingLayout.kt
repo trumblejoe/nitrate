@@ -34,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.WritingSplit
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.writing_layout_split
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The video alone, or with the writing [pane] beside it or below it, as the user chose in the
@@ -79,7 +82,7 @@ fun PlayerLayout(
 internal fun SplitChooser(current: WritingSplit, onChoose: (WritingSplit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) { Icon(NitrateIcons.SplitView, "Split: ${current.label}") }
+        IconButton(onClick = { open = true }) { Icon(NitrateIcons.SplitView, stringResource(Res.string.writing_layout_split, current.label)) }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             WritingSplit.entries.forEach { choice ->
                 DropdownMenuItem(

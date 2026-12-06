@@ -29,6 +29,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.nitrate.core.recap.Recaps
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.recap_screen_last_time
+import dev.nitrate.mobile.ui.res.recap_screen_play
+import dev.nitrate.mobile.ui.res.recap_screen_skip
+import dev.nitrate.mobile.ui.res.recap_screen_watch_ending
+import dev.nitrate.mobile.ui.res.recap_screen_watched
+import dev.nitrate.mobile.ui.res.recap_screen_where_since
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * "Last time": before resuming a show (or a playlist in story order) after a break, the last few
@@ -49,15 +57,15 @@ fun RecapScreen(actions: AppActions) {
         else actions.nav.navigate(PlayerRoute(recap.next.id))
     }
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Last time", style = MaterialTheme.typography.labelLarge, color = accentColor())
+        Text(stringResource(Res.string.recap_screen_last_time), style = MaterialTheme.typography.labelLarge, color = accentColor())
         Text(recap.title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Text("${recap.where} · you last watched ${recap.since}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.recap_screen_where_since, recap.where, recap.since), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Play ${Recaps.label(recap.next)}", Icons.Default.PlayArrow, primary = true, onClick = ::playOn, modifier = Modifier.weight(1f))
+            PillButton(stringResource(Res.string.recap_screen_play, Recaps.label(recap.next)), Icons.Default.PlayArrow, primary = true, onClick = ::playOn, modifier = Modifier.weight(1f))
         }
         recap.clip?.let { clip ->
             PillButton(
-                "Watch the ending of ${Recaps.label(clip.item)} (${(clip.endMs - clip.startMs) / 60_000} min)", null, primary = false,
+                stringResource(Res.string.recap_screen_watch_ending, Recaps.label(clip.item), (clip.endMs - clip.startMs) / 60_000), null, primary = false,
                 onClick = { actions.nav.navigate(PlayerRoute(clip.item.id, startMs = clip.startMs, clipEndMs = clip.endMs)) },
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -69,7 +77,7 @@ fun RecapScreen(actions: AppActions) {
                 }
                 Column(Modifier.weight(1f)) {
                     Text(Recaps.label(item), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    item.user.lastPlayedMs?.let { Text("Watched ${Recaps.since(it, dev.nitrate.android.nowMs())}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item.user.lastPlayedMs?.let { Text(stringResource(Res.string.recap_screen_watched, Recaps.since(it, dev.nitrate.android.nowMs())), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     // What happened, beside its picture (it used to sit under the picture, apart from its title).
                     item.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let {
                         Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 4, overflow = TextOverflow.Ellipsis,
@@ -78,7 +86,7 @@ fun RecapScreen(actions: AppActions) {
                 }
             }
         }
-        TextButton(onClick = ::playOn) { Text("Skip the recap") }
+        TextButton(onClick = ::playOn) { Text(stringResource(Res.string.recap_screen_skip)) }
         Spacer(Modifier.padding(bottom = 24.dp))
     }
 }
