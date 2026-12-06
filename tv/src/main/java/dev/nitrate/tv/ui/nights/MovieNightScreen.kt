@@ -89,7 +89,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
     Row(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Column(Modifier.weight(1.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Text("What should we watch?", style = MaterialTheme.typography.headlineMedium)
-            Text("Who's here", style = MaterialTheme.typography.titleSmall)
+            Text("Who is here", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                 state.people.forEachIndexed { i, p ->
                     val on = p.id in state.here || p.kind == NightPerson.Kind.WAITING
@@ -132,7 +132,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                 val open = night.rules?.open != false
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) "Guests can join" else "Guests can't join") }
+                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) "Guests can join" else "Guests cannot join") }
                     OutlinedButton(onClick = onQueue) { Text("Tonight's queue (${night.queue.size})") }
                 }
             }
@@ -197,7 +197,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
             if (state.anyVotes) Button(onClick = { nights.winner(focused)?.let(::play) }) { Text("Play the winner") }
             OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain)) { Text(if (state.dealing) "Dealing…" else "Deal again") }
             state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text("Tonight's queue (${n.queue.size})") } }
-            if (!easy) OutlinedButton(onClick = nights::change) { Text("Change who, time or mood") }
+            if (!easy) OutlinedButton(onClick = nights::change) { Text("Change the guests, time or mood") }
         }
     }
 }
@@ -222,7 +222,7 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
     val firstHolds = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) held = true }
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Tonight's queue", style = MaterialTheme.typography.headlineMedium)
-        if (queue.isEmpty()) Text("Nothing yet. Guests add titles from their phones.", style = MaterialTheme.typography.bodyLarge)
+        if (queue.isEmpty()) Text("Nothing queued yet. Guests add titles from their phones.", style = MaterialTheme.typography.bodyLarge)
         queue.forEachIndexed { i, q ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("${i + 1}", style = MaterialTheme.typography.titleLarge)

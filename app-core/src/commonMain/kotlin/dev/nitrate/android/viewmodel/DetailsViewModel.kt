@@ -38,7 +38,7 @@ data class DetailsState(
     @kotlinx.serialization.Transient val nextAiring: MediaItem? = null,
     /** Who is in each of the show's episodes, for "Cast so far" (asked only with spoilers hidden). */
     @kotlinx.serialization.Transient val episodePeople: Map<String, List<dev.nitrate.core.model.Person>> = emptyMap(),
-    /** Why the last change didn't happen ("Couldn't mark it watched: …"); the marks stay as the server has them. Not kept. */
+    /** Why the last change didn't happen ("Could not mark it watched: …"); the marks stay as the server has them. Not kept. */
     @kotlinx.serialization.Transient val actionError: String? = null,
 )
 

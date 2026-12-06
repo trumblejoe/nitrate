@@ -865,7 +865,7 @@ class AppContainer(
         }
     }
 
-    /** The answer: "All groups where it's next" ([all]) counts it there too; "Just this group" leaves it as it is (counted already). */
+    /** The answer: "All groups where it is next" ([all]) counts it there too; "Just this group" leaves it as it is (counted already). */
     suspend fun answerCounting(ask: dev.nitrate.core.partners.CountAsk, all: Boolean): String? {
         countAsksState.value = countAsksState.value - ask
         if (!all) return null

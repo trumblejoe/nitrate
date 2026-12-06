@@ -101,7 +101,7 @@ fun MovieNightScreen(actions: AppActions) {
         if (!showingPicks) {
             item {
                 Column(verticalArrangement = gap) {
-                    Text("Who's here", style = MaterialTheme.typography.titleSmall)
+                    Text("Who is here", style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         state.people.forEachIndexed { i, p ->
                             val label = when {
@@ -155,7 +155,7 @@ fun MovieNightScreen(actions: AppActions) {
                     val open = night.rules?.open != false
                     FlowRow(horizontalArrangement = gap) {
                         OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text("Copy link") }
-                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) "Guests can join" else "Guests can't join") })
+                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) "Guests can join" else "Guests cannot join") })
                     }
                 }
             }
@@ -182,7 +182,7 @@ fun MovieNightScreen(actions: AppActions) {
         val queue = night?.queue.orEmpty()
         if (!easy && night != null) {
             item { Text("Tonight's queue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-            if (queue.isEmpty()) item { Text("Nothing yet. Guests add titles from their phones.", style = MaterialTheme.typography.bodySmall) }
+            if (queue.isEmpty()) item { Text("The queue is empty. Guests add titles from their phones.", style = MaterialTheme.typography.bodySmall) }
             queue.forEach { q ->
                 item(key = "q" + q.itemId) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {

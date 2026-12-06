@@ -430,7 +430,7 @@ class PartyActionReceiver : android.content.BroadcastReceiver() {
                     }
                     else -> null
                 }
-            }.getOrElse { it.message ?: "That didn't work" }
+            }.getOrElse { it.message ?: "That did not work" }
             val manager = NotificationManagerCompat.from(context)
             val schedule = action == SCHEDULE_VOTE
             val id = if (schedule) AndroidNewEpisodeNotifier.scheduleId(groupId) else AndroidNewEpisodeNotifier.partyId(groupId)

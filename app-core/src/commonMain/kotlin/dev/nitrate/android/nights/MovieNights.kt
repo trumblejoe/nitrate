@@ -268,7 +268,7 @@ class MovieNights(
         }.awaitAll().filterNotNull().toMap()
     }
 
-    /** "Nothing here fits about 2 hours, light and 10+. Try more time, another mood or another age." */
+    /** "Nothing in the library fits about 2 hours, light and 10+. Try more time, another mood or another age." */
     private fun noneFits(s: NightState): String {
         val what = listOfNotNull(
             s.time.label.lowercase(),
@@ -278,7 +278,7 @@ class MovieNights(
         val tries = listOfNotNull("more time", "another mood".takeIf { s.mood != Mood.ANYTHING }, "another age".takeIf { s.age != dev.nitrate.core.nights.AgeLimit.ANY })
         fun join(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " and " + l.last()
         fun or(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " or " + l.last()
-        return "Nothing here fits ${join(what)}. Try ${or(tries)}."
+        return "Nothing in the library fits ${join(what)}. Try ${or(tries)}."
     }
 
     /** Back to who, time and mood (the picks put away). */

@@ -64,7 +64,8 @@ class DesktopPlayerTest {
         assertEquals(server.authorizationHeader(), media.headers["Authorization"])
         assertEquals(2_100.0, media.startSeconds, "from the resume point")
         assertEquals(1, media.audioId, "English, the server's pick, is the file's first audio")
-        assertEquals(0, media.subtitleId)
+        // The file's forced "Signs & Songs" track (its second subtitle) goes with English audio: the trusted tag comes before the server's "off".
+        assertEquals(2, media.subtitleId)
         assertEquals(listOf("http://192.168.1.20:8096/Videos/m1/Subtitles/9/Stream.srt"), media.subtitleUrls)
         waitFor("the start report") { "start DIRECT_PLAY at 2100000" in server.reports }
 

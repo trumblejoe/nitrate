@@ -67,7 +67,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
         val list = results?.getOrNull()
         when {
             results == null -> CircularProgressIndicator()
-            list == null -> Text("Search failed. The server needs a subtitle provider plugin (e.g. OpenSubtitles). ${results?.exceptionOrNull()?.message.orEmpty()}", color = MaterialTheme.colorScheme.error)
+            list == null -> Text("Search failed. The server requires a subtitle provider plugin (e.g. OpenSubtitles). ${results?.exceptionOrNull()?.message.orEmpty()}", color = MaterialTheme.colorScheme.error)
             list.isEmpty() -> Text("No subtitles found in that language.")
             else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(list, key = { it.id }) { sub ->
@@ -95,7 +95,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
                 }
             }
         }
-        error?.let { Text("Couldn't download: $it", color = MaterialTheme.colorScheme.error) }
+        error?.let { Text("Could not download: $it", color = MaterialTheme.colorScheme.error) }
     }
 }
 

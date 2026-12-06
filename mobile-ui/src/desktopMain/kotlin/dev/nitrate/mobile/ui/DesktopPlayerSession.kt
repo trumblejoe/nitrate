@@ -391,7 +391,7 @@ class DesktopPlayerSession(
         repackaged = true
         scope.launch {
             runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-                .onFailure { _error.value = "Couldn't repackage it: ${it.message}" }
+                .onFailure { _error.value = "Could not repackage it: ${it.message}" }
         }
     }
 
@@ -485,7 +485,7 @@ class DesktopPlayerSession(
             val added = source?.streams?.filter { it.kind == StreamKind.SUBTITLE && it.index !in before }
                 ?.let { list -> list.firstOrNull { it.language.equals(language, ignoreCase = true) } ?: list.firstOrNull() }
             runCatching { play(p.itemId, at, p.audioIndex, added?.index ?: p.subtitleIndex) }
-                .onFailure { showNotice("Couldn't load the new subtitles: ${it.message ?: "the server didn't answer"}") }
+                .onFailure { showNotice("Could not load the new subtitles: ${it.message ?: "the server did not respond"}") }
         }
     }
 
@@ -596,7 +596,7 @@ class DesktopPlayerSession(
                         // Retry, Resync and anything new: the same way again from here.
                         else -> play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure)
                     }
-                }.onFailure { showNotice("Couldn't apply that: ${it.message ?: "the server didn't answer"}") }
+                }.onFailure { showNotice("Could not apply that: ${it.message ?: "the server did not respond"}") }
             }
         }
     }

@@ -850,7 +850,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                 // Converting, or playing on the processor here: why, and what would change it.
                 if (!local && (plan.method != dev.nitrate.core.model.PlayMethod.DIRECT_PLAY || dev.nitrate.core.playback.PlaybackDoctor.softwarePicture(plan, session.container.capabilities))) {
                     androidx.compose.material3.OutlinedButton(onClick = { fixing = true }, modifier = Modifier.padding(top = 12.dp)) {
-                        Text(if (plan.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY) "Stuttering? Convert" else "Why converting? Fix it")
+                        Text(if (plan.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY) "Stuttering? Convert" else "Why is it converting? Fix it")
                     }
                 }
                 logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
@@ -865,7 +865,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                     scope.launch {
                         logMessage = session.container.sendPlaybackReport(session.report()).fold(
                             { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                            { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
+                            { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
                         )
                     }
                 }) { Text("Send log") }
