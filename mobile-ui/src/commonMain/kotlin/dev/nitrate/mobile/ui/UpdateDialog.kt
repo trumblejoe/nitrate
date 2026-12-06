@@ -17,6 +17,18 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.UpdateState
 import dev.nitrate.core.update.AppRelease
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.update_dialog_available
+import dev.nitrate.mobile.ui.res.update_dialog_downloading
+import dev.nitrate.mobile.ui.res.update_dialog_later
+import dev.nitrate.mobile.ui.res.update_dialog_not_now
+import dev.nitrate.mobile.ui.res.update_dialog_ok
+import dev.nitrate.mobile.ui.res.update_dialog_open_settings
+import dev.nitrate.mobile.ui.res.update_dialog_permission_text
+import dev.nitrate.mobile.ui.res.update_dialog_permission_title
+import dev.nitrate.mobile.ui.res.update_dialog_update
+import dev.nitrate.mobile.ui.res.update_dialog_whats_new
+import org.jetbrains.compose.resources.stringResource
 
 /** Offers a newer Nitrate from the releases, then shows the download until Android's installer takes over. */
 @Composable
@@ -31,29 +43,29 @@ fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, onLater: (A
     when (state) {
         is UpdateState.Available -> NitrateDialog(
             onDismissRequest = { onLater(state.release) },
-            title = { Text("Update available") },
+            title = { Text(stringResource(Res.string.update_dialog_available)) },
             text = { ReleaseNotes(state.release) },
-            confirmButton = { TextButton(onClick = { onUpdate(state.release) }) { Text("Update") } },
-            dismissButton = { TextButton(onClick = { onLater(state.release) }) { Text("Later") } },
+            confirmButton = { TextButton(onClick = { onUpdate(state.release) }) { Text(stringResource(Res.string.update_dialog_update)) } },
+            dismissButton = { TextButton(onClick = { onLater(state.release) }) { Text(stringResource(Res.string.update_dialog_later)) } },
         )
         is UpdateState.Downloading -> NitrateDialog(
             onDismissRequest = {},
-            title = { Text("Downloading ${state.release.title}") },
+            title = { Text(stringResource(Res.string.update_dialog_downloading, state.release.title)) },
             text = { LinearProgressIndicator(progress = { state.progress }, color = accentColor(), modifier = Modifier.fillMaxWidth()) },
             confirmButton = {},
         )
         is UpdateState.NeedsPermission -> NitrateDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Allow Nitrate to install updates") },
-            text = { Text("Turn on \"Allow from this source\"") },
-            confirmButton = { TextButton(onClick = { platformActions.launch(state.settings); onReoffer(state.release) }) { Text("Open settings") } },
-            dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
+            title = { Text(stringResource(Res.string.update_dialog_permission_title)) },
+            text = { Text(stringResource(Res.string.update_dialog_permission_text)) },
+            confirmButton = { TextButton(onClick = { platformActions.launch(state.settings); onReoffer(state.release) }) { Text(stringResource(Res.string.update_dialog_open_settings)) } },
+            dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.update_dialog_not_now)) } },
         )
         is UpdateState.Failed -> NitrateDialog(
             onDismissRequest = onDismiss,
-            title = { Text("Update") },
+            title = { Text(stringResource(Res.string.update_dialog_update)) },
             text = { Text(state.message) },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.update_dialog_ok)) } },
         )
         else -> Unit
     }
@@ -64,7 +76,7 @@ fun ReleaseNotes(release: AppRelease) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(release.title, style = MaterialTheme.typography.titleSmall)
         if (release.notes.isNotEmpty()) {
-            Text("What's new", style = MaterialTheme.typography.labelLarge, color = accentColor())
+            Text(stringResource(Res.string.update_dialog_whats_new), style = MaterialTheme.typography.labelLarge, color = accentColor())
             // Scrolls within a fixed height, so a long list never pushes the buttons away.
             Column(
                 Modifier.heightIn(max = 240.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()),

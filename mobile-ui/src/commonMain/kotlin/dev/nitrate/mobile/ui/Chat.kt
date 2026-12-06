@@ -54,6 +54,16 @@ import dev.nitrate.core.companion.QUICK_REACTIONS
 import dev.nitrate.core.model.formatClock
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.chat_connecting
+import dev.nitrate.mobile.ui.res.chat_message
+import dev.nitrate.mobile.ui.res.chat_no_messages
+import dev.nitrate.mobile.ui.res.chat_not_allowed
+import dev.nitrate.mobile.ui.res.chat_reconnecting
+import dev.nitrate.mobile.ui.res.chat_send
+import dev.nitrate.mobile.ui.res.chat_send_failed
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /**
  * One playback's group chat (Companion `notes`, live in a Group Watch Session too): started once the
@@ -154,18 +164,18 @@ fun ChatContent(chat: GroupChat, positionMs: () -> Long?, modifier: Modifier = M
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; problem = null }
-                .onFailure { problem = it.message ?: "Could not send" }
+                .onFailure { problem = it.message ?: getString(Res.string.chat_send_failed) }
         }
     }
     Column(modifier.imePadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (status) {
-            GroupChat.Status.CONNECTING -> "Connecting…"
-            GroupChat.Status.RECONNECTING -> "Reconnecting…"
-            GroupChat.Status.NOT_ALLOWED -> "This group's chat is not available: nobody on your account is watching in it now."
+            GroupChat.Status.CONNECTING -> stringResource(Res.string.chat_connecting)
+            GroupChat.Status.RECONNECTING -> stringResource(Res.string.chat_reconnecting)
+            GroupChat.Status.NOT_ALLOWED -> stringResource(Res.string.chat_not_allowed)
             else -> null
         }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         LazyColumn(Modifier.fillMaxWidth().heightIn(min = 120.dp, max = 420.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (messages.isEmpty()) item { Text("No messages yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (messages.isEmpty()) item { Text(stringResource(Res.string.chat_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             items(messages, key = { it.seq }) { Bubble(it, showTime = true) }
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -176,14 +186,14 @@ fun ChatContent(chat: GroupChat, positionMs: () -> Long?, modifier: Modifier = M
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 draft, { draft = it.take(500) },
-                placeholder = { Text("Message") },
+                placeholder = { Text(stringResource(Res.string.chat_message)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = accentColor())
+                Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.chat_send), tint = accentColor())
             }
         }
         problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

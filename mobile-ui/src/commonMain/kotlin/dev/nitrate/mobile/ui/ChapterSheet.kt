@@ -28,6 +28,12 @@ import coil3.compose.AsyncImage
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.Chapters
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.chapter_sheet_next
+import dev.nitrate.mobile.ui.res.chapter_sheet_previous
+import dev.nitrate.mobile.ui.res.chapter_sheet_title
+import dev.nitrate.mobile.ui.res.close
+import org.jetbrains.compose.resources.stringResource
 
 /** The title's chapters with their pictures, the one playing marked, and previous/next chapter (the phone's and the PC's players). */
 @Composable
@@ -37,7 +43,7 @@ internal fun ChapterSheet(item: MediaItem, server: MediaServer, positionMs: Long
     val list = rememberLazyListState(initialFirstVisibleItemIndex = (now - 1).coerceAtLeast(0))
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Chapters") },
+        title = { Text(stringResource(Res.string.chapter_sheet_title)) },
         text = {
             LazyColumn(state = list, modifier = Modifier.heightIn(max = 440.dp)) {
                 items(chapters.size) { i ->
@@ -62,10 +68,10 @@ internal fun ChapterSheet(item: MediaItem, server: MediaServer, positionMs: Long
         },
         confirmButton = {
             Row {
-                Chapters.previous(chapters, positionMs)?.let { at -> TextButton(onClick = { onSeek(at) }) { Text("Previous") } }
-                Chapters.next(chapters, positionMs)?.let { at -> TextButton(onClick = { onSeek(at) }) { Text("Next chapter") } }
+                Chapters.previous(chapters, positionMs)?.let { at -> TextButton(onClick = { onSeek(at) }) { Text(stringResource(Res.string.chapter_sheet_previous)) } }
+                Chapters.next(chapters, positionMs)?.let { at -> TextButton(onClick = { onSeek(at) }) { Text(stringResource(Res.string.chapter_sheet_next)) } }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }

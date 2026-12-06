@@ -61,6 +61,90 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.partners.PartnerProgress
 import dev.nitrate.core.partners.WatchPartners
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.watch_partners_accept
+import dev.nitrate.mobile.ui.res.watch_partners_add
+import dev.nitrate.mobile.ui.res.watch_partners_add_to_title
+import dev.nitrate.mobile.ui.res.watch_partners_answer
+import dev.nitrate.mobile.ui.res.watch_partners_ask_group
+import dev.nitrate.mobile.ui.res.watch_partners_ask_title
+import dev.nitrate.mobile.ui.res.watch_partners_ask_when
+import dev.nitrate.mobile.ui.res.watch_partners_asked_toast
+import dev.nitrate.mobile.ui.res.watch_partners_asks
+import dev.nitrate.mobile.ui.res.watch_partners_back
+import dev.nitrate.mobile.ui.res.watch_partners_binge
+import dev.nitrate.mobile.ui.res.watch_partners_change_schedule_title
+import dev.nitrate.mobile.ui.res.watch_partners_choose_library
+import dev.nitrate.mobile.ui.res.watch_partners_counted_with
+import dev.nitrate.mobile.ui.res.watch_partners_decline
+import dev.nitrate.mobile.ui.res.watch_partners_done
+import dev.nitrate.mobile.ui.res.watch_partners_each_release
+import dev.nitrate.mobile.ui.res.watch_partners_every_days
+import dev.nitrate.mobile.ui.res.watch_partners_every_other_week
+import dev.nitrate.mobile.ui.res.watch_partners_every_week
+import dev.nitrate.mobile.ui.res.watch_partners_find_hint
+import dev.nitrate.mobile.ui.res.watch_partners_first_part
+import dev.nitrate.mobile.ui.res.watch_partners_found
+import dev.nitrate.mobile.ui.res.watch_partners_group_session
+import dev.nitrate.mobile.ui.res.watch_partners_hour_earlier
+import dev.nitrate.mobile.ui.res.watch_partners_hour_later
+import dev.nitrate.mobile.ui.res.watch_partners_invitations
+import dev.nitrate.mobile.ui.res.watch_partners_invite_into
+import dev.nitrate.mobile.ui.res.watch_partners_invite_schedule
+import dev.nitrate.mobile.ui.res.watch_partners_invite_someone
+import dev.nitrate.mobile.ui.res.watch_partners_leave
+import dev.nitrate.mobile.ui.res.watch_partners_leave_last
+import dev.nitrate.mobile.ui.res.watch_partners_leave_others
+import dev.nitrate.mobile.ui.res.watch_partners_leave_title
+import dev.nitrate.mobile.ui.res.watch_partners_loading
+import dev.nitrate.mobile.ui.res.watch_partners_month_day_after
+import dev.nitrate.mobile.ui.res.watch_partners_month_day_before
+import dev.nitrate.mobile.ui.res.watch_partners_move_down
+import dev.nitrate.mobile.ui.res.watch_partners_move_up
+import dev.nitrate.mobile.ui.res.watch_partners_new_group
+import dev.nitrate.mobile.ui.res.watch_partners_next
+import dev.nitrate.mobile.ui.res.watch_partners_no_groups
+import dev.nitrate.mobile.ui.res.watch_partners_no_titles
+import dev.nitrate.mobile.ui.res.watch_partners_not_now
+import dev.nitrate.mobile.ui.res.watch_partners_nothing_found
+import dev.nitrate.mobile.ui.res.watch_partners_nothing_recent
+import dev.nitrate.mobile.ui.res.watch_partners_numbers_symbols
+import dev.nitrate.mobile.ui.res.watch_partners_outgoing_expire
+import dev.nitrate.mobile.ui.res.watch_partners_outgoing_line
+import dev.nitrate.mobile.ui.res.watch_partners_people
+import dev.nitrate.mobile.ui.res.watch_partners_pick_many
+import dev.nitrate.mobile.ui.res.watch_partners_picked
+import dev.nitrate.mobile.ui.res.watch_partners_private
+import dev.nitrate.mobile.ui.res.watch_partners_private_by_admin
+import dev.nitrate.mobile.ui.res.watch_partners_private_detail
+import dev.nitrate.mobile.ui.res.watch_partners_recently_watched
+import dev.nitrate.mobile.ui.res.watch_partners_release_schedule
+import dev.nitrate.mobile.ui.res.watch_partners_schedule
+import dev.nitrate.mobile.ui.res.watch_partners_schedule_now
+import dev.nitrate.mobile.ui.res.watch_partners_screen_title
+import dev.nitrate.mobile.ui.res.watch_partners_send
+import dev.nitrate.mobile.ui.res.watch_partners_send_failed
+import dev.nitrate.mobile.ui.res.watch_partners_send_invite
+import dev.nitrate.mobile.ui.res.watch_partners_sent
+import dev.nitrate.mobile.ui.res.watch_partners_start
+import dev.nitrate.mobile.ui.res.watch_partners_stay
+import dev.nitrate.mobile.ui.res.watch_partners_time_at
+import dev.nitrate.mobile.ui.res.watch_partners_titles
+import dev.nitrate.mobile.ui.res.watch_partners_together
+import dev.nitrate.mobile.ui.res.watch_partners_together_off
+import dev.nitrate.mobile.ui.res.watch_partners_together_on
+import dev.nitrate.mobile.ui.res.watch_partners_user_name
+import dev.nitrate.mobile.ui.res.watch_partners_user_names
+import dev.nitrate.mobile.ui.res.watch_partners_waiting
+import dev.nitrate.mobile.ui.res.watch_partners_watch_with_title
+import dev.nitrate.mobile.ui.res.watch_partners_with
+import dev.nitrate.mobile.ui.res.watch_partners_would_see_you
+import dev.nitrate.mobile.ui.res.watch_partners_your_groups
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.getString
 
 /** Where the user's watch partners are in the show on screen (empty: none); spoiler hiding keeps only Together groups' ([WatchPartners.spoilerProgress]). */
 val LocalPartnerProgress = staticCompositionLocalOf<List<PartnerProgress>> { emptyList() }
@@ -179,6 +263,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
     var chosen by remember { mutableStateOf<String?>(null) }
     var typed by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<String?>(null) }
+    val sentText = stringResource(Res.string.watch_partners_sent)
     var error by remember { mutableStateOf<String?>(null) }
     var schedule by remember { mutableStateOf(dev.nitrate.core.partners.GroupSchedule()) }
     val inGroup = groups.firstOrNull { it.id == target }?.others?.map { it.id }.orEmpty().toSet()
@@ -191,7 +276,7 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
             val titles = groups.firstOrNull { it.id == target }?.titles ?: listOf(dev.nitrate.core.partners.GroupTitle(series.id, series.name))
             runCatching { actions.server.askPartner(chosen, typed.takeIf { chosen == null }, series.id, series.name, target, schedule.takeIf { target == null }, titles) }
                 .onSuccess {
-                    result = "Sent"
+                    result = sentText
                     actions.container.refreshPartners()
                 }
                 .onFailure { error = it.message }
@@ -199,26 +284,26 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Watch ${groups.firstOrNull { it.id == target }?.titleNames ?: series.name} with…") },
+        title = { Text(stringResource(Res.string.watch_partners_watch_with_title, groups.firstOrNull { it.id == target }?.titleNames ?: series.name)) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (result != null) Text(result!!) else {
                     if (groups.isNotEmpty()) {
-                        Text("Invite into", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.watch_partners_invite_into), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(target == null, { target = null }, label = { Text("A new group") })
-                            groups.forEach { g -> FilterChip(target == g.id, { target = g.id }, label = { Text("With ${g.label}") }) }
+                            FilterChip(target == null, { target = null }, label = { Text(stringResource(Res.string.watch_partners_new_group)) })
+                            groups.forEach { g -> FilterChip(target == g.id, { target = g.id }, label = { Text(stringResource(Res.string.watch_partners_with, g.label)) }) }
                         }
                     }
                     if (everyone.isNotEmpty()) {
-                        Text("People", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.watch_partners_people), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             everyone.forEach { u -> FilterChip(chosen == u.id, { chosen = if (chosen == u.id) null else u.id; typed = "" }, label = { Text(u.name) }) }
                         }
                     }
                     OutlinedTextField(
                         typed, { typed = it; if (it.isNotBlank()) chosen = null },
-                        label = { Text("User name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(stringResource(Res.string.watch_partners_user_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                     // A new group's schedule is the inviter's choice; accepting agrees to it.
                     if (target == null) SchedulePicker(schedule, lockable(actions)) { schedule = it }
@@ -227,10 +312,10 @@ fun WatchWithDialog(actions: AppActions, series: MediaItem, groupId: String? = n
             }
         },
         confirmButton = {
-            if (result != null) TextButton(onClick = onDismiss) { Text("Done") }
-            else TextButton(onClick = ::send, enabled = chosen != null || typed.isNotBlank()) { Text("Send") }
+            if (result != null) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.watch_partners_done)) }
+            else TextButton(onClick = ::send, enabled = chosen != null || typed.isNotBlank()) { Text(stringResource(Res.string.watch_partners_send)) }
         },
-        dismissButton = { if (result == null) TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { if (result == null) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -279,7 +364,7 @@ fun PlayAheadPicker(schedule: dev.nitrate.core.partners.GroupSchedule, onChange:
 fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<dev.nitrate.core.partners.GroupTitle> = emptyList(), onChange: (dev.nitrate.core.partners.GroupSchedule) -> Unit) {
     val g = dev.nitrate.core.partners.GroupSchedule
     @Composable fun label(text: String) = Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-    label("Release schedule")
+    label(stringResource(Res.string.watch_partners_release_schedule))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.CADENCES.forEach { (id, name) -> FilterChip(g.pickerCadence(schedule.cadence) == id, { onChange(schedule.picked(id)) }, label = { Text(name) }) }
     }
@@ -288,7 +373,7 @@ fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<d
         g.EVERY_FEW_DAYS -> {
             val every = when (schedule.cadence) { g.DAYS2 -> 2; g.DAYS3 -> 3; else -> schedule.everyDays }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                (2..7).forEach { n -> FilterChip(every == n, { onChange(schedule.copy(cadence = g.EVERY_FEW_DAYS, everyDays = n)) }, label = { Text("Every $n days") }) }
+                (2..7).forEach { n -> FilterChip(every == n, { onChange(schedule.copy(cadence = g.EVERY_FEW_DAYS, everyDays = n)) }, label = { Text(pluralStringResource(Res.plurals.watch_partners_every_days, n, n)) }) }
             }
         }
         g.WEEKLY -> {
@@ -296,47 +381,51 @@ fun PacePicker(schedule: dev.nitrate.core.partners.GroupSchedule, titles: List<d
                 g.DAYS.forEachIndexed { i, d -> FilterChip(i in schedule.days, { onChange(schedule.toggleDay(i)) }, label = { Text(d.take(3)) }) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(1 to "Every week", 2 to "Every other week").forEach { (n, name) -> FilterChip(schedule.everyWeeks == n, { onChange(schedule.copy(everyWeeks = n)) }, label = { Text(name) }) }
+                listOf(1 to stringResource(Res.string.watch_partners_every_week), 2 to stringResource(Res.string.watch_partners_every_other_week)).forEach { (n, name) -> FilterChip(schedule.everyWeeks == n, { onChange(schedule.copy(everyWeeks = n)) }, label = { Text(name) }) }
             }
         }
         g.MONTHLY -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("On the", Modifier.padding(end = 8.dp))
+            Text(stringResource(Res.string.watch_partners_month_day_before), Modifier.padding(end = 8.dp))
             TextButton(onClick = { onChange(schedule.copy(monthDay = (schedule.monthDay - 2).mod(28) + 1)) }) { Text("−") }
             Text(g.ordinal(schedule.monthDay.coerceIn(1, 28)), style = MaterialTheme.typography.titleMedium)
             TextButton(onClick = { onChange(schedule.copy(monthDay = schedule.monthDay % 28 + 1)) }) { Text("+") }
-            Text("of each month")
+            Text(stringResource(Res.string.watch_partners_month_day_after))
         }
     }
     // The time: an hour back or on, and the minutes.
+    val hourEarlier = stringResource(Res.string.watch_partners_hour_earlier)
+    val hourLater = stringResource(Res.string.watch_partners_hour_later)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("At", Modifier.padding(end = 8.dp))
-        TextButton(onClick = { onChange(schedule.hourStep(-1)) }, modifier = Modifier.semantics { contentDescription = "An hour earlier" }) { Text("−") }
+        Text(stringResource(Res.string.watch_partners_time_at), Modifier.padding(end = 8.dp))
+        TextButton(onClick = { onChange(schedule.hourStep(-1)) }, modifier = Modifier.semantics { contentDescription = hourEarlier }) { Text("−") }
         Text(schedule.clock, style = MaterialTheme.typography.titleMedium)
-        TextButton(onClick = { onChange(schedule.hourStep(1)) }, modifier = Modifier.semantics { contentDescription = "An hour later" }) { Text("+") }
+        TextButton(onClick = { onChange(schedule.hourStep(1)) }, modifier = Modifier.semantics { contentDescription = hourLater }) { Text("+") }
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.MINUTES.forEach { m -> FilterChip(schedule.minute == m, { onChange(schedule.copy(minute = m)) }, label = { Text(":" + m.toString().padStart(2, '0')) }) }
     }
-    label("Each release opens")
+    label(stringResource(Res.string.watch_partners_each_release))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.PER_RELEASE.forEach { (n, name) -> FilterChip(schedule.perRelease == n, { onChange(schedule.copy(perRelease = n)) }, label = { Text(name) }) }
     }
-    label("The first part")
+    label(stringResource(Res.string.watch_partners_first_part))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         g.FIRST_CHOICES.forEach { (on, name) -> FilterChip(schedule.firstLocked == on, { onChange(schedule.copy(firstLocked = on)) }, label = { Text(name) }) }
     }
     if (titles.size > 1) {
-        label("Titles")
+        label(stringResource(Res.string.watch_partners_titles))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             g.ORDER_CHOICES.forEach { (on, name) -> FilterChip(schedule.sequential == on, { onChange(schedule.copy(sequential = on)) }, label = { Text(name) }) }
         }
         if (schedule.sequential) {
             val ordered = schedule.ordered(titles)
             ordered.forEachIndexed { i, t ->
+                val moveUp = stringResource(Res.string.watch_partners_move_up, t.name)
+                val moveDown = stringResource(Res.string.watch_partners_move_down, t.name)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("${i + 1}. ${t.name}", Modifier.weight(1f))
-                    TextButton(onClick = { onChange(schedule.moved(titles, t.id, -1)) }, enabled = i > 0, modifier = Modifier.semantics { contentDescription = "Move ${t.name} up" }) { Text("▲") }
-                    TextButton(onClick = { onChange(schedule.moved(titles, t.id, 1)) }, enabled = i < ordered.lastIndex, modifier = Modifier.semantics { contentDescription = "Move ${t.name} down" }) { Text("▼") }
+                    TextButton(onClick = { onChange(schedule.moved(titles, t.id, -1)) }, enabled = i > 0, modifier = Modifier.semantics { contentDescription = moveUp }) { Text("▲") }
+                    TextButton(onClick = { onChange(schedule.moved(titles, t.id, 1)) }, enabled = i < ordered.lastIndex, modifier = Modifier.semantics { contentDescription = moveDown }) { Text("▼") }
                 }
             }
         }
@@ -350,7 +439,7 @@ fun TogetherSwitch(schedule: dev.nitrate.core.partners.GroupSchedule, onChange: 
         Modifier.fillMaxWidth().toggleable(schedule.together, role = androidx.compose.ui.semantics.Role.Switch) { onChange(schedule.copy(together = it)) }.padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Together", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(stringResource(Res.string.watch_partners_together), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
         Switch(schedule.together, onCheckedChange = null)
     }
 }
@@ -363,16 +452,16 @@ fun ScheduleChangeDialog(actions: AppActions, group: dev.nitrate.core.partners.W
     var error by remember { mutableStateOf<String?>(null) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Change the schedule") },
+        title = { Text(stringResource(Res.string.watch_partners_change_schedule_title)) },
         text = {
             Column(Modifier.fadingScroll(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Now: ${group.schedule?.label ?: "Binge"}", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(Res.string.watch_partners_schedule_now, group.schedule?.label ?: stringResource(Res.string.watch_partners_binge)), style = MaterialTheme.typography.bodySmall)
                 SchedulePicker(schedule, lockable(actions), group.titles) { schedule = it }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
-        confirmButton = { TextButton(onClick = { scope.launch { val e = actions.container.proposeSchedule(group.id, schedule); if (e != null) error = e else onDismiss() } }) { Text("Ask the group") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { scope.launch { val e = actions.container.proposeSchedule(group.id, schedule); if (e != null) error = e else onDismiss() } }) { Text(stringResource(Res.string.watch_partners_ask_group)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -391,7 +480,7 @@ fun InviteDetails(summary: dev.nitrate.core.partners.InviteSummary, note: String
         }
         if (summary.rules.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("The group's schedule", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(Res.string.watch_partners_invite_schedule), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 summary.rules.forEach { rule ->
                     Row {
                         Text("•", Modifier.padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium)
@@ -429,43 +518,43 @@ fun WatchPartnersScreen(actions: AppActions) {
         container.refreshPartners()
     }
     Column(Modifier.fillMaxSize().fadingScroll().padding(horizontal = ScreenPadding, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Watch groups", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.watch_partners_screen_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 
         privacy?.let { p ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Keep me private", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.watch_partners_private), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (p.byAdmin) "Set by your server's admin" else "Not listed or searchable",
+                        if (p.byAdmin) stringResource(Res.string.watch_partners_private_by_admin) else stringResource(Res.string.watch_partners_private_detail),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(p.isPrivate, { on -> act { privacy = container.server.setPrivacy(on) } }, Modifier.labelled("Keep me private"), enabled = !p.byAdmin)
+                Switch(p.isPrivate, { on -> act { privacy = container.server.setPrivacy(on) } }, Modifier.labelled(stringResource(Res.string.watch_partners_private)), enabled = !p.byAdmin)
             }
         }
 
         val incoming = info?.incoming.orEmpty()
         if (incoming.isNotEmpty()) {
-            SectionTitleSmall("Invitations for you")
+            SectionTitleSmall(stringResource(Res.string.watch_partners_invitations))
             // Each opens the invite's own prompt (what it agrees to, the schedule included) to answer there.
             incoming.forEach { r ->
                 androidx.compose.material3.ListItem(
                     modifier = Modifier.clickable(onClick = { answeringInvite = r }),
                     headlineContent = { Text("${r.fromName}: ${r.titleNames}") },
                     supportingContent = {
-                        Text("Would see you: ${WatchPartners.names(r.willSee)}" + (r.schedule?.takeIf { it.kept }?.let { " · ${it.label}" } ?: ""))
+                        Text(stringResource(Res.string.watch_partners_would_see_you, WatchPartners.names(r.willSee)) + (r.schedule?.takeIf { it.kept }?.let { " · ${it.label}" } ?: ""))
                     },
-                    trailingContent = { Text("Answer ›", color = MaterialTheme.colorScheme.primary) },
+                    trailingContent = { Text(stringResource(Res.string.watch_partners_answer), color = MaterialTheme.colorScheme.primary) },
                 )
             }
             answeringInvite?.let { r -> InviteAnswerDialog(actions, r) { answeringInvite = null; act { } } }
         }
 
-        SectionTitleSmall("Your groups")
-        TextButton(onClick = { starting = true }) { Text("Watch something with someone") }
+        SectionTitleSmall(stringResource(Res.string.watch_partners_your_groups))
+        TextButton(onClick = { starting = true }) { Text(stringResource(Res.string.watch_partners_start)) }
         val groups = info?.groups.orEmpty()
-        if (groups.isEmpty()) Text(if (info == null) "Loading…" else "No groups yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (groups.isEmpty()) Text(if (info == null) stringResource(Res.string.watch_partners_loading) else stringResource(Res.string.watch_partners_no_groups), color = MaterialTheme.colorScheme.onSurfaceVariant)
         groups.forEach { g ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 // Each title opens its page.
@@ -476,37 +565,37 @@ fun WatchPartnersScreen(actions: AppActions) {
                     t.reachNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary) }
                 }
                 Text(groupLine(g), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                g.pending?.let { p -> Text("${p.fromName} asks: ${p.proposed.label}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                g.pending?.let { p -> Text(stringResource(Res.string.watch_partners_asks, p.fromName, p.proposed.label), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 g.party?.let { p -> Text(p.line(dev.nitrate.android.nowMs()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Row {
-                    if (g.party != null) TextButton(onClick = { actions.container.parties.open(g) }) { Text("Group Watch Session") }
-                    TextButton(onClick = { changingSchedule = g }) { Text("Schedule") }
-                    TextButton(onClick = { inviting = g }) { Text("Invite someone") }
-                    TextButton(onClick = { leaving = g }) { Text("Leave") }
+                    if (g.party != null) TextButton(onClick = { actions.container.parties.open(g) }) { Text(stringResource(Res.string.watch_partners_group_session)) }
+                    TextButton(onClick = { changingSchedule = g }) { Text(stringResource(Res.string.watch_partners_schedule)) }
+                    TextButton(onClick = { inviting = g }) { Text(stringResource(Res.string.watch_partners_invite_someone)) }
+                    TextButton(onClick = { leaving = g }) { Text(stringResource(Res.string.watch_partners_leave)) }
                 }
             }
         }
 
         val outgoing = info?.outgoing.orEmpty()
         if (outgoing.isNotEmpty()) {
-            SectionTitleSmall("Waiting for an answer")
+            SectionTitleSmall(stringResource(Res.string.watch_partners_waiting))
             outgoing.forEach { r ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${r.titleNames} with ${r.to}", modifier = Modifier.weight(1f))
-                    TextButton(onClick = { act { container.server.cancelPartnerRequest(r.id) } }) { Text("Cancel") }
+                    Text(stringResource(Res.string.watch_partners_outgoing_line, r.titleNames, r.to), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { act { container.server.cancelPartnerRequest(r.id) } }) { Text(stringResource(Res.string.cancel)) }
                 }
             }
-            Text("Expire after 14 days", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.watch_partners_outgoing_expire), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.padding(bottom = 24.dp))
     }
     leaving?.let { g ->
         NitrateDialog(
             onDismissRequest = { leaving = null },
-            title = { Text("Leave ${g.titleNames} with ${g.label}?") },
-            text = { Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others carry on without you. Nothing you have watched changes.") },
-            confirmButton = { TextButton(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text("Leave") } },
-            dismissButton = { TextButton(onClick = { leaving = null }) { Text("Stay") } },
+            title = { Text(stringResource(Res.string.watch_partners_leave_title, g.titleNames, g.label)) },
+            text = { Text(if (g.others.size == 1) stringResource(Res.string.watch_partners_leave_last) else stringResource(Res.string.watch_partners_leave_others)) },
+            confirmButton = { TextButton(onClick = { leaving = null; act { container.server.leaveGroup(g.id) } }) { Text(stringResource(Res.string.watch_partners_leave)) } },
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(Res.string.watch_partners_stay)) } },
         )
     }
     inviting?.let { g ->
@@ -570,10 +659,10 @@ fun InviteAnswerDialog(actions: AppActions, r: dev.nitrate.core.partners.Incomin
         // Accept, and on its own line Not now beside Decline (in the error colour: it can't be undone).
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                androidx.compose.material3.Button(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Accept(r)) }) { Text("Accept") }
+                androidx.compose.material3.Button(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Accept(r)) }) { Text(stringResource(Res.string.watch_partners_accept)) }
                 Row {
-                    TextButton(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Decline(r)) }) { Text("Decline", color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = onDismiss) { Text("Not now") }
+                    TextButton(onClick = { answer(dev.nitrate.core.partners.TogetherChoice.Decline(r)) }) { Text(stringResource(Res.string.watch_partners_decline), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.watch_partners_not_now)) }
                 }
             }
         },
@@ -633,17 +722,17 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
         if (ask != null) AskWhenList(ask, error, onBack = { askingWhen = null }) { minutes ->
             scope.launch {
                 val e = container.groupAsks.ask(ask.groupId, ask.episode.id, minutes)
-                if (e != null) error = e else { onDismiss(); platform.toast("Asked ${ask.names}") }
+                if (e != null) error = e else { onDismiss(); platform.toast(getString(Res.string.watch_partners_asked_toast, ask.names)) }
             }
         } else TogetherChoicesList(item, info, standings, choices, error, ::run)
     }
     leaving?.let { g ->
         NitrateDialog(
             onDismissRequest = { leaving = null },
-            title = { Text("Leave ${g.titleNames} with ${g.label}?") },
-            text = { Text(if (g.others.size == 1) "The group ends. Nothing you have watched changes." else "The others carry on without you. Nothing you have watched changes.") },
-            confirmButton = { TextButton(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); leaving = null; onDismiss() } }) { Text("Leave") } },
-            dismissButton = { TextButton(onClick = { leaving = null }) { Text("Stay") } },
+            title = { Text(stringResource(Res.string.watch_partners_leave_title, g.titleNames, g.label)) },
+            text = { Text(if (g.others.size == 1) stringResource(Res.string.watch_partners_leave_last) else stringResource(Res.string.watch_partners_leave_others)) },
+            confirmButton = { TextButton(onClick = { scope.launch { container.runTogether(dev.nitrate.core.partners.TogetherChoice.Leave(g)); leaving = null; onDismiss() } }) { Text(stringResource(Res.string.watch_partners_leave)) } },
+            dismissButton = { TextButton(onClick = { leaving = null }) { Text(stringResource(Res.string.watch_partners_stay)) } },
         )
     }
     inviting?.let { groupId ->
@@ -656,14 +745,14 @@ fun TogetherChoicesSheet(actions: AppActions, item: MediaItem, onStart: () -> Un
 @Composable
 fun AskWhenList(ask: dev.nitrate.core.partners.TogetherChoice.AskToWatch, error: String? = null, onBack: () -> Unit, onWhen: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Ask ${ask.names} to watch together", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.watch_partners_ask_title, ask.names), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(ask.what, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Text("When?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(Res.string.watch_partners_ask_when), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
         dev.nitrate.core.partners.WatchAsk.WHEN.forEach { m ->
             TextButton(onClick = { onWhen(m) }) { Text(dev.nitrate.core.partners.WatchAsk.whenLabel(m)) }
         }
-        TextButton(onClick = onBack) { Text("Back") }
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.watch_partners_back)) }
     }
 }
 
@@ -681,7 +770,7 @@ fun TogetherChoicesList(
     Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(item.seriesName ?: item.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         info?.groups?.filter { it.holds(series ?: "") && (item.watchGroupId == null || it.id == item.watchGroupId) }?.forEach { g ->
-            Text("With ${g.label} · ${groupLine(g, withNames = false)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.watch_partners_with, g.label) + " · " + groupLine(g, withNames = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         dev.nitrate.core.partners.TogetherRow.line(item, info, standings)?.let { Text(it.long, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -698,10 +787,11 @@ fun TogetherChoicesList(
 fun StartTogetherDialog(actions: AppActions, onDismiss: () -> Unit) = GroupSetupSheet(actions, onDismiss = onDismiss)
 
 /** A group's line in lists: "With Tommy · Thursdays 7pm · Group Watch Session Fridays 9pm · Together on". */
+@Composable
 fun groupLine(g: dev.nitrate.core.partners.WatchGroup, withNames: Boolean = true): String {
     val s = g.schedule ?: dev.nitrate.core.partners.GroupSchedule()
     val pace = s.copy(together = false, party = null).label
-    return listOfNotNull(if (withNames) "With ${g.label}" else null, pace, s.partyLabel, "Together " + if (s.together) "on" else "off").joinToString(" · ")
+    return listOfNotNull(if (withNames) stringResource(Res.string.watch_partners_with, g.label) else null, pace, s.partyLabel, if (s.together) stringResource(Res.string.watch_partners_together_on) else stringResource(Res.string.watch_partners_together_off)).joinToString(" · ")
 }
 
 /**
@@ -754,11 +844,11 @@ fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List
     }
     var recentOpen by remember { mutableStateOf(false) }
 
-    OutlinedTextField(query, { query = it }, label = { Text("Find a show, film, playlist or collection") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-    if (picked.isNotEmpty()) Text("Picked: " + WatchPartners.names(picked), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+    OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.watch_partners_find_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+    if (picked.isNotEmpty()) Text(stringResource(Res.string.watch_partners_picked, WatchPartners.names(picked)), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
     if (query.isNotBlank()) {
-        Text("Found", style = MaterialTheme.typography.labelLarge)
-        if (found.isEmpty()) Text("Nothing found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.watch_partners_found), style = MaterialTheme.typography.labelLarge)
+        if (found.isEmpty()) Text(stringResource(Res.string.watch_partners_nothing_found), color = MaterialTheme.colorScheme.onSurfaceVariant)
         PosterPicks(actions, spoilerSafe(found), isPicked, onToggle)
     } else {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -772,16 +862,16 @@ fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List
                     FilterChip(order == o, { if (order != o) { order = o; letter = null } }, label = { Text(o.label) })
                 }
             } else Spacer(Modifier.weight(1f))
-            androidx.compose.material3.FilledTonalButton(onClick = { recentOpen = true }) { Text("Recently watched") }
+            androidx.compose.material3.FilledTonalButton(onClick = { recentOpen = true }) { Text(stringResource(Res.string.watch_partners_recently_watched)) }
         }
         if (place == null) {
-            if (!easy) Text("Choose a library.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!easy) Text(stringResource(Res.string.watch_partners_choose_library), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             if (!easy && order == dev.nitrate.core.partners.TitleBrowse.Order.NAME) LetterJump(letter ?: "#") { letter = it }
             PosterPicks(actions, spoilerSafe(pages.items), isPicked, onToggle, onLastRowSeen = ::more)
             when {
-                loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                pages.items.isEmpty() -> Text("No titles here.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                loading -> Text(stringResource(Res.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                pages.items.isEmpty() -> Text(stringResource(Res.string.watch_partners_no_titles), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -791,6 +881,7 @@ fun TitlePicker(actions: AppActions, isPicked: (String) -> Boolean, picked: List
 /** A–Z on one scrolling line: each letter jumps there (the one jumped to marked), "#" back to the start. */
 @Composable
 private fun LetterJump(current: String, onJump: (String) -> Unit) {
+    val numbersLabel = stringResource(Res.string.watch_partners_numbers_symbols)
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
         dev.nitrate.core.partners.TitleBrowse.LETTERS.forEach { l ->
             val on = l == current
@@ -798,7 +889,7 @@ private fun LetterJump(current: String, onJump: (String) -> Unit) {
                 Modifier.size(width = 32.dp, height = 36.dp)
                     .background(if (on) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f) else androidx.compose.ui.graphics.Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
                     .clickable(role = androidx.compose.ui.semantics.Role.Button) { onJump(l) }
-                    .semantics { contentDescription = if (l == "#") "Numbers and symbols" else l; selected = on },
+                    .semantics { contentDescription = if (l == "#") numbersLabel else l; selected = on },
                 contentAlignment = Alignment.Center,
             ) { Text(l, style = MaterialTheme.typography.labelLarge, color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -868,11 +959,11 @@ fun RecentlyWatchedPicks(actions: AppActions, isPicked: (String) -> Boolean, onT
     val easy = LocalDisplayPrefs.current.easyMode
     val shows by produceState<List<MediaItem>?>(null) { value = actions.container.togetherShows("") }
     Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Recently watched", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        if (!easy) Text("Pick as many as you like", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.watch_partners_recently_watched), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (!easy) Text(stringResource(Res.string.watch_partners_pick_many), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
-            shows == null -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            shows!!.isEmpty() -> Text("Nothing watched recently.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            shows == null -> Text(stringResource(Res.string.watch_partners_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            shows!!.isEmpty() -> Text(stringResource(Res.string.watch_partners_nothing_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> PosterPicks(actions, spoilerSafe(shows!!), isPicked, onToggle)
         }
     }
@@ -915,18 +1006,18 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
         scope.launch {
             runCatching { setup.send(container.server) }
                 .onSuccess { sent = true; container.refreshPartners() }
-                .onFailure { error = it.message ?: "Could not send the invite" }
+                .onFailure { error = it.message ?: getString(Res.string.watch_partners_send_failed) }
             sending = false
         }
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
-            Text("Watch something with someone", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
+            Text(stringResource(Res.string.watch_partners_start), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
         }
         Column(Modifier.weight(1f).fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (sent) {
-                Text("Sent")
+                Text(stringResource(Res.string.watch_partners_sent))
                 return@Column
             }
             Text(setup.heading, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
@@ -942,7 +1033,7 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
                     }
                     OutlinedTextField(
                         setup.typed, { setup = setup.type(it) },
-                        label = { Text(if (setup.several) "User names, separated by commas" else "User name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        label = { Text(if (setup.several) stringResource(Res.string.watch_partners_user_names) else stringResource(Res.string.watch_partners_user_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 dev.nitrate.core.partners.GroupSetup.Step.PACE -> {
@@ -961,10 +1052,10 @@ fun GroupSetupPages(actions: AppActions, start: dev.nitrate.core.partners.GroupS
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-            if (sent) Button(onClick = onDismiss) { Text("Done") }
+            if (sent) Button(onClick = onDismiss) { Text(stringResource(Res.string.watch_partners_done)) }
             else {
-                TextButton(onClick = back) { Text(if (setup.back() == null) "Cancel" else "Back") }
-                Button(onClick = ::go, enabled = setup.canGoOn && !sending) { Text(if (setup.last) "Send the invite" else "Next") }
+                TextButton(onClick = back) { Text(if (setup.back() == null) stringResource(Res.string.cancel) else stringResource(Res.string.watch_partners_back)) }
+                Button(onClick = ::go, enabled = setup.canGoOn && !sending) { Text(if (setup.last) stringResource(Res.string.watch_partners_send_invite) else stringResource(Res.string.watch_partners_next)) }
             }
         }
     }
@@ -990,8 +1081,8 @@ fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGro
     dev.nitrate.mobile.platform.PlatformBackHandler(enabled = true) { onDismiss() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
-            Text("Add to ${group.titleNames}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
+            Text(stringResource(Res.string.watch_partners_add_to_title, group.titleNames), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), maxLines = 2)
         }
         Column(Modifier.weight(1f).fadingScroll().padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             TitlePicker(actions, { id -> picked.any { it.id == id } || group.holds(id) }, picked.map { it.name }) { s ->
@@ -1000,8 +1091,8 @@ fun AddTitlesPage(actions: AppActions, group: dev.nitrate.core.partners.WatchGro
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-            Button(onClick = { scope.launch { val e = actions.container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text("Add") }
+            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+            Button(onClick = { scope.launch { val e = actions.container.addGroupTitles(group.id, picked); if (e != null) error = e else onDismiss() } }, enabled = picked.isNotEmpty()) { Text(stringResource(Res.string.watch_partners_add)) }
         }
     }
 }
@@ -1027,7 +1118,7 @@ fun CountingPrompt(actions: AppActions, inPlayer: Boolean) {
 fun CountingChoices(ask: dev.nitrate.core.partners.CountAsk, onAnswer: (all: Boolean) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(ask.question, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text("${ask.what} · counted with ${ask.counting.groups.joinToString { it.label }}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.watch_partners_counted_with, ask.what, ask.counting.groups.joinToString { it.label }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { onAnswer(false) }) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS) }
             androidx.compose.material3.OutlinedButton(onClick = { onAnswer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL) }

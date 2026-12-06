@@ -48,6 +48,37 @@ import dev.nitrate.core.playback.audioChoices
 import dev.nitrate.core.playback.subtitleChoices
 import kotlinx.coroutines.launch
 import platform.AVKit.AVPlayerViewController
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.player_ios_apple_player
+import dev.nitrate.mobile.ui.res.player_ios_audio
+import dev.nitrate.mobile.ui.res.player_ios_audio_sync
+import dev.nitrate.mobile.ui.res.player_ios_back
+import dev.nitrate.mobile.ui.res.player_ios_device_hardware
+import dev.nitrate.mobile.ui.res.player_ios_downloaded_copy
+import dev.nitrate.mobile.ui.res.player_ios_end_of_this
+import dev.nitrate.mobile.ui.res.player_ios_how_it_plays
+import dev.nitrate.mobile.ui.res.player_ios_in_sync
+import dev.nitrate.mobile.ui.res.player_ios_keeps_buffering
+import dev.nitrate.mobile.ui.res.player_ios_media_info
+import dev.nitrate.mobile.ui.res.player_ios_minutes
+import dev.nitrate.mobile.ui.res.player_ios_more
+import dev.nitrate.mobile.ui.res.player_ios_off
+import dev.nitrate.mobile.ui.res.player_ios_pause
+import dev.nitrate.mobile.ui.res.player_ios_play
+import dev.nitrate.mobile.ui.res.player_ios_player
+import dev.nitrate.mobile.ui.res.player_ios_playing
+import dev.nitrate.mobile.ui.res.player_ios_reset
+import dev.nitrate.mobile.ui.res.player_ios_second_subtitles
+import dev.nitrate.mobile.ui.res.player_ios_sleep_timer
+import dev.nitrate.mobile.ui.res.player_ios_sleep_timer_at
+import dev.nitrate.mobile.ui.res.player_ios_sleep_timer_end
+import dev.nitrate.mobile.ui.res.player_ios_source
+import dev.nitrate.mobile.ui.res.player_ios_speed
+import dev.nitrate.mobile.ui.res.player_ios_speed_normal
+import dev.nitrate.mobile.ui.res.player_ios_streaming
+import dev.nitrate.mobile.ui.res.player_ios_subtitle_timing
+import dev.nitrate.mobile.ui.res.player_ios_subtitles
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Apple's player (AVPlayerViewController: its own controls, picture-in-picture and AirPlay) with
@@ -195,7 +226,7 @@ actual fun PlayerScreen(
             Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { pressed(); onExit() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+            IconButton(onClick = { pressed(); onExit() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.player_ios_back), tint = Color.White) }
             Text(
                 listOfNotNull(item?.displayTitle, item?.episodeLabel).joinToString(" · "),
                 color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.labelLarge,
@@ -205,10 +236,10 @@ actual fun PlayerScreen(
             GroupButton(withChip, easy, onOpen = { pressed(); withOpen = true }, modifier = Modifier.padding(horizontal = 4.dp))
             if (groupChat != null && chatAvailable && !easy) ChatButton(groupChat, onOpen = { pressed(); chatOpen = true })
             if (plan != null && clipEndMs == null) {
-                TextButton(onClick = { pressed(); picking = StreamKind.AUDIO }) { Text("Audio", color = Color.White) }
-                TextButton(onClick = { pressed(); picking = StreamKind.SUBTITLE }) { Text("Subtitles", color = Color.White) }
+                TextButton(onClick = { pressed(); picking = StreamKind.AUDIO }) { Text(stringResource(Res.string.player_ios_audio), color = Color.White) }
+                TextButton(onClick = { pressed(); picking = StreamKind.SUBTITLE }) { Text(stringResource(Res.string.player_ios_subtitles), color = Color.White) }
                 if (!easy) {
-                    TextButton(onClick = { pressed(); more = true }) { Text("More", color = Color.White) }
+                    TextButton(onClick = { pressed(); more = true }) { Text(stringResource(Res.string.player_ios_more), color = Color.White) }
                 }
             }
         }
@@ -221,7 +252,7 @@ actual fun PlayerScreen(
         val skipNow = PlaybackMoments.skippable(segments, positionMs).takeIf { !showUpNext && clipEndMs == null }
         val lowerOffer by session.travel.offer.collectAsState()
         val lowerWhy by session.travel.why.collectAsState()
-        LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: "It keeps buffering")
+        LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: stringResource(Res.string.player_ios_keeps_buffering))
         session.notice.collectAsState().value?.let {
             Text(
                 it, style = MaterialTheme.typography.bodyMedium,
@@ -300,7 +331,7 @@ actual fun PlayerScreen(
         when {
             error != null -> Column(Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(12.dp)).padding(24.dp)) {
                 Text(error!!, color = MaterialTheme.colorScheme.error)
-                Button(onClick = onExit, modifier = Modifier.padding(top = 12.dp)) { Text("Back") }
+                Button(onClick = onExit, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(Res.string.player_ios_back)) }
             }
             plan == null -> CircularProgressIndicator(Modifier.align(Alignment.Center), color = accentColor())
         }
@@ -322,8 +353,8 @@ actual fun PlayerScreen(
     ) { more = false }
     when {
         p == null || picking == null -> Unit
-        picking == StreamKind.AUDIO -> TrackPicker("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); picking = null }) { picking = null }
-        else -> TrackPicker("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); picking = null }) { picking = null }
+        picking == StreamKind.AUDIO -> TrackPicker(stringResource(Res.string.player_ios_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); picking = null }) { picking = null }
+        else -> TrackPicker(stringResource(Res.string.player_ios_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); picking = null }) { picking = null }
     }
 }
 
@@ -352,7 +383,7 @@ private fun androidx.compose.foundation.layout.BoxScope.MpvControls(session: App
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { session.seekTo(positionMs - 10_000); touch() }) { Text("−10", color = Color.White, style = MaterialTheme.typography.titleLarge) }
             TextButton(onClick = { session.togglePlay(); touch() }, modifier = Modifier.padding(horizontal = 24.dp)) {
-                Text(if (session.isPaused) "Play" else "Pause", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                Text(if (session.isPaused) stringResource(Res.string.player_ios_play) else stringResource(Res.string.player_ios_pause), color = Color.White, style = MaterialTheme.typography.headlineSmall)
             }
             TextButton(onClick = { session.seekTo(positionMs + 10_000); touch() }) { Text("+10", color = Color.White, style = MaterialTheme.typography.titleLarge) }
         }
@@ -412,22 +443,22 @@ private fun IosPlayerMore(
             verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
         ) {
             groupChat?.invoke()
-            Text("Speed", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.player_ios_speed), style = MaterialTheme.typography.titleSmall)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                 listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
-                    androidx.compose.material3.FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) "Normal" else "${s}×") })
+                    androidx.compose.material3.FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) stringResource(Res.string.player_ios_speed_normal) else "${s}×") })
                 }
             }
             if (engine == IosEngine.MPV) {
-                Text("Subtitle timing · " + if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else "In sync", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.player_ios_subtitle_timing, if (offset != 0L) "${if (offset > 0) "+" else ""}${offset / 1000.0}s" else stringResource(Res.string.player_ios_in_sync)), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     listOf(-1000L, -250L, 250L, 1000L).forEach { d ->
                         androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(offset + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d) / 1000.0}s") })
                     }
-                    if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text("Reset") })
+                    if (offset != 0L) androidx.compose.material3.AssistChip(onClick = { session.setSubtitleOffset(0) }, label = { Text(stringResource(Res.string.player_ios_reset)) })
                 }
                 // Remembered for this device (Bluetooth headphones, AirPlay to a receiver that adds lag).
-                Text("Audio sync · " + dev.nitrate.core.playback.AudioSync.label(audioDelay), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.player_ios_audio_sync, dev.nitrate.core.playback.AudioSync.label(audioDelay)), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     fun set(ms: Int) {
                         session.setAudioDelay(ms)
@@ -436,39 +467,39 @@ private fun IosPlayerMore(
                     dev.nitrate.core.playback.AudioSync.STEPS.forEach { d ->
                         androidx.compose.material3.AssistChip(onClick = { set(audioDelay + d) }, label = { Text((if (d > 0) "+" else "−") + "${kotlin.math.abs(d)} ms") })
                     }
-                    if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { set(0) }, label = { Text("Reset") })
+                    if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { set(0) }, label = { Text(stringResource(Res.string.player_ios_reset)) })
                 }
             }
             // Sleep timer, as on Android: after a while, or at the end of this (no rolling on).
             Text(
-                "Sleep timer" + (sleepAt?.let { " · stops at ${dev.nitrate.mobile.platform.formatTime(it)}" } ?: if (sleepAtEnd) " · end of this" else ""),
+                sleepAt?.let { stringResource(Res.string.player_ios_sleep_timer_at, dev.nitrate.mobile.platform.formatTime(it)) } ?: if (sleepAtEnd) stringResource(Res.string.player_ios_sleep_timer_end) else stringResource(Res.string.player_ios_sleep_timer),
                 style = MaterialTheme.typography.titleSmall,
             )
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text("Off") })
+                androidx.compose.material3.FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text(stringResource(Res.string.player_ios_off)) })
                 listOf(15, 30, 45, 60, 90).forEach { m ->
-                    androidx.compose.material3.FilterChip(selected = false, onClick = { onSleep(dev.nitrate.android.nowMs() + m * 60_000L, false) }, label = { Text("$m min") })
+                    androidx.compose.material3.FilterChip(selected = false, onClick = { onSleep(dev.nitrate.android.nowMs() + m * 60_000L, false) }, label = { Text(stringResource(Res.string.player_ios_minutes, m)) })
                 }
-                androidx.compose.material3.FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text("End of this") })
+                androidx.compose.material3.FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.player_ios_end_of_this)) })
             }
             val choices = dev.nitrate.core.playback.SecondSubtitles.choices(plan.source, plan.subtitleIndex)
             if (choices.isNotEmpty()) {
-                Text("Second subtitles", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.player_ios_second_subtitles), style = MaterialTheme.typography.titleSmall)
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text("Off") })
+                    androidx.compose.material3.FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text(stringResource(Res.string.player_ios_off)) })
                     choices.forEach { c ->
                         androidx.compose.material3.FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(c.title + (c.detail?.let { " · $it" } ?: "")) })
                     }
                 }
             }
-            Text("How it plays", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.player_ios_how_it_plays), style = MaterialTheme.typography.titleSmall)
             // Who decodes: mpv says (its properties); Apple's player names no decoder.
             val decoding = remember(engine) { session.mpv?.takeIf { engine == IosEngine.MPV }?.let { m -> dev.nitrate.core.playback.MpvDecoding.read { m.property(it) } } }
             // In the order the picture travels: the file, the server, this device.
-            val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to (if (engine == IosEngine.MPV) "mpv" else "Apple's player"), "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
+            val sections = listOf(dev.nitrate.core.playback.InfoSection(stringResource(Res.string.player_ios_playing), listOf(stringResource(Res.string.player_ios_player) to (if (engine == IosEngine.MPV) "mpv" else stringResource(Res.string.player_ios_apple_player)), stringResource(Res.string.player_ios_source) to (if (local) stringResource(Res.string.player_ios_downloaded_copy) else stringResource(Res.string.player_ios_streaming))))) +
                 plan.infoSections(
                     null, null,
-                    pictureWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, "This device's hardware") } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
+                    pictureWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvPicture(it, stringResource(Res.string.player_ios_device_hardware)) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     soundWords = decoding?.let { dev.nitrate.core.playback.Decoders.mpvSound(it) } ?: dev.nitrate.core.playback.Decoders.APPLE_PLAYER.takeIf { decoding == null },
                     quality = session.travel.quality.collectAsState().value,
                     serverReport = session.serverReport.collectAsState().value,
@@ -482,7 +513,7 @@ private fun IosPlayerMore(
                     }
                 }
             }
-            TextButton(onClick = { info = true }) { Text("Media info") }
+            TextButton(onClick = { info = true }) { Text(stringResource(Res.string.player_ios_media_info)) }
         }
     }
 }

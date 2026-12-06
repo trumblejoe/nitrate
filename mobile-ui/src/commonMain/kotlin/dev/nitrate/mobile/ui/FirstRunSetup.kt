@@ -46,6 +46,38 @@ import dev.nitrate.core.setup.SetupStep
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.first_run_setup_back
+import dev.nitrate.mobile.ui.res.first_run_setup_backup_line
+import dev.nitrate.mobile.ui.res.first_run_setup_backup_read_failed
+import dev.nitrate.mobile.ui.res.first_run_setup_change_later
+import dev.nitrate.mobile.ui.res.first_run_setup_connected_to
+import dev.nitrate.mobile.ui.res.first_run_setup_continue_as
+import dev.nitrate.mobile.ui.res.first_run_setup_done_checks
+import dev.nitrate.mobile.ui.res.first_run_setup_done_checks_where
+import dev.nitrate.mobile.ui.res.first_run_setup_done_copy
+import dev.nitrate.mobile.ui.res.first_run_setup_done_copy_where
+import dev.nitrate.mobile.ui.res.first_run_setup_done_setup
+import dev.nitrate.mobile.ui.res.first_run_setup_done_setup_where
+import dev.nitrate.mobile.ui.res.first_run_setup_done_speakers
+import dev.nitrate.mobile.ui.res.first_run_setup_done_speakers_where
+import dev.nitrate.mobile.ui.res.first_run_setup_getting_ready
+import dev.nitrate.mobile.ui.res.first_run_setup_me
+import dev.nitrate.mobile.ui.res.first_run_setup_next
+import dev.nitrate.mobile.ui.res.first_run_setup_no_audio
+import dev.nitrate.mobile.ui.res.first_run_setup_open
+import dev.nitrate.mobile.ui.res.first_run_setup_open_failed
+import dev.nitrate.mobile.ui.res.first_run_setup_pin_title
+import dev.nitrate.mobile.ui.res.first_run_setup_pin_wrong
+import dev.nitrate.mobile.ui.res.first_run_setup_signed_in_as
+import dev.nitrate.mobile.ui.res.first_run_setup_skip
+import dev.nitrate.mobile.ui.res.first_run_setup_skip_rest
+import dev.nitrate.mobile.ui.res.first_run_setup_start_fresh
+import dev.nitrate.mobile.ui.res.first_run_setup_start_watching
+import dev.nitrate.mobile.ui.res.first_run_setup_you
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /** What the setup needs, read once as it starts. */
 data class PhoneSetupData(
@@ -88,7 +120,7 @@ fun FirstRunSetupHost(container: AppContainer) {
     }
     PhoneSetupFrame {
         val d = data
-        if (d == null) Text("Getting ready…", style = MaterialTheme.typography.headlineSmall)
+        if (d == null) Text(stringResource(Res.string.first_run_setup_getting_ready), style = MaterialTheme.typography.headlineSmall)
         else PhoneSetupSteps(container, d)
     }
 }
@@ -126,14 +158,14 @@ fun PhoneSetupSteps(container: AppContainer, data: PhoneSetupData, startAt: Setu
         SetupStep.DONE -> PhoneDoneStep { finish() }
     }
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        if (index > 0) TextButton(onClick = { index-- }) { Text("Back") }
+        if (index > 0) TextButton(onClick = { index-- }) { Text(stringResource(Res.string.first_run_setup_back)) }
         TextButton(onClick = {
             // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, dev.nitrate.android.nowMs())) } } }
             next()
-        }) { Text("Skip") }
-        TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text("Skip the rest") }
+        }) { Text(stringResource(Res.string.first_run_setup_skip)) }
+        TextButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(Res.string.first_run_setup_skip_rest)) }
     }
 }
 
@@ -146,8 +178,8 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
     val me = data.accounts.firstOrNull { it.key == container.server.currentAccountKey }
     var unlocking by remember { mutableStateOf<SavedAccount?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
-    SetupIntro("Signed in as ${me?.userName ?: "you"}")
-    PillButton("Continue as ${me?.userName ?: "me"}", null, primary = true, onClick = onNext, modifier = Modifier.fillMaxWidth())
+    SetupIntro(stringResource(Res.string.first_run_setup_signed_in_as, me?.userName ?: stringResource(Res.string.first_run_setup_you)))
+    PillButton(stringResource(Res.string.first_run_setup_continue_as, me?.userName ?: stringResource(Res.string.first_run_setup_me)), null, primary = true, onClick = onNext, modifier = Modifier.fillMaxWidth())
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     data.accounts.filter { it.key != me?.key }.forEach { a ->
         ListItem(
@@ -156,7 +188,7 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
             modifier = Modifier.pressable({
                 scope.launch {
                     if (container.profiles.hasPin(a.key)) unlocking = a
-                    else if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Could not open ${a.userName} right now."
+                    else if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = getString(Res.string.first_run_setup_open_failed, a.userName)
                 }
             }),
         )
@@ -165,18 +197,18 @@ private fun PhoneProfileStep(container: AppContainer, data: PhoneSetupData, onNe
         var pin by remember { mutableStateOf("") }
         NitrateDialog(
             onDismissRequest = { unlocking = null },
-            title = { Text("${a.userName}'s PIN") },
+            title = { Text(stringResource(Res.string.first_run_setup_pin_title, a.userName)) },
             text = { OutlinedTextField(pin, { pin = it.filter(Char::isDigit) }, singleLine = true) },
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        if (!container.profiles.check(a.key, pin)) { message = "That PIN is incorrect."; unlocking = null; return@launch }
+                        if (!container.profiles.check(a.key, pin)) { message = getString(Res.string.first_run_setup_pin_wrong); unlocking = null; return@launch }
                         unlocking = null
-                        if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = "Could not open ${a.userName} right now."
+                        if (container.switchAccount(a.key) == dev.nitrate.core.model.SessionState.VALID) onNext() else message = getString(Res.string.first_run_setup_open_failed, a.userName)
                     }
-                }) { Text("Open") }
+                }) { Text(stringResource(Res.string.first_run_setup_open)) }
             },
-            dismissButton = { TextButton(onClick = { unlocking = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { unlocking = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -190,19 +222,19 @@ private fun PhoneCopyStep(container: AppContainer, data: PhoneSetupData, onNext:
     data.backups.forEach { b ->
         ListItem(
             headlineContent = { Text(backupTitle(b, container.backups.deviceId), style = MaterialTheme.typography.titleMedium) },
-            supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${backupAge(b.savedAtMs)}") },
-            modifier = Modifier.pressable({ message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } } }),
+            supportingContent = { Text(stringResource(Res.string.first_run_setup_backup_line, b.appLabel, b.model, backupAge(b.savedAtMs))) },
+            modifier = Modifier.pressable({ message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = getString(Res.string.first_run_setup_backup_read_failed); null } } }),
         )
     }
-    PillButton("Start fresh", null, primary = false, onClick = { scope.launch { container.backups.notNow(); onNext() } }, modifier = Modifier.fillMaxWidth())
+    PillButton(stringResource(Res.string.first_run_setup_start_fresh), null, primary = false, onClick = { scope.launch { container.backups.notNow(); onNext() } }, modifier = Modifier.fillMaxWidth())
     preview?.let { p -> DifferencesDialog(p, onApply = { scope.launch { container.backups.apply(p); preview = null; onNext() } }, onBack = { preview = null }) }
 }
 
 @Composable
 private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
-    if (output == null) { SetupIntro("No audio output to set up."); PillButton("Next", null, primary = true, onClick = onNext); return }
-    SetupIntro("What is connected to ${output.label}?")
+    if (output == null) { SetupIntro(stringResource(Res.string.first_run_setup_no_audio)); PillButton(stringResource(Res.string.first_run_setup_next), null, primary = true, onClick = onNext); return }
+    SetupIntro(stringResource(Res.string.first_run_setup_connected_to, output.label))
     SpeakerLayout.entries.forEach { l ->
         ListItem(
             headlineContent = { Text(l.label, style = MaterialTheme.typography.titleMedium) },
@@ -214,17 +246,17 @@ private fun PhoneSoundStep(container: AppContainer, output: SoundOutput?, onNext
 
 @Composable
 private fun PhoneDoneStep(onFinish: () -> Unit) {
-    SetupIntro("You can change any of this later:")
+    SetupIntro(stringResource(Res.string.first_run_setup_change_later))
     listOf(
-        "Copying another device's settings" to "Settings → Device backup",
-        "Your speakers" to "Settings → Picture & Sound",
-        "Checks, and when to run them again" to "Settings → Tools → Checkup",
-        "This setup" to "Settings → Set up this device again",
+        stringResource(Res.string.first_run_setup_done_copy) to stringResource(Res.string.first_run_setup_done_copy_where),
+        stringResource(Res.string.first_run_setup_done_speakers) to stringResource(Res.string.first_run_setup_done_speakers_where),
+        stringResource(Res.string.first_run_setup_done_checks) to stringResource(Res.string.first_run_setup_done_checks_where),
+        stringResource(Res.string.first_run_setup_done_setup) to stringResource(Res.string.first_run_setup_done_setup_where),
     ).forEach { (what, where) ->
         Column {
             Text(what, style = MaterialTheme.typography.titleMedium)
             Text(where, style = MaterialTheme.typography.bodyLarge, color = accentColor())
         }
     }
-    PillButton("Start watching", null, primary = true, onClick = onFinish, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+    PillButton(stringResource(Res.string.first_run_setup_start_watching), null, primary = true, onClick = onFinish, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
 }

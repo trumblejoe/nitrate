@@ -39,6 +39,34 @@ import dev.nitrate.core.admin.RefreshMode
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.images_overview_all
+import dev.nitrate.mobile.ui.res.images_overview_anything
+import dev.nitrate.mobile.ui.res.images_overview_biggest_files
+import dev.nitrate.mobile.ui.res.images_overview_by_image_type
+import dev.nitrate.mobile.ui.res.images_overview_by_title_type
+import dev.nitrate.mobile.ui.res.images_overview_companion_needed
+import dev.nitrate.mobile.ui.res.images_overview_count_to_review
+import dev.nitrate.mobile.ui.res.images_overview_every_kind
+import dev.nitrate.mobile.ui.res.images_overview_find_missing
+import dev.nitrate.mobile.ui.res.images_overview_find_missing_count
+import dev.nitrate.mobile.ui.res.images_overview_first_of
+import dev.nitrate.mobile.ui.res.images_overview_fix_these
+import dev.nitrate.mobile.ui.res.images_overview_images
+import dev.nitrate.mobile.ui.res.images_overview_nothing_to_review
+import dev.nitrate.mobile.ui.res.images_overview_read_again
+import dev.nitrate.mobile.ui.res.images_overview_read_failed
+import dev.nitrate.mobile.ui.res.images_overview_reading
+import dev.nitrate.mobile.ui.res.images_overview_request_failed
+import dev.nitrate.mobile.ui.res.images_overview_request_sent
+import dev.nitrate.mobile.ui.res.images_overview_sending
+import dev.nitrate.mobile.ui.res.images_overview_sent
+import dev.nitrate.mobile.ui.res.images_overview_summary
+import dev.nitrate.mobile.ui.res.images_overview_summary_opaque
+import dev.nitrate.mobile.ui.res.images_overview_title
+import dev.nitrate.mobile.ui.res.images_overview_to_review
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /** The libraries the overview offers: those holding films, shows or other videos. */
 internal val IMAGE_LIBRARIES = setOf(CollectionKind.MOVIES, CollectionKind.TV_SHOWS, CollectionKind.MIXED, CollectionKind.HOME_VIDEOS, CollectionKind.MUSIC_VIDEOS, CollectionKind.BOX_SETS)
@@ -70,10 +98,10 @@ fun ImagesOverviewScreen(actions: AppActions) {
     fun findMissing(ids: List<String>) {
         scope.launch {
             ids.forEachIndexed { n, id ->
-                finding = "Sending requests to the server: ${n + 1} of ${ids.size}…"
+                finding = getString(Res.string.images_overview_sending, n + 1, ids.size)
                 runCatching { actions.server.refreshItem(id, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }.onSuccess { asked = asked + id }
             }
-            finding = "Requests sent for ${ids.size}"
+            finding = getString(Res.string.images_overview_sent, ids.size)
         }
     }
     fun load() {
@@ -83,7 +111,7 @@ fun ImagesOverviewScreen(actions: AppActions) {
         scope.launch {
             runCatching { container.imageOverview(ask) }
                 .onSuccess { overview = it }
-                .onFailure { error = "Could not read the images: ${it.message ?: it::class.simpleName}" }
+                .onFailure { error = getString(Res.string.images_overview_read_failed, (it.message ?: it::class.simpleName).toString()) }
             reading = false
         }
     }
@@ -94,44 +122,44 @@ fun ImagesOverviewScreen(actions: AppActions) {
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Library images overview", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.images_overview_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (!available) {
                     Text(
-                        "Requires a newer Nitrate Companion on your server",
+                        stringResource(Res.string.images_overview_companion_needed),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     return@Column
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(libraryId == null, { libraryId = null }, label = { Text("All") })
+                    FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.images_overview_all)) })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
                 }
                 if (reading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CircularProgressIndicator(Modifier.padding(4.dp))
-                    Text("Reading the library's images…", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.images_overview_reading), style = MaterialTheme.typography.bodySmall)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
         val o = overview?.takeIf { available } ?: return@LazyColumn
         item { Summary(o) { load() } }
-        item { Heading("By image type") }
+        item { Heading(stringResource(Res.string.images_overview_by_image_type)) }
         items(o.types, key = { "t-${it.typeName}" }) { t ->
             Line(t.label, t.detail, warn = t.small + t.misshapen + t.gone + t.opaque > 0)
         }
-        item { Heading("By title type") }
+        item { Heading(stringResource(Res.string.images_overview_by_title_type)) }
         items(o.kinds, key = { "k-${it.kindName}" }) { k ->
             Line(k.label, listOfNotNull(k.detail, k.missingLine).joinToString("\n"), warn = k.missingLine != null)
         }
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("To review", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(Res.string.images_overview_to_review), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(only == null, { only = null }, label = { Text("Anything") })
+                    FilterChip(only == null, { only = null }, label = { Text(stringResource(Res.string.images_overview_anything)) })
                     ImageFlawKind.entries.forEach { f -> FilterChip(only == f, { only = f }, label = { Text(f.label) }) }
                 }
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(onlyType == null, { onlyType = null }, label = { Text("Every kind") })
+                    FilterChip(onlyType == null, { onlyType = null }, label = { Text(stringResource(Res.string.images_overview_every_kind)) })
                     ImageType.entries.forEach { t -> FilterChip(onlyType == t, { onlyType = t }, label = { Text(t.label) }) }
                 }
                 if (o.problems.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -142,16 +170,16 @@ fun ImagesOverviewScreen(actions: AppActions) {
                             container.imageFixRun = steps
                             actions.nav.navigate(ManageItemRoute(steps.first().itemId, images = true, run = true))
                         }
-                    }) { Text("Fix these") }
+                    }) { Text(stringResource(Res.string.images_overview_fix_these)) }
                     val missing = dev.nitrate.core.admin.ImageFixRun.missingIds(o.problems).filter { it !in asked }
-                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Sending") != true) { Text("Find missing · ${missing.size}") }
+                    if (missing.isNotEmpty()) OutlinedButton(onClick = { findMissing(missing) }, enabled = finding?.startsWith("Sending") != true) { Text(stringResource(Res.string.images_overview_find_missing_count, missing.size)) }
                 }
                 finding?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                 Text(
                     when {
-                        o.problemsTotal == 0 -> "Nothing to review here."
-                        o.problems.size < o.problemsTotal -> "The first ${o.problems.size} of ${o.problemsTotal}"
-                        else -> "${o.problemsTotal} to review"
+                        o.problemsTotal == 0 -> stringResource(Res.string.images_overview_nothing_to_review)
+                        o.problems.size < o.problemsTotal -> stringResource(Res.string.images_overview_first_of, o.problems.size, o.problemsTotal)
+                        else -> stringResource(Res.string.images_overview_count_to_review, o.problemsTotal)
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -162,22 +190,22 @@ fun ImagesOverviewScreen(actions: AppActions) {
                 Text(p.title, style = MaterialTheme.typography.titleSmall)
                 Text(p.line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { actions.nav.navigate(ManageItemRoute(p.itemId, images = true)) }) { Text("Images") }
+                    TextButton(onClick = { actions.nav.navigate(ManageItemRoute(p.itemId, images = true)) }) { Text(stringResource(Res.string.images_overview_images)) }
                     if (p.missing.isNotEmpty()) {
                         val done = p.itemId in asked
                         TextButton(enabled = !done, onClick = {
                             scope.launch {
                                 runCatching { actions.server.refreshItem(p.itemId, RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false) }
                                     .onSuccess { asked = asked + p.itemId }
-                                    .onFailure { error = "Could not send the request to the server: ${it.message}" }
+                                    .onFailure { error = getString(Res.string.images_overview_request_failed, it.message.toString()) }
                             }
-                        }) { Text(if (done) "Request sent to the server" else "Find missing") }
+                        }) { Text(if (done) stringResource(Res.string.images_overview_request_sent) else stringResource(Res.string.images_overview_find_missing)) }
                     }
                 }
             }
         }
         if (o.largest.isNotEmpty()) {
-            item { Heading("Biggest files") }
+            item { Heading(stringResource(Res.string.images_overview_biggest_files)) }
             items(o.largest, key = { "b-${it.itemId}-${it.typeName}-${it.index}" }) { b ->
                 Column(Modifier.pressable({ actions.nav.navigate(ManageItemRoute(b.itemId, images = true)) }).padding(horizontal = ScreenPadding, vertical = 6.dp)) {
                     Text(b.title, style = MaterialTheme.typography.titleSmall)
@@ -194,10 +222,10 @@ private fun Summary(o: ImageOverview, onReadAgain: () -> Unit) {
         Text(dev.nitrate.core.admin.bytesLabel(o.bytes), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
         Text(o.summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
-            "${o.complete} of ${o.items} complete · ${o.missing} missing · ${o.small} small · ${o.misshapen} wrong shape · ${o.gone} gone" + (if (o.opaque > 0) " · ${o.opaque} with no transparency" else ""),
+            if (o.opaque > 0) stringResource(Res.string.images_overview_summary_opaque, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone, o.opaque) else stringResource(Res.string.images_overview_summary, o.complete, o.items, o.missing, o.small, o.misshapen, o.gone),
             style = MaterialTheme.typography.bodySmall, color = accentColor(),
         )
-        OutlinedButton(onClick = onReadAgain) { Text("Read again") }
+        OutlinedButton(onClick = onReadAgain) { Text(stringResource(Res.string.images_overview_read_again)) }
     }
 }
 

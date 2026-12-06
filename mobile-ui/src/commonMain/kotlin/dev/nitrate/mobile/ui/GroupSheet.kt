@@ -62,6 +62,29 @@ import dev.nitrate.core.partners.WatchCompany
 import dev.nitrate.core.partners.WithChip
 import dev.nitrate.mobile.platform.timeZoneOffsetMsAt
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.group_sheet_back
+import dev.nitrate.mobile.ui.res.group_sheet_chat_off
+import dev.nitrate.mobile.ui.res.group_sheet_close_emoji
+import dev.nitrate.mobile.ui.res.group_sheet_done
+import dev.nitrate.mobile.ui.res.group_sheet_emoji
+import dev.nitrate.mobile.ui.res.group_sheet_end_session
+import dev.nitrate.mobile.ui.res.group_sheet_here
+import dev.nitrate.mobile.ui.res.group_sheet_leave_session
+import dev.nitrate.mobile.ui.res.group_sheet_message
+import dev.nitrate.mobile.ui.res.group_sheet_no_messages
+import dev.nitrate.mobile.ui.res.group_sheet_nobody_here
+import dev.nitrate.mobile.ui.res.group_sheet_same_room
+import dev.nitrate.mobile.ui.res.group_sheet_send
+import dev.nitrate.mobile.ui.res.group_sheet_send_failed
+import dev.nitrate.mobile.ui.res.group_sheet_show_missed
+import dev.nitrate.mobile.ui.res.group_sheet_start_session
+import dev.nitrate.mobile.ui.res.group_sheet_turn_off
+import dev.nitrate.mobile.ui.res.group_sheet_turn_on
+import dev.nitrate.mobile.ui.res.group_sheet_who_is_here
+import dev.nitrate.mobile.ui.res.group_sheet_with
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 /** The group panel wired to the app (see [GroupSheet]). */
 @Composable
@@ -142,19 +165,19 @@ private fun GroupMain(
     // In a session the title already says who's in it ("In a Group Watch Session with Will").
     if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant)
     if (chip.inSession) {
-        Action("Leave the session", null, onClick = onLeaveSession)
-        if (chip.startedByMe) Action("End it for everyone", null, onClick = onEndSession)
+        Action(stringResource(Res.string.group_sheet_leave_session), null, onClick = onLeaveSession)
+        if (chip.startedByMe) Action(stringResource(Res.string.group_sheet_end_session), null, onClick = onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
-            "Start a Group Watch Session",
-            "With " + WithChip.nameOf(chip.group!!),
+            stringResource(Res.string.group_sheet_start_session),
+            stringResource(Res.string.group_sheet_with, WithChip.nameOf(chip.group!!)),
             onClick = onStartSession,
         )
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
-        "We are in the same room",
-        if (chip.roomNames.isEmpty()) null else "Here: " + WithChip.and(chip.roomNames),
+        stringResource(Res.string.group_sheet_same_room),
+        if (chip.roomNames.isEmpty()) null else stringResource(Res.string.group_sheet_here, WithChip.and(chip.roomNames)),
     ) { go(GroupPage.ROOM) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
@@ -238,6 +261,8 @@ private fun Conversation(
     var draft by remember { mutableStateOf("") }
     var sendProblem by remember { mutableStateOf<String?>(null) }
     var picking by remember { mutableStateOf(showEmojis) }
+    val closeEmojiLabel = stringResource(Res.string.group_sheet_close_emoji)
+    val emojiLabel = stringResource(Res.string.group_sheet_emoji)
     val list = rememberLazyListState()
     LaunchedEffect(Unit) { chat.opened() }
     // Open: what pops up meanwhile is seen.
@@ -247,25 +272,25 @@ private fun Conversation(
         scope.launch {
             chat.send(text, kind, positionMs())
                 .onSuccess { if (kind == ChatKind.TEXT) draft = ""; sendProblem = null }
-                .onFailure { sendProblem = it.message ?: "Could not send" }
+                .onFailure { sendProblem = it.message ?: getString(Res.string.group_sheet_send_failed) }
         }
     }
     // Which conversation this is (chosen before playing), and Turn off for this playback.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt) else "Chat is off",
+            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt) else stringResource(Res.string.group_sheet_chat_off),
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
         )
-        if (on) TextButton(onClick = { onTurn(false) }) { Text("Turn off") }
+        if (on) TextButton(onClick = { onTurn(false) }) { Text(stringResource(Res.string.group_sheet_turn_off)) }
     }
     if (!on) {
-        androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text("Turn on") }
+        androidx.compose.material3.Button(onClick = { onTurn(true) }) { Text(stringResource(Res.string.group_sheet_turn_on)) }
         return
     }
-    if (missed.isNotEmpty()) TextButton(onClick = { chat.showMissed() }) { Text("Show what I missed (${missed.size})") }
+    if (missed.isNotEmpty()) TextButton(onClick = { chat.showMissed() }) { Text(stringResource(Res.string.group_sheet_show_missed, missed.size)) }
     LazyColumn(Modifier.fillMaxWidth().heightIn(min = 60.dp, max = 300.dp), state = list, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (history.isEmpty()) item {
-            Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(Res.string.group_sheet_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(history, key = { it.id }) { n ->
             Column {
@@ -283,17 +308,17 @@ private fun Conversation(
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
-        IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) "Close the emoji list" else "Emoji" }) }
+        IconButton(onClick = { picking = !picking }) { Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel }) }
         OutlinedTextField(
             draft, { draft = it.take(500) },
-            placeholder = { Text("Message") },
+            placeholder = { Text(stringResource(Res.string.group_sheet_message)) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (draft.isNotBlank()) send(draft, ChatKind.TEXT) }),
             modifier = Modifier.weight(1f),
         )
         IconButton(onClick = { send(draft, ChatKind.TEXT) }, enabled = draft.isNotBlank()) {
-            Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = accentColor())
+            Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.group_sheet_send), tint = accentColor())
         }
     }
     if (picking) EmojiList(Emojis.groupsFor(picks)) { emoji -> send(emoji, ChatKind.REACTION); picking = false }
@@ -314,7 +339,7 @@ internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPi
             items(group.emojis.size, key = { "e-${group.emojis[it]}" }) { i ->
                 val emoji = group.emojis[i]
                 Box(
-                    Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = "Send") { onPick(emoji) },
+                    Modifier.size(44.dp).clickable(role = Role.Button, onClickLabel = stringResource(Res.string.group_sheet_send)) { onPick(emoji) },
                     contentAlignment = Alignment.Center,
                 ) { Text(emoji, fontSize = 24.sp) }
             }
@@ -325,8 +350,8 @@ internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPi
 @Composable
 private fun RoomPicker(chip: WithChip, group: dev.nitrate.core.partners.WatchGroup, onDone: (List<String>) -> Unit, onBack: () -> Unit) {
     var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == group.id }?.present?.toSet() ?: group.others.map { it.id }.toSet()) }
-    Text("We are in the same room", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-    Text("Who is here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(Res.string.group_sheet_same_room), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    Text(stringResource(Res.string.group_sheet_who_is_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
     group.others.forEach { p ->
         Row(
             Modifier.fillMaxWidth().toggleable(value = p.id in here, role = Role.Checkbox) { on -> here = if (on) here + p.id else here - p.id }.padding(vertical = 6.dp),
@@ -337,8 +362,8 @@ private fun RoomPicker(chip: WithChip, group: dev.nitrate.core.partners.WatchGro
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = { onDone(group.others.map { it.id }.filter { it in here }) }) { Text(if (here.isEmpty()) "Nobody else is here" else "Done") }
-        TextButton(onClick = onBack) { Text("Back") }
+        TextButton(onClick = { onDone(group.others.map { it.id }.filter { it in here }) }) { Text(if (here.isEmpty()) stringResource(Res.string.group_sheet_nobody_here) else stringResource(Res.string.group_sheet_done)) }
+        TextButton(onClick = onBack) { Text(stringResource(Res.string.group_sheet_back)) }
     }
 }
 

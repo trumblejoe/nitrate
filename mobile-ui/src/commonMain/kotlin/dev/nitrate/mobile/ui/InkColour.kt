@@ -36,12 +36,26 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.core.rows.InkPalette
 import dev.nitrate.core.rows.InkTint
 import dev.nitrate.core.rows.RowDisplay
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.ink_colour_accent
+import dev.nitrate.mobile.ui.res.ink_colour_brightness
+import dev.nitrate.mobile.ui.res.ink_colour_brightness_value
+import dev.nitrate.mobile.ui.res.ink_colour_custom
+import dev.nitrate.mobile.ui.res.ink_colour_done
+import dev.nitrate.mobile.ui.res.ink_colour_hue
+import dev.nitrate.mobile.ui.res.ink_colour_smart
+import dev.nitrate.mobile.ui.res.ink_colour_smart_detail
+import dev.nitrate.mobile.ui.res.ink_colour_title
+import dev.nitrate.mobile.ui.res.ink_colour_your_own
+import org.jetbrains.compose.resources.stringResource
 
 /** What a row's ink colour is called in menus. */
+@Composable
 fun RowDisplay.inkColourLabel(): String = when (inkTint) {
-    InkTint.SMART -> "Smart"
-    InkTint.ACCENT -> "Accent"
-    InkTint.CUSTOM -> InkPalette.SWATCHES.firstOrNull { it.second == inkArgb }?.first ?: "Custom"
+    InkTint.SMART -> stringResource(Res.string.ink_colour_smart)
+    InkTint.ACCENT -> stringResource(Res.string.ink_colour_accent)
+    InkTint.CUSTOM -> InkPalette.SWATCHES.firstOrNull { it.second == inkArgb }?.first ?: stringResource(Res.string.ink_colour_custom)
 }
 
 /**
@@ -57,14 +71,14 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
     var light by remember { mutableFloatStateOf(0.9f) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ink colour") },
+        title = { Text(stringResource(Res.string.ink_colour_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     InkTint.entries.forEach { t -> FilterChip(tint == t, { tint = t }, label = { Text(t.label) }) }
                 }
                 when (tint) {
-                    InkTint.SMART -> Text("From each card's artwork", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    InkTint.SMART -> Text(stringResource(Res.string.ink_colour_smart_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     InkTint.ACCENT -> Unit
                     InkTint.CUSTOM -> {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -77,23 +91,23 @@ fun InkColourDialog(display: RowDisplay, onSave: (RowDisplay) -> Unit, onDismiss
                                 )
                             }
                         }
-                        Text("Your own", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.ink_colour_your_own), style = MaterialTheme.typography.labelLarge)
                         // The sliders' tracks are the colours themselves (the hues, then dark to bright), the thumb
                         // a white ring on them: no accent-coloured track sitting apart from what it picks.
                         ColourSlider(hue, { hue = it; argb = InkPalette.hsv(it.toDouble(), 0.6, light.toDouble()) }, 0f..359f,
                             Brush.horizontalGradient((0..6).map { Color(InkPalette.hsv(it * 60.0 % 360, 0.6, 0.95).toInt()) }),
-                            "Hue: ${hue.toInt()}°")
-                        Text("Brightness", style = MaterialTheme.typography.labelMedium)
+                            stringResource(Res.string.ink_colour_hue, hue.toInt()))
+                        Text(stringResource(Res.string.ink_colour_brightness), style = MaterialTheme.typography.labelMedium)
                         ColourSlider(light, { light = it; argb = InkPalette.hsv(hue.toDouble(), 0.6, it.toDouble()) }, 0.15f..1f,
                             Brush.horizontalGradient(listOf(Color(InkPalette.hsv(hue.toDouble(), 0.6, 0.15).toInt()), Color(InkPalette.hsv(hue.toDouble(), 0.6, 1.0).toInt()))),
-                            "Brightness: ${(light * 100).toInt()}%")
+                            stringResource(Res.string.ink_colour_brightness_value, (light * 100).toInt()))
                         Box(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(8.dp)).background(Color(argb.toInt())))
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(display.copy(inkTint = tint, inkArgb = argb)) }) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onSave(display.copy(inkTint = tint, inkArgb = argb)) }) { Text(stringResource(Res.string.ink_colour_done)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

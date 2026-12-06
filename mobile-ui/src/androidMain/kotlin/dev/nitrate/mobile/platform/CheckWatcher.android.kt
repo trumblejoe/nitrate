@@ -34,6 +34,14 @@ import java.util.Collections
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.check_watcher_camera_not_allowed
+import dev.nitrate.mobile.ui.res.check_watcher_camera_not_opened
+import dev.nitrate.mobile.ui.res.check_watcher_camera_unusable
+import dev.nitrate.mobile.ui.res.check_watcher_mic_not_allowed
+import dev.nitrate.mobile.ui.res.check_watcher_mic_unusable
+import dev.nitrate.mobile.ui.res.check_watcher_no_camera
+import org.jetbrains.compose.resources.getString
 
 @Composable
 actual fun rememberCheckWatcher(): CheckWatcher? {
@@ -90,11 +98,11 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
             val camera = if (manager != null && id != null) Triple(manager, id, manager.getCameraCharacteristics(id)) else null
             val watching = Watching(kind, rate)
             w = watching
-            var cameraError: String? = if (camera == null && !kind.listens) "No camera" else null
+            var cameraError: String? = if (camera == null && !kind.listens) getString(Res.string.check_watcher_no_camera) else null
 
             // ---- Microphone (sound clips) ----
             if (kind.listens) {
-                val rec = openMicrophone(rate) ?: return@withContext WatchCapture(error = "The microphone could not be used")
+                val rec = openMicrophone(rate) ?: return@withContext WatchCapture(error = getString(Res.string.check_watcher_mic_unusable))
                 audio = rec
                 rec.startRecording()
                 audioThread = Thread {
@@ -154,7 +162,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
                     }
                 }
                 device = opened
-                if (opened == null) cameraError = "The camera could not be opened"
+                if (opened == null) cameraError = getString(Res.string.check_watcher_camera_not_opened)
                 else {
                     val surface = images.surface
                     @Suppress("DEPRECATION")
@@ -165,7 +173,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
                         }, handler)
                     }
                     session = s
-                    if (s == null) cameraError = "The camera could not be used"
+                    if (s == null) cameraError = getString(Res.string.check_watcher_camera_unusable)
                     else {
                         val compRange = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
                         val compStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat()
@@ -214,7 +222,7 @@ private class AndroidCheckWatcher(private val context: Context) : CheckWatcher {
                 cameraFps = PhoneCapture.measuredFps(stamps),
             )
         } catch (e: SecurityException) {
-            WatchCapture(error = if (kind.listens) "Microphone not allowed" else "Camera not allowed")
+            WatchCapture(error = if (kind.listens) getString(Res.string.check_watcher_mic_not_allowed) else getString(Res.string.check_watcher_camera_not_allowed))
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {

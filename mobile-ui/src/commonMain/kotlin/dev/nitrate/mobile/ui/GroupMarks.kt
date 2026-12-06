@@ -25,6 +25,10 @@ import dev.nitrate.core.partners.GroupMarks
 import dev.nitrate.core.partners.WatchGroup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.group_marks_marked_with
+import dev.nitrate.mobile.ui.res.group_marks_viewing
+import org.jetbrains.compose.resources.stringResource
 
 /** The group whose own mark [item] shows on this page (entered from that group), or null: only the user's own Watched then. */
 @Composable
@@ -67,7 +71,7 @@ fun GroupMarkQuestion(marker: GroupMarker) {
     NitrateDialog(
         onDismissRequest = { answer(false) },
         title = { Text(GroupMarks.question(others)) },
-        text = { Text("Marked as watched with ${GroupMarks.caption(group)}") },
+        text = { Text(stringResource(Res.string.group_marks_marked_with, GroupMarks.caption(group))) },
         confirmButton = { TextButton(onClick = { answer(true) }) { Text(dev.nitrate.core.partners.CountAsk.ALL) } },
         dismissButton = { TextButton(onClick = { answer(false) }) { Text(dev.nitrate.core.partners.CountAsk.JUST_THIS) } },
     )
@@ -116,12 +120,13 @@ fun ViewingPill(actions: AppActions, item: MediaItem) {
     if (groups.isEmpty()) return
     val current = groups.firstOrNull { it.id == viewing.groupId }
     var open by remember { mutableStateOf(false) }
+    val viewingLabel = stringResource(Res.string.group_marks_viewing, current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL)
     androidx.compose.foundation.layout.Box {
         androidx.compose.material3.AssistChip(
             onClick = { if (groups.size == 1) viewing.switch(if (current == null) groups[0].id else null) else open = true },
             label = { Text((current?.let { dev.nitrate.core.partners.Viewing.name(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL) + "  ▾") },
             leadingIcon = { Icon(if (current != null) NitrateIcons.Group else androidx.compose.material.icons.Icons.Default.Check, null, Modifier.size(18.dp)) },
-            modifier = Modifier.semantics { contentDescription = "Viewing: " + (current?.let { dev.nitrate.core.partners.Viewing.group(it) } ?: dev.nitrate.core.partners.Viewing.INDIVIDUAL) },
+            modifier = Modifier.semantics { contentDescription = viewingLabel },
         )
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             androidx.compose.material3.DropdownMenuItem(

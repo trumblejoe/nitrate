@@ -25,6 +25,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.desktop_player_session_download_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_download_file_missing
+import dev.nitrate.mobile.ui.res.desktop_player_session_download_gone
+import dev.nitrate.mobile.ui.res.desktop_player_session_fix_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_graphics_card
+import dev.nitrate.mobile.ui.res.desktop_player_session_lower_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_lowered
+import dev.nitrate.mobile.ui.res.desktop_player_session_no_response
+import dev.nitrate.mobile.ui.res.desktop_player_session_play_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_repackage_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_start_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_subtitles_failed
+import dev.nitrate.mobile.ui.res.desktop_player_session_track_failed
+import org.jetbrains.compose.resources.getString
 
 /**
  * One title playing in mpv on the desktop, with what the player screen needs: where it is, the
@@ -181,7 +196,7 @@ class DesktopPlayerSession(
                     _segments.value = runCatching { server.mediaSegments(itemId) }.getOrDefault(emptyList())
                     updateCredits()
                 }
-            }.onFailure { _error.value = "Could not start: ${it.message}" }
+            }.onFailure { _error.value = getString(Res.string.desktop_player_session_start_failed, it.message.toString()) }
         }
     }
 
@@ -190,7 +205,7 @@ class DesktopPlayerSession(
         scope.launch {
             runCatching {
                 val downloads = container.downloads
-                var record = downloads.find(itemId) ?: error("This download is no longer on the PC.")
+                var record = downloads.find(itemId) ?: error(getString(Res.string.desktop_player_session_download_gone))
                 travel.local()
                 downloads.makeSeekable(record)
                 record = downloads.withServerDefaults(downloads.find(itemId) ?: record)
@@ -198,7 +213,7 @@ class DesktopPlayerSession(
                 counts = container.downloadCounts(record.item)
                 _item.value = record.item
                 PlayingMarker.titled(record.item.spokenTitle)
-                val p = downloads.chosenPlaybackPlan(record) ?: error("This download's file is missing.")
+                val p = downloads.chosenPlaybackPlan(record) ?: error(getString(Res.string.desktop_player_session_download_file_missing))
                 val start = startMs ?: if (fromStart) 0L else downloads.resumePositionMs(record, counts)
                 matchRefresh(p)
                 player.load(media(p, start, headers = emptyMap()))
@@ -209,7 +224,7 @@ class DesktopPlayerSession(
                 _segments.value = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.mediaSegments(itemId) }.getOrNull() }.orEmpty()
                 updateCredits()
                 followProgress()
-            }.onFailure { _error.value = "Could not play the download: ${it.message}" }
+            }.onFailure { _error.value = getString(Res.string.desktop_player_session_download_failed, it.message.toString()) }
         }
     }
 
@@ -277,7 +292,7 @@ class DesktopPlayerSession(
                 if (download == null && _plan.value != null) {
                     if (kotlin.math.abs(_positionMs.value - before) > 3_000) travel.seeked()
                     travel.look(s.buffering, playing = !s.paused && !s.buffering, streamBps = _plan.value?.let(dev.nitrate.core.playback.TravelQuality::streamBps))
-                        ?.let { to -> restartLower(to); showNotice("Lowered the quality to ${dev.nitrate.core.playback.formatBitrate(to)} — it kept buffering") }
+                        ?.let { to -> restartLower(to); showNotice(getString(Res.string.desktop_player_session_lowered, dev.nitrate.core.playback.formatBitrate(to))) }
                 }
                 if (s.ended && !_ended.value) {
                     _ended.value = true
@@ -305,9 +320,9 @@ class DesktopPlayerSession(
         if (p != null && item != null && download == null && p.method == PlayMethod.DIRECT_PLAY && !convertedAfterFailure) {
             convertedAfterFailure = true
             runCatching { play(item.id, _positionMs.value, p.audioIndex, p.subtitleIndex, forceTranscode = true) }
-                .onFailure { _error.value = "Could not play this: $message" }
+                .onFailure { _error.value = getString(Res.string.desktop_player_session_play_failed, message) }
         } else if (_error.value == null) {
-            _error.value = "Could not play this: $message"
+            _error.value = getString(Res.string.desktop_player_session_play_failed, message)
             progressJob?.cancel()
         }
     }
@@ -339,7 +354,7 @@ class DesktopPlayerSession(
         val p = _plan.value ?: return
         val item = _item.value ?: return
         runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-            .onFailure { _error.value = "Could not lower the quality: ${it.message}" }
+            .onFailure { _error.value = getString(Res.string.desktop_player_session_lower_failed, it.message.toString()) }
     }
 
     /** Refresh-rate matching: the display switched to suit the film before it starts, put back on leaving ([DesktopRefresh]). */
@@ -391,7 +406,7 @@ class DesktopPlayerSession(
         repackaged = true
         scope.launch {
             runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
-                .onFailure { _error.value = "Could not repackage it: ${it.message}" }
+                .onFailure { _error.value = getString(Res.string.desktop_player_session_repackage_failed, it.message.toString()) }
         }
     }
 
@@ -485,7 +500,7 @@ class DesktopPlayerSession(
             val added = source?.streams?.filter { it.kind == StreamKind.SUBTITLE && it.index !in before }
                 ?.let { list -> list.firstOrNull { it.language.equals(language, ignoreCase = true) } ?: list.firstOrNull() }
             runCatching { play(p.itemId, at, p.audioIndex, added?.index ?: p.subtitleIndex) }
-                .onFailure { showNotice("Could not load the new subtitles: ${it.message ?: "the server did not respond"}") }
+                .onFailure { showNotice(getString(Res.string.desktop_player_session_subtitles_failed, it.message ?: getString(Res.string.desktop_player_session_no_response))) }
         }
     }
 
@@ -564,7 +579,7 @@ class DesktopPlayerSession(
         return dev.nitrate.core.playback.PlaybackTrail.build(
             dev.nitrate.core.playback.TrailInput(
                 title = name, source = p.source, plan = p, caps = caps, settings = s, prediction = prediction,
-                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
+                videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, getString(Res.string.desktop_player_session_graphics_card)),
                 audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
                 serverReport = serverReport.value,
             ),
@@ -596,7 +611,7 @@ class DesktopPlayerSession(
                         // Retry, Resync and anything new: the same way again from here.
                         else -> play(item.id, at, p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure)
                     }
-                }.onFailure { showNotice("Could not apply that: ${it.message ?: "the server did not respond"}") }
+                }.onFailure { showNotice(getString(Res.string.desktop_player_session_fix_failed, it.message ?: getString(Res.string.desktop_player_session_no_response))) }
             }
         }
     }
@@ -617,7 +632,7 @@ class DesktopPlayerSession(
                 if (reported && download == null) runCatching { server.reportProgress(_plan.value!!, currentMs(), isPaused = isPaused) }
                 return@launch
             }
-            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = "Could not change the track: ${it.message}" }
+            runCatching { play(item.id, currentMs(), audio, subtitle) }.onFailure { _error.value = getString(Res.string.desktop_player_session_track_failed, it.message.toString()) }
         }
     }
 

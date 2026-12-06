@@ -69,9 +69,27 @@ import dev.nitrate.core.comics.ReadingDirection
 import dev.nitrate.core.comics.Spreads
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.comic_reader_back
+import dev.nitrate.mobile.ui.res.comic_reader_catalog_removed
+import dev.nitrate.mobile.ui.res.comic_reader_getting_book
+import dev.nitrate.mobile.ui.res.comic_reader_guided_progress
+import dev.nitrate.mobile.ui.res.comic_reader_next_issue
+import dev.nitrate.mobile.ui.res.comic_reader_open_failed
+import dev.nitrate.mobile.ui.res.comic_reader_page
+import dev.nitrate.mobile.ui.res.comic_reader_pages
+import dev.nitrate.mobile.ui.res.comic_reader_panel_by_panel
+import dev.nitrate.mobile.ui.res.comic_reader_reading
+import dev.nitrate.mobile.ui.res.comic_reader_settings
+import dev.nitrate.mobile.ui.res.comic_reader_two_up_auto
+import dev.nitrate.mobile.ui.res.comic_reader_two_up_one
+import dev.nitrate.mobile.ui.res.comic_reader_two_up_two
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.StringResource
 
 /** How many pages to show side by side: by the screen (two when it's wider than tall), or always one or two. */
-enum class TwoUp(val label: String) { AUTO("Automatic"), ONE("One page"), TWO("Two pages") }
+enum class TwoUp(val label: StringResource) { AUTO(Res.string.comic_reader_two_up_auto), ONE(Res.string.comic_reader_two_up_one), TWO(Res.string.comic_reader_two_up_two) }
 
 /**
  * Reads a comic from the user's Books library: fetched once to the device, then page by page
@@ -89,7 +107,7 @@ fun ComicReaderScreen(actions: AppActions, itemId: String, onExit: () -> Unit, o
 fun CatalogReaderScreen(actions: AppActions, catalogId: String, book: dev.nitrate.core.catalogs.CatalogBook, onExit: () -> Unit) {
     val container = actions.container
     ComicLoader(actions, catalogId + "|" + book.id, { progress ->
-        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException("This catalog was removed.")
+        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(getString(Res.string.comic_reader_catalog_removed))
         container.comics.prepareCatalog(container.catalogs.client(catalog), book, progress)
     }, onExit, {})
 }
@@ -107,7 +125,7 @@ private fun ComicLoader(actions: AppActions, key: String, load: suspend ((Float)
                 // An EPUB goes to the platform's book reader (Readium on Android), else Nitrate's own.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> actions.container.platform.epubReader()?.let { it.open(opened); onExit() } ?: run { epub = opened }
             }
-        }.onFailure { error = it.message ?: "Could not open this book." }
+        }.onFailure { error = it.message ?: getString(Res.string.comic_reader_open_failed) }
     }
     epub?.let { return dev.nitrate.mobile.platform.EpubScreen(it, onExit) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -115,10 +133,10 @@ private fun ComicLoader(actions: AppActions, key: String, load: suspend ((Float)
         when {
             error != null -> Column(Modifier.align(Alignment.Center).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(error!!, color = Color.White)
-                TextButton(onClick = onExit) { Text("Back") }
+                TextButton(onClick = onExit) { Text(stringResource(Res.string.comic_reader_back)) }
             }
             b == null -> Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Getting the book…", color = Color.White)
+                Text(stringResource(Res.string.comic_reader_getting_book), color = Color.White)
                 if (progress > 0f) LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(0.6f)) else CircularProgressIndicator()
             }
             else -> ComicPages(actions, b, onExit, onNext)
@@ -165,12 +183,12 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
             GuidedPages(book, page, direction, onPage = { page = it }, onMiddle = { chrome = !chrome })
             AnimatedVisibility(chrome, modifier = Modifier.align(Alignment.BottomCenter)) {
                 Row(Modifier.fillMaxWidth().background(Color(0xCC000000)).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Text(ComicProgress.label(page, book.pageCount) + " · panel by panel", color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.comic_reader_guided_progress, ComicProgress.label(page, book.pageCount)), color = Color.White, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                     val n = nextIssue
                     if (n != null && ComicProgress.finished(page, book.pageCount)) TextButton(onClick = {
                         actions.scope.launch { actions.container.comics.saveProgress(book, page) }
                         onNext(n.id)
-                    }) { Text("Next issue: " + dev.nitrate.core.comics.ComicSeries.label(n), color = Color.White) }
+                    }) { Text(stringResource(Res.string.comic_reader_next_issue, dev.nitrate.core.comics.ComicSeries.label(n)), color = Color.White) }
                 }
             }
         } else if (direction == ReadingDirection.VERTICAL) {
@@ -223,7 +241,7 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
                             actions.scope.launch { actions.container.comics.saveProgress(book, page) }
                             onNext(n.id)
                         }) {
-                            Text("Next issue: " + (dev.nitrate.core.comics.ComicSeries.label(n)), color = Color.White)
+                            Text(stringResource(Res.string.comic_reader_next_issue, dev.nitrate.core.comics.ComicSeries.label(n)), color = Color.White)
                         }
                     }
                     if (spreads.size > 1) Slider(
@@ -241,29 +259,29 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
                 Modifier.fillMaxWidth().background(Color(0xCC000000)).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White) }
+                IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.comic_reader_back), tint = Color.White) }
                 Text(
                     listOfNotNull(book.info?.series ?: book.title, book.info?.number?.let { "#$it" }).joinToString(" "),
                     color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, "Reading settings", tint = Color.White) }
+                IconButton(onClick = { settings = true }) { Icon(Icons.Default.Settings, stringResource(Res.string.comic_reader_settings), tint = Color.White) }
             }
         }
     }
 
     if (settings) NitrateSheet(onDismissRequest = { settings = false }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reading", style = glassTitleStyle())
+            Text(stringResource(Res.string.comic_reader_reading), style = glassTitleStyle())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, label = { Text(d.label) }) }
             }
-            Text("Pages", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(Res.string.comic_reader_pages), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TwoUp.entries.forEach { t -> FilterChip(twoUpChoice == t, { twoUpChoice = t }, label = { Text(t.label) }) }
+                TwoUp.entries.forEach { t -> FilterChip(twoUpChoice == t, { twoUpChoice = t }, label = { Text(stringResource(t.label)) }) }
             }
             if (book.canGuide && direction != ReadingDirection.VERTICAL) {
-                FilterChip(guided, { guided = !guided }, label = { Text("Panel by panel") })
+                FilterChip(guided, { guided = !guided }, label = { Text(stringResource(Res.string.comic_reader_panel_by_panel)) })
             }
         }
     }
@@ -334,7 +352,7 @@ private fun PageImage(book: ComicBook, index: Int, modifier: Modifier, scale: Co
     Box(modifier, contentAlignment = Alignment.Center) {
         val p = path
         if (p == null) CircularProgressIndicator(color = Color.White.copy(alpha = 0.5f))
-        else AsyncImage(model = p, contentDescription = "Page ${index + 1}", contentScale = scale, alignment = alignment, modifier = Modifier.fillMaxWidth())
+        else AsyncImage(model = p, contentDescription = stringResource(Res.string.comic_reader_page, index + 1), contentScale = scale, alignment = alignment, modifier = Modifier.fillMaxWidth())
     }
 }
 
