@@ -15,6 +15,8 @@ kotlin {
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 24
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
+        // On-screen text (Compose resources) is packaged as Android assets: without this the phone app can't read it.
+        androidResources { enable = true }
     }
     iosArm64()
     iosSimulatorArm64()
