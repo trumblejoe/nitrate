@@ -13,6 +13,8 @@ object TrackFixes {
     /** Kinds of track made from a full one. */
     const val SIGNS = "signs"
     const val FOREIGN = "foreign"
+    /** A smart-styled track saved beside a title (Save as a track). */
+    const val STYLED = "styled"
 }
 
 /** One track's new tags (null: unchanged), with its name for the confirmation ("English · Full"). */
@@ -68,6 +70,7 @@ data class TrackFix(
         get() = when (kind) {
             "tags" -> "Tags changed on ${changes.size} ${if (changes.size == 1) "track" else "tracks"}"
             TrackFixes.SIGNS -> "Signs and songs track made · ${lines} ${if (lines == 1) "line" else "lines"}"
+            TrackFixes.STYLED -> "Styled track saved · ${lines} ${if (lines == 1) "line" else "lines"}"
             else -> "Foreign-language lines track made · ${lines} ${if (lines == 1) "line" else "lines"}"
         } + if (undone) " · undone" else ""
 }

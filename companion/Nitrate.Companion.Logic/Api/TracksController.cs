@@ -43,10 +43,12 @@ public class TracksController : ControllerBase
     private readonly HouseholdWays _ways;
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
+    private readonly Nitrate.Companion.TrackFixes.TrackFixer? _fixer;
 
     /// <summary>Initializes a new instance of the <see cref="TracksController"/> class.</summary>
-    public TracksController(TrackFactsStore facts, HouseholdWays ways, IUserManager users, ILibraryManager library)
+    public TracksController(TrackFactsStore facts, HouseholdWays ways, IUserManager users, ILibraryManager library, Nitrate.Companion.TrackFixes.TrackFixer? fixer = null)
     {
+        _fixer = fixer;
         _facts = facts;
         _ways = ways;
         _users = users;
@@ -72,6 +74,37 @@ public class TracksController : ControllerBase
         }
 
         return _facts.Get(itemId) is { } r ? Ok(Out(itemId, r)) : NoContent();
+    }
+
+    /// <summary>
+    /// The stretches of [itemId]'s text subtitle track [index] spoken in another language, for smart
+    /// subtitle styling (worked out from the subtitles the first time, then kept); 404 for a title the
+    /// caller can't see or a track that isn't text.
+    /// </summary>
+    [HttpGet("Tracks/{itemId}/Lines/{index}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut>>> Lines([FromRoute] Guid itemId, [FromRoute] int index, CancellationToken cancellationToken)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        var item = _library.GetItemById(itemId);
+        if (item == null || !item.IsVisibleStandalone(user) || _fixer == null)
+        {
+            return NotFound();
+        }
+
+        try
+        {
+            return Ok(await _fixer.ForeignSpansAsync(itemId, index, cancellationToken).ConfigureAwait(false));
+        }
+        catch (Nitrate.Companion.TrackFixes.TrackFixException)
+        {
+            return NotFound();
+        }
     }
 
     /// <summary>The readings of several titles (comma-separated <c>ids</c>, at most <see cref="MaxIds"/>): only those read and visible to the caller.</summary>

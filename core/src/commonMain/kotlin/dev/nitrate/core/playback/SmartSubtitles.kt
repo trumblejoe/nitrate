@@ -1,0 +1,375 @@
+package dev.nitrate.core.playback
+
+import kotlinx.serialization.Serializable
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * How a title's subtitles look: the player's subtitle look (remembered per show, [LanguageChoice.subtitleLook])
+ * over the device's default ([SubtitleStyle.look]). The words for each are in the apps' strings files.
+ */
+@Serializable
+enum class SubtitleLook {
+    /** Each line styled by what it is (foreign lines, signs, songs, sound descriptions), in the show's own look; fansub files kept unless hard to read. */
+    SMART,
+
+    /** Exactly as the file styles them: plain text as it is, ASS with its own fonts and effects. */
+    FILE,
+
+    /** Every line the same, in the device's subtitle style. */
+    MINE,
+
+    /** Each line styled by what it is, but in the device's colours and font rather than the show's. */
+    SMART_MINE,
+}
+
+/** What sound descriptions ("[door slams]") do in the smart looks. */
+@Serializable
+enum class SoundDescriptions { SHOW, DIM, HIDE }
+
+/** Whether a speaker's name at the start of a line ("JOHN: …") is kept in the smart looks. */
+@Serializable
+enum class SpeakerNames { SHOW, HIDE }
+
+/**
+ * The typefaces subtitles can be drawn in, shipped with the apps (SIL Open Font License; files under
+ * core-android's `assets/subtitle-fonts/`, the Windows app's resources too). [AUTO] picks by the
+ * show's genres ([ShowLook.fontFor]).
+ */
+@Serializable
+enum class SubtitleFont(val family: String, val file: String?) {
+    AUTO("Noto Sans", null),
+    SANS("Noto Sans", "NotoSans"),
+    SERIF("Noto Serif", "NotoSerif"),
+    PERIOD("EB Garamond", "EBGaramond"),
+    TECHNICAL("Exo 2", "Exo2"),
+    ROUNDED("Nunito", "Nunito"),
+    CONDENSED("Roboto Condensed", "RobotoCondensed"),
+    TYPEWRITER("Courier Prime", "CourierPrime"),
+    ;
+
+    /** The font files for this family (regular and italic), as named in the apps' assets. */
+    val files: List<String> get() = file?.let { listOf("$it-Regular.ttf", "$it-Italic.ttf") }.orEmpty()
+
+    companion object {
+        /** Every shipped font file, for loading them all into the subtitle engine. */
+        val allFiles: List<String> get() = entries.flatMap { it.files }.distinct()
+
+        /** Where the apps keep them, inside their assets or resources. */
+        const val FOLDER = "subtitle-fonts"
+    }
+}
+
+/** What a subtitle line is, which decides how it looks. */
+enum class LineKind { DIALOGUE, FOREIGN, SIGN, SONG, SOUND }
+
+/**
+ * One line of a plain text subtitle track, as the file has it: [text] keeps its line breaks and
+ * italics (`<i>`), with every other tag removed; [top] when the file places it at the top.
+ */
+data class SmartCue(val startMs: Long, val endMs: Long, val text: String, val top: Boolean = false)
+
+/** A stretch of time the Companion found spoken in another language (`GET /Nitrate/Tracks/{id}/Lines/{index}`). */
+@Serializable
+data class LineSpan(val startMs: Long, val endMs: Long, val kind: String)
+
+/** A show's own look: the accent for foreign lines, a second for songs, and the typeface. Colours are ARGB. */
+data class ShowLook(val accent: Long, val accent2: Long, val font: SubtitleFont) {
+    companion object {
+        /** Warm white and pale blue: the look when there's no artwork colour to go by. */
+        val PLAIN = ShowLook(0xFFFFE9B0, 0xFFBFDFFF, SubtitleFont.SANS)
+
+        /**
+         * The look for a show from its genres and its artwork's accent colour ([artworkAccent], ARGB,
+         * from the artwork palette the apps already read), lightened until it reads over a picture.
+         */
+        fun of(genres: List<String>, artworkAccent: Int?): ShowLook {
+            val accent = artworkAccent?.let { readable(it.toLong() and 0xFFFFFFFFL) } ?: PLAIN.accent
+            return ShowLook(accent, second(accent), fontFor(genres))
+        }
+
+        /** The typeface for a show's genres: period pieces in a book serif, science fiction technical, animation rounded. */
+        fun fontFor(genres: List<String>): SubtitleFont {
+            val g = genres.map { it.lowercase() }
+            fun any(vararg words: String) = g.any { genre -> words.any { it in genre } }
+            return when {
+                any("science fiction", "sci-fi", "cyberpunk") -> SubtitleFont.TECHNICAL
+                any("anime", "animation", "family", "kids", "children") -> SubtitleFont.ROUNDED
+                any("history", "historical", "war", "western", "period", "fantasy") -> SubtitleFont.PERIOD
+                any("thriller", "crime", "mystery", "horror") -> SubtitleFont.CONDENSED
+                else -> SubtitleFont.SANS
+            }
+        }
+
+        /** [argb] made light enough to read over a picture: at least 0.55 relative luminance, its hue kept. */
+        fun readable(argb: Long): Long {
+            var r = ((argb shr 16) and 0xFF).toInt()
+            var g = ((argb shr 8) and 0xFF).toInt()
+            var b = (argb and 0xFF).toInt()
+            repeat(20) {
+                if (luminance(r, g, b) >= 0.55) return@repeat
+                r += ((255 - r) * 0.2).roundToInt(); g += ((255 - g) * 0.2).roundToInt(); b += ((255 - b) * 0.2).roundToInt()
+            }
+            return 0xFF000000L or (r.toLong() shl 16) or (g.toLong() shl 8) or b.toLong()
+        }
+
+        /** The song colour: the accent, paler. */
+        private fun second(accent: Long): Long {
+            val r = ((accent shr 16) and 0xFF).toInt()
+            val g = ((accent shr 8) and 0xFF).toInt()
+            val b = (accent and 0xFF).toInt()
+            fun pale(c: Int) = c + ((255 - c) * 0.55).roundToInt()
+            return 0xFF000000L or (pale(r).toLong() shl 16) or (pale(g).toLong() shl 8) or pale(b).toLong()
+        }
+
+        internal fun luminance(r: Int, g: Int, b: Int): Double {
+            fun ch(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else kotlin.math.exp(2.4 * kotlin.math.ln((v + 0.055) / 1.055)) }
+            return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+        }
+    }
+}
+
+/**
+ * Smart subtitle styling for plain text tracks (SRT, WebVTT): each line's kind ([LineKind]) from
+ * the line itself and the Companion's foreign-language spans, then a whole ASS script in memory
+ * that draws each kind its way, in the show's look or the device's. The script goes to the same
+ * subtitle engine as fansub files (libass on Android, mpv on Windows); nothing is written anywhere
+ * (except an admin's Save as a track). Pure.
+ */
+object SmartSubtitles {
+    /** The script's canvas: positions and sizes are worked out on a 1080-line picture. */
+    const val PLAY_RES_X = 1920
+    const val PLAY_RES_Y = 1080
+
+    /** The text size at scale 1, as a share of the picture's height (Media3's default). */
+    private const val TEXT_SHARE = 0.0533f
+
+    private val time = Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})|(\d{1,2}):(\d{2})[.](\d{3})""")
+    private val topTag = Regex("""\{\\an[789]\}""")
+    private val anyBrace = Regex("""\{[^}]*\}""")
+    private val keepItalics = Regex("""</?i>""", RegexOption.IGNORE_CASE)
+    private val anyTag = Regex("""<[^>]+>""")
+    private val bracketed = Regex("""\[[^\]]*\]|\([^)]*\)""")
+    private val speaker = Regex("""^(-\s*)?([A-Z][A-Z0-9 .'&-]{0,24}):\s+""")
+
+    /** The lines of an SRT or WebVTT file, italics and top placement kept. */
+    fun parse(text: String): List<SmartCue> {
+        val out = mutableListOf<SmartCue>()
+        val blocks = text.replace("\r\n", "\n").replace('\r', '\n').split(Regex("\n\\s*\n"))
+        for (block in blocks) {
+            val lines = block.lines().filter { it.isNotBlank() }
+            val at = lines.indexOfFirst { "-->" in it }
+            if (at < 0) continue
+            val found = time.findAll(lines[at]).toList()
+            if (found.size < 2) continue
+            val times = found.map { ms(it) }
+            // WebVTT cue settings follow the times ("line:0" puts it at the top).
+            val settings = lines[at].substring(found.last().range.last + 1).lowercase()
+            val raw = lines.drop(at + 1).joinToString("\n")
+            val top = topTag.containsMatchIn(raw) || Regex("""line:\s*0""").containsMatchIn(settings) || Regex("""line:\s*[0-9]%""").containsMatchIn(settings)
+            val cleaned = raw.replace(anyBrace, "").replace(Regex("<(?!/?i>)[^>]+>", RegexOption.IGNORE_CASE), "").trim()
+            if (cleaned.isEmpty()) continue
+            out += SmartCue(times[0], times[1], cleaned, top)
+        }
+        return out.sortedBy { it.startMs }
+    }
+
+    private fun ms(m: MatchResult): Long {
+        val g = m.groupValues
+        return if (g[1].isNotEmpty()) g[1].toLong() * 3_600_000 + g[2].toLong() * 60_000 + g[3].toLong() * 1000 + g[4].toLong()
+        else g[5].toLong() * 60_000 + g[6].toLong() * 1000 + g[7].toLong()
+    }
+
+    /** [text] without tags, for telling what a line is. */
+    fun plain(text: String): String = text.replace(anyTag, "").trim()
+
+    /**
+     * What [cue] is: another language where the Companion's [foreign] spans cover at least half of it;
+     * a song (♪); a sound description (only brackets or parentheses); a sign (placed at the top by the
+     * file, or a short line in capitals without sentence punctuation); else dialogue.
+     */
+    fun kindOf(cue: SmartCue, foreign: List<LineSpan>): LineKind {
+        val plain = plain(cue.text)
+        val length = max(1L, cue.endMs - cue.startMs)
+        if (foreign.any { minOf(it.endMs, cue.endMs) - maxOf(it.startMs, cue.startMs) >= length / 2 }) return LineKind.FOREIGN
+        if ('♪' in plain || '♫' in plain) return LineKind.SONG
+        if (plain.replace(bracketed, "").replace(Regex("[\\s-]"), "").isEmpty()) return LineKind.SOUND
+        if (cue.top) return LineKind.SIGN
+        val words = plain.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val letters = plain.filter { it.isLetter() }
+        if (letters.length >= 2 && letters == letters.uppercase() && words.size <= 5 && plain.none { it in "?!,…" } && speaker.find(plain) == null) return LineKind.SIGN
+        return LineKind.DIALOGUE
+    }
+
+    /**
+     * The ASS script drawing [cues] in [look] ([SubtitleLook.SMART] or [SubtitleLook.SMART_MINE]): dialogue in
+     * the device's [style], foreign lines and songs in [show]'s colours (or the device's for SMART_MINE),
+     * signs smaller in a box at the top, sound descriptions dimmed or hidden, speaker names kept or
+     * dropped, and a song that meets dialogue moved to the top.
+     */
+    fun toAss(cues: List<SmartCue>, foreign: List<LineSpan>, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+        val mine = look == SubtitleLook.SMART_MINE
+        val font = when {
+            mine || style.font != SubtitleFont.AUTO -> if (style.font == SubtitleFont.AUTO) SubtitleFont.SANS else style.font
+            else -> show.font
+        }
+        val size = (PLAY_RES_Y * TEXT_SHARE * style.scale).roundToInt()
+        val marginV = (style.bottomMargin * PLAY_RES_Y).roundToInt()
+        val text = style.textColor
+        val accent = if (mine) text else show.accent
+        val accent2 = if (mine) text else show.accent2
+        val (border, outline, shadow) = when {
+            style.background != SubtitleBackground.NONE -> Triple(3, 6, 0)
+            style.edge == SubtitleEdge.OUTLINE -> Triple(1, 3, 0)
+            style.edge == SubtitleEdge.SHADOW -> Triple(1, 0, 3)
+            else -> Triple(1, 0, 0)
+        }
+        val back = when (style.background) { SubtitleBackground.SOLID -> 0xFF000000L; SubtitleBackground.SHADED -> 0x99000000L; else -> 0xFF000000L }
+        fun line(name: String, colour: Long, italic: Boolean, scale: Float = 1f, align: Int = 2, b: Int = border, o: Int = outline, s: Int = shadow, box: Long = back) =
+            "Style: $name,${font.family},${(size * scale).roundToInt()},${assColour(colour)},&H000000FF,${assColour(if (b == 3) box else 0xFF000000L)},${assColour(0x80000000L)}," +
+                "0,${if (italic) -1 else 0},0,0,100,100,0,0,$b,$o,$s,$align,60,60,$marginV,1"
+        val styles = listOf(
+            line("Dialogue", text, false),
+            line("Foreign", accent, true),
+            line("Song", accent2, true),
+            line("Sound", 0xFFB8B8B8L, true, 0.9f),
+            line("Sign", 0xFFFFFFFFL, false, 0.8f, align = 8, b = 3, o = 8, s = 0, box = 0xB3000000L),
+        )
+        val kinds = cues.map { kindOf(it, foreign) }
+        val talking = cues.indices.filter { kinds[it] == LineKind.DIALOGUE || kinds[it] == LineKind.FOREIGN }.map { cues[it] }
+        val events = cues.indices.mapNotNull { i ->
+            val cue = cues[i]
+            val kind = kinds[i]
+            if (kind == LineKind.SOUND && style.sounds == SoundDescriptions.HIDE) return@mapNotNull null
+            // A line that is only a sound description takes the Sound style whole, not dimmed again inside.
+            var body = assText(cue.text, if (kind == LineKind.SOUND) style.copy(sounds = SoundDescriptions.SHOW) else style)
+            if (body.isBlank()) return@mapNotNull null
+            val name = when (kind) {
+                LineKind.DIALOGUE -> "Dialogue"
+                LineKind.FOREIGN -> "Foreign"
+                LineKind.SONG -> "Song"
+                LineKind.SOUND -> if (style.sounds == SoundDescriptions.DIM) "Sound" else "Dialogue"
+                LineKind.SIGN -> "Sign"
+            }
+            // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the file put there.
+            val meetsTalk = kind == LineKind.SONG && talking.any { it.startMs < cue.endMs && it.endMs > cue.startMs }
+            if ((meetsTalk || (cue.top && kind != LineKind.SIGN))) body = "{\\an8}$body"
+            "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},$name,,0,0,0,,$body"
+        }
+        return buildString {
+            append("[Script Info]\nScriptType: v4.00+\nPlayResX: $PLAY_RES_X\nPlayResY: $PLAY_RES_Y\nScaledBorderAndShadow: yes\nWrapStyle: 0\n\n")
+            append("[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n")
+            styles.forEach { append(it).append('\n') }
+            append("\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+            events.forEach { append(it).append('\n') }
+        }
+    }
+
+    /** A piece of a line as drawn by a player that draws its own subtitles (iPhone): its words, italic, dimmed. */
+    data class Piece(val text: String, val italic: Boolean, val dim: Boolean)
+
+    /**
+     * [cue]'s text in pieces for a player that draws subtitles itself (the iPhone's): speaker names and
+     * sound descriptions handled as [style] says, italics kept; empty when nothing is left to show.
+     * Whole sound lines are hidden with [SoundDescriptions.HIDE] and dimmed otherwise.
+     */
+    fun pieces(cue: SmartCue, kind: LineKind, style: SubtitleStyle): List<Piece> {
+        if (kind == LineKind.SOUND) {
+            return if (style.sounds == SoundDescriptions.HIDE) emptyList() else listOf(Piece(plain(cue.text), italic = true, dim = style.sounds == SoundDescriptions.DIM))
+        }
+        var t = cue.text
+        if (style.speakers == SpeakerNames.HIDE) t = t.lines().joinToString("\n") { speaker.replace(it) { m -> m.groupValues[1] } }
+        if (style.sounds == SoundDescriptions.HIDE) {
+            t = t.lines().map { it.replace(bracketed, "").replace(Regex("\\s{2,}"), " ").trim() }.filter { it.isNotEmpty() && it != "-" }.joinToString("\n")
+        }
+        val out = mutableListOf<Piece>()
+        var italic = false
+        val tokens = Regex("""</?i>|\[[^\]]*\]|\([^)]*\)""", RegexOption.IGNORE_CASE)
+        var at = 0
+        fun text(upTo: Int, dim: Boolean = false) {
+            if (upTo > at) out += Piece(t.substring(at, upTo).replace(anyTag, ""), italic || dim, dim)
+        }
+        for (m in tokens.findAll(t)) {
+            text(m.range.first)
+            when {
+                m.value.equals("<i>", ignoreCase = true) -> italic = true
+                m.value.equals("</i>", ignoreCase = true) -> italic = false
+                else -> out += Piece(m.value, italic = true, dim = style.sounds == SoundDescriptions.DIM)
+            }
+            at = m.range.last + 1
+        }
+        text(t.length)
+        return out.filter { it.text.isNotEmpty() }
+    }
+
+    /** A line's text as ASS: italics as override tags, braces made harmless, sound descriptions inside dialogue dimmed or dropped, speaker names kept or dropped. */
+    internal fun assText(text: String, style: SubtitleStyle): String {
+        var t = text.replace("{", "(").replace("}", ")")
+        if (style.speakers == SpeakerNames.HIDE) t = t.lines().joinToString("\n") { speaker.replace(it) { m -> m.groupValues[1] } }
+        t = when (style.sounds) {
+            SoundDescriptions.HIDE -> t.lines().map { it.replace(bracketed, "").replace(Regex("\\s{2,}"), " ").trim() }.filter { it.isNotEmpty() && it != "-" }.joinToString("\n")
+            SoundDescriptions.DIM -> t.replace(bracketed) { "{\\i1\\alpha&H60&}${it.value}{\\r}" }
+            SoundDescriptions.SHOW -> t
+        }
+        return t.replace(keepItalics) { if (it.value.startsWith("</")) "{\\i0}" else "{\\i1}" }.replace(anyTag, "").replace("\n", "\\N")
+    }
+
+    /** ARGB as ASS's &HAABBGGRR (ASS alpha counts transparency). */
+    fun assColour(argb: Long): String {
+        val a = 255 - ((argb shr 24) and 0xFF).toInt()
+        val r = ((argb shr 16) and 0xFF).toInt()
+        val g = ((argb shr 8) and 0xFF).toInt()
+        val b = (argb and 0xFF).toInt()
+        fun h(v: Int) = v.toString(16).uppercase().padStart(2, '0')
+        return "&H${h(a)}${h(b)}${h(g)}${h(r)}"
+    }
+
+    /** Milliseconds as ASS's h:mm:ss.cc. */
+    fun assTime(ms: Long): String {
+        val cs = ms.coerceAtLeast(0) / 10
+        val h = cs / 360_000
+        val m = (cs / 6000) % 60
+        val s = (cs / 100) % 60
+        fun two(v: Long) = v.toString().padStart(2, '0')
+        return "$h:${two(m)}:${two(s)}.${two(cs % 100)}"
+    }
+}
+
+/**
+ * The device's subtitle style as mpv's options (Windows, iPhone's mpv): typeface, size, colour,
+ * outline, shadow or box, height, and for [SubtitleLook.MINE] styled files drawn in it too. The
+ * smart looks draw from a script made on the device ([SmartSubtitles.toAss]) and use these only for
+ * what that script doesn't set. [fontsDir]: the folder of the bundled fonts.
+ */
+object MpvSubtitleOptions {
+    /** mpv's own size for subtitles at scale 1 (its default, on a 720-line canvas). */
+    private const val MPV_SIZE = 55.0
+
+    fun of(style: SubtitleStyle, look: SubtitleLook, fontsDir: String?): List<Pair<String, String>> {
+        fun colour(argb: Long): String {
+            val a = ((argb shr 24) and 0xFF).toInt()
+            val r = ((argb shr 16) and 0xFF).toInt()
+            val g = ((argb shr 8) and 0xFF).toInt()
+            val b = (argb and 0xFF).toInt()
+            fun h(v: Int) = v.toString(16).uppercase().padStart(2, '0')
+            return "#${h(a)}${h(r)}${h(g)}${h(b)}"
+        }
+        val font = if (style.font == SubtitleFont.AUTO) SubtitleFont.SANS else style.font
+        val boxed = style.background != SubtitleBackground.NONE
+        return listOfNotNull(
+            "sub-font" to font.family,
+            "sub-font-size" to fmt(MPV_SIZE * style.scale),
+            "sub-color" to colour(style.textColor),
+            "sub-border-style" to if (boxed) "background-box" else "outline-and-shadow",
+            "sub-back-color" to colour(if (style.background == SubtitleBackground.SOLID) 0xFF000000L else 0x99000000L),
+            "sub-border-size" to if (!boxed && style.edge == SubtitleEdge.OUTLINE) "3" else "0",
+            "sub-shadow-offset" to if (!boxed && style.edge == SubtitleEdge.SHADOW) "2" else "0",
+            "sub-margin-y" to (style.bottomMargin * 720).toInt().toString(),
+            // My style only: styled (ASS) files in this style too; otherwise they keep their own.
+            "sub-ass-override" to if (look == SubtitleLook.MINE) "force" else "yes",
+            fontsDir?.let { "sub-fonts-dir" to it },
+        )
+    }
+
+    private fun fmt(v: Double): String = ((v * 10).toInt() / 10.0).toString()
+}

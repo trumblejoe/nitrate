@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.playback.forLook
 import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
 import androidx.compose.foundation.verticalScroll
@@ -437,13 +438,14 @@ actual fun PlayerScreen(
             )
         },
     ) {
+        val subtitleLookNow by session.subtitleLook.collectAsState()
         VideoSurface(
             session.player,
             onControlsVisible = { controlsVisible = it },
             modifier = Modifier.fillMaxSize(),
             gestures = gestures.takeIf { !inPip },
             fill = fill,
-            subtitleStyle = playbackSettings.subtitleStyle,
+            subtitleStyle = playbackSettings.subtitleStyle.forLook(subtitleLookNow),
             styledSubtitle = plan?.styledSubtitle == true,
             assTrack = session.assTrack.collectAsState().value,
             pictureTrack = session.pictureTrack.collectAsState().value,

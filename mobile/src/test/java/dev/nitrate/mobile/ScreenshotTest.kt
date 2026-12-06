@@ -390,6 +390,12 @@ class ScreenshotTest {
         compose.onNodeWithText("Server burns it in").assertExists()
     }) { dev.nitrate.mobile.ui.DevicePlaysScreen(it) }
 
+    /** Settings → Subtitles, smart styling: the look, typeface, sound descriptions and speaker names. */
+    @Test fun subtitleSettingsSmart() = shoot("phone-subtitle-settings-smart", act = {
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Speaker names"))
+        compose.onNodeWithText("Smart styling").assertExists()
+    }) { SettingsPageScreen(it, SettingsPage.SUBTITLES) }
+
     /** Settings → Subtitles: the style, then "Server burns it in" for each kind. */
     @Test fun subtitleSettingsBurnIn() = shoot("phone-subtitle-settings-burn-in", setup = { c ->
         c.playbackSettings.update { it.copy(burnInSubtitles = setOf("vobsub")) }

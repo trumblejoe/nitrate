@@ -270,6 +270,78 @@ public class TrackFixer
     }
 
 
+    /// <summary>The record kind holding each track's foreign-language stretches, for smart subtitle styling.</summary>
+    public const string LinesKind = "linekinds";
+
+    /// <summary>One stretch of a subtitle track that is another language (the apps style those lines their own way).</summary>
+    public record LineSpanOut(long StartMs, long EndMs, string Kind);
+
+    private record LinesRecord(string Version, IReadOnlyList<LineSpanOut> Spans, bool Heard);
+
+    /// <summary>
+    /// The stretches of [itemId]'s text subtitle track [index] spoken in another language: from the
+    /// same-language hearing-impaired track's marks and any forced track (read from the server's
+    /// copies, not the video), joined by what listening found when an admin made or previewed a
+    /// foreign-lines track. Kept per file version and reused.
+    /// </summary>
+    public async Task<IReadOnlyList<LineSpanOut>> ForeignSpansAsync(Guid itemId, int index, CancellationToken cancellationToken)
+    {
+        var (item, _) = VideoOf(itemId);
+        var streams = _sources.GetMediaStreams(itemId).ToList();
+        var source = streams.FirstOrDefault(s => s.Index == index && s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream)
+            ?? throw new TrackFixException("The title has no such text subtitle track.");
+        var key = $"{itemId:N}:{index}";
+        var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+        var kept = _db.Record(LinesKind, Owner, key) is { } json ? JsonSerializer.Deserialize<LinesRecord>(json, Json) : null;
+        if (kept?.Version == version)
+        {
+            return kept.Spans;
+        }
+
+        var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken).ConfigureAwait(false);
+        var full = TrackPicking.Read(text, extension);
+        var sameLanguage = streams.Where(s => s.Type == MediaStreamType.Subtitle && s.Index != index && s.IsTextSubtitleStream && Language3(s.Language) == Language3(source.Language)).ToList();
+        IReadOnlyList<RawCue>? hearingImpaired = null;
+        if (sameLanguage.FirstOrDefault(s => s.IsHearingImpaired || (s.Title ?? string.Empty).Contains("SDH", StringComparison.OrdinalIgnoreCase)) is { } hi)
+        {
+            var (t, e) = await _subtitles.ReadSubtitleTextAsync(item, hi, cancellationToken).ConfigureAwait(false);
+            hearingImpaired = TrackPicking.Read(t, e).Cues;
+        }
+
+        var forced = new List<IReadOnlyList<RawCue>>();
+        foreach (var f in sameLanguage.Where(s => s.IsForced))
+        {
+            var (t, e) = await _subtitles.ReadSubtitleTextAsync(item, f, cancellationToken).ConfigureAwait(false);
+            forced.Add(TrackPicking.Read(t, e).Cues);
+        }
+
+        var spans = TrackPicking.Foreign(full.Cues, hearingImpaired, forced, EnglishName(source.Language))
+            .Select(p => new LineSpanOut(p.Cue.StartMs, p.Cue.EndMs, "foreign")).ToList();
+        PutSpans(key, version, spans, heard: false);
+        return spans;
+    }
+
+    /// <summary>Keeps what listening found for a track (from a preview or a made track), so smart styling shows those lines too.</summary>
+    private void KeepHeard(Guid itemId, int index, IReadOnlyList<PickedCue> picked)
+    {
+        var (item, _) = VideoOf(itemId);
+        var streams = _sources.GetMediaStreams(itemId).ToList();
+        var key = $"{itemId:N}:{index}";
+        var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+        PutSpans(key, version, picked.Select(p => new LineSpanOut(p.Cue.StartMs, p.Cue.EndMs, "foreign")).ToList(), heard: true);
+    }
+
+    private void PutSpans(string key, string version, IReadOnlyList<LineSpanOut> spans, bool heard)
+    {
+        // What listening found outranks the subtitles-only reading of the same file version.
+        if (!heard && _db.Record(LinesKind, Owner, key) is { } json && JsonSerializer.Deserialize<LinesRecord>(json, Json) is { Heard: true } earlier && earlier.Version == version)
+        {
+            return;
+        }
+
+        _db.PutRecord(LinesKind, Owner, key, JsonSerializer.Serialize(new LinesRecord(version, spans, heard), Json), _time.GetUtcNow().ToUnixTimeMilliseconds());
+    }
+
     /// <summary>Where a made track goes: beside the video, named so Jellyfin reads its language, kind and forced flag.</summary>
     private static string MadePath(string video, string? language, string kind, bool ass)
     {
@@ -408,7 +480,60 @@ public class TrackFixer
                 : "No foreign-language lines could be identified from this title's subtitles or by listening to its audio.") + (note.Length == 0 ? string.Empty : " " + note));
         }
 
+        if (kind == "foreign")
+        {
+            KeepHeard(itemId, sourceIndex, picked);
+        }
+
         return new Picking(itemId, kind, sourceIndex, item, path, full, picked, note.Length == 0 ? null : note, source.Language, _time.GetUtcNow());
+    }
+
+    /// <summary>The longest styled script accepted from an app (a feature film's is well under a megabyte).</summary>
+    public const int MaxStyledScript = 8 * 1024 * 1024;
+
+    /// <summary>
+    /// Saves an app's smart-styled script for [itemId]'s text subtitle track [sourceIndex] beside the
+    /// video as <c>&lt;name&gt;.&lt;lang&gt;.Styled.ass</c>, for players other than Nitrate's: a new file
+    /// (never over one), listed with the changes and removed again by Undo.
+    /// </summary>
+    public Task<TrackFixOut> SaveStyledAsync(string user, Guid itemId, int sourceIndex, string script)
+    {
+        if (string.IsNullOrWhiteSpace(script) || !script.TrimStart().StartsWith("[Script Info]", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new TrackFixException("That is not a subtitle script.");
+        }
+
+        if (script.Length > MaxStyledScript)
+        {
+            throw new TrackFixException("The subtitle script is too large.");
+        }
+
+        var (item, path) = VideoOf(itemId);
+        var source = _sources.GetMediaStreams(itemId).FirstOrDefault(s => s.Index == sourceIndex && s.Type == MediaStreamType.Subtitle)
+            ?? throw new TrackFixException("The title has no such subtitle track.");
+        var language3 = string.IsNullOrWhiteSpace(source.Language) ? "und" : source.Language.ToLowerInvariant();
+        var made = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, $"{System.IO.Path.GetFileNameWithoutExtension(path)}.{language3}.Styled.ass");
+        if (File.Exists(made))
+        {
+            throw new TrackFixException("A styled track made earlier is already beside this video. Undo it first to save it again.");
+        }
+
+        try
+        {
+            File.WriteAllText(made, script, new System.Text.UTF8Encoding(false));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new TrackFixException("Jellyfin does not have permission to write to this title's folder.");
+        }
+
+        var lines = script.Split('\n').Count(l => l.StartsWith("Dialogue:", StringComparison.Ordinal));
+        var fix = new TrackFixOut(Guid.NewGuid().ToString("N"), _time.GetUtcNow().ToUnixTimeMilliseconds(), user, itemId.ToString("N", CultureInfo.InvariantCulture),
+            "styled", path, Array.Empty<TagChangeOut>(), MadeFile: made, Lines: lines);
+        Keep(fix);
+        Rescan(item);
+        _log.LogInformation("Track fixes: {User} saved a styled track {Made} ({Lines} lines)", user, made, lines);
+        return Task.FromResult(fix);
     }
 
     /// <summary>Undoes change [id]: puts the tags back (only if the file is unchanged since), or removes the made track.</summary>

@@ -78,6 +78,12 @@ import dev.nitrate.mobile.ui.res.player_ios_speed_normal
 import dev.nitrate.mobile.ui.res.player_ios_streaming
 import dev.nitrate.mobile.ui.res.player_ios_subtitle_timing
 import dev.nitrate.mobile.ui.res.player_ios_subtitles
+import dev.nitrate.mobile.ui.res.subtitle_look_file
+import dev.nitrate.mobile.ui.res.subtitle_look_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_note
+import dev.nitrate.mobile.ui.res.subtitle_look_smart
+import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -288,6 +294,11 @@ actual fun PlayerScreen(
             }
         }) { creditAction = null }
 
+        // Smart styling in Apple's player: Nitrate draws the track's lines (signs at the top).
+        session.smartSubtitles.collectAsState().value?.let { smart ->
+            SmartSubtitleLines(smart, positionMs, playerPrefs?.subtitleStyle ?: dev.nitrate.core.playback.SubtitleStyle())
+        }
+
         // Dual subtitles: the second one's current line at the top.
         session.secondSubtitle.collectAsState().value?.let { second ->
             dev.nitrate.core.playback.SecondSubtitles.at(second.cues, positionMs)?.let { line ->
@@ -482,6 +493,21 @@ private fun IosPlayerMore(
                 }
                 androidx.compose.material3.FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.player_ios_end_of_this)) })
             }
+            if (plan.subtitleIndex >= 0) {
+                val look by session.subtitleLook.collectAsState()
+                Text(stringResource(Res.string.subtitle_look_title), style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        dev.nitrate.core.playback.SubtitleLook.SMART to Res.string.subtitle_look_smart,
+                        dev.nitrate.core.playback.SubtitleLook.FILE to Res.string.subtitle_look_file,
+                        dev.nitrate.core.playback.SubtitleLook.MINE to Res.string.subtitle_look_mine,
+                        dev.nitrate.core.playback.SubtitleLook.SMART_MINE to Res.string.subtitle_look_smart_mine,
+                    ).forEach { (l, name) ->
+                        androidx.compose.material3.FilterChip(selected = look == l, onClick = { session.chooseSubtitleLook(l) }, label = { Text(stringResource(name)) })
+                    }
+                }
+                Text(stringResource(Res.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall)
+            }
             val choices = dev.nitrate.core.playback.SecondSubtitles.choices(plan.source, plan.subtitleIndex)
             if (choices.isNotEmpty()) {
                 Text(stringResource(Res.string.player_ios_second_subtitles), style = MaterialTheme.typography.titleSmall)
@@ -516,4 +542,61 @@ private fun IosPlayerMore(
             TextButton(onClick = { info = true }) { Text(stringResource(Res.string.player_ios_media_info)) }
         }
     }
+}
+
+
+/**
+ * Smart subtitles over Apple's player (the iPhone's simpler version): each kind of line in its
+ * colour (foreign lines the show's accent, songs its second colour, sounds grey; all the device's
+ * text colour in Smart styling, my colours), italics and dimmed sound descriptions as the pieces
+ * say, signs and lines placed at the top drawn at the top, the rest at the bottom.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.SmartSubtitleLines(smart: ApplePlayerSession.Smart, positionMs: Long, style: dev.nitrate.core.playback.SubtitleStyle) {
+    val now = smart.lines.filter { positionMs in it.startMs until it.endMs }
+    if (now.isEmpty()) return
+    val mine = smart.look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE
+    fun colourOf(kind: dev.nitrate.core.playback.LineKind): Color = Color(
+        when (kind) {
+            dev.nitrate.core.playback.LineKind.FOREIGN -> if (mine) style.textColor else smart.show.accent
+            dev.nitrate.core.playback.LineKind.SONG -> if (mine) style.textColor else smart.show.accent2
+            dev.nitrate.core.playback.LineKind.SOUND -> 0xFFB8B8B8L
+            dev.nitrate.core.playback.LineKind.SIGN -> 0xFFFFFFFFL
+            else -> style.textColor
+        }.toInt(),
+    )
+    val box = when (style.background) {
+        dev.nitrate.core.playback.SubtitleBackground.SOLID -> Color.Black
+        dev.nitrate.core.playback.SubtitleBackground.SHADED -> Color(0x99000000)
+        else -> Color.Transparent
+    }
+    val shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(2f, 2f), blurRadius = 4f)
+    val base = MaterialTheme.typography.titleLarge
+    @Composable
+    fun lines(group: List<ApplePlayerSession.SmartLine>, modifier: Modifier) {
+        if (group.isEmpty()) return
+        androidx.compose.foundation.layout.Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            group.forEach { line ->
+                val colour = colourOf(line.kind)
+                val text = androidx.compose.ui.text.buildAnnotatedString {
+                    line.pieces.forEach { piece ->
+                        pushStyle(androidx.compose.ui.text.SpanStyle(
+                            color = if (piece.dim) colour.copy(alpha = 0.62f) else colour,
+                            fontStyle = if (piece.italic || line.kind == dev.nitrate.core.playback.LineKind.FOREIGN || line.kind == dev.nitrate.core.playback.LineKind.SONG) androidx.compose.ui.text.font.FontStyle.Italic else null,
+                        )); append(piece.text); pop()
+                    }
+                }
+                val sign = line.kind == dev.nitrate.core.playback.LineKind.SIGN
+                Text(
+                    text,
+                    style = base.copy(fontSize = base.fontSize * style.scale * (if (sign) 0.8f else 1f), shadow = if (box == Color.Transparent && !sign) shadow else null),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.background(if (sign) Color(0xB3000000) else box, RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
+        }
+    }
+    val (top, bottom) = now.partition { it.top || it.kind == dev.nitrate.core.playback.LineKind.SIGN }
+    lines(top, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 24.dp, start = 24.dp, end = 24.dp))
+    lines(bottom, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = (style.bottomMargin * 400).dp + 16.dp, start = 24.dp, end = 24.dp))
 }

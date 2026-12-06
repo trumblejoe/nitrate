@@ -603,6 +603,15 @@ interface TrackDecider {
 
     /** The person picked stream [index] of [kind] while [audioIndex] and [subtitleIndex] are the current tracks (after the pick). */
     suspend fun picked(item: dev.nitrate.core.model.MediaItem, setup: TrackSetup, kind: StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int)
+
+    /** The subtitle look picked in the player for [item]'s show, or null to follow the device's ([SubtitleStyle.look]). */
+    suspend fun subtitleLook(item: dev.nitrate.core.model.MediaItem): SubtitleLook? = null
+
+    /** Remembers [look] for [item]'s show (null: back to the device's). */
+    suspend fun setSubtitleLook(item: dev.nitrate.core.model.MediaItem, look: SubtitleLook?) {}
+
+    /** [item]'s show's own look for smart subtitles: its artwork's accent and its genres. */
+    suspend fun showLook(item: dev.nitrate.core.model.MediaItem): ShowLook = ShowLook.of(item.genres, null)
 }
 
 

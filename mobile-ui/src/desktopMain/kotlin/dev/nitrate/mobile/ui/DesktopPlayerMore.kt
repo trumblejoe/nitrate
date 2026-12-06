@@ -1,5 +1,16 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.material3.OutlinedButton
+import dev.nitrate.mobile.ui.res.subtitle_look_save_note
+import dev.nitrate.mobile.ui.res.subtitle_look_save
+import dev.nitrate.mobile.ui.res.subtitle_look_saved
+import dev.nitrate.mobile.ui.res.subtitle_look_saving
+import dev.nitrate.mobile.ui.res.subtitle_look_note
+import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_file
+import dev.nitrate.mobile.ui.res.subtitle_look_smart
+import dev.nitrate.mobile.ui.res.subtitle_look_title
 import dev.nitrate.core.playback.withSoundMode
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
@@ -156,6 +167,41 @@ fun DesktopPlayerMore(
                         FilterChip(selected = false, onClick = { onSleep(dev.nitrate.android.nowMs() + m * 60_000L, false) }, label = { Text(stringResource(Res.string.desktop_player_more_minutes, m)) })
                     }
                     FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.desktop_player_more_end_of_this)) })
+                }
+                // The subtitle look for this show (every episode), and Save as a track for admins.
+                val look by session.subtitleLook.collectAsState()
+                val subtitle = plan.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == plan.subtitleIndex }
+                if (subtitle != null) {
+                    Text(stringResource(Res.string.subtitle_look_title), style = MaterialTheme.typography.titleSmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            dev.nitrate.core.playback.SubtitleLook.SMART to Res.string.subtitle_look_smart,
+                            dev.nitrate.core.playback.SubtitleLook.FILE to Res.string.subtitle_look_file,
+                            dev.nitrate.core.playback.SubtitleLook.MINE to Res.string.subtitle_look_mine,
+                            dev.nitrate.core.playback.SubtitleLook.SMART_MINE to Res.string.subtitle_look_smart_mine,
+                        ).forEach { (value, label) -> FilterChip(selected = look == value, onClick = { session.chooseSubtitleLook(value) }, label = { Text(stringResource(label)) }) }
+                    }
+                    Text(stringResource(Res.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val account by session.container.account.collectAsState()
+                    val companion by session.container.companion.collectAsState()
+                    val canSave = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) == true &&
+                        dev.nitrate.core.playback.isPlainTextSubtitle(subtitle.codec) &&
+                        (look == dev.nitrate.core.playback.SubtitleLook.SMART || look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE)
+                    if (canSave) {
+                        val scope = androidx.compose.runtime.rememberCoroutineScope()
+                        var saved by remember { mutableStateOf<String?>(null) }
+                        val savingText = stringResource(Res.string.subtitle_look_saving)
+                        val savedText = stringResource(Res.string.subtitle_look_saved)
+                        OutlinedButton(enabled = saved == null, onClick = {
+                            saved = savingText
+                            val title = session.item.value
+                            scope.launch {
+                                saved = if (title == null) null
+                                else runCatching { session.container.saveStyledTrack(title, plan.source, plan.subtitleIndex, look) }.fold({ savedText }, { it.message ?: "" })
+                            }
+                        }) { Text(stringResource(Res.string.subtitle_look_save)) }
+                        Text(saved ?: stringResource(Res.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 val choices = dev.nitrate.core.playback.SecondSubtitles.choices(plan.source, plan.subtitleIndex)
                 if (choices.isNotEmpty()) {

@@ -70,6 +70,15 @@ interface MpvPlayer {
      */
     fun setAudioFilter(filter: String, channels: Int?) {}
 
+    /** The subtitle look as mpv's options ([dev.nitrate.core.playback.MpvSubtitleOptions]), set as they come. */
+    fun setSubtitleStyle(options: List<Pair<String, String>>) {}
+
+    /**
+     * Shows the subtitle script at [path] (made on this device: smart styling) in place of the track's
+     * own; null takes it away and shows the track's own again ([trackId], mpv's sid).
+     */
+    fun setStyledSubtitle(path: String?, trackId: Int) {}
+
     /** What mpv says about the playback for the Info panel: label to value, in order. */
     fun describe(): List<Pair<String, String>>
 

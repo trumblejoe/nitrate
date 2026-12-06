@@ -1,5 +1,28 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.subtitle_settings_smart_note
+import dev.nitrate.mobile.ui.res.subtitle_speakers_hide
+import dev.nitrate.mobile.ui.res.subtitle_speakers_show
+import dev.nitrate.mobile.ui.res.subtitle_settings_speakers
+import dev.nitrate.mobile.ui.res.subtitle_sounds_hide
+import dev.nitrate.mobile.ui.res.subtitle_sounds_dim
+import dev.nitrate.mobile.ui.res.subtitle_sounds_show
+import dev.nitrate.mobile.ui.res.subtitle_settings_sounds
+import dev.nitrate.mobile.ui.res.subtitle_font_typewriter
+import dev.nitrate.mobile.ui.res.subtitle_font_condensed
+import dev.nitrate.mobile.ui.res.subtitle_font_rounded
+import dev.nitrate.mobile.ui.res.subtitle_font_technical
+import dev.nitrate.mobile.ui.res.subtitle_font_period
+import dev.nitrate.mobile.ui.res.subtitle_font_serif
+import dev.nitrate.mobile.ui.res.subtitle_font_sans
+import dev.nitrate.mobile.ui.res.subtitle_font_auto
+import dev.nitrate.mobile.ui.res.subtitle_settings_font
+import dev.nitrate.mobile.ui.res.subtitle_settings_look_note
+import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_mine
+import dev.nitrate.mobile.ui.res.subtitle_look_file
+import dev.nitrate.mobile.ui.res.subtitle_look_smart
+import dev.nitrate.mobile.ui.res.subtitle_settings_look
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.selection.toggleable
@@ -921,6 +944,46 @@ internal fun SubtitleStyleEditor(style: dev.nitrate.core.playback.SubtitleStyle,
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.playback.StyledSubtitles.entries.forEach { s -> FilterChip(selected = style.styled == s, onClick = { onChange(style.copy(styled = s)) }, label = { Text(s.label) }) }
         }
+        // Smart styling: the default look, the typeface, and what the smart looks do with sound descriptions and names.
+        Text(stringResource(Res.string.subtitle_settings_look), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                dev.nitrate.core.playback.SubtitleLook.SMART to Res.string.subtitle_look_smart,
+                dev.nitrate.core.playback.SubtitleLook.FILE to Res.string.subtitle_look_file,
+                dev.nitrate.core.playback.SubtitleLook.MINE to Res.string.subtitle_look_mine,
+                dev.nitrate.core.playback.SubtitleLook.SMART_MINE to Res.string.subtitle_look_smart_mine,
+            ).forEach { (look, name) -> FilterChip(selected = style.look == look, onClick = { onChange(style.copy(look = look)) }, label = { Text(stringResource(name)) }) }
+        }
+        Text(stringResource(Res.string.subtitle_settings_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.subtitle_settings_font), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                dev.nitrate.core.playback.SubtitleFont.AUTO to Res.string.subtitle_font_auto,
+                dev.nitrate.core.playback.SubtitleFont.SANS to Res.string.subtitle_font_sans,
+                dev.nitrate.core.playback.SubtitleFont.SERIF to Res.string.subtitle_font_serif,
+                dev.nitrate.core.playback.SubtitleFont.PERIOD to Res.string.subtitle_font_period,
+                dev.nitrate.core.playback.SubtitleFont.TECHNICAL to Res.string.subtitle_font_technical,
+                dev.nitrate.core.playback.SubtitleFont.ROUNDED to Res.string.subtitle_font_rounded,
+                dev.nitrate.core.playback.SubtitleFont.CONDENSED to Res.string.subtitle_font_condensed,
+                dev.nitrate.core.playback.SubtitleFont.TYPEWRITER to Res.string.subtitle_font_typewriter,
+            ).forEach { (font, name) -> FilterChip(selected = style.font == font, onClick = { onChange(style.copy(font = font)) }, label = { Text(stringResource(name)) }) }
+        }
+        Text(stringResource(Res.string.subtitle_settings_sounds), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                dev.nitrate.core.playback.SoundDescriptions.SHOW to Res.string.subtitle_sounds_show,
+                dev.nitrate.core.playback.SoundDescriptions.DIM to Res.string.subtitle_sounds_dim,
+                dev.nitrate.core.playback.SoundDescriptions.HIDE to Res.string.subtitle_sounds_hide,
+            ).forEach { (v, name) -> FilterChip(selected = style.sounds == v, onClick = { onChange(style.copy(sounds = v)) }, label = { Text(stringResource(name)) }) }
+        }
+        Text(stringResource(Res.string.subtitle_settings_speakers), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                dev.nitrate.core.playback.SpeakerNames.SHOW to Res.string.subtitle_speakers_show,
+                dev.nitrate.core.playback.SpeakerNames.HIDE to Res.string.subtitle_speakers_hide,
+            ).forEach { (v, name) -> FilterChip(selected = style.speakers == v, onClick = { onChange(style.copy(speakers = v)) }, label = { Text(stringResource(name)) }) }
+        }
+        Text(stringResource(Res.string.subtitle_settings_smart_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

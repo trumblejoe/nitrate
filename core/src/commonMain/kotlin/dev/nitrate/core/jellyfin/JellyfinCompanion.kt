@@ -263,6 +263,18 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
         }.bodyAsText())
 
+    /** A text subtitle track's foreign-language stretches; empty when the Companion has none or can't say. */
+    suspend fun foreignLines(itemId: String, index: Int): List<dev.nitrate.core.playback.LineSpan> = runCatching {
+        JellyfinJson.decodeFromString<List<dev.nitrate.core.playback.LineSpan>>(
+            client.http.get(client.url("Nitrate", "Tracks", itemId.replace("-", ""), "Lines", index.toString())) { with(client) { auth() } }.bodyAsText(),
+        )
+    }.getOrDefault(emptyList())
+
+    /** Saves a smart-styled script beside the title's video as a new subtitle file. */
+    suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+        client.http.post(client.url("Nitrate", "TrackFixes", "Styled")) { json(SaveStyledDto(itemId.replace("-", ""), sourceIndex, script)) }
+    }
+
     /** Every change made to files, newest first. */
     suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
         call { client.get("Nitrate", "TrackFixes") }.decode<List<dev.nitrate.core.diagnostics.TrackFix>>().map { it.copy(itemId = normalizeId(it.itemId)) }
@@ -887,6 +899,9 @@ internal data class TagChangeDto(val index: Int, val default: Boolean?, val forc
 
 @kotlinx.serialization.Serializable
 internal data class FixTagsDto(val itemId: String, val changes: List<TagChangeDto>)
+
+@kotlinx.serialization.Serializable
+internal data class SaveStyledDto(val itemId: String, val sourceIndex: Int, val script: String)
 
 @kotlinx.serialization.Serializable
 internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int, val previewId: String? = null)

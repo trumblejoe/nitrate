@@ -406,6 +406,45 @@ internal fun moreTabs(
     )
 }
 
+/**
+ * The player's subtitle look for this show: smart styling, the file's native styling, my style only,
+ * or smart styling in my colours, remembered for every episode; and, for admins, Save as a track.
+ */
+@Composable
+internal fun SubtitleLookPage(
+    look: dev.nitrate.core.playback.SubtitleLook,
+    onLook: (dev.nitrate.core.playback.SubtitleLook) -> Unit,
+    onSave: (suspend () -> Unit)?,
+) {
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf<String?>(null) }
+    val savingText = stringResource(R.string.subtitle_look_saving)
+    val savedText = stringResource(R.string.subtitle_look_saved)
+    Text(stringResource(R.string.subtitle_look_title), style = MaterialTheme.typography.titleSmall)
+    listOf(
+        Triple(dev.nitrate.core.playback.SubtitleLook.SMART, R.string.subtitle_look_smart, R.string.subtitle_look_smart_detail),
+        Triple(dev.nitrate.core.playback.SubtitleLook.FILE, R.string.subtitle_look_file, R.string.subtitle_look_file_detail),
+        Triple(dev.nitrate.core.playback.SubtitleLook.MINE, R.string.subtitle_look_mine, R.string.subtitle_look_mine_detail),
+        Triple(dev.nitrate.core.playback.SubtitleLook.SMART_MINE, R.string.subtitle_look_smart_mine, R.string.subtitle_look_smart_mine_detail),
+    ).forEach { (value, title, detail) ->
+        androidx.tv.material3.ListItem(
+            selected = look == value,
+            onClick = { onLook(value) },
+            headlineContent = { Text(stringResource(title)) },
+            supportingContent = { Text(stringResource(detail)) },
+            trailingContent = if (look == value) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+        )
+    }
+    Text(stringResource(R.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (onSave != null) {
+        androidx.tv.material3.OutlinedButton(enabled = saving == null || saving == savedText, onClick = {
+            saving = savingText
+            scope.launch { saving = runCatching { onSave() }.fold({ savedText }, { it.message ?: "" }) }
+        }) { Text(stringResource(R.string.subtitle_look_save)) }
+        Text(saving ?: stringResource(R.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** The [TitleStrip] label of a title's extras. */
 internal const val EXTRAS = "Extras"
 
@@ -428,6 +467,8 @@ internal fun rememberPlayerChoices(
     onFrameRate: (dev.nitrate.core.playback.FrameRateMatch) -> Unit = {},
     /** The TV's refresh rate now (null: unknown). */
     displayHz: Float? = null,
+    /** Save as a track (admins with the Companion's track fixes): writes this title's subtitles in the smart look beside the video. */
+    onSaveStyled: (suspend () -> Unit)? = null,
 ): PlayerChoices {
     val scope = rememberCoroutineScope()
     val saved by settings.settings.collectAsState(dev.nitrate.core.playback.PlaybackSettings())
@@ -442,6 +483,11 @@ internal fun rememberPlayerChoices(
     val speakersPage = stringResource(R.string.more_sheet_page_speakers)
     val secondSubtitlesPage = stringResource(R.string.more_sheet_page_second_subtitles)
     val findSubtitlesPage = stringResource(R.string.more_sheet_page_find_subtitles)
+    val lookPage = stringResource(R.string.subtitle_look_page)
+    val look by session.subtitleLook.collectAsState()
+    val subtitleOn = plan?.let { p -> p.source.streams.any { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == p.subtitleIndex } } == true
+    val plainText = plan?.let { p -> p.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == p.subtitleIndex } }
+        ?.let { dev.nitrate.core.playback.isPlainTextSubtitle(it.codec) } == true
     val pages = buildList<Pair<String, @Composable (() -> Unit) -> Unit>> {
         if (output?.stereoOnly == false) add(speakersPage to { _ -> SpeakersSettings(saved, output) { f -> scope.launch { settings.update(f) } } })
         if (seconds.isNotEmpty()) add(secondSubtitlesPage to { _ ->
@@ -452,6 +498,7 @@ internal fun rememberPlayerChoices(
                 seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }) { Text(c.title + (c.detail?.let { " · $it" } ?: "")) } }
             }
         })
+        if (subtitleOn) add(lookPage to { _ -> SubtitleLookPage(look, session::chooseSubtitleLook, onSaveStyled.takeIf { plainText && look != dev.nitrate.core.playback.SubtitleLook.FILE && look != dev.nitrate.core.playback.SubtitleLook.MINE }) })
         add(findSubtitlesPage to { back -> SubtitleSearch(repository, session, onDone = { lang -> session.reloadWithNewSubtitle(lang); onDone() }, onBack = back) })
     }
     return PlayerChoices(

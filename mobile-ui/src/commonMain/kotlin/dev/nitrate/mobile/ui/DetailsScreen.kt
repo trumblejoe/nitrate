@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.toArgb
 import dev.nitrate.mobile.ui.res.make_track_entry
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
@@ -181,6 +183,8 @@ private fun DetailsPage(actions: AppActions, itemId: String, seasonId: String?, 
     val backdrop = server.backdropUrl(item) ?: server.imageUrl(item, maxHeight = 1080)
     val headerStill = server.backdropUrl(item) == null && spoilerStill(item)
     val tint by rememberArtworkColor(backdrop)
+    // The same colour gives the show its own subtitle look (smart styling).
+    LaunchedEffect(tint, item.id) { tint?.let { actions.container.noteShowAccent(item, it.toArgb()) } }
     val records by actions.container.downloads.downloads.collectAsState(emptyList())
     val downloaded = remember(records) { records.map { it.itemId }.toSet() }
     val list = rememberLazyListState()

@@ -1,5 +1,6 @@
 package dev.nitrate.android
 
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.serializer
 import kotlinx.coroutines.launch
@@ -1384,6 +1385,36 @@ class AppContainer(
 
         override suspend fun picked(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, kind: dev.nitrate.core.model.StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int) =
             rememberPick(item, setup.source.streams, kind, index, audioIndex, subtitleIndex, setup.labels, setup.originalLanguage, setup.ways.isNotEmpty())
+
+        override suspend fun subtitleLook(item: MediaItem) = subtitleLookFor(item)
+
+        override suspend fun setSubtitleLook(item: MediaItem, look: dev.nitrate.core.playback.SubtitleLook?) = rememberSubtitleLook(item, look)
+
+        override suspend fun showLook(item: MediaItem) = showLookFor(item)
+    }
+
+    /** Each show's artwork accent (ARGB) as the apps read it from its artwork (details page, player), for its smart subtitle look. */
+    private val showAccents = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Int>>(emptyMap())
+
+    /** The apps note a show's artwork accent when they have it, for [showLookFor]. */
+    fun noteShowAccent(item: MediaItem, argb: Int) {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        showAccents.update { (it - key + (key to argb)).let { m -> if (m.size > 200) m - m.keys.first() else m } }
+    }
+
+    /** [item]'s show's own look for smart subtitles: its artwork's accent (when the app has read it) and its genres. */
+    fun showLookFor(item: MediaItem): dev.nitrate.core.playback.ShowLook =
+        dev.nitrate.core.playback.ShowLook.of(item.genres, showAccents.value[dev.nitrate.core.playback.TrackSelection.memoryKey(item)])
+
+    /** The subtitle look picked in the player for [item]'s show, or null to follow the device's. */
+    suspend fun subtitleLookFor(item: MediaItem): dev.nitrate.core.playback.SubtitleLook? =
+        runCatching { trackMemory.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()?.subtitleLook
+
+    /** Remembers the subtitle look picked in the player for [item]'s show (every episode; null follows the device again). */
+    suspend fun rememberSubtitleLook(item: MediaItem, look: dev.nitrate.core.playback.SubtitleLook?) {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        val before = runCatching { trackMemory.get(key) }.getOrNull() ?: dev.nitrate.core.playback.LanguageChoice(version = dev.nitrate.core.playback.TrackMemory.VERSION)
+        trackMemory.set(key, before.copy(subtitleLook = look))
     }
 
     /** The last track decision per title, for its playback log. */
@@ -1819,6 +1850,21 @@ class AppContainer(
     /** Makes a [kind] track (signs and songs, or foreign-language lines) beside [item]'s video from its full subtitle track [sourceIndex]. */
     suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix =
         server.makeTrack(item.id, kind, sourceIndex, previewId)
+
+    /**
+     * Save as a track (admins): [item]'s plain text subtitle track [index] in the smart look as this
+     * device draws it ([look], the device's subtitle style, the show's own look), written beside the
+     * video as a styled subtitle file for other players. Listed under the changes, with Undo.
+     */
+    suspend fun saveStyledTrack(item: MediaItem, source: dev.nitrate.core.model.MediaSource, index: Int, look: dev.nitrate.core.playback.SubtitleLook): dev.nitrate.core.diagnostics.TrackFix {
+        val text = server.subtitleText(item.id, source, index, "srt")
+        val foreign = runCatching { server.foreignLines(item.id, index) }.getOrDefault(emptyList())
+        val smart = if (look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE) look else dev.nitrate.core.playback.SubtitleLook.SMART
+        val script = dev.nitrate.core.playback.SmartSubtitles.toAss(
+            dev.nitrate.core.playback.SmartSubtitles.parse(text), foreign, playbackSettings.current().subtitleStyle, smart, showLookFor(item),
+        )
+        return server.saveStyledTrack(item.id, index, script)
+    }
 
     /** The lines a track would have, for the admin to look over before it is written. */
     suspend fun previewTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =

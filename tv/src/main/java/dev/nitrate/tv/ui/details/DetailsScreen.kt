@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import androidx.compose.ui.graphics.toArgb
 import androidx.tv.material3.ListItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -106,6 +107,8 @@ fun DetailsScreen(
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup = { _, s, _, _ -> s },
     /** Chooses the show's way of watching (`AppContainer.chooseWay`). */
     chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    /** Notes the title's artwork colour (ARGB) for its show's smart subtitle look (`AppContainer.noteShowAccent`). */
+    onArtColor: (MediaItem, Int) -> Unit = { _, _ -> },
     /** Plays from a point (a marked moment). */
     onPlayFrom: (MediaItem, Long) -> Unit = { i, _ -> onPlay(i, false) },
     /** The Chat choice in "What it starts with" (null: none, as before the Companion). */
@@ -155,6 +158,8 @@ fun DetailsScreen(
 
     // Its dialogs take the title's colour.
     val tint = dev.nitrate.tv.ui.effects.rememberArtColor(repository.backdropUrl(item) ?: repository.imageUrl(item, ImageKind.PRIMARY, 360))
+    // The same colour gives the show its own subtitle look (smart styling).
+    androidx.compose.runtime.LaunchedEffect(tint, item.id) { tint?.let { onArtColor(item, it.toArgb()) } }
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.partners.LocalPartnerProgress provides partnerProgress, dev.nitrate.tv.ui.lists.LocalDialogTint provides tint) {
     Box(Modifier.fillMaxSize()) {
         Backdrop(repository.backdropUrl(item), Modifier.fillMaxSize())

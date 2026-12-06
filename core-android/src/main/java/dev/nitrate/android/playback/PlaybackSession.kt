@@ -478,7 +478,8 @@ class PlaybackSession(
         val codec = s.codec?.lowercase()
         return when {
             s.delivery == SubtitleDelivery.ENCODE -> "Burned into the picture by the server"
-            drawsWithLibass(p) -> "Styled (ASS), drawn by libass as the file styles them"
+            drawsWithLibass(p) && !dev.nitrate.core.playback.isStyledSubtitle(codec) -> "Text (${codec?.uppercase() ?: "?"}), smart styling (${_subtitleLook.value.name.lowercase()}) drawn by libass"
+            drawsWithLibass(p) -> "Styled (ASS), drawn by libass " + if (assRestyled) "with its dialogue in your style (hard to read as made)" else "as the file styles them"
             pictureFile(p) != null -> "Picture subtitles (PGS) from the server as a file, drawn here as the disc drew them"
             dev.nitrate.core.playback.isStyledSubtitle(codec) -> "Styled (ASS), shown " + if (styledMode == dev.nitrate.core.playback.StyledSubtitles.MINE) "in your subtitle style" else "more simply"
             codec in setOf("pgssub", "pgs", "dvdsub", "dvbsub", "vobsub", "sup") -> "Picture subtitles (${codec?.uppercase()}), as the disc drew them"
@@ -1002,12 +1003,17 @@ class PlaybackSession(
                 profile7 = runCatching { dev.nitrate.core.playback.CapabilityRules.profile7(capabilities(), s) }.getOrDefault(dev.nitrate.core.playback.Profile7Playback.BASE_LAYER)
                 profile7Settings = s
                 val mode = s.subtitleStyle.styled
-                if (mode != styledMode) {
+                val styleChanged = s.subtitleStyle != subtitleStyleNow
+                subtitleStyleNow = s.subtitleStyle
+                if (styleChanged && !showHasLook) _subtitleLook.value = s.subtitleStyle.look
+                if (mode != styledMode || styleChanged) {
                     styledMode = mode
                     _plan.value?.let { applySelection(it); updateAss(it) }
                 }
             }
         }
+        // Each title's subtitle look: its show's own when picked in the player, else the device's.
+        scope.launch { _item.collect { item -> if (item != null) refreshLook(item) } }
         // Tunneled playback, when the device's settings ask for it (the player picks it only
         // when the device's decoders can tunnel this video and audio).
         scope.launch {
@@ -2245,16 +2251,81 @@ class PlaybackSession(
     @Volatile private var styledMode = dev.nitrate.core.playback.StyledSubtitles.FILE
     private var assJob: Job? = null
 
+    // ---- Smart subtitle styling ----
+
+    /** The device's subtitle style, as last read from the settings. */
+    @Volatile private var subtitleStyleNow = dev.nitrate.core.playback.SubtitleStyle()
+
+    /** Whether the current title's show has its own subtitle look picked in the player. */
+    @Volatile private var showHasLook = false
+
+    /** The current title's show's own look (its artwork's accent and genres). */
+    @Volatile private var showLookNow = dev.nitrate.core.playback.ShowLook.PLAIN
+
+    /** Whether libass is drawing a styled file with its dialogue restyled (hard to read as made). */
+    @Volatile private var assRestyled = false
+
+    private val _subtitleLook = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
+
+    /** The subtitle look in use for this title: the show's own when picked in the player, else the device's. */
+    val subtitleLook: StateFlow<dev.nitrate.core.playback.SubtitleLook> = _subtitleLook
+
+    /** The fonts shipped with the app for smart subtitles, read once. */
+    private val bundledFonts: List<Pair<String, ByteArray>> by lazy {
+        dev.nitrate.core.playback.SubtitleFont.allFiles.mapNotNull { f -> runCatching { f to appContext.assets.open("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$f").use { it.readBytes() } }.getOrNull() }
+    }
+
+    /** Reads [item]'s show's subtitle look and own look, then redraws its subtitles if they changed. */
+    private suspend fun refreshLook(item: dev.nitrate.core.model.MediaItem) {
+        val picked = runCatching { trackDecider?.subtitleLook(item) }.getOrNull()
+        showHasLook = picked != null
+        showLookNow = runCatching { trackDecider?.showLook(item) }.getOrNull() ?: dev.nitrate.core.playback.ShowLook.of(item.genres, null)
+        val look = picked ?: subtitleStyleNow.look
+        if (look != _subtitleLook.value) {
+            _subtitleLook.value = look
+            _plan.value?.let { applySelection(it); updateAss(it) }
+        }
+    }
+
+    /**
+     * The player's subtitle look for this show (every episode): smart styling, the file's own
+     * styling, my style only, or smart styling in my colours. Redraws at once.
+     */
+    fun chooseSubtitleLook(look: dev.nitrate.core.playback.SubtitleLook) {
+        val item = _item.value
+        showHasLook = true
+        _subtitleLook.value = look
+        log("Subtitle look for this show: ${look.name.lowercase()}")
+        _plan.value?.let { applySelection(it); updateAss(it) }
+        if (item != null) scope.launch { runCatching { trackDecider?.setSubtitleLook(item, look) } }
+    }
+
+    /** Plain text subtitle codecs smart styling draws (SRT, WebVTT, MP4 text). */
+    private fun isSmartText(codec: String?) = dev.nitrate.core.playback.isPlainTextSubtitle(codec)
+
     /** Tracks libass couldn't load: Media3 shows those its simpler way. */
     private val assFailed = mutableSetOf<String>()
 
     private fun assKey(p: PlaybackPlan) = "${p.itemId}/${p.mediaSourceId}/${p.subtitleIndex}"
 
-    /** Whether libass draws [p]'s subtitle: ASS/SSA, shown as the file styles it, not burned in, and libass is built in. */
+    /** The key of what libass draws: the track, and the look and style it was drawn in. */
+    private fun drawKey(p: PlaybackPlan) = "${assKey(p)}/${_subtitleLook.value}/${subtitleStyleNow.hashCode()}/${showLookNow.hashCode()}"
+
+    /**
+     * Whether libass draws [p]'s subtitle (built in, not burned in by the server): a styled (ASS/SSA)
+     * file in any look but My style only, when styled files are drawn as the file styles them; a plain
+     * text track in the smart looks, as a script made from it ([dev.nitrate.core.playback.SmartSubtitles]).
+     */
     private fun drawsWithLibass(p: PlaybackPlan): Boolean {
-        if (!AssSubtitleView.isAvailable || styledMode != dev.nitrate.core.playback.StyledSubtitles.FILE) return false
+        if (!AssSubtitleView.isAvailable) return false
         val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex } ?: return false
-        return dev.nitrate.core.playback.isStyledSubtitle(stream.codec) && stream.delivery != SubtitleDelivery.ENCODE && assKey(p) !in assFailed
+        if (stream.delivery == SubtitleDelivery.ENCODE || assKey(p) in assFailed) return false
+        val look = _subtitleLook.value
+        return if (dev.nitrate.core.playback.isStyledSubtitle(stream.codec)) {
+            look != dev.nitrate.core.playback.SubtitleLook.MINE && styledMode == dev.nitrate.core.playback.StyledSubtitles.FILE
+        } else {
+            isSmartText(stream.codec) && (look == dev.nitrate.core.playback.SubtitleLook.SMART || look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE)
+        }
     }
 
     /** Loads (or drops) the libass track for [p]: the whole script and its fonts, from the download or the server. */
@@ -2265,17 +2336,39 @@ class PlaybackSession(
             _assTrack.value = null
             return
         }
-        val key = assKey(p)
+        val key = drawKey(p)
         if (_assTrack.value?.key == key) return
         assJob?.cancel()
         val itemId = p.itemId
         val index = p.subtitleIndex
+        val look = _subtitleLook.value
+        val style = subtitleStyleNow
+        val show = showLookNow
+        val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == index }
+        val styledFile = dev.nitrate.core.playback.isStyledSubtitle(stream?.codec)
         assJob = scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
+                    if (!styledFile) {
+                        // A plain text track in a smart look: a script made from its lines, the bundled fonts.
+                        val local = p.externalSubtitles.firstOrNull { it.streamIndex == index && it.url.startsWith("/") && it.mimeType != MimeTypes.TEXT_SSA }?.url
+                        val text = local?.let { File(it).readText() } ?: fetchText(server.subtitleFileUrl(itemId, p.source, index, "srt"))
+                        val foreign = if (localProgress != null) emptyList()
+                        else kotlinx.coroutines.withTimeoutOrNull(4_000) { runCatching { server.foreignLines(itemId, index) }.getOrNull() }.orEmpty()
+                        val cues = dev.nitrate.core.playback.SmartSubtitles.parse(text)
+                        val script = dev.nitrate.core.playback.SmartSubtitles.toAss(cues, foreign, style, look, show)
+                        assRestyled = false
+                        log("Smart subtitles: ${cues.size} lines, ${foreign.size} in another language, ${look.name.lowercase()}, ${show.font.family}")
+                        return@withContext AssTrack(key, script.encodeToByteArray(), bundledFonts)
+                    }
                     val local = p.assScripts[index]
                         ?: p.externalSubtitles.firstOrNull { it.streamIndex == index && it.url.startsWith("/") && it.mimeType == MimeTypes.TEXT_SSA }?.url
-                    val script = local?.let { File(it).readBytes() } ?: fetchBytes(server.subtitleFileUrl(itemId, p.source, index, "ass"))
+                    val raw = local?.let { File(it).readBytes() } ?: fetchBytes(server.subtitleFileUrl(itemId, p.source, index, "ass"))
+                    // The smart looks keep a fansub as made unless its dialogue is hard to read.
+                    val styled = dev.nitrate.core.playback.FansubReadability.forLook(raw.decodeToString(), look, style)
+                    val restyled = styled != raw.decodeToString()
+                    assRestyled = restyled
+                    val script = if (restyled) styled.encodeToByteArray() else raw
                     val fonts = if (p.fontFiles.isNotEmpty()) {
                         p.fontFiles.mapNotNull { path -> runCatching { File(path).name to File(path).readBytes() }.getOrNull() }
                     } else if (localProgress == null) {
@@ -2283,10 +2376,10 @@ class PlaybackSession(
                             runCatching { (a.fileName ?: "font-${a.index}") to fetchBytes(server.attachmentUrl(itemId, p.source, a.index)) }.getOrNull()
                         }
                     } else emptyList()
-                    AssTrack(key, script, fonts)
+                    AssTrack(key, script, if (restyled) fonts + bundledFonts else fonts)
                 }
             }.onSuccess { track ->
-                log("Styled subtitles drawn by libass (${track.script.size / 1024} KB, ${track.fonts.size} fonts)")
+                log("Subtitles drawn by libass (${track.script.size / 1024} KB, ${track.fonts.size} fonts${if (assRestyled) ", dialogue restyled" else ""})")
                 _assTrack.value = track
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e

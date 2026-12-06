@@ -22,6 +22,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -169,6 +172,84 @@ class DesktopPlayerSession(
 
     private var tracks: TrackSetup? = null
 
+    // ---- Smart subtitle styling ----
+
+    private val _subtitleLook = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
+
+    /** The subtitle look in use for this title: its show's own when picked in the player, else this PC's. */
+    val subtitleLook: StateFlow<dev.nitrate.core.playback.SubtitleLook> = _subtitleLook
+
+    /** Whether the current title's show has its own subtitle look picked in the player. */
+    private var showHasLook = false
+    private var smartJob: Job? = null
+
+    init {
+        // The PC's subtitle style and default look: applied again whenever they change.
+        scope.launch {
+            container.playbackSettings.settings.map { it.subtitleStyle }.distinctUntilChanged().collect { style ->
+                if (!showHasLook) _subtitleLook.value = style.look
+                applySubtitles()
+            }
+        }
+    }
+
+    /** The player's subtitle look for this show (every episode): redrawn at once. */
+    fun chooseSubtitleLook(look: dev.nitrate.core.playback.SubtitleLook) {
+        showHasLook = true
+        _subtitleLook.value = look
+        _item.value?.let { item -> scope.launch { runCatching { container.rememberSubtitleLook(item, look) } } }
+        applySubtitles()
+    }
+
+    /** Reads the title's show's subtitle look (its own, else this PC's) before its subtitles are drawn. */
+    private suspend fun readLook(item: MediaItem) {
+        val picked = runCatching { container.subtitleLookFor(item) }.getOrNull()
+        showHasLook = picked != null
+        _subtitleLook.value = picked ?: container.playbackSettings.current().subtitleStyle.look
+    }
+
+    /**
+     * Sets this PC's subtitle style on mpv, and in the smart looks shows a script made here in place
+     * of the track's own: a plain text track styled line by line, or a fansub whose dialogue is hard to
+     * read with that dialogue restyled. Every other way, the track's own shows.
+     */
+    private fun applySubtitles() {
+        val p = _plan.value ?: return
+        val item = _item.value ?: return
+        smartJob?.cancel()
+        smartJob = scope.launch {
+            val style = container.playbackSettings.current().subtitleStyle
+            val look = _subtitleLook.value
+            player.setSubtitleStyle(dev.nitrate.core.playback.MpvSubtitleOptions.of(style, look, if (p.fontFiles.isEmpty()) DesktopSubtitleFonts.dir() else null))
+            val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex }
+            val trackId = MpvTracks.subtitleId(p, p.subtitleIndex)
+            val smart = look == dev.nitrate.core.playback.SubtitleLook.SMART || look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE
+            val script = if (stream == null || !smart || stream.delivery == dev.nitrate.core.model.SubtitleDelivery.ENCODE) null
+            else withContext(Dispatchers.IO) { runCatching { smartScript(p, item, stream, look, style) }.getOrNull() }
+            // mpv adds a subtitle file only to a loaded file.
+            kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.state.value.loaded) delay(100) }
+            if (script == null) { player.setStyledSubtitle(null, trackId); return@launch }
+            val file = java.io.File(System.getProperty("java.io.tmpdir"), "nitrate-smart-${p.itemId}-${p.subtitleIndex}.ass")
+            withContext(Dispatchers.IO) { file.writeText(script) }
+            player.setStyledSubtitle(file.absolutePath, trackId)
+        }
+    }
+
+    /** The script to show for [stream] in a smart look, or null when the track's own shows as it is. */
+    private suspend fun smartScript(p: PlaybackPlan, item: MediaItem, stream: dev.nitrate.core.model.MediaStream, look: dev.nitrate.core.playback.SubtitleLook, style: dev.nitrate.core.playback.SubtitleStyle): String? {
+        val index = stream.index
+        if (dev.nitrate.core.playback.isPlainTextSubtitle(stream.codec)) {
+            val local = p.externalSubtitles.firstOrNull { it.streamIndex == index && !it.url.startsWith("http") }?.url
+            val text = local?.let { java.io.File(it).readText() } ?: server.subtitleText(p.itemId, p.source, index, "srt")
+            val foreign = if (download != null) emptyList() else runCatching { server.foreignLines(p.itemId, index) }.getOrDefault(emptyList())
+            return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), foreign, style, look, container.showLookFor(item))
+        }
+        if (!dev.nitrate.core.playback.isStyledSubtitle(stream.codec)) return null
+        val local = p.assScripts[index]
+        val raw = local?.let { java.io.File(it).readText() } ?: server.subtitleText(p.itemId, p.source, index, "ass")
+        return dev.nitrate.core.playback.FansubReadability.forLook(raw, look, style).takeIf { it != raw }
+    }
+
     /** What the track lists know beyond the file's labels (kinds, the household's recommendation), for the playing file. */
     fun trackLabels(plan: dev.nitrate.core.model.PlaybackPlan?): dev.nitrate.core.playback.TrackLabels? =
         tracks?.takeIf { plan != null && it.source.id == plan.source.id }?.labels
@@ -264,7 +345,9 @@ class DesktopPlayerSession(
             val start = dev.nitrate.core.playback.AvSync.delayFor(settings, key, null)
             if (start != 0) setAudioDelay(start)
         }
+        _item.value?.let { readLook(it) }
         _plan.value = p
+        applySubtitles()
         PlayingMarker.described(dev.nitrate.core.diagnostics.PlayedFile.describe(p))
         _ended.value = false
         _error.value = null
@@ -629,6 +712,7 @@ class DesktopPlayerSession(
             if (inPlace) {
                 if (kind == StreamKind.AUDIO) MpvTracks.audioId(p, index)?.let(player::setAudio) else player.setSubtitle(MpvTracks.subtitleId(p, index))
                 _plan.value = p.copy(audioIndex = audio, subtitleIndex = subtitle)
+                if (kind == StreamKind.SUBTITLE) applySubtitles()
                 if (reported && download == null) runCatching { server.reportProgress(_plan.value!!, currentMs(), isPaused = isPaused) }
                 return@launch
             }

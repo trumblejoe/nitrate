@@ -39,6 +39,34 @@ object OpenSource {
             note = "Portions of this software are copyright © The FreeType Project (www.freetype.org). All rights reserved. " +
                 "Used by libass to draw subtitle fonts.",
         ),
+        OpenSourceComponent(
+            "Noto Sans", "SIL Open Font License 1.1", "OFL-notosans.txt", "https://github.com/notofonts/latin-greek-cyrillic",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Noto Serif", "SIL Open Font License 1.1", "OFL-notoserif.txt", "https://github.com/notofonts/latin-greek-cyrillic",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "EB Garamond", "SIL Open Font License 1.1", "OFL-ebgaramond.txt", "https://github.com/octaviopardo/EBGaramond12",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Exo 2", "SIL Open Font License 1.1", "OFL-exo2.txt", "https://github.com/googlefonts/Exo-2.0",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Nunito", "SIL Open Font License 1.1", "OFL-nunito.txt", "https://github.com/googlefonts/nunito",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Roboto Condensed", "SIL Open Font License 1.1", "OFL-robotocondensed.txt", "https://github.com/googlefonts/roboto-classic",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
+        OpenSourceComponent(
+            "Courier Prime", "SIL Open Font License 1.1", "OFL-courierprime.txt", "https://github.com/quoteunquoteapps/CourierPrime",
+            note = "Typeface for smart subtitle styling (regular and italic), unchanged.",
+        ),
         OpenSourceComponent("HarfBuzz", "MIT License (\"Old MIT\")", "MIT-HarfBuzz.txt", "https://harfbuzz.github.io",
             note = "Text shaping for libass."),
         OpenSourceComponent(

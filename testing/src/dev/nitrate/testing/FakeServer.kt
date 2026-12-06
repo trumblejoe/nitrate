@@ -228,6 +228,12 @@ class FakeServer : MediaServer {
         "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
     )
     override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = trackPreview
+    /** Foreign-language stretches per title, for smart subtitle styling. */
+    var foreignLineSpans = mapOf<String, List<dev.nitrate.core.playback.LineSpan>>()
+    override suspend fun foreignLines(itemId: String, index: Int) = foreignLineSpans[itemId].orEmpty()
+    override suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String) =
+        dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_400_000L, "joe", itemId, "styled", madeFile = "Styled.ass",
+            lines = script.lines().count { it.startsWith("Dialogue:") }).also { trackFixesMade.add(0, it) }
     override suspend fun undoTrackFix(id: String) = trackFixesMade.first { it.id == id }.copy(undone = true).also { u -> trackFixesMade.replaceAll { if (it.id == id) u else it } }
 
 

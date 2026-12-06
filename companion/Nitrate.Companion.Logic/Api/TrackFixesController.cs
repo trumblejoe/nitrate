@@ -20,10 +20,17 @@ public record TagChangeIn(int Index, bool? Default, bool? Forced);
 /// <param name="Changes">Each track's new tags.</param>
 public record FixTagsIn(Guid ItemId, IReadOnlyList<TagChangeIn>? Changes);
 
+/// <summary>A smart-styled script to save beside a title (Save as a track).</summary>
+/// <param name="ItemId">The title.</param>
+/// <param name="SourceIndex">The text subtitle track it was styled from (its language names the file).</param>
+/// <param name="Script">The whole ASS script.</param>
+public record SaveStyledIn(Guid ItemId, int SourceIndex, string? Script);
+
 /// <summary>A track to make from a full one.</summary>
 /// <param name="ItemId">The title.</param>
 /// <param name="Kind">"signs" or "foreign".</param>
 /// <param name="SourceIndex">The full subtitle track's stream index.</param>
+/// <param name="PreviewId">A preview's id: the track is made from its lines.</param>
 public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? PreviewId = null);
 
 /// <summary>Why a fix could not be made, in words for the admin.</summary>
@@ -90,6 +97,21 @@ public class TrackFixesController : ControllerBase
         _ = cancellationToken;
         using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
         return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.PreviewId)).ConfigureAwait(false);
+    }
+
+    /// <summary>Saves an app's smart-styled script beside the title as a new subtitle file (Save as a track).</summary>
+    [HttpPost("Styled")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<TrackFixOut>> SaveStyled([FromBody] SaveStyledIn body)
+    {
+        if (Admin() is not { } user)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden);
+        }
+
+        return await Run(() => _fixer.SaveStyledAsync(user.Username, body.ItemId, body.SourceIndex, body.Script ?? string.Empty)).ConfigureAwait(false);
     }
 
     /// <summary>The lines a track would have, nothing written: its id then makes the track from them (Track with PreviewId).</summary>

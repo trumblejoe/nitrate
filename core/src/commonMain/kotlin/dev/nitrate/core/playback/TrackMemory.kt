@@ -19,6 +19,8 @@ data class LanguageChoice(
     val way: WayOfWatching? = null,
     /** The show's original language when the choice was made, for the starting point of other shows in it. */
     val originalLanguage: String? = null,
+    /** The subtitle look picked in the player for this show ([SubtitleLook]); null follows the device's. */
+    val subtitleLook: SubtitleLook? = null,
     /**
      * 2: only what the user picked is set, the rest is left to the server's settings. Earlier
      * choices (0) also pinned whatever happened to be playing for the other kind, so they're ignored.
@@ -62,6 +64,9 @@ object TrackMemory {
      * when they don't say (a switch between two tracks of the same kind keeps the way and only the
      * preferred track changes).
      */
+    /** The subtitle look for a title: the show's own when one was picked, else the device's ([SubtitleStyle.look]). */
+    fun lookFor(choice: LanguageChoice?, style: SubtitleStyle): SubtitleLook = choice?.subtitleLook ?: style.look
+
     fun withWay(choice: LanguageChoice, way: WayOfWatching?, originalLanguage: String?): LanguageChoice =
         choice.copy(way = way ?: choice.way, originalLanguage = Languages.normal(originalLanguage) ?: choice.originalLanguage)
 

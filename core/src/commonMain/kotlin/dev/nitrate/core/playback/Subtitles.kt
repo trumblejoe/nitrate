@@ -14,6 +14,14 @@ data class SubtitleStyle(
     val bottomMargin: Float = 0.08f,
     /** How styled (ASS/SSA) subtitles look; other subtitles always use this style. */
     val styled: StyledSubtitles = StyledSubtitles.FILE,
+    /** The subtitle look on this device, for shows without their own ([LanguageChoice.subtitleLook]). */
+    val look: SubtitleLook = SubtitleLook.SMART,
+    /** Sound descriptions in the smart looks. */
+    val sounds: SoundDescriptions = SoundDescriptions.DIM,
+    /** Speaker names in the smart looks. */
+    val speakers: SpeakerNames = SpeakerNames.SHOW,
+    /** The typeface: chosen by each show's genres ([SubtitleFont.AUTO]), or one for every show. */
+    val font: SubtitleFont = SubtitleFont.AUTO,
 ) {
     companion object {
         val COLORS = listOf(0xFFFFFFFF to "White", 0xFFFFE680 to "Yellow", 0xFF9EE7FF to "Cyan", 0xFFB7F5B0 to "Green")
@@ -29,6 +37,12 @@ enum class StyledSubtitles(val label: String, val detail: String) {
     EXACT("Drawn into the picture by the server", "Exactly as styled, but the server converts the video while they are on"),
     MINE("In my subtitle style", "Like any other subtitles"),
 }
+
+/** This style as the player applies it in [look]: My style only shows styled (ASS) files in it too. */
+fun SubtitleStyle.forLook(look: SubtitleLook): SubtitleStyle = if (look == SubtitleLook.MINE) copy(styled = StyledSubtitles.MINE) else this
+
+/** Whether a subtitle codec is plain text that smart styling draws (SRT, WebVTT, MP4 text). */
+fun isPlainTextSubtitle(codec: String?): Boolean = codec?.lowercase() in setOf("subrip", "srt", "webvtt", "vtt", "mov_text", "tx3g", "text")
 
 /** Whether a subtitle codec carries its own styling (ASS/SSA). */
 fun isStyledSubtitle(codec: String?): Boolean = codec?.lowercase() in setOf("ass", "ssa")

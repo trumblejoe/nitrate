@@ -462,6 +462,12 @@ interface MediaServer {
      */
     suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
+    /** The stretches of [itemId]'s text subtitle track [index] spoken in another language (Companion `smartlines`), for smart subtitle styling. */
+    suspend fun foreignLines(itemId: String, index: Int): List<dev.nitrate.core.playback.LineSpan> = emptyList()
+
+    /** Saves a smart-styled [script] beside [itemId]'s video as a new subtitle track (admins; Save as a track). */
+    suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+
     /** The lines such a track would have, nothing written yet; throws [dev.nitrate.core.diagnostics.TrackFixRefused] when there are none. */
     suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview = throw UnsupportedOperationException()
 
@@ -1380,6 +1386,9 @@ interface MediaServer {
 
     /** A subtitle stream (embedded or external) as a standalone file in [format]: srt, ass or vtt. */
     fun subtitleFileUrl(itemId: String, source: MediaSource, streamIndex: Int, format: String): String = unsupported()
+
+    /** A subtitle stream's text as the server gives it in [format] ("srt", "ass"). */
+    suspend fun subtitleText(itemId: String, source: MediaSource, streamIndex: Int, format: String): String = unsupported()
 
     /** A file carried inside the media file (a font, for styled subtitles). */
     fun attachmentUrl(itemId: String, source: MediaSource, index: Int): String = unsupported()

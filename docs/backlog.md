@@ -57,3 +57,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Offer a memory dump after a native crash on Windows (WER `LocalDumps` for Nitrate.exe), saved for the person to send by hand, never sent automatically (too big and too personal).
 - Release key: add NITRATE_KEYSTORE_* secrets so stable and beta are signed privately under the plain app ids and the "Nitrate" Windows product (one reinstall from the .dev apps and "Nitrate Dev", then betas switch on and off as now).
 - Try on the 4-screen AMD PC: the own-window player's overlay window (controls showing, following moves, full screen, picture in picture and other screens, keys and focus after Alt+Tab, no crash on Play).
+- Smart subtitle styling stage 2: signs typeset onto the picture's own sign (found in the frame, rotated and coloured with it), for SRT signs and for plain ASS sign lines.
+- Smart subtitle styling stages 3 and 4: per-scene placement away from faces and burned-in text, and per-show tuning learned from the household's choices (as in the design).
+- Smart subtitle styling on real devices: libass with the bundled typefaces on a low-end TV, the line kinds on real SRT tracks (Game of Thrones Dothraki, Psycho-Pass signs), the accent colour from real artwork, and the iPhone overlay's sizes beside Apple's own subtitles.
+- Smart subtitle styling in mpv on iPhone (`MpvSubtitleOptions` and `sub-add` as on Windows) and bundled typefaces for the iPhone overlay.

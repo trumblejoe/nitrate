@@ -4,6 +4,7 @@ import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import kotlinx.coroutines.flow.map
 import dev.nitrate.android.playback.applySubtitleStyle
+import dev.nitrate.core.playback.forLook
 import dev.nitrate.android.playback.assSubtitles
 import dev.nitrate.android.playback.pictureSubtitles
 import dev.nitrate.android.playback.showCover
@@ -579,6 +580,7 @@ fun PlayerScreen(
     var actionSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     // What the subtitle view was last styled with (a plain holder: not state, nothing redraws for it).
     val subtitleLook = remember { arrayOfNulls<Any>(1) }
+    val lookNow by session.subtitleLook.collectAsState()
     var buttonsRow by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var playerBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -707,10 +709,10 @@ fun PlayerScreen(
             },
             update = {
                 // Restyled only when something about it changed (each restyle lays the subtitles out again).
-                val look = listOf(settingsNow.subtitleStyle, plan?.styledSubtitle == true, subtitleLift, it.height)
+                val look = listOf(settingsNow.subtitleStyle, lookNow, plan?.styledSubtitle == true, subtitleLift, it.height)
                 if (look != subtitleLook[0]) {
                     subtitleLook[0] = look
-                    it.applySubtitleStyle(settingsNow.subtitleStyle, plan?.styledSubtitle == true)
+                    it.applySubtitleStyle(settingsNow.subtitleStyle.forLook(lookNow), plan?.styledSubtitle == true)
                     // Above the action pop-up or the controls, never under them (and never lower than the user's own margin).
                     if (subtitleLift > 0.dp && it.height > 0) {
                         it.subtitleView?.setBottomPaddingFraction(maxOf(settingsNow.subtitleStyle.bottomMargin, with(density) { subtitleLift.toPx() } / it.height))
@@ -1023,7 +1025,17 @@ fun PlayerScreen(
                     onPerson = { person = it },
                     choices = rememberPlayerChoices(session, playbackSettings, repository, sleepAt, sleepAtEndState.value,
                         onSleep = { at, end -> sleepAt = at; sleepAtEndState.value = end }, onDone = { panel = Panel.NONE },
-                        frameRate = frameRateOverride, onFrameRate = { frameRateOverride = it }, displayHz = rememberDisplayHz()),
+                        frameRate = frameRateOverride, onFrameRate = { frameRateOverride = it }, displayHz = rememberDisplayHz(),
+                        onSaveStyled = watchGroups?.takeIf { c ->
+                            c.account.value?.isAdmin == true && c.companion.value?.features?.contains(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) == true
+                        }?.let { c ->
+                            suspend {
+                                val pl = session.plan.value
+                                val title = item
+                                if (pl != null && title != null) c.saveStyledTrack(title, pl.source, pl.subtitleIndex, session.subtitleLook.value)
+                                Unit
+                            }
+                        }),
                 ),
                 // Never reopens on the episodes or collection (spoilers): Settings instead.
                 initial = moreTab?.takeIf { it != "siblings" },

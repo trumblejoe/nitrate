@@ -440,6 +440,18 @@ private fun LazyListScope.advancedPage(
 
 }
 
+/** A subtitle typeface's name on screen. */
+private fun fontName(font: dev.nitrate.core.playback.SubtitleFont): Int = when (font) {
+    dev.nitrate.core.playback.SubtitleFont.AUTO -> R.string.subtitle_font_auto
+    dev.nitrate.core.playback.SubtitleFont.SANS -> R.string.subtitle_font_sans
+    dev.nitrate.core.playback.SubtitleFont.SERIF -> R.string.subtitle_font_serif
+    dev.nitrate.core.playback.SubtitleFont.PERIOD -> R.string.subtitle_font_period
+    dev.nitrate.core.playback.SubtitleFont.TECHNICAL -> R.string.subtitle_font_technical
+    dev.nitrate.core.playback.SubtitleFont.ROUNDED -> R.string.subtitle_font_rounded
+    dev.nitrate.core.playback.SubtitleFont.CONDENSED -> R.string.subtitle_font_condensed
+    dev.nitrate.core.playback.SubtitleFont.TYPEWRITER -> R.string.subtitle_font_typewriter
+}
+
 private fun LazyListScope.subtitlesPage(
     settings: PlaybackSettings,
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
@@ -476,6 +488,46 @@ private fun LazyListScope.subtitlesPage(
             val heights = listOf(0.02f, 0.05f, 0.08f, 0.12f, 0.18f)
             ChoiceRow(stringResource(R.string.playback_settings_sub_height), "${(st.bottomMargin * 100).toInt()}%", null) {
                 update { it.copy(subtitleStyle = st.copy(bottomMargin = heights.firstOrNull { h -> h > st.bottomMargin + 0.001f } ?: heights.first())) }
+            }
+        }
+        // Smart styling: the device's default look, then what the smart looks do.
+        item {
+            val st = settings.subtitleStyle
+            val looks = dev.nitrate.core.playback.SubtitleLook.entries
+            val names = mapOf(
+                dev.nitrate.core.playback.SubtitleLook.SMART to R.string.subtitle_look_smart,
+                dev.nitrate.core.playback.SubtitleLook.FILE to R.string.subtitle_look_file,
+                dev.nitrate.core.playback.SubtitleLook.MINE to R.string.subtitle_look_mine,
+                dev.nitrate.core.playback.SubtitleLook.SMART_MINE to R.string.subtitle_look_smart_mine,
+            )
+            ChoiceRow(stringResource(R.string.subtitle_settings_look), stringResource(names.getValue(st.look)), stringResource(R.string.subtitle_settings_look_note)) {
+                update { it.copy(subtitleStyle = st.copy(look = looks[(st.look.ordinal + 1) % looks.size])) }
+            }
+        }
+        item {
+            val st = settings.subtitleStyle
+            val all = dev.nitrate.core.playback.SubtitleFont.entries
+            ChoiceRow(stringResource(R.string.subtitle_settings_font), stringResource(fontName(st.font)), null) {
+                update { it.copy(subtitleStyle = st.copy(font = all[(st.font.ordinal + 1) % all.size])) }
+            }
+        }
+        item {
+            val st = settings.subtitleStyle
+            val all = dev.nitrate.core.playback.SoundDescriptions.entries
+            val name = when (st.sounds) {
+                dev.nitrate.core.playback.SoundDescriptions.SHOW -> R.string.subtitle_sounds_show
+                dev.nitrate.core.playback.SoundDescriptions.DIM -> R.string.subtitle_sounds_dim
+                dev.nitrate.core.playback.SoundDescriptions.HIDE -> R.string.subtitle_sounds_hide
+            }
+            ChoiceRow(stringResource(R.string.subtitle_settings_sounds), stringResource(name), null) {
+                update { it.copy(subtitleStyle = st.copy(sounds = all[(st.sounds.ordinal + 1) % all.size])) }
+            }
+        }
+        item {
+            val st = settings.subtitleStyle
+            val hidden = st.speakers == dev.nitrate.core.playback.SpeakerNames.HIDE
+            ChoiceRow(stringResource(R.string.subtitle_settings_speakers), stringResource(if (hidden) R.string.subtitle_speakers_hide else R.string.subtitle_speakers_show), stringResource(R.string.subtitle_settings_smart_note)) {
+                update { it.copy(subtitleStyle = st.copy(speakers = if (hidden) dev.nitrate.core.playback.SpeakerNames.SHOW else dev.nitrate.core.playback.SpeakerNames.HIDE)) }
             }
         }
         item {

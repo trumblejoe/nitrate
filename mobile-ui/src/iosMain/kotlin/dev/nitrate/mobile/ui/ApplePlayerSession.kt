@@ -99,6 +99,64 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     val secondSubtitle: StateFlow<Second?> = _second
     private var secondJob: Job? = null
 
+    /** One smart subtitle line drawn by Nitrate over Apple's player: when, what kind, and its pieces. */
+    data class SmartLine(val startMs: Long, val endMs: Long, val top: Boolean, val kind: dev.nitrate.core.playback.LineKind, val pieces: List<dev.nitrate.core.playback.SmartSubtitles.Piece>)
+
+    /** The smart subtitles drawn now (Apple's player shows none of its own then), with the show's look. */
+    data class Smart(val index: Int, val lines: List<SmartLine>, val show: dev.nitrate.core.playback.ShowLook, val look: dev.nitrate.core.playback.SubtitleLook)
+
+    private val _smart = MutableStateFlow<Smart?>(null)
+    val smartSubtitles: StateFlow<Smart?> = _smart
+    private var smartJob: Job? = null
+
+    private val _look = MutableStateFlow(dev.nitrate.core.playback.SubtitleLook.SMART)
+    /** The subtitle look for this show (the device's until one is picked in the player). */
+    val subtitleLook: StateFlow<dev.nitrate.core.playback.SubtitleLook> = _look
+
+    /**
+     * Picks the subtitle look for this show (every episode) and plays on from here with it: smart
+     * styling is drawn by Nitrate, the other looks by Apple's player.
+     */
+    fun chooseSubtitleLook(look: dev.nitrate.core.playback.SubtitleLook) {
+        val item = _item.value ?: return
+        val p = _plan.value ?: return
+        _look.value = look
+        scope.launch {
+            runCatching { container.rememberSubtitleLook(item, look) }
+            if (usingMpv || download != null) return@launch
+            runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex) }
+        }
+    }
+
+    /** Whether Nitrate draws stream [index] itself: a plain text track in a smart look, streamed in Apple's player. */
+    private fun drawsSmart(p: PlaybackPlan, index: Int?): Boolean {
+        if (index == null || index < 0 || download != null) return false
+        if (_look.value != dev.nitrate.core.playback.SubtitleLook.SMART && _look.value != dev.nitrate.core.playback.SubtitleLook.SMART_MINE) return false
+        val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == index } ?: return false
+        return dev.nitrate.core.playback.isPlainTextSubtitle(stream.codec) && stream.delivery != dev.nitrate.core.model.SubtitleDelivery.ENCODE
+    }
+
+    /** Loads stream [index]'s lines (the server's copy as SRT) and how each is drawn. */
+    private fun loadSmart(itemId: String, p: PlaybackPlan, index: Int) {
+        smartJob?.cancel()
+        _smart.value = null
+        val item = _item.value
+        smartJob = scope.launch {
+            runCatching {
+                val text = server.subtitleText(itemId, p.source, index, "srt")
+                val foreign = runCatching { server.foreignLines(itemId, index) }.getOrDefault(emptyList())
+                val style = container.playbackSettings.current().subtitleStyle
+                val show = item?.let { container.showLookFor(it) } ?: dev.nitrate.core.playback.ShowLook.PLAIN
+                val lines = dev.nitrate.core.playback.SmartSubtitles.parse(text).mapNotNull { cue ->
+                    val kind = dev.nitrate.core.playback.SmartSubtitles.kindOf(cue, foreign)
+                    val pieces = dev.nitrate.core.playback.SmartSubtitles.pieces(cue, kind, style)
+                    if (pieces.isEmpty()) null else SmartLine(cue.startMs, cue.endMs, cue.top, kind, pieces)
+                }
+                _smart.value = Smart(index, lines, show, _look.value)
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+        }
+    }
+
     private val _speed = MutableStateFlow(1f)
     val speed: StateFlow<Float> = _speed
 
@@ -307,6 +365,21 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         }
         mpv?.pause()
         _engine.value = IosEngine.APPLE
+        _item.value?.let { item -> _look.value = runCatching { container.subtitleLookFor(item) }.getOrNull() ?: container.playbackSettings.current().subtitleStyle.look }
+        // Smart styling: Apple's player shows no subtitles, Nitrate draws the track's lines over it.
+        val drawn = p.subtitleIndex.takeIf { drawsSmart(p, it) }
+        if (drawn != null) {
+            val bare = runCatching {
+                server.resolvePlayback(itemId, isAudio = false, startMs = startMs, audioIndex = p.audioIndex, subtitleIndex = -1, mediaSourceId = version, maxBitrate = limit)
+            }.getOrNull()
+            if (bare != null) {
+                p = bare.copy(subtitleIndex = drawn)
+                loadSmart(itemId, p, drawn)
+            }
+        } else {
+            smartJob?.cancel()
+            _smart.value = null
+        }
         val url = NSURL.URLWithString(p.url) ?: error(getString(Res.string.apple_player_session_bad_address))
         val headers = mapOf<Any?, Any?>("Authorization" to server.authorizationHeader())
         val asset = AVURLAsset(uRL = url, options = mapOf<Any?, Any?>(HEADER_FIELDS to headers))

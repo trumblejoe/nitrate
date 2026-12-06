@@ -204,6 +204,22 @@ class LibMpvPlayer(
     override fun setAudioDelay(ms: Int) { api.setProperty("audio-delay", formatSeconds(ms / 1000.0)) }
     override fun setSubtitleDelay(ms: Int) { api.setProperty("sub-delay", formatSeconds(ms / 1000.0)) }
 
+    /** Whether a script made on this device is showing (added with sub-add, removed again with sub-remove). */
+    @Volatile private var styledShowing = false
+
+    override fun setSubtitleStyle(options: List<Pair<String, String>>) {
+        options.forEach { (name, value) -> runCatching { api.setProperty(name, value) } }
+    }
+
+    override fun setStyledSubtitle(path: String?, trackId: Int) {
+        if (styledShowing) { runCatching { api.command("sub-remove") }; styledShowing = false }
+        if (path != null) {
+            runCatching { api.command("sub-add", path, "select", "Smart styling") }.onSuccess { styledShowing = true }
+        } else {
+            api.setProperty("sid", sid(trackId))
+        }
+    }
+
     override fun setAudioFilter(filter: String, channels: Int?) {
         // An upmix needs the output opened with that many channels; otherwise what the output takes.
         api.setProperty("audio-channels", when (channels) { null -> "auto-safe"; 4 -> "3.1"; 6 -> "5.1"; 8 -> "7.1"; else -> "auto-safe" })
