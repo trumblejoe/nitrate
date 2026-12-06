@@ -53,7 +53,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Starting ways of watching", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("For people who haven't chosen for a show yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     !available -> Text("Needs the Nitrate Companion on the server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
@@ -71,7 +71,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
         }
         if (available && ways != null && !easy) item {
             Text(
-                "A way set here is labelled Recommended in every track picker. Each person's own choices come first once they've chosen the same way for five shows of a language.",
+                "A way of watching set here is marked Recommended in every track list. A person's own choices take precedence once they have watched five shows in that language the same way.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
             )
@@ -97,7 +97,7 @@ fun WaysOfWatchingScreen(actions: AppActions) {
                             },
                             leadingContent = { RadioButton(selected = selected, onClick = null) },
                             headlineContent = { Text(way?.label ?: "Follow the household") },
-                            supportingContent = if (way == null) ({ Text("What most people here choose") }) else null,
+                            supportingContent = if (way == null) ({ Text("Uses the way most of the household chooses") }) else null,
                         )
                     }
                 }

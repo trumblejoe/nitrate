@@ -201,7 +201,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
                 Link("Skip marks", "Intros, recaps and credits found") { actions.nav.navigate(SkipMarksRoute) }
             }
             if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) item {
-                Link("Starting ways of watching", "Subtitles or dubbed, per original language") { actions.nav.navigate(WaysOfWatchingRoute) }
+                Link("Starting ways of watching", "Subtitled or dubbed, by original language") { actions.nav.navigate(WaysOfWatchingRoute) }
             }
             item { Link("Manage server", "Libraries, tasks, users") { actions.nav.navigate(ServerAdminRoute) } }
         }

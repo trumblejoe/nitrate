@@ -65,7 +65,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // How you watch this show, where it offers a real choice of sound (one way for every episode).
         if (s != null && s.ways.isNotEmpty()) {
-            TrackPill("How you watch", s.way?.let { s.describe(it) } ?: "Choose") { choosingWay = true }
+            TrackPill("How you watch", s.way?.let { s.describe(it) } ?: "Not set") { choosingWay = true }
         }
         // Easy mode keeps the way of watching and drops the per-episode track pills.
         if (s != null && !(easy && s.ways.isNotEmpty())) {
@@ -292,7 +292,7 @@ fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrat
                     supportingContent = { Text(setup.describe(way) + if (recommended) " · Recommended" else "") },
                 )
             }
-            Text("For every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Applies to every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

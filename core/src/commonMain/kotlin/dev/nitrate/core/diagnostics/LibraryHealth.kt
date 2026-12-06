@@ -33,9 +33,9 @@ enum class HealthCheck(val title: String, val explain: String) {
     UNMATCHED("Not identified", "Not matched online: no details or artwork to fetch."),
     NO_DESCRIPTION("Missing description", "No summary of what it's about."),
     MISSING_EPISODES("Missing episodes", "Episodes that have aired but aren't in the library."),
-    TRACK_TAGS("Tracks tagged wrongly", "Files whose default and forced tags contradict what their tracks hold. Nitrate goes by what they hold; it never changes files."),
-    SIGNS_TRACK("A signs and songs track would help", "Dubbed releases whose only \"signs\" track holds every line, or that lack the signs track other episodes have."),
-    ORIGINAL_UNKNOWN("Original language unknown", "Titles with sound in more than one language whose original language Jellyfin's details don't say, so Nitrate can't tell the original from a dub."),
+    TRACK_TAGS("Incorrectly tagged tracks", "Files whose default and forced tags contradict the contents of their tracks. Nitrate chooses tracks by their contents and leaves the files unchanged."),
+    SIGNS_TRACK("Missing signs and songs tracks", "Dubbed releases whose only signs or forced track contains the full dialogue, or which lack the signs and songs track found in other episodes."),
+    ORIGINAL_UNKNOWN("Original language unknown", "Titles with audio in more than one language and no original language in their Jellyfin metadata, so Nitrate cannot distinguish the original audio from a dub."),
 }
 
 /** What can be done about a finding (the ones changing the server need an admin). */

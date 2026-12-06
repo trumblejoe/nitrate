@@ -204,15 +204,15 @@ enum class WayOfWatching(val label: String) {
 
     val original: Boolean get() = this == ORIGINAL_SUBTITLES || this == ORIGINAL_ONLY
 
-    /** What it means for this show in plain words ("Japanese sound, English subtitles"). */
+    /** What it means for this show in plain words ("Japanese audio, English subtitles"). */
     fun describe(originalLanguage: String?, ownLanguage: String?): String {
         val orig = originalLanguage?.let(::languageName) ?: "Original"
         val own = ownLanguage?.let(::languageName)
         return when (this) {
-            ORIGINAL_SUBTITLES -> "$orig sound, ${own?.let { "$it subtitles" } ?: "subtitles"}"
-            DUB_SIGNS -> "${own ?: "Dubbed"} sound, on-screen text translated"
-            DUB -> "${own ?: "Dubbed"} sound, no subtitles"
-            ORIGINAL_ONLY -> "$orig sound, no subtitles"
+            ORIGINAL_SUBTITLES -> "$orig audio, ${own?.let { "$it subtitles" } ?: "subtitles"}"
+            DUB_SIGNS -> "${own ?: "Dubbed"} audio, on-screen text translated"
+            DUB -> "${own ?: "Dubbed"} audio, no subtitles"
+            ORIGINAL_ONLY -> "$orig audio, no subtitles"
         }
     }
 
@@ -628,12 +628,12 @@ object HouseholdLines {
 
     fun summary(line: HouseholdWay): String {
         val total = line.people.values.sum()
-        fun people(n: Int) = if (n == 1) "1 person" else "$n people"
         val set = line.way
         return if (set != null) {
-            set.label + if (total > 0) " · ${line.people[set] ?: 0} of $total ${if (total == 1) "person" else "people"} here watch this way" else ""
+            set.label + if (total > 0) " · chosen by ${line.people[set] ?: 0} of $total ${if (total == 1) "person" else "people"} in the household" else ""
         } else {
-            "Follow the household" + (line.starting?.let { " · now ${it.label}" } ?: "") + if (total > 0) " · ${people(total)}" else ""
+            "Follows the household" + (line.starting?.let { " (currently ${it.label})" } ?: "") + if (total > 0) " · ${if (total == 1) "1 person" else "$total people"}" else ""
         }
     }
+
 }

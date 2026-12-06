@@ -58,7 +58,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 Text("Starting ways of watching", style = MaterialTheme.typography.headlineMedium)
-                Text("For people who haven't chosen for a show yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
                     !available -> Text("Needs the Nitrate Companion on the server", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
@@ -98,7 +98,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
                             }
                         },
                         headlineContent = { Text(way?.label ?: "Follow the household") },
-                        supportingContent = if (way == null) ({ Text("What most people here choose") }) else null,
+                        supportingContent = if (way == null) ({ Text("Uses the way most of the household chooses") }) else null,
                         trailingContent = if (selected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (selected) Modifier.focusRequester(focus) else Modifier,
                     )

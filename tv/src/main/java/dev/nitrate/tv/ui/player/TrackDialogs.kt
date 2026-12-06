@@ -82,7 +82,7 @@ fun WayOfWatchingPanel(
                     modifier = if (chosen || (setup.way !in setup.ways && i == 0)) Modifier.focusRequester(focus) else Modifier,
                 )
             }
-            Text("For every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            Text("Applies to every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

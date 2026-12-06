@@ -451,7 +451,7 @@ class ScreenshotTest {
 
     /** Library health with the tracks checks: tags that contradict contents, by show and episode number only. */
     @Test fun libraryHealthTracks() = shoot("phone-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) },
-        act = { compose.onNodeWithText("Tracks tagged wrongly", substring = true).performClick() }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+        act = { compose.onNodeWithText("Incorrectly tagged tracks", substring = true).performClick() }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("phone-skip-detail") { dev.nitrate.mobile.ui.SkipDetailScreen(it, "show-west") }

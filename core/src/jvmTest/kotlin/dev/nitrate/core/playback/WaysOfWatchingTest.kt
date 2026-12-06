@@ -254,8 +254,8 @@ class WaysOfWatchingTest {
             HouseholdWay("fra", people = mapOf(WayOfWatching.DUB to 1)),
         )))
         assertEquals(listOf("Japanese", "Korean", "French", "Other languages"), lines.map { it.name })
-        assertEquals("Original with subtitles · 4 of 5 people here watch this way", lines[0].summary)
-        assertEquals("Follow the household", lines[1].summary)
-        assertEquals("Follow the household · now Dubbed · 1 person", lines[2].summary)
+        assertEquals("Original with subtitles · chosen by 4 of 5 people in the household", lines[0].summary)
+        assertEquals("Follows the household", lines[1].summary)
+        assertEquals("Follows the household (currently Dubbed) · 1 person", lines[2].summary)
     }
 }

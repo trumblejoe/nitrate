@@ -29,8 +29,8 @@ class TrackTagHealthTest {
         val facts = (5..7).associate { n -> "e2-$n" to TrackFacts("e2-$n", runtime, listOf(full(3), signs(4))) }
         val found = check(HealthTitle(show, true, true, emptyList(), tracks), facts)
         val forced = found.single { it.check == HealthCheck.TRACK_TAGS }
-        assertEquals("\"Forced\" on a full English subtitle", forced.detail)
-        assertEquals("Nitrate treats it as full subtitles", forced.instead)
+        assertEquals("Full English subtitles tagged as forced", forced.detail)
+        assertEquals("Nitrate treats the track as full subtitles", forced.instead)
         // Three episodes with the same problem read as one run, by number, not their names.
         assertEquals("Harbour Lights · S2 E5–E7", forced.label)
         assertTrue(found.none { "Secret" in it.label })
@@ -39,9 +39,9 @@ class TrackTagHealthTest {
     @Test fun `a signs track that holds every line in a dubbed release says a signs track would help`() {
         val tracks = listOf(episode(1) to listOf(audio(1, "jpn", true), audio(2, "eng"), sub(3, "eng", "Signs")))
         val found = check(HealthTitle(show, true, true, emptyList(), tracks), mapOf("e2-1" to TrackFacts("e2-1", runtime, listOf(full(3)))))
-        assertEquals("The only English \"signs\" track holds every line", found.single { it.check == HealthCheck.SIGNS_TRACK }.detail)
+        assertEquals("The only English signs track contains the full dialogue", found.single { it.check == HealthCheck.SIGNS_TRACK }.detail)
         // Japanese sound tagged default with no subtitles to show is listed too.
-        assertTrue(found.any { it.detail == "Japanese sound is default, no subtitles shown" })
+        assertTrue(found.any { it.detail == "Japanese audio set as default with no subtitles enabled" })
     }
 
     @Test fun `episodes lacking the signs track others have are listed`() {
@@ -58,13 +58,13 @@ class TrackTagHealthTest {
         val filmTracks = listOf(film to listOf(audio(1, "eng", true), sub(3, "eng"), sub(4, "eng")))
         val filmFacts = mapOf("m" to TrackFacts("m", 120 * 60_000L, listOf(SubtitleFacts(3, 1400, 50 * 60_000L, 1f), SubtitleFacts(4, 14, 40_000, 0.2f))))
         val lines = check(HealthTitle(film, true, true, emptyList(), filmTracks), filmFacts).single()
-        assertEquals("The English foreign-lines track isn't tagged forced", lines.detail)
+        assertEquals("English foreign-language subtitles not tagged as forced", lines.detail)
         assertEquals("The Long Road (2004)", lines.label)
 
         val korean = MediaItem("k", "Night Market", ItemKind.MOVIE, originalLanguage = "ko")
         val kFacts = mapOf("k" to TrackFacts("k", 100 * 60_000L, listOf(SubtitleFacts(3, 1200, 40 * 60_000L, 1f))))
         val noSubs = check(HealthTitle(korean, true, true, emptyList(), listOf(korean to listOf(audio(1, "kor", true), audio(2, "eng"), sub(3, "eng")))), kFacts).single()
-        assertEquals("Korean sound is default, no subtitles shown", noSubs.detail)
+        assertEquals("Korean audio set as default with no subtitles enabled", noSubs.detail)
 
         val unknown = korean.copy(originalLanguage = null)
         val found = check(HealthTitle(unknown, true, true, emptyList(), listOf(unknown to listOf(audio(1, "kor", true), audio(2, "eng"), sub(3, "eng", default = true)))), emptyMap())

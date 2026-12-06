@@ -163,7 +163,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Skip marks", "Intros · recaps · credits found") { nav.navigate(SkipMarksRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink("Starting ways of watching", "Subtitles or dubbed · per original language") { nav.navigate(WaysOfWatchingRoute) },
+                    dev.nitrate.tv.ui.settings.SettingsLink("Starting ways of watching", "Subtitled or dubbed · by original language") { nav.navigate(WaysOfWatchingRoute) },
                 ) else emptyList()) + listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Manage server", "Libraries · tasks · devices · users") { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),

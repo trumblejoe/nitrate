@@ -328,7 +328,7 @@ internal fun StartsWithLine(
     val easy = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
     val ways = s?.takeIf { it.ways.isNotEmpty() && chooseWay != null }
     val tracksShown = s != null && !(easy && ways != null)
-    val wayName = ways?.let { w -> w.way?.label ?: "Choose" }
+    val wayName = ways?.let { w -> w.way?.label ?: "Not set" }
     val parts = listOfNotNull(
         wayName?.let { "How you watch: $it" },
         s?.takeIf { tracksShown }?.let { "Audio: ${it.audioName}" }, s?.takeIf { tracksShown }?.let { "Subtitles: ${it.subtitleName}" }, if (versions) "Version: $versionName" else null,
@@ -344,7 +344,7 @@ internal fun StartsWithLine(
             Text("What it starts with", style = MaterialTheme.typography.headlineSmall)
             if (ways != null) ListItem(
                 selected = false, onClick = { open = false; picking = "way" },
-                headlineContent = { Text("How you watch") }, supportingContent = { Text(ways.way?.let { "${it.label}: ${ways.describe(it)}" } ?: "Choose") },
+                headlineContent = { Text("How you watch") }, supportingContent = { Text(ways.way?.let { "${it.label}: ${ways.describe(it)}" } ?: "Not set") },
                 modifier = Modifier.focusRequester(first),
             )
             if (s != null && tracksShown) {
