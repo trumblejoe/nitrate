@@ -544,7 +544,7 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
         }
         if (status.restartNeeded) ChoiceRow(
             stringResource(R.string.playback_settings_restart_now),
-            if (status.playing > 0) stringResource(R.string.playback_settings_something_playing) else stringResource(R.string.playback_settings_starts_version, status.waiting),
+            if (status.playing > 0) stringResource(R.string.playback_settings_something_playing) else stringResource(R.string.playback_settings_starts_version, status.waiting.toString()),
             if (status.playing > 0) stringResource(R.string.playback_settings_would_stop) else stringResource(R.string.playback_settings_back_soon),
         ) { if (status.canRestart) confirming = true else scope.launch { container.refreshCompanionUpdates() } }
     }
