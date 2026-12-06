@@ -205,7 +205,7 @@ class DesktopCrashTest {
     fun `after dying while playing, the next start says so, offers a report and changes nothing`() = runDesktopComposeUiTest(1280, 800) {
         val c = container()
         val settings = DesktopPlayerSettings.shared(c.platform.filesDir)
-        settings.update { it.copy(output = VideoOutput.WINDOW, mediaOverlay = true) }
+        settings.update { it.copy(mediaOverlay = true) }
         PlayingMarker.lastRun.value = PlayingMarker.Note("Nitrate", VideoOutput.WINDOW, mediaOverlay = true, refreshSwitched = true)
         setContent { NitrateTheme { LastRunNotice(c) } }
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Nitrate closed while playing")).fetchSemanticsNodes().isNotEmpty() }
@@ -218,6 +218,5 @@ class DesktopCrashTest {
         onAllNodes(hasText("Not now"))[0].performClick()
         waitUntil(timeoutMillis = 5_000) { PlayingMarker.lastRun.value == null }
         assertTrue(settings.values.value.mediaOverlay)
-        assertEquals(VideoOutput.WINDOW, settings.values.value.output)
     }
 }

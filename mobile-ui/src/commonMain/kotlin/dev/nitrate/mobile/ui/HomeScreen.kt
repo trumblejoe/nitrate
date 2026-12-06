@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import androidx.compose.ui.zIndex
 import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -275,14 +276,20 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
         PrefetchAlongRow(cardState, row.items) { listOf(actions.server.rowCardImage(cardPrefs.cardPicture(it), display)) }
     }
     // Every style says where the user stands on a shared title (the Watching together row's cards), not just Poster and Artwork.
+    // A keyboard's [ ] over this row: its previous or next look (as the TV's ⏪ ⏩ on a row).
+    val keys = with(RowStyleKeys) { Modifier.hovered(display, onDisplay) }
     androidx.compose.runtime.CompositionLocalProvider(LocalCardLine provides ::line) {
         // Cards hidden: the whole screen, with its own header over the artwork.
         if (display.cardsHidden) {
-            FullShowcaseRow(row, display, actions, onDisplay)
+            Box(keys) { FullShowcaseRow(row, display, actions, onDisplay) }
             return@CompositionLocalProvider
         }
-        Column {
-            SectionHeader(row.title) { if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions) }
+        Column(keys) {
+            // Above the row it heads: the film strip is tilted and runs past its own bounds, over the
+            // header's right end, where it hid (and took the clicks of) the row's style and Customize.
+            Box(Modifier.zIndex(1f)) {
+                SectionHeader(row.title) { if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions) }
+            }
             when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
                 RowStyle.LIGHTNING -> LightningRow(row, actions)

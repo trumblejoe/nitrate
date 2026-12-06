@@ -68,7 +68,7 @@ fun DesktopSyncHost(container: AppContainer) {
         val s = settings.values.value
         factory(
             MpvConfig(
-                output = s.output,
+                output = DesktopPlayerSettings.output,
                 hardwareDecoding = s.hardwareDecoding,
                 spdif = dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = 100,

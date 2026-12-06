@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
  * asks the server once to convert it from the same spot.
  */
 class DesktopPlayerSession(
-    private val container: AppContainer,
+    internal val container: AppContainer,
     private val reported: Boolean,
     val player: MpvPlayer,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),

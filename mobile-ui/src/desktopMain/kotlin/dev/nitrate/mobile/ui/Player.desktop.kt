@@ -122,7 +122,7 @@ actual fun PlayerScreen(
         val s = settings.values.value
         val player = factory(
             MpvConfig(
-                output = s.output,
+                output = DesktopPlayerSettings.output,
                 hardwareDecoding = s.hardwareDecoding,
                 spdif = if (soundMode != null && soundMode != dev.nitrate.core.playback.SoundMode.NORMAL) "" else dev.nitrate.core.playback.DesktopPlayback.spdifOption(s.bitstream),
                 volume = s.volume,
@@ -135,7 +135,7 @@ actual fun PlayerScreen(
         // Written as it starts, removed when the player closes cleanly: if the app dies while playing,
         // the next start says so and offers a report (LastRunNotice).
         val s = settings.values.value
-        PlayingMarker.started(PlayingMarker.Note(title = "", output = s.output, mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
+        PlayingMarker.started(PlayingMarker.Note(title = "", output = DesktopPlayerSettings.output, mediaOverlay = s.mediaOverlay && DesktopMediaControls.system != null && clipEndMs == null && testPlay == null))
         if (local) session.loadLocal(itemId, fromStart, startMs) else session.load(itemId, fromStart, startMs)
         session.setVolume(settings.values.value.volume)
         container.remote.active = session

@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.Properties
 
-/** How mpv shows the picture on the desktop. */
+/**
+ * How mpv shows the picture: not a choice, each system has one ([DesktopPlayerSettings.output]).
+ * Windows embeds mpv's own window (the GPU end to end, HDR out); elsewhere Nitrate draws the frames.
+ */
 enum class VideoOutput(val label: String, val detail: String) {
     /** mpv draws into a native window inside Nitrate's (the GPU end to end: HDR, any size); Windows' default. */
     WINDOW("In its own window", "Full GPU path, HDR on HDR screens"),
@@ -16,14 +19,13 @@ enum class VideoOutput(val label: String, val detail: String) {
 
 /**
  * The desktop player's own choices, kept on this PC only (playback settings are per device and
- * never synced): which codecs go to a receiver untouched (off by default), how the picture is
- * shown, and hardware decoding. A small properties file in the app's data folder.
+ * never synced): which codecs go to a receiver untouched (off by default), hardware decoding, the
+ * volume and the media overlay. A small properties file in the app's data folder.
  */
 class DesktopPlayerSettings private constructor(private val file: File) {
     data class Values(
         /** Codecs bitstreamed to a receiver (mpv's audio-spdif): a subset of DesktopPlayback.BITSTREAM_CODECS. */
         val bitstream: Set<String> = emptySet(),
-        val output: VideoOutput = defaultOutput(),
         /** GPU decoding where the PC has it (mpv's hwdec=auto-safe); off decodes on the CPU. */
         val hardwareDecoding: Boolean = true,
         /** Volume 0–130 (mpv's scale), kept between plays. */
@@ -45,7 +47,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
             file.parentFile?.mkdirs()
             Properties().apply {
                 setProperty("bitstream", v.bitstream.sorted().joinToString(","))
-                setProperty("output", v.output.name)
                 setProperty("hwdec", v.hardwareDecoding.toString())
                 setProperty("volume", v.volume.toString())
                 setProperty("mediaOverlay", v.mediaOverlay.toString())
@@ -59,7 +60,6 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         val d = Values()
         return Values(
             bitstream = p.getProperty("bitstream")?.split(',')?.map { it.trim() }?.filter { it in dev.nitrate.core.playback.DesktopPlayback.BITSTREAM_CODECS }?.toSet() ?: d.bitstream,
-            output = p.getProperty("output")?.let { n -> VideoOutput.entries.firstOrNull { it.name == n } } ?: d.output,
             hardwareDecoding = p.getProperty("hwdec")?.toBooleanStrictOrNull() ?: d.hardwareDecoding,
             volume = p.getProperty("volume")?.toIntOrNull()?.coerceIn(0, 130) ?: d.volume,
             mediaOverlay = p.getProperty("mediaOverlay")?.toBooleanStrictOrNull() ?: d.mediaOverlay,
@@ -73,8 +73,12 @@ class DesktopPlayerSettings private constructor(private val file: File) {
         @Synchronized
         fun shared(dataDir: String): DesktopPlayerSettings = opened.getOrPut(dataDir) { DesktopPlayerSettings(File(dataDir, "player.properties")) }
 
-        /** Windows embeds mpv's window; elsewhere Nitrate draws the frames (no native window handle to share reliably). */
-        fun defaultOutput(): VideoOutput =
+        /**
+         * The picture on this system: Windows embeds mpv's own window (HDR out; the controls in
+         * the player's overlay window); elsewhere Nitrate draws the frames (no native window handle
+         * to share reliably). Not a setting: one way per system, so every report is about the same one.
+         */
+        val output: VideoOutput =
             if (System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) VideoOutput.WINDOW else VideoOutput.SOFTWARE
     }
 }

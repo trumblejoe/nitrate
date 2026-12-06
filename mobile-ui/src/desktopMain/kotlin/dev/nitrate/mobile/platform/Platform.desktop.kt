@@ -118,7 +118,8 @@ object DesktopWindow {
         return when {
             event.key == androidx.compose.ui.input.key.Key.F11 -> { toggleFullscreen(); true }
             event.key == androidx.compose.ui.input.key.Key.Escape && fullscreen.value -> { fullscreen.value = false; true }
-            else -> false
+            // [ ] over a row of a page: that row's look.
+            else -> dev.nitrate.mobile.ui.RowStyleKeys.key(event)
         }
     }
 

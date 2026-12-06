@@ -46,6 +46,15 @@ fun DesktopPlayerMore(
     val item by session.item.collectAsState()
     val values by settings.values.collectAsState()
     var info by remember { mutableStateOf(false) }
+    var reporting by remember { mutableStateOf(false) }
+    // A report from the player: what's playing and how goes in first, then the logs and this PC.
+    if (reporting) {
+        SendReportDialog(
+            session.container, onDismiss = { reporting = false },
+            extra = listOf(dev.nitrate.core.diagnostics.ReportPart("Playing now", listOfNotNull(item?.displayTitle, dev.nitrate.core.diagnostics.PlayedFile.describe(plan), "At ${session.currentMs() / 1000} s").joinToString("\n"), keepEnd = false)),
+        )
+        return
+    }
     if (info) {
         val text = remember(plan, item) { dev.nitrate.core.playback.MediaInfo.render(item, plan.source, plan, local = plan.url.let { !it.startsWith("http") }) }
         MediaInfoDialog(text) { info = false }
@@ -100,13 +109,6 @@ fun DesktopPlayerMore(
                         FilterChip(selected = on, onClick = { settings.update { v -> v.copy(bitstream = if (on) v.bitstream - codec else v.bitstream + codec) } }, label = { Text(BITSTREAM_NAMES.getValue(codec)) })
                     }
                 }
-                Text("Picture", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    VideoOutput.entries.forEach { o ->
-                        FilterChip(selected = values.output == o, onClick = { settings.update { it.copy(output = o) } }, label = { Text(o.label) })
-                    }
-                }
-                Text(values.output.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(selected = values.hardwareDecoding, onClick = { settings.update { it.copy(hardwareDecoding = !it.hardwareDecoding) } }, label = { Text("Hardware decoding") })
                     // Windows' media overlay (and the keyboard's media keys); from the next video.
@@ -114,7 +116,10 @@ fun DesktopPlayerMore(
                         FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text("Media overlay") })
                     }
                 }
-                TextButton(onClick = { info = true }) { Text("Media info") }
+                androidx.compose.foundation.layout.Row {
+                    TextButton(onClick = { info = true }) { Text("Media info") }
+                    TextButton(onClick = { reporting = true }) { Text("Send report") }
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
