@@ -32,6 +32,9 @@ import dev.nitrate.core.diagnostics.Rating
 import dev.nitrate.core.diagnostics.SpeedReport
 import dev.nitrate.core.diagnostics.SpeedStep
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Colour for a step's rating. */
 internal fun ratingColor(r: Rating): Color = when (r) {
@@ -83,45 +86,45 @@ fun SpeedCheckScreen(container: AppContainer, startNow: Boolean = false) {
     ) {
         item {
             Column(Modifier.padding(bottom = 12.dp).widthIn(max = 820.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Server speed check", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.speed_check_title), style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    "About half a minute",
+                    stringResource(R.string.speed_check_duration),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 6.dp)) {
                     Button(onClick = { run() }, enabled = !running, modifier = Modifier.focusRequester(first)) {
-                        Text(if (running) "Checking… ${steps.size} of $TOTAL_STEPS" else if (report == null) "Run check" else "Run again")
+                        Text(if (running) stringResource(R.string.speed_check_checking, steps.size, TOTAL_STEPS) else if (report == null) stringResource(R.string.speed_check_run) else stringResource(R.string.speed_check_run_again))
                     }
                     report?.let { r ->
                         OutlinedButton(onClick = {
-                            saved = "Saving…"
-                            scope.launch { saved = container.sendSpeedReport(r).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" }) }
-                        }) { Text("Save to server logs") }
+                            saved = context.getString(R.string.speed_check_saving)
+                            scope.launch { saved = container.sendSpeedReport(r).fold({ context.getString(R.string.speed_check_saved_as, it) }, { context.getString(R.string.speed_check_could_not_save, it.message) }) }
+                        }) { Text(stringResource(R.string.speed_check_save_logs)) }
                         OutlinedButton(onClick = {
                             val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
                             clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Nitrate speed check", r.render()))
-                            saved = if (clipboard != null) "Copied the results to this TV's clipboard" else "This TV has no clipboard"
-                        }) { Text("Copy") }
+                            saved = if (clipboard != null) context.getString(R.string.speed_check_copied) else context.getString(R.string.speed_check_no_clipboard)
+                        }) { Text(stringResource(R.string.speed_check_copy)) }
                     }
                 }
                 saved?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
         }
         report?.let { r ->
-            item { Text("What it shows", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
+            item { Text(stringResource(R.string.speed_check_what_it_shows), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp)) }
             items(r.findings) { f -> Text("•  $f", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.widthIn(max = 900.dp).padding(vertical = 2.dp)) }
-            item { Text("Each step", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
+            item { Text(stringResource(R.string.speed_check_each_step), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp)) }
         }
         items(steps, key = { it.id }) { s ->
             ListItem(
                 selected = false,
                 onClick = {},
-                headlineContent = { Text("${s.label}:  ${s.result}") },
+                headlineContent = { Text(stringResource(R.string.speed_check_step_line, s.label, s.result)) },
                 supportingContent = {
                     Column {
                         Text(listOfNotNull(s.detail, s.extra).joinToString(" · "))
-                        s.parts.forEach { (name, ms) -> Text("   $name: $ms ms", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        s.parts.forEach { (name, ms) -> Text(stringResource(R.string.speed_check_step_part, name, ms), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 },
                 trailingContent = { Text(s.rating.label, color = ratingColor(s.rating), style = MaterialTheme.typography.titleMedium) },
@@ -146,18 +149,18 @@ private fun androidx.compose.foundation.lazy.LazyListScope.watchTiming(
 ) {
     item {
         Column(Modifier.padding(top = 24.dp).widthIn(max = 820.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Why is Watched slow?", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.speed_check_watched_title), style = MaterialTheme.typography.titleLarge)
             Text(
-                if (report?.running == true) "Timing: press Watched and Unwatched on a few titles, in any app"
-                else "3 minutes · nothing is changed or sent",
+                if (report?.running == true) stringResource(R.string.speed_check_watched_timing)
+                else stringResource(R.string.speed_check_watched_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (report?.running == true) {
-                OutlinedButton(onClick = { scope.launch { runCatching { container.server.stopWatchTiming() }; onReport(runCatching { container.server.watchTimingReport() }.getOrNull()) } }) { Text("Stop timing") }
+                OutlinedButton(onClick = { scope.launch { runCatching { container.server.stopWatchTiming() }; onReport(runCatching { container.server.watchTimingReport() }.getOrNull()) } }) { Text(stringResource(R.string.speed_check_stop_timing)) }
             } else {
                 Button(onClick = { scope.launch { runCatching { container.server.startWatchTiming(3) }.onSuccess(onReport) } }) {
-                    Text(if (report == null) "Time my Watched presses" else "Time them again")
+                    Text(if (report == null) stringResource(R.string.speed_check_time_presses) else stringResource(R.string.speed_check_time_again))
                 }
             }
         }
@@ -171,8 +174,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.watchTiming(
                 selected = false,
                 onClick = {},
                 headlineContent = { Text(l.name) },
-                supportingContent = { Text("${l.saves} saves") },
-                trailingContent = { Text("${dev.nitrate.core.diagnostics.WatchTiming.ms(l.medianMs)} · slowest ${dev.nitrate.core.diagnostics.WatchTiming.ms(l.maxMs)}") },
+                supportingContent = { Text(pluralStringResource(R.plurals.speed_check_saves, l.saves, l.saves)) },
+                trailingContent = { Text(stringResource(R.string.speed_check_listener_times, dev.nitrate.core.diagnostics.WatchTiming.ms(l.medianMs), dev.nitrate.core.diagnostics.WatchTiming.ms(l.maxMs))) },
                 modifier = Modifier.widthIn(max = 900.dp),
             )
         }

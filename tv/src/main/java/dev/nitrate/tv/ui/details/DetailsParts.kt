@@ -36,6 +36,9 @@ import dev.nitrate.core.details.DetailsPart
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /*
  * The parts of a details page each user can turn off (Display → Details pages, core
@@ -83,7 +86,7 @@ internal fun SeasonFactsLine(episodes: List<MediaItem>) {
     val facts = DetailsFacts.seasonFacts(episodes, withLeft = prefs.shows(DetailsPart.TIME_LEFT)) ?: return
     val watched = episodes.count { !it.isMissing && it.user.played }
     Text(
-        listOfNotNull(facts, "$watched watched".takeIf { watched > 0 }).joinToString(" · "),
+        listOfNotNull(facts, pluralStringResource(R.plurals.details_parts_watched, watched, watched).takeIf { watched > 0 }).joinToString(" · "),
         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -133,7 +136,7 @@ internal fun FinishTime(target: MediaItem?) {
     val prefs = LocalDisplayPrefs.current
     if (!prefs.endTime || !prefs.shows(DetailsPart.FINISH)) return
     val at = DetailsFacts.endsAtMs(target, System.currentTimeMillis()) ?: return
-    Quiet("Ends " + android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at)))
+    Quiet(stringResource(R.string.details_parts_ends_at, android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(at))))
 }
 
 /** A film's or episode's chapters: OK plays from one. An episode still a spoiler shows them blurred and numbered only. */
@@ -142,10 +145,10 @@ internal fun ChaptersRow(item: MediaItem, repository: MediaServer, onPlayFrom: (
     if (!LocalDisplayPrefs.current.shows(DetailsPart.CHAPTERS) || item.chapters.size < 2) return
     val hidden = dev.nitrate.tv.ui.partners.spoilerStill(item) || dev.nitrate.tv.ui.partners.spoilerSafe(item).spoiler || dev.nitrate.tv.ui.partners.descriptionHidden(item)
     Column {
-        RowTitle("Chapters")
+        RowTitle(stringResource(R.string.details_parts_chapters))
         LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             itemsIndexed(item.chapters) { i, chapter ->
-                val name = if (hidden || chapter.name.isBlank()) "Chapter ${i + 1}" else chapter.name
+                val name = if (hidden || chapter.name.isBlank()) stringResource(R.string.details_parts_chapter_number, i + 1) else chapter.name
                 Column(Modifier.width(220.dp)) {
                     Card(onClick = { onPlayFrom(item, chapter.startMs) }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {

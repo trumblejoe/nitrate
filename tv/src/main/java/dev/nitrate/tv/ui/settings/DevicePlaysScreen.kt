@@ -25,6 +25,9 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.core.playback.DevicePlays
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Tools → What this device plays ([DevicePlays]): every format with what Android reports,
@@ -55,9 +58,9 @@ fun DevicePlaysScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                Text("What this device plays", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.device_plays_title), style = MaterialTheme.typography.headlineMedium)
                 Text(
-                    if (disagree == 0) "Android, the HDMI report and the checks agree" else "Warning: $disagree disagree",
+                    if (disagree == 0) stringResource(R.string.device_plays_all_agree) else pluralStringResource(R.plurals.device_plays_disagree, disagree, disagree),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (disagree == 0) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                 )
@@ -78,15 +81,15 @@ fun DevicePlaysScreen(
                         if (fix != null) scope.launch { container.playbackSettings.update(fix::apply) }
                         else if (r.group == DevicePlays.Group.SUBTITLES) onSubtitles() else onFormats()
                     },
-                    headlineContent = { Text((if (r.disagreement != null) "Warning: " else "") + r.name) },
+                    headlineContent = { Text(if (r.disagreement != null) stringResource(R.string.device_plays_row_warning, r.name) else r.name) },
                     supportingContent = {
                         Column {
                             Text(
-                                listOfNotNull("Android: ${r.android}", r.hdmi?.let { "HDMI report: $it" }, r.checks).joinToString(" · "),
+                                listOfNotNull(stringResource(R.string.device_plays_android, r.android), r.hdmi?.let { stringResource(R.string.device_plays_hdmi_report, it) }, r.checks).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                             r.disagreement?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                            r.fixLabel?.let { Text("OK: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+                            r.fixLabel?.let { Text(stringResource(R.string.device_plays_fix, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                         }
                     },
                     trailingContent = {

@@ -61,6 +61,9 @@ import dev.nitrate.tv.ui.components.TitleOrLogo
 import dev.nitrate.tv.ui.components.onPlayKey
 import dev.nitrate.tv.ui.rows.ignoreHeldSelect
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 
@@ -188,7 +191,7 @@ fun PlaylistScreen(
                 if (shown.id == pl.id) {
                     val runtime = all.sumOf { it.runtimeMs ?: 0L }
                     Text(
-                        listOfNotNull("${all.size} ${if (all.size == 1) "item" else "items"}", runtime.takeIf { it > 0 }?.let(::formatRuntime)).joinToString(" · "),
+                        listOfNotNull(pluralStringResource(R.plurals.playlist_screen_items, all.size, all.size), runtime.takeIf { it > 0 }?.let(::formatRuntime)).joinToString(" · "),
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     status?.takeIf { it.total > 0 }?.let { WatchedBar(it.share, it.line) }
@@ -215,46 +218,46 @@ fun PlaylistScreen(
                 val storyNext = list.firstOrNull { !it.user.played }
                 val storyContinue = !video && inOrder && storyNext != null && storyNext != list.first() && onContinue != null
                 if (canContinue) {
-                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text("Continue: ${dev.nitrate.core.recap.Recaps.label(next!!)}") }
+                    Button(onClick = { onPlayFrom!!(pl, next!!) }, modifier = Modifier.focusRequester(playFocus)) { Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(next!!))) }
                 } else if (storyContinue) {
                     Button(onClick = { onContinue!!(pl, storyNext!!, list.dropWhile { it.id != storyNext.id }) }, modifier = Modifier.focusRequester(playFocus)) {
-                        Text("Continue: ${dev.nitrate.core.recap.Recaps.label(storyNext!!)}")
+                        Text(stringResource(R.string.playlist_screen_continue, dev.nitrate.core.recap.Recaps.label(storyNext!!)))
                     }
                 }
                 val playAll: () -> Unit = { if (video) onPlayFrom!!(pl, list.first()) else onPlayQueue(list) }
-                val playAllLabel = if (video) "Play from the start" else "Play all"
+                val playAllLabel = if (video) stringResource(R.string.playlist_screen_play_from_start) else stringResource(R.string.playlist_screen_play_all)
                 if (canContinue || storyContinue) OutlinedButton(onClick = playAll, enabled = list.isNotEmpty()) { Text(playAllLabel) }
                 else Button(onClick = playAll, enabled = list.isNotEmpty(), modifier = Modifier.focusRequester(playFocus)) { Text(playAllLabel) }
-                dev.nitrate.tv.ui.components.RoundAction(dev.nitrate.tv.ui.components.ShuffleIcon, "Shuffle", onHint = { hint = it }) { if (list.isNotEmpty()) onPlayQueue(list.shuffled()) }
-                dev.nitrate.tv.ui.components.RoundAction(androidx.compose.material.icons.Icons.Filled.MoreVert, "More", onHint = { hint = it }) { more = true }
-                if (editing) OutlinedButton(onClick = { editing = false }) { Text("Done editing") }
+                dev.nitrate.tv.ui.components.RoundAction(dev.nitrate.tv.ui.components.ShuffleIcon, stringResource(R.string.playlist_screen_shuffle), onHint = { hint = it }) { if (list.isNotEmpty()) onPlayQueue(list.shuffled()) }
+                dev.nitrate.tv.ui.components.RoundAction(androidx.compose.material.icons.Icons.Filled.MoreVert, stringResource(R.string.playlist_screen_more), onHint = { hint = it }) { more = true }
+                if (editing) OutlinedButton(onClick = { editing = false }) { Text(stringResource(R.string.playlist_screen_done_editing)) }
             }
             Box(Modifier.padding(start = PagePadding)) { dev.nitrate.tv.ui.components.ActionHint(hint) }
             if (more) {
                 val first = remember { FocusRequester() }
                 dev.nitrate.tv.ui.lists.TvDialog({ more = false }) {
                     Text(pl.name.orEmpty(), style = MaterialTheme.typography.headlineSmall)
-                    ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) "Done editing" else "Edit") },
+                    ListItem(selected = false, onClick = { more = false; editing = !editing }, headlineContent = { Text(if (editing) stringResource(R.string.playlist_screen_done_editing) else stringResource(R.string.playlist_screen_edit)) },
                         modifier = Modifier.focusRequester(first))
                     if (onStoryOrder != null) ListItem(
                         selected = false, onClick = { onStoryOrder(pl.id, !inOrder) },
-                        headlineContent = { Text("In story order") },
+                        headlineContent = { Text(stringResource(R.string.playlist_screen_story_order)) },
                         trailingContent = { androidx.tv.material3.Switch(checked = inOrder, onCheckedChange = null) },
                     )
                     pinning?.let { pin ->
                         ListItem(
                             selected = false, onClick = { pin.setHome(pl.id, pl.name.orEmpty(), !pin.onHome) },
-                            headlineContent = { Text(if (pin.onHome) "Unpin from Home" else "Pin to Home") },
+                            headlineContent = { Text(if (pin.onHome) stringResource(R.string.playlist_screen_unpin_home) else stringResource(R.string.playlist_screen_pin_home)) },
                             trailingContent = { androidx.tv.material3.Switch(checked = pin.onHome, onCheckedChange = null) },
                         )
                         ListItem(
                             selected = false, onClick = { pin.setMenu(pl.id, pl.name.orEmpty(), !pin.inMenu) },
-                            headlineContent = { Text(if (pin.inMenu) "Remove from the menu" else "Add to the menu") },
+                            headlineContent = { Text(if (pin.inMenu) stringResource(R.string.playlist_screen_remove_menu) else stringResource(R.string.playlist_screen_add_menu)) },
                             trailingContent = { androidx.tv.material3.Switch(checked = pin.inMenu, onCheckedChange = null) },
                         )
                     }
-                    ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text("Rename") })
-                    ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text("Delete playlist") }, supportingContent = { Text("The titles in it are kept") })
+                    ListItem(selected = false, onClick = { more = false; renaming = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_rename)) })
+                    ListItem(selected = false, onClick = { more = false; deleting = true }, headlineContent = { Text(stringResource(R.string.playlist_screen_delete_playlist)) }, supportingContent = { Text(stringResource(R.string.playlist_screen_delete_playlist_detail)) })
                 }
                 LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
             }
@@ -334,22 +337,22 @@ fun PlaylistScreen(
     if (renaming) {
         var name by remember { mutableStateOf(pl.name) }
         dev.nitrate.tv.ui.lists.TvDialog({ renaming = false }) {
-            Text("Rename playlist", style = MaterialTheme.typography.headlineSmall)
-            dev.nitrate.tv.ui.components.TvTextField(name, { name = it }, placeholder = "Name")
+            Text(stringResource(R.string.playlist_screen_rename_title), style = MaterialTheme.typography.headlineSmall)
+            dev.nitrate.tv.ui.components.TvTextField(name, { name = it }, placeholder = stringResource(R.string.playlist_screen_name))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(enabled = name.isNotBlank(), onClick = { renaming = false; change { repository.renamePlaylist(id, name.trim()) } }) { Text("Save") }
-                OutlinedButton(onClick = { renaming = false }) { Text("Cancel") }
+                Button(enabled = name.isNotBlank(), onClick = { renaming = false; change { repository.renamePlaylist(id, name.trim()) } }) { Text(stringResource(R.string.playlist_screen_save)) }
+                OutlinedButton(onClick = { renaming = false }) { Text(stringResource(R.string.playlist_screen_cancel)) }
             }
         }
     }
     if (deleting) {
         val confirm = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ deleting = false }) {
-            Text("Delete “${pl.name}”?", style = MaterialTheme.typography.headlineSmall)
-            Text("The playlist is deleted; the titles in it are kept.")
+            Text(stringResource(R.string.playlist_screen_delete_title, pl.name.toString()), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.playlist_screen_delete_note))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { deleting = false }, modifier = Modifier.focusRequester(confirm)) { Text("Keep it") }
-                Button(onClick = { deleting = false; scope.launch { runCatching { repository.deleteList(id) }.onSuccess { onDeleted() } } }) { Text("Delete") }
+                OutlinedButton(onClick = { deleting = false }, modifier = Modifier.focusRequester(confirm)) { Text(stringResource(R.string.playlist_screen_keep_it)) }
+                Button(onClick = { deleting = false; scope.launch { runCatching { repository.deleteList(id) }.onSuccess { onDeleted() } } }) { Text(stringResource(R.string.playlist_screen_delete)) }
             }
             LaunchedEffect(Unit) { runCatching { confirm.requestFocus() } }
         }
@@ -374,11 +377,11 @@ private fun EntryMenu(item: MediaItem, onPlay: () -> Unit, onOpen: () -> Unit, o
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 520) {
         Text(item.displayTitle, style = MaterialTheme.typography.headlineSmall)
         item.episodeLabel?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        ListItem(selected = false, onClick = onPlay, headlineContent = { Text("Play from here") }, modifier = Modifier.focusRequester(first).ignoreHeldSelect())
-        ListItem(selected = false, onClick = onOpen, headlineContent = { Text("Open it") })
+        ListItem(selected = false, onClick = onPlay, headlineContent = { Text(stringResource(R.string.playlist_screen_play_from_here)) }, modifier = Modifier.focusRequester(first).ignoreHeldSelect())
+        ListItem(selected = false, onClick = onOpen, headlineContent = { Text(stringResource(R.string.playlist_screen_open_it)) })
         if (onMark != null) {
-            ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text("Mark watched up to here") })
-            ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text("Mark unwatched from here on") })
+            ListItem(selected = false, onClick = { onMark(true) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_watched)) })
+            ListItem(selected = false, onClick = { onMark(false) }, headlineContent = { Text(stringResource(R.string.playlist_screen_mark_unwatched)) })
         }
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
@@ -427,7 +430,7 @@ private fun PlaylistEntry(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (isNext) {
                     Text(
-                        "NEXT", fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = Color.Black,
+                        stringResource(R.string.playlist_screen_next_badge), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, color = Color.Black,
                         modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(Color.White).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }

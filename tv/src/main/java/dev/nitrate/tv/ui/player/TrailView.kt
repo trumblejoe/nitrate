@@ -13,6 +13,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.PlaybackTrail
 import dev.nitrate.core.playback.Trail
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Amber for steps that turned out other than predicted. */
 private val Differs = Color(0xFFFFB74D)
@@ -26,7 +29,7 @@ fun TrailView(trail: PlaybackTrail, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
         val differences = trail.differences
         Text(
-            if (differences.isEmpty()) "Everything so far went as predicted." else "${differences.size} step${if (differences.size == 1) "" else "s"} not as predicted (in amber).",
+            if (differences.isEmpty()) stringResource(R.string.trail_view_all_as_predicted) else pluralStringResource(R.plurals.trail_view_steps_differ, differences.size, differences.size),
             style = MaterialTheme.typography.bodyMedium,
             color = if (differences.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Differs,
         )

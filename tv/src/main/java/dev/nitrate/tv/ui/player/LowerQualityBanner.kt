@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * It kept buffering, or the file outruns this device's network ([headline], e.g. "Peaks at 130 Mbps ·
@@ -28,7 +30,7 @@ import androidx.tv.material3.Text
  * plays on from here at [toBps] (this title only); Back puts it aside.
  */
 @Composable
-fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = "Playback keeps buffering") {
+fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modifier: Modifier = Modifier, headline: String = stringResource(R.string.lower_quality_banner_buffering)) {
     val focus = rememberPromptFocus(toBps, takeFocus)
     Row(
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
@@ -37,7 +39,7 @@ fun LowerQualityBanner(toBps: Int, takeFocus: Boolean, onLower: () -> Unit, modi
         Text(headline, style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
         Button(onClick = onLower, modifier = focus.modifier) {
-            Text("Lower the quality (${dev.nitrate.core.playback.formatBitrate(toBps)})")
+            Text(stringResource(R.string.lower_quality_banner_lower, dev.nitrate.core.playback.formatBitrate(toBps)))
         }
     }
 }
@@ -54,10 +56,10 @@ fun RepackageBanner(takeFocus: Boolean, onRepackage: () -> Unit, modifier: Modif
         modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xE6101216)).padding(start = 24.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Cannot skip in this file", style = MaterialTheme.typography.titleMedium, color = Color.White)
+        Text(stringResource(R.string.lower_quality_banner_cannot_skip), style = MaterialTheme.typography.titleMedium, color = Color.White)
         Spacer(Modifier.width(18.dp))
         Button(onClick = onRepackage, modifier = focus.modifier) {
-            Text("Repackage on the server")
+            Text(stringResource(R.string.lower_quality_banner_repackage))
         }
     }
 }

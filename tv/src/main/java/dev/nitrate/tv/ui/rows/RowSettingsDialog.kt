@@ -33,6 +33,8 @@ import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.RowSize
 import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.core.rows.ShowcaseOptions
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Ignores OK/Enter until it is pressed afresh. A long press opens these dialogs while the button
@@ -77,7 +79,7 @@ fun RowListDialog(
 ) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
-        DialogPanel("Customize rows") {
+        DialogPanel(stringResource(R.string.row_settings_dialog_customize_rows)) {
             LazyColumn {
                 items(rows, key = { it.key }) { row ->
                     val display = (overrides[row.key] ?: row.defaultDisplay).normalized()
@@ -113,7 +115,7 @@ fun RowSettingsDialog(
             LazyColumn {
                 rowLookItems(row, display, onChange, first, fullArt)
                 onEditPage?.let { edit ->
-                    item { ListItem(selected = false, onClick = edit, headlineContent = { Text("Edit page") }) }
+                    item { ListItem(selected = false, onClick = edit, headlineContent = { Text(stringResource(R.string.row_settings_dialog_edit_page)) }) }
                 }
             }
         }
@@ -140,17 +142,17 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                     item { captionChoice(display, onChange) }
                 } else {
                 item {
-                    ChoiceItem("Style", display.style.label, firstMod) {
+                    ChoiceItem(stringResource(R.string.row_settings_dialog_style), display.style.label, firstMod) {
                         onChange(display.copy(style = display.style.next()))
                     }
                 }
                 item {
-                    ChoiceItem("Size", display.size.label) { onChange(display.copy(size = display.size.next())) }
+                    ChoiceItem(stringResource(R.string.row_settings_dialog_size), display.size.label) { onChange(display.copy(size = display.size.next())) }
                 }
                 item { captionChoice(display, onChange) }
                 if (display.style == RowStyle.CRESSIDA) {
                     item {
-                        ChoiceItem("Ink", display.ink.label) {
+                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink), display.ink.label) {
                             val inks = dev.nitrate.core.rows.CressidaInk.entries
                             onChange(display.copy(ink = inks[(display.ink.ordinal + 1) % inks.size]))
                         }
@@ -161,11 +163,11 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                             dev.nitrate.core.rows.InkPalette.SWATCHES.map { dev.nitrate.core.rows.InkTint.CUSTOM to it.second }
                         val current = choices.indexOfFirst { (t, c) -> t == display.inkTint && (t != dev.nitrate.core.rows.InkTint.CUSTOM || c == display.inkArgb) }
                         val label = when (display.inkTint) {
-                            dev.nitrate.core.rows.InkTint.SMART -> "Smart (from each picture)"
-                            dev.nitrate.core.rows.InkTint.ACCENT -> "Accent"
-                            dev.nitrate.core.rows.InkTint.CUSTOM -> dev.nitrate.core.rows.InkPalette.SWATCHES.firstOrNull { it.second == display.inkArgb }?.first ?: "Custom"
+                            dev.nitrate.core.rows.InkTint.SMART -> stringResource(R.string.row_settings_dialog_ink_smart)
+                            dev.nitrate.core.rows.InkTint.ACCENT -> stringResource(R.string.row_settings_dialog_ink_accent)
+                            dev.nitrate.core.rows.InkTint.CUSTOM -> dev.nitrate.core.rows.InkPalette.SWATCHES.firstOrNull { it.second == display.inkArgb }?.first ?: stringResource(R.string.row_settings_dialog_ink_custom)
                         }
-                        ChoiceItem("Ink colour", label) {
+                        ChoiceItem(stringResource(R.string.row_settings_dialog_ink_colour), label) {
                             val (t, c) = choices[(current + 1) % choices.size]
                             onChange(display.copy(inkTint = t, inkArgb = if (t == dev.nitrate.core.rows.InkTint.CUSTOM) c else display.inkArgb))
                         }
@@ -173,44 +175,44 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
                 }
                 if (display.style == RowStyle.WIDE) {
                     item {
-                        ChoiceItem("Cards", if (display.cards) "Shown" else "Hidden") { onChange(display.copy(cards = !display.cards)) }
+                        ChoiceItem(stringResource(R.string.row_settings_dialog_cards), if (display.cards) stringResource(R.string.row_settings_dialog_shown) else stringResource(R.string.row_settings_dialog_hidden)) { onChange(display.copy(cards = !display.cards)) }
                     }
                 }
                 if (display.cardsHidden) {
                     // One title at a time over the page's background: ◀▶ step through the row.
                     // Its caption: the same choices as a full-art page's.
                     showcaseItems(display, onChange)
-                    item { ToggleItem("Wrap round", display.showcase.infiniteScroll) { showcase { copy(infiniteScroll = it) } } }
-                    item { ToggleItem("Rotate artwork", display.showcase.rotateArtwork) { showcase { copy(rotateArtwork = it) } } }
+                    item { ToggleItem(stringResource(R.string.row_settings_dialog_wrap_round), display.showcase.infiniteScroll) { showcase { copy(infiniteScroll = it) } } }
+                    item { ToggleItem(stringResource(R.string.row_settings_dialog_rotate_artwork), display.showcase.rotateArtwork) { showcase { copy(rotateArtwork = it) } } }
                 } else {
                     item {
                         val prefs = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current
-                        ToggleItem("Show titles", display.showTitles, detail = dev.nitrate.core.pages.ShownBy.titles(prefs)) { onChange(display.copy(showTitles = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_show_titles), display.showTitles, detail = dev.nitrate.core.pages.ShownBy.titles(prefs)) { onChange(display.copy(showTitles = it)) }
                     }
                     if (display.showTitles) item {
-                        ChoiceItem("Titles show", if (display.titlesOnFocus) "On the focused card" else "On every card") { onChange(display.copy(titlesOnFocus = !display.titlesOnFocus)) }
+                        ChoiceItem(stringResource(R.string.row_settings_dialog_titles_show), if (display.titlesOnFocus) stringResource(R.string.row_settings_dialog_titles_on_focus) else stringResource(R.string.row_settings_dialog_titles_on_every)) { onChange(display.copy(titlesOnFocus = !display.titlesOnFocus)) }
                     }
                     if (display.style == RowStyle.WIDE) item {
-                        ToggleItem("Logos on the pictures", display.logoCards, detail = dev.nitrate.core.pages.ShownBy.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { onChange(display.copy(logoCards = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_logo_cards), display.logoCards, detail = dev.nitrate.core.pages.ShownBy.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { onChange(display.copy(logoCards = it)) }
                     }
                     if (display.style == RowStyle.POSTER || display.style == RowStyle.WIDE) item {
-                        ToggleItem("Wrap round", display.wrapRound) { onChange(display.copy(wrapRound = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_wrap_round), display.wrapRound) { onChange(display.copy(wrapRound = it)) }
                     }
                     // Rows that can say how to fetch more of themselves.
                     if (row.more != null) item {
-                        ToggleItem("Load more at the end", display.loadMore) { onChange(display.copy(loadMore = it)) }
+                        ToggleItem(stringResource(R.string.row_settings_dialog_load_more), display.loadMore) { onChange(display.copy(loadMore = it)) }
                     }
                 }
                 }
                 // Fun on the cards: what one does when opened, and now and then while browsing.
-                item { ChoiceItem("Click effect", display.clickEffect.label) { onChange(display.copy(clickEffect = display.clickEffect.cycle())) } }
-                item { ChoiceItem("Browsing effect", display.cardSpark.label) { onChange(display.copy(cardSpark = display.cardSpark.cycle())) } }
+                item { ChoiceItem(stringResource(R.string.row_settings_dialog_click_effect), display.clickEffect.label) { onChange(display.copy(clickEffect = display.clickEffect.cycle())) } }
+                item { ChoiceItem(stringResource(R.string.row_settings_dialog_browsing_effect), display.cardSpark.label) { onChange(display.copy(cardSpark = display.cardSpark.cycle())) } }
                 if (display.cardSpark != dev.nitrate.core.effects.CardSpark.NONE) {
-                    item { ChoiceItem("How often", display.sparkRate.label) { onChange(display.copy(sparkRate = display.sparkRate.cycle())) } }
+                    item { ChoiceItem(stringResource(R.string.row_settings_dialog_how_often), display.sparkRate.label) { onChange(display.copy(sparkRate = display.sparkRate.cycle())) } }
                 }
                 if (display != row.defaultDisplay.normalized()) {
                     item {
-                        ListItem(selected = false, onClick = { onChange(row.defaultDisplay.normalized()) }, headlineContent = { Text("Reset to default") })
+                        ListItem(selected = false, onClick = { onChange(row.defaultDisplay.normalized()) }, headlineContent = { Text(stringResource(R.string.row_settings_dialog_reset)) })
                     }
                 }
 }
@@ -223,7 +225,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.rowLookItems(
 private fun captionChoice(display: RowDisplay, onChange: (RowDisplay) -> Unit) {
     val page = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.tvCaptionSize
     val order = listOf<dev.nitrate.core.pages.CaptionSize?>(null) + dev.nitrate.core.pages.CaptionSize.entries
-    ChoiceItem("Caption", display.captionSize?.label ?: "Page default (${page.label})") {
+    ChoiceItem(stringResource(R.string.row_settings_dialog_caption), display.captionSize?.label ?: stringResource(R.string.row_settings_dialog_caption_page_default, page.label)) {
         onChange(display.copy(captionSize = order[(order.indexOf(display.captionSize) + 1) % order.size]))
     }
 }
@@ -246,10 +248,10 @@ internal fun ChoiceItem(label: String, value: String, modifier: Modifier = Modif
 private fun androidx.compose.foundation.lazy.LazyListScope.showcaseItems(display: RowDisplay, onChange: (RowDisplay) -> Unit, firstMod: Modifier = Modifier) {
     fun showcase(update: ShowcaseOptions.() -> ShowcaseOptions) = onChange(display.copy(showcase = display.showcase.update()))
     val by = dev.nitrate.core.pages.ShownBy
-    item { ToggleItem("Show logo", display.showcase.showLogo, firstMod, by.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showLogo = it) } } }
-    item { ToggleItem("Show details", display.showcase.showDetails) { showcase { copy(showDetails = it) } } }
-    item { ToggleItem("Show ratings", display.showcase.showRatings, detail = by.ratings(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showRatings = it) } } }
-    item { ToggleItem("Show overview", display.showcase.showOverview, detail = by.overview(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showOverview = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_logo), display.showcase.showLogo, firstMod, by.logos(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showLogo = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_details), display.showcase.showDetails) { showcase { copy(showDetails = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_ratings), display.showcase.showRatings, detail = by.ratings(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showRatings = it) } } }
+    item { ToggleItem(stringResource(R.string.row_settings_dialog_show_overview), display.showcase.showOverview, detail = by.overview(dev.nitrate.tv.ui.components.LocalDisplayPrefs.current)) { showcase { copy(showOverview = it) } } }
 }
 
 /** A switch line; [detail] says why it has no effect (What's shown keeps that off, or sets it everywhere). */

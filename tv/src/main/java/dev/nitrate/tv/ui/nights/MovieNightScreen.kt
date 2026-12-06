@@ -48,6 +48,9 @@ import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.components.QrCode
 import dev.nitrate.tv.ui.partners.spoilerSafe
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * "What should we watch?" (docs/features/partners.md "Movie night"): who's here, how long, the
@@ -74,9 +77,10 @@ fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem)
 private enum class Page { CHOICES, QUEUE }
 
 /** "Joe (you)", "Tommy · waiting to join", "Kim". */
+@Composable
 private fun label(p: NightPerson, first: Boolean) = when {
-    first -> "${p.name} (you)"
-    p.kind == NightPerson.Kind.WAITING -> "${p.name} · waiting to join"
+    first -> stringResource(R.string.movie_night_person_you, p.name)
+    p.kind == NightPerson.Kind.WAITING -> stringResource(R.string.movie_night_person_waiting, p.name)
     else -> p.name
 }
 
@@ -88,52 +92,53 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
     val gap = Arrangement.spacedBy(10.dp)
     Row(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
         Column(Modifier.weight(1.6f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("What should we watch?", style = MaterialTheme.typography.headlineMedium)
-            Text("Who is here", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.movie_night_title), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.movie_night_who_is_here), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                 state.people.forEachIndexed { i, p ->
                     val on = p.id in state.here || p.kind == NightPerson.Kind.WAITING
                     FilterChip(on, onClick = { onToggle(p.id) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(label(p, i == 0)) }
                 }
-                state.night?.guests?.takeIf { it.isNotEmpty() }?.let { g -> Text(if (g.size == 1) "1 guest" else "${g.size} guests", style = MaterialTheme.typography.bodyMedium) }
+                state.night?.guests?.takeIf { it.isNotEmpty() }?.let { g -> Text(pluralStringResource(R.plurals.movie_night_guests, g.size, g.size), style = MaterialTheme.typography.bodyMedium) }
             }
             // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
             if (state.libraries.size > 1) {
-                Text("From", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.movie_night_from), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                     state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { onLibrary(id) }) { Text(name) } }
                 }
             }
-            Text("How long", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                 NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { onTime(t) }) { Text(t.label) } }
             }
             if (!easy) {
-                Text("Mood", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
                     Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label) } }
                 }
             }
             // Guests or not: the oldest age a pick may be rated for.
-            Text("Age", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) "Any age" else "Age ${a.label}" }) { Text(a.label) } }
+                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(R.string.movie_night_any_age) else stringResource(R.string.movie_night_age_limit, a.label); FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = ageDescription }) { Text(a.label) } }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = onDeal, enabled = !state.dealing) { Text(if (state.dealing) "Dealing…" else "Deal three picks") }
+            Button(onClick = onDeal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_three)) }
         }
         val url = state.guestUrl
         val night = state.night
         if (!easy && url != null && night != null) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("Guests: scan to add titles and vote", style = MaterialTheme.typography.titleMedium)
-                if (night.rules?.open != false) QrCode(url, size = 220.dp, modifier = Modifier.semantics { contentDescription = "A code for guests to scan with their phones" })
+                Text(stringResource(R.string.movie_night_guests_scan), style = MaterialTheme.typography.titleMedium)
+                val codeDescription = stringResource(R.string.movie_night_code_description)
+                if (night.rules?.open != false) QrCode(url, size = 220.dp, modifier = Modifier.semantics { contentDescription = codeDescription })
                 Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
                 // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                 val open = night.rules?.open != false
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) "Guests can join" else "Guests cannot join") }
-                    OutlinedButton(onClick = onQueue) { Text("Tonight's queue (${night.queue.size})") }
+                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) stringResource(R.string.movie_night_guests_can_join) else stringResource(R.string.movie_night_guests_cannot_join)) }
+                    OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, night.queue.size)) }
                 }
             }
         }
@@ -166,13 +171,14 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
     val tally = state.tally()
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Text("Tonight's three", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.movie_night_tonights_three), style = MaterialTheme.typography.headlineMedium)
             if (state.night != null && state.picks.isNotEmpty()) Text(state.voted, style = MaterialTheme.typography.bodyMedium)
         }
         state.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
+                val pickDescription = stringResource(R.string.movie_night_pick_description, shown.spokenTitle, pick.why)
                 Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MediaCard(
                         item = shown,
@@ -182,7 +188,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
                         onFocus = { focused = pick.id },
                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier)
                             .onFocusChanged { if (it.isFocused) focused = pick.id }
-                            .semantics { contentDescription = "${shown.spokenTitle}. ${pick.why}. Play it" },
+                            .semantics { contentDescription = pickDescription },
                     )
                     Text(pick.title, style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     Text(pick.facts, style = MaterialTheme.typography.bodySmall)
@@ -194,10 +200,10 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            if (state.anyVotes) Button(onClick = { nights.winner(focused)?.let(::play) }) { Text("Play the winner") }
-            OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain)) { Text(if (state.dealing) "Dealing…" else "Deal again") }
-            state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text("Tonight's queue (${n.queue.size})") } }
-            if (!easy) OutlinedButton(onClick = nights::change) { Text("Change the guests, time or mood") }
+            if (state.anyVotes) Button(onClick = { nights.winner(focused)?.let(::play) }) { Text(stringResource(R.string.movie_night_play_winner)) }
+            OutlinedButton(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.focusRequester(dealAgain)) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_again)) }
+            state.night?.let { n -> if (!easy) OutlinedButton(onClick = onQueue) { Text(stringResource(R.string.movie_night_queue_count, n.queue.size)) } }
+            if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(R.string.movie_night_change)) }
         }
     }
 }
@@ -221,25 +227,26 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
     }
     val firstHolds = Modifier.focusRequester(first).onFocusChanged { if (it.isFocused) held = true }
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Tonight's queue", style = MaterialTheme.typography.headlineMedium)
-        if (queue.isEmpty()) Text("Nothing queued yet. Guests add titles from their phones.", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.movie_night_queue_title), style = MaterialTheme.typography.headlineMedium)
+        if (queue.isEmpty()) Text(stringResource(R.string.movie_night_queue_empty), style = MaterialTheme.typography.bodyLarge)
         queue.forEachIndexed { i, q ->
+            val removeDescription = stringResource(R.string.movie_night_remove_title, q.name)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("${i + 1}", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f)) {
                     Text(q.name, style = MaterialTheme.typography.titleMedium)
                     Text(q.line, style = MaterialTheme.typography.bodySmall)
                 }
-                Button(onClick = { onPlay(q.itemId) }, modifier = if (i == 0) firstHolds else Modifier) { Text("Play") }
-                OutlinedButton(onClick = { onRemove(q.itemId) }, modifier = Modifier.semantics { contentDescription = "Remove ${q.name}" }) { Text("Remove") }
+                Button(onClick = { onPlay(q.itemId) }, modifier = if (i == 0) firstHolds else Modifier) { Text(stringResource(R.string.movie_night_play)) }
+                OutlinedButton(onClick = { onRemove(q.itemId) }, modifier = Modifier.semantics { contentDescription = removeDescription }) { Text(stringResource(R.string.movie_night_remove)) }
             }
         }
         if (guests.isNotEmpty()) {
-            Text("Guests here", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.movie_night_guests_here), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                guests.forEach { g -> OutlinedButton(onClick = { onRemoveGuest(g.id) }, modifier = Modifier.semantics { contentDescription = "Remove guest ${g.name}" }) { Text("Remove ${g.name}") } }
+                guests.forEach { g -> val guestDescription = stringResource(R.string.movie_night_remove_guest_description, g.name); OutlinedButton(onClick = { onRemoveGuest(g.id) }, modifier = Modifier.semantics { contentDescription = guestDescription }) { Text(stringResource(R.string.movie_night_remove_guest, g.name)) } }
             }
         }
-        OutlinedButton(onClick = onBack, modifier = if (queue.isEmpty()) firstHolds else Modifier) { Text("Back") }
+        OutlinedButton(onClick = onBack, modifier = if (queue.isEmpty()) firstHolds else Modifier) { Text(stringResource(R.string.movie_night_back)) }
     }
 }

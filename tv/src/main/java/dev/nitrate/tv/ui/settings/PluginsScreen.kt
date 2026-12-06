@@ -25,6 +25,8 @@ import dev.nitrate.core.plugins.PluginRegistry
 import dev.nitrate.tv.plugins.core.PluginContext
 import dev.nitrate.tv.plugins.core.TvPluginUi
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Switch plugins on and off; an enabled plugin's own settings appear beneath it. */
 @Composable
@@ -41,7 +43,7 @@ fun PluginsScreen(registry: PluginRegistry, ui: List<TvPluginUi>, context: Plugi
     ) {
         item {
             Column(Modifier.padding(bottom = 12.dp)) {
-                Text("Plugins", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.plugins_title), style = MaterialTheme.typography.headlineMedium)
                 ScopeTag(dev.nitrate.core.settings.SettingScope.DEVICE)
             }
         }

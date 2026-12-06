@@ -50,6 +50,8 @@ import dev.nitrate.core.playback.Override
 import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.android.storage.PlaybackSettingsStore
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 
@@ -109,14 +111,14 @@ fun PlaybackSettingsScreen(
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     when (page) {
-                        PlaybackPage.MAIN -> "Picture & Sound"
-                        PlaybackPage.ADVANCED -> "Picture & Sound: Advanced"
-                        PlaybackPage.SUBTITLES -> "Subtitles"
+                        PlaybackPage.MAIN -> stringResource(R.string.playback_settings_title)
+                        PlaybackPage.ADVANCED -> stringResource(R.string.playback_settings_title_advanced)
+                        PlaybackPage.SUBTITLES -> stringResource(R.string.playback_settings_title_subtitles)
                     },
                     style = MaterialTheme.typography.headlineMedium,
                 )
                 if (page == PlaybackPage.MAIN) Text(
-                    "${capabilities.model} · display ${capabilities.displayWidth}×${capabilities.displayHeight}",
+                    stringResource(R.string.playback_settings_device_line, capabilities.model, capabilities.displayWidth, capabilities.displayHeight),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -149,8 +151,8 @@ private fun LazyListScope.mainPage(
         ListItem(
             selected = false,
             onClick = onYourSetup,
-            headlineContent = { Text("Your setup") },
-            supportingContent = { Text("Picture, HDR and audio: what you get, and anything to fix") },
+            headlineContent = { Text(stringResource(R.string.playback_settings_your_setup)) },
+            supportingContent = { Text(stringResource(R.string.playback_settings_your_setup_detail)) },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
     }
@@ -159,7 +161,7 @@ private fun LazyListScope.mainPage(
     // Offered, never applied by themselves.
     val suggestions = dev.nitrate.core.playback.PlayTrouble.suggestions(settings, nitrateDecodes)
     val suggesting = offers.isNotEmpty() || suggestions.isNotEmpty()
-    if (suggesting) section("Suggestions")
+    if (suggesting) section(R.string.playback_settings_suggestions)
     suggestions.forEachIndexed { i, t ->
         val device = t.tally.label.substringBefore(" · ")
         item {
@@ -168,15 +170,15 @@ private fun LazyListScope.mainPage(
             val under = device.takeUnless { t.key.startsWith(dev.nitrate.core.playback.PlayTrouble.PICTURE) }
             val focusFirst = if (i == 0) Modifier.focusRequester(first) else Modifier
             if (fix != null) {
-                ChoiceRow("Warning: ${t.headline}", t.fixLabel ?: "Change it", under, focusFirst) {
+                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline), t.fixLabel ?: stringResource(R.string.playback_settings_change_it), under, focusFirst) {
                     update { dev.nitrate.core.playback.PlayTrouble.dismissed(fix.apply(it), t.key) }
                 }
             } else {
-                ChoiceRow("Warning: ${t.headline}", "Count again", under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+                ChoiceRow(stringResource(R.string.playback_settings_warning, t.headline), stringResource(R.string.playback_settings_count_again), under, focusFirst) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
             }
         }
         if (t.fix != null) item {
-            ChoiceRow("Keep it as it is", "Not now", null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
+            ChoiceRow(stringResource(R.string.playback_settings_keep_as_is), stringResource(R.string.playback_settings_not_now), null) { update { dev.nitrate.core.playback.PlayTrouble.dismissed(it, t.key) } }
         }
     }
     offers.forEachIndexed { i, o ->
@@ -184,21 +186,21 @@ private fun LazyListScope.mainPage(
             ChoiceRow(o.headline, o.action, null) { update { dev.nitrate.core.playback.ReceiverFixes.take(it, o) } }
         }
     }
-    section("Connection")
+    section(R.string.playback_settings_connection)
     item { WiringRow(settings, update) }
     if (settings.wiringNow != null) item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
         WiringGuideRow(settings, output?.name)
     }
     item { ScreenSheetRow(hdmiReport, settings, update, sendLog) }
-    section("Audio")
+    section(R.string.playback_settings_audio)
     item {
         val mode = settings.soundMode
         ListItem(
             selected = false,
             onClick = { update { it.withSoundMode(SoundMode.entries[(mode.ordinal + 1) % SoundMode.entries.size]) } },
-            headlineContent = { Text("Sound") },
-            supportingContent = if (mode == SoundMode.NORMAL) null else { { Text("Decoded here · no Atmos") } },
+            headlineContent = { Text(stringResource(R.string.playback_settings_sound)) },
+            supportingContent = if (mode == SoundMode.NORMAL) null else { { Text(stringResource(R.string.playback_settings_sound_decoded)) } },
             trailingContent = { Text("${mode.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             modifier = if (suggestions.isNotEmpty()) Modifier else Modifier.focusRequester(first),
         )
@@ -225,30 +227,30 @@ private fun LazyListScope.mainPage(
         }
         report?.let { r ->
             Column {
-                ChoiceRow("HDMI device report", "", r.describe()) {}
+                ChoiceRow(stringResource(R.string.playback_settings_hdmi_report), "", r.describe()) {}
                 // Where it and this box disagree about what goes untouched.
-                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow("Warning: $note", "", null) {} }
+                (r.disagreements(output) + r.hdrNotes(displayHdr)).forEach { note -> ChoiceRow(stringResource(R.string.playback_settings_warning, note), "", null) {} }
             }
         }
     }
     item {
         // Music: songs evened out in loudness, from Jellyfin's own measurement of each.
         val levelling = dev.nitrate.core.music.Levelling.entries
-        ChoiceRow("Music loudness", settings.levelling.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_music_loudness), settings.levelling.label, null) {
             update { it.copy(levelling = levelling[(it.levelling.ordinal + 1) % levelling.size]) }
         }
     }
-    section("Sync")
+    section(R.string.playback_settings_sync)
     item {
         // Coarse steps here; the player's menu fine-tunes while you listen.
         val steps = listOf(-300, -200, -100, -50, 0, 50, 100, 200, 300)
-        ChoiceRow("Audio sync", dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs), null) {
+        ChoiceRow(stringResource(R.string.playback_settings_audio_sync), dev.nitrate.core.playback.AudioSync.label(settings.audioDelayMs), null) {
             update { it.copy(audioDelayMs = steps.firstOrNull { s -> s > it.audioDelayMs } ?: steps.first()) }
         }
     }
     item {
         ToggleRow(
-            "Keep audio in sync", settings.autoResync, null,
+            stringResource(R.string.playback_settings_keep_in_sync), settings.autoResync, null,
         ) { v -> update { it.copy(autoResync = v) } }
     }
     item {
@@ -256,15 +258,15 @@ private fun LazyListScope.mainPage(
         // that pass DTS-HD unreliably), or decoded here.
         val all = dev.nitrate.core.playback.DtsOutput.entries
         val o = settings.dtsOutput
-        ChoiceRow("DTS", o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
+        ChoiceRow(stringResource(R.string.playback_settings_dts), o.label, null) { update { it.withDtsOutput(all[(o.ordinal + 1) % all.size]) } }
     }
     // Audio sync measured by the phone's check, per way the sound goes out; cleared in one go.
     // One line per sound output measured (tunneled playback apart), each cleared on its own.
     settings.measuredSync.entries.sortedBy { it.value.label }.forEach { (device, m) ->
         item {
-            val from = if (m.base != 0) "HDMI report · " else "Measured by your phone · "
-            val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { "All ${dev.nitrate.core.playback.AvSync.signed(it)}" }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture).ifEmpty { null })
-            ChoiceRow(from + m.label.ifBlank { device }, "Clear", values.joinToString(" · ")) {
+            val from = if (m.base != 0) R.string.playback_settings_sync_from_hdmi else R.string.playback_settings_sync_from_phone
+            val values = listOfNotNull(m.base.takeIf { it != 0 }?.let { stringResource(R.string.playback_settings_sync_all, dev.nitrate.core.playback.AvSync.signed(it)) }, dev.nitrate.core.playback.AvSync.summary(m.sound, m.picture).ifEmpty { null })
+            ChoiceRow(stringResource(from, m.label.ifBlank { device }), stringResource(R.string.playback_settings_clear), values.joinToString(" · ")) {
                 update { it.copy(measuredSync = it.measuredSync - device) }
             }
         }
@@ -273,11 +275,11 @@ private fun LazyListScope.mainPage(
     (settings.decodeHere - "dts").sorted().forEach { codec ->
         item {
             ChoiceRow(
-                "${dev.nitrate.core.playback.codecLabel(codec)} decoded here", "Pass through again", null,
+                stringResource(R.string.playback_settings_codec_decoded_here, dev.nitrate.core.playback.codecLabel(codec)), stringResource(R.string.playback_settings_pass_through_again), null,
             ) { update { it.copy(decodeHere = it.decodeHere - codec) } }
         }
     }
-    section("Picture")
+    section(R.string.playback_settings_picture)
     // The TV this device shows on: the wiring guide names its maker, the household summary carries it.
     item {
         val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
@@ -285,14 +287,14 @@ private fun LazyListScope.mainPage(
     }
     item {
         val m = settings.frameRateMatch
-        ChoiceRow("Match frame rate", m.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_match_frame_rate), m.label, null) {
             val all = dev.nitrate.core.playback.FrameRateMatch.entries
             update { it.copy(frameRateMatch = all[(m.ordinal + 1) % all.size]) }
         }
     }
     if (settings.frameRateMatch == dev.nitrate.core.playback.FrameRateMatch.ALWAYS) item {
         val h = settings.refreshHold
-        ChoiceRow("Stay at the film's rate", h.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_stay_film_rate), h.label, null) {
             val all = dev.nitrate.core.playback.RefreshHold.entries
             update { it.copy(refreshHold = all[(h.ordinal + 1) % all.size]) }
         }
@@ -302,25 +304,25 @@ private fun LazyListScope.mainPage(
         ListItem(
             selected = false,
             onClick = { open = true },
-            headlineContent = { Text("How refresh rate works") },
+            headlineContent = { Text(stringResource(R.string.playback_settings_refresh_info)) },
             trailingContent = { Text("ⓘ", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
         if (open) RefreshRateInfo { open = false }
     }
     item {
-        ChoiceRow("Quality at home", formatBitrate(settings.maxBitrate), null) {
+        ChoiceRow(stringResource(R.string.playback_settings_quality_home), formatBitrate(settings.maxBitrate), null) {
             val list = PlaybackSettings.BITRATES
             update { it.copy(maxBitrate = list[(list.indexOf(it.maxBitrate) + 1).mod(list.size)]) }
         }
     }
     item {
-        ChoiceRow("Quality away from home", formatBitrate(settings.awayMaxBitrate), "A VPN counts as away") {
+        ChoiceRow(stringResource(R.string.playback_settings_quality_away), formatBitrate(settings.awayMaxBitrate), stringResource(R.string.playback_settings_quality_away_detail)) {
             val list = PlaybackSettings.AWAY_BITRATES
             update { it.copy(awayMaxBitrate = list[(list.indexOf(it.awayMaxBitrate) + 1).mod(list.size)]) }
         }
     }
     item {
-        ToggleRow("Lower the quality automatically", settings.autoLowerQuality, null) { v ->
+        ToggleRow(stringResource(R.string.playback_settings_auto_lower), settings.autoLowerQuality, null) { v ->
             update { it.copy(autoLowerQuality = v) }
         }
     }
@@ -328,8 +330,8 @@ private fun LazyListScope.mainPage(
         ListItem(
             selected = false,
             onClick = onAdvanced,
-            headlineContent = { Text("Advanced") },
-            supportingContent = { Text("Tunneling · Dolby Vision 7 · 3D · formats") },
+            headlineContent = { Text(stringResource(R.string.playback_settings_advanced)) },
+            supportingContent = { Text(stringResource(R.string.playback_settings_advanced_detail)) },
             trailingContent = { Text("›", color = dev.nitrate.tv.ui.theme.accentText()) },
         )
     }
@@ -343,92 +345,96 @@ private fun LazyListScope.advancedPage(
     scope: kotlinx.coroutines.CoroutineScope,
     first: FocusRequester,
 ) {
-    section("Picture")
+    section(R.string.playback_settings_picture)
     item {
         ToggleRow(
-            "Tunneled playback", settings.tunneling,
-            "From the next play",
+            stringResource(R.string.playback_settings_tunneling), settings.tunneling,
+            stringResource(R.string.playback_settings_next_play),
             Modifier.focusRequester(first),
         ) { v -> update { it.copy(tunneling = v) } }
     }
     item {
         ToggleRow(
-            "Server deinterlaces", settings.deinterlaceOnServer,
-            "For TVs that show combing on 1080i",
+            stringResource(R.string.playback_settings_deinterlace), settings.deinterlaceOnServer,
+            stringResource(R.string.playback_settings_deinterlace_detail),
         ) { v -> update { it.copy(deinterlaceOnServer = v) } }
     }
     item {
-        ChoiceRow("Server converts at", settings.convertSize.label, "When it has to re-encode the picture") {
+        ChoiceRow(stringResource(R.string.playback_settings_convert_size), settings.convertSize.label, stringResource(R.string.playback_settings_convert_size_detail)) {
             update { it.copy(convertSize = dev.nitrate.core.playback.ConvertSize.entries[(it.convertSize.ordinal + 1) % dev.nitrate.core.playback.ConvertSize.entries.size]) }
         }
     }
     item {
         val how = CapabilityRules.profile7(capabilities, settings)
         ToggleRow(
-            "Dolby Vision profile 7 as 8.1", settings.convertProfile7,
-            "Now: ${how.label}",
+            stringResource(R.string.playback_settings_profile7), settings.convertProfile7,
+            stringResource(R.string.playback_settings_now, how.label),
         ) { v -> update { it.copy(convertProfile7 = v) } }
     }
     item {
         val t = settings.threeD
-        ChoiceRow("3D films", t.label, "From the next play") {
+        ChoiceRow(stringResource(R.string.playback_settings_three_d), t.label, stringResource(R.string.playback_settings_next_play)) {
             val all = dev.nitrate.core.playback.ThreeDMode.entries
             update { it.copy(threeD = all[(t.ordinal + 1) % all.size]) }
         }
     }
     item {
-        ChoiceRow("Maximum resolution", settings.maxResolution.label, null) {
+        ChoiceRow(stringResource(R.string.playback_settings_max_resolution), settings.maxResolution.label, null) {
             update { it.copy(maxResolution = MaxResolution.entries[(it.maxResolution.ordinal + 1) % MaxResolution.entries.size]) }
         }
     }
-    section("Troubleshooting")
-    item { ToggleRow("Allow direct play", settings.allowDirectPlay, null) { v -> update { it.copy(allowDirectPlay = v) } } }
-    item { ToggleRow("Allow direct stream", settings.allowDirectStream, null) { v -> update { it.copy(allowDirectStream = v) } } }
+    section(R.string.playback_settings_troubleshooting)
+    item { ToggleRow(stringResource(R.string.playback_settings_direct_play), settings.allowDirectPlay, null) { v -> update { it.copy(allowDirectPlay = v) } } }
+    item { ToggleRow(stringResource(R.string.playback_settings_direct_stream), settings.allowDirectStream, null) { v -> update { it.copy(allowDirectStream = v) } } }
 
-        section("Formats: video", "Automatic → This device → Nitrate's decoder → Server converts · hold OK: clear limits")
+        section(R.string.playback_settings_formats_video, R.string.playback_settings_formats_video_detail)
         items(CapabilityRules.videoCodecs(capabilities, settings), key = { it.id }) { cap ->
             val c = capabilities.video[cap.id]
             val reported = c?.let {
-                "${it.maxWidth}×${it.maxHeight}" + (if (it.tenBit) ", 10-bit" else ", 8-bit") + "; decoded by " + dev.nitrate.core.playback.Decoders.describe(it.decoderName) +
-                    (if (it.softwareTenBit) "; 10-bit by Nitrate's FFmpeg up to 1080p" else "")
+                stringResource(
+                    if (it.tenBit) (if (it.softwareTenBit) R.string.playback_settings_video_10bit_ffmpeg else R.string.playback_settings_video_10bit)
+                    else (if (it.softwareTenBit) R.string.playback_settings_video_8bit_ffmpeg else R.string.playback_settings_video_8bit),
+                    it.maxWidth, it.maxHeight, dev.nitrate.core.playback.Decoders.describe(it.decoderName),
+                )
             }
             val limits = listOfNotNull(
-                settings.codecMaxHeight[cap.id]?.let { "limited to ${it}p" },
-                settings.codecMaxLevel[cap.id]?.let { "up to level ${dev.nitrate.core.playback.CodecLevels.label(cap.id, it)}" },
-                settings.codecMaxRefs[cap.id]?.let { "up to $it reference frames" },
-                "8-bit only".takeIf { cap.id in settings.eightBitOnly },
-                "10-bit allowed (passed the test)".takeIf { cap.id in settings.tenBitAllowed },
-                "software decoder: up to 1080p unless set to This device".takeIf { c != null && !c.hardware && settings.overrides[cap.id] != dev.nitrate.core.playback.Override.ALWAYS },
+                settings.codecMaxHeight[cap.id]?.let { stringResource(R.string.playback_settings_limit_height, it) },
+                settings.codecMaxLevel[cap.id]?.let { stringResource(R.string.playback_settings_limit_level, dev.nitrate.core.playback.CodecLevels.label(cap.id, it)) },
+                settings.codecMaxRefs[cap.id]?.let { stringResource(R.string.playback_settings_limit_refs, it) },
+                stringResource(R.string.playback_settings_limit_8bit).takeIf { cap.id in settings.eightBitOnly },
+                stringResource(R.string.playback_settings_limit_10bit).takeIf { cap.id in settings.tenBitAllowed },
+                stringResource(R.string.playback_settings_limit_software).takeIf { c != null && !c.hardware && settings.overrides[cap.id] != dev.nitrate.core.playback.Override.ALWAYS },
             )
             CapabilityRow(cap, reported, limits, settings, update, measured = dev.nitrate.core.playback.PlaybackTest.measured(settings.deviceCheck, cap.id), nitrateDecodes = capabilities.nitrateDecodes)
         }
 
-        section("HDR formats", "Off: tone-mapped by the server, or here with HDR to SDR")
+        section(R.string.playback_settings_hdr_formats, R.string.playback_settings_hdr_formats_detail)
         items(CapabilityRules.hdrFormats(capabilities, settings), key = { it.id }) { cap ->
-            CapabilityRow(cap, if (cap.claimed) "display supports it" else null, emptyList(), settings, update)
+            CapabilityRow(cap, if (cap.claimed) stringResource(R.string.playback_settings_display_supports) else null, emptyList(), settings, update)
         }
         // HDR on this screen without HDR: tone-mapped by the decoder here rather than the server, once proven.
         dev.nitrate.core.playback.ToneMapping.capability(capabilities, settings)?.let { cap ->
             item(key = cap.id) {
                 CapabilityRow(
-                    cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: "not run yet",
-                    listOfNotNull(dev.nitrate.core.playback.ToneMapping.leftAsHdr(capabilities, settings)), settings, update, prefix = "Playback test: ",
+                    cap, dev.nitrate.core.playback.ToneMapping.found(settings.deviceCheck) ?: stringResource(R.string.playback_settings_not_run_yet),
+                    listOfNotNull(dev.nitrate.core.playback.ToneMapping.leftAsHdr(capabilities, settings)), settings, update, prefix = stringResource(R.string.playback_settings_prefix_test),
                 )
             }
         }
 
-        section("Formats: audio")
+        section(R.string.playback_settings_formats_audio)
         items(CapabilityRules.audioCodecs(capabilities, settings), key = { it.id }) { cap ->
             val a = capabilities.audio[cap.id]
-            val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> "decoded by $d" } }
+            val reported = a?.let { dev.nitrate.core.playback.Decoders.decodedBy(capabilities, cap.id)?.let { d -> stringResource(R.string.playback_settings_decoded_by, d) } }
             CapabilityRow(cap, reported, emptyList(), settings, update, nitrateDecodes = capabilities.nitrateDecodes)
         }
         item(key = "passthrough-extras") {
             // What the receiver takes as it is beyond the basic formats (sent automatically when it can).
+            val context = androidx.compose.ui.platform.LocalContext.current
             val extras = dev.nitrate.core.playback.DeviceCapabilities.PASSTHROUGH_EXTRAS.joinToString("  ·  ") { e ->
-                "$e: " + if (e in capabilities.passthroughExtras) "passed through" else "no"
+                if (e in capabilities.passthroughExtras) context.getString(R.string.playback_settings_extra_passed, e) else context.getString(R.string.playback_settings_extra_no, e)
             }
-            ListItem(selected = false, onClick = {}, headlineContent = { Text("Lossless and object audio") },
+            ListItem(selected = false, onClick = {}, headlineContent = { Text(stringResource(R.string.playback_settings_lossless)) },
                 supportingContent = { Text(extras) })
         }
 
@@ -441,46 +447,46 @@ private fun LazyListScope.subtitlesPage(
 ) {
         item {
             val st = settings.subtitleStyle
-            ChoiceRow("Size", "${(st.scale * 100).toInt()}%", null, Modifier.focusRequester(first)) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_size), "${(st.scale * 100).toInt()}%", null, Modifier.focusRequester(first)) {
                 val list = SubtitleStyle.SCALES
                 update { it.copy(subtitleStyle = st.copy(scale = list[(list.indexOf(st.scale) + 1).mod(list.size)])) }
             }
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow("Colour", SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second ?: "Custom", null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_colour), SubtitleStyle.COLORS.firstOrNull { it.first == st.textColor }?.second ?: stringResource(R.string.playback_settings_sub_custom), null) {
                 val list = SubtitleStyle.COLORS.map { it.first }
                 update { it.copy(subtitleStyle = st.copy(textColor = list[(list.indexOf(st.textColor) + 1).mod(list.size)])) }
             }
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow("Background", st.background.label, null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_background), st.background.label, null) {
                 update { it.copy(subtitleStyle = st.copy(background = SubtitleBackground.entries[(st.background.ordinal + 1) % SubtitleBackground.entries.size])) }
             }
         }
         item {
             val st = settings.subtitleStyle
-            ChoiceRow("Edges", st.edge.label, null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_edges), st.edge.label, null) {
                 update { it.copy(subtitleStyle = st.copy(edge = SubtitleEdge.entries[(st.edge.ordinal + 1) % SubtitleEdge.entries.size])) }
             }
         }
         item {
             val st = settings.subtitleStyle
             val heights = listOf(0.02f, 0.05f, 0.08f, 0.12f, 0.18f)
-            ChoiceRow("Height from bottom", "${(st.bottomMargin * 100).toInt()}%", null) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_height), "${(st.bottomMargin * 100).toInt()}%", null) {
                 update { it.copy(subtitleStyle = st.copy(bottomMargin = heights.firstOrNull { h -> h > st.bottomMargin + 0.001f } ?: heights.first())) }
             }
         }
         item {
             val styled = settings.subtitleStyle.styled
-            ChoiceRow("Styled subtitles (ASS/SSA)", styled.label, styled.detail) {
+            ChoiceRow(stringResource(R.string.playback_settings_sub_styled), styled.label, styled.detail) {
                 val all = dev.nitrate.core.playback.StyledSubtitles.entries
                 update { it.copy(subtitleStyle = it.subtitleStyle.copy(styled = all[(styled.ordinal + 1) % all.size])) }
             }
         }
         // A kind this TV doesn't draw (the playback test says, and offers it): the server draws it into the picture.
-        section("Server burns it in", "For a kind this TV does not draw · the playback test checks each")
+        section(R.string.playback_settings_burn_in, R.string.playback_settings_burn_in_detail)
         items(dev.nitrate.core.playback.SubtitleKind.entries, key = { "burn-${it.id}" }) { kind ->
             ToggleRow(kind.label, kind.id in settings.burnInSubtitles, null) { on ->
                 update { it.copy(burnInSubtitles = if (on) it.burnInSubtitles + kind.id else it.burnInSubtitles - kind.id) }
@@ -492,7 +498,7 @@ private fun LazyListScope.subtitlesPage(
 @Composable
 fun ScopeTag(scope: dev.nitrate.core.settings.SettingScope, profile: String? = null) {
     Text(
-        scope.label("TV", profile),
+        scope.label(stringResource(R.string.playback_settings_scope_tv), profile),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
@@ -509,7 +515,7 @@ fun UpdatesScreen(updater: dev.nitrate.android.update.AppUpdater, container: dev
     LazyColumn(contentPadding = PaddingValues(horizontal = PagePadding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.fillMaxSize()) {
         item {
             Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Updates", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.playback_settings_updates), style = MaterialTheme.typography.headlineMedium)
             }
         }
         item { UpdateRows(updater, Modifier.focusRequester(first)) }
@@ -527,26 +533,28 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
     var busy by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf(false) }
+    val checkingLabel = stringResource(R.string.playback_settings_checking)
+    val restartingNote = stringResource(R.string.playback_settings_restarting)
     Column(Modifier.padding(top = 24.dp)) {
-        Text("Nitrate Companion on your server", style = MaterialTheme.typography.titleLarge)
-        ChoiceRow("Check for updates now", busy ?: "Version ${status.running}", note ?: status.summary) {
+        Text(stringResource(R.string.playback_settings_companion), style = MaterialTheme.typography.titleLarge)
+        ChoiceRow(stringResource(R.string.playback_settings_check_now), busy ?: stringResource(R.string.playback_settings_version, status.running), note ?: status.summary) {
             if (busy != null) return@ChoiceRow
-            busy = "Checking…"
+            busy = checkingLabel
             scope.launch { note = container.checkCompanionUpdates(); busy = null }
         }
         if (status.restartNeeded) ChoiceRow(
-            "Restart the server now",
-            if (status.playing > 0) "Something is playing" else "Starts version ${status.waiting}",
-            if (status.playing > 0) "It would stop for everyone" else "Back in a minute or two",
+            stringResource(R.string.playback_settings_restart_now),
+            if (status.playing > 0) stringResource(R.string.playback_settings_something_playing) else stringResource(R.string.playback_settings_starts_version, status.waiting),
+            if (status.playing > 0) stringResource(R.string.playback_settings_would_stop) else stringResource(R.string.playback_settings_back_soon),
         ) { if (status.canRestart) confirming = true else scope.launch { container.refreshCompanionUpdates() } }
     }
     if (confirming) dev.nitrate.tv.ui.lists.TvDialog({ confirming = false }, width = 520) {
         val focus = remember { FocusRequester() }
-        Text("Restart the server now?", style = MaterialTheme.typography.headlineSmall)
-        Text("Everyone using the server is cut off for a minute or two.")
+        Text(stringResource(R.string.playback_settings_restart_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.playback_settings_restart_note))
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text("Not now") }
-            androidx.tv.material3.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: "Restarting the server…" } }) { Text("Restart") }
+            androidx.tv.material3.OutlinedButton(onClick = { confirming = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.playback_settings_not_now)) }
+            androidx.tv.material3.Button(onClick = { confirming = false; scope.launch { note = container.restartForCompanionUpdate() ?: restartingNote } }) { Text(stringResource(R.string.playback_settings_restart)) }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -558,13 +566,13 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
     val auto by updater.autoCheck.collectAsState()
     Column {
         ChoiceRow(
-            "Check for updates",
-            "Nitrate ${updater.versionName}",
+            stringResource(R.string.playback_settings_check_updates),
+            stringResource(R.string.playback_settings_app_version, updater.versionName),
             when (val s = state) {
-                dev.nitrate.android.update.UpdateState.Checking -> "Checking…"
-                dev.nitrate.android.update.UpdateState.UpToDate -> "Nitrate is up to date"
-                is dev.nitrate.android.update.UpdateState.Available -> "${s.release.title} is available"
-                is dev.nitrate.android.update.UpdateState.Downloading -> "Downloading ${(s.progress * 100).toInt()}%"
+                dev.nitrate.android.update.UpdateState.Checking -> stringResource(R.string.playback_settings_checking)
+                dev.nitrate.android.update.UpdateState.UpToDate -> stringResource(R.string.playback_settings_up_to_date)
+                is dev.nitrate.android.update.UpdateState.Available -> stringResource(R.string.playback_settings_available, s.release.title)
+                is dev.nitrate.android.update.UpdateState.Downloading -> stringResource(R.string.playback_settings_downloading, (s.progress * 100).toInt())
                 else -> null
             },
             modifier,
@@ -572,29 +580,29 @@ private fun UpdateRows(updater: dev.nitrate.android.update.AppUpdater, modifier:
         val channel by updater.channel.collectAsState()
         if (channel != dev.nitrate.core.update.UpdateChannel.NONE) {
             ToggleRow(
-                "Get beta updates", channel == dev.nitrate.core.update.UpdateChannel.BETA,
-                "Fixes to try before everyone gets them" + if (updater.builtFor == dev.nitrate.core.update.UpdateChannel.BETA) ". Off: the next stable release newer than this beta" else "",
+                stringResource(R.string.playback_settings_beta), channel == dev.nitrate.core.update.UpdateChannel.BETA,
+                if (updater.builtFor == dev.nitrate.core.update.UpdateChannel.BETA) stringResource(R.string.playback_settings_beta_detail_on_beta) else stringResource(R.string.playback_settings_beta_detail),
                 onToggle = { on -> updater.setChannel(if (on) dev.nitrate.core.update.UpdateChannel.BETA else dev.nitrate.core.update.UpdateChannel.STABLE) },
             )
         }
-        ToggleRow("Check automatically", auto, "When Nitrate opens", onToggle = updater::setAutoCheck)
+        ToggleRow(stringResource(R.string.playback_settings_auto_check), auto, stringResource(R.string.playback_settings_auto_check_detail), onToggle = updater::setAutoCheck)
         val autoInstall by updater.autoInstall.collectAsState()
         if (auto && updater.channel.collectAsState().value != dev.nitrate.core.update.UpdateChannel.NONE) {
             ToggleRow(
-                "Install updates automatically", autoInstall,
-                if (updater.canInstallQuietly) "Downloaded quietly, installed when you leave Nitrate and nothing is playing"
-                else "This TV asks once: after Nitrate has updated itself one time (Android 12 and later), later updates need no confirmation",
+                stringResource(R.string.playback_settings_auto_install), autoInstall,
+                if (updater.canInstallQuietly) stringResource(R.string.playback_settings_auto_install_quiet)
+                else stringResource(R.string.playback_settings_auto_install_ask),
                 onToggle = updater::setAutoInstall,
             )
         }
     }
 }
 
-private fun LazyListScope.section(title: String, subtitle: String? = null) {
+private fun LazyListScope.section(title: Int, subtitle: Int? = null) {
     item(key = "section-$title") {
         Column(Modifier.padding(top = 24.dp, bottom = 6.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
+            subtitle?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
@@ -608,7 +616,7 @@ private fun CapabilityRow(
     update: ((PlaybackSettings) -> PlaybackSettings) -> Unit,
     /** What the device check measured for this format (software decoding), in words. */
     measured: String? = null,
-    prefix: String = "TV reports: ",
+    prefix: String = stringResource(R.string.playback_settings_prefix_tv),
     /** Formats Nitrate's own decoder takes here ([dev.nitrate.core.playback.DeviceCapabilities.nitrateDecodes]): offered as a choice. */
     nitrateDecodes: Set<String> = emptySet(),
 ) {
@@ -632,7 +640,7 @@ private fun CapabilityRow(
         headlineContent = { Text(capabilityLabel(cap.id)) },
         supportingContent = {
             Column {
-                Text(prefix + (reported ?: "not supported"), style = MaterialTheme.typography.bodySmall)
+                Text(prefix + (reported ?: stringResource(R.string.playback_settings_not_supported)), style = MaterialTheme.typography.bodySmall)
                 if (limits.isNotEmpty()) Text(limits.joinToString(" · ").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                 measured?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary) }
             }
@@ -684,8 +692,8 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
     val close = remember { androidx.compose.ui.focus.FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 760) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("How refresh rate works", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            androidx.tv.material3.Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text("Close") }
+            Text(stringResource(R.string.playback_settings_refresh_info), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            androidx.tv.material3.Button(onClick = onDismiss, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.playback_settings_close)) }
         }
         // Each part takes focus in turn, so ▲▼ read through it (the dialog scrolls to the focused part).
         @Composable fun Part(title: String, body: String) {
@@ -702,36 +710,28 @@ internal fun RefreshRateInfo(onDismiss: () -> Unit) {
             }
         }
         Part(
-            "Why films can stutter",
-            "Most films and many shows are made at 23.976 frames a second; TVs usually run at 59.94 or 60 times a second. " +
-                "59.94 ÷ 23.976 = 2.5, so frames cannot be shown for equal times: one stays for 3 refreshes, the next for 2 (\"3:2\"). " +
-                "Each frame lasts 50 or 33 ms in turn, which shows as a slight shudder on slow camera pans, called judder.",
+            stringResource(R.string.playback_settings_refresh_stutter_title),
+            stringResource(R.string.playback_settings_refresh_stutter_body),
         )
         Part(
-            "What matching does",
-            "With Match frame rate on Always, the player switches the TV to a rate the video divides into evenly: 23.976 Hz for a film " +
-                "(else 47.952 or 119.88 Hz), 50 Hz for 25 fps, 59.94 Hz for 29.97 fps. Every frame is then shown for the same time and motion is smooth. " +
-                "The screen goes black for a second or two while the TV changes mode, with playback held; leaving the player gives the TV its own rate back.",
+            stringResource(R.string.playback_settings_refresh_matching_title),
+            stringResource(R.string.playback_settings_refresh_matching_body),
         )
         Part(
-            "When the TV has no exact rate",
-            "Some TVs offer 24 Hz but not 23.976 Hz. Nitrate then uses 24 Hz: it is 0.1% fast, so one frame repeats about every 42 seconds, " +
-                "far less noticeable than 3:2 judder all the time. A TV already at a near rate is not switched.",
+            stringResource(R.string.playback_settings_refresh_near_title),
+            stringResource(R.string.playback_settings_refresh_near_body),
         )
         Part(
-            "The three choices",
-            "Off: the TV keeps its own rate. Only when seamless: the player asks for a match, but only where the TV can change without a blank screen " +
-                "(many TVs cannot, so nothing changes). Always: switches for each video, with the short blank screen.",
+            stringResource(R.string.playback_settings_refresh_choices_title),
+            stringResource(R.string.playback_settings_refresh_choices_body),
         )
         Part(
-            "For one film, and checking",
-            "More → Settings in the player changes this for what is playing (DEFAULT marks this setting) and says how the current video looks at the TV's rate. " +
-                "The player's Info shows the TV's mode and warns about judder.",
+            stringResource(R.string.playback_settings_refresh_one_film_title),
+            stringResource(R.string.playback_settings_refresh_one_film_body),
         )
         Part(
-            "Fire TV and other boxes",
-            "Fire TV has its own Match Original Frame Rate switch (Settings → Display & Sounds → Display). If Always does not change anything, turn that on too. " +
-                "Some other boxes have a similar \"auto frame rate\" setting.",
+            stringResource(R.string.playback_settings_refresh_fire_tv_title),
+            stringResource(R.string.playback_settings_refresh_fire_tv_body),
         )
     }
     LaunchedEffect(Unit) { runCatching { close.requestFocus() } }

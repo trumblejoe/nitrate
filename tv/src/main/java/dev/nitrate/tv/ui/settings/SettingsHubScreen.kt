@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** One line in the settings list: what it is, a hint, and where it goes. */
 data class SettingsLink(val label: String, val detail: String? = null, val onClick: () -> Unit)
@@ -49,16 +51,16 @@ fun SettingsHubScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.settings_hub_screen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(bottom = 8.dp))
             message?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp)) }
             dev.nitrate.tv.ui.components.TvTextField(
-                query, { query = it }, placeholder = "Search settings",
+                query, { query = it }, placeholder = stringResource(R.string.settings_hub_screen_search),
                 modifier = Modifier.widthIn(max = 720.dp).padding(bottom = 8.dp),
             )
         }
         if (query.isNotBlank()) {
             if (found.isEmpty()) item(key = "none") {
-                Text("No setting matches \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+                Text(stringResource(R.string.settings_hub_screen_no_match, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
             }
             itemsIndexed(found, key = { _, e -> "found/${e.place}/${e.title}" }) { i, e ->
                 ListItem(

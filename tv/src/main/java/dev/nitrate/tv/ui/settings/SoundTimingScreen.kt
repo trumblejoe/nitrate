@@ -43,6 +43,8 @@ import dev.nitrate.core.playback.SoundTiming
 import dev.nitrate.core.playback.SoundTimingResult
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Tools → Sound Timing Check (also offered at setup, [start] then begins at once): for
@@ -121,32 +123,32 @@ fun SoundTimingScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Sound Timing Check", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.sound_timing_title), style = MaterialTheme.typography.headlineMedium)
                 val f = files
                 when {
-                    f == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    codecs.isEmpty() -> Text("This TV does not pass surround audio through untouched", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    f.isEmpty() -> Text("Requires the Nitrate Companion and surround audio in your library", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    f == null -> Text(stringResource(R.string.sound_timing_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    codecs.isEmpty() -> Text(stringResource(R.string.sound_timing_no_passthrough), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    f.isEmpty() -> Text(stringResource(R.string.sound_timing_requires), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     running -> Running(progress, onStop = { job?.cancel() }, modifier = Modifier.focusRequester(primary))
                     else -> {
                         Text(
-                            f.joinToString(" · ") { it.describe } + " · plays audio from your library through your receiver",
+                            stringResource(R.string.sound_timing_intro, f.joinToString(" · ") { it.describe }),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Button(onClick = { begin(f) }, modifier = Modifier.focusRequester(primary)) {
-                                Text((if (results.isEmpty()) "Start" else "Check again") + " (about ${SoundTiming.minutes(f.size)} min)")
+                                Text(if (results.isEmpty()) stringResource(R.string.sound_timing_start, SoundTiming.minutes(f.size)) else stringResource(R.string.sound_timing_check_again, SoundTiming.minutes(f.size)))
                             }
                             // Formats not timed yet (a new receiver, an update): just those, the rest kept.
                             val new = if (results.isEmpty()) emptyList() else f.filter { it.codec !in results }
-                            if (new.isNotEmpty()) OutlinedButton(onClick = { begin(new) }) { Text("New ones only (${new.size})") }
+                            if (new.isNotEmpty()) OutlinedButton(onClick = { begin(new) }) { Text(stringResource(R.string.sound_timing_new_only, new.size)) }
                         }
                     }
                 }
             }
         }
-        if (results.isNotEmpty()) item { Text("Results", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+        if (results.isNotEmpty()) item { Text(stringResource(R.string.sound_timing_results), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
         items(SoundTiming.CODECS.mapNotNull { results[it] }, key = { it.codec }) { r ->
             ResultLine(r, undo = if (r.change != null && !running) {
                 {
@@ -163,17 +165,17 @@ fun SoundTimingScreen(
 @Composable
 private fun Running(p: SoundTiming.Progress?, onStop: () -> Unit, modifier: Modifier) {
     if (p == null) {
-        Text("Starting…", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.sound_timing_starting), style = MaterialTheme.typography.titleLarge)
     } else {
-        Text("${p.index + 1} of ${p.count}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("${p.file} · ${if (p.decoded) "decoded here" else "sent untouched"}", style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.sound_timing_progress, p.index + 1, p.count), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(if (p.decoded) stringResource(R.string.sound_timing_file_decoded, p.file) else stringResource(R.string.sound_timing_file_untouched, p.file), style = MaterialTheme.typography.titleLarge)
         val share = (p.playedMs.toFloat() / p.lengthMs).coerceIn(0f, 1f)
         Box(Modifier.width(640.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
             Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(MaterialTheme.colorScheme.primary))
         }
-        Text("${clock(p.playedMs)} of ${clock(p.lengthMs)}", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.sound_timing_played_of, clock(p.playedMs), clock(p.lengthMs)), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Button(onClick = onStop, modifier = modifier) { Text("Stop") }
+    Button(onClick = onStop, modifier = modifier) { Text(stringResource(R.string.sound_timing_stop)) }
 }
 
 /** One format's result: what it found, what changed, and Undo. */
@@ -184,14 +186,14 @@ private fun ResultLine(r: SoundTimingResult, undo: (() -> Unit)?) {
             Text(SoundTiming.line(r), style = MaterialTheme.typography.titleMedium)
             Text(
                 listOfNotNull(
-                    r.passedThrough?.let { "Untouched: " + SoundTiming.runText(it) },
-                    r.decoded?.let { "Decoded here: " + SoundTiming.runText(it) },
+                    r.passedThrough?.let { stringResource(R.string.sound_timing_untouched, SoundTiming.runText(it)) },
+                    r.decoded?.let { stringResource(R.string.sound_timing_decoded, SoundTiming.runText(it)) },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        if (undo != null) OutlinedButton(onClick = undo) { Text("Undo") }
+        if (undo != null) OutlinedButton(onClick = undo) { Text(stringResource(R.string.sound_timing_undo)) }
     }
 }
 

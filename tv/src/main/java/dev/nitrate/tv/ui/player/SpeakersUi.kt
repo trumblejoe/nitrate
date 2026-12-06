@@ -32,6 +32,8 @@ import dev.nitrate.core.playback.PlaybackSettings
 import dev.nitrate.core.playback.SoundOutput
 import dev.nitrate.core.playback.SpeakerLayout
 import dev.nitrate.core.playback.Speakers
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** One chip per speaker layout for [output], the current one selected. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -54,16 +56,16 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
         ListItem(
             selected = false,
             onClick = { update { it.copy(upmixStereo = !it.upmixStereo) } },
-            headlineContent = { Text("Upmix stereo: ${if (settings.upmixStereo) "Automatic" else "Off"}") },
+            headlineContent = { Text(if (settings.upmixStereo) stringResource(R.string.speakers_ui_upmix_automatic) else stringResource(R.string.speakers_ui_upmix_off)) },
             trailingContent = { Switch(checked = settings.upmixStereo, onCheckedChange = null) },
         )
         if (output != null) {
-            Text("Audio is going to ${output.label}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
+            Text(stringResource(R.string.speakers_ui_audio_going_to, output.label), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
             if (output.stereoOnly) {
-                Text("Stereo only", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
+                Text(stringResource(R.string.speakers_ui_stereo_only), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
             } else {
                 val layout = Speakers.layout(output, settings.speakerLayouts)
-                Text(layout?.detail ?: "What speakers does it have?", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
+                Text(layout?.detail ?: stringResource(R.string.speakers_ui_which_speakers), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 16.dp))
                 SpeakerChips(layout, Modifier.padding(start = 16.dp)) { l -> update { it.copy(speakerLayouts = it.speakerLayouts + (output.key to l)) } }
             }
         }
@@ -71,8 +73,8 @@ fun SpeakersSettings(settings: PlaybackSettings, output: SoundOutput?, update: (
             ListItem(
                 selected = false,
                 onClick = { update { it.copy(speakerLayouts = it.speakerLayouts - key) } },
-                headlineContent = { Text("${key.substringAfter(':').ifBlank { key.substringBefore(':') }}: ${layout.label}") },
-                supportingContent = { Text("Seen before · OK forgets it") },
+                headlineContent = { Text(stringResource(R.string.speakers_ui_seen_output, key.substringAfter(':').ifBlank { key.substringBefore(':') }, layout.label)) },
+                supportingContent = { Text(stringResource(R.string.speakers_ui_seen_before)) },
             )
         }
     }
@@ -84,8 +86,8 @@ fun SpeakersQuestionDialog(
     output: SoundOutput,
     onAnswer: (SpeakerLayout) -> Unit,
     onLater: () -> Unit,
-    title: String = "Stereo here can play on all your speakers",
-    laterLabel: String = "Later",
+    title: String = stringResource(R.string.speakers_ui_question_title),
+    laterLabel: String = stringResource(R.string.speakers_ui_later),
 ) {
     val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onLater) {
@@ -97,7 +99,7 @@ fun SpeakersQuestionDialog(
                 Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 OutlinedButton(onClick = onLater) { Text(laterLabel) }
             }
-            Text("What is connected to ${output.label}?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.speakers_ui_what_connected, output.label), color = MaterialTheme.colorScheme.onSurfaceVariant)
             // Two columns, so every answer fits on screen.
             SpeakerLayout.entries.chunked(2).forEach { pair ->
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -128,7 +130,7 @@ fun SpeakersBanner(output: SoundOutput, onDone: () -> Unit, modifier: Modifier =
         onDone()
     }
     Text(
-        "New audio output: ${output.label} · set its speakers in More",
+        stringResource(R.string.speakers_ui_new_output, output.label),
         style = MaterialTheme.typography.bodyMedium,
         color = androidx.compose.ui.graphics.Color.White,
         modifier = modifier.width(520.dp)
@@ -160,8 +162,8 @@ fun SpeakersSetupPrompt(container: dev.nitrate.android.AppContainer) {
     val o = output?.takeIf { it.key == asking } ?: return
     SpeakersQuestionDialog(
         o,
-        title = "Your sound",
-        laterLabel = "Skip",
+        title = stringResource(R.string.speakers_ui_setup_title),
+        laterLabel = stringResource(R.string.speakers_ui_skip),
         onAnswer = { l ->
             asking = null
             scope.launch { container.playbackSettings.update { it.copy(speakerLayouts = it.speakerLayouts + (o.key to l)) } }

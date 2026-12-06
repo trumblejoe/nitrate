@@ -75,6 +75,9 @@ import dev.nitrate.tv.ui.components.onPlayKey
 import kotlinx.coroutines.launch
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.ImageKind
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 private const val OTHER_GROUP = "Other"
@@ -124,7 +127,7 @@ fun PlaylistsLibrary(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(library.name.orEmpty(), style = MaterialTheme.typography.headlineMedium)
-            OutlinedButton(onClick = { showOptions = true }) { Text("View options") }
+            OutlinedButton(onClick = { showOptions = true }) { Text(stringResource(R.string.playlists_library_view_options)) }
         }
     }
 
@@ -324,8 +327,8 @@ private fun PlaylistTile(
             val unwatched = item.user.unplayedCount
             val text = when {
                 unwatched == null -> null
-                unwatched == 0 -> "All watched"
-                else -> "$unwatched unwatched"
+                unwatched == 0 -> stringResource(R.string.playlists_library_all_watched)
+                else -> pluralStringResource(R.plurals.playlists_library_unwatched, unwatched, unwatched)
             }
             text?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
@@ -376,24 +379,24 @@ private fun PlaylistViewOptions(view: PlaylistLibraryView, onChange: (PlaylistLi
         Column(
             Modifier.fillMaxWidth(),
         ) {
-            Text("View options", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.playlists_library_view_options), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             ListItem(
                 selected = false,
                 onClick = { onChange(view.copy(image = PlaylistTileImage.entries[(view.image.ordinal + 1) % PlaylistTileImage.entries.size])) },
-                headlineContent = { Text("Tiles") },
+                headlineContent = { Text(stringResource(R.string.playlists_library_tiles)) },
                 trailingContent = { Text("${view.image.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,
                 onClick = { onChange(view.copy(progress = PlaylistProgress.entries[(view.progress.ordinal + 1) % PlaylistProgress.entries.size])) },
-                headlineContent = { Text("Progress") },
+                headlineContent = { Text(stringResource(R.string.playlists_library_progress)) },
                 trailingContent = { Text("${view.progress.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
             ListItem(
                 selected = false,
                 onClick = { onChange(view.copy(groupByTag = !view.groupByTag)) },
-                headlineContent = { Text("Group by tag") },
-                supportingContent = { Text("Untagged playlists go under \"$OTHER_GROUP\"") },
+                headlineContent = { Text(stringResource(R.string.playlists_library_group_by_tag)) },
+                supportingContent = { Text(stringResource(R.string.playlists_library_untagged_note, OTHER_GROUP)) },
                 trailingContent = { Switch(checked = view.groupByTag, onCheckedChange = null) },
             )
         }
