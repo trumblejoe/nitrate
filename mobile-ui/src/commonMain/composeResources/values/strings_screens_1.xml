@@ -747,15 +747,12 @@
     <string name="platform_desktop_read_failed">Could not read that file</string>
 
     <!-- iPhone audio sync meter (iosMain SyncMeter.ios.kt) -->
-    <string name="sync_meter_no_camera">No camera</string>
     <string name="sync_meter_camera_not_opened">The camera could not be opened</string>
     <string name="sync_meter_camera_not_usable">The camera could not be used</string>
     <string name="sync_meter_mic_not_usable">The microphone could not be used</string>
     <string name="sync_meter_capture_failed">The camera or microphone could not be used</string>
 
     <!-- iPhone TV check camera and microphone (iosMain CheckWatcher.ios.kt) -->
-    <string name="check_watcher_no_camera">No camera</string>
-    <string name="check_watcher_camera_not_opened">The camera could not be opened</string>
     <string name="check_watcher_camera_not_usable">The camera could not be used</string>
     <string name="check_watcher_mic_not_usable">The microphone could not be used</string>
     <string name="check_watcher_capture_failed">The camera or microphone could not be used</string>

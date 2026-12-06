@@ -79,7 +79,7 @@ fun main() {
     dev.nitrate.mobile.ui.PlayingMarker.folder = folders.logs
     dev.nitrate.mobile.ui.PlayingMarker.takeLast()?.let { println("Nitrate: the last run ended while playing (${it.title}, ${it.output}, media overlay ${it.mediaOverlay})") }
     // In the log (and so in every report): how this run shows video (and, once the window is up, how it draws).
-    println("Nitrate: picture ${dev.nitrate.mobile.ui.DesktopPlayerSettings.output.label}")
+    println("Nitrate: picture ${dev.nitrate.mobile.ui.DesktopPlayerSettings.output.name}")
     // Popups and dialogs are drawn inside their window (Compose's own way). The player's controls over
     // mpv's own window go in one overlay window of their own (Player.desktop.kt, PlayerOverlayWindow),
     // not every popup in the app as a window (compose.layers.type=WINDOW: crashed in Compose's
