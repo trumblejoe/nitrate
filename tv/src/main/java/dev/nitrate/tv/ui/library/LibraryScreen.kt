@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.library
 
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.rows.PageEditor
 import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.tv.ui.components.tabKeys
@@ -76,7 +78,7 @@ fun LibraryScreen(
     val lib = library?.getOrNull()
     if (lib == null) {
         val failed = library?.exceptionOrNull()
-        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.message ?: "Could not open the library") }
+        if (failed != null) Box(Modifier.fillMaxSize(), Alignment.Center) { Text(failed.message ?: stringResource(R.string.library_screen_could_not_open)) }
         else dev.nitrate.tv.ui.components.RowsPlaceholder()
         return
     }
@@ -188,13 +190,13 @@ fun LibraryScreen(
             dev.nitrate.core.pages.LibraryTabKind.OWN -> TabRows(
                 "library-rows-$libraryId-${tab.id}", dev.nitrate.core.pages.LibraryTabs.pageKey(lib.id, tab), { emptyList() }, null,
                 lib, repository, displaySettings, changes, dataCache, fullArt, insets, tabs, onOpen, onPlay, section.label, pageFocus,
-                empty = "No rows yet",
+                empty = stringResource(R.string.library_screen_no_rows),
             )
             dev.nitrate.core.pages.LibraryTabKind.COLLECTIONS -> Box(padded) { CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus) }
             // The user's music playlists; OK opens one (its page plays it as a queue).
             dev.nitrate.core.pages.LibraryTabKind.PLAYLISTS -> Box(padded) {
                 CollectionsGrid(repository, displaySettings, lib, tabs, onOpen, onPlay, section.label, pageFocus,
-                    key = "browse/${lib.id}/playlists", empty = "No music playlists yet.",
+                    key = "browse/${lib.id}/playlists", empty = stringResource(R.string.library_screen_no_music_playlists),
                     load = { repository.playlists().filter { it.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO } })
             }
             dev.nitrate.core.pages.LibraryTabKind.UNWATCHED -> Box(padded) {
@@ -231,7 +233,7 @@ private fun TabRows(
     /** The section's name (Customize → View) and the page's focus (after a view changes). */
     tabName: String,
     tabFocus: androidx.compose.ui.focus.FocusRequester,
-    empty: String = "No titles yet.",
+    empty: String = stringResource(R.string.library_screen_no_titles),
 ) {
     val vm = viewModel(key = vmKey) {
         RowsViewModel(pageKey, loadBuiltIn, displaySettings, repository, changes, cache = dataCache, loadProgressSkipping = loadProgress)
@@ -284,7 +286,7 @@ private fun CollectionsGrid(
     tabFocus: androidx.compose.ui.focus.FocusRequester,
     /** Where the view is saved; the Playlists tab (music) uses the same grid with its own. */
     key: String = "browse/${lib.id}/collections",
-    empty: String = "No collections on this server yet.",
+    empty: String = stringResource(R.string.library_screen_no_collections),
     load: suspend () -> List<MediaItem> = { repository.collections() },
 ) {
     val collections by produceState<List<MediaItem>?>(null, key) { value = runCatching { load() }.getOrDefault(emptyList()) }

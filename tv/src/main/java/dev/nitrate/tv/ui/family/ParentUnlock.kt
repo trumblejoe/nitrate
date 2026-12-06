@@ -14,10 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.android.family.FamilyLock
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.profiles.PinPad
 
@@ -36,7 +38,7 @@ fun ParentUnlockHost(family: FamilyLock, remote: dev.nitrate.android.remote.Remo
     dev.nitrate.tv.ui.player.AskPhones(remote, prompt) {}
     if (!pinOk) {
         PinPad(
-            title = "${current.label}. Parent PIN",
+            title = stringResource(R.string.parent_unlock_pin_title, current.label),
             check = family::checkParent,
             onDone = { pinOk = true },
             onDismiss = { family.answer(current, null) },
@@ -52,11 +54,11 @@ fun ParentUnlockHost(family: FamilyLock, remote: dev.nitrate.android.remote.Remo
 fun UnlockChoice(onChoose: (FamilyLock.Unlock?) -> Unit) {
     val first = remember { FocusRequester() }
     TvDialog({ onChoose(null) }) {
-        Text("Unlock", style = MaterialTheme.typography.headlineSmall)
-        ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.TITLE) }, headlineContent = { Text("Just this title") },
-            supportingContent = { Text("Until this device sleeps") }, modifier = Modifier.focusRequester(first))
-        ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.EVERYTHING) }, headlineContent = { Text("Everything for 2 hours") },
-            supportingContent = { Text("Locked titles are shown again too") })
+        Text(stringResource(R.string.parent_unlock_title), style = MaterialTheme.typography.headlineSmall)
+        ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.TITLE) }, headlineContent = { Text(stringResource(R.string.parent_unlock_title_only)) },
+            supportingContent = { Text(stringResource(R.string.parent_unlock_title_only_detail)) }, modifier = Modifier.focusRequester(first))
+        ListItem(selected = false, onClick = { onChoose(FamilyLock.Unlock.EVERYTHING) }, headlineContent = { Text(stringResource(R.string.parent_unlock_everything)) },
+            supportingContent = { Text(stringResource(R.string.parent_unlock_everything_detail)) })
     }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
 }
@@ -97,6 +99,6 @@ fun ParentOnlyOnChild(container: dev.nitrate.android.AppContainer, onRefused: ()
     LaunchedEffect(Unit) { if (!ok) { ok = !container.childTime.childActive(); asked = true } }
     when {
         ok -> content()
-        asked -> PinPad("Parent PIN", check = container.family::checkParent, onDone = { ok = true }, onDismiss = onRefused, tryAgainAt = container.family.tryAgainAt)
+        asked -> PinPad(stringResource(R.string.parent_unlock_pin), check = container.family::checkParent, onDone = { ok = true }, onDismiss = onRefused, tryAgainAt = container.family.tryAgainAt)
     }
 }

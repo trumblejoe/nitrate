@@ -1,0 +1,978 @@
+<!--
+  On-screen text for the TV app (screens, part 3), read with stringResource(R.string.<name>).
+  Names start with their source file's name and describe the place and purpose, never the words.
+-->
+<resources>
+
+    <!-- Small screens: guide, grid, placeholders, offline, playback info, rows, menu, person, still watching, chat -->
+    <string name="guide_screen_title">Checking how things play</string>
+    <string name="title_grid_empty">No titles yet.</string>
+    <string name="ways_of_watching_no_response">No response</string>
+    <string name="placeholders_loading">Loading</string>
+    <string name="offline_screen_title">Working offline</string>
+    <string name="offline_screen_cannot_reach">Cannot reach %1$s at any of its addresses · checking every 30 seconds</string>
+    <string name="offline_screen_cannot_reach_unknown">Cannot reach your server at any of its addresses · checking every 30 seconds</string>
+    <string name="offline_screen_checking">Checking…</string>
+    <string name="offline_screen_try_again">Try again</string>
+    <string name="offline_screen_server_addresses">Server addresses</string>
+    <string name="offline_screen_plugins">Plugins</string>
+    <string name="playback_info_panel_title">Playback info</string>
+    <string name="playback_info_panel_hint_scroll">▲▼ scroll\u0020 ·\u0020 Back closes</string>
+    <string name="playback_info_panel_hint">Back closes</string>
+    <string name="playback_info_panel_audio">Audio</string>
+    <string name="playback_info_panel_path">Path: from the file to the screen</string>
+    <string name="art_rows_caption_hint">OK for details\u0020 ·\u0020 ▶ to play</string>
+    <string name="menu_bars_showing_now">Showing now</string>
+    <string name="person_dialog_role">as %1$s</string>
+    <string name="person_dialog_born">Born %1$s</string>
+    <string name="person_dialog_also_in_library">Also in your library</string>
+    <string name="person_dialog_searching">Searching…</string>
+    <string name="person_dialog_no_other_titles">No other titles.</string>
+    <string name="person_dialog_loading">Loading…</string>
+    <string name="person_dialog_no_biography">No biography on the server.</string>
+    <string name="still_watching_title">Still watching?</string>
+    <string name="still_watching_up_next">Up next: %1$s</string>
+    <string name="still_watching_up_next_episode">Up next: %1$s · %2$s</string>
+    <string name="still_watching_idle">No button pressed since %1$s into an earlier episode</string>
+    <string name="still_watching_idle_unwatch">No button pressed since %1$s into an earlier episode · Go back marks what has played since then as unwatched</string>
+    <string name="still_watching_keep">Keep watching</string>
+    <string name="still_watching_go_back">Go back</string>
+    <string name="still_watching_stop">Stop</string>
+    <string name="chat_placeholder">Type a message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_could_not_send">Could not send</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_title_group">Chat · %1$s</string>
+    <string name="chat_connecting">Connecting…</string>
+    <string name="chat_reconnecting">Reconnecting…</string>
+    <string name="chat_not_allowed">This group\'s chat is not available.</string>
+    <string name="chat_no_messages">No messages yet</string>
+
+    <!-- Parent unlock, Group Watch Session overlay, group marks, refresh rate, licences, library, servers -->
+    <string name="parent_unlock_pin_title">%1$s. Parent PIN</string>
+    <string name="parent_unlock_pin">Parent PIN</string>
+    <string name="parent_unlock_title">Unlock</string>
+    <string name="parent_unlock_title_only">Just this title</string>
+    <string name="parent_unlock_title_only_detail">Until this device sleeps</string>
+    <string name="parent_unlock_everything">Everything for 2 hours</string>
+    <string name="parent_unlock_everything_detail">Locked titles are shown again too</string>
+    <string name="session_overlay_title">Group Watch Session</string>
+    <string name="session_overlay_starting">Starting together in</string>
+    <string name="session_overlay_start_now_hint">Start now is in the controls</string>
+    <string name="session_overlay_action_controls_up">%1$s: in the controls below</string>
+    <string name="session_overlay_action_press_ok">%1$s: press OK, then %1$s</string>
+    <string name="group_marks_viewing_title">Viewing</string>
+    <string name="group_marks_viewing_now">%1$s\u0020 ·\u0020 now</string>
+    <string name="group_marks_marked_with">Marked watched with %1$s.</string>
+    <string name="frame_rate_matcher_no_mode">This TV offers no refresh rate that suits %1$s fps at %2$dx%3$d.</string>
+    <string name="frame_rate_matcher_no_mode_fire_tv">This TV offers no refresh rate that suits %1$s fps at %2$dx%3$d. On Fire TV, check Match Original Frame Rate in Settings → Display &amp; Sounds → Display.</string>
+    <string name="frame_rate_matcher_stayed">The TV stayed at %1$s Hz: this device or TV did not allow the change.</string>
+    <string name="frame_rate_matcher_stayed_fire_tv">The TV stayed at %1$s Hz. On Fire TV, turn on Match Original Frame Rate in Settings → Display &amp; Sounds → Display.</string>
+    <string name="frame_rate_matcher_matching">Matching the TV to this video…</string>
+    <string name="licenses_footage_credit">%1$s\nBy %2$s · %3$s\n%4$s</string>
+    <string name="licenses_footage_unknown_author">unknown</string>
+    <string name="licenses_verses_name">Verses: Hyakunin Isshu</string>
+    <string name="licenses_public_domain">Public domain</string>
+    <string name="licenses_verses_note">The classical Japanese tanka shown in the Poetry theme and before titles, in William N. Porter\'s English translation, A Hundred Verses from Old Japan (Oxford, 1909), which is in the public domain.</string>
+    <string name="licenses_photos_name">Effect photos</string>
+    <string name="licenses_photos_license">Used with permission</string>
+    <string name="licenses_photos_note">The animal and jellyfish photos in the Safari theme and the Wild animals and Jellyfish scenes were taken by Nitrate\'s author for the app.</string>
+    <string name="licenses_footage_name">Effect footage</string>
+    <string name="licenses_footage_license">Public domain / Creative Commons</string>
+    <string name="licenses_footage_note">Film clips in the seasonal and page effects, from Wikimedia Commons, trimmed and looped.</string>
+    <string name="licenses_title">Open-source licences</string>
+    <string name="library_screen_could_not_open">Could not open the library</string>
+    <string name="library_screen_no_rows">No rows yet</string>
+    <string name="library_screen_no_music_playlists">No music playlists yet.</string>
+    <string name="library_screen_no_titles">No titles yet.</string>
+    <string name="library_screen_no_collections">No collections on this server yet.</string>
+    <string name="servers_screen_title">Servers</string>
+    <string name="servers_screen_add">Add a server</string>
+    <string name="servers_screen_primary_badge">PRIMARY</string>
+    <string name="servers_screen_local_address">Local address</string>
+    <string name="servers_screen_vpn_address">VPN address</string>
+    <string name="servers_screen_remote_address">Remote address</string>
+    <string name="servers_screen_saved">Saved</string>
+    <string name="servers_screen_saved_unreachable">Saved, but no address is responding right now</string>
+    <string name="servers_screen_saving">Saving…</string>
+    <string name="servers_screen_save">Save</string>
+    <string name="servers_screen_make_primary">Make primary</string>
+    <string name="servers_screen_switch_to">Switch to</string>
+    <string name="servers_screen_testing">Testing…</string>
+    <string name="servers_screen_test_connection">Test connection</string>
+
+    <!-- Profile corner, player controls, watch diary -->
+    <string name="profile_corner_your_account">Your account</string>
+    <string name="profile_corner_account_spoken">%1$s, account</string>
+    <string name="profile_corner_search">Search</string>
+    <string name="profile_corner_avatar_nudge">%1$s, checks to run in Settings</string>
+    <string name="profile_corner_sign_out_title">Sign out?</string>
+    <string name="profile_corner_sign_out_note">You will need your password to sign in again.</string>
+    <string name="profile_corner_cancel">Cancel</string>
+    <string name="profile_corner_sign_out">Sign out</string>
+    <string name="profile_corner_switch_user">Switch user</string>
+    <string name="profile_corner_switch_user_detail">Other users and servers</string>
+    <string name="profile_corner_settings">Settings</string>
+    <string name="profile_corner_display_profile">Display profile</string>
+    <string name="profile_corner_profile_used">Used on this TV</string>
+    <string name="profile_corner_profile_use">Use on this TV</string>
+    <string name="player_controls_transcoding">Transcoding</string>
+    <string name="player_controls_direct_stream">Direct stream</string>
+    <string name="player_controls_now_badge">Now</string>
+    <string name="player_controls_pause">Pause</string>
+    <string name="player_controls_play">Play</string>
+    <string name="player_controls_position">Position</string>
+    <string name="player_controls_position_state">%1$s of %2$s</string>
+    <string name="player_controls_seek_hint">◀\u0020 %1$d s back\u0020\u0020 ·\u0020\u0020 %2$d s forward\u0020 ▶</string>
+    <string name="diary_screen_title">Watch diary</string>
+    <string name="diary_screen_opening">Opening your diary…</string>
+    <string name="diary_screen_open_failed">Could not open your diary: %1$s</string>
+    <string name="diary_screen_empty">No entries yet.</string>
+    <string name="diary_screen_rewatch">Rewatch</string>
+    <string name="diary_screen_save_failed">Could not save: %1$s</string>
+    <string name="diary_screen_remove_failed">Could not remove it: %1$s</string>
+    <string name="diary_screen_your_rating">Your rating</string>
+    <string name="diary_screen_no_rating">None</string>
+    <string name="diary_screen_note_placeholder">A note (optional)</string>
+    <string name="diary_screen_save">Save</string>
+    <string name="diary_screen_remove_confirm">Remove from diary</string>
+    <string name="diary_screen_remove">Remove…</string>
+    <string name="diary_screen_cancel">Cancel</string>
+
+    <!-- Channels, child time, sharing a script, now playing -->
+    <string name="channels_screen_title">Channels</string>
+    <string name="channels_screen_earlier">‹ Earlier</string>
+    <string name="channels_screen_later">Later ›</string>
+    <string name="channels_screen_new">New channel</string>
+    <string name="channels_screen_edit_a_channel">Edit a channel</string>
+    <string name="channels_screen_loading">Loading…</string>
+    <string name="channels_screen_empty">No channels yet</string>
+    <string name="channels_screen_not_available">Not available to you · skipped</string>
+    <string name="channels_screen_watch_from_here">Watch from here now</string>
+    <string name="channels_screen_tune_in_now">Tune in (%1$s)</string>
+    <string name="channels_screen_tune_in">Tune in</string>
+    <string name="channels_screen_edit_this">Edit this channel</string>
+    <string name="channels_screen_close">Close</string>
+    <string name="channels_screen_edit_which">Edit which channel?</string>
+    <string name="channels_screen_off_air">Off air</string>
+    <string name="child_time_host_parent_pin">Parent PIN</string>
+    <plurals name="child_time_host_bedtime_in">
+        <item quantity="one">Bedtime in %1$d minute</item>
+        <item quantity="other">Bedtime in %1$d minutes</item>
+    </plurals>
+    <plurals name="child_time_host_minutes_left">
+        <item quantity="one">%1$d minute left today</item>
+        <item quantity="other">%1$d minutes left today</item>
+    </plurals>
+    <string name="child_time_host_last_one">This is the last one.</string>
+    <string name="child_time_host_goodnight_name">Goodnight, %1$s</string>
+    <string name="child_time_host_all_for_today_name">That\'s all for today, %1$s</string>
+    <string name="child_time_host_see_you_morning">See you in the morning at %1$s.</string>
+    <string name="child_time_host_see_you_tomorrow">See you tomorrow.</string>
+    <string name="child_time_host_ask_grown_up">Ask a grown-up</string>
+    <string name="child_time_host_all_for_tonight">That\'s all for tonight</string>
+    <string name="child_time_host_all_for_today">That\'s all for today</string>
+    <string name="child_time_host_one_more">One more: %1$s</string>
+    <string name="child_time_host_goodnight">Goodnight</string>
+    <string name="child_time_host_more_time">More time for %1$s</string>
+    <string name="share_script_unreachable">Could not reach the server</string>
+    <string name="share_script_title_share">Share this script</string>
+    <string name="share_script_title_shared">Shared script</string>
+    <string name="share_script_contacting">Contacting the server…</string>
+    <string name="share_script_shared_by">%1$s shared this with you. Writing with: %2$s</string>
+    <string name="share_script_leave_note">Leaving keeps your own copy on this TV.</string>
+    <string name="share_script_left">You left: the script stays here as your own copy</string>
+    <string name="share_script_leave">Leave</string>
+    <string name="share_script_back">Back</string>
+    <string name="share_script_only_selected">Only those selected can open it</string>
+    <string name="share_script_shared_with">Shared with %1$s</string>
+    <string name="share_script_share">Share</string>
+    <string name="share_script_updated">Sharing updated</string>
+    <string name="share_script_save">Save</string>
+    <string name="share_script_stopped">Stopped sharing: everyone keeps their own copy</string>
+    <string name="share_script_stop_confirm">Select again to stop sharing</string>
+    <string name="share_script_stop">Stop sharing</string>
+    <string name="share_script_add_by_name">Add by user name</string>
+    <string name="share_script_no_one_called">No one called \"%1$s\" on this server.</string>
+    <string name="share_script_add">Add</string>
+    <string name="share_script_shared_with_you">Shared with you</string>
+    <string name="share_script_from">From %1$s</string>
+    <string name="now_playing_label">Now playing</string>
+    <string name="now_playing_shuffle_on">Shuffle on</string>
+    <string name="now_playing_shuffle">Shuffle</string>
+    <string name="now_playing_previous_chapter">Previous chapter</string>
+    <string name="now_playing_previous_song">Previous song</string>
+    <string name="now_playing_pause">Pause</string>
+    <string name="now_playing_play">Play</string>
+    <string name="now_playing_next_chapter">Next chapter</string>
+    <string name="now_playing_next_song">Next song</string>
+    <string name="now_playing_speed">Speed %1$s</string>
+    <string name="now_playing_sleep">Sleep: %1$s</string>
+    <string name="now_playing_sleep_off">Sleep: off</string>
+    <string name="now_playing_bookmark">Bookmark</string>
+    <string name="now_playing_show_up_next">Show up next</string>
+    <string name="now_playing_lyrics">Lyrics</string>
+    <string name="now_playing_bookmarks_and_chapters">Bookmarks and chapters</string>
+    <string name="now_playing_chapters">Chapters</string>
+    <string name="now_playing_remove">Remove</string>
+    <string name="now_playing_chapter_number">Chapter %1$d</string>
+    <string name="now_playing_no_chapters">This book has no chapters.</string>
+    <string name="now_playing_up_next">Up next</string>
+    <string name="now_playing_nothing_after">Nothing after this song.</string>
+
+    <!-- Your year, your setup, display profiles -->
+    <string name="stats_screen_title_year">Your %1$s</string>
+    <string name="stats_screen_title">Your watching</string>
+    <string name="stats_screen_calculating">Calculating…</string>
+    <string name="stats_screen_read_failed">Could not read your history: %1$s</string>
+    <string name="stats_screen_empty">No finished titles yet</string>
+    <string name="stats_screen_all_time">All time</string>
+    <string name="stats_screen_screen_time">Time in front of the screen</string>
+    <string name="stats_screen_with_groups">With your watch groups</string>
+    <string name="stats_screen_with_groups_line">%1$s · %2$d films and episodes</string>
+    <string name="stats_screen_group_line">%1$s: %2$d watched · %3$s</string>
+    <string name="stats_screen_from_diary">From your watch diary since %1$s</string>
+    <string name="stats_screen_from_server">From your server\'s record</string>
+    <string name="stats_screen_watching">watching</string>
+    <plurals name="stats_screen_films">
+        <item quantity="one">film</item>
+        <item quantity="other">films</item>
+    </plurals>
+    <plurals name="stats_screen_episodes_of_shows">
+        <item quantity="one">episodes of %1$d show</item>
+        <item quantity="other">episodes of %1$d shows</item>
+    </plurals>
+    <plurals name="stats_screen_songs">
+        <item quantity="one">song</item>
+        <item quantity="other">songs</item>
+    </plurals>
+    <string name="stats_screen_top_shows">Top shows</string>
+    <plurals name="stats_screen_top_show_detail">
+        <item quantity="one">%1$d episode · %2$s</item>
+        <item quantity="other">%1$d episodes · %2$s</item>
+    </plurals>
+    <string name="stats_screen_top_genres">Top genres</string>
+    <string name="stats_screen_watched_again">Watched again</string>
+    <plurals name="stats_screen_watched_again_detail">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="stats_screen_top_artists">Top artists</string>
+    <plurals name="stats_screen_top_artist_detail">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="stats_screen_month_by_month">Month by month</string>
+    <string-array name="stats_screen_months">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+    <string name="your_setup_title">Your setup</string>
+    <string name="your_setup_audio_channels">audio up to %1$d channels</string>
+    <string name="your_setup_read_live">Read live from this box</string>
+    <string name="your_setup_how_connected">How it is connected</string>
+    <string name="your_setup_closer_look">Take a closer look</string>
+    <string name="your_setup_straight_in">Test straight into the TV</string>
+    <string name="your_setup_straight_in_done">Done %1$s: %2$s</string>
+    <string name="your_setup_no_hdr">no HDR offered</string>
+    <string name="your_setup_straight_in_detail">Distinguishes a TV without HDR from a device that drops it</string>
+    <string name="your_setup_tv_check">TV &amp; receiver check</string>
+    <string name="your_setup_tv_check_detail">Plays clips and asks what the TV and receiver show</string>
+    <string name="your_setup_device_plays">What this device plays</string>
+    <string name="your_setup_device_plays_detail">Reported, checked and chosen, per format</string>
+    <string name="your_setup_forget_hdr">Forget my answer about HDR</string>
+    <string name="your_setup_said_hdr">You said your TV supports HDR</string>
+    <string name="your_setup_said_no_hdr">You said your TV does not support HDR</string>
+    <string name="your_setup_step_move">Move the box\'s HDMI cable from the receiver to the TV, and switch the TV to that input</string>
+    <string name="your_setup_step_wait">Wait here: the line below turns green once the box has read the TV (restart the box if it has not within a minute)</string>
+    <string name="your_setup_step_save">Save, then put the cable back</string>
+    <string name="your_setup_saved">Saved · put the box back the way it was</string>
+    <string name="your_setup_read_tv">The box has read the TV: %1$s · audio %2$s</string>
+    <string name="your_setup_decoded_here">decoded here</string>
+    <string name="your_setup_waiting">Waiting for the box to read the TV…</string>
+    <string name="your_setup_done">Done</string>
+    <string name="your_setup_save_reading">Save this reading</string>
+    <string name="your_setup_save_anyway">Save anyway (it may still be the old reading)</string>
+    <string name="display_profiles_empty_spot">Empty</string>
+    <string name="display_profiles_radial_menu">Radial menu</string>
+    <string name="display_profiles_title">Display profile</string>
+    <string name="display_profiles_this_tv">This TV: %1$s</string>
+    <string name="display_profiles_this_tv_built_in">This TV: %1$s · built-in</string>
+    <string name="display_profiles_yours">Your profiles</string>
+    <string name="display_profiles_now_uses">This TV now uses %1$s</string>
+    <string name="display_profiles_in_use">In use on this TV</string>
+    <string name="display_profiles_this_profile">This profile</string>
+    <string name="display_profiles_rename_action">Rename “%1$s”</string>
+    <string name="display_profiles_import_action">Import the radial menu from another profile</string>
+    <string name="display_profiles_delete_action">Delete “%1$s”</string>
+    <string name="display_profiles_delete_action_detail">From every device</string>
+    <string name="display_profiles_start_new">Start a new profile</string>
+    <string name="display_profiles_copy_name">%1$s copy</string>
+    <string name="display_profiles_from_built_in">From the built-in %1$s profile</string>
+    <string name="display_profiles_copy_of">As a copy of %1$s</string>
+    <string name="display_profiles_name_new">Name the new profile</string>
+    <string name="display_profiles_rename_title">Rename profile</string>
+    <string name="display_profiles_delete_title">Delete “%1$s” everywhere?</string>
+    <string name="display_profiles_delete_note">This cannot be undone.</string>
+    <string name="display_profiles_keep">Keep it</string>
+    <string name="display_profiles_deleted">Deleted %1$s</string>
+    <string name="display_profiles_delete">Delete</string>
+    <string name="display_profiles_name_placeholder">e.g. Living room, Bedroom TV</string>
+    <string name="display_profiles_save">Save</string>
+    <string name="display_profiles_cancel">Cancel</string>
+    <string name="display_profiles_import_from">From %1$s</string>
+    <string name="display_profiles_imported">Radial menu imported from %1$s</string>
+    <string name="display_profiles_import_title">Import the radial menu from…</string>
+    <string name="display_profiles_no_others">You have no other profiles yet.</string>
+
+    <!-- Search and the player's More panel -->
+    <string name="search_screen_voice_prompt">Say a title, show or person</string>
+    <string name="search_screen_title">Search</string>
+    <string name="search_screen_placeholder">Films, shows, people, music, playlists</string>
+    <string name="search_screen_speak">Speak</string>
+    <string name="search_screen_recent">Recent</string>
+    <string name="search_screen_searching">Searching…</string>
+    <string name="search_screen_nothing_found">Nothing found for “%1$s”.</string>
+    <string name="search_screen_said_in">Said in…</string>
+    <string name="search_screen_movies">Movies</string>
+    <string name="search_screen_shows">Shows</string>
+    <string name="search_screen_episodes">Episodes</string>
+    <string name="search_screen_collections">Collections</string>
+    <string name="search_screen_playlists">Playlists</string>
+    <string name="search_screen_artists">Artists</string>
+    <string name="search_screen_albums">Albums</string>
+    <string name="search_screen_songs_row">Songs · %1$s · %2$s</string>
+    <string name="search_screen_audiobooks">Audiobooks</string>
+    <string name="search_screen_books">Books</string>
+    <string name="search_screen_videos">Videos</string>
+    <string name="search_screen_channels">Channels</string>
+    <string name="search_screen_people">People</string>
+    <string name="search_screen_loading">Loading…</string>
+    <string name="search_screen_no_titles">No titles found.</string>
+    <string name="search_screen_quoted_line">“%1$s”</string>
+    <string name="more_sheet_hint">◀ ▶ tabs\u0020\u0020 ·\u0020\u0020 Back closes</string>
+    <string name="more_sheet_speed">Speed</string>
+    <string name="more_sheet_speed_normal">Normal</string>
+    <string name="more_sheet_sound">Sound</string>
+    <string name="more_sheet_sleep_timer">Sleep timer</string>
+    <string name="more_sheet_sleep_end">End of this title</string>
+    <string name="more_sheet_on">On</string>
+    <string name="more_sheet_off">Off</string>
+    <string name="more_sheet_sleep_minutes">%1$d min</string>
+    <string name="more_sheet_stops_at">stops at %1$s</string>
+    <string name="more_sheet_subtitle_timing">Subtitle timing</string>
+    <string name="more_sheet_in_sync">In sync</string>
+    <string name="more_sheet_offset_reset">%1$s · reset</string>
+    <string name="more_sheet_audio_sync">Audio sync</string>
+    <string name="more_sheet_audio_now">now %1$s</string>
+    <string name="more_sheet_match_frame_rate">Match frame rate</string>
+    <string name="more_sheet_more">More</string>
+    <string name="more_sheet_default_badge">DEFAULT</string>
+    <string name="more_sheet_set_default">Set as default</string>
+    <string name="more_sheet_tab_settings">Settings</string>
+    <string name="more_sheet_tab_chapters">Chapters</string>
+    <string name="more_sheet_tab_cast">Cast</string>
+    <string name="more_sheet_tab_extras">Extras</string>
+    <string name="more_sheet_tab_episodes">Episodes</string>
+    <string name="more_sheet_tab_collection">Collection</string>
+    <string name="more_sheet_page_speakers">Speakers</string>
+    <string name="more_sheet_page_second_subtitles">Second subtitles</string>
+    <string name="more_sheet_second_subtitles_title">Second subtitles (at the top)</string>
+    <string name="more_sheet_page_find_subtitles">Find subtitles</string>
+    <string name="more_sheet_refresh_smooth">%1$s fps at %2$s Hz: smooth</string>
+    <string name="more_sheet_refresh_nearly_smooth">%1$s fps at %2$s Hz: nearly smooth</string>
+    <string name="more_sheet_refresh_judder">%1$s fps at %2$s Hz: slight judder</string>
+
+    <!-- Effects settings and the Checkup -->
+    <string name="effects_settings_day">%1$d %2$s</string>
+    <string name="effects_settings_on_now">On now</string>
+    <string name="effects_settings_next">Next: %1$s</string>
+    <string name="effects_settings_title">Effects</string>
+    <string name="effects_settings_effects">Effects</string>
+    <string name="effects_settings_reduce_motion">Reduce motion</string>
+    <string name="effects_settings_amount">Amount</string>
+    <string name="effects_settings_occasions">Occasions</string>
+    <string name="effects_settings_seasonal">Seasonal effects</string>
+    <string name="effects_settings_your_dates_line">Your dates: %1$s: %2$s · %3$s</string>
+    <string name="effects_settings_dates">Dates</string>
+    <string name="effects_settings_preview">Preview</string>
+    <string name="effects_settings_page_themes">Page themes</string>
+    <string name="effects_settings_preview_more">Preview\u0020 ›</string>
+    <string name="effects_settings_dates_title">%1$s: dates</string>
+    <string name="effects_settings_usually">Usually %1$s</string>
+    <string name="effects_settings_usual_dates">The usual dates</string>
+    <string name="effects_settings_own_dates">Dates of my own</string>
+    <string name="effects_settings_from">From</string>
+    <string name="effects_settings_to">To</string>
+    <string name="effects_settings_past_new_year">Runs on past New Year into the next year.</string>
+    <string name="effects_settings_start_earlier">Start earlier</string>
+    <plurals name="effects_settings_days_before">
+        <item quantity="one">%1$d day before</item>
+        <item quantity="other">%1$d days before</item>
+    </plurals>
+    <string name="effects_settings_end_later">End later</string>
+    <plurals name="effects_settings_days_after">
+        <item quantity="one">%1$d day after</item>
+        <item quantity="other">%1$d days after</item>
+    </plurals>
+    <string name="effects_settings_covers">Covers: %1$s</string>
+    <string name="effects_settings_save">Save</string>
+    <string name="effects_settings_back_to_usual">Back to the usual dates</string>
+    <string name="effects_settings_cancel">Cancel</string>
+    <string name="effects_settings_month_earlier">%1$s: a month earlier</string>
+    <string name="effects_settings_day_earlier">%1$s: a day earlier</string>
+    <string name="effects_settings_day_later">%1$s: a day later</string>
+    <string name="effects_settings_month_later">%1$s: a month later</string>
+    <string name="effects_settings_day_fewer">%1$s: one day fewer</string>
+    <string name="effects_settings_day_more">%1$s: one day more</string>
+    <string name="effects_settings_press_back">Press Back to close</string>
+    <string name="effects_settings_close">Close</string>
+    <string name="effects_settings_page_theme_title">%1$s: theme</string>
+    <string-array name="effects_settings_months_short">
+        <item>Jan</item>
+        <item>Feb</item>
+        <item>Mar</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
+    </string-array>
+    <string-array name="effects_settings_months">
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
+    </string-array>
+    <string name="checkup_screen_title">Checkup</string>
+    <string name="checkup_screen_loading">Loading…</string>
+    <string name="checkup_screen_all_up_to_date">All up to date</string>
+    <string name="checkup_screen_due_summary">%1$d to run · results are kept, changes are only offered</string>
+    <string name="checkup_screen_run_due">Run due checks (%1$d)</string>
+    <string name="checkup_screen_phone_fewer">%1$s · with your phone: fewer questions</string>
+    <string name="checkup_screen_phone_timed">%1$s · timed by your phone</string>
+    <string name="checkup_screen_your_setup">Your setup</string>
+    <string name="checkup_screen_nothing_to_fix">Nothing to fix</string>
+    <string name="checkup_screen_to_run">To run</string>
+    <string name="checkup_screen_up_to_date">Up to date</string>
+    <string name="checkup_screen_not_here">Not available here</string>
+    <string name="checkup_screen_audio_outputs">Audio outputs</string>
+    <string name="checkup_screen_output_in_use">%1$s · in use</string>
+    <string name="checkup_screen_software">Software</string>
+    <string name="checkup_screen_version_since">%1$s · since %2$s</string>
+    <string name="checkup_screen_updated_item">TV or receiver updated</string>
+    <string name="checkup_screen_updated_item_detail">For devices that do not report it · their timing checks become due</string>
+    <string name="checkup_screen_formats">Formats</string>
+    <string name="checkup_screen_disagree">Warning: %1$d disagree</string>
+    <string name="checkup_screen_device_plays">What this device plays</string>
+    <string name="checkup_screen_from_plays">From your plays</string>
+    <plurals name="checkup_screen_suggestions">
+        <item quantity="one">%1$d suggestion</item>
+        <item quantity="other">%1$d suggestions</item>
+    </plurals>
+    <string name="checkup_screen_picture_sound">Picture &amp; Sound</string>
+    <string name="checkup_screen_new_since_setup">New since your setup</string>
+    <string name="checkup_screen_only_these">Only these · nothing else is asked again</string>
+    <string name="checkup_screen_undo">Undo</string>
+    <string name="checkup_screen_settings_before">Settings from before %1$s</string>
+    <plurals name="checkup_screen_undo_changes">
+        <item quantity="one">%2$s · %1$d change</item>
+        <item quantity="other">%2$s · %1$d changes</item>
+    </plurals>
+    <string name="checkup_screen_updated_title">TV or receiver updated?</string>
+    <string name="checkup_screen_updated_note">TV &amp; receiver check, sound timing and audio sync come due</string>
+    <string name="checkup_screen_updated">Updated</string>
+    <string name="checkup_screen_cancel">Cancel</string>
+    <string name="checkup_screen_put_back_title">Put these back?</string>
+    <string name="checkup_screen_as_before">As before %1$s · %2$s</string>
+    <string name="checkup_screen_results_kept">Check results are kept</string>
+    <string name="checkup_screen_put_back">Put back</string>
+    <string name="checkup_screen_keep">Keep them</string>
+    <string name="checkup_screen_last_run">Last run %1$s</string>
+
+    <!-- Skip marks -->
+    <string name="skip_marks_unreachable">Could not reach the server: %1$s</string>
+    <string name="skip_marks_title">Skip marks</string>
+    <string name="skip_marks_requires_companion">Requires the Nitrate Companion on your server</string>
+    <string name="skip_marks_contacting">Contacting the server…</string>
+    <string name="skip_marks_credits_waiting">Episode credits: %1$d waiting · read newest first, %2$d h a night</string>
+    <string name="skip_marks_intros">Intros: %1$s</string>
+    <string name="skip_marks_recaps">Recaps: %1$d</string>
+    <string name="skip_marks_credits">Credits: %1$s</string>
+    <plurals name="skip_marks_scenes_titles">
+        <item quantity="one">Scenes in the credits: %1$d title</item>
+        <item quantity="other">Scenes in the credits: %1$d titles</item>
+    </plurals>
+    <plurals name="skip_marks_scenes_films">
+        <item quantity="one">Scenes in the credits: %1$d film</item>
+        <item quantity="other">Scenes in the credits: %1$d films</item>
+    </plurals>
+    <plurals name="skip_marks_scenes_episodes">
+        <item quantity="one">Scenes in the credits: %1$d episode</item>
+        <item quantity="other">Scenes in the credits: %1$d episodes</item>
+    </plurals>
+    <string name="skip_marks_switched_off">Warning: switched off in this library\'s media segment providers, so no app receives these</string>
+    <plurals name="skip_marks_shows">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+    <plurals name="skip_marks_films">
+        <item quantity="one">%1$d film</item>
+        <item quantity="other">%1$d films</item>
+    </plurals>
+    <string name="skip_marks_find">Find a show or film</string>
+    <string name="skip_marks_most_missing">Most missing first</string>
+    <string name="skip_marks_by_name">By name</string>
+    <plurals name="skip_marks_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+    <string name="skip_marks_film">Film</string>
+    <string name="skip_marks_nothing_by_name">Nothing by that name</string>
+    <string name="skip_marks_line_intros">Intros %1$d of %2$d</string>
+    <string name="skip_marks_line_recaps">Recaps %1$d</string>
+    <string name="skip_marks_line_credits_count">Credits %1$d of %2$d</string>
+    <string name="skip_marks_line_credits">Credits %1$s</string>
+    <string name="skip_marks_line_with_scenes">%1$d with scenes in the credits</string>
+    <string name="skip_marks_line_scene">Scene in the credits</string>
+    <string name="skip_marks_credits_none">none</string>
+    <string name="skip_marks_credits_missing">Warning: file not on disk</string>
+    <string name="skip_marks_credits_unreadable">Warning: could not read</string>
+    <string name="skip_marks_credits_short">too short</string>
+    <string name="skip_marks_credits_not_read">not read yet</string>
+    <string name="skip_marks_checking_server">Checking on the server…</string>
+    <string name="skip_marks_check_now">Check now</string>
+    <string name="skip_marks_season_recaps_credits">Recaps: %1$d · Credits: %2$s</string>
+    <string name="skip_marks_checking">Checking…</string>
+    <string name="skip_marks_why_no_intro">Why no intro?</string>
+    <string name="skip_marks_intro">Intro: %1$s%2$s</string>
+    <string name="skip_marks_intro_why">Intro: %1$s%2$s · %3$s</string>
+    <string name="skip_marks_recap">Recap: %1$s%2$s</string>
+    <string name="skip_marks_episode_credits">Credits: %1$s%2$s</string>
+    <string name="skip_marks_episode_credits_why">Credits: %1$s%2$s · %3$s</string>
+    <string name="skip_marks_held">Jellyfin holds: %1$s</string>
+    <string name="skip_marks_held_nothing">nothing</string>
+
+    <!-- Trips -->
+    <plurals name="trips_screen_dates">
+        <item quantity="one">%1$s – %2$s · %3$d day</item>
+        <item quantity="other">%1$s – %2$s · %3$d days</item>
+    </plurals>
+    <string name="trips_screen_title">Packing for a trip</string>
+    <string name="trips_screen_plan">Plan a trip</string>
+    <string name="trips_screen_trip_line">%1$s · %2$s · on %3$s</string>
+    <string name="trips_screen_over">over</string>
+    <string name="trips_screen_under_way">under way</string>
+    <plurals name="trips_screen_days_to_go">
+        <item quantity="one">%1$d day to go</item>
+        <item quantity="other">%1$d days to go</item>
+    </plurals>
+    <string name="trips_screen_no_device">no device chosen yet</string>
+    <string name="trips_screen_name_placeholder">Name (e.g. Lake house)</string>
+    <string name="trips_screen_default_name">Trip</string>
+    <string name="trips_screen_save">Save</string>
+    <string name="trips_screen_delete">Delete</string>
+    <string name="trips_screen_leaving">Leaving</string>
+    <string name="trips_screen_back">Back</string>
+    <string name="trips_screen_who_carries">Who carries it</string>
+    <string name="trips_screen_no_devices">No phones, tablets or laptops yet</string>
+    <string name="trips_screen_free">%1$s free</string>
+    <string name="trips_screen_free_unknown">free space not known yet</string>
+    <string name="trips_screen_quality_on">Quality on %1$s</string>
+    <string name="trips_screen_quality_auto">Auto</string>
+    <string name="trips_screen_space_on">Space on %1$s</string>
+    <string name="trips_screen_all_free_space">All free space</string>
+    <string name="trips_screen_what_to_pack">What to pack</string>
+    <string name="trips_screen_filling">Filling…</string>
+    <string name="trips_screen_fill">Fill it for me</string>
+    <string name="trips_screen_add">Add…</string>
+    <string name="trips_screen_pick_only_on">%1$s · only on %2$s</string>
+    <string name="trips_screen_pick_suggested">%1$s · suggested</string>
+    <string name="trips_screen_top_up">Top up on hotel Wi-Fi</string>
+    <string name="trips_screen_top_up_detail">Replace watched episodes with the next ones</string>
+    <string name="trips_screen_one_more">One more episode</string>
+    <string name="trips_screen_one_fewer">One fewer</string>
+    <string name="trips_screen_on_device">On %1$s</string>
+    <string name="trips_screen_remove">Remove</string>
+    <string name="trips_screen_delete_title">Delete %1$s?</string>
+    <string name="trips_screen_delete_note">Deleted from every device. Downloads stay until cleared.</string>
+    <string name="trips_screen_cancel">Cancel</string>
+    <string name="trips_screen_add_title">Add to the trip</string>
+    <string name="trips_screen_find_placeholder">Find a film, show or collection</string>
+    <string name="trips_screen_episode">Episode</string>
+    <string name="trips_screen_kind_show">Show: its next episodes</string>
+    <string name="trips_screen_kind_collection">Collection</string>
+    <string name="trips_screen_kind_playlist">Playlist</string>
+    <string name="trips_screen_kind_video">Video</string>
+    <string name="trips_screen_kind_film">Film</string>
+
+    <!-- Navigation host: messages from other apps and Group Watch Session starts -->
+    <string name="nitrate_nav_host_message">Message</string>
+    <string name="nitrate_nav_host_title_missing">That title is not on the server</string>
+    <string name="nitrate_nav_host_session_failed">Could not start the Group Watch Session</string>
+
+    <!-- Writing: the script editor -->
+    <string name="writing_editor_restored">Restored %1$d from the server</string>
+    <string name="writing_editor_unshared">No longer shared with you: kept here as your own</string>
+    <string name="writing_editor_me">Me</string>
+    <string name="writing_editor_saved">Saved</string>
+    <string name="writing_editor_saved_backed_up">Saved · backed up</string>
+    <string name="writing_editor_saved_backup_waiting">Saved on this TV · backup waiting for the server</string>
+    <string name="writing_editor_exported">Exported</string>
+    <string name="writing_editor_export_failed">Export failed: %1$s</string>
+    <string name="writing_editor_could_not_read">Could not read that file</string>
+    <string name="writing_editor_no_file_picker">This TV has no file picker. Use server backup to move scripts between devices.</string>
+    <string name="writing_editor_note_offline">\u0020· Shared: offline, changes kept</string>
+    <string name="writing_editor_note_with">\u0020· With %1$s</string>
+    <string name="writing_editor_note_sending">\u0020· Sending…</string>
+    <string name="writing_editor_note_status">\u0020· %1$s</string>
+    <string name="writing_editor_counts">%1$d words · ~%2$.1f pages%3$s%4$s</string>
+    <string name="writing_editor_documents">Documents</string>
+    <string name="writing_editor_scenes">Scenes</string>
+    <string name="writing_editor_lists">Lists</string>
+    <string name="writing_editor_map">Map</string>
+    <string name="writing_editor_script">Script</string>
+    <string name="writing_editor_activity">Activity</string>
+    <string name="writing_editor_who_wrote_on">Who wrote: on</string>
+    <string name="writing_editor_who_wrote">Who wrote</string>
+    <string name="writing_editor_sharing">Sharing</string>
+    <string name="writing_editor_share">Share</string>
+    <string name="writing_editor_keys">Keys</string>
+    <string name="writing_editor_kept_here">Kept on this TV only</string>
+    <string name="writing_editor_moved">Moved</string>
+    <string name="writing_editor_failed">Failed: %1$s</string>
+    <string name="writing_editor_could_not_open">Could not open: %1$s</string>
+    <string name="writing_editor_new">New</string>
+    <string name="writing_editor_export_fadein">Export .fadein</string>
+    <string name="writing_editor_export_fountain">Export .fountain</string>
+    <string name="writing_editor_import">Import</string>
+    <string name="writing_editor_transfer">Transfer to and from a computer</string>
+    <string name="writing_editor_transfer_on">%1$s · PIN %2$s</string>
+    <string name="writing_editor_transfer_no_address">On, but this TV\'s network address could not be found. PIN %1$s.</string>
+    <string name="writing_editor_transfer_off">Off</string>
+    <string name="writing_editor_options">Options</string>
+    <string name="writing_editor_options_for">Options for %1$s</string>
+    <string name="writing_editor_delete_confirm">Select again to delete “%1$s”</string>
+    <string name="writing_editor_delete">Delete</string>
+    <string name="writing_editor_move_to">Move to %1$s (%2$s)</string>
+    <string name="writing_editor_sharing_stops">Sharing here will stop</string>
+    <string name="writing_editor_keep_here">Keep on this TV only</string>
+    <string name="writing_editor_removed_from_server">Removed from the server</string>
+    <string name="writing_editor_cancel">Cancel</string>
+    <string name="writing_editor_key_scene_heading">Scene heading</string>
+    <string name="writing_editor_key_action">Action</string>
+    <string name="writing_editor_key_character">Character</string>
+    <string name="writing_editor_key_parenthetical">Parenthetical</string>
+    <string name="writing_editor_key_dialogue">Dialogue</string>
+    <string name="writing_editor_key_transition">Transition</string>
+    <string name="writing_editor_key_save">Save now (it also saves as you type)</string>
+    <string name="writing_editor_key_new">New document</string>
+    <string name="writing_editor_key_documents">Documents</string>
+    <string name="writing_editor_key_play_pause">Play / pause the video</string>
+    <string name="writing_editor_key_seek">Back 10 s / forward 30 s</string>
+    <string name="writing_editor_key_hide">Hide the writing pane</string>
+    <string name="writing_editor_help">Write in Fountain: plain text that screenwriting apps open as a formatted script. Export .fadein to open it directly in Fade In (desktop or mobile), or .fountain for other apps. Scene headings start with INT. or EXT., characters are in capitals above their dialogue.</string>
+    <string name="writing_editor_no_downloads">no Downloads folder</string>
+    <string name="writing_editor_exported_downloads">Exported to Downloads/Nitrate/%1$s</string>
+    <string name="writing_editor_no_shared_storage">no shared storage</string>
+    <string name="writing_editor_exported_to">Exported to %1$s/%2$s</string>
+
+    <!-- Writing: the script's story (scenes, lists, comments, history, map) -->
+    <plurals name="story_tv_scene_count">
+        <item quantity="one">%1$d scene</item>
+        <item quantity="other">%1$d scenes</item>
+    </plurals>
+    <string name="story_tv_cancel">Cancel</string>
+    <string name="story_tv_add_scene">Add scene</string>
+    <string name="story_tv_scene_heading">Scene heading</string>
+    <string name="story_tv_add">Add</string>
+    <plurals name="story_tv_comments">
+        <item quantity="one">%1$d comment</item>
+        <item quantity="other">%1$d comments</item>
+    </plurals>
+    <string name="story_tv_scene">Scene</string>
+    <string name="story_tv_changed_by">Changed by %1$s · %2$s</string>
+    <string name="story_tv_someone">someone</string>
+    <string name="story_tv_back">Back</string>
+    <string name="story_tv_show_in_script">Show in script</string>
+    <string name="story_tv_move_up">Move up</string>
+    <string name="story_tv_move_down">Move down</string>
+    <string name="story_tv_to_start">To start</string>
+    <string name="story_tv_to_end">To end</string>
+    <string name="story_tv_what_happens">What happens</string>
+    <string name="story_tv_save">Save</string>
+    <string name="story_tv_colour">Colour</string>
+    <string name="story_tv_progress">Progress</string>
+    <string name="story_tv_not_set">Not set</string>
+    <string name="story_tv_who_writing">Who is writing it</string>
+    <string name="story_tv_no_one">No one</string>
+    <string name="story_tv_speaking">Speaking: %1$s</string>
+    <string name="story_tv_where">Where: %1$s</string>
+    <string name="story_tv_add_list">+ List</string>
+    <string name="story_tv_add_entry">+ %1$s</string>
+    <string name="story_tv_entry">Entry</string>
+    <string name="story_tv_new_list_name">New list\'s name (Props, Themes…)</string>
+    <string name="story_tv_name">Name</string>
+    <string name="story_tv_from_script">From the script</string>
+    <plurals name="story_tv_entry_scenes">
+        <item quantity="one">%1$d scene</item>
+        <item quantity="other">%1$d scenes</item>
+    </plurals>
+    <string name="story_tv_found_in_script">Found in the script</string>
+    <string name="story_tv_cancel_link">Cancel link</string>
+    <string name="story_tv_add_link">Add link</string>
+    <string name="story_tv_delete_confirm">Select again to delete</string>
+    <string name="story_tv_delete">Delete</string>
+    <string name="story_tv_bio">Bio</string>
+    <string name="story_tv_notes">Notes</string>
+    <string name="story_tv_link_how">How (sister of, owns, meets…)</string>
+    <string name="story_tv_link_to">Link to:</string>
+    <string name="story_tv_in_script">In the script</string>
+    <string name="story_tv_links">Links (select to remove)</string>
+    <string name="story_tv_linked_to">linked to</string>
+    <string name="story_tv_a_scene">a scene</string>
+    <string name="story_tv_an_entry">an entry</string>
+    <string name="story_tv_comments_title">Comments</string>
+    <string name="story_tv_comment_resolved">%1$s · %2$s · resolved</string>
+    <string name="story_tv_quote">“%1$s”</string>
+    <string name="story_tv_select_to_reply">Select to reply</string>
+    <string name="story_tv_reopen">Reopen</string>
+    <string name="story_tv_resolve">Resolve</string>
+    <string name="story_tv_reply">Reply</string>
+    <string name="story_tv_add_comment">Add a comment</string>
+    <string name="story_tv_send">Send</string>
+    <string name="story_tv_hide_history">Hide history</string>
+    <string name="story_tv_history">History</string>
+    <string name="story_tv_changed">changed</string>
+    <string name="story_tv_wrote_in_scene">wrote in the scene</string>
+    <string name="story_tv_loading">Loading…</string>
+    <string name="story_tv_no_changes">No changes yet.</string>
+    <string name="story_tv_history_line">%1$s %2$s</string>
+    <string name="story_tv_history_restorable">%1$s · select to restore this version</string>
+    <string name="story_tv_history_not_shared">History starts once it is shared</string>
+    <string name="story_tv_activity">%1$s %2$s %3$s</string>
+    <string name="story_tv_activity_count">%1$s %2$s %3$s (%4$d changes)</string>
+    <string name="story_tv_as_it_was">As it was at %1$s</string>
+    <string name="story_tv_after">After %1$s %2$s %3$s.</string>
+    <string name="story_tv_restore_confirm">Select again to restore the script</string>
+    <string name="story_tv_restore">Restore this version</string>
+    <string name="story_tv_scenes_filter">Scenes</string>
+    <string name="story_tv_only_joined">Only joined</string>
+    <string name="story_tv_focus_selected">Focus on selected</string>
+    <string name="story_tv_map_selected">%1$s\u0020 ·\u0020 OK opens it</string>
+    <string name="story_tv_map_nothing">Nothing to show with these filters</string>
+    <string name="story_tv_map_description">Story map</string>
+    <string name="story_tv_map_selected_spoken">%1$s, OK opens it</string>
+    <string name="story_tv_map_nothing_spoken">nothing to show with these filters</string>
+
+    <!-- Details page header -->
+    <string name="details_header_season_number">Season %1$s</string>
+    <string name="details_header_by_artist">by %1$s</string>
+    <string name="details_header_plot_hidden">Plot hidden · Show</string>
+    <string name="details_header_play">Play</string>
+    <string name="details_header_shuffle">Shuffle</string>
+    <string name="details_header_instant_mix">Instant mix</string>
+    <string name="details_header_artist">Artist</string>
+    <string name="details_header_favourite">Favourite</string>
+    <string name="details_header_add_favourite">Add to favourites</string>
+    <string name="details_header_add_to">Add to…</string>
+    <string name="details_header_resume_from">Resume from %1$s</string>
+    <string name="details_header_from_start">From start</string>
+    <string name="details_header_trailer">Trailer</string>
+    <string name="details_header_watched">Watched</string>
+    <string name="details_header_mark_watched">Mark watched</string>
+    <string name="details_header_more">More</string>
+    <string name="details_header_watching_with">Watching with %1$s</string>
+    <string name="details_header_not_started">not started</string>
+    <string name="details_header_go_to_show">Go to show</string>
+    <string name="details_header_go_to_season">Go to season</string>
+    <string name="details_header_the_show">The show</string>
+    <string name="details_header_auto">Auto</string>
+    <string name="details_header_not_set">Not set</string>
+    <string name="details_header_how_you_watch_line">How you watch: %1$s</string>
+    <string name="details_header_audio_line">Audio: %1$s</string>
+    <string name="details_header_subtitles_line">Subtitles: %1$s</string>
+    <string name="details_header_version_line">Version: %1$s</string>
+    <string name="details_header_chat_line">Chat: %1$s</string>
+    <string name="details_header_starts_with">What it starts with</string>
+    <string name="details_header_how_you_watch">How you watch</string>
+    <string name="details_header_audio">Audio</string>
+    <string name="details_header_subtitles">Subtitles</string>
+    <string name="details_header_version">Version</string>
+    <string name="details_header_chat">Chat</string>
+    <string name="details_header_off">Off</string>
+    <string name="details_header_on">On</string>
+    <string name="details_header_loading">Loading…</string>
+    <string name="details_header_new_thread">New thread</string>
+    <string name="details_header_chat_choices">Chat choices</string>
+    <string name="details_header_start_group_thread">Start a new group thread?</string>
+    <string name="details_header_start">Start</string>
+    <string name="details_header_cancel">Cancel</string>
+    <string name="details_header_start_individual_thread">Start a new Individual thread?</string>
+    <string name="details_header_which_version">Which version plays</string>
+    <string name="details_header_auto_best">Auto — the best for this TV</string>
+    <string name="details_header_group">Group</string>
+    <string name="details_header_individual">Individual</string>
+    <string name="details_header_share_more">Share…</string>
+    <string name="details_header_stop_sharing">Stop sharing</string>
+    <string name="details_header_delete">Delete</string>
+    <string name="details_header_share">Share</string>
+    <string name="details_header_user_name">User name</string>
+    <string name="details_header_back">Back</string>
+    <string name="details_header_everyone">Everyone</string>
+    <string name="details_header_delete_thread">Delete this thread?</string>
+    <string name="details_header_close">Close</string>
+
+    <!-- Watch groups: inviting, schedules, the groups page and their dialogs -->
+    <string name="watch_partners_sent">Sent</string>
+    <string name="watch_partners_watch_with">Watch %1$s with…</string>
+    <string name="watch_partners_done">Done</string>
+    <string name="watch_partners_invite_to">Invite to</string>
+    <string name="watch_partners_new_group">A new group</string>
+    <string name="watch_partners_with_label">With %1$s</string>
+    <string name="watch_partners_user_name">User name</string>
+    <string name="watch_partners_send">Send</string>
+    <string name="watch_partners_cancel">Cancel</string>
+    <string name="watch_partners_release_schedule">Release schedule</string>
+    <plurals name="watch_partners_every_days">
+        <item quantity="one">Every %1$d day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <string name="watch_partners_every_week">Every week</string>
+    <string name="watch_partners_every_other_week">Every other week</string>
+    <string name="watch_partners_on_the">On the</string>
+    <string name="watch_partners_day_earlier">A day earlier in the month</string>
+    <string name="watch_partners_day_later">A day later in the month</string>
+    <string name="watch_partners_of_each_month">of each month</string>
+    <string name="watch_partners_at">At</string>
+    <string name="watch_partners_hour_earlier">An hour earlier, now %1$s</string>
+    <string name="watch_partners_hour_later">An hour later, now %1$s</string>
+    <string name="watch_partners_each_release">Each release opens</string>
+    <string name="watch_partners_first_part">The first part</string>
+    <string name="watch_partners_titles">Titles</string>
+    <string name="watch_partners_move_up">Move %1$s up</string>
+    <string name="watch_partners_move_down">Move %1$s down</string>
+    <string name="watch_partners_together_on">Together: On</string>
+    <string name="watch_partners_together_off">Together: Off</string>
+    <string name="watch_partners_change_schedule">Change the schedule for %1$s</string>
+    <string name="watch_partners_binge">Binge</string>
+    <string name="watch_partners_now_one_agrees">Now: %1$s · %2$s agrees first</string>
+    <string name="watch_partners_now_most_agree">Now: %1$s · most of the group agrees first</string>
+    <string name="watch_partners_ask_group">Ask the group</string>
+    <string name="watch_partners_groups_schedule">The group\'s schedule</string>
+    <string name="watch_partners_title">Watch groups</string>
+    <string name="watch_partners_keep_private">Keep me private</string>
+    <string name="watch_partners_private_by_admin">Set by your server\'s admin</string>
+    <string name="watch_partners_private_note">Not listed · cannot be found by name</string>
+    <string name="watch_partners_invitations">Invitations for you</string>
+    <string name="watch_partners_would_see">Would see you: %1$s</string>
+    <string name="watch_partners_would_see_schedule">Would see you: %1$s · %2$s</string>
+    <string name="watch_partners_answer">Answer</string>
+    <string name="watch_partners_your_groups">Your groups</string>
+    <string name="watch_partners_watch_something">Watch something with someone</string>
+    <string name="watch_partners_loading">Loading…</string>
+    <string name="watch_partners_none_yet">None yet.</string>
+    <string name="watch_partners_asks">%1$s asks: %2$s</string>
+    <string name="watch_partners_group_watch_session">Group Watch Session</string>
+    <string name="watch_partners_schedule">Schedule</string>
+    <string name="watch_partners_open">Open</string>
+    <string name="watch_partners_invite_someone">Invite someone</string>
+    <string name="watch_partners_leave">Leave</string>
+    <string name="watch_partners_waiting">Waiting for an answer (up to 14 days)</string>
+    <string name="watch_partners_outgoing">%1$s with %2$s</string>
+    <string name="watch_partners_leave_title">Leave %1$s with %2$s?</string>
+    <string name="watch_partners_leave_pair">The group ends. Nothing you have watched changes.</string>
+    <string name="watch_partners_leave_group">The others continue without you. Nothing you have watched changes.</string>
+    <string name="watch_partners_stay">Stay</string>
+    <string name="watch_partners_accept">Accept</string>
+    <string name="watch_partners_not_now">Not now</string>
+    <string name="watch_partners_decline">Decline</string>
+    <string name="watch_partners_ok">OK</string>
+    <string name="watch_partners_asked">Asked %1$s</string>
+    <string name="watch_partners_with_line">With %1$s · %2$s</string>
+    <string name="watch_partners_customize_row">Customize this row</string>
+    <string name="watch_partners_together_on_short">Together on</string>
+    <string name="watch_partners_together_off_short">Together off</string>
+    <string name="watch_partners_find_title">Find a show, film, playlist or collection</string>
+    <string name="watch_partners_picked">Picked: %1$s</string>
+    <string name="watch_partners_found">Found</string>
+    <string name="watch_partners_nothing_found">Nothing found.</string>
+    <string name="watch_partners_recently_watched">Recently watched</string>
+    <string name="watch_partners_choose_library">Choose a library.</string>
+    <string name="watch_partners_no_titles">No titles here.</string>
+    <string name="watch_partners_numbers_symbols">Numbers and symbols</string>
+    <string name="watch_partners_picked_state">Picked</string>
+    <string name="watch_partners_not_picked_state">Not picked</string>
+    <string name="watch_partners_pick_many">Pick as many as you like</string>
+    <string name="watch_partners_nothing_recent">Nothing watched recently.</string>
+    <string name="watch_partners_send_failed">Could not send the invitation</string>
+    <string name="watch_partners_user_names">User names, comma-separated</string>
+    <string name="watch_partners_session_optional">Optional · reminder 15 minutes before</string>
+    <string name="watch_partners_sending">Sending…</string>
+    <string name="watch_partners_send_invitation">Send the invitation</string>
+    <string name="watch_partners_next">Next</string>
+    <string name="watch_partners_back">Back</string>
+    <string name="watch_partners_add_to_group">Add to %1$s with %2$s</string>
+    <string name="watch_partners_add">Add</string>
+    <string name="watch_partners_counted">%1$s counted for your group with %2$s.</string>
+    <string name="watch_partners_ask_to_watch">Ask %1$s to watch together</string>
+    <string name="watch_partners_when">When?</string>
+
+    <!-- The player screen -->
+    <string name="player_screen_chat">Chat</string>
+    <string name="player_screen_extra_minutes">%1$d min</string>
+    <string name="player_screen_season">Season %1$d</string>
+    <string name="player_screen_episodes">Episodes</string>
+    <string name="player_screen_in_collection">In this collection</string>
+    <string name="player_screen_episode">Episode %1$d</string>
+    <string name="player_screen_start_now">Start now</string>
+    <string name="player_screen_audio">Audio</string>
+    <string name="player_screen_subtitles">Subtitles</string>
+    <string name="player_screen_new_messages">New messages</string>
+    <string name="player_screen_info">Info</string>
+    <string name="player_screen_more">More</string>
+    <string name="player_screen_hide_lyrics">Hide lyrics</string>
+    <string name="player_screen_lyrics">Lyrics</string>
+    <string name="player_screen_fix_sync">Out of sync? Fix it</string>
+    <string name="player_screen_stuttering">Stuttering? Convert</string>
+    <string name="player_screen_why_converting">Why is it converting?</string>
+    <string name="player_screen_send_log">Send log</string>
+    <string name="player_screen_sending_log">Sending the playback log…</string>
+    <string name="player_screen_log_saved">Playback log saved on your server as %1$s (Jellyfin Dashboard → Logs).</string>
+    <string name="player_screen_log_failed">Could not send the log: %1$s</string>
+    <string name="player_screen_up_next">Up next: %1$s</string>
+    <string name="player_screen_up_next_episode">Up next: %1$s · %2$s</string>
+    <string name="player_screen_play_now">Play now</string>
+    <string name="player_screen_not_now">Not now</string>
+    <string name="player_screen_still_watching">Still watching?</string>
+    <string name="player_screen_keep_watching">Keep watching</string>
+    <string name="player_screen_go_back">Go back</string>
+    <string name="player_screen_stop">Stop</string>
+    <string name="player_screen_keeps_buffering">Playback keeps buffering</string>
+    <string name="player_screen_watch_credits">Watch credits</string>
+    <string name="player_screen_skip_to_it">Skip to it</string>
+    <string name="player_screen_test_play_left">Test play · %1$d s left</string>
+    <string name="player_screen_test_play_starting">Test play · starting…</string>
+</resources>

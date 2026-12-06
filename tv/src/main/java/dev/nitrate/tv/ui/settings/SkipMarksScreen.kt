@@ -21,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.FilterChip
 import androidx.tv.material3.ListItem
@@ -36,6 +39,7 @@ import dev.nitrate.core.companion.SkipMark
 import dev.nitrate.core.companion.SkipMarks
 import dev.nitrate.core.companion.SkipOverview
 import dev.nitrate.core.companion.SkipTitle
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -56,13 +60,14 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var gaps by rememberSaveable { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     LaunchedEffect(available) {
-        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = "Could not reach the server: ${it.message}" }
+        if (available) runCatching { container.server.skipOverview() }.onSuccess { overview = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
     }
     LaunchedEffect(available, libraryId, query, gaps) {
         if (!available) return@LaunchedEffect
         delay(300)
-        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = "Could not reach the server: ${it.message}" }
+        runCatching { container.server.skipTitles(libraryId, query, gaps) }.onSuccess { titles = it }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
     }
     LaunchedEffect(overview != null) { repeat(5) { runCatching { first.requestFocus() }; delay(60) } }
     LazyColumn(
@@ -72,14 +77,14 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                Text("Skip marks", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.skip_marks_title), style = MaterialTheme.typography.headlineMedium)
                 when {
-                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text(stringResource(R.string.skip_marks_requires_companion), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    overview == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    overview == null -> Text(stringResource(R.string.skip_marks_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> overview!!.creditEpisodesWaiting.takeIf { it > 0 }?.let {
                         Text(
-                            "Episode credits: $it waiting · read newest first, ${overview!!.creditHoursPerNight.toInt()} h a night",
+                            stringResource(R.string.skip_marks_credits_waiting, it, overview!!.creditHoursPerNight.toInt()),
                             style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -94,14 +99,14 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     headlineContent = { Text((if (libraryId == l.id) "✓ " else "") + l.name) },
                     supportingContent = {
                         Column {
-                            l.intros?.let { Text("Intros: " + it.summary(), style = MaterialTheme.typography.bodySmall) }
-                            if (l.episodes > 0) Text("Recaps: ${l.recaps}", style = MaterialTheme.typography.bodySmall)
-                            Text("Credits: " + l.credits.summary(), style = MaterialTheme.typography.bodySmall)
-                            if (l.withScenes > 0) Text("Scenes in the credits: " + count(l.withScenes, if (l.episodes > 0) "title" else "film"), style = MaterialTheme.typography.bodySmall)
-                            if (l.off) Text("Warning: switched off in this library's media segment providers, so no app receives these", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                            l.intros?.let { Text(stringResource(R.string.skip_marks_intros, it.summary()), style = MaterialTheme.typography.bodySmall) }
+                            if (l.episodes > 0) Text(stringResource(R.string.skip_marks_recaps, l.recaps), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.skip_marks_credits, l.credits.summary()), style = MaterialTheme.typography.bodySmall)
+                            if (l.withScenes > 0) Text(pluralStringResource(if (l.episodes > 0) R.plurals.skip_marks_scenes_titles else R.plurals.skip_marks_scenes_films, l.withScenes, l.withScenes), style = MaterialTheme.typography.bodySmall)
+                            if (l.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
                     },
-                    trailingContent = { Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { "$it shows" }, l.films.takeIf { it > 0 }?.let { "$it films" }).joinToString(" · ")) },
+                    trailingContent = { Text(listOfNotNull(l.shows.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.skip_marks_shows, it, it) }, l.films.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.skip_marks_films, it, it) }).joinToString(" · ")) },
                     modifier = Modifier.widthIn(max = 1200.dp).then(if (n == 0) Modifier.focusRequester(first) else Modifier),
                 )
             }
@@ -109,10 +114,10 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
         if (available) {
             item {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TvTextField(query, { query = it }, placeholder = "Find a show or film", modifier = Modifier.widthIn(max = 600.dp))
+                    TvTextField(query, { query = it }, placeholder = stringResource(R.string.skip_marks_find), modifier = Modifier.widthIn(max = 600.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(gaps, { gaps = true }) { Text("Most missing first") }
-                        FilterChip(!gaps, { gaps = false }) { Text("By name") }
+                        FilterChip(gaps, { gaps = true }) { Text(stringResource(R.string.skip_marks_most_missing)) }
+                        FilterChip(!gaps, { gaps = false }) { Text(stringResource(R.string.skip_marks_by_name)) }
                     }
                 }
             }
@@ -122,33 +127,32 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     onClick = { onOpen(t.id) },
                     headlineContent = { Text(t.name + (t.year?.let { " ($it)" } ?: "")) },
                     supportingContent = { Text(titleLine(t), style = MaterialTheme.typography.bodySmall) },
-                    trailingContent = { Text(if (t.show) "${t.episodes} episodes" else "Film") },
+                    trailingContent = { Text(if (t.show) pluralStringResource(R.plurals.skip_marks_episodes, t.episodes, t.episodes) else stringResource(R.string.skip_marks_film)) },
                     modifier = Modifier.widthIn(max = 1200.dp),
                 )
             }
-            if (titles?.isEmpty() == true) item { Text("Nothing by that name", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (titles?.isEmpty() == true) item { Text(stringResource(R.string.skip_marks_nothing_by_name), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
 
 /** "Intros 4 of 34 · Recaps 0 · Credits 30 of 36 · 2 with scenes in the credits" for a show; "Credits ✓ · Scene in the credits" for a film. */
+@Composable
 internal fun titleLine(t: SkipTitle): String = listOfNotNull(
-    t.intros?.let { "Intros ${it.found} of ${it.possible}" },
-    t.intros?.let { "Recaps ${t.recaps}" },
-    if (t.show) "Credits ${t.credits.found} of ${t.credits.possible}" else "Credits " + creditsWord(t.credits),
-    t.withScenes.takeIf { it > 0 }?.let { if (t.show) "$it with scenes in the credits" else "Scene in the credits" },
+    t.intros?.let { stringResource(R.string.skip_marks_line_intros, it.found, it.possible) },
+    t.intros?.let { stringResource(R.string.skip_marks_line_recaps, t.recaps) },
+    if (t.show) stringResource(R.string.skip_marks_line_credits_count, t.credits.found, t.credits.possible) else stringResource(R.string.skip_marks_line_credits, creditsWord(t.credits)),
+    t.withScenes.takeIf { it > 0 }?.let { if (t.show) stringResource(R.string.skip_marks_line_with_scenes, it) else stringResource(R.string.skip_marks_line_scene) },
 ).joinToString(" · ")
 
-/** "1 episode", "3 episodes". */
-private fun count(n: Int, word: String) = "$n $word" + if (n == 1) "" else "s"
-
+@Composable
 private fun creditsWord(c: SkipCounts) = when {
     c.found > 0 -> "✓"
-    c.none > 0 -> "none"
-    c.missing > 0 -> "Warning: file not on disk"
-    c.unreadable > 0 -> "Warning: could not read"
-    c.short > 0 -> "too short"
-    else -> "not read yet"
+    c.none > 0 -> stringResource(R.string.skip_marks_credits_none)
+    c.missing > 0 -> stringResource(R.string.skip_marks_credits_missing)
+    c.unreadable > 0 -> stringResource(R.string.skip_marks_credits_unreadable)
+    c.short > 0 -> stringResource(R.string.skip_marks_credits_short)
+    else -> stringResource(R.string.skip_marks_credits_not_read)
 }
 
 /**
@@ -167,8 +171,9 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
     var hints by remember { mutableStateOf(mapOf<String, SkipHint>()) }
     var hinting by remember { mutableStateOf<Int?>(null) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     suspend fun load() {
-        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
+        runCatching { container.server.skipDetail(itemId) }.onSuccess { detail = it; error = null }.onFailure { error = context.getString(R.string.skip_marks_unreachable, it.message.toString()) }
     }
     LaunchedEffect(itemId) { load() }
     LaunchedEffect(detail?.checking, asked) {
@@ -187,16 +192,16 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                Text(d?.let { it.name + (it.year?.let { y -> " ($y)" } ?: "") } ?: "Skip marks", style = MaterialTheme.typography.headlineMedium)
+                Text(d?.let { it.name + (it.year?.let { y -> " ($y)" } ?: "") } ?: stringResource(R.string.skip_marks_title), style = MaterialTheme.typography.headlineMedium)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (d == null && error == null) Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (d == null && error == null) Text(stringResource(R.string.skip_marks_contacting), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (d != null) {
-                    if (d.off) Text("Warning: switched off in this library's media segment providers, so no app receives these", color = MaterialTheme.colorScheme.error)
+                    if (d.off) Text(stringResource(R.string.skip_marks_switched_off), color = MaterialTheme.colorScheme.error)
                     OutlinedButton(
                         enabled = !d.checking && !asked,
                         onClick = { scope.launch { runCatching { container.server.checkSkipsNow(itemId) }.onSuccess { asked = true } } },
                         modifier = Modifier.focusRequester(first),
-                    ) { Text(if (d.checking || asked) "Checking on the server…" else "Check now") }
+                    ) { Text(if (d.checking || asked) stringResource(R.string.skip_marks_checking_server) else stringResource(R.string.skip_marks_check_now)) }
                 }
             }
         }
@@ -205,9 +210,9 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
             item(key = "s-${season.number}-${season.name}") {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(season.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Intros: " + season.intros.summary(), style = MaterialTheme.typography.bodySmall)
-                    Text("Recaps: ${season.recaps} · Credits: " + season.credits.summary(), style = MaterialTheme.typography.bodySmall)
-                    if (season.withScenes > 0) Text("Scenes in the credits: " + count(season.withScenes, "episode"), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.skip_marks_intros, season.intros.summary()), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.skip_marks_season_recaps_credits, season.recaps, season.credits.summary()), style = MaterialTheme.typography.bodySmall)
+                    if (season.withScenes > 0) Text(pluralStringResource(R.plurals.skip_marks_scenes_episodes, season.withScenes, season.withScenes), style = MaterialTheme.typography.bodySmall)
                     if (season.intros.found < season.intros.possible) {
                         OutlinedButton(enabled = hinting == null, onClick = {
                             hinting = season.number ?: -1
@@ -215,7 +220,7 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
                                 runCatching { container.server.skipHints(d.id, season.number) }.onSuccess { found -> hints = hints + found.associateBy { it.episodeId } }
                                 hinting = null
                             }
-                        }) { Text(if (hinting == (season.number ?: -1)) "Checking…" else "Why no intro?") }
+                        }) { Text(if (hinting == (season.number ?: -1)) stringResource(R.string.skip_marks_checking) else stringResource(R.string.skip_marks_why_no_intro)) }
                     }
                 }
             }
@@ -235,16 +240,16 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val small = MaterialTheme.typography.bodySmall
-                e.intro?.let { Text("Intro: ${it.mark}${it.words}" + (it.why?.takeIf { _ -> !it.found }?.let { w -> " · $w" } ?: ""), style = small) }
+                e.intro?.let { Text(it.why?.takeIf { _ -> !it.found }?.let { w -> stringResource(R.string.skip_marks_intro_why, it.mark, it.words, w) } ?: stringResource(R.string.skip_marks_intro, it.mark, it.words), style = small) }
                 hint?.let { Text("  " + it.why, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                e.recap?.let { if (it.state != SkipMark.NONE) Text("Recap: ${it.mark}${it.words}", style = small) }
+                e.recap?.let { if (it.state != SkipMark.NONE) Text(stringResource(R.string.skip_marks_recap, it.mark, it.words), style = small) }
                 Text(
-                    "Credits: ${e.credits.mark}${e.credits.words}" + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: ""),
+                    e.credits.why?.takeIf { !e.credits.found }?.let { stringResource(R.string.skip_marks_episode_credits_why, e.credits.mark, e.credits.words, it) } ?: stringResource(R.string.skip_marks_episode_credits, e.credits.mark, e.credits.words),
                     style = small,
                 )
                 e.scenes.forEach { Text(it.words, style = small) }
                 if (open) {
-                    Text("Jellyfin holds: " + (e.held.joinToString(" · ") { it.words }.ifEmpty { "nothing" }), style = small)
+                    Text(stringResource(R.string.skip_marks_held, e.held.joinToString(" · ") { it.words }.ifEmpty { stringResource(R.string.skip_marks_held_nothing) }), style = small)
                     e.path?.let { Text(it, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

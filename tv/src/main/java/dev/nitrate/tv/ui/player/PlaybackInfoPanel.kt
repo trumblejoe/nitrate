@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.fadingEdges
 
 import androidx.compose.foundation.background
@@ -76,8 +78,8 @@ fun PlaybackInfoPanel(
             .padding(20.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-            Text("Playback info", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            Text(if (scroll.maxValue > 0) "▲▼ scroll  ·  Back closes" else "Back closes", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.playback_info_panel_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            Text(if (scroll.maxValue > 0) stringResource(R.string.playback_info_panel_hint_scroll) else stringResource(R.string.playback_info_panel_hint), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Column(Modifier.fadingEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -90,14 +92,14 @@ fun PlaybackInfoPanel(
             }
             val sound = audio?.rows().orEmpty()
             if (sound.isNotEmpty()) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Audio", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+                Text(stringResource(R.string.playback_info_panel_audio), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
                 InfoRows(sound)
             }
         }
         // Every decision from the file to what left the device, and who made it.
         trail?.let {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Path: from the file to the screen", style = MaterialTheme.typography.titleLarge)
+                Text(stringResource(R.string.playback_info_panel_path), style = MaterialTheme.typography.titleLarge)
                 TrailView(it)
             }
         }

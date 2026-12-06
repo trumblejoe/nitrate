@@ -23,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
@@ -40,6 +42,7 @@ import dev.nitrate.core.downloads.TripPick
 import dev.nitrate.core.downloads.TripPlanner
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.TvTextField
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.launch
@@ -51,7 +54,8 @@ import java.util.TimeZone
 /** "Sat 20 Dec": trips run in whole days (midnight UTC, as the phone's date picker gives them). */
 private fun day(ms: Long): String = SimpleDateFormat("EEE d MMM", Locale.getDefault()).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
-private fun dates(trip: Trip) = "${day(trip.leaveMs)} – ${day(trip.returnMs)} · ${trip.days} ${if (trip.days == 1) "day" else "days"}"
+@androidx.compose.runtime.Composable
+private fun dates(trip: Trip) = pluralStringResource(R.plurals.trips_screen_dates, trip.days, day(trip.leaveMs), day(trip.returnMs), trip.days)
 
 private val ROOMS: List<Long?> = listOf(null, 4_000_000_000, 8_000_000_000, 16_000_000_000, 32_000_000_000, 64_000_000_000, 128_000_000_000)
 private val QUALITIES: List<DownloadQuality?> = listOf(null) + DownloadQuality.entries
@@ -71,8 +75,8 @@ fun TripsScreen(container: AppContainer, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Packing for a trip", style = MaterialTheme.typography.headlineMedium)
-                Button(onClick = { onOpen("") }, modifier = Modifier.focusRequester(first)) { Text("Plan a trip") }
+                Text(stringResource(R.string.trips_screen_title), style = MaterialTheme.typography.headlineMedium)
+                Button(onClick = { onOpen("") }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.trips_screen_plan)) }
             }
         }
         items(list, key = { it.id }) { trip ->
@@ -81,8 +85,9 @@ fun TripsScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 onClick = { onOpen(trip.id) },
                 headlineContent = { Text(trip.name) },
                 supportingContent = {
-                    Text(dates(trip) + " · " + (if (now >= trip.returnMs) "over" else if (now >= trip.leaveMs) "under way" else "${TripPlanner.days(now, trip.leaveMs)} days to go") +
-                        " · on " + trip.devices.joinToString { it.name }.ifEmpty { "no device chosen yet" })
+                    Text(stringResource(R.string.trips_screen_trip_line, dates(trip),
+                        if (now >= trip.returnMs) stringResource(R.string.trips_screen_over) else if (now >= trip.leaveMs) stringResource(R.string.trips_screen_under_way) else TripPlanner.days(now, trip.leaveMs).let { pluralStringResource(R.plurals.trips_screen_days_to_go, it, it) },
+                        trip.devices.joinToString { it.name }.ifEmpty { stringResource(R.string.trips_screen_no_device) }))
                 },
             )
         }
@@ -117,25 +122,26 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     fun change(t: Trip) { draft = t }
+    val defaultName = stringResource(R.string.trips_screen_default_name)
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isNew) "Plan a trip" else trip.name, style = MaterialTheme.typography.headlineMedium)
-                TvTextField(trip.name, { change(trip.copy(name = it)) }, placeholder = "Name (e.g. Lake house)", modifier = Modifier.width(480.dp))
+                Text(if (isNew) stringResource(R.string.trips_screen_plan) else trip.name, style = MaterialTheme.typography.headlineMedium)
+                TvTextField(trip.name, { change(trip.copy(name = it)) }, placeholder = stringResource(R.string.trips_screen_name_placeholder), modifier = Modifier.width(480.dp))
                 Text(TripPlanner.summary(trip), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { scope.launch { trips.save(trip.copy(name = trip.name.ifBlank { "Trip" })); onDone() } }, modifier = Modifier.focusRequester(first)) { Text("Save") }
-                    if (!isNew) OutlinedButton(onClick = { confirmDelete = true }) { Text("Delete") }
+                    Button(onClick = { scope.launch { trips.save(trip.copy(name = trip.name.ifBlank { defaultName })); onDone() } }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.trips_screen_save)) }
+                    if (!isNew) OutlinedButton(onClick = { confirmDelete = true }) { Text(stringResource(R.string.trips_screen_delete)) }
                 }
             }
         }
-        item { ListItem(selected = false, onClick = { dateFor = "leave" }, headlineContent = { Text("Leaving") }, trailingContent = { Text(day(trip.leaveMs)) }) }
-        item { ListItem(selected = false, onClick = { dateFor = "return" }, headlineContent = { Text("Back") }, trailingContent = { Text(day(trip.returnMs)) }) }
+        item { ListItem(selected = false, onClick = { dateFor = "leave" }, headlineContent = { Text(stringResource(R.string.trips_screen_leaving)) }, trailingContent = { Text(day(trip.leaveMs)) }) }
+        item { ListItem(selected = false, onClick = { dateFor = "return" }, headlineContent = { Text(stringResource(R.string.trips_screen_back)) }, trailingContent = { Text(day(trip.returnMs)) }) }
 
-        item { Text("Who carries it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+        item { Text(stringResource(R.string.trips_screen_who_carries), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
         if (packers.isEmpty()) item {
-            Text("No phones, tablets or laptops yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.trips_screen_no_devices), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         packers.forEach { packer ->
             val device = trip.device(packer.deviceId)
@@ -147,7 +153,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                     },
                     headlineContent = { Text(packer.name) },
                     supportingContent = {
-                        val free = packer.freeBytes?.let { "${DownloadSizing.formatBytes(it)} free" } ?: "free space not known yet"
+                        val free = packer.freeBytes?.let { stringResource(R.string.trips_screen_free, DownloadSizing.formatBytes(it)) } ?: stringResource(R.string.trips_screen_free_unknown)
                         val share = device?.let { TripPlanner.share(trip, it, packer.freeBytes, computer = packer.kind == "computer") }
                         Text("${packer.kind.replaceFirstChar { it.uppercase() }} · $free" + (share?.let { "\n" + it.describe() } ?: ""))
                     },
@@ -158,15 +164,15 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 item(key = "q-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(quality = QUALITIES.after(it.quality)) else it })) },
-                        headlineContent = { Text("Quality on ${packer.name}") },
-                        trailingContent = { Text(device.quality?.label ?: "Auto") }, modifier = Modifier.padding(start = 32.dp),
+                        headlineContent = { Text(stringResource(R.string.trips_screen_quality_on, packer.name)) },
+                        trailingContent = { Text(device.quality?.label ?: stringResource(R.string.trips_screen_quality_auto)) }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
                 item(key = "r-${packer.deviceId}") {
                     ListItem(
                         selected = false, onClick = { change(trip.copy(devices = trip.devices.map { if (it.deviceId == device.deviceId) it.copy(roomBytes = ROOMS.after(it.roomBytes)) else it })) },
-                        headlineContent = { Text("Space on ${packer.name}") },
-                        trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it) } ?: "All free space") }, modifier = Modifier.padding(start = 32.dp),
+                        headlineContent = { Text(stringResource(R.string.trips_screen_space_on, packer.name)) },
+                        trailingContent = { Text(device.roomBytes?.let { DownloadSizing.formatBytes(it) } ?: stringResource(R.string.trips_screen_all_free_space)) }, modifier = Modifier.padding(start = 32.dp),
                     )
                 }
             }
@@ -174,7 +180,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
 
         item {
             Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("What to pack", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.trips_screen_what_to_pack), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 OutlinedButton(enabled = !filling, onClick = {
                     filling = true
                     scope.launch {
@@ -182,8 +188,8 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                         if (plan != null) change(trip.copy(hoursPerDay = plan.hoursPerDay, picks = trip.picks.filterNot { it.suggested } + plan.picks.filter { p -> trip.picks.none { it.id == p.id } }))
                         filling = false
                     }
-                }) { Text(if (filling) "Filling…" else "Fill it for me") }
-                OutlinedButton(onClick = { adding = true }) { Text("Add…") }
+                }) { Text(if (filling) stringResource(R.string.trips_screen_filling) else stringResource(R.string.trips_screen_fill)) }
+                OutlinedButton(onClick = { adding = true }) { Text(stringResource(R.string.trips_screen_add)) }
             }
         }
         items(trip.picks, key = { "k-${it.id}" }) { pick ->
@@ -192,15 +198,16 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                 headlineContent = { Text(pick.name) },
                 supportingContent = {
                     val on = pick.devices?.let { ids -> trip.devices.filter { it.deviceId in ids }.joinToString { it.name } }
-                    Text(TripPlanner.pickWords(pick) + (on?.let { " · only on $it" } ?: "") + if (pick.suggested) " · suggested" else "")
+                    val words = on?.let { stringResource(R.string.trips_screen_pick_only_on, TripPlanner.pickWords(pick), it) } ?: TripPlanner.pickWords(pick)
+                    Text(if (pick.suggested) stringResource(R.string.trips_screen_pick_suggested, words) else words)
                 },
             )
         }
         item {
             ListItem(
                 selected = false, onClick = { change(trip.copy(topUpOnWifi = !trip.topUpOnWifi)) },
-                headlineContent = { Text("Top up on hotel Wi-Fi") },
-                supportingContent = { Text("Replace watched episodes with the next ones") },
+                headlineContent = { Text(stringResource(R.string.trips_screen_top_up)) },
+                supportingContent = { Text(stringResource(R.string.trips_screen_top_up_detail)) },
                 trailingContent = { Switch(checked = trip.topUpOnWifi, onCheckedChange = null) },
             )
         }
@@ -212,7 +219,7 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
         val current = if (which == "leave") trip.leaveMs else trip.returnMs
         val focus = remember { FocusRequester() }
         TvDialog(onDismiss = { dateFor = null }) {
-            Text(if (which == "leave") "Leaving" else "Back", style = MaterialTheme.typography.titleLarge)
+            Text(if (which == "leave") stringResource(R.string.trips_screen_leaving) else stringResource(R.string.trips_screen_back), style = MaterialTheme.typography.titleLarge)
             LazyColumn(Modifier.height(560.dp)) {
                 items((0 until 180).map { from + it * TripPlanner.DAY_MS }) { d ->
                     ListItem(
@@ -237,8 +244,8 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
             Text(pick.name, style = MaterialTheme.typography.titleLarge)
             Text(TripPlanner.pickWords(pick), color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (pick.kind == PickKind.SHOW) {
-                ListItem(selected = false, onClick = { edit(pick.copy(episodes = (pick.episodes ?: 1) + 1)) }, headlineContent = { Text("One more episode") }, modifier = Modifier.focusRequester(focus))
-                ListItem(selected = false, onClick = { edit(pick.copy(episodes = ((pick.episodes ?: 1) - 1).coerceAtLeast(1))) }, headlineContent = { Text("One fewer") })
+                ListItem(selected = false, onClick = { edit(pick.copy(episodes = (pick.episodes ?: 1) + 1)) }, headlineContent = { Text(stringResource(R.string.trips_screen_one_more)) }, modifier = Modifier.focusRequester(focus))
+                ListItem(selected = false, onClick = { edit(pick.copy(episodes = ((pick.episodes ?: 1) - 1).coerceAtLeast(1))) }, headlineContent = { Text(stringResource(R.string.trips_screen_one_fewer)) })
             }
             if (trip.devices.size > 1) trip.devices.forEach { d ->
                 val on = pick.devices?.contains(d.deviceId) ?: true
@@ -249,14 +256,14 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
                         val next = if (on) now - d.deviceId else now + d.deviceId
                         edit(pick.copy(devices = next.takeIf { it.toSet() != trip.devices.map { x -> x.deviceId }.toSet() }))
                     },
-                    headlineContent = { Text("On ${d.name}") },
+                    headlineContent = { Text(stringResource(R.string.trips_screen_on_device, d.name)) },
                     trailingContent = { Switch(checked = on, onCheckedChange = null) },
                     modifier = if (pick.kind != PickKind.SHOW && d == trip.devices.first()) Modifier.focusRequester(focus) else Modifier,
                 )
             }
             ListItem(
                 selected = false, onClick = { change(trip.copy(picks = trip.picks.filterNot { it.id == pick.id })); pickOpen = null },
-                headlineContent = { Text("Remove") },
+                headlineContent = { Text(stringResource(R.string.trips_screen_remove)) },
                 modifier = if (pick.kind != PickKind.SHOW && trip.devices.size <= 1) Modifier.focusRequester(focus) else Modifier,
             )
             LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -270,11 +277,11 @@ fun TripScreen(container: AppContainer, tripId: String, onDone: () -> Unit) {
     }
     if (confirmDelete) TvDialog(onDismiss = { confirmDelete = false }) {
         val focus = remember { FocusRequester() }
-        Text("Delete ${trip.name}?", style = MaterialTheme.typography.titleLarge)
-        Text("Deleted from every device. Downloads stay until cleared.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.trips_screen_delete_title, trip.name), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.trips_screen_delete_note), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text("Cancel") }
-            Button(onClick = { scope.launch { trips.delete(trip.id); onDone() } }) { Text("Delete") }
+            OutlinedButton(onClick = { confirmDelete = false }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.trips_screen_cancel)) }
+            Button(onClick = { scope.launch { trips.delete(trip.id); onDone() } }) { Text(stringResource(R.string.trips_screen_delete)) }
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
@@ -292,21 +299,21 @@ private fun AddToTripPanel(container: AppContainer, onDismiss: () -> Unit, onPic
     }
     val focus = remember { FocusRequester() }
     TvDialog(onDismiss = onDismiss, width = 640) {
-        Text("Add to the trip", style = MaterialTheme.typography.titleLarge)
-        TvTextField(query, { query = it }, placeholder = "Find a film, show or collection", modifier = Modifier.fillMaxWidth().focusRequester(focus))
+        Text(stringResource(R.string.trips_screen_add_title), style = MaterialTheme.typography.titleLarge)
+        TvTextField(query, { query = it }, placeholder = stringResource(R.string.trips_screen_find_placeholder), modifier = Modifier.fillMaxWidth().focusRequester(focus))
         results.forEach { item ->
             ListItem(
                 selected = false, onClick = { onPick(item); onDismiss() },
                 // An episode by its show and number only (no spoilers).
-                headlineContent = { Text(if (item.kind == ItemKind.EPISODE) item.seriesName ?: "Episode" else item.name) },
+                headlineContent = { Text(if (item.kind == ItemKind.EPISODE) item.seriesName ?: stringResource(R.string.trips_screen_episode) else item.name) },
                 supportingContent = {
                     Text(when (item.kind) {
-                        ItemKind.SERIES -> "Show: its next episodes"
-                        ItemKind.BOX_SET -> "Collection"
-                        ItemKind.PLAYLIST -> "Playlist"
-                        ItemKind.VIDEO, ItemKind.MUSIC_VIDEO -> "Video"
+                        ItemKind.SERIES -> stringResource(R.string.trips_screen_kind_show)
+                        ItemKind.BOX_SET -> stringResource(R.string.trips_screen_kind_collection)
+                        ItemKind.PLAYLIST -> stringResource(R.string.trips_screen_kind_playlist)
+                        ItemKind.VIDEO, ItemKind.MUSIC_VIDEO -> stringResource(R.string.trips_screen_kind_video)
                         ItemKind.EPISODE -> "${item.seriesName ?: ""} · S${item.seasonNumber ?: "?"}:E${item.indexNumber ?: "?"}"
-                        else -> listOfNotNull("Film", item.productionYear?.toString()).joinToString(" · ")
+                        else -> listOfNotNull(stringResource(R.string.trips_screen_kind_film), item.productionYear?.toString()).joinToString(" · ")
                     })
                 },
             )

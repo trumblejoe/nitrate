@@ -28,10 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nitrate.tv.R
 
 /**
  * Placeholders shown while a page's first answer is on its way: soft blocks where its title, buttons
@@ -46,7 +48,8 @@ private fun Pulsing(modifier: Modifier = Modifier, content: @Composable () -> Un
     val pulse by rememberInfiniteTransition(label = "placeholder").animateFloat(
         0.07f, 0.14f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulse",
     )
-    Box(modifier.semantics { contentDescription = "Loading" }) {
+    val loading = stringResource(R.string.placeholders_loading)
+    Box(modifier.semantics { contentDescription = loading }) {
         CompositionLocalProvider(LocalPulse provides pulse) { content() }
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -54,6 +55,7 @@ import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.Person
+import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 
 /**
@@ -90,21 +92,21 @@ fun PersonDialog(server: MediaServer, person: Person, current: MediaItem?, onDis
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(person.name, style = MaterialTheme.typography.headlineMedium)
                     person.role?.takeIf { it.isNotBlank() }?.let { role ->
-                        Text("as $role", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.person_dialog_role, role), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     details?.premiereDateMs?.let { born ->
-                        Text("Born " + java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(born)),
+                        Text(stringResource(R.string.person_dialog_born, java.text.DateFormat.getDateInstance(java.text.DateFormat.LONG).format(java.util.Date(born))),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Biography(details, loaded = answer != null, focus = first)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Also in your library", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.person_dialog_also_in_library), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 val list = also
                 when {
-                    list == null -> Text("Searching…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    list.isEmpty() -> Text("No other titles.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list == null -> Text(stringResource(R.string.person_dialog_searching), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list.isEmpty() -> Text(stringResource(R.string.person_dialog_no_other_titles), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp)) {
                         items(list, key = { it.id }) { item -> AlsoCard(item, server.imageUrl(item, ImageKind.PRIMARY, 300)) }
                     }
@@ -143,8 +145,8 @@ private fun Biography(details: MediaItem?, loaded: Boolean, focus: FocusRequeste
     ) {
         Text(
             when {
-                !loaded -> "Loading…"
-                details?.overview.isNullOrBlank() -> "No biography on the server."
+                !loaded -> stringResource(R.string.person_dialog_loading)
+                details?.overview.isNullOrBlank() -> stringResource(R.string.person_dialog_no_biography)
                 else -> details!!.overview!!
             },
             style = MaterialTheme.typography.bodyMedium,

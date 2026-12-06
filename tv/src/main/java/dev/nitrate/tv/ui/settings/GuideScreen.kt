@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import dev.nitrate.core.help.GuideSection
 import dev.nitrate.core.help.PlaybackGuide
+import dev.nitrate.tv.R
 
 /**
  * Settings → Tools → Checking how things play: the guide to Nitrate's playback tools
@@ -35,7 +37,7 @@ fun GuideScreen(admin: Boolean) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                Text("Checking how things play", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.guide_screen_title), style = MaterialTheme.typography.headlineMedium)
             }
         }
         items(sections, key = { it.id }) { s ->

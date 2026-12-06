@@ -50,6 +50,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -75,6 +76,7 @@ import dev.nitrate.core.pages.QuerySort
 import dev.nitrate.core.pages.ResolutionFilter
 import dev.nitrate.core.pages.WatchFilter
 import dev.nitrate.core.pages.facts
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.MediaCard
 import kotlinx.coroutines.launch
@@ -103,7 +105,7 @@ internal fun TitleGrid(
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
-    empty: String = "No titles yet.",
+    empty: String = stringResource(R.string.title_grid_empty),
     /** This section's "Stationary title details"; null: the Default Layout's. */
     gridDetails: Boolean? = null,
 ) {

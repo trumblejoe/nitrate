@@ -1,5 +1,6 @@
 package dev.nitrate.tv.plugins.writing
 
+import androidx.compose.ui.res.stringResource
 import dev.nitrate.android.writing.asTransferDocs
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
@@ -73,6 +74,7 @@ import dev.nitrate.core.writing.Scripts
 import dev.nitrate.core.writing.TransferServer
 import dev.nitrate.android.writing.lanAddress
 import dev.nitrate.core.writing.WritingDoc
+import dev.nitrate.tv.R
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.launch
@@ -126,7 +128,7 @@ fun WritingEditor(
     LaunchedEffect(Unit) {
         if (backup) {
             store.flushPending()
-            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from the server" }
+            store.restore().takeIf { it > 0 }?.let { status = context.getString(R.string.writing_editor_restored, it) }
         }
         val id = store.docs.value.firstOrNull()?.id ?: store.create()
         docId = id
@@ -169,7 +171,7 @@ fun WritingEditor(
     LaunchedEffect(sessionStatus) {
         if (sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.UNAVAILABLE) {
             docId?.let { shared?.lost(it) }
-            status = "No longer shared with you: kept here as your own"
+            status = context.getString(R.string.writing_editor_unshared)
         }
     }
     /** Every change to the text goes through here, so a shared script hears of it. */
@@ -197,7 +199,7 @@ fun WritingEditor(
     }
     val history = remember(docId, linkedId) { docId?.let { id -> shared?.history(id) } }
     val storyCtx = dev.nitrate.android.writing.StoryContext(
-        text = value.text, scenes = scenes, story = story, selfId = shared?.userId, selfName = selfName ?: "Me", people = people,
+        text = value.text, scenes = scenes, story = story, selfId = shared?.userId, selfName = selfName ?: stringResource(R.string.writing_editor_me), people = people,
         changeStory = { scriptStory?.change(it) }, applyText = ::applyOp,
         openInScript = { scene -> mode = Mode.EDIT; value = value.copy(selection = TextRange(scene.start)); runCatching { editorFocus.requestFocus() } },
         history = history,
@@ -224,10 +226,10 @@ fun WritingEditor(
         delay(AUTOSAVE_MS)
         store.save(id, value.text)
         savedText = value.text
-        status = "Saved"
+        status = context.getString(R.string.writing_editor_saved)
         if (backup) {
             delay(BACKUP_MS)
-            status = if (store.backUp(id)) "Saved · backed up" else "Saved on this TV · backup waiting for the server"
+            status = if (store.backUp(id)) context.getString(R.string.writing_editor_saved_backed_up) else context.getString(R.string.writing_editor_saved_backup_waiting)
         }
     }
 
@@ -235,14 +237,14 @@ fun WritingEditor(
     LaunchedEffect(backup) {
         while (backup) {
             delay(RETRY_MS)
-            if (store.pendingCount > 0 && store.flushPending()) status = "Saved · backed up"
+            if (store.pendingCount > 0 && store.flushPending()) status = context.getString(R.string.writing_editor_saved_backed_up)
         }
     }
 
     fun writeTo(uri: Uri?, bytes: () -> ByteArray) {
         if (uri == null) return
         runCatching { context.contentResolver.openOutputStream(uri)?.use { it.write(bytes()) } }
-            .onSuccess { status = "Exported" }.onFailure { status = "Export failed: ${it.message}" }
+            .onSuccess { status = context.getString(R.string.writing_editor_exported) }.onFailure { status = context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
     }
     val exportFountain = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         writeTo(uri) { value.text.toByteArray() }
@@ -254,7 +256,7 @@ fun WritingEditor(
         if (uri != null) {
             scope.launch {
                 val text = runCatching { context.contentResolver.openInputStream(uri)?.use { Scripts.importText(it.readBytes()) } }.getOrNull()
-                if (text != null) open(store.create(text)) else status = "Could not read that file"
+                if (text != null) open(store.create(text)) else status = context.getString(R.string.writing_editor_could_not_read)
             }
         }
     }
@@ -274,7 +276,7 @@ fun WritingEditor(
         try {
             import.launch(arrayOf("text/*", "application/octet-stream"))
         } catch (_: ActivityNotFoundException) {
-            status = "This TV has no file picker. Use server backup to move scripts between devices."
+            status = context.getString(R.string.writing_editor_no_file_picker)
         }
     }
 
@@ -303,28 +305,28 @@ fun WritingEditor(
                 Text(Scripts.titleOf(value.text), style = MaterialTheme.typography.titleLarge, maxLines = 1)
                 val sharedNote = when {
                     session == null -> ""
-                    sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> " · Shared: offline, changes kept"
-                    others.isNotEmpty() -> " · With " + others.joinToString { it.userName }
-                    sessionPending -> " · Sending…"
+                    sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> stringResource(R.string.writing_editor_note_offline)
+                    others.isNotEmpty() -> stringResource(R.string.writing_editor_note_with, others.joinToString { it.userName })
+                    sessionPending -> stringResource(R.string.writing_editor_note_sending)
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel }.orEmpty()
                 }
                 Text(
-                    "%d words · ~%.1f pages%s%s".format(Fountain.wordCount(value.text), Fountain.estimatePages(value.text), sharedNote, if (status.isNotEmpty()) " · $status" else ""),
+                    stringResource(R.string.writing_editor_counts, Fountain.wordCount(value.text), Fountain.estimatePages(value.text), sharedNote, if (status.isNotEmpty()) stringResource(R.string.writing_editor_note_status, status) else ""),
                     style = MaterialTheme.typography.labelMedium,
                     color = colors.onSurfaceVariant,
                 )
             }
-            OutlinedButton(onClick = { mode = if (mode == Mode.DOCUMENTS) Mode.EDIT else Mode.DOCUMENTS }) { Text("Documents") }
+            OutlinedButton(onClick = { mode = if (mode == Mode.DOCUMENTS) Mode.EDIT else Mode.DOCUMENTS }) { Text(stringResource(R.string.writing_editor_documents)) }
             // The script's story: one press each, and again (or Back) for the script.
-            listOf(Mode.SCENES to "Scenes", Mode.LISTS to "Lists", Mode.MAP to "Map").forEach { (m, label) ->
-                OutlinedButton(onClick = { mode = if (mode == m) Mode.EDIT else m }) { Text(if (mode == m) "Script" else label) }
+            listOf(Mode.SCENES to stringResource(R.string.writing_editor_scenes), Mode.LISTS to stringResource(R.string.writing_editor_lists), Mode.MAP to stringResource(R.string.writing_editor_map)).forEach { (m, label) ->
+                OutlinedButton(onClick = { mode = if (mode == m) Mode.EDIT else m }) { Text(if (mode == m) stringResource(R.string.writing_editor_script) else label) }
             }
             if (history != null) {
-                OutlinedButton(onClick = { mode = if (mode == Mode.ACTIVITY) Mode.EDIT else Mode.ACTIVITY }) { Text(if (mode == Mode.ACTIVITY) "Script" else "Activity") }
-                OutlinedButton(onClick = { whoWrote = !whoWrote }) { Text(if (whoWrote) "Who wrote: on" else "Who wrote") }
+                OutlinedButton(onClick = { mode = if (mode == Mode.ACTIVITY) Mode.EDIT else Mode.ACTIVITY }) { Text(if (mode == Mode.ACTIVITY) stringResource(R.string.writing_editor_script) else stringResource(R.string.writing_editor_activity)) }
+                OutlinedButton(onClick = { whoWrote = !whoWrote }) { Text(if (whoWrote) stringResource(R.string.writing_editor_who_wrote_on) else stringResource(R.string.writing_editor_who_wrote)) }
             }
-            if (sharedOn) OutlinedButton(onClick = { mode = if (mode == Mode.SHARE) Mode.EDIT else Mode.SHARE }) { Text(if (linkedId != null) "Sharing" else "Share") }
-            OutlinedButton(onClick = { mode = if (mode == Mode.HELP) Mode.EDIT else Mode.HELP }) { Text("Keys") }
+            if (sharedOn) OutlinedButton(onClick = { mode = if (mode == Mode.SHARE) Mode.EDIT else Mode.SHARE }) { Text(if (linkedId != null) stringResource(R.string.writing_editor_sharing) else stringResource(R.string.writing_editor_share)) }
+            OutlinedButton(onClick = { mode = if (mode == Mode.HELP) Mode.EDIT else Mode.HELP }) { Text(stringResource(R.string.writing_editor_keys)) }
         }
 
         when (mode) {
@@ -344,7 +346,7 @@ fun WritingEditor(
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convertCurrentLine(it); return@onPreviewKeyEvent true }
                         when (event.key) {
-                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); status = "Saved" } }; true }
+                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); status = context.getString(R.string.writing_editor_saved) } }; true }
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { mode = Mode.DOCUMENTS; true }
                             Key.Slash -> { mode = Mode.HELP; true }
@@ -369,8 +371,8 @@ fun WritingEditor(
                 onMove = { id, to ->
                     scope.launch {
                         runCatching { shared?.move(id, to) }
-                            .onSuccess { status = if (to == null) "Kept on this TV only" else "Moved"; if (to != null && id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create()) }
-                            .onFailure { status = "Failed: ${it.message}" }
+                            .onSuccess { status = if (to == null) context.getString(R.string.writing_editor_kept_here) else context.getString(R.string.writing_editor_moved); if (to != null && id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create()) }
+                            .onFailure { status = context.getString(R.string.writing_editor_failed, it.message.toString()) }
                     }
                 },
                 moveTargets = { runCatching { shared?.syncOptions() }.getOrNull().orEmpty().filter { it.account.key != shared?.accountKey } },
@@ -381,7 +383,7 @@ fun WritingEditor(
                 modifier = Modifier.weight(1f),
                 sharedWithYou = if (shared != null && sharedOn) ({
                     SharedWithYouItems(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Could not open: ${it.message}" } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = context.getString(R.string.writing_editor_could_not_open, it.message.toString()) } }
                     }
                 }) else null,
             )
@@ -422,22 +424,22 @@ private fun Documents(
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onNew) { Text("New") }
-            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text("Export .fadein") }
-            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text("Export .fountain") }
-            OutlinedButton(onClick = onImport) { Text("Import") }
+            OutlinedButton(onClick = onNew) { Text(stringResource(R.string.writing_editor_new)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FADE_IN) }) { Text(stringResource(R.string.writing_editor_export_fadein)) }
+            OutlinedButton(onClick = { onExport(ExportFormat.FOUNTAIN) }) { Text(stringResource(R.string.writing_editor_export_fountain)) }
+            OutlinedButton(onClick = onImport) { Text(stringResource(R.string.writing_editor_import)) }
         }
         ListItem(
             selected = false,
             onClick = { onTransfer(!transfer.running) },
-            headlineContent = { Text("Transfer to and from a computer") },
+            headlineContent = { Text(stringResource(R.string.writing_editor_transfer)) },
             supportingContent = {
                 Text(
                     when {
                         transfer.running && transfer.address != null ->
-                            "${transfer.address} · PIN ${transfer.pin}"
-                        transfer.running -> "On, but this TV's network address could not be found. PIN ${transfer.pin}."
-                        else -> transfer.note ?: "Off"
+                            stringResource(R.string.writing_editor_transfer_on, transfer.address.toString(), transfer.pin.toString())
+                        transfer.running -> stringResource(R.string.writing_editor_transfer_no_address, transfer.pin.toString())
+                        else -> transfer.note ?: stringResource(R.string.writing_editor_transfer_off)
                     },
                 )
             },
@@ -459,13 +461,14 @@ private fun Documents(
                     )
                     // The visible way to what holding OK on a document does.
                     OutlinedButton(onClick = { confirmDelete = if (confirming) null else doc.id; reallyDelete = false }) {
-                        Text("Options", Modifier.semantics { contentDescription = "Options for ${doc.title}" })
+                        val optionsFor = stringResource(R.string.writing_editor_options_for, doc.title)
+                        Text(stringResource(R.string.writing_editor_options), Modifier.semantics { contentDescription = optionsFor })
                     }
                 }
                 if (confirming) ListItem(
                     selected = false,
                     onClick = { if (reallyDelete) { onDelete(doc.id); confirmDelete = null; reallyDelete = false } else reallyDelete = true },
-                    headlineContent = { Text(if (reallyDelete) "Select again to delete “${doc.title}”" else "Delete") },
+                    headlineContent = { Text(if (reallyDelete) stringResource(R.string.writing_editor_delete_confirm, doc.title) else stringResource(R.string.writing_editor_delete)) },
                     modifier = Modifier.padding(start = 24.dp),
                 )
                 // Options open: where else it can go (someone else's script stays theirs).
@@ -474,19 +477,19 @@ private fun Documents(
                         ListItem(
                             selected = false,
                             onClick = { onMove(doc.id, o.account.key); confirmDelete = null },
-                            headlineContent = { Text("Move to ${o.account.serverName} (${o.account.userName})") },
-                            supportingContent = if (doc.isShared) { { Text("Sharing here will stop") } } else null,
+                            headlineContent = { Text(stringResource(R.string.writing_editor_move_to, o.account.serverName, o.account.userName)) },
+                            supportingContent = if (doc.isShared) { { Text(stringResource(R.string.writing_editor_sharing_stops)) } } else null,
                             modifier = Modifier.padding(start = 24.dp),
                         )
                     }
                     if (doc.sharedId != null) ListItem(
                         selected = false,
                         onClick = { onMove(doc.id, null); confirmDelete = null },
-                        headlineContent = { Text("Keep on this TV only") },
-                        supportingContent = { Text("Removed from the server") },
+                        headlineContent = { Text(stringResource(R.string.writing_editor_keep_here)) },
+                        supportingContent = { Text(stringResource(R.string.writing_editor_removed_from_server)) },
                         modifier = Modifier.padding(start = 24.dp),
                     )
-                    ListItem(selected = false, onClick = { confirmDelete = null }, headlineContent = { Text("Cancel") }, modifier = Modifier.padding(start = 24.dp))
+                    ListItem(selected = false, onClick = { confirmDelete = null }, headlineContent = { Text(stringResource(R.string.writing_editor_cancel)) }, modifier = Modifier.padding(start = 24.dp))
                 }
             }
         }
@@ -495,28 +498,27 @@ private fun Documents(
 
 @Composable
 private fun Help(withVideo: Boolean, modifier: Modifier) {
+    val context = LocalContext.current
     val rows = buildList {
-        add("Ctrl+1" to "Scene heading")
-        add("Ctrl+2" to "Action")
-        add("Ctrl+3" to "Character")
-        add("Ctrl+4" to "Parenthetical")
-        add("Ctrl+5" to "Dialogue")
-        add("Ctrl+6" to "Transition")
-        add("Ctrl+S" to "Save now (it also saves as you type)")
-        add("Ctrl+N" to "New document")
-        add("Ctrl+O" to "Documents")
+        add("Ctrl+1" to context.getString(R.string.writing_editor_key_scene_heading))
+        add("Ctrl+2" to context.getString(R.string.writing_editor_key_action))
+        add("Ctrl+3" to context.getString(R.string.writing_editor_key_character))
+        add("Ctrl+4" to context.getString(R.string.writing_editor_key_parenthetical))
+        add("Ctrl+5" to context.getString(R.string.writing_editor_key_dialogue))
+        add("Ctrl+6" to context.getString(R.string.writing_editor_key_transition))
+        add("Ctrl+S" to context.getString(R.string.writing_editor_key_save))
+        add("Ctrl+N" to context.getString(R.string.writing_editor_key_new))
+        add("Ctrl+O" to context.getString(R.string.writing_editor_key_documents))
         if (withVideo) {
-            add("Ctrl+K" to "Play / pause the video")
-            add("Ctrl+J / Ctrl+L" to "Back 10 s / forward 30 s")
-            add("Ctrl+E" to "Hide the writing pane")
+            add("Ctrl+K" to context.getString(R.string.writing_editor_key_play_pause))
+            add("Ctrl+J / Ctrl+L" to context.getString(R.string.writing_editor_key_seek))
+            add("Ctrl+E" to context.getString(R.string.writing_editor_key_hide))
         }
     }
     LazyColumn(modifier) {
         item {
             Text(
-                "Write in Fountain: plain text that screenwriting apps open as a formatted script. Export .fadein to open it " +
-                    "directly in Fade In (desktop or mobile), or .fountain for other apps. " +
-                    "Scene headings start with INT. or EXT., characters are in capitals above their dialogue.",
+                stringResource(R.string.writing_editor_help),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(bottom = 10.dp),
             )
@@ -593,13 +595,13 @@ private fun exportToDownloads(context: android.content.Context, name: String, mi
             put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Nitrate")
         }
-        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("no Downloads folder")
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error(context.getString(R.string.writing_editor_no_downloads))
         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-        "Exported to Downloads/Nitrate/$name"
+        context.getString(R.string.writing_editor_exported_downloads, name)
     } else {
-        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: error("no shared storage")
+        val dir = context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: error(context.getString(R.string.writing_editor_no_shared_storage))
         java.io.File(dir, name).writeBytes(bytes)
-        "Exported to ${dir.absolutePath}/$name"
+        context.getString(R.string.writing_editor_exported_to, dir.absolutePath, name)
     }
-}.getOrElse { "Export failed: ${it.message}" }
+}.getOrElse { context.getString(R.string.writing_editor_export_failed, it.message.toString()) }
 

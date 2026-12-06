@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -29,6 +30,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
 import dev.nitrate.android.partners.SessionPlayback
 import dev.nitrate.core.partners.SessionNotice
+import dev.nitrate.tv.R
 
 /**
  * This player's part in the device's Group Watch Session, while it plays the session's part:
@@ -69,14 +71,14 @@ fun SessionCountdown(seconds: Int?, waiting: String?, starter: Boolean, modifier
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Group Watch Session", style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.8f))
+        Text(stringResource(R.string.session_overlay_title), style = MaterialTheme.typography.titleMedium, color = Color.White.copy(alpha = 0.8f))
         if (seconds != null) {
-            Text("Starting together in", style = MaterialTheme.typography.titleLarge, color = Color.White)
+            Text(stringResource(R.string.session_overlay_starting), style = MaterialTheme.typography.titleLarge, color = Color.White)
             Text("$seconds", fontSize = 96.sp, fontWeight = FontWeight.Bold, color = Color.White)
         } else {
             Text(waiting!!, style = MaterialTheme.typography.headlineSmall, color = Color.White, textAlign = TextAlign.Center)
             if (starter) Text(
-                "Start now is in the controls",
+                stringResource(R.string.session_overlay_start_now_hint),
                 style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center,
             )
         }
@@ -99,7 +101,7 @@ fun SessionNoticeBanner(notice: SessionNotice?, controlsUp: Boolean, modifier: M
         Text(n.text, style = MaterialTheme.typography.titleMedium, color = Color.White)
         n.action?.let { a ->
             Text(
-                if (controlsUp) "$a: in the controls below" else "$a: press OK, then $a",
+                if (controlsUp) stringResource(R.string.session_overlay_action_controls_up, a) else stringResource(R.string.session_overlay_action_press_ok, a),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
             )
         }

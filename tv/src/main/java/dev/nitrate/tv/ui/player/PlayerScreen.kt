@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.player
 
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 import kotlinx.coroutines.flow.map
 import dev.nitrate.android.playback.applySubtitleStyle
 import dev.nitrate.android.playback.assSubtitles
@@ -300,7 +302,7 @@ fun PlayerScreen(
     val groupLabel = groupButtonLabel(withChip).takeIf { !easy }
     // The Chat button (its strip across the bottom), with a dot when something popped up since it was last open.
     val chatNew = (groupChat?.unread?.collectAsState()?.value ?: 0) > 0
-    val chatLabel = "Chat".takeIf { chatAvailable && !easy }
+    val chatLabel = stringResource(R.string.player_screen_chat).takeIf { chatAvailable && !easy }
     var chatLog by remember { mutableStateOf(false) }
     // A Group Watch Session on this part: the countdown, reports, and the others' pauses and jumps offered.
     val sessionPlayback = rememberSessionPlayback(watchGroups, item?.id, player, enabled = clipEndMs == null && testPlay == null)
@@ -462,19 +464,19 @@ fun PlayerScreen(
         val current = item
         listOfNotNull(
             extras.takeIf { it.isNotEmpty() && syncGroup == null && groupSession == null }?.let { list ->
-                TitleStrip(EXTRAS, list.map { e -> TitleCard(e, e.name, listOfNotNull(e.extraType, e.runtimeMs?.let { "${(it / 60_000).coerceAtLeast(1)} min" }).joinToString(" · ").ifEmpty { null }, repository.imageUrl(e, dev.nitrate.core.model.ImageKind.PRIMARY, 320)) }) { e ->
+                TitleStrip(EXTRAS, list.map { e -> TitleCard(e, e.name, listOfNotNull(e.extraType, e.runtimeMs?.let { stringResource(R.string.player_screen_extra_minutes, (it / 60_000).coerceAtLeast(1)) }).joinToString(" · ").ifEmpty { null }, repository.imageUrl(e, dev.nitrate.core.model.ImageKind.PRIMARY, 320)) }) { e ->
                     onPlayExtra?.invoke(e, player.currentPosition)
                 }
             },
             siblings.takeIf { it.size > 1 && current != null }?.let { list ->
                 val episodes = current!!.isEpisode
                 TitleStrip(
-                    if (episodes) current.seasonNumber?.let { "Season $it" } ?: "Episodes" else "In this collection",
+                    if (episodes) current.seasonNumber?.let { stringResource(R.string.player_screen_season, it) } ?: stringResource(R.string.player_screen_episodes) else stringResource(R.string.player_screen_in_collection),
                     list.map { t ->
                         TitleCard(
                             t,
                             t.name,
-                            if (episodes) listOfNotNull(t.indexNumber?.let { "Episode $it" }, t.runtimeMs?.let { "${it / 60_000} min" }).joinToString(" · ").ifEmpty { null }
+                            if (episodes) listOfNotNull(t.indexNumber?.let { stringResource(R.string.player_screen_episode, it) }, t.runtimeMs?.let { stringResource(R.string.player_screen_extra_minutes, it / 60_000) }).joinToString(" · ").ifEmpty { null }
                             else t.productionYear?.toString(),
                             if (episodes) repository.imageUrl(t, dev.nitrate.core.model.ImageKind.PRIMARY, 320)
                             else repository.imageUrl(t, dev.nitrate.core.model.ImageKind.BACKDROP, 320) ?: repository.imageUrl(t, dev.nitrate.core.model.ImageKind.PRIMARY, 320),
@@ -764,24 +766,24 @@ fun PlayerScreen(
                 // Easy mode: play/pause, the seek bar, audio and subtitles (and lyrics) only.
                 buttons = listOfNotNull(
                     // The Group Watch Session: the starter's Start now while it gathers; the others' pause or jump offered ("Pause too", "Catch up").
-                    PlayerAction("Start now", key = "session-start") { sessionPlayback?.startNow(); controlFocus.last = null; refocus() }.takeIf { sessionWaiting && groupSession?.startedByMe == true },
+                    PlayerAction(stringResource(R.string.player_screen_start_now), key = "session-start") { sessionPlayback?.startNow(); controlFocus.last = null; refocus() }.takeIf { sessionWaiting && groupSession?.startedByMe == true },
                     sessionNotice?.action?.let { a -> PlayerAction(a, key = SESSION_KEY) { sessionPlayback?.act(); controlFocus.last = null; refocus() } },
-                    PlayerAction("Audio", ready) { panel = Panel.AUDIO },
-                    PlayerAction("Subtitles", ready) { panel = Panel.SUBTITLES },
+                    PlayerAction(stringResource(R.string.player_screen_audio), ready) { panel = Panel.AUDIO },
+                    PlayerAction(stringResource(R.string.player_screen_subtitles), ready) { panel = Panel.SUBTITLES },
                     // The group button (who it counts for, Group Watch Sessions); in easy mode only who it counts for, said beside the buttons.
                     // The viewing pill: the people mark and the group, or the check and Individual (one look on the page and here).
                     groupLabel?.let { PlayerAction(it, key = WITH_KEY, icon = if (withChip?.isGroup == true) dev.nitrate.tv.ui.partners.GroupIcon else androidx.compose.material.icons.Icons.Filled.Check) { toggle(Panel.GROUP) } },
                     // The chat: a strip across the bottom, the video above.
-                    chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = "New messages") { panel = Panel.CHAT } },
-                    PlayerAction("Info", ready) { panel = Panel.INFO }.takeIf { !easy },
-                    PlayerAction("More", ready) { panel = Panel.MORE }.takeIf { !easy },
-                    PlayerAction(if (showLyrics) "Hide lyrics" else "Lyrics") { showLyrics = !showLyrics }.takeIf { lyrics != null },
+                    chatLabel?.let { PlayerAction(it, key = CHAT_KEY, mark = chatNew, markWords = stringResource(R.string.player_screen_new_messages)) { panel = Panel.CHAT } },
+                    PlayerAction(stringResource(R.string.player_screen_info), ready) { panel = Panel.INFO }.takeIf { !easy },
+                    PlayerAction(stringResource(R.string.player_screen_more), ready) { panel = Panel.MORE }.takeIf { !easy },
+                    PlayerAction(if (showLyrics) stringResource(R.string.player_screen_hide_lyrics) else stringResource(R.string.player_screen_lyrics)) { showLyrics = !showLyrics }.takeIf { lyrics != null },
                     // Also while a format with no decoder of its own here plays as it is: Convert this time / Always convert.
                     PlayerAction(
                         when {
-                            outOfStep != null -> "Out of sync? Fix it"
-                            p?.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> "Stuttering? Convert"
-                            else -> "Why is it converting?"
+                            outOfStep != null -> stringResource(R.string.player_screen_fix_sync)
+                            p?.method == dev.nitrate.core.model.PlayMethod.DIRECT_PLAY -> stringResource(R.string.player_screen_stuttering)
+                            else -> stringResource(R.string.player_screen_why_converting)
                         },
                     ) { panel = Panel.FIX }
                         .takeIf {
@@ -790,12 +792,12 @@ fun PlayerScreen(
                         },
                 ) + (if (easy) emptyList() else panels.map { PlayerAction(it.panelLabel) { togglePanel(it) } }) +
                     listOfNotNull(sendLog?.takeIf { !easy }?.let { send ->
-                        PlayerAction("Send log") {
-                            logMessage = "Sending the playback log…"
+                        PlayerAction(stringResource(R.string.player_screen_send_log)) {
+                            logMessage = context.getString(R.string.player_screen_sending_log)
                             logScope.launch {
                                 logMessage = send(session).fold(
-                                    { name -> "Playback log saved on your server as $name (Jellyfin Dashboard → Logs)." },
-                                    { e -> "Could not send the log: ${e.message ?: e::class.simpleName}" },
+                                    { name -> context.getString(R.string.player_screen_log_saved, name) },
+                                    { e -> context.getString(R.string.player_screen_log_failed, (e.message ?: e::class.simpleName).toString()) },
                                 )
                             }
                         }
@@ -855,8 +857,8 @@ fun PlayerScreen(
             val ask = remember(nextUp.id) {
                 dev.nitrate.core.remote.RemotePrompt(
                     "upnext-${nextUp.id}-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.UP_NEXT, repository.deviceId.orEmpty(),
-                    "Up next: ${nextUp.displayTitle}", nextUp.episodeLabel,
-                    listOf(dev.nitrate.core.remote.RemotePrompt.Choice("play", "Play now"), dev.nitrate.core.remote.RemotePrompt.Choice("hide", "Not now")),
+                    context.getString(R.string.player_screen_up_next, nextUp.displayTitle), nextUp.episodeLabel,
+                    listOf(dev.nitrate.core.remote.RemotePrompt.Choice("play", context.getString(R.string.player_screen_play_now)), dev.nitrate.core.remote.RemotePrompt.Choice("hide", context.getString(R.string.player_screen_not_now))),
                 )
             }
             AskPhones(remote, ask) { choice -> if (choice == "play") onPlayNext?.invoke(nextUp) else { upNextHidden = true; refocus() } }
@@ -914,11 +916,11 @@ fun PlayerScreen(
             val ask = remember(next.id) {
                 dev.nitrate.core.remote.RemotePrompt(
                     "still-${next.id}-${System.currentTimeMillis()}", dev.nitrate.core.remote.RemotePrompt.Kind.STILL_WATCHING, repository.deviceId.orEmpty(),
-                    "Still watching?", "Up next: ${next.displayTitle}" + (next.episodeLabel?.let { " · $it" } ?: ""),
+                    context.getString(R.string.player_screen_still_watching), next.episodeLabel?.let { context.getString(R.string.player_screen_up_next_episode, next.displayTitle, it) } ?: context.getString(R.string.player_screen_up_next, next.displayTitle),
                     listOfNotNull(
-                        dev.nitrate.core.remote.RemotePrompt.Choice("keep", "Keep watching"),
-                        dev.nitrate.core.remote.RemotePrompt.Choice("back", "Go back").takeIf { rewind != null },
-                        dev.nitrate.core.remote.RemotePrompt.Choice("stop", "Stop"),
+                        dev.nitrate.core.remote.RemotePrompt.Choice("keep", context.getString(R.string.player_screen_keep_watching)),
+                        dev.nitrate.core.remote.RemotePrompt.Choice("back", context.getString(R.string.player_screen_go_back)).takeIf { rewind != null },
+                        dev.nitrate.core.remote.RemotePrompt.Choice("stop", context.getString(R.string.player_screen_stop)),
                     ),
                 )
             }
@@ -961,15 +963,15 @@ fun PlayerScreen(
 
         if (showLower) lowerOffer?.let { to ->
             ActionCorner(actionBottom, onSize = { actionSize = it }) {
-                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: "Playback keeps buffering")
+                LowerQualityBanner(to, takeFocus = true, onLower = { session.lowerQuality(to); refocus() }, headline = lowerWhy?.headline ?: stringResource(R.string.player_screen_keeps_buffering))
             }
         }
 
         creditAction?.takeIf { !showUpNext }?.let { a ->
             // The banner's button on the phone too.
             val actLabel = when (a) {
-                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> "Watch credits"
-                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> "Skip to it"
+                is dev.nitrate.core.playback.CreditSkipper.Action.Skip -> stringResource(R.string.player_screen_watch_credits)
+                is dev.nitrate.core.playback.CreditSkipper.Action.Offer -> stringResource(R.string.player_screen_skip_to_it)
                 else -> null
             }
             val ask = remember(a) {
@@ -1056,7 +1058,7 @@ fun PlayerScreen(
             Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.align(Alignment.Center))
         }
         if (testPlay != null) Text(
-            testLeft?.let { "Test play · ${(it + 999) / 1000} s left" } ?: "Test play · starting…",
+            testLeft?.let { stringResource(R.string.player_screen_test_play_left, (it + 999) / 1000) } ?: stringResource(R.string.player_screen_test_play_starting),
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.align(Alignment.TopEnd).padding(32.dp)
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f), MaterialTheme.shapes.medium).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -1092,10 +1094,10 @@ fun PlayerScreen(
         PersonDialog(repository, who, item, onDismiss = { person = null; touch() })
     }
     if (p != null && panel == Panel.AUDIO) {
-        TrackDialog("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog(stringResource(R.string.player_screen_audio), p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
     }
     if (p != null && panel == Panel.SUBTITLES) {
-        TrackDialog("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog(stringResource(R.string.player_screen_subtitles), p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
     }
 }
 

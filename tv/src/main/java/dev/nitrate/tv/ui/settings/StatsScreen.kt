@@ -31,6 +31,10 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -42,8 +46,8 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.stats.Tally
 import dev.nitrate.core.stats.WatchStats
 import dev.nitrate.core.stats.WatchStatsBuilder
+import dev.nitrate.tv.R
 
-private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 /** "Your year" on TV: what you watched and listened to, from your server's record. */
 @Composable
@@ -79,11 +83,11 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
     val first = remember { FocusRequester() }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(48.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Text(year?.let { "Your $it" } ?: "Your watching", style = MaterialTheme.typography.displaySmall) }
+        item { Text(year?.let { stringResource(R.string.stats_screen_title_year, "$it") } ?: stringResource(R.string.stats_screen_title), style = MaterialTheme.typography.displaySmall) }
         when {
-            history == null -> item { Text("Calculating…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            history?.isFailure == true -> item { Text("Could not read your history: ${history?.exceptionOrNull()?.message}", color = MaterialTheme.colorScheme.error) }
-            stats == null || years.isEmpty() -> item { Text("No finished titles yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            history == null -> item { Text(stringResource(R.string.stats_screen_calculating), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            history?.isFailure == true -> item { Text(stringResource(R.string.stats_screen_read_failed, history?.exceptionOrNull()?.message.toString()), color = MaterialTheme.colorScheme.error) }
+            stats == null || years.isEmpty() -> item { Text(stringResource(R.string.stats_screen_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             else -> {
                 item {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -91,7 +95,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                             val y = years[i]
                             FilterChip(selected = year == y, onClick = { year = y }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text("$y") }
                         }
-                        item { FilterChip(selected = year == null, onClick = { year = null }) { Text("All time") } }
+                        item { FilterChip(selected = year == null, onClick = { year = null }) { Text(stringResource(R.string.stats_screen_all_time)) } }
                     }
                     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
                 }
@@ -101,7 +105,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                     item {
                         Stop {
                             Column {
-                                Text("Time in front of the screen", style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.stats_screen_screen_time), style = MaterialTheme.typography.titleLarge)
                                 Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
@@ -114,20 +118,20 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                     item {
                         Stop {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("With your watch groups", style = MaterialTheme.typography.titleLarge)
+                                Text(stringResource(R.string.stats_screen_with_groups), style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    "${WatchStatsBuilder.duration(s.withGroups.watchMinutes)} · ${s.withGroups.films + s.withGroups.episodes} films and episodes",
+                                    stringResource(R.string.stats_screen_with_groups_line, WatchStatsBuilder.duration(s.withGroups.watchMinutes), s.withGroups.films + s.withGroups.episodes),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                                s.groups.forEach { g -> Text("${g.name}: ${g.count} watched · ${WatchStatsBuilder.duration(g.minutes)}", style = MaterialTheme.typography.bodyMedium) }
+                                s.groups.forEach { g -> Text(stringResource(R.string.stats_screen_group_line, g.name, g.count, WatchStatsBuilder.duration(g.minutes)), style = MaterialTheme.typography.bodyMedium) }
                             }
                         }
                     }
                 }
                 item {
                     Stop { Text(
-                        fromDiary?.let { "From your watch diary since ${java.text.DateFormat.getDateInstance().format(java.util.Date(it))}" }
-                        ?: "From your server's record",
+                        fromDiary?.let { stringResource(R.string.stats_screen_from_diary, java.text.DateFormat.getDateInstance().format(java.util.Date(it))) }
+                        ?: stringResource(R.string.stats_screen_from_server),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     ) }
                 }
@@ -153,20 +157,21 @@ private fun Stop(content: @Composable () -> Unit) {
 @Composable
 private fun Totals(s: WatchStats) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Big(WatchStatsBuilder.duration(s.watchMinutes), "watching", Modifier.weight(1f))
-        Big("${s.films}", if (s.films == 1) "film" else "films", Modifier.weight(1f))
-        Big("${s.episodes}", "episodes of ${s.shows} show${if (s.shows == 1) "" else "s"}", Modifier.weight(1f))
-        Big("${s.songs}", if (s.songs == 1) "song" else "songs", Modifier.weight(1f))
+        Big(WatchStatsBuilder.duration(s.watchMinutes), stringResource(R.string.stats_screen_watching), Modifier.weight(1f))
+        Big("${s.films}", pluralStringResource(R.plurals.stats_screen_films, s.films), Modifier.weight(1f))
+        Big("${s.episodes}", pluralStringResource(R.plurals.stats_screen_episodes_of_shows, s.shows, s.shows), Modifier.weight(1f))
+        Big("${s.songs}", pluralStringResource(R.plurals.stats_screen_songs, s.songs), Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun Tops(s: WatchStats) {
+    val res = LocalContext.current.resources
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Tallies("Top shows", s.topShows, Modifier.weight(1f)) { "${it.count} episode${if (it.count == 1) "" else "s"} · ${WatchStatsBuilder.duration(it.minutes)}" }
-        Tallies("Top genres", s.topGenres, Modifier.weight(1f)) { WatchStatsBuilder.duration(it.minutes) }
-        Tallies("Watched again", s.rewatched, Modifier.weight(1f)) { "${it.count} times" }
-        Tallies("Top artists", s.topArtists, Modifier.weight(1f)) { "${it.count} play${if (it.count == 1) "" else "s"}" }
+        Tallies(stringResource(R.string.stats_screen_top_shows), s.topShows, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_top_show_detail, it.count, it.count, WatchStatsBuilder.duration(it.minutes)) }
+        Tallies(stringResource(R.string.stats_screen_top_genres), s.topGenres, Modifier.weight(1f)) { WatchStatsBuilder.duration(it.minutes) }
+        Tallies(stringResource(R.string.stats_screen_watched_again), s.rewatched, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_watched_again_detail, it.count, it.count) }
+        Tallies(stringResource(R.string.stats_screen_top_artists), s.topArtists, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_top_artist_detail, it.count, it.count) }
     }
 }
 
@@ -181,14 +186,15 @@ private fun Big(value: String, label: String, modifier: Modifier) {
 @Composable
 private fun Months(months: List<Int>) {
     val most = (months.maxOrNull() ?: 0).coerceAtLeast(1)
+    val monthNames = stringArrayResource(R.array.stats_screen_months)
     Column {
-        Text("Month by month", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
+        Text(stringResource(R.string.stats_screen_month_by_month), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 10.dp))
         Row(Modifier.fillMaxWidth(0.7f).height(110.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
             months.forEachIndexed { i, n ->
                 Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                     Box(Modifier.fillMaxWidth().fillMaxHeight(0.8f * n / most + 0.02f).clip(RoundedCornerShape(6.dp))
                         .background(if (n > 0) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.08f)))
-                    Text(MONTHS[i], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    Text(monthNames[i], style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
                 }
             }
         }

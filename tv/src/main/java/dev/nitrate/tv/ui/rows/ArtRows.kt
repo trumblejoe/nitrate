@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.rows
 
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -197,7 +199,7 @@ fun FilmStripRow(row: MediaRow, repository: MediaServer, actions: RowActions, si
                 Text(item.displayTitle, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val line = listOfNotNull(item.episodeLabel) + dev.nitrate.tv.ui.components.factsOf(item).take(4)
                 if (line.isNotEmpty()) Text(line.joinToString("  ·  "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("OK for details  ·  ▶ to play", style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.art_rows_caption_hint), style = MaterialTheme.typography.labelMedium, color = accent, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }

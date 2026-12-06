@@ -28,6 +28,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -47,21 +50,23 @@ import dev.nitrate.core.effects.OccasionDates
 import dev.nitrate.core.effects.MonthDay
 import dev.nitrate.core.effects.PageTheme
 import dev.nitrate.core.pages.DisplayPrefs
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import kotlinx.coroutines.launch
 
 private val Padding = 58.dp
-private val Months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
-
-internal fun Day.short() = "$day ${Months[month - 1]}"
+@Composable
+internal fun Day.short() = stringResource(R.string.effects_settings_day, day, stringArrayResource(R.array.effects_settings_months_short)[month - 1])
 
 /** When [o] is next on, from [today]: "On now" or its first day. */
+@Composable
 internal fun whenNext(o: Occasion, today: Day, dates: OccasionDates? = null): String {
     val next = Occasions.next(o, today, dates)
-    return if (next == today) "On now" else "Next: ${next.short()}"
+    return if (next == today) stringResource(R.string.effects_settings_on_now) else stringResource(R.string.effects_settings_next, next.short())
 }
 
 /** "18 Dec – 26 Dec" (or one day). */
+@Composable
 internal fun spanText(span: Pair<Day, Day>) = if (span.first == span.second) span.first.short() else "${span.first.short()} – ${span.second.short()}"
 
 /**
@@ -97,24 +102,24 @@ fun EffectsSettingsScreen(container: AppContainer) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = Padding, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Effects", style = MaterialTheme.typography.displaySmall)
+                Text(stringResource(R.string.effects_settings_title), style = MaterialTheme.typography.displaySmall)
                 dev.nitrate.tv.ui.settings.ScopeTag(dev.nitrate.core.settings.SettingScope.PROFILE, profileName)
             }
         }
-        item { Toggle("Effects", null, fx.on, Modifier.focusRequester(first)) { update { it.copy(on = !it.on) } } }
-        item { Toggle("Reduce motion", null, fx.reduceMotion, enabled = fx.on) { update { it.copy(reduceMotion = !it.reduceMotion) } } }
+        item { Toggle(stringResource(R.string.effects_settings_effects), null, fx.on, Modifier.focusRequester(first)) { update { it.copy(on = !it.on) } } }
+        item { Toggle(stringResource(R.string.effects_settings_reduce_motion), null, fx.reduceMotion, enabled = fx.on) { update { it.copy(reduceMotion = !it.reduceMotion) } } }
         item {
             ListItem(
                 selected = false, enabled = fx.on,
                 onClick = { update { it.copy(intensity = it.intensity.cycle()) } },
-                headlineContent = { Text("Amount") },
+                headlineContent = { Text(stringResource(R.string.effects_settings_amount)) },
                 trailingContent = { Text("${fx.intensity.label}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
         item {
-            Text("Occasions", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            Text(stringResource(R.string.effects_settings_occasions), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
         }
-        item { Toggle("Seasonal effects", null, fx.seasonal, enabled = fx.on) { update { it.copy(seasonal = !it.seasonal) } } }
+        item { Toggle(stringResource(R.string.effects_settings_seasonal), null, fx.seasonal, enabled = fx.on) { update { it.copy(seasonal = !it.seasonal) } } }
         items(Occasion.entries, key = { it.name }) { o ->
             val dates = fx.datesOf(o)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -125,19 +130,19 @@ fun EffectsSettingsScreen(container: AppContainer) {
                     // The dates it falls on (the user's own, when set) and what it shows.
                     supportingContent = {
                         Text(
-                            (if (dates == null) o.usual else "Your dates: ${spanText(Occasions.current(o, today, dates))}") +
-                                ": ${o.look} · ${whenNext(o, today, dates)}",
+                            if (dates == null) "${o.usual}: ${o.look} · ${whenNext(o, today, dates)}"
+                            else stringResource(R.string.effects_settings_your_dates_line, spanText(Occasions.current(o, today, dates)), o.look, whenNext(o, today, dates)),
                         )
                     },
                     trailingContent = { Switch(checked = fx.isOn(o), onCheckedChange = null) },
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedButton(onClick = { editingDates = o }) { Text("Dates") }
-                OutlinedButton(onClick = { previewing = null to o }) { Text("Preview") }
+                OutlinedButton(onClick = { editingDates = o }) { Text(stringResource(R.string.effects_settings_dates)) }
+                OutlinedButton(onClick = { previewing = null to o }) { Text(stringResource(R.string.effects_settings_preview)) }
             }
         }
         item {
-            Text("Page themes", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
+            Text(stringResource(R.string.effects_settings_page_themes), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
         }
         items(PageTheme.entries.filter { it != PageTheme.NONE }, key = { "theme-" + it.name }) { t ->
             ListItem(
@@ -145,7 +150,7 @@ fun EffectsSettingsScreen(container: AppContainer) {
                 onClick = { previewing = t to null },
                 headlineContent = { Text(t.label) },
                 supportingContent = { Text(t.detail) },
-                trailingContent = { Text("Preview  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+                trailingContent = { Text(stringResource(R.string.effects_settings_preview_more), color = dev.nitrate.tv.ui.theme.accentText()) },
             )
         }
     }
@@ -174,28 +179,29 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
     var to by remember { mutableStateOf(current?.to ?: usualSpan.second.monthDay) }
     val chosen = if (own) OccasionDates(from, to) else OccasionDates(earlier = earlier, later = later)
     val first = remember { FocusRequester() }
+    val res = LocalContext.current.resources
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 720) {
-        Text("${o.label}: dates", style = MaterialTheme.typography.headlineSmall)
-        Text("Usually ${o.usual}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.effects_settings_dates_title, o.label), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.effects_settings_usually, o.usual), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.FilterChip(selected = !own, onClick = { own = false }, modifier = Modifier.focusRequester(first)) { Text("The usual dates") }
-            androidx.tv.material3.FilterChip(selected = own, onClick = { own = true }) { Text("Dates of my own") }
+            androidx.tv.material3.FilterChip(selected = !own, onClick = { own = false }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.effects_settings_usual_dates)) }
+            androidx.tv.material3.FilterChip(selected = own, onClick = { own = true }) { Text(stringResource(R.string.effects_settings_own_dates)) }
         }
         if (own) {
-            DayStepper("From", from) { from = it }
-            DayStepper("To", to) { to = it }
+            DayStepper(stringResource(R.string.effects_settings_from), from) { from = it }
+            DayStepper(stringResource(R.string.effects_settings_to), to) { to = it }
             if (to.let { t -> Day(2001, t.month, t.day.coerceAtMost(28)) < Day(2001, from.month, from.day.coerceAtMost(28)) }) {
-                Text("Runs on past New Year into the next year.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.effects_settings_past_new_year), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            CountStepper("Start earlier", earlier, { "$it ${if (it == 1) "day" else "days"} before" }) { earlier = it }
-            CountStepper("End later", later, { "$it ${if (it == 1) "day" else "days"} after" }) { later = it }
+            CountStepper(stringResource(R.string.effects_settings_start_earlier), earlier, { res.getQuantityString(R.plurals.effects_settings_days_before, it, it) }) { earlier = it }
+            CountStepper(stringResource(R.string.effects_settings_end_later), later, { res.getQuantityString(R.plurals.effects_settings_days_after, it, it) }) { later = it }
         }
-        Text("Covers: ${spanText(Occasions.current(o, today, chosen))}", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.effects_settings_covers, spanText(Occasions.current(o, today, chosen))), style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.Button(onClick = { onSave(chosen) }) { Text("Save") }
-            if (current != null) OutlinedButton(onClick = { onSave(null) }) { Text("Back to the usual dates") }
-            OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+            androidx.tv.material3.Button(onClick = { onSave(chosen) }) { Text(stringResource(R.string.effects_settings_save)) }
+            if (current != null) OutlinedButton(onClick = { onSave(null) }) { Text(stringResource(R.string.effects_settings_back_to_usual)) }
+            OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.effects_settings_cancel)) }
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -204,25 +210,31 @@ internal fun OccasionDatesDialog(o: Occasion, current: OccasionDates?, today: Da
 /** "From  « ‹ 18 Dec › »": a day of the year stepped by days (‹ ›) or months (« »). */
 @Composable
 private fun DayStepper(label: String, value: MonthDay, onChange: (MonthDay) -> Unit) {
-    val months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+    val months = stringArrayResource(R.array.effects_settings_months)
+    val monthEarlier = stringResource(R.string.effects_settings_month_earlier, label)
+    val dayEarlier = stringResource(R.string.effects_settings_day_earlier, label)
+    val dayLater = stringResource(R.string.effects_settings_day_later, label)
+    val monthLater = stringResource(R.string.effects_settings_month_later, label)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(110.dp))
-        OutlinedButton(onClick = { onChange(value.plusMonths(-1)) }) { Text("«", modifier = Modifier.semantics { contentDescription = "$label: a month earlier" }) }
-        OutlinedButton(onClick = { onChange(value.plus(-1)) }) { Text("‹", modifier = Modifier.semantics { contentDescription = "$label: a day earlier" }) }
-        Text("${value.day} ${months[value.month - 1]}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(170.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        OutlinedButton(onClick = { onChange(value.plus(1)) }) { Text("›", modifier = Modifier.semantics { contentDescription = "$label: a day later" }) }
-        OutlinedButton(onClick = { onChange(value.plusMonths(1)) }) { Text("»", modifier = Modifier.semantics { contentDescription = "$label: a month later" }) }
+        OutlinedButton(onClick = { onChange(value.plusMonths(-1)) }) { Text("«", modifier = Modifier.semantics { contentDescription = monthEarlier }) }
+        OutlinedButton(onClick = { onChange(value.plus(-1)) }) { Text("‹", modifier = Modifier.semantics { contentDescription = dayEarlier }) }
+        Text(stringResource(R.string.effects_settings_day, value.day, months[value.month - 1]), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(170.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        OutlinedButton(onClick = { onChange(value.plus(1)) }) { Text("›", modifier = Modifier.semantics { contentDescription = dayLater }) }
+        OutlinedButton(onClick = { onChange(value.plusMonths(1)) }) { Text("»", modifier = Modifier.semantics { contentDescription = monthLater }) }
     }
 }
 
 /** "Start sooner  − 3 days before +": a count of days, 0 up to [OccasionDates.MAX_SHIFT]. */
 @Composable
 private fun CountStepper(label: String, value: Int, text: (Int) -> String, onChange: (Int) -> Unit) {
+    val dayFewer = stringResource(R.string.effects_settings_day_fewer, label)
+    val dayMore = stringResource(R.string.effects_settings_day_more, label)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(160.dp))
-        OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(0)) }, enabled = value > 0) { Text("−", modifier = Modifier.semantics { contentDescription = "$label: one day fewer" }) }
+        OutlinedButton(onClick = { onChange((value - 1).coerceAtLeast(0)) }, enabled = value > 0) { Text("−", modifier = Modifier.semantics { contentDescription = dayFewer }) }
         Text(text(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(170.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(OccasionDates.MAX_SHIFT)) }, enabled = value < OccasionDates.MAX_SHIFT) { Text("+", modifier = Modifier.semantics { contentDescription = "$label: one day more" }) }
+        OutlinedButton(onClick = { onChange((value + 1).coerceAtMost(OccasionDates.MAX_SHIFT)) }, enabled = value < OccasionDates.MAX_SHIFT) { Text("+", modifier = Modifier.semantics { contentDescription = dayMore }) }
     }
 }
 
@@ -245,10 +257,10 @@ fun EffectStage(theme: PageTheme?, occasion: Occasion?, prefs: EffectsPrefs, onD
             EffectsLayer(theme, occasion, prefs.copy(on = true, reduceMotion = false), at = at)
             Column(Modifier.align(Alignment.TopStart).padding(Padding)) {
                 Text(occasion?.label ?: theme?.label.orEmpty(), style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                Text("Press Back to close", style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
+                Text(stringResource(R.string.effects_settings_press_back), style = MaterialTheme.typography.bodyMedium, color = Color(0xCCFFFFFF))
             }
             // Top right, by the heading: verses and captions use the bottom of the screen.
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(Padding).focusRequester(focus)) { Text("Close") }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(Padding).focusRequester(focus)) { Text(stringResource(R.string.effects_settings_close)) }
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
@@ -300,7 +312,7 @@ internal fun PageThemeChoices(pageName: String, current: PageTheme, onPick: (Pag
             contentPadding = PaddingValues(24.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            item { Text("$pageName: theme", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
+            item { Text(stringResource(R.string.effects_settings_page_theme_title, pageName), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp)) }
             itemsIndexed(PageTheme.entries) { _, t ->
                 ListItem(
                     selected = t == current,

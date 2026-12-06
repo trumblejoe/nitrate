@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.music
 
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -106,7 +108,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                         server.imageUrl(song, ImageKind.PRIMARY, 500)?.let { AsyncImage(it, song.album ?: song.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
                     }
                     Column(Modifier.padding(start = 20.dp)) {
-                        Text("Now playing", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.now_playing_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                         Text(song.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
                             listOfNotNull(song.artists.joinToString(", ").ifEmpty { null }, song.album).joinToString(" · "),
@@ -130,13 +132,15 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                     left = if (i > 0) controls[i - 1] else FocusRequester.Cancel
                     right = if (i < controls.lastIndex) controls[i + 1] else FocusRequester.Default
                 }
+                val previousWords = if (book) stringResource(R.string.now_playing_previous_chapter) else stringResource(R.string.now_playing_previous_song)
+                val nextWords = if (book) stringResource(R.string.now_playing_next_chapter) else stringResource(R.string.now_playing_next_song)
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     // A book: back 15 s and on 30 s where music has shuffle and repeat.
                     if (book) OutlinedButton(onClick = { listening.skipBy(-dev.nitrate.core.music.Audiobooks.BACK_MS) }, modifier = Modifier.inRow(0)) { Text("−15 s") }
-                    else OutlinedButton(onClick = { listening.setShuffle(!state.shuffle) }, modifier = Modifier.inRow(0)) { Text(if (state.shuffle) "Shuffle on" else "Shuffle") }
-                    OutlinedButton(onClick = listening::previous, modifier = Modifier.inRow(1).semantics { contentDescription = if (book) "Previous chapter" else "Previous song" }) { Text("⏮") }
-                    Button(onClick = listening::toggle, modifier = Modifier.inRow(2).focusRequester(play)) { Text(if (state.playing) "Pause" else "Play") }
-                    OutlinedButton(onClick = listening::next, modifier = Modifier.inRow(3).semantics { contentDescription = if (book) "Next chapter" else "Next song" }) { Text("⏭") }
+                    else OutlinedButton(onClick = { listening.setShuffle(!state.shuffle) }, modifier = Modifier.inRow(0)) { Text(if (state.shuffle) stringResource(R.string.now_playing_shuffle_on) else stringResource(R.string.now_playing_shuffle)) }
+                    OutlinedButton(onClick = listening::previous, modifier = Modifier.inRow(1).semantics { contentDescription = previousWords }) { Text("⏮") }
+                    Button(onClick = listening::toggle, modifier = Modifier.inRow(2).focusRequester(play)) { Text(if (state.playing) stringResource(R.string.now_playing_pause) else stringResource(R.string.now_playing_play)) }
+                    OutlinedButton(onClick = listening::next, modifier = Modifier.inRow(3).semantics { contentDescription = nextWords }) { Text("⏭") }
                     if (book) OutlinedButton(onClick = { listening.skipBy(dev.nitrate.core.music.Audiobooks.FORWARD_MS) }, modifier = Modifier.inRow(4)) { Text("+30 s") }
                     else {
                         val next = Repeat.entries[(state.repeat.ordinal + 1) % Repeat.entries.size]
@@ -147,19 +151,19 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                     // Speed and sleep step through their choices with OK.
                     val speeds = dev.nitrate.core.music.Audiobooks.SPEEDS
                     OutlinedButton(onClick = { listening.setSpeed(speeds[(speeds.indexOf(state.speed).coerceAtLeast(0) + 1) % speeds.size]) }) {
-                        Text("Speed " + dev.nitrate.core.music.Audiobooks.speedLabel(state.speed))
+                        Text(stringResource(R.string.now_playing_speed, dev.nitrate.core.music.Audiobooks.speedLabel(state.speed)))
                     }
                     val sleeps = listOf<dev.nitrate.core.music.Sleep?>(null) + dev.nitrate.core.music.Sleep.CHOICES
                     OutlinedButton(onClick = { listening.setSleep(sleeps[(sleeps.indexOf(state.sleep) + 1) % sleeps.size]) }) {
-                        Text("Sleep: " + (state.sleep?.label ?: "off"))
+                        Text(state.sleep?.let { stringResource(R.string.now_playing_sleep, it.label) } ?: stringResource(R.string.now_playing_sleep_off))
                     }
                     if (bookmarkStore != null) OutlinedButton(onClick = {
                         saveMarks(dev.nitrate.core.music.Bookmarks.add(marks, dev.nitrate.core.music.Bookmark(kotlin.random.Random.nextLong().toULong().toString(36), position, createdMs = System.currentTimeMillis())))
-                    }) { Text("Bookmark") }
+                    }) { Text(stringResource(R.string.now_playing_bookmark)) }
                     Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (lyrics != null) OutlinedButton(onClick = { lyricsShown = !lyricsShown }, modifier = Modifier.padding(top = 10.dp)) {
-                    Text(if (lyricsShown) "Show up next" else "Lyrics")
+                    Text(if (lyricsShown) stringResource(R.string.now_playing_show_up_next) else stringResource(R.string.now_playing_lyrics))
                 }
                 state.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
             }
@@ -169,7 +173,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
             } else if (book) {
                 // The book's bookmarks, then its chapters: the one playing marked, OK goes there.
                 Column(Modifier.weight(1f)) {
-                    Text(if (marks.isNotEmpty()) "Bookmarks and chapters" else "Chapters", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(if (marks.isNotEmpty()) stringResource(R.string.now_playing_bookmarks_and_chapters) else stringResource(R.string.now_playing_chapters), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
                     val at = dev.nitrate.core.music.Audiobooks.chapterAt(song.chapters, position)
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(marks.size, key = { "bm-" + marks[it].id }) { i ->
@@ -177,25 +181,25 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ListItem(
                                     selected = false, onClick = { listening.seekTo(m.positionMs) }, modifier = Modifier.weight(1f),
-                                    headlineContent = { Text(m.note.ifBlank { "Bookmark" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    headlineContent = { Text(m.note.ifBlank { stringResource(R.string.now_playing_bookmark) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                     trailingContent = { Text(dev.nitrate.core.music.Bookmarks.place(m, song.chapters), maxLines = 1) },
                                 )
-                                OutlinedButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.remove(marks, m.id)) }) { Text("Remove") }
+                                OutlinedButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.remove(marks, m.id)) }) { Text(stringResource(R.string.now_playing_remove)) }
                             }
                         }
                         itemsIndexed(song.chapters, key = { i, c -> "ch$i-${c.startMs}" }) { i, c ->
                             ListItem(
                                 selected = i == at, onClick = { listening.seekTo(c.startMs) },
-                                headlineContent = { Text(c.name.ifBlank { "Chapter ${i + 1}" }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                headlineContent = { Text(c.name.ifBlank { stringResource(R.string.now_playing_chapter_number, i + 1) }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 trailingContent = { Text(formatClock(c.startMs)) },
                             )
                         }
                     }
-                    if (song.chapters.isEmpty()) Text("This book has no chapters.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (song.chapters.isEmpty()) Text(stringResource(R.string.now_playing_no_chapters), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             } else {
                 Column(Modifier.weight(1f)) {
-                    Text("Up next", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(stringResource(R.string.now_playing_up_next), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 12.dp))
                     LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         itemsIndexed(state.queue, key = { i, s -> "$i-${s.id}" }) { i, s ->
                             if (i <= state.index) return@itemsIndexed
@@ -207,7 +211,7 @@ fun NowPlayingScreen(listening: Listening, server: MediaServer, onBack: () -> Un
                             )
                         }
                     }
-                    if (state.index >= state.queue.lastIndex) Text("Nothing after this song.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (state.index >= state.queue.lastIndex) Text(stringResource(R.string.now_playing_nothing_after), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

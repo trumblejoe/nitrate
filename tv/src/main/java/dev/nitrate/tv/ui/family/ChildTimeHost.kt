@@ -22,6 +22,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.ListItem
@@ -31,6 +33,7 @@ import dev.nitrate.android.family.ChildTime
 import dev.nitrate.android.family.FamilyLock
 import dev.nitrate.core.family.ScreenTime
 import dev.nitrate.core.family.StopReason
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.profiles.PinPad
 
@@ -53,7 +56,7 @@ fun ChildTimeHost(child: ChildTime, family: FamilyLock, onHome: Boolean = false)
     if (s != null && s.goodnight && ask == null) Goodnight(s, onAsk = child::askGrownUp)
     ask?.let { AskGrownUp(child, family, it) }
     val leaving by child.leaving.collectAsState()
-    if (leaving != null) PinPad("Parent PIN", check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
+    if (leaving != null) PinPad(stringResource(R.string.child_time_host_parent_pin), check = family::checkParent, onDone = { child.leaveAnswered(true) }, onDismiss = { child.leaveAnswered(false) }, tryAgainAt = family.tryAgainAt)
 }
 
 /** On Home: the time left today and tonight's bedtime, in the bottom corner (nothing to press). */
@@ -79,9 +82,9 @@ internal fun WarnNote(s: ChildTime.State) {
         Column(
             Modifier.widthIn(max = 420.dp).background(Color(0xEE1C2236), RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 14.dp),
         ) {
-            Text(if (s.status.reason == StopReason.BEDTIME) "Bedtime in $minutes minutes" else "$minutes minutes left today",
+            Text(if (s.status.reason == StopReason.BEDTIME) pluralStringResource(R.plurals.child_time_host_bedtime_in, minutes, minutes) else pluralStringResource(R.plurals.child_time_host_minutes_left, minutes, minutes),
                 style = MaterialTheme.typography.titleMedium, color = Color.White)
-            Text("This is the last one.", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C0D6))
+            Text(stringResource(R.string.child_time_host_last_one), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFB9C0D6))
         }
     }
 }
@@ -95,10 +98,10 @@ internal fun Goodnight(s: ChildTime.State, onAsk: () -> Unit) {
             Moon(Modifier.align(Alignment.TopEnd).padding(top = 90.dp, end = 180.dp).size(120.dp))
             Column(Modifier.align(Alignment.CenterStart).padding(start = 120.dp)) {
                 val bedtime = s.status.reason == StopReason.BEDTIME
-                Text(if (bedtime) "Goodnight, ${s.name}" else "That's all for today, ${s.name}", style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Text(if (bedtime) "See you in the morning at ${ScreenTime.clockLabel(s.limits.wakeUp)}." else "See you tomorrow.",
+                Text(if (bedtime) stringResource(R.string.child_time_host_goodnight_name, s.name) else stringResource(R.string.child_time_host_all_for_today_name, s.name), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Text(if (bedtime) stringResource(R.string.child_time_host_see_you_morning, ScreenTime.clockLabel(s.limits.wakeUp)) else stringResource(R.string.child_time_host_see_you_tomorrow),
                     style = MaterialTheme.typography.titleMedium, color = Color(0xFFB9C0D6), modifier = Modifier.padding(top = 8.dp, bottom = 24.dp))
-                Button(onClick = onAsk, modifier = Modifier.focusRequester(focus)) { Text("Ask a grown-up") }
+                Button(onClick = onAsk, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.child_time_host_ask_grown_up)) }
             }
         }
     }
@@ -121,19 +124,19 @@ internal fun AskGrownUp(child: ChildTime, family: FamilyLock, ask: ChildTime.Ask
     when (step) {
         "ask" -> TvDialog({ child.decline(ask) }) {
             val bedtime = ask.state.status.reason == StopReason.BEDTIME
-            Text(if (bedtime) "That's all for tonight" else "That's all for today", style = MaterialTheme.typography.headlineSmall)
+            Text(if (bedtime) stringResource(R.string.child_time_host_all_for_tonight) else stringResource(R.string.child_time_host_all_for_today), style = MaterialTheme.typography.headlineSmall)
             ask.oneMore?.let { more ->
                 ListItem(selected = false, onClick = { child.takeOneMore(ask) }, modifier = Modifier.focusRequester(first),
-                    headlineContent = { Text("One more: ${more.spokenTitle}") },
+                    headlineContent = { Text(stringResource(R.string.child_time_host_one_more, more.spokenTitle)) },
                     supportingContent = { more.runtimeMs?.let { Text(ScreenTime.minutesLabel((it / 60_000).toInt().coerceAtLeast(1))) } })
             }
-            ListItem(selected = false, onClick = { child.decline(ask) }, headlineContent = { Text("Goodnight") },
+            ListItem(selected = false, onClick = { child.decline(ask) }, headlineContent = { Text(stringResource(R.string.child_time_host_goodnight)) },
                 modifier = if (ask.oneMore == null) Modifier.focusRequester(first) else Modifier)
-            ListItem(selected = false, onClick = { step = "pin" }, headlineContent = { Text("Ask a grown-up") })
+            ListItem(selected = false, onClick = { step = "pin" }, headlineContent = { Text(stringResource(R.string.child_time_host_ask_grown_up)) })
         }
-        "pin" -> PinPad("Parent PIN", check = family::checkParent, onDone = { step = "more" }, onDismiss = { step = "ask" }, tryAgainAt = family.tryAgainAt)
+        "pin" -> PinPad(stringResource(R.string.child_time_host_parent_pin), check = family::checkParent, onDone = { step = "more" }, onDismiss = { step = "ask" }, tryAgainAt = family.tryAgainAt)
         else -> TvDialog({ child.decline(ask) }) {
-            Text("More time for ${ask.state.name}", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.child_time_host_more_time, ask.state.name), style = MaterialTheme.typography.headlineSmall)
             ChildTime.More.entries.forEachIndexed { i, more ->
                 ListItem(selected = false, onClick = { child.give(ask, more) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     headlineContent = { Text(more.label) })

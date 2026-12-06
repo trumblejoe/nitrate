@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.tv.material3.Button
@@ -22,6 +23,7 @@ import androidx.tv.material3.Text
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.formatClock
 import dev.nitrate.core.playback.StillWatching
+import dev.nitrate.tv.R
 import kotlinx.coroutines.delay
 
 /**
@@ -49,17 +51,17 @@ fun StillWatchingDialog(
             Modifier.width(640.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp)).padding(32.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Still watching?", style = MaterialTheme.typography.headlineMedium)
-            Text("Up next: ${next.displayTitle}" + (if (next.isEpisode) " · S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}" else ""), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.still_watching_title), style = MaterialTheme.typography.headlineMedium)
+            Text(if (next.isEpisode) stringResource(R.string.still_watching_up_next_episode, next.displayTitle, "S${next.seasonNumber ?: "?"}:E${next.indexNumber ?: "?"}") else stringResource(R.string.still_watching_up_next, next.displayTitle), style = MaterialTheme.typography.bodyLarge)
             if (rewind != null) Text(
-                "No button pressed since ${formatClock(rewind.back.positionMs)} into an earlier episode" +
-                    if (rewind.unwatch.isNotEmpty()) " · Go back marks what has played since then as unwatched" else "",
+                if (rewind.unwatch.isNotEmpty()) stringResource(R.string.still_watching_idle_unwatch, formatClock(rewind.back.positionMs))
+                else stringResource(R.string.still_watching_idle, formatClock(rewind.back.positionMs)),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
-                Button(onClick = onKeepWatching, modifier = Modifier.focusRequester(focus)) { Text("Keep watching") }
-                if (rewind != null) OutlinedButton(onClick = onGoBack) { Text("Go back") }
-                OutlinedButton(onClick = onStop) { Text("Stop") }
+                Button(onClick = onKeepWatching, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.still_watching_keep)) }
+                if (rewind != null) OutlinedButton(onClick = onGoBack) { Text(stringResource(R.string.still_watching_go_back)) }
+                OutlinedButton(onClick = onStop) { Text(stringResource(R.string.still_watching_stop)) }
             }
         }
     }

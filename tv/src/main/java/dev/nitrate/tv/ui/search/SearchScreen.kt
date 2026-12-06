@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.search
 
+import androidx.compose.ui.res.stringResource
 import dev.nitrate.core.pages.yearOf
 import android.app.Activity
 import android.content.Intent
@@ -43,6 +44,7 @@ import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.Person
 import dev.nitrate.core.model.SearchResults
+import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.components.retained
 import dev.nitrate.tv.ui.components.TvTextField
@@ -87,7 +89,7 @@ fun SearchScreen(
     fun listen() = voice.launch(
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say a title, show or person"),
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.search_screen_voice_prompt)),
     )
 
     // Search as the query settles.
@@ -126,25 +128,25 @@ fun SearchScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Column(Modifier.padding(horizontal = PagePadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Search", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.search_screen_title), style = MaterialTheme.typography.headlineMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     TvTextField(
                         query,
                         { query = it },
-                        placeholder = "Films, shows, people, music, playlists",
+                        placeholder = stringResource(R.string.search_screen_placeholder),
                         modifier = Modifier.width(620.dp).focusRequester(field),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { scope.launch { history.add(query) } }),
                     )
-                    if (voiceAvailable) Button(onClick = ::listen) { Text("Speak") }
+                    if (voiceAvailable) Button(onClick = ::listen) { Text(stringResource(R.string.search_screen_speak)) }
                 }
                 when {
                     query.trim().length < 2 && recent.isNotEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Recent", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.search_screen_recent), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         recent.take(6).forEach { r -> FilterChip(selected = false, onClick = { query = r }) { Text(r) } }
                     }
-                    searching && results == null -> Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    results?.isEmpty == true && lines.isEmpty() -> Text("Nothing found for “${query.trim()}”.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    searching && results == null -> Text(stringResource(R.string.search_screen_searching), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    results?.isEmpty == true && lines.isEmpty() -> Text(stringResource(R.string.search_screen_nothing_found, query.trim()), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -183,7 +185,7 @@ fun SearchScreen(
         fun saidIn() {
             if (lines.isNotEmpty()) item(key = "lines") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Said in…", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
+                    Text(stringResource(R.string.search_screen_said_in), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
                     LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         items(lines, key = { "${it.itemId}-${it.startMs}" }) { line -> SaidInCard(line) { scope.launch { history.add(query) }; onPlayLine(line) } }
                     }
@@ -191,30 +193,30 @@ fun SearchScreen(
             }
         }
         if (quoteFirst) saidIn()
-        row("Movies", r.movies)
-        row("Shows", r.shows)
-        row("Episodes", r.episodes, wide = true)
-        row("Collections", r.collections)
-        row("Playlists", r.playlists, square = true)
-        row("Artists", r.artists, square = true)
-        row("Albums", r.albums, square = true)
+        row(context.getString(R.string.search_screen_movies), r.movies, key = "Movies")
+        row(context.getString(R.string.search_screen_shows), r.shows, key = "Shows")
+        row(context.getString(R.string.search_screen_episodes), r.episodes, wide = true, key = "Episodes")
+        row(context.getString(R.string.search_screen_collections), r.collections, key = "Collections")
+        row(context.getString(R.string.search_screen_playlists), r.playlists, square = true, key = "Playlists")
+        row(context.getString(R.string.search_screen_artists), r.artists, square = true, key = "Artists")
+        row(context.getString(R.string.search_screen_albums), r.albums, square = true, key = "Albums")
         // Songs, a row per artist and album (OK plays the song; the album is in Albums, or on the song's page).
         r.songsByArtist.forEach { artist ->
             artist.albums.forEach { album ->
-                row("Songs · ${artist.name} · ${album.name}", album.songs, square = true, key = "songs-${artist.name}-${album.name}") { song ->
+                row(context.getString(R.string.search_screen_songs_row, artist.name, album.name), album.songs, square = true, key = "songs-${artist.name}-${album.name}") { song ->
                     scope.launch { history.add(query) }
                     onPlay(song)
                 }
             }
         }
-        row("Audiobooks", r.audiobooks, square = true)
-        row("Books", r.books)
-        row("Videos", r.videos, wide = true)
-        row("Channels", r.channels, wide = true) { ch -> scope.launch { history.add(query) }; onPlay(ch) }
+        row(context.getString(R.string.search_screen_audiobooks), r.audiobooks, square = true, key = "Audiobooks")
+        row(context.getString(R.string.search_screen_books), r.books, key = "Books")
+        row(context.getString(R.string.search_screen_videos), r.videos, wide = true, key = "Videos")
+        row(context.getString(R.string.search_screen_channels), r.channels, wide = true, key = "Channels") { ch -> scope.launch { history.add(query) }; onPlay(ch) }
         if (!quoteFirst) saidIn()
         if (r.people.isNotEmpty()) item(key = "people") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("People", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
+                Text(stringResource(R.string.search_screen_people), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = PagePadding))
                 LazyRow(contentPadding = PaddingValues(horizontal = PagePadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(r.people, key = { it.id }) { p ->
                         FilterChip(selected = false, onClick = { scope.launch { history.add(query) }; onPerson(p) }) { Text(p.name) }
@@ -269,8 +271,8 @@ fun PersonScreen(
     dev.nitrate.tv.ui.home.ThemedPage(dev.nitrate.core.pages.PageKeys.MORE_FROM) {
         val list = items
         when {
-            list == null -> Column { header(); Text("Loading…", Modifier.padding(start = PagePadding)) }
-            list.isEmpty() -> Column { header(); Text("No titles found.", Modifier.padding(start = PagePadding)) }
+            list == null -> Column { header(); Text(stringResource(R.string.search_screen_loading), Modifier.padding(start = PagePadding)) }
+            list.isEmpty() -> Column { header(); Text(stringResource(R.string.search_screen_no_titles), Modifier.padding(start = PagePadding)) }
             else -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides moreFromRows) {
                 dev.nitrate.tv.ui.rows.RowsPage(
                     rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, person.name, list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),
@@ -292,7 +294,7 @@ private fun SaidInCard(line: dev.nitrate.core.lines.SpokenLine, onPlay: () -> Un
     androidx.tv.material3.Card(onClick = onPlay, modifier = Modifier.width(420.dp)) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             line.before?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
-            Text("“${line.text}”", style = MaterialTheme.typography.titleMedium, maxLines = 3)
+            Text(stringResource(R.string.search_screen_quoted_line, line.text), style = MaterialTheme.typography.titleMedium, maxLines = 3)
             line.after?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
             Text(
                 listOfNotNull(line.title, line.where, dev.nitrate.core.model.formatClock(line.startMs)).joinToString(" · "),
