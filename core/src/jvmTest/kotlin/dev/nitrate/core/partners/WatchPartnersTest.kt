@@ -142,7 +142,7 @@ class WatchPartnersTest {
         val labels = TogetherRow.choices(eps[2], info, mapOf("bear" to k), episodes, canWatchNow = true, ownSpoilers = emptySet()).map { it.label }
         assertEquals(
             listOf(
-                "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "We're in the same room", "Invite someone to watch with Kim",
+                "Mark S1:E3 watched · Group · Kim", "Start a Group Watch Session with Kim", "Watching in the same room", "Invite someone to watch with Kim",
                 "Change the schedule or Group Watch Session (Binge)", "Add a title to the group", "Open the show", "Watch something with someone", "Leave the group with Kim",
             ),
             labels,
@@ -385,7 +385,7 @@ class WatchPartnersTest {
         // From the library, alone: asked first, never refused.
         val ask = plugin.beforePlay(eps[2], host(togetherGroup())) as dev.nitrate.core.plugins.GuardDecision.Ask
         assertEquals("Sam has not watched this yet", ask.title)
-        assertEquals(listOf("Start a Group Watch Session", "We're in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
         assertTrue(ask.message, ask.message.contains("Sam"))
         // Watching now together starts the session with the group's members invited, then plays.
         (ask.choices.first().action as dev.nitrate.core.plugins.GuardAction.RunThenPlay).run()

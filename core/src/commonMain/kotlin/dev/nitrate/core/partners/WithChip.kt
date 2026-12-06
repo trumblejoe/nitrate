@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** "We're in the same room": the members of group [groupId] watching here with the user ([present], user ids). */
+/** "Watching in the same room": the members of group [groupId] watching here with the user ([present], user ids). */
 data class SameRoom(val groupId: String, val present: List<String>)
 
 /**
@@ -223,7 +223,7 @@ class WatchCompany(
     private val chosen: (titleId: String) -> WatchingWith? = { null },
     /** The user chose who a title counts with. */
     private val onChosen: (titleId: String, with: WatchingWith) -> Unit = { _, _ -> },
-    /** "We're in the same room" for a title, as chosen earlier (the guard's question, or an earlier part). */
+    /** "Watching in the same room" for a title, as chosen earlier (the guard's question, or an earlier part). */
     private val room: (titleId: String) -> SameRoom? = { null },
     private val onRoom: (titleId: String, room: SameRoom?) -> Unit = { _, _ -> },
     /** Counts what was played to the end for the group and who was there (`watchedWithGroup`). */
@@ -332,7 +332,7 @@ class WatchCompany(
         }
     }
 
-    /** "We're in the same room" with [present] (user ids) of group [groupId]; empty: nobody else after all. */
+    /** "Watching in the same room" with [present] (user ids) of group [groupId]; empty: nobody else after all. */
     fun sameRoom(groupId: String, present: List<String>) {
         val r = SameRoom(groupId, present).takeIf { present.isNotEmpty() }
         inRoom.value = r

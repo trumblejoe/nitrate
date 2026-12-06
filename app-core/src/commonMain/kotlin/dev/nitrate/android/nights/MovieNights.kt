@@ -94,7 +94,7 @@ data class JoinedNight(val night: ServerNight, val items: List<MediaItem>)
 /**
  * This device's movie night ("What should we watch?", docs/features/partners.md "Movie night").
  * Without the Companion's `nights`: the host and the people of their watch groups, ticked as in the
- * room (as "We're in the same room"), the picks dealt from the host's own history. With it, a night
+ * room (as "Watching in the same room"), the picks dealt from the host's own history. With it, a night
  * on the server: accounts signed in on this device count as here with their own history; people from
  * the host's watch groups are asked on their phones and count once they say yes; guests join by the
  * QR code; the deal is narrowed to what nobody here has seen and everyone here can open; votes come

@@ -78,7 +78,7 @@ private enum class GroupPage { MAIN, ROOM }
 /**
  * The group panel, beside the video (the player's group button opens it): the top line says what this play
  * is for ("Group · Tommy & Suzy", "Individual": chosen before playing and locked while it plays) or
- * "In a Group Watch Session with Tommy"; "We're in the same room" (Group); then "Start a Group Watch Session" (in
+ * "In a Group Watch Session with Tommy"; "Watching in the same room" (Group); then "Start a Group Watch Session" (in
  * one: leave it, or end it for everyone when the user started it). The chat is the Chat button's
  * ([ChatStrip]). Focus stays inside; Back goes back a page, then (left to the player) closes it,
  * focus back on the group button.
@@ -119,7 +119,7 @@ fun GroupPanel(
             GroupPage.MAIN -> MainPage(chip, problem, roomLine, first, onRoom = { returnTo = roomLine; page = GroupPage.ROOM }, onStartSession, onLeaveSession, onEndSession, onClose)
             GroupPage.ROOM -> chip.group?.let { g ->
                 var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == g.id }?.present?.toSet() ?: g.others.map { it.id }.toSet()) }
-                Text("We're in the same room", style = MaterialTheme.typography.headlineSmall)
+                Text("Watching in the same room", style = MaterialTheme.typography.headlineSmall)
                 Text("Who is here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 g.others.forEachIndexed { i, p ->
                     Toggle(p.name, p.id in here, if (i == 0) Modifier.focusRequester(first) else Modifier) { here = if (p.id in here) here - p.id else here + p.id }
@@ -174,7 +174,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
-        "We're in the same room",
+        "Watching in the same room",
         if (chip.roomNames.isEmpty()) "Choose who is here" else "Here: " + WithChip.and(chip.roomNames) + " · change",
         firstOne(roomLine), onRoom,
     )

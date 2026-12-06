@@ -28,7 +28,20 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.HouseholdLines
 import dev.nitrate.core.playback.HouseholdWays
 import dev.nitrate.core.playback.WayOfWatching
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.companion_required
+import dev.nitrate.mobile.ui.res.save_failed
+import dev.nitrate.mobile.ui.res.server_unreachable
+import dev.nitrate.mobile.ui.res.ways_admin_change
+import dev.nitrate.mobile.ui.res.ways_admin_note
+import dev.nitrate.mobile.ui.res.ways_admin_subtitle
+import dev.nitrate.mobile.ui.res.ways_admin_title
+import dev.nitrate.mobile.ui.res.ways_follow_household
+import dev.nitrate.mobile.ui.res.ways_follow_household_detail
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Settings → Tools → Starting ways of watching (admins, with the Companion): one line per
@@ -45,17 +58,17 @@ fun WaysOfWatchingScreen(actions: AppActions) {
     var editing by remember { mutableStateOf<HouseholdLines.Line?>(null) }
     val scope = rememberCoroutineScope()
     suspend fun reload() {
-        runCatching { actions.container.householdWays(fresh = true) ?: error("No answer") }.onSuccess { ways = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
+        runCatching { actions.container.householdWays(fresh = true) ?: error("No answer") }.onSuccess { ways = it; error = null }.onFailure { error = getString(Res.string.server_unreachable, it.message.orEmpty()) }
     }
     LaunchedEffect(available) { if (available) reload() }
     val easy = LocalDisplayPrefs.current.easyMode
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Starting ways of watching", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.ways_admin_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.ways_admin_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
-                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text(stringResource(Res.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
                     ways == null -> CircularProgressIndicator()
                 }
@@ -66,12 +79,12 @@ fun WaysOfWatchingScreen(actions: AppActions) {
                 modifier = Modifier.pressable(onClick = { editing = line }),
                 headlineContent = { Text(line.name) },
                 supportingContent = { Text(line.summary) },
-                trailingContent = { Text("Change", color = accentColor()) },
+                trailingContent = { Text(stringResource(Res.string.ways_admin_change), color = accentColor()) },
             )
         }
         if (available && ways != null && !easy) item {
             Text(
-                "A way of watching set here is marked Recommended in every track list. A person's own choices take precedence once they have watched five shows in that language the same way.",
+                stringResource(Res.string.ways_admin_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp),
             )
@@ -91,18 +104,18 @@ fun WaysOfWatchingScreen(actions: AppActions) {
                             modifier = Modifier.selectable(selected = selected, role = Role.RadioButton) {
                                 editing = null
                                 scope.launch {
-                                    runCatching { actions.container.setHouseholdWay(line.language, way) }.onFailure { error = "Could not save: ${it.message}" }
+                                    runCatching { actions.container.setHouseholdWay(line.language, way) }.onFailure { error = getString(Res.string.save_failed, it.message.orEmpty()) }
                                     reload()
                                 }
                             },
                             leadingContent = { RadioButton(selected = selected, onClick = null) },
-                            headlineContent = { Text(way?.label ?: "Follow the household") },
-                            supportingContent = if (way == null) ({ Text("Uses the way most of the household chooses") }) else null,
+                            headlineContent = { Text(way?.label ?: stringResource(Res.string.ways_follow_household)) },
+                            supportingContent = if (way == null) ({ Text(stringResource(Res.string.ways_follow_household_detail)) }) else null,
                         )
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { editing = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { editing = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
 }

@@ -55,10 +55,10 @@ sealed interface TogetherChoice {
     data class Mark(val groupId: String, val itemIds: List<String>, val watched: Boolean, override val label: String) : TogetherChoice
 
     /**
-     * "We're in the same room": [item] plays with the group's [present] members here, counting for
+     * "Watching in the same room": [item] plays with the group's [present] members here, counting for
      * them too (who's here can be changed in the player).
      */
-    data class InTheRoom(val groupId: String, val titleId: String, val item: MediaItem, val present: List<String>, override val label: String = "We're in the same room") : TogetherChoice
+    data class InTheRoom(val groupId: String, val titleId: String, val item: MediaItem, val present: List<String>, override val label: String = "Watching in the same room") : TogetherChoice
 
     /** Add a title to group [group] (any member may). */
     data class AddTitle(val group: WatchGroup, override val label: String = "Add a title to the group") : TogetherChoice
@@ -213,7 +213,7 @@ object TogetherRow {
      * Watch Session first, then for its part (the item itself, else the user's next part with that
      * group): mark it watched or unwatched for this group (with "Mark everything up to here
      * watched" when earlier parts aren't in the record yet), catching up to whoever's ahead, Watch
-     * now together ([canWatchNow]: the server has Group Watch Sessions), We're in the same room, invite
+     * now together ([canWatchNow]: the server has Group Watch Sessions), Watching in the same room, invite
      * someone, change the schedule or Group Watch Session, add a title or remove this one,
      * spoilers by the user's own progress (shows in a Together group; [ownSpoilers]: the shows
      * that already do), open it, start something new, leave. A group's card
@@ -288,7 +288,7 @@ object TogetherRow {
             val part = partOf(g)?.takeIf { it.isPlayable } ?: return@forEach
             if (canWatchNow) out += TogetherChoice.WatchNow(part, g.id, g.others.map { it.id }, g.label)
             if (canWatchNow && canAsk) out += TogetherChoice.AskToWatch(part, g.id, g.label)
-            out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, "We're in the same room${tag(g)}")
+            out += TogetherChoice.InTheRoom(g.id, series, part, g.others.map { it.id }, "Watching in the same room${tag(g)}")
         }
         groups.forEach { g -> out += TogetherChoice.Invite(g.id, g.label) }
         groups.forEach { g -> if (g.pending == null) out += TogetherChoice.ChangeSchedule(g, tag(g)) }

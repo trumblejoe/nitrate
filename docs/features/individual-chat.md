@@ -11,7 +11,7 @@ played from, or the guard's question ("Watch individually"). The player only sho
 - The player's pill becomes a label: the people mark and the group ("Will"), or the check and
   "Individual". No ▾, no "Change": `WithChip.label` loses " · Change", `button` its "  ▾".
 - The group panel keeps what's about who's with you, not what the play is for: "Start a Group
-  Watch Session" (Group only), "We're in the same room" (Group only), the session's controls.
+  Watch Session" (Group only), "Watching in the same room" (Group only), the session's controls.
   Its "Viewing" page (Group / Individual choices) goes; `WatchCompany.countFor` is no longer
   reachable from the player (kept for the guard's answer and Up Next carrying the origin).
 - Up Next keeps the viewing of the play it follows (as now: `upNextOrigin`).

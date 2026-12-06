@@ -897,7 +897,7 @@ class WatchPartnersPlugin : PlaybackGuard {
     /** "Counts for" as chosen on the player's chip, per account and title, for this run of the app: later parts play with it too. */
     private val chosen = kotlinx.coroutines.flow.MutableStateFlow<Map<String, WatchingWith>>(emptyMap())
 
-    /** "We're in the same room", per account and title, for this run of the app. */
+    /** "Watching in the same room", per account and title, for this run of the app. */
     private val rooms = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SameRoom>>(emptyMap())
 
     /** Where the guard's answer says an item now plays from ("Watch individually", "Start a Group Watch Session"), per account and item, until it's asked for. */
@@ -914,7 +914,7 @@ class WatchPartnersPlugin : PlaybackGuard {
     /** Who's in the room watching [titleId] with the user, if anyone. */
     fun roomOn(host: PluginHost, titleId: String): SameRoom? = rooms.value[key(host, titleId)]
 
-    /** "We're in the same room" for [titleId] ([room]; null: no longer), which also counts it for that group. */
+    /** "Watching in the same room" for [titleId] ([room]; null: no longer), which also counts it for that group. */
     fun setRoom(host: PluginHost, titleId: String, room: SameRoom?) {
         rooms.update { if (room == null || room.present.isEmpty()) it - key(host, titleId) else it + (key(host, titleId) to room) }
         if (room != null && room.present.isNotEmpty()) choose(host, titleId, WatchingWith.Group(room.groupId))
@@ -925,7 +925,7 @@ class WatchPartnersPlugin : PlaybackGuard {
 
     /**
      * Where playing [item] really starts from: what the user answered the guard's question with
-     * ("Watch individually": [PlayOrigin.ForMyself]; "Start a Group Watch Session", "We're in the same room":
+     * ("Watch individually": [PlayOrigin.ForMyself]; "Start a Group Watch Session", "Watching in the same room":
      * that group's card), else [given] (the card it was played from), else elsewhere. The answer is used once.
      */
     fun originOf(host: PluginHost, item: MediaItem, given: PlayOrigin? = null): PlayOrigin =
@@ -1017,7 +1017,7 @@ class WatchPartnersPlugin : PlaybackGuard {
      *
      * Don't allow ([WatchGroup.locked]), from anywhere: a part the group's schedule hasn't let out
      * is refused ("Opens Thursday 7pm", OK only), and with Together on a part the group hasn't
-     * watched plays only together ("Start a Group Watch Session", "We're in the same room", "Not now")
+     * watched plays only together ("Start a Group Watch Session", "Watching in the same room", "Not now")
      * unless someone from the group is in the session or the room already. Catching up to what the
      * group has watched, and rewatching (the user has seen it), stay free of the lock. With several
      * groups on the title the strictest decides, and its question names it.
@@ -1117,7 +1117,7 @@ class WatchPartnersPlugin : PlaybackGuard {
 
     /**
      * "Tommy & Suzy haven't watched this yet": Start a Group Watch Session (for the group),
-     * We're in the same room (everyone in the group here; it counts for them too, changeable in
+     * Watching in the same room (everyone in the group here; it counts for them too, changeable in
      * the player), Watch individually (no group; not when the group's schedule doesn't allow it,
      * [alone] false), Not now.
      */
@@ -1129,7 +1129,7 @@ class WatchPartnersPlugin : PlaybackGuard {
                 answer(host, item, PlayOrigin.GroupCard(g.id))
             })
         }
-        val room = GuardChoice("We're in the same room", GuardAction.RunThenPlay {
+        val room = GuardChoice("Watching in the same room", GuardAction.RunThenPlay {
             setRoom(host, titleId, SameRoom(g.id, g.others.map { it.id }))
             answer(host, item, PlayOrigin.GroupCard(g.id))
         })

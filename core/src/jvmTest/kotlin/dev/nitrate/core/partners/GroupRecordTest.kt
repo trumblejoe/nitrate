@@ -180,7 +180,7 @@ class GroupRecordTest {
         // Episode 8 from the library: Tommy's group (Together on) hasn't watched it, so it asks first.
         val ask = plugin.beforePlay(eps[7], host, PlayOrigin.Elsewhere) as GuardDecision.Ask
         assertEquals("Tommy has not watched this yet", ask.title)
-        assertEquals(listOf("Start a Group Watch Session", "We're in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
+        assertEquals(listOf("Start a Group Watch Session", "Watching in the same room", "Watch individually", "Not now"), ask.choices.map { it.label })
         assertTrue(ask.message, ask.message.contains("Tommy"))
         // "Start a Group Watch Session" starts the live session for Tommy's group, and the playback counts there.
         (ask.choices[0].action as GuardAction.RunThenPlay).run()
@@ -191,7 +191,7 @@ class GroupRecordTest {
         // "Watch individually" plays and counts for no group.
         (ask.choices[2].action as GuardAction.RunThenPlay).run()
         assertEquals(PlayOrigin.ForMyself, plugin.originOf(host, eps[7], PlayOrigin.Elsewhere))
-        // "We're in the same room": the whole group's here, and it counts from the group's card.
+        // "Watching in the same room": the whole group's here, and it counts from the group's card.
         (ask.choices[1].action as GuardAction.RunThenPlay).run()
         assertEquals(SameRoom("tommy", listOf("t")), plugin.roomOn(host, "bear"))
         assertEquals(PlayOrigin.GroupCard("tommy"), plugin.takeOrigin(host, eps[7]))
@@ -216,6 +216,6 @@ class GroupRecordTest {
         assertEquals("Opens Thursday 7pm", (plugin.beforePlay(eps[8], off, null) as GuardDecision.Ask).title)
         // Without a way to start a live session here: only for myself, or not now.
         val bare = plugin.beforePlay(eps[7], PluginHost(server(info), noStore), PlayOrigin.Elsewhere) as GuardDecision.Ask
-        assertEquals(listOf("We're in the same room", "Watch individually", "Not now"), bare.choices.map { it.label })
+        assertEquals(listOf("Watching in the same room", "Watch individually", "Not now"), bare.choices.map { it.label })
     }
 }

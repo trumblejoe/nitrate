@@ -76,7 +76,7 @@ public class CompanionController : ControllerBase
 
         features.Add("channels");
         features.Add("partners");
-        // Groups keep their own watched record; "We're in the same room" (POST /Nitrate/Partners/Groups/{id}/Watched).
+        // Groups keep their own watched record; "Watching in the same room" (POST /Nitrate/Partners/Groups/{id}/Watched).
         features.Add("grouprecord");
         features.Add("party");
         // Groups with several titles, a watched record kept by every group, marks per group

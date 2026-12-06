@@ -95,7 +95,7 @@ private enum class GroupPage { MAIN, ROOM }
 /**
  * The group panel as a sheet (the player's group button opens it): the top line says what this play
  * is for ("Group · Tommy & Suzy", "Individual": chosen before playing, locked while it plays) or "In a
- * Group Watch Session with Tommy"; "We're in the same room" (Group); then "Start a Group Watch Session" (in one: leave
+ * Group Watch Session with Tommy"; "Watching in the same room" (Group); then "Start a Group Watch Session" (in one: leave
  * it, or end it for everyone when the user started it). The chat is the Chat button's ([ChatPanelSheet]).
  */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -142,7 +142,7 @@ data class Pick(
     val why: String,
     val groupId: String? = null,
     val fromQueue: Boolean = false,
-    /** The group's title it's part of, with [groupId] (for "We're in the same room"). */
+    /** The group's title it's part of, with [groupId] (for "Watching in the same room"). */
     val groupTitleId: String? = null,
 ) {
     val item: MediaItem get() = parts.first()
@@ -308,6 +308,6 @@ object GroupPlace {
     /** Whether someone from [group] other than the host is in the room ([here]: account ids). */
     fun memberHere(group: WatchGroup, here: Set<String>): Boolean = group.others.any { it.id in here }
 
-    /** The members of [group] in the room, the host included: who a Group play counts for ("We're in the same room"). */
+    /** The members of [group] in the room, the host included: who a Group play counts for ("Watching in the same room"). */
     fun present(group: WatchGroup, here: Set<String>, hostId: String): Set<String> = group.others.map { it.id }.filter { it in here }.toSet() + hostId
 }

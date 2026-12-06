@@ -44,6 +44,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Housekeeping
 
+- Translation-ready text: move the existing on-screen text into the strings files (phone, iPhone and Windows `composeResources`, TV `res/values`), app by app; then core's messages into whole-sentence templates read through the strings files, and the Companion's messages to the apps into codes the apps translate (its own pages into a translation file). The starting ways of watching page is done on both apps.
+
 - Delete the `receivers-db` branch on GitHub (this environment can't).
 - Panes: a stained-glass look for the panes (leaded lines over the pictures) as an alternative to the clear front pane.
 - iOS problem reports: MetricKit's crash and hang diagnostics (`MXDiagnosticPayload`) added to Send report, as Android adds logcat.

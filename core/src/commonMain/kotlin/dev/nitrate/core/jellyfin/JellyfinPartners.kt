@@ -158,7 +158,7 @@ internal class JellyfinPartners(private val client: JellyfinClient) {
     suspend fun together(itemId: String, groupId: String): List<String> =
         call { client.http.post(client.url("Nitrate", "Partners", "Together")) { json(TogetherDto(itemId, groupId)) } }.decode<TogetherOutDto>().markedFor.map(::normalizeId)
 
-    /** "We're in the same room": [itemIds] watched with group [groupId]'s members [present] (the user counts as there). */
+    /** "Watching in the same room": [itemIds] watched with group [groupId]'s members [present] (the user counts as there). */
     suspend fun watchedWith(groupId: String, itemIds: List<String>, present: List<String>): List<String> =
         call { client.http.post(client.url("Nitrate", "Partners", "Groups", groupId, "Watched")) { json(WatchedWithDto(itemIds, present)) } }
             .decode<WatchedWithOutDto>().countedFor.map(::normalizeId)

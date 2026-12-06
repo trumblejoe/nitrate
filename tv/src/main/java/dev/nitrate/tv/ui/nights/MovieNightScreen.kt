@@ -156,7 +156,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
     fun play(pick: Pick) {
         when (val how = nights.playAs(pick)) {
             is NightPlay.Individual -> onPlay(pick.item)
-            // Everyone from the group who's here counts it with them (We're in the same room), then it plays from the group's card.
+            // Everyone from the group who's here counts it with them (Watching in the same room), then it plays from the group's card.
             is NightPlay.InTheRoom -> scope.launch {
                 val e = container.runTogether(how.choice)
                 if (e != null) error = e else onPlay(pick.item.copy(watchGroupId = how.choice.groupId))

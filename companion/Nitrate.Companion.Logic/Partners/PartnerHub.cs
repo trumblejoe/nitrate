@@ -1130,7 +1130,7 @@ public partial class PartnerHub
     }
 
     /// <summary>
-    /// "We're in the same room": the caller watched <paramref name="itemIds"/> (parts of the
+    /// "Watching in the same room": the caller watched <paramref name="itemIds"/> (parts of the
     /// group's titles) with <paramref name="present"/> (members of the group; the caller always
     /// counts as there). It counts in the group's record for everyone there; nobody's own watched
     /// state changes. Returns who it counted for, the caller included.

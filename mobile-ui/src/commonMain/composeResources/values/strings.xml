@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  On-screen text for the phone, tablet, iPhone and Windows screens, read with stringResource(Res.string.<name>).
+  English is the only language so far; another language is a values-<code>/strings.xml beside this one.
+  Names describe the place and purpose (screen_part), never the words, so rewording keeps the name.
+-->
+<resources>
+    <!-- Settings → Tools → Starting ways of watching -->
+    <string name="ways_admin_title">Starting ways of watching</string>
+    <string name="ways_admin_subtitle">Used for shows a person has not chosen a way of watching for</string>
+    <string name="companion_required">Requires the Nitrate Companion on your server</string>
+    <string name="server_unreachable">Could not reach the server: %1$s</string>
+    <string name="save_failed">Could not save: %1$s</string>
+    <string name="ways_admin_change">Change</string>
+    <string name="ways_admin_note">A way of watching set here is marked Recommended in every track list. A person\'s own choices take precedence once they have watched five shows in that language the same way.</string>
+    <string name="ways_follow_household">Follow the household</string>
+    <string name="ways_follow_household_detail">Uses the way most of the household chooses</string>
+    <string name="close">Close</string>
+</resources>

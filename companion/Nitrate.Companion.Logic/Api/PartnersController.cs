@@ -47,7 +47,7 @@ public record TogetherPost(Guid ItemId, Guid GroupId);
 /// <summary>Who an episode was marked watched for.</summary>
 public record TogetherOut(IReadOnlyList<Guid> MarkedFor);
 
-/// <summary>"We're in the same room": parts of the group's title watched with <paramref name="Present"/> (members of the group; the caller counts as there).</summary>
+/// <summary>"Watching in the same room": parts of the group's title watched with <paramref name="Present"/> (members of the group; the caller counts as there).</summary>
 public record WatchedWithPost(IReadOnlyList<Guid> ItemIds, IReadOnlyList<Guid>? Present);
 
 /// <summary>Who it counted for, the caller included.</summary>

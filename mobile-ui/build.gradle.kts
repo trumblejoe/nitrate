@@ -37,6 +37,8 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.ui)
             implementation(compose.material3)
+            // On-screen text lives in composeResources/values/strings.xml (one file per language later), read with stringResource(Res.string.x).
+            implementation(compose.components.resources)
             implementation(libs.cmp.material.icons.core)
             implementation(libs.jb.navigation.compose)
             implementation(libs.jb.lifecycle.viewmodel.compose)
@@ -78,4 +80,11 @@ kotlin {
             implementation(libs.coil.network.okhttp)
         }
     }
+}
+
+// The screens' text: Res.string.* in dev.nitrate.mobile.ui.res, generated from composeResources/values/strings.xml.
+compose.resources {
+    packageOfResClass = "dev.nitrate.mobile.ui.res"
+    publicResClass = false
+    generateResClass = always
 }

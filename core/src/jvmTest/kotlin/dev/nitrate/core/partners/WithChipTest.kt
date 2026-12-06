@@ -98,7 +98,7 @@ class WithChipTest {
         val st = standings(tommySuzy, kim)
         val recorded = mutableListOf<String>()
         val chosen = mutableListOf<String>()
-        // As the plugin keeps them for this run of the app (the guard's "We're in the same room" set one).
+        // As the plugin keeps them for this run of the app (the guard's "Watching in the same room" set one).
         val rooms = mutableMapOf("bear" to SameRoom("ts", listOf("t", "s")))
         val choices = mutableMapOf<String, WatchingWith>()
         val company = WatchCompany(
@@ -109,7 +109,7 @@ class WithChipTest {
             onRoom = { t, r -> if (r == null) rooms -= t else rooms[t] = r },
             record = { g, items, present -> recorded += "$g $items $present" },
         )
-        // The guard's "We're in the same room" carries into the player.
+        // The guard's "Watching in the same room" carries into the player.
         company.start(eps[3], st)
         advanceUntilIdle()
         assertEquals("In the room with Tommy & Suzy", company.chip.value!!.label)

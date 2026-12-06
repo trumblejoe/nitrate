@@ -1080,7 +1080,7 @@ interface MediaServer {
     suspend fun watchedTogether(itemId: String, groupId: String): List<String> = unsupported()
 
     /**
-     * "We're in the same room" (Companion feature `grouprecord`): the user watched [itemIds] (parts
+     * "Watching in the same room" (Companion feature `grouprecord`): the user watched [itemIds] (parts
      * of group [groupId]'s title) with [present] (members of the group; the user counts as there).
      * They count in the group's own record for everyone there (nobody's own watched state
      * changes). The server refuses anyone who isn't in the group.

@@ -1,4 +1,20 @@
+<!--
+  On-screen text for the TV app, read with stringResource(R.string.<name>) (androidx.compose.ui.res).
+  English is the only language so far; another language is a values-<code>/strings.xml beside this one.
+  Names describe the place and purpose (screen_part), never the words, so rewording keeps the name.
+-->
 <resources>
     <string name="app_name">Nitrate</string>
     <string name="search_hint">Search movies, shows and people</string>
+
+    <!-- Settings → Tools → Starting ways of watching -->
+    <string name="ways_admin_title">Starting ways of watching</string>
+    <string name="ways_admin_subtitle">Used for shows a person has not chosen a way of watching for</string>
+    <string name="companion_required">Requires the Nitrate Companion on your server</string>
+    <string name="contacting_server">Contacting the server…</string>
+    <string name="server_unreachable">Could not reach the server: %1$s</string>
+    <string name="save_failed">Could not save: %1$s</string>
+    <string name="ways_admin_change">Change</string>
+    <string name="ways_follow_household">Follow the household</string>
+    <string name="ways_follow_household_detail">Uses the way most of the household chooses</string>
 </resources>

@@ -29,6 +29,9 @@ import dev.nitrate.core.playback.HouseholdWays
 import dev.nitrate.core.playback.WayOfWatching
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Settings → Tools → Starting ways of watching (admins, with the Companion): one line per
@@ -44,8 +47,9 @@ fun WaysOfWatchingScreen(container: AppContainer) {
     var editing by remember { mutableStateOf<HouseholdLines.Line?>(null) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     suspend fun reload() {
-        runCatching { container.householdWays(fresh = true) ?: error("No response") }.onSuccess { ways = it; error = null }.onFailure { error = "Could not reach the server: ${it.message}" }
+        runCatching { container.householdWays(fresh = true) ?: error("No response") }.onSuccess { ways = it; error = null }.onFailure { error = context.getString(R.string.server_unreachable, it.message.orEmpty()) }
     }
     LaunchedEffect(available) { if (available) reload() }
     // Focus lands on the first language once they're in (never left nowhere).
@@ -57,12 +61,12 @@ fun WaysOfWatchingScreen(container: AppContainer) {
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-                Text("Starting ways of watching", style = MaterialTheme.typography.headlineMedium)
-                Text("Used for shows a person has not chosen a way of watching for", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.ways_admin_title), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.ways_admin_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 when {
-                    !available -> Text("Requires the Nitrate Companion on your server", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    !available -> Text(stringResource(R.string.companion_required), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     error != null -> Text(error!!, color = MaterialTheme.colorScheme.error)
-                    ways == null -> Text("Contacting the server…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ways == null -> Text(stringResource(R.string.contacting_server), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -74,7 +78,7 @@ fun WaysOfWatchingScreen(container: AppContainer) {
                         onClick = { editing = line },
                         headlineContent = { Text(line.name) },
                         supportingContent = { Text(line.summary) },
-                        trailingContent = { Text("Change", color = dev.nitrate.tv.ui.theme.accentText()) },
+                        trailingContent = { Text(stringResource(R.string.ways_admin_change), color = dev.nitrate.tv.ui.theme.accentText()) },
                         modifier = Modifier.widthIn(max = 1000.dp).then(if (n == 0) Modifier.focusRequester(first) else Modifier),
                     )
                 }
@@ -93,12 +97,12 @@ fun WaysOfWatchingScreen(container: AppContainer) {
                         onClick = {
                             editing = null
                             scope.launch {
-                                runCatching { container.setHouseholdWay(line.language, way) }.onFailure { error = "Could not save: ${it.message}" }
+                                runCatching { container.setHouseholdWay(line.language, way) }.onFailure { error = context.getString(R.string.save_failed, it.message.orEmpty()) }
                                 reload()
                             }
                         },
-                        headlineContent = { Text(way?.label ?: "Follow the household") },
-                        supportingContent = if (way == null) ({ Text("Uses the way most of the household chooses") }) else null,
+                        headlineContent = { Text(way?.label ?: stringResource(R.string.ways_follow_household)) },
+                        supportingContent = if (way == null) ({ Text(stringResource(R.string.ways_follow_household_detail)) }) else null,
                         trailingContent = if (selected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (selected) Modifier.focusRequester(focus) else Modifier,
                     )

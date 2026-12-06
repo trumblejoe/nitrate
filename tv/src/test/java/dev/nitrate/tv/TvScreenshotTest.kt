@@ -2791,16 +2791,16 @@ class TvScreenshotTest {
         check(focusedHasDescription("Emoji")) { "focus back on the emoji button; focused: ${focusedNodes()}" }
     }
 
-    /** Locked: no Viewing page; "We're in the same room" is on the panel, its page's Back returns to it, the next Back closes the panel. */
+    /** Locked: no Viewing page; "Watching in the same room" is on the panel, its page's Back returns to it, the next Back closes the panel. */
     @Test fun playerGroupRoom() = withPlayer("tv-player-group-room") {
         reachGroupButton()
         press("ok")
         settle(600)
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Individual")).fetchSemanticsNodes().isEmpty()) { "no Group/Individual choices in the player" }
-        choose("We're in the same room")
+        choose("Watching in the same room")
         check(focusedHasText("Will")) { "the room page opens on the first member; focused: ${focusedNodes()}" }
         press("back")
-        check(focusedHasText("We're in the same room")) { "Back returns to the panel, on the line that opened the page; focused: ${focusedNodes()}" }
+        check(focusedHasText("Watching in the same room")) { "Back returns to the panel, on the line that opened the page; focused: ${focusedNodes()}" }
         press("back")
         settle(600)
         check(focusedIs("Will")) { "the next Back closes it, focus back on the button; focused: ${focusedNodes()}" }
@@ -4672,7 +4672,7 @@ class TvScreenshotTest {
     }
 
     @Test fun togetherChoices() = shoot("tv-together-choices", setup = { c -> c.refreshCompanionForTests() }, act = {
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("We're in the same room", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the same room is offered" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watching in the same room", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "the same room is offered" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Add a title to the group", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "adding a title is offered" }
     }) { c ->
         val info by c.partners.collectAsState()
