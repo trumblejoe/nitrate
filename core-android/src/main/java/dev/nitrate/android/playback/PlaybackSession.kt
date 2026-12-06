@@ -1879,11 +1879,12 @@ class PlaybackSession(
         // What the user picked for this show (matched to this episode's streams) or this title.
         var audio = audioIndex
         var subtitle = subtitleIndex
-        if (useMemory && audio == null && subtitle == null && trackDecider != null) {
+        val decider = trackDecider
+        if (useMemory && audio == null && subtitle == null && decider != null) {
             // The order of choice: the show's way of watching or picks, the starting way, the file's
             // trusted tags, the server's picks (logged with the step that chose each).
             runCatching { server.mediaSource(current.id) }.getOrNull()?.let { src ->
-                runCatching { trackDecider.decide(current, src) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()?.let { setup ->
+                runCatching { decider.decide(current, src) }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()?.let { setup ->
                     audio = setup.audioIndex
                     subtitle = setup.subtitleIndex
                     _trackSetup.value = setup
