@@ -1575,12 +1575,12 @@ class AppContainer(
      * How every film and episode the user can see (in [libraryId], or all) would play on this device,
      * worked out here from each file's details: Settings → Library playback overview.
      */
-    suspend fun playbackOverview(libraryId: String?, libraryName: String, onProgress: (Int, Int) -> Unit = { _, _ -> }): dev.nitrate.core.playback.PlaybackOverview {
+    suspend fun playbackOverview(libraryId: String?, libraryName: String, onProgress: (Int, Int) -> Unit = { _, _ -> }, letter: String? = null): dev.nitrate.core.playback.PlaybackOverview {
         val settings = playbackSettings.current()
         val display = platform.displaySnapshot()
         val pictures = picturesFromCompanion()
         val encoders = serverEncoders()
-        val sources = server.playbackSources(libraryId, onProgress)
+        val sources = server.playbackSources(libraryId, onProgress, letter)
         val entries = dev.nitrate.core.playback.PlaybackOverview.build(sources) { item, source ->
             dev.nitrate.core.jellyfin.ProfileCheck.predict(capabilities, settings, source, itemId = item.id, display = display, dvLayers = dvLayersOf(item.id), picturesFromCompanion = pictures, encoders = encoders)
         }
@@ -1593,6 +1593,7 @@ class AppContainer(
             library = libraryName,
         )
         lastOverview = libraryId to overview
+        lastOverviewLetter = letter
         shareWithAdmin()
         return overview
     }
@@ -1603,6 +1604,9 @@ class AppContainer(
 
     /** The last overview read (library id → overview), so coming back from a test play doesn't read the library again. */
     var lastOverview: Pair<String?, dev.nitrate.core.playback.PlaybackOverview>? = null
+
+    /** The letter [lastOverview] was read for (null: every title). */
+    var lastOverviewLetter: String? = null
 
     private val _testPlays = kotlinx.coroutines.flow.MutableStateFlow<Map<String, dev.nitrate.core.playback.TestPlayResult>>(emptyMap())
     private var testPlaysAccount: String? = null
@@ -1856,6 +1860,9 @@ class AppContainer(
         server.imageOverview(ask).also { lastImageOverview = ask to it }
 
     /** The last library health check, kept while the app runs: (library id or null for all, findings). */
+    /** The letter [lastHealth] was checked for (null: every title). */
+    var lastHealthLetter: String? = null
+
     var lastHealth: Pair<String?, Map<dev.nitrate.core.diagnostics.HealthCheck, List<dev.nitrate.core.diagnostics.HealthFinding>>>? = null
         private set
 
@@ -1863,14 +1870,15 @@ class AppContainer(
      * Checks a library (null: all) for missing artwork, descriptions and matches, unmerged
      * copies, what this device always has to convert, and missing episodes.
      */
-    suspend fun checkLibraryHealth(libraryId: String?): Map<dev.nitrate.core.diagnostics.HealthCheck, List<dev.nitrate.core.diagnostics.HealthFinding>> {
+    suspend fun checkLibraryHealth(libraryId: String?, letter: String? = null): Map<dev.nitrate.core.diagnostics.HealthCheck, List<dev.nitrate.core.diagnostics.HealthFinding>> {
         // The plugin's timing check, when it's there (admins; the health check is for admins).
         val timing = runCatching { server.fileTimingIssues() }.getOrDefault(emptyList())
-        val scan = server.healthScan(libraryId)
+        val scan = server.healthScan(libraryId, letter)
         // What each file's subtitles hold (Companion), for the tracks checks.
         val facts = runCatching { server.trackFacts(scan.titles.flatMap { t -> t.tracks.map { it.first.id } }.distinct()) }.getOrDefault(emptyList()).associateBy { it.itemId }
         val found = dev.nitrate.core.diagnostics.LibraryHealth.findings(scan, capabilities, playbackSettings.current(), timing, facts, accountLanguages())
         lastHealth = libraryId to found
+        lastHealthLetter = letter
         return found
     }
 

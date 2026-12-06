@@ -58,6 +58,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     val account by container.account.collectAsState()
     val admin = account?.isAdmin == true
     var libraryId by remember { mutableStateOf(container.lastHealth?.first) }
+    // All titles, or one letter at a time for a big library (checked when Check is pressed).
+    var letter by remember { mutableStateOf(container.lastHealthLetter ?: ALL_LETTERS) }
     var found by remember { mutableStateOf(container.lastHealth?.second) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -95,7 +97,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         checking = true
         error = null
         scope.launch {
-            runCatching { container.checkLibraryHealth(libraryId) }
+            runCatching { container.checkLibraryHealth(libraryId, serverLetter(letter)) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done = emptySet() }
                 .onFailure { error = it.message ?: readFailed }
             checking = false
@@ -126,6 +128,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.library_health_all_libraries)) } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
                 }
+                LetterFilter(letter, { letter = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(R.string.library_health_check) else stringResource(R.string.library_health_check_again)) }
                     if (checking) Text(stringResource(R.string.library_health_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)

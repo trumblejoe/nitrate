@@ -494,7 +494,10 @@ class FakeServer : MediaServer {
     )
 
     /** A small library for the playback overview: plays as it is, sound converted, picture converted, software decoded. */
-    override suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit): List<Pair<dev.nitrate.core.model.MediaItem, dev.nitrate.core.model.MediaSource>> {
+    /** The letters the overview and health check were last asked for (null: everything). */
+    val lettersAsked = mutableListOf<String?>()
+    override suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit, letter: String?): List<Pair<dev.nitrate.core.model.MediaItem, dev.nitrate.core.model.MediaSource>> {
+        lettersAsked += letter
         fun v(codec: String, h: Int, bits: Int = 8, range: String = "SDR", profile: String? = null, fps: Float = 23.976f) =
             dev.nitrate.core.model.MediaStream(0, dev.nitrate.core.model.StreamKind.VIDEO, codec = codec, profile = profile, width = h * 16 / 9, height = h, bitDepth = bits, rangeType = range, frameRate = fps)
         fun a(codec: String, ch: Int = 6) = dev.nitrate.core.model.MediaStream(1, dev.nitrate.core.model.StreamKind.AUDIO, codec = codec, channels = ch, isDefault = true)
@@ -507,13 +510,15 @@ class FakeServer : MediaServer {
             movie("o-3", "Gate Weave", 2024) to src(v("hevc", 1080, 10, profile = "Rext"), a("aac", 2)),
             movie("o-4", "Persistence", 2020) to src(v("vc1", 1080), a("dts"), container = "mkv"),
             movie("o-5", "Old Reel", 1987) to src(v("mpeg4", 480, fps = 25f), a("mp3", 2), container = "avi"),
-        ) + (1..3).map { ep(it) to src(v("h264", 1080, fps = 29.97f), a("ac3")) }
+        ).plus((1..3).map { ep(it) to src(v("h264", 1080, fps = 29.97f), a("ac3")) })
+            .filter { letter == null || dev.nitrate.core.pages.Browse.letterOf(it.first.seriesName ?: it.first.name) == letter }
         onProgress(list.size, list.size)
         return list
     }
 
     /** A library with a few things to fix, for the library health screens. */
-    override suspend fun healthScan(libraryId: String?): dev.nitrate.core.diagnostics.HealthScan {
+    override suspend fun healthScan(libraryId: String?, letter: String?): dev.nitrate.core.diagnostics.HealthScan {
+        lettersAsked += letter
         fun streams(codec: String, audio: String = "aac", ranges: Set<String> = setOf("sdr")) =
             dev.nitrate.core.pages.StreamInfo(setOf(dev.nitrate.core.pages.VideoStreamInfo(codec, 8, ranges)), setOf(audio))
         val art = dev.nitrate.core.model.ItemImages(primary = "p", backdrops = listOf("b"))
@@ -539,7 +544,7 @@ class FakeServer : MediaServer {
                 movie("h-3", "The Long Field", 2017, dev.nitrate.core.model.ItemImages(backdrops = listOf("b"))).let { dev.nitrate.core.diagnostics.HealthTitle(it, false, true, listOf(it to streams("av1"))) },
                 movie("h-4", "home_movie_2004_final", 2004, dev.nitrate.core.model.ItemImages()).let { dev.nitrate.core.diagnostics.HealthTitle(it, false, false, listOf(it to streams("h264", audio = "truehd"))) },
                 dev.nitrate.core.diagnostics.HealthTitle(show, true, true, episodes.mapIndexed { i, e -> e to streams(if (i < 4) "hevc" else "h264", ranges = if (i < 4) setOf("dovi") else setOf("sdr")) }, tracks = animeTracks),
-            ),
+            ).filter { letter == null || dev.nitrate.core.pages.Browse.letterOf(it.item.name) == letter },
             missingEpisodes = listOf(2, 5).map { n ->
                 dev.nitrate.core.model.MediaItem("h-m$n", "Missing $n", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "h-show", seriesName = "Harbour Lights", seasonNumber = 1, indexNumber = n)
             },

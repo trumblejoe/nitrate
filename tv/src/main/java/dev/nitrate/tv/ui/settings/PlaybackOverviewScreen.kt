@@ -69,8 +69,10 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
     val libraries by produceState(emptyList<MediaItem>()) {
         value = runCatching { container.server.views() }.getOrDefault(emptyList()).filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.TV_SHOWS }
     }
-    var libraryId by rememberSaveable { mutableStateOf<String?>(null) }
-    var overview by remember { mutableStateOf(container.lastOverview?.takeIf { it.first == libraryId }?.second) }
+    var libraryId by rememberSaveable { mutableStateOf(container.lastOverview?.first) }
+    // Nothing is read until a letter (or All titles) is chosen: a big library is read a part at a time.
+    var letter by rememberSaveable { mutableStateOf(container.lastOverview?.let { container.lastOverviewLetter ?: ALL_LETTERS }) }
+    var overview by remember { mutableStateOf(container.lastOverview?.second) }
     val tests by container.testPlays.collectAsState()
     LaunchedEffect(Unit) { container.loadTestPlays() }
     // The titles of the test (or sample) that was started, shown together once back here.
@@ -95,13 +97,16 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
         reading = 0 to 0
         scope.launch {
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: context.getString(R.string.playback_overview_all_libraries)
-            runCatching { container.playbackOverview(libraryId, name) { done, total -> reading = done to total } }
-                .onSuccess { overview = it; container.lastOverview = libraryId to it }
+            runCatching { container.playbackOverview(libraryId, name, { done, total -> reading = done to total }, serverLetter(letter)) }
+                .onSuccess { overview = it }
                 .onFailure { error = it.message ?: context.getString(R.string.playback_overview_read_failed) }
             reading = null
         }
     }
-    LaunchedEffect(libraryId) { if (overview == null || container.lastOverview?.first != libraryId) load() }
+    LaunchedEffect(libraryId, letter) {
+        if (letter == null) return@LaunchedEffect
+        if (overview == null || container.lastOverview?.first != libraryId || container.lastOverviewLetter != serverLetter(letter)) load()
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
@@ -111,11 +116,13 @@ fun PlaybackOverviewScreen(container: AppContainer, onOpen: (String) -> Unit, on
                     item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.playback_overview_all_libraries)) } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
                 }
+                LetterFilter(letter, { letter = it })
+                if (letter == null) Text(stringResource(R.string.letter_filter_hint), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 reading?.let { (done, total) -> Text(if (total > 0) stringResource(R.string.playback_overview_reading_count, done, total) else stringResource(R.string.playback_overview_reading), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
-        overview?.takeIf { reading == null }?.let { o ->
+        overview?.takeIf { reading == null && letter != null }?.let { o ->
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                     // How this TV is set: what decides the answers below.

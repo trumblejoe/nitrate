@@ -39,6 +39,7 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.OverviewEntry
 import dev.nitrate.core.playback.OverviewFilter
 import dev.nitrate.core.playback.PlaybackOverview
+import dev.nitrate.mobile.ui.res.letter_filter_hint
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.playback_overview_all
@@ -87,8 +88,10 @@ fun PlaybackOverviewScreen(actions: AppActions) {
     val libraries by produceState(emptyList<MediaItem>()) {
         value = runCatching { actions.server.views() }.getOrDefault(emptyList()).filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.TV_SHOWS }
     }
-    var libraryId by rememberSaveable { mutableStateOf<String?>(null) }
-    var overview by remember { mutableStateOf(container.lastOverview?.takeIf { it.first == libraryId }?.second) }
+    var libraryId by rememberSaveable { mutableStateOf(container.lastOverview?.first) }
+    // Nothing is read until a letter (or All titles) is chosen: a big library is read a part at a time.
+    var letter by rememberSaveable { mutableStateOf(container.lastOverview?.let { container.lastOverviewLetter ?: ALL_LETTERS }) }
+    var overview by remember { mutableStateOf(container.lastOverview?.second) }
     val tests by container.testPlays.collectAsState()
     LaunchedEffect(Unit) { container.loadTestPlays() }
     // The titles of the test (or sample) that was started, shown together once back here.
@@ -114,13 +117,16 @@ fun PlaybackOverviewScreen(actions: AppActions) {
         reading = 0 to 0
         scope.launch {
             val name = libraries.firstOrNull { it.id == libraryId }?.name ?: getString(Res.string.playback_overview_all_libraries)
-            runCatching { container.playbackOverview(libraryId, name) { done, total -> reading = done to total } }
-                .onSuccess { overview = it; container.lastOverview = libraryId to it }
+            runCatching { container.playbackOverview(libraryId, name, { done, total -> reading = done to total }, serverLetter(letter)) }
+                .onSuccess { overview = it }
                 .onFailure { error = it.message ?: getString(Res.string.playback_overview_read_failed) }
             reading = null
         }
     }
-    LaunchedEffect(libraryId) { if (overview == null || container.lastOverview?.first != libraryId) load() }
+    LaunchedEffect(libraryId, letter) {
+        if (letter == null) return@LaunchedEffect
+        if (overview == null || container.lastOverview?.first != libraryId || container.lastOverviewLetter != serverLetter(letter)) load()
+    }
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -130,6 +136,8 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                     FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.playback_overview_all)) })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
                 }
+                LetterFilter(letter, { letter = it })
+                if (letter == null) Text(stringResource(Res.string.letter_filter_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 reading?.let { (done, total) ->
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(Modifier.padding(4.dp))
@@ -139,7 +147,7 @@ fun PlaybackOverviewScreen(actions: AppActions) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         }
-        overview?.takeIf { reading == null }?.let { o ->
+        overview?.takeIf { reading == null && letter != null }?.let { o ->
             item {
                 Column(Modifier.padding(horizontal = ScreenPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(o.settings.joinToString("  ·  ") { (k, v) -> "$k: $v" }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

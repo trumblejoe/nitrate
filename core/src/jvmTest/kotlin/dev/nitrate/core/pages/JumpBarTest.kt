@@ -59,4 +59,12 @@ class JumpBarTest {
         assertEquals("S", JumpBar.keypad(7, 4))
         assertEquals("#", JumpBar.keypad(0, 1))
     }
+
+    @Test fun `a letter reads the names filed under it, the server's way`() {
+        assertEquals(null to null, Browse.letterRange(null))
+        // Numbers and symbols sort before A; Z takes everything after it too (other alphabets).
+        assertEquals(null to "A", Browse.letterRange("#"))
+        assertEquals("N" to "O", Browse.letterRange("N"))
+        assertEquals("Z" to null, Browse.letterRange("Z"))
+    }
 }

@@ -536,13 +536,15 @@ interface MediaServer {
      * Reads what the library health check needs from one library (null: all): each movie and
      * show with its artwork, description, matches and files' streams, and episodes known missing.
      */
-    suspend fun healthScan(libraryId: String?): dev.nitrate.core.diagnostics.HealthScan = unsupported()
+    /** [letter]: only titles filed under it (`Browse.letterRange`; a show's episodes go by the show's name), null for all. */
+    suspend fun healthScan(libraryId: String?, letter: String? = null): dev.nitrate.core.diagnostics.HealthScan = unsupported()
 
     /**
      * Every film and episode the user can see (in [libraryId], or all) with its file's details, for the
      * playback overview: read a page at a time, [onProgress] (read so far, total) after each.
      */
-    suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit = { _, _ -> }): List<Pair<MediaItem, dev.nitrate.core.model.MediaSource>> = unsupported()
+    /** [letter]: only films and shows filed under it (`Browse.letterRange`; a show's episodes go by the show's name), null for all. */
+    suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit = { _, _ -> }, letter: String? = null): List<Pair<MediaItem, dev.nitrate.core.model.MediaSource>> = unsupported()
     suspend fun itemImages(itemId: String): List<ItemImage> = unsupported()
     suspend fun remoteImages(itemId: String, type: ImageType): List<RemoteImage> = remoteImages(itemId, type, null, allLanguages = true)
 

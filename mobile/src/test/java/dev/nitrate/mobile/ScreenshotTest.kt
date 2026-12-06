@@ -558,7 +558,27 @@ class ScreenshotTest {
         androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(16.dp)) { dev.nitrate.mobile.ui.TrailView(dev.nitrate.testing.sampleTrail()) }
     }
 
-    @Test fun playbackOverview() = shoot("phone-playback-overview") { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
+    /** The overview of every title, as read earlier (All titles chosen). */
+    @Test fun playbackOverview() = shoot("phone-playback-overview", setup = { c -> c.playbackOverview(null, "All libraries") }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
+
+    /** Opened fresh, nothing is read until a letter is chosen; N reads only the titles filed under N. */
+    @Test fun playbackOverviewByLetter() = shoot("phone-playback-overview-letter", act = {
+        compose.onNodeWithText("Choose a letter to read the titles filed under it", substring = true).assertExists()
+        compose.onNodeWithText("N").performClick()
+        compose.waitForIdle()
+        settle(400)
+        compose.onNodeWithText("Northern Lights", substring = true).assertExists()
+        compose.onNodeWithText("Silver Screen", substring = true).assertDoesNotExist()
+    }) { dev.nitrate.mobile.ui.PlaybackOverviewScreen(it) }
+
+    /** Library health for one letter: H checks only the titles filed under H. */
+    @Test fun libraryHealthByLetter() = shoot("phone-library-health-letter", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        compose.onNodeWithText("H").performClick()
+        compose.onNodeWithText("Check").performClick()
+        compose.waitForIdle()
+        settle(400)
+        compose.onNodeWithText("Night Shift", substring = true).assertDoesNotExist()
+    }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
     @Test fun channels() = shoot("phone-channels") { dev.nitrate.mobile.ui.ChannelsScreen(it) }
 

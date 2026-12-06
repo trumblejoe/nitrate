@@ -101,6 +101,8 @@ fun LibraryHealthScreen(actions: AppActions) {
     val account by container.account.collectAsState()
     val admin = account?.isAdmin == true
     var libraryId by remember { mutableStateOf(container.lastHealth?.first) }
+    // All titles, or one letter at a time for a big library (checked when Check is pressed).
+    var letter by remember { mutableStateOf(container.lastHealthLetter ?: ALL_LETTERS) }
     var found by remember { mutableStateOf(container.lastHealth?.second) }
     var checking by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -135,7 +137,7 @@ fun LibraryHealthScreen(actions: AppActions) {
         checking = true
         error = null
         scope.launch {
-            runCatching { container.checkLibraryHealth(libraryId) }
+            runCatching { container.checkLibraryHealth(libraryId, serverLetter(letter)) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done.value = emptySet() }
                 .onFailure { error = it.message ?: getString(Res.string.library_health_read_failed) }
             checking = false
@@ -163,6 +165,7 @@ fun LibraryHealthScreen(actions: AppActions) {
                     FilterChip(libraryId == null, { libraryId = null }, label = { Text(stringResource(Res.string.library_health_all)) })
                     libraries.forEach { l -> FilterChip(libraryId == l.id, { libraryId = l.id }, label = { Text(l.name) }) }
                 }
+                LetterFilter(letter, { letter = it })
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(Res.string.library_health_check) else stringResource(Res.string.library_health_check_again)) }
                     if (checking) { CircularProgressIndicator(Modifier.padding(4.dp)); Text(stringResource(Res.string.library_health_reading), style = MaterialTheme.typography.bodySmall) }

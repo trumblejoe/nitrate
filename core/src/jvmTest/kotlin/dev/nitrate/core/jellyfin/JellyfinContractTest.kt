@@ -354,6 +354,10 @@ class JellyfinContractTest {
         client.themeMusicInfo(DASHED)
         client.healthScan(DASHED)
         client.healthScan(null)
+        // One letter at a time: the films and shows filed under it, then each show's episodes.
+        client.healthScan(DASHED, "N")
+        client.playbackSources(DASHED, letter = "#")
+        client.playbackSources(null, letter = "N")
         client.mergeVersions(listOf(DASHED, DASHED))
         client.libraryFilters(DASHED, listOf(dev.nitrate.core.model.ItemKind.MOVIE))
         client.showsMissingEpisodes()

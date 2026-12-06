@@ -2556,20 +2556,20 @@ class JellyfinClient(
         post<Unit>("Videos", "MergeVersions", query = mapOf("ids" to itemIds.joinToString(",")))
     }
 
-    override suspend fun healthScan(libraryId: String?): dev.nitrate.core.diagnostics.HealthScan = coroutineScope {
+    override suspend fun healthScan(libraryId: String?, letter: String?): dev.nitrate.core.diagnostics.HealthScan = coroutineScope {
         fun tracksOf(s: List<MediaStreamDto>?) = s.orEmpty().filter { it.type == "Audio" || it.type == "Subtitle" }.map { it.toMediaStream() }
         fun streams(s: List<MediaStreamDto>?) = StreamInfo(
             s.orEmpty().filter { it.type == "Video" }.map { VideoStreamInfo(Codecs.normalize(it.codec), it.bitDepth, Codecs.rangeTags(it.videoRangeType, it.dvProfile)) }.toSet(),
             s.orEmpty().filter { it.type == "Audio" }.mapNotNull { Codecs.normalize(it.codec) }.toSet(),
         )
-        suspend fun all(types: String, fields: String?, extra: Map<String, Any?> = emptyMap()): List<ItemDto> {
+        suspend fun all(types: String, fields: String?, extra: Map<String, Any?> = emptyMap(), parent: String? = libraryId): List<ItemDto> {
             val out = mutableListOf<ItemDto>()
             var start = 0
             while (true) {
                 val page = get(
                     "Items",
                     query = mapOf(
-                        "userId" to userId, "parentId" to libraryId, "recursive" to true, "includeItemTypes" to types,
+                        "userId" to userId, "parentId" to parent, "recursive" to true, "includeItemTypes" to types,
                         "fields" to fields, "startIndex" to start, "limit" to HEALTH_PAGE, "enableUserData" to false,
                         "sortBy" to "SortName", "sortOrder" to "Ascending",
                     ) + extra,
@@ -2580,9 +2580,18 @@ class JellyfinClient(
             }
             return out
         }
-        val titles = async { all("Movie,Series", "Overview,ProviderIds,MediaStreams", mapOf("enableImageTypes" to "Primary,Backdrop", "imageTypeLimit" to 1)) }
-        val episodes = async { all("Episode", "MediaStreams", mapOf("enableImages" to false, "isMissing" to false)) }
-        val missing = async { runCatching { all("Episode", null, mapOf("enableImages" to false, "isMissing" to true)) }.getOrDefault(emptyList()) }
+        val (from, before) = dev.nitrate.core.pages.Browse.letterRange(letter)
+        val range = mapOf("nameStartsWithOrGreater" to from, "nameLessThan" to before)
+        val titles = async { all("Movie,Series", "Overview,ProviderIds,MediaStreams", mapOf("enableImageTypes" to "Primary,Backdrop", "imageTypeLimit" to 1) + range) }
+        // One letter: the episodes of that letter's shows only (the server can't filter episodes by their show's name).
+        suspend fun episodesOf(missingOnes: Boolean, fields: String?): List<ItemDto> {
+            val extra = mapOf("enableImages" to false, "isMissing" to missingOnes)
+            if (letter == null) return all("Episode", fields, extra)
+            val shows = titles.await().filter { it.type == "Series" }
+            return shows.chunked(4).flatMap { group -> group.map { show -> async { all("Episode", fields, extra, parent = show.id) } }.awaitAll().flatten() }
+        }
+        val episodes = async { episodesOf(false, "MediaStreams") }
+        val missing = async { runCatching { episodesOf(true, null) }.getOrDefault(emptyList()) }
         val bySeries = episodes.await().filter { it.seriesId != null && !it.mediaStreams.isNullOrEmpty() }.groupBy { normalizeId(it.seriesId!!) }
         dev.nitrate.core.diagnostics.HealthScan(
             titles = titles.await().map { dto ->
@@ -2602,7 +2611,8 @@ class JellyfinClient(
         )
     }
 
-    override suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit): List<Pair<MediaItem, MediaSource>> {
+    override suspend fun playbackSources(libraryId: String?, onProgress: (Int, Int) -> Unit, letter: String?): List<Pair<MediaItem, MediaSource>> {
+        if (letter != null) return playbackSourcesFor(libraryId, letter, onProgress)
         val out = mutableListOf<Pair<MediaItem, MediaSource>>()
         var start = 0
         while (true) {
@@ -2621,6 +2631,46 @@ class JellyfinClient(
             if (page.items.size < OVERVIEW_PAGE || start >= page.totalRecordCount) break
         }
         return out
+    }
+
+    /**
+     * [playbackSources] for one letter: the films filed under it, then each of its shows' episodes
+     * (the server can't filter episodes by their show's name), titles in name order.
+     */
+    private suspend fun playbackSourcesFor(libraryId: String?, letter: String, onProgress: (Int, Int) -> Unit): List<Pair<MediaItem, MediaSource>> = coroutineScope {
+        val (from, before) = dev.nitrate.core.pages.Browse.letterRange(letter)
+        suspend fun pages(parent: String?, types: String, sortBy: String, extra: Map<String, Any?>): List<ItemDto> {
+            val out = mutableListOf<ItemDto>()
+            var start = 0
+            while (true) {
+                val page = get(
+                    "Items",
+                    query = mapOf(
+                        "userId" to userId, "parentId" to parent, "recursive" to true, "includeItemTypes" to types,
+                        "startIndex" to start, "limit" to OVERVIEW_PAGE, "enableUserData" to false, "enableImages" to false,
+                        "sortBy" to sortBy, "sortOrder" to "Ascending",
+                    ) + extra,
+                ).decode<QueryResultDto<ItemDto>>()
+                out += page.items
+                start += page.items.size
+                if (page.items.size < OVERVIEW_PAGE || start >= page.totalRecordCount) break
+            }
+            return out
+        }
+        val range = mapOf("nameStartsWithOrGreater" to from, "nameLessThan" to before)
+        val titles = pages(libraryId, "Movie,Series", "SortName", range + mapOf("fields" to "MediaSources"))
+        val shows = titles.filter { it.type == "Series" }
+        var done = titles.size - shows.size
+        onProgress(done, titles.size)
+        val episodes = shows.chunked(4).flatMap { group ->
+            group.map { show ->
+                async { show.id to pages(show.id, "Episode", "ParentIndexNumber,IndexNumber,SortName", mapOf("fields" to "MediaSources", "isMissing" to false)) }
+            }.awaitAll().also { done += it.size; onProgress(done, titles.size) }
+        }.toMap()
+        titles.flatMap { dto ->
+            if (dto.type == "Series") episodes[dto.id].orEmpty().mapNotNull { e -> e.mediaSources?.firstOrNull()?.let { e.toMediaItem() to it.toMediaSource() } }
+            else listOfNotNull(dto.mediaSources?.firstOrNull()?.let { dto.toMediaItem() to it.toMediaSource() })
+        }
     }
 
     override suspend fun themeSongs(itemId: String): List<MediaItem> =

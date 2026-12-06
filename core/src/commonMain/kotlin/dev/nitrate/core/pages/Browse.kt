@@ -150,6 +150,18 @@ object Browse {
     /** "#" for names that don't start with a letter, then A to Z. */
     val LETTERS: List<String> = listOf("#") + ('A'..'Z').map(Char::toString)
 
+    /**
+     * The server's name range for titles filed under [letter] (by sort name, so "The Office" is
+     * under O), as (from, before): "#" is everything before A, "Z" everything from Z on (names in
+     * other alphabets with it), null everything.
+     */
+    fun letterRange(letter: String?): Pair<String?, String?> = when (letter) {
+        null -> null to null
+        "#" -> null to "A"
+        "Z" -> "Z" to null
+        else -> letter to LETTERS.getOrNull(LETTERS.indexOf(letter) + 1)
+    }
+
     /** Decades offered as filters. */
     fun decades(fromYear: Int = 1920, toYear: Int = 2020): List<Int> = (fromYear..toYear step 10).toList().reversed()
 

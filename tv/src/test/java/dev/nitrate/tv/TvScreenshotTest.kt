@@ -2572,9 +2572,23 @@ class TvScreenshotTest {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().padding(40.dp)) { dev.nitrate.tv.ui.player.TrailView(dev.nitrate.testing.sampleTrail()) }
     }
 
-    @Test fun playbackOverview() = shoot("tv-playback-overview") { c ->
+    /** The overview of every title, as read earlier (All titles chosen). */
+    @Test fun playbackOverview() = shoot("tv-playback-overview", setup = { c -> c.playbackOverview(null, "All libraries") }) { c ->
         dev.nitrate.tv.ui.settings.PlaybackOverviewScreen(c, onOpen = {})
     }
+
+    /** Opened fresh, nothing is read until a letter is chosen; N reads only the titles filed under N. */
+    @Test fun playbackOverviewByLetter() = shoot("tv-playback-overview-letter", act = {
+        check(shows("Choose a letter to read the titles filed under it")) { "waits for a letter" }
+        check(!shows("Northern Lights")) { "nothing read yet" }
+        press("down")
+        repeat(20) { if (!focusedHasText("N") || focusedHasText("All")) press("right") }
+        check(focusedHasText("N")) { "the N chip is reachable; focused: ${focusedNodes()}" }
+        press("ok")
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); shows("Northern Lights") } }
+        check(shows("Northern Lights")) { "the film filed under N" }
+        check(!shows("Silver Screen")) { "titles under other letters are not read" }
+    }) { c -> dev.nitrate.tv.ui.settings.PlaybackOverviewScreen(c, onOpen = {}) }
 
     @Test fun licenses() = shoot("tv-licenses") { _ -> dev.nitrate.tv.ui.settings.LicensesScreen() }
 
