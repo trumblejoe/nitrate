@@ -290,13 +290,13 @@ public class LineIndexJob : IScheduledTask
             return (await File.ReadAllTextAsync(stream.Path, cancellationToken).ConfigureAwait(false), ext is "ass" or "ssa" ? "ass" : "srt");
         }
 
-        if (!stream.IsExternal && Cached(item, stream) is { } cached)
+        if (!stream.IsExternal && Cached(item, stream, styled: true) is { } cached)
         {
             var ext = Path.GetExtension(cached).TrimStart('.').ToLowerInvariant();
             return (await File.ReadAllTextAsync(cached, cancellationToken).ConfigureAwait(false), ext is "ass" or "ssa" ? "ass" : "srt");
         }
 
-        var format = (stream.Codec ?? string.Empty).ToLowerInvariant() is "ass" or "ssa" ? "ass" : "srt";
+        var format = NativeFormat(stream.Codec);
         return await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
             async () =>
             {
@@ -370,21 +370,46 @@ public class LineIndexJob : IScheduledTask
         return ((long)(start * 1000), duration, size);
     }
 
+    /// <summary>
+    /// [s]'s lines as the server extracts them, in the track's own format (<see cref="NativeFormat"/>):
+    /// the server keeps that copy, so Make a track later reads the same copy, styling and all, without
+    /// reading the media file again.
+    /// </summary>
     private async Task<IReadOnlyList<LineCue>> ServerSrtAsync(BaseItem item, MediaStream s, CancellationToken cancellationToken, bool keepAll = false)
     {
-        var stream = await _subtitles.GetSubtitles(item, item.Id.ToString("N", CultureInfo.InvariantCulture), s.Index, "srt", 0, 0, false, cancellationToken).ConfigureAwait(false);
+        var format = s.IsExternal ? "srt" : NativeFormat(s.Codec);
+        var stream = await _subtitles.GetSubtitles(item, item.Id.ToString("N", CultureInfo.InvariantCulture), s.Index, format, 0, 0, false, cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
         {
             using var reader = new StreamReader(stream);
-            return SubtitleText.Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false), keepAll);
+            return SubtitleText.ParseAny(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false), "." + format, keepAll);
         }
+    }
+
+    /// <summary>The format a text subtitle codec keeps its styling in: "ass" for ASS/SSA, else "srt".</summary>
+    public static string NativeFormat(string? codec) => (codec ?? string.Empty).ToLowerInvariant() is "ass" or "ssa" ? "ass" : "srt";
+
+    /// <summary>
+    /// The extensions of the server's extracted copies worth using for a track of [codec], best first:
+    /// its own format first; for [styled] reading (Make a track) an ASS track only from an ASS copy,
+    /// since an SRT copy has lost the styles and positions that tell signs from dialogue.
+    /// </summary>
+    public static IReadOnlyList<string> CachedExtensionsFor(string? codec, bool styled)
+    {
+        var native = NativeFormat(codec);
+        if (native == "ass")
+        {
+            return styled ? new[] { "ass", "ssa" } : new[] { "ass", "ssa", "srt", "vtt" };
+        }
+
+        return SubtitleText.CachedExtensions;
     }
 
     /// <summary>
     /// The copy of embedded subtitle [stream] the server already extracted, if there is one and it's
     /// no older than the file: never asks for an extraction.
     /// </summary>
-    private string? Cached(BaseItem item, MediaStream stream)
+    private string? Cached(BaseItem item, MediaStream stream, bool styled = false)
     {
         if (_paths == null)
         {
@@ -393,7 +418,8 @@ public class LineIndexJob : IScheduledTask
 
         try
         {
-            return CachedCopy(i => CachedCandidates(_paths, item.Id.ToString("N", CultureInfo.InvariantCulture), i), stream.Index, item.DateModified);
+            var extensions = CachedExtensionsFor(stream.Codec, styled);
+            return CachedCopy(i => CachedCandidates(_paths, item.Id.ToString("N", CultureInfo.InvariantCulture), i, extensions), stream.Index, item.DateModified);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -401,9 +427,9 @@ public class LineIndexJob : IScheduledTask
         }
     }
 
-    private static IEnumerable<string> CachedCandidates(IPathManager paths, string mediaSourceId, int index)
+    private static IEnumerable<string> CachedCandidates(IPathManager paths, string mediaSourceId, int index, IReadOnlyList<string> extensions)
     {
-        foreach (var ext in SubtitleText.CachedExtensions)
+        foreach (var ext in extensions)
         {
             // Jellyfin passes the extension with its dot; without is tried too, in case that changes.
             foreach (var e in new[] { "." + ext, ext })

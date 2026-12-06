@@ -197,6 +197,21 @@ public class CachedSubtitleTests
     }
 
     [Fact]
+    public void AnAssTrackIsKeptAsAss()
+    {
+        // Extracted in its own format, so the server's copy keeps the styles and positions.
+        Assert.Equal("ass", Nitrate.Companion.Lines.LineIndexJob.NativeFormat("ass"));
+        Assert.Equal("ass", Nitrate.Companion.Lines.LineIndexJob.NativeFormat("SSA"));
+        Assert.Equal("srt", Nitrate.Companion.Lines.LineIndexJob.NativeFormat("subrip"));
+        Assert.Equal("srt", Nitrate.Companion.Lines.LineIndexJob.NativeFormat("mov_text"));
+        // Make a track reads an ASS track only from an ASS copy; the line index takes any copy, its own format first.
+        Assert.Equal(new[] { "ass", "ssa" }, Nitrate.Companion.Lines.LineIndexJob.CachedExtensionsFor("ass", styled: true));
+        Assert.Equal("ass", Nitrate.Companion.Lines.LineIndexJob.CachedExtensionsFor("ass", styled: false)[0]);
+        Assert.Contains("srt", Nitrate.Companion.Lines.LineIndexJob.CachedExtensionsFor("ass", styled: false));
+        Assert.Equal("srt", Nitrate.Companion.Lines.LineIndexJob.CachedExtensionsFor("subrip", styled: true)[0]);
+    }
+
+    [Fact]
     public void OnlyAFreshCachedCopyIsUsed()
     {
         var dir = Path.Combine(Path.GetTempPath(), "nitrate-subs-" + Guid.NewGuid().ToString("N"));
