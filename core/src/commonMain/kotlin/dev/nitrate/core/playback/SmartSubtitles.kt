@@ -240,6 +240,20 @@ object SmartSubtitles {
     /** The text size at scale 1, as a share of the picture's height (Media3's default). */
     private const val TEXT_SHARE = 0.0533f
 
+    /**
+     * The smart looks' dialogue size at scale 1, as a share of the picture's height: a little larger
+     * than the plain default, as fansubs set dialogue (about 67 on a 1080-line picture).
+     */
+    const val SMART_TEXT_SHARE = 0.062f
+
+    /** The smart looks' outline and shadow (on a 1080-line picture), and the softening fansubs give the edge. */
+    const val SMART_OUTLINE = 3.5
+    const val SMART_SHADOW = 1.5
+    const val SMART_BLUR = 0.6
+
+    /** Side margins: long lines wrap before running edge to edge. */
+    const val SIDE_MARGIN = 160
+
     private val time = Regex("""(\d{1,2}):(\d{2}):(\d{2})[,.](\d{3})|(\d{1,2}):(\d{2})[.](\d{3})""")
     private val topTag = Regex("""\{\\an[789]\}""")
     private val anyBrace = Regex("""\{[^}]*\}""")
@@ -315,36 +329,42 @@ object SmartSubtitles {
      * their sign (its place, slant and colours, following a slow pan; [typeset]), and lines moved to
      * the top while writing sits low in the picture.
      */
-    fun toAss(cues: List<SmartCue>, lines: SmartLines, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+    fun toAss(original: List<SmartCue>, lines: SmartLines, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
         val mine = look == SubtitleLook.SMART_MINE
         val font = when {
             mine || style.font != SubtitleFont.AUTO -> if (style.font == SubtitleFont.AUTO) SubtitleFont.SANS else style.font
             else -> show.font
         }
-        val size = (PLAY_RES_Y * TEXT_SHARE * style.scale).roundToInt()
+        val size = (PLAY_RES_Y * SMART_TEXT_SHARE * style.scale).roundToInt()
         val marginV = (style.bottomMargin * PLAY_RES_Y).roundToInt()
         val text = style.textColor
         val accent = if (mine) text else show.accent
         val accent2 = if (mine) text else show.accent2
+        // An outline with a slight shadow under it, as fansubs draw dialogue; a box or a shadow alone when picked.
         val (border, outline, shadow) = when {
-            style.background != SubtitleBackground.NONE -> Triple(3, 6, 0)
-            style.edge == SubtitleEdge.OUTLINE -> Triple(1, 3, 0)
-            style.edge == SubtitleEdge.SHADOW -> Triple(1, 0, 3)
-            else -> Triple(1, 0, 0)
+            style.background != SubtitleBackground.NONE -> Triple(3, 6.0, 0.0)
+            style.edge == SubtitleEdge.OUTLINE -> Triple(1, SMART_OUTLINE, SMART_SHADOW)
+            style.edge == SubtitleEdge.SHADOW -> Triple(1, 0.0, 3.0)
+            else -> Triple(1, 0.0, 0.0)
         }
         val back = when (style.background) { SubtitleBackground.SOLID -> 0xFF000000L; SubtitleBackground.SHADED -> 0x99000000L; else -> 0xFF000000L }
-        fun line(name: String, colour: Long, italic: Boolean, scale: Float = 1f, align: Int = 2, b: Int = border, o: Int = outline, s: Int = shadow, box: Long = back) =
+        fun line(name: String, colour: Long, italic: Boolean, scale: Float = 1f, align: Int = 2, b: Int = border, o: Double = outline, s: Double = shadow, box: Long = back) =
             "Style: $name,${font.family},${(size * scale).roundToInt()},${assColour(colour)},&H000000FF,${assColour(if (b == 3) box else 0xFF000000L)},${assColour(0x80000000L)}," +
-                "0,${if (italic) -1 else 0},0,0,100,100,0,0,$b,$o,$s,$align,60,60,$marginV,1"
+                "0,${if (italic) -1 else 0},0,0,100,100,0,0,$b,${number(o)},${number(s)},$align,$SIDE_MARGIN,$SIDE_MARGIN,$marginV,1"
         val styles = listOf(
             line("Dialogue", text, false),
             line("Foreign", accent, true),
             line("Song", accent2, true),
             line("Sound", 0xFFB8B8B8L, true, 0.9f),
-            line("Sign", 0xFFFFFFFFL, false, 0.8f, align = 8, b = 3, o = 8, s = 0, box = 0xB3000000L),
-            line("Typeset", 0xFFFFFFFFL, false, 0.8f, align = 5, b = 1, o = 3, s = 0),
+            line("Sign", 0xFFFFFFFFL, false, 0.8f, align = 8, b = 3, o = 8.0, s = 0.0, box = 0xB3000000L),
+            line("Typeset", 0xFFFFFFFFL, false, 0.8f, align = 5, b = 1, o = 3.0, s = 0.0),
         )
-        val kinds = cues.map { kindOf(it, lines) }
+        val kinds = original.map { kindOf(it, lines) }
+        // Fansub timing: tiny gaps closed, brief lines held (signs keep theirs).
+        val cues = FansubPractice.retime(original, kinds)
+        // Two people at once: the second line goes to the top.
+        val bottomFlow = { i: Int -> (kinds[i] == LineKind.DIALOGUE || kinds[i] == LineKind.FOREIGN || kinds[i] == LineKind.SOUND) && !cues[i].top && !lines.overLowText(cues[i]) }
+        val interrupting = FansubPractice.overlapping(cues, bottomFlow)
         val talking = cues.indices.filter { kinds[it] == LineKind.DIALOGUE || kinds[it] == LineKind.FOREIGN }.map { cues[it] }
         val events = cues.indices.mapNotNull { i ->
             val cue = cues[i]
@@ -367,7 +387,10 @@ object SmartSubtitles {
             // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the
             // file put there, and any line while writing sits low in the picture.
             val meetsTalk = kind == LineKind.SONG && talking.any { it.startMs < cue.endMs && it.endMs > cue.startMs }
-            if (kind != LineKind.SIGN && (meetsTalk || cue.top || lines.overLowText(cue))) body = "{\\an8}$body"
+            val top = kind != LineKind.SIGN && (meetsTalk || cue.top || lines.overLowText(cue) || i in interrupting)
+            // The edge softened a little, as fansubs do (not on a box).
+            val soft = if (border != 3 && kind != LineKind.SIGN) "\\blur$SMART_BLUR" else ""
+            if (top || soft.isNotEmpty()) body = "{$soft${if (top) "\\an8" else ""}}$body"
             "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},$name,,0,0,0,,$body"
         }
         return buildString {
@@ -406,6 +429,12 @@ object SmartSubtitles {
         val edge = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
         val turn = if (place.angle == 0.0) "" else "\\frz${degrees(-place.angle)}"
         return "{\\an5$position$turn\\fs${size.roundToInt()}\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur0.6\\i0}$body"
+    }
+
+    /** A size or width as ASS writes it: whole when it is, else one decimal. */
+    internal fun number(v: Double): String {
+        val tenths = (v * 10).roundToInt()
+        return if (tenths % 10 == 0) (tenths / 10).toString() else (tenths / 10.0).toString()
     }
 
     private fun degrees(a: Double): String {

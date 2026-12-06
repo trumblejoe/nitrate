@@ -169,11 +169,17 @@ class ApplePlayerSession(private val container: AppContainer, private val report
                 val known = runCatching { server.smartLines(itemId, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
                 val style = container.playbackSettings.current().subtitleStyle
                 val show = item?.let { container.showLookFor(it) } ?: dev.nitrate.core.playback.ShowLook.PLAIN
-                val lines = dev.nitrate.core.playback.SmartSubtitles.parse(text).mapNotNull { cue ->
-                    val kind = dev.nitrate.core.playback.SmartSubtitles.kindOf(cue, known)
-                    val pieces = dev.nitrate.core.playback.SmartSubtitles.pieces(cue, kind, style)
+                val parsed = dev.nitrate.core.playback.SmartSubtitles.parse(text)
+                val kinds = parsed.map { dev.nitrate.core.playback.SmartSubtitles.kindOf(it, known) }
+                // Fansub timing (tiny gaps closed, brief lines held), and a second speaker at the top.
+                val cues = dev.nitrate.core.playback.FansubPractice.retime(parsed, kinds)
+                val talking = setOf(dev.nitrate.core.playback.LineKind.DIALOGUE, dev.nitrate.core.playback.LineKind.FOREIGN, dev.nitrate.core.playback.LineKind.SOUND)
+                val interrupting = dev.nitrate.core.playback.FansubPractice.overlapping(cues) { i -> kinds[i] in talking && !cues[i].top && !known.overLowText(cues[i]) }
+                val lines = cues.indices.mapNotNull { i ->
+                    val cue = cues[i]
+                    val pieces = dev.nitrate.core.playback.SmartSubtitles.pieces(cue, kinds[i], style)
                     // Signs at the top (no typesetting here), and any line while writing sits low in the picture.
-                    if (pieces.isEmpty()) null else SmartLine(cue.startMs, cue.endMs, cue.top || known.overLowText(cue), kind, pieces)
+                    if (pieces.isEmpty()) null else SmartLine(cue.startMs, cue.endMs, cue.top || known.overLowText(cue) || i in interrupting, kinds[i], pieces)
                 }
                 _smart.value = Smart(index, lines, show, _look.value)
                 // The Companion reads the picture the first time: the lines are made again once it has.

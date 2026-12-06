@@ -62,20 +62,20 @@ class SmartSubtitlesTest {
         val show = ShowLook(0xFFE8833AL, 0xFFF5CFA8L, SubtitleFont.PERIOD)
         val ass = SmartSubtitles.toAss(SmartSubtitles.parse(srt), foreign, SubtitleStyle(), SubtitleLook.SMART, show)
         assertTrue("Style: Foreign,EB Garamond," in ass)
-        assertTrue(",Foreign,,0,0,0,,{\\i1}The horses are ready.{\\i0}" in ass)
+        assertTrue(",Foreign,,0,0,0,,{\\blur0.6}{\\i1}The horses are ready.{\\i0}" in ass)
         assertTrue(",Sign,,0,0,0,,CLOSED" in ass)
         // The song meets John's line: it goes to the top.
-        assertTrue(",Song,,0,0,0,,{\\an8}♪ Over the hills ♪" in ass)
+        assertTrue(",Song,,0,0,0,,{\\blur0.6\\an8}♪ Over the hills ♪" in ass)
         // The sound description inside dialogue is dimmed; the line alone uses the Sound style.
         assertTrue("{\\i1\\alpha&H60&}[sighs]{\\r}" in ass)
-        assertTrue(",Sound,,0,0,0,,[door slams]" in ass)
+        assertTrue(",Sound,,0,0,0,,{\\blur0.6}[door slams]" in ass)
         assertTrue("0:00:04.00,0:00:06.50" in ass)
     }
 
     @Test fun myColoursKeepTheKindsButNotTheShowsLook() {
         val show = ShowLook(0xFFE8833AL, 0xFFF5CFA8L, SubtitleFont.PERIOD)
         val ass = SmartSubtitles.toAss(SmartSubtitles.parse(srt), foreign, SubtitleStyle(), SubtitleLook.SMART_MINE, show)
-        assertTrue("Style: Foreign,Noto Sans,58,&H00FFFFFF" in ass)
+        assertTrue("Style: Foreign,Noto Sans,67,&H00FFFFFF" in ass)
     }
 
     @Test fun soundDescriptionsAndSpeakerNamesCanBeHidden() {
@@ -83,7 +83,7 @@ class SmartSubtitlesTest {
         val ass = SmartSubtitles.toAss(SmartSubtitles.parse(srt), foreign, style, SubtitleLook.SMART, ShowLook.PLAIN)
         assertFalse("door slams" in ass)
         assertFalse("JOHN" in ass)
-        assertTrue(",Dialogue,,0,0,0,,Not this song again." in ass)
+        assertTrue(",Dialogue,,0,0,0,,{\\blur0.6}Not this song again." in ass)
     }
 
     @Test fun aShowsLookComesFromItsArtworkAndGenres() {
@@ -131,7 +131,7 @@ class FansubReadabilityTest {
         val old = script(30, 0, "&H0040B0C9")
         assertEquals(setOf(FansubReadability.Problem.SMALL, FansubReadability.Problem.NO_EDGE), FansubReadability.problems(old))
         val fixed = FansubReadability.forLook(old, SubtitleLook.SMART, SubtitleStyle())
-        assertTrue("Style: Default,Arial,58,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3,0,2,20,20,40,1" in fixed)
+        assertTrue("Style: Default,Arial,67,&H00FFFFFF,&H000000FF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,3.5,1.5,2,20,20,40,1" in fixed)
         // The sign's style and line are as the file has them.
         assertTrue("Style: Sign,Arial,48,&H00FFFFFF" in fixed)
         assertTrue("{\\pos(960,200)}Public Safety Bureau" in fixed)
@@ -140,7 +140,7 @@ class FansubReadabilityTest {
     @Test fun myColoursAlwaysRestyleTheDialogue() {
         val good = script(64, 3, "&H00FFFFFF")
         val mine = FansubReadability.forLook(good, SubtitleLook.SMART_MINE, SubtitleStyle(textColor = 0xFFFFE680))
-        assertTrue("Style: Default,Noto Sans,58,&H0080E6FF" in mine)
+        assertTrue("Style: Default,Noto Sans,67,&H0080E6FF" in mine)
     }
 }
 
@@ -205,9 +205,9 @@ class PictureLinesTest {
     @Test fun linesGoToTheTopWhileWritingSitsLowInThePicture() {
         val lines = SmartLines(spans = listOf(LineSpan(7_500, 9_500, LineSpan.LOW_TEXT), LineSpan(1_000, 1_200, LineSpan.LOW_TEXT)))
         val ass = SmartSubtitles.toAss(cues, lines, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
-        assertTrue(",Dialogue,,0,0,0,,{\\an8}Stay close and follow my lead." in ass, ass)
+        assertTrue(",Dialogue,,0,0,0,,{\\blur0.6\\an8}Stay close and follow my lead." in ass, ass)
         // A brief moment of writing under a long line leaves it where it is.
-        assertTrue(",Dialogue,,0,0,0,,Where is everyone?" in ass, ass)
+        assertTrue(",Dialogue,,0,0,0,,{\\blur0.6}Where is everyone?" in ass, ass)
         // Low writing isn't another language.
         assertEquals(LineKind.DIALOGUE, SmartSubtitles.kindOf(cues[2], lines))
     }
@@ -224,5 +224,51 @@ class PictureLinesTest {
         val household = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<HouseholdLook>("""{"Look":"SMART","Accent":"#FFC94A","People":1}""")
         assertEquals(SubtitleLook.SMART, household.look)
         assertEquals(0xFFFFC94AL, SmartSubtitles.hexColour(household.accent!!, 0L))
+    }
+}
+
+
+class FansubPracticeTest {
+    private fun dialogue(n: Int) = List(n) { LineKind.DIALOGUE }
+
+    @Test fun tinyGapsAreClosedSoTheTextDoesNotBlink() {
+        val cues = listOf(SmartCue(1_000, 3_000, "One."), SmartCue(3_200, 5_000, "Two."), SmartCue(6_000, 8_000, "Three."))
+        val out = FansubPractice.retime(cues, dialogue(3))
+        assertEquals(3_200, out[0].endMs)
+        // A full second apart: a real pause, kept.
+        assertEquals(5_000, out[1].endMs)
+    }
+
+    @Test fun briefLinesAreHeldButGiveWayToTheNext() {
+        val cues = listOf(SmartCue(1_000, 1_300, "Hey!"), SmartCue(1_600, 3_000, "What?"), SmartCue(9_000, 9_200, "No."))
+        val out = FansubPractice.retime(cues, dialogue(3))
+        assertEquals(1_600, out[0].endMs)
+        assertEquals(9_800, out[2].endMs)
+    }
+
+    @Test fun signsKeepTheirOwnTiming() {
+        val cues = listOf(SmartCue(1_000, 1_200, "EXIT"), SmartCue(1_400, 3_000, "Go."))
+        val out = FansubPractice.retime(cues, listOf(LineKind.SIGN, LineKind.DIALOGUE))
+        assertEquals(1_200, out[0].endMs)
+    }
+
+    @Test fun theSecondOfTwoPeopleTalkingAtOnceGoesToTheTop() {
+        val cues = listOf(
+            SmartCue(1_000, 4_000, "I told you already."),
+            SmartCue(2_000, 5_000, "You never listen!"),
+            SmartCue(3_900, 6_000, "Fine."),
+        )
+        assertEquals(setOf(1), FansubPractice.overlapping(cues) { true })
+        val ass = SmartSubtitles.toAss(cues, SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        assertTrue("{\\blur0.6\\an8}You never listen!" in ass, ass)
+        assertTrue(",Dialogue,,0,0,0,,{\\blur0.6}I told you already." in ass, ass)
+        // A line that only touches the end of another (100 ms) isn't someone talking over it.
+        assertTrue(",Dialogue,,0,0,0,,{\\blur0.6}Fine." in ass, ass)
+    }
+
+    @Test fun dialogueIsDrawnAsFansubsDrawIt() {
+        val ass = SmartSubtitles.toAss(listOf(SmartCue(0, 1_000, "Hi.")), SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        // Larger than the plain default, an outline with a slight shadow, side margins.
+        assertTrue("Style: Dialogue,Noto Sans,67,&H00FFFFFF,&H000000FF,&H00000000,&H7F000000,0,0,0,0,100,100,0,0,1,3.5,1.5,2,160,160," in ass, ass)
     }
 }

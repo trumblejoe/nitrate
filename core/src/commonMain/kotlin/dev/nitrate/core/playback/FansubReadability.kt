@@ -101,7 +101,7 @@ object FansubReadability {
             val values = line.substringAfter(':').split(',', limit = f.size).map { it.trim() }.toMutableList()
             if (values.getOrNull(f.indexOf("name"))?.equals(name, ignoreCase = true) != true) return@joinToString raw
             fun set(field: String, value: String) { val i = f.indexOf(field); if (i in values.indices) values[i] = value }
-            set("fontsize", (height * 0.0533 * style.scale).roundToInt().toString())
+            set("fontsize", (height * SmartSubtitles.SMART_TEXT_SHARE * style.scale).roundToInt().toString())
             set("primarycolour", SmartSubtitles.assColour(style.textColor))
             if (font != null && font != SubtitleFont.AUTO) set("fontname", font.family)
             when {
@@ -110,7 +110,12 @@ object FansubReadability {
                     set("outlinecolour", SmartSubtitles.assColour(if (style.background == SubtitleBackground.SOLID) 0xFF000000L else 0x99000000L))
                 }
                 style.edge == SubtitleEdge.SHADOW -> { set("borderstyle", "1"); set("outline", "0"); set("shadow", (height * 0.003).roundToInt().coerceAtLeast(1).toString()) }
-                else -> { set("borderstyle", "1"); set("outline", (height * 0.003).roundToInt().coerceAtLeast(1).toString()); set("shadow", "0"); set("outlinecolour", "&H00000000") }
+                else -> {
+                // An outline with a slight shadow, as the smart looks draw dialogue, in the script's own units.
+                val unit = height / SmartSubtitles.PLAY_RES_Y
+                set("borderstyle", "1"); set("outline", SmartSubtitles.number(maxOf(1.0, SmartSubtitles.SMART_OUTLINE * unit)))
+                set("shadow", SmartSubtitles.number(SmartSubtitles.SMART_SHADOW * unit)); set("outlinecolour", "&H00000000")
+            }
             }
             "Style: " + values.joinToString(",")
         }
