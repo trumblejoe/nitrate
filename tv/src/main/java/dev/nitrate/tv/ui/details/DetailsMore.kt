@@ -104,6 +104,8 @@ internal fun MorePanel(
     val video = item.isPlayable && item.mediaKind != MediaKind.AUDIO
     val studio = item.studios.firstOrNull()
     val year = item.productionYear
+    val easyMode = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    val makeTrackLabel = androidx.compose.ui.res.stringResource(dev.nitrate.tv.R.string.make_track_entry)
     if (open == null) {
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog(onDismiss) {
@@ -120,6 +122,10 @@ internal fun MorePanel(
                 if (onManage != null) add(Triple("Manage", null, { onDismiss(); onManage(item.id) }))
                 // Comic details (the Companion's ComicInfo editing) stays with admins; metadata editors get Manage only.
                 if (onManage != null && item.kind == ItemKind.BOOK && container?.account?.value?.isAdmin == true) add(Triple("Comic details", null, { open = "comic" }))
+                // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
+                if (video && item.kind != ItemKind.SERIES && container?.account?.value?.isAdmin == true && dev.nitrate.core.diagnostics.TrackFixes.FEATURE in features && !easyMode) {
+                    add(Triple(makeTrackLabel, null, { open = "maketrack" }))
+                }
             }
             entries.forEachIndexed { i, (label, note, action) ->
                 ListItem(
@@ -134,6 +140,7 @@ internal fun MorePanel(
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
     when (open) {
+        "maketrack" -> if (container != null) MakeTrackPanel(container, item, onDismiss)
         "plays" -> if (checkPlayback != null) CheckPlaybackDialog(item, checkPlayback, applyPlaybackFix, onDismiss) else PlaybackDecisionDialog(repository, item, onDismiss)
         "moments" -> GroupNotesDialog(repository, item, { at -> onPlayFrom(item, at) }, onDismiss)
         "chat" -> EarlierChatDialog(repository, item.id, onDismiss)

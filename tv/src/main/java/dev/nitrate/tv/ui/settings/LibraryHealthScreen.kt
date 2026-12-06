@@ -35,6 +35,13 @@ import dev.nitrate.core.diagnostics.HealthFinding
 import dev.nitrate.core.diagnostics.HealthFix
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.diagnostics.TrackFix
+import dev.nitrate.core.diagnostics.TrackFixOutcome
+import dev.nitrate.core.diagnostics.TrackFixes
+import dev.nitrate.tv.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 
 /**
@@ -59,6 +66,30 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     var done by remember { mutableStateOf(setOf<String>()) }
     var confirmMerge by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    // Fixing tags and making tracks (admins with the Companion's track fixes; not in easy mode).
+    val context = LocalContext.current
+    val companion by container.companion.collectAsState()
+    val fixesFiles = admin && companion?.features?.contains(TrackFixes.FEATURE) == true && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
+    var confirmTags by remember { mutableStateOf<List<HealthFinding>?>(null) }
+    var confirmSigns by remember { mutableStateOf<HealthFinding?>(null) }
+    var working by remember { mutableStateOf(false) }
+    var results by remember { mutableStateOf(mapOf<String, String>()) }
+    var changes by remember { mutableStateOf<List<Pair<TrackFix, String>>?>(null) }
+    var showChanges by remember { mutableStateOf(false) }
+    fun outcome(o: TrackFixOutcome, made: Boolean): String =
+        (listOf(context.resources.getQuantityString(if (made) R.plurals.track_made else R.plurals.track_fixed, o.done.size, o.done.size)) +
+            o.refused.map { (label, why) -> context.getString(R.string.track_fix_refused, label, why) }).joinToString("\n")
+    fun runTags(list: List<HealthFinding>) {
+        working = true
+        scope.launch {
+            for (f in list) {
+                val o = container.fixTags(f)
+                results = results + ("${f.check}:${f.item.id}" to outcome(o, made = false))
+                if (o.refused.isEmpty()) done = done + "${f.check}:${f.item.id}"
+            }
+            working = false
+        }
+    }
     fun check() {
         checking = true
         error = null
@@ -75,6 +106,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
             HealthFix.IDENTIFY -> onManage(f.item.id)
             HealthFix.HOW_IT_PLAYS, HealthFix.OPEN -> onOpen(f.item.id)
             HealthFix.MERGE -> if (confirmMerge != key) { confirmMerge = key; return } else Unit
+            HealthFix.FIX_TAGS -> { confirmTags = listOf(f); return }
+            HealthFix.MAKE_SIGNS -> { confirmSigns = f; return }
             else -> Unit
         }
         if (x == HealthFix.FIND_IMAGES || x == HealthFix.FIND_METADATA || x == HealthFix.MERGE) scope.launch {
@@ -98,6 +131,11 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (found?.isEmpty() == true) Text("No problems found.", color = MaterialTheme.colorScheme.primary)
+                if (fixesFiles) OutlinedButton(onClick = {
+                    showChanges = true
+                    scope.launch { changes = runCatching { container.trackFixes() }.getOrDefault(emptyList()) }
+                }) { Text(stringResource(R.string.track_changes)) }
+                if (working) Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         found?.forEach { (check, list) ->
@@ -110,6 +148,11 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     trailingContent = { Text(if (open == check) "▲" else "▼") },
                 )
             }
+            // Every listed file's tags fixed at once, after asking.
+            val fixable = list.filter { it.tagFixes.isNotEmpty() && "${it.check}:${it.item.id}" !in done }
+            if (open == check && fixesFiles && fixable.size > 1) item(key = "all-$check") {
+                OutlinedButton(onClick = { confirmTags = fixable }, enabled = !working, modifier = Modifier.padding(start = 24.dp)) { Text(stringResource(R.string.track_fix_all)) }
+            }
             if (open == check) items(list, key = { "$check:${it.item.id}" }) { f ->
                 val key = "${f.check}:${f.item.id}"
                 val fixed = key in done
@@ -117,13 +160,13 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
                     Text(f.label, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        if (fixed) "Request sent to the server" else f.detail,
+                        results[key] ?: if (fixed) "Request sent to the server" else f.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        f.fixes.filter { admin || !it.needsAdmin }.forEach { x ->
+                        f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) {
                                 Text(if (x == HealthFix.MERGE && confirmMerge == key) "Select again to merge ${f.related.size + 1} copies" else x.label)
                             }
@@ -133,6 +176,75 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 }
             }
         }
+    }
+    confirmTags?.let { list ->
+        val files = list.sumOf { it.tagFixes.size }
+        val go = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ confirmTags = null }) {
+            Text(if (list.size == 1) stringResource(R.string.track_fix_tags_title, list.single().label) else stringResource(R.string.track_fix_all_title), style = MaterialTheme.typography.headlineSmall)
+            // Each change once, in words: "English · Full: Forced → not forced".
+            list.flatMap { f -> f.tagFixes.values.flatten().map { "${it.label}: ${it.describe}" } }.distinct().take(12).forEach { Text(it) }
+            Text(stringResource(R.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { confirmTags = null; runTags(list) }, modifier = Modifier.focusRequester(go)) { Text(pluralStringResource(R.plurals.track_fix_files, files, files)) }
+                OutlinedButton(onClick = { confirmTags = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        LaunchedEffect(list) { runCatching { go.requestFocus() } }
+    }
+    confirmSigns?.let { f ->
+        val files = f.signsFrom.size
+        val go = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvDialog({ confirmSigns = null }) {
+            Text(stringResource(R.string.track_make_signs_title, f.label), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.track_make_signs_note))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = {
+                    confirmSigns = null
+                    working = true
+                    scope.launch {
+                        val o = container.makeSigns(f)
+                        results = results + ("${f.check}:${f.item.id}" to outcome(o, made = true))
+                        if (o.refused.isEmpty()) done = done + "${f.check}:${f.item.id}"
+                        working = false
+                    }
+                }, modifier = Modifier.focusRequester(go)) { Text(pluralStringResource(R.plurals.track_make_files, files, files)) }
+                OutlinedButton(onClick = { confirmSigns = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        }
+        LaunchedEffect(f) { runCatching { go.requestFocus() } }
+    }
+    if (showChanges) {
+        val close = remember { FocusRequester() }
+        dev.nitrate.tv.ui.lists.TvPanel({ showChanges = false }, width = 640) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.track_changes), style = MaterialTheme.typography.headlineSmall)
+                val list = changes
+                when {
+                    list == null -> Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list.isEmpty() -> Text(stringResource(R.string.track_changes_empty))
+                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        items(list, key = { it.first.id }) { (fix, name) ->
+                            ListItem(
+                                selected = false,
+                                enabled = !fix.undone,
+                                onClick = {
+                                    scope.launch {
+                                        runCatching { container.undoTrackFix(fix.id) }.onFailure { e -> error = e.message }
+                                        changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
+                                    }
+                                },
+                                headlineContent = { Text(name) },
+                                supportingContent = { Text(stringResource(R.string.track_change_line, fix.summary, fix.user)) },
+                                trailingContent = if (!fix.undone) ({ Text(stringResource(R.string.track_change_undo), color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+                            )
+                        }
+                    }
+                }
+                OutlinedButton(onClick = { showChanges = false }, modifier = Modifier.focusRequester(close)) { Text(stringResource(R.string.close)) }
+            }
+        }
+        LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 }

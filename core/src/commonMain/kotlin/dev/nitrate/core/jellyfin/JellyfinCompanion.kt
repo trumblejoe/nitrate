@@ -216,6 +216,42 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         return JellyfinJson.decodeFromString(dev.nitrate.core.playback.BitratePeaks.serializer(), response.bodyAsText())
     }
 
+    // ---- Track fixes (feature `trackfixes`, admins) ----
+
+    private suspend fun trackFix(block: suspend () -> io.ktor.client.statement.HttpResponse): dev.nitrate.core.diagnostics.TrackFix {
+        val response = try {
+            block()
+        } catch (e: ClientRequestException) {
+            if (e.response.status == HttpStatusCode.Conflict) {
+                val why = runCatching { JellyfinJson.decodeFromString<TrackFixProblemDto>(e.response.bodyAsText()).message }.getOrNull()
+                throw dev.nitrate.core.diagnostics.TrackFixRefused(why ?: "The server could not make this change.")
+            }
+            throw e
+        }
+        return JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackFix>(response.bodyAsText()).let { it.copy(itemId = normalizeId(it.itemId)) }
+    }
+
+    /** Sets [itemId]'s tracks' default and forced tags in its MKV file, in place. */
+    suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+        client.http.post(client.url("Nitrate", "TrackFixes", "Tags")) {
+            json(FixTagsDto(itemId.replace("-", ""), changes.map { TagChangeDto(it.index, it.default, it.forced) }))
+        }
+    }
+
+    /** Makes a signs and songs ([kind] "signs") or foreign-language lines ("foreign") track from [itemId]'s full subtitle track [sourceIndex], beside the video. */
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+        client.http.post(client.url("Nitrate", "TrackFixes", "Track")) { json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex)) }
+    }
+
+    /** Every change made to files, newest first. */
+    suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
+        call { client.get("Nitrate", "TrackFixes") }.decode<List<dev.nitrate.core.diagnostics.TrackFix>>().map { it.copy(itemId = normalizeId(it.itemId)) }
+
+    /** Undoes change [id]. */
+    suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+        client.http.post(client.url("Nitrate", "TrackFixes", id, "Undo")) { with(client) { auth() } }
+    }
+
     /** [itemId]'s subtitle readings from the nightly task (`GET /Nitrate/Tracks/{itemId}`); null when not read yet. */
     suspend fun trackFacts(itemId: String): dev.nitrate.core.playback.TrackFacts? {
         val response = client.get("Nitrate", "Tracks", itemId)
@@ -825,3 +861,15 @@ internal data class HouseholdWayDto(val way: String?)
 
 @kotlinx.serialization.Serializable
 internal data class MyWaysDto(val ways: Map<String, String>)
+
+@kotlinx.serialization.Serializable
+internal data class TagChangeDto(val index: Int, val default: Boolean?, val forced: Boolean?)
+
+@kotlinx.serialization.Serializable
+internal data class FixTagsDto(val itemId: String, val changes: List<TagChangeDto>)
+
+@kotlinx.serialization.Serializable
+internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int)
+
+@kotlinx.serialization.Serializable
+internal data class TrackFixProblemDto(val message: String? = null)

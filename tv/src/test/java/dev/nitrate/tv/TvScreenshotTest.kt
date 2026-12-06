@@ -2329,6 +2329,24 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
     }
 
+    // ---- Track fixes (admins) ----
+
+    private fun trackFixes(c: AppContainer) {
+        ways(c)
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.diagnostics.TrackFixes.FEATURE
+    }
+
+    /** Library health with Changes made to files and the fixes on the tracks findings. */
+    @Test fun libraryHealthFixes() = shoot("tv-library-health-fixes", setup = { c -> trackFixes(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) }) { c ->
+        dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
+    }
+
+    /** Make a subtitle track: focus on Signs and songs, the full track it is made from. */
+    @Test fun makeTrack() = shoot("tv-make-track", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Signs and songs") } }
+        check(focusedHasText("Signs and songs")) { "Signs and songs is focused; focused: ${focusedNodes()}" }
+    }) { c -> dev.nitrate.tv.ui.details.MakeTrackPanel(c, anime) {} }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("tv-skip-detail") { c -> dev.nitrate.tv.ui.settings.SkipDetailScreen(c, "show-west") }
 

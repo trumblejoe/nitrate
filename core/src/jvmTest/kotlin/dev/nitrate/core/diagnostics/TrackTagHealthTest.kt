@@ -34,12 +34,21 @@ class TrackTagHealthTest {
         // Three episodes with the same problem read as one run, by number, not their names.
         assertEquals("Harbour Lights · S2 E5–E7", forced.label)
         assertTrue(found.none { "Secret" in it.label })
+        // Fix tags sets each episode's full track to not forced; the run of episodes is fixed together.
+        assertEquals(setOf("e2-5", "e2-6", "e2-7"), forced.tagFixes.keys)
+        assertEquals(TagChange(3, forced = false, label = "English · Full"), forced.tagFixes.getValue("e2-6").single())
+        assertEquals("Forced → not forced", forced.tagFixes.getValue("e2-6").single().describe)
+        assertTrue(HealthFix.FIX_TAGS in forced.fixes)
     }
 
     @Test fun `a signs track that holds every line in a dubbed release says a signs track would help`() {
         val tracks = listOf(episode(1) to listOf(audio(1, "jpn", true), audio(2, "eng"), sub(3, "eng", "Signs")))
         val found = check(HealthTitle(show, true, true, emptyList(), tracks), mapOf("e2-1" to TrackFacts("e2-1", runtime, listOf(full(3)))))
-        assertEquals("The only English signs track contains the full dialogue", found.single { it.check == HealthCheck.SIGNS_TRACK }.detail)
+        val posing = found.single { it.check == HealthCheck.SIGNS_TRACK }
+        assertEquals("The only English signs track contains the full dialogue", posing.detail)
+        // A signs and songs track can be made from it.
+        assertEquals(mapOf("e2-1" to 3), posing.signsFrom)
+        assertTrue(HealthFix.MAKE_SIGNS in posing.fixes)
         // Japanese sound tagged default with no subtitles to show is listed too.
         assertTrue(found.any { it.detail == "Japanese audio set as default with no subtitles enabled" })
     }

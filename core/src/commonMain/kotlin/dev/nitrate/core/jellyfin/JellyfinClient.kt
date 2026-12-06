@@ -2207,6 +2207,11 @@ class JellyfinClient(
     override suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {
         if (companionHas("tracks")) companionApi.setMyWays(ways)
     }
+    override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.makeTrack(itemId, kind, sourceIndex)
+    override suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
+        if (companionHas(dev.nitrate.core.diagnostics.TrackFixes.FEATURE)) companionApi.trackFixes() else emptyList()
+    override suspend fun undoTrackFix(id: String) = companionApi.undoTrackFix(id)
     override suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages {
         val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: return dev.nitrate.core.playback.AccountLanguages()
         fun text(key: String) = (config[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }

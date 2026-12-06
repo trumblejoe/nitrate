@@ -453,6 +453,34 @@ class ScreenshotTest {
     @Test fun libraryHealthTracks() = shoot("phone-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) },
         act = { compose.onNodeWithText("Incorrectly tagged tracks", substring = true).performClick() }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
+    // ---- Track fixes (admins) ----
+
+    private fun trackFixes(c: AppContainer) {
+        ways(c)
+        (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.diagnostics.TrackFixes.FEATURE
+    }
+
+    /** Library health with Fix tags, Fix all and Make a signs and songs track on the tracks findings. */
+    @Test fun libraryHealthFixes() = shoot("phone-library-health-fixes", setup = { c -> trackFixes(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) },
+        act = { compose.onNodeWithText("Incorrectly tagged tracks", substring = true).performClick() }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+
+    /** The confirmation before tags are changed: each change in words, the count of files. */
+    @Test fun fixTagsConfirm() = shoot("phone-fix-tags-confirm", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) }, act = {
+        compose.onNodeWithText("Incorrectly tagged tracks", substring = true).performClick()
+        settle(300)
+        compose.onAllNodesWithText("Fix tags").onFirst().performClick()
+    }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+
+    /** Changes made to files: each with its title by number, who made it, and Undo where it can be undone. */
+    @Test fun trackFixChanges() = shoot("phone-track-fix-changes", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        compose.onNodeWithText("Changes made to files").performClick()
+    }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+
+    /** Make a subtitle track: the two kinds, the full track it is made from, what it writes. */
+    @Test fun makeTrack() = shoot("phone-make-track", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }) { actions ->
+        dev.nitrate.mobile.ui.MakeTrackDialog(actions, anime) {}
+    }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("phone-skip-detail") { dev.nitrate.mobile.ui.SkipDetailScreen(it, "show-west") }
 

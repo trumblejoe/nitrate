@@ -1,0 +1,61 @@
+package dev.nitrate.core.diagnostics
+
+import kotlinx.serialization.Serializable
+
+/**
+ * The admin tools that change files (Companion feature `trackfixes`): an MKV file's default and
+ * forced tags fixed in place, and signs and songs or foreign-language lines tracks made beside a
+ * video. Every change is kept on the Companion and can be undone.
+ */
+object TrackFixes {
+    const val FEATURE = "trackfixes"
+
+    /** Kinds of track made from a full one. */
+    const val SIGNS = "signs"
+    const val FOREIGN = "foreign"
+}
+
+/** One track's new tags (null: unchanged), with its name for the confirmation ("English · Full"). */
+@Serializable
+data class TagChange(val index: Int, val default: Boolean? = null, val forced: Boolean? = null, val label: String = "") {
+    /** "Forced → not forced", "Default → not default", in words for the confirmation. */
+    val describe: String
+        get() = listOfNotNull(
+            forced?.let { if (it) "Not forced → forced" else "Forced → not forced" },
+            default?.let { if (it) "Not default → default" else "Default → not default" },
+        ).joinToString(" · ")
+}
+
+/** One track's tags before and after a fix, as the Companion kept them. */
+@Serializable
+data class TagChangeMade(val index: Int, val defaultBefore: Boolean, val forcedBefore: Boolean, val defaultAfter: Boolean, val forcedAfter: Boolean)
+
+/** A change made to a file, or a track made beside it (`GET /Nitrate/TrackFixes`). */
+@Serializable
+data class TrackFix(
+    val id: String,
+    val at: Long,
+    val user: String,
+    val itemId: String,
+    /** "tags", "signs" or "foreign". */
+    val kind: String,
+    val changes: List<TagChangeMade> = emptyList(),
+    val madeFile: String? = null,
+    val lines: Int = 0,
+    val evidence: Map<String, Int>? = null,
+    val undone: Boolean = false,
+) {
+    /** What was done, in words ("Tags changed", "Signs and songs track made · 42 lines"). */
+    val summary: String
+        get() = when (kind) {
+            "tags" -> "Tags changed on ${changes.size} ${if (changes.size == 1) "track" else "tracks"}"
+            TrackFixes.SIGNS -> "Signs and songs track made · ${lines} ${if (lines == 1) "line" else "lines"}"
+            else -> "Foreign-language lines track made · ${lines} ${if (lines == 1) "line" else "lines"}"
+        } + if (undone) " · undone" else ""
+}
+
+/** The Companion refused a fix; [message] says why, in words for the admin. */
+class TrackFixRefused(message: String) : Exception(message)
+
+/** What a fix run over a finding's files did: the changes made, and each file refused with the reason ("Show · S2 E5" to the message). */
+data class TrackFixOutcome(val done: List<TrackFix>, val refused: List<Pair<String, String>>)

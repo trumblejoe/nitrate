@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.mobile.ui.res.make_track_entry
 import androidx.compose.foundation.lazy.itemsIndexed
 import kotlinx.coroutines.launch
 import dev.nitrate.core.pages.facts
@@ -749,6 +750,10 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         studio?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", it, studio = it)) } }
         year?.let { entry("More from $it", null) { onDismiss(); actions.nav.navigate(PersonRoute("", "From $it", year = it)) } }
         if (canManage) entry("Manage", null) { onDismiss(); actions.nav.navigate(ManageItemRoute(item.id)) }
+        // Admins with the Companion's track fixes: a signs and songs or foreign-language lines track from a full one.
+        if (video && item.kind != ItemKind.SERIES && container.account.value?.isAdmin == true && container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode) {
+            entry(org.jetbrains.compose.resources.stringResource(dev.nitrate.mobile.ui.res.Res.string.make_track_entry), null) { open = "maketrack" }
+        }
     }
     when (open) {
         "plays" -> CheckPlaybackDialog(actions, item, onDismiss)
@@ -756,6 +761,7 @@ private fun DetailsMoreSheet(actions: AppActions, item: MediaItem, canManage: Bo
         "chat" -> EarlierChatDialog(actions, item.id, onDismiss)
         "add" -> AddToListDialog(actions, item, onDismiss)
         "together" -> TogetherChoicesSheet(actions, item, onStart = {}, onDismiss = onDismiss)
+        "maketrack" -> MakeTrackDialog(actions, item, onDismiss)
     }
 }
 

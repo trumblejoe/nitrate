@@ -1784,6 +1784,52 @@ class AppContainer(
         return found
     }
 
+    // ---- Track fixes (Companion `trackfixes`, admins): tags fixed in files, tracks made beside them ----
+
+    private fun filesOf(finding: dev.nitrate.core.diagnostics.HealthFinding) = (listOf(finding.item) + finding.related).associateBy { it.id }
+
+    /** Fixes the tags of every file in [finding], one at a time, each refusal kept with its reason. */
+    suspend fun fixTags(finding: dev.nitrate.core.diagnostics.HealthFinding): dev.nitrate.core.diagnostics.TrackFixOutcome {
+        val files = filesOf(finding)
+        val done = mutableListOf<dev.nitrate.core.diagnostics.TrackFix>()
+        val refused = mutableListOf<Pair<String, String>>()
+        for ((itemId, changes) in finding.tagFixes) {
+            val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
+            runCatching { server.fixTags(itemId, changes) }
+                .onSuccess { done += it }
+                .onFailure { refused += label to (it.message ?: "The server could not make this change.") }
+        }
+        return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
+    }
+
+    /** Makes a signs and songs track beside every file in [finding], from the full track it names. */
+    suspend fun makeSigns(finding: dev.nitrate.core.diagnostics.HealthFinding): dev.nitrate.core.diagnostics.TrackFixOutcome {
+        val files = filesOf(finding)
+        val done = mutableListOf<dev.nitrate.core.diagnostics.TrackFix>()
+        val refused = mutableListOf<Pair<String, String>>()
+        for ((itemId, source) in finding.signsFrom) {
+            val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
+            runCatching { server.makeTrack(itemId, dev.nitrate.core.diagnostics.TrackFixes.SIGNS, source) }
+                .onSuccess { done += it }
+                .onFailure { refused += label to (it.message ?: "The server could not make this track.") }
+        }
+        return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
+    }
+
+    /** Makes a [kind] track (signs and songs, or foreign-language lines) beside [item]'s video from its full subtitle track [sourceIndex]. */
+    suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix =
+        server.makeTrack(item.id, kind, sourceIndex)
+
+    /** The changes made to files, newest first, each with its title's name (episodes by number, never their names). */
+    suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, String>> {
+        val fixes = server.trackFixes().take(100)
+        val names = fixes.map { it.itemId }.distinct().associateWith { id -> runCatching { dev.nitrate.core.diagnostics.HealthLabels.of(server.getItem(id)) }.getOrNull() }
+        return fixes.map { it to (names[it.itemId] ?: "A title") }
+    }
+
+    /** Undoes a change made to a file: the tags put back, or the made track removed. */
+    suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = server.undoTrackFix(id)
+
     /** Carries out a health fix that changes the server (admins); the others open a screen. */
     suspend fun applyHealthFix(finding: dev.nitrate.core.diagnostics.HealthFinding, fix: dev.nitrate.core.diagnostics.HealthFix) = when (fix) {
         dev.nitrate.core.diagnostics.HealthFix.FIND_IMAGES -> server.refreshItem(finding.item.id, dev.nitrate.core.admin.RefreshMode.MISSING, replaceImages = false, regenerateTrickplay = false)

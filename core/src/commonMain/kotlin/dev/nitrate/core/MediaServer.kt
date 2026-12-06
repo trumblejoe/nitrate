@@ -453,6 +453,18 @@ interface MediaServer {
     /** Sends this person's own most chosen way per original language, for the household's counts (counts only). */
     suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {}
 
+    /** Sets [itemId]'s tracks' default and forced tags in its MKV file (Companion `trackfixes`, admins); throws [dev.nitrate.core.diagnostics.TrackFixRefused] with the reason. */
+    suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+
+    /** Makes a signs and songs or foreign-language lines track beside [itemId]'s video from its full subtitle track [sourceIndex]. */
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+
+    /** Every change made to files through the track fixes, newest first. */
+    suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> = emptyList()
+
+    /** Undoes a track fix: the tags put back, or the made track removed. */
+    suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+
     /** The account's language settings (Jellyfin's profile → Playback and Subtitles). */
     suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages = dev.nitrate.core.playback.AccountLanguages()
 

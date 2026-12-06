@@ -205,6 +205,19 @@ class FakeServer : MediaServer {
         householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(others + line.copy(way = way))
     }
     override suspend fun accountLanguages() = dev.nitrate.core.playback.AccountLanguages("eng", "eng")
+    /** Changes made to files through the track fixes (Companion `trackfixes`): one tags fix and one made track, the second undone. */
+    val trackFixesMade = mutableListOf(
+        dev.nitrate.core.diagnostics.TrackFix("fx1", 1_765_000_000_000L, "joe", "h-e5", "tags", listOf(dev.nitrate.core.diagnostics.TagChangeMade(3, false, true, false, false))),
+        dev.nitrate.core.diagnostics.TrackFix("fx2", 1_765_000_100_000L, "joe", "m1", dev.nitrate.core.diagnostics.TrackFixes.SIGNS, madeFile = "Harbour Lights.eng.Signs and songs.forced.ass", lines = 42, undone = true),
+    )
+    override suspend fun trackFixes() = trackFixesMade.toList()
+    override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) =
+        dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_200_000L, "joe", itemId, "tags",
+            changes.map { dev.nitrate.core.diagnostics.TagChangeMade(it.index, true, true, it.default ?: true, it.forced ?: true) }).also { trackFixesMade.add(0, it) }
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int) =
+        dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_300_000L, "joe", itemId, kind, lines = 37).also { trackFixesMade.add(0, it) }
+    override suspend fun undoTrackFix(id: String) = trackFixesMade.first { it.id == id }.copy(undone = true).also { u -> trackFixesMade.replaceAll { if (it.id == id) u else it } }
+
 
     /** What [mediaSource]'s subtitles hold: track 3 every line, track 4 the signs and songs. */
     override suspend fun trackFacts(itemId: String) = dev.nitrate.core.playback.TrackFacts(itemId, 24 * 60_000L, listOf(

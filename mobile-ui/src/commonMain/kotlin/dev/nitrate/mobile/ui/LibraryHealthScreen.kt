@@ -35,7 +35,33 @@ import dev.nitrate.core.diagnostics.HealthFinding
 import dev.nitrate.core.diagnostics.HealthFix
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.MediaItem
+import dev.nitrate.core.diagnostics.TrackFix
+import dev.nitrate.core.diagnostics.TrackFixOutcome
+import dev.nitrate.core.diagnostics.TrackFixes
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.track_change_line
+import dev.nitrate.mobile.ui.res.track_change_undo
+import dev.nitrate.mobile.ui.res.track_changes
+import dev.nitrate.mobile.ui.res.track_changes_empty
+import dev.nitrate.mobile.ui.res.track_fix_all
+import dev.nitrate.mobile.ui.res.track_fix_all_title
+import dev.nitrate.mobile.ui.res.track_fix_files
+import dev.nitrate.mobile.ui.res.track_fix_refused
+import dev.nitrate.mobile.ui.res.track_fix_tags_note
+import dev.nitrate.mobile.ui.res.track_fix_tags_title
+import dev.nitrate.mobile.ui.res.track_fixed
+import dev.nitrate.mobile.ui.res.track_made
+import dev.nitrate.mobile.ui.res.track_make_files
+import dev.nitrate.mobile.ui.res.track_make_signs_note
+import dev.nitrate.mobile.ui.res.track_make_signs_title
+import dev.nitrate.mobile.ui.res.working
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Library health (Settings, admins): checks a library for missing artwork, descriptions and
@@ -59,6 +85,29 @@ fun LibraryHealthScreen(actions: AppActions) {
     var open by remember { mutableStateOf(container.lastHealth?.second?.keys?.firstOrNull()) }
     val done = remember { mutableStateOf(setOf<String>()) }
     var merging by remember { mutableStateOf<HealthFinding?>(null) }
+    // Fixing tags and making tracks (admins with the Companion's track fixes; not in easy mode).
+    val companion by container.companion.collectAsState()
+    val fixesFiles = admin && companion?.features?.contains(TrackFixes.FEATURE) == true && !LocalDisplayPrefs.current.easyMode
+    var confirmTags by remember { mutableStateOf<List<HealthFinding>?>(null) }
+    var confirmSigns by remember { mutableStateOf<HealthFinding?>(null) }
+    var working by remember { mutableStateOf(false) }
+    val results = remember { mutableStateOf(mapOf<String, String>()) }
+    var changes by remember { mutableStateOf<List<Pair<TrackFix, String>>?>(null) }
+    var showChanges by remember { mutableStateOf(false) }
+    suspend fun outcome(o: TrackFixOutcome, made: Boolean): String =
+        (listOf(if (made) getPluralString(Res.plurals.track_made, o.done.size, o.done.size) else getPluralString(Res.plurals.track_fixed, o.done.size, o.done.size)) +
+            o.refused.map { (label, why) -> getString(Res.string.track_fix_refused, label, why) }).joinToString("\n")
+    fun runTags(list: List<HealthFinding>) {
+        working = true
+        scope.launch {
+            for (f in list) {
+                val o = container.fixTags(f)
+                results.value = results.value + ("${f.check}:${f.item.id}" to outcome(o, made = false))
+                if (o.refused.isEmpty()) done.value = done.value + "${f.check}:${f.item.id}"
+            }
+            working = false
+        }
+    }
     fun check() {
         checking = true
         error = null
@@ -74,6 +123,8 @@ fun LibraryHealthScreen(actions: AppActions) {
             HealthFix.IDENTIFY -> actions.nav.navigate(ManageItemRoute(f.item.id))
             HealthFix.HOW_IT_PLAYS, HealthFix.OPEN -> actions.nav.navigate(DetailsRoute(f.item.id))
             HealthFix.MERGE -> merging = f
+            HealthFix.FIX_TAGS -> confirmTags = listOf(f)
+            HealthFix.MAKE_SIGNS -> confirmSigns = f
             else -> scope.launch {
                 runCatching { container.applyHealthFix(f, x) }
                     .onSuccess { done.value = done.value + "${f.check}:${f.item.id}" }
@@ -95,6 +146,11 @@ fun LibraryHealthScreen(actions: AppActions) {
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (found?.isEmpty() == true) Text("No problems found.", color = accentColor())
+                if (fixesFiles) TextButton(onClick = {
+                    showChanges = true
+                    scope.launch { changes = runCatching { container.trackFixes() }.getOrDefault(emptyList()) }
+                }) { Text(stringResource(Res.string.track_changes)) }
+                if (working) Text(stringResource(Res.string.working), style = MaterialTheme.typography.bodySmall)
             }
         }
         found?.forEach { (check, list) ->
@@ -110,6 +166,13 @@ fun LibraryHealthScreen(actions: AppActions) {
                     Text(if (open == check) "▲" else "▼", color = accentColor())
                 }
             }
+            // Every listed file's tags fixed at once, after asking.
+            val fixable = list.filter { it.tagFixes.isNotEmpty() && "${it.check}:${it.item.id}" !in done.value }
+            if (open == check && fixesFiles && fixable.size > 1) item(key = "all-$check") {
+                OutlinedButton(onClick = { confirmTags = fixable }, enabled = !working, modifier = Modifier.padding(horizontal = ScreenPadding + 8.dp)) {
+                    Text(stringResource(Res.string.track_fix_all))
+                }
+            }
             if (open == check) items(list, key = { "$check:${it.item.id}" }) { f ->
                 val fixed = "${f.check}:${f.item.id}" in done.value
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding + 8.dp, vertical = 6.dp)) {
@@ -117,8 +180,9 @@ fun LibraryHealthScreen(actions: AppActions) {
                     Text(f.label, style = MaterialTheme.typography.bodyLarge)
                     Text(if (fixed) "Request sent to the server. It will update shortly." else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
                     f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
+                    results.value["${f.check}:${f.item.id}"]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        f.fixes.filter { admin || !it.needsAdmin }.forEach { x ->
+                        f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) { Text(x.label) }
                         }
                         if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) TextButton(onClick = { fix(f, HealthFix.OPEN) }) { Text("Open") }
@@ -128,6 +192,72 @@ fun LibraryHealthScreen(actions: AppActions) {
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = NavBarClearance)) }
     }
+    confirmTags?.let { list ->
+        val files = list.sumOf { it.tagFixes.size }
+        NitrateDialog(
+            onDismissRequest = { confirmTags = null },
+            title = { Text(if (list.size == 1) stringResource(Res.string.track_fix_tags_title, list.single().label) else stringResource(Res.string.track_fix_all_title)) },
+            text = {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Each change once, in words: "English · Full: Forced → not forced".
+                    items(list.flatMap { f -> f.tagFixes.values.flatten().map { "${it.label}: ${it.describe}" } }.distinct()) { Text(it) }
+                    item { Text(stringResource(Res.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirmTags = null; runTags(list) }) { Text(pluralStringResource(Res.plurals.track_fix_files, files, files)) } },
+            dismissButton = { TextButton(onClick = { confirmTags = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    confirmSigns?.let { f ->
+        val files = f.signsFrom.size
+        NitrateDialog(
+            onDismissRequest = { confirmSigns = null },
+            title = { Text(stringResource(Res.string.track_make_signs_title, f.label)) },
+            text = { Text(stringResource(Res.string.track_make_signs_note)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSigns = null
+                    working = true
+                    scope.launch {
+                        val o = container.makeSigns(f)
+                        results.value = results.value + ("${f.check}:${f.item.id}" to outcome(o, made = true))
+                        if (o.refused.isEmpty()) done.value = done.value + "${f.check}:${f.item.id}"
+                        working = false
+                    }
+                }) { Text(pluralStringResource(Res.plurals.track_make_files, files, files)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSigns = null }) { Text(stringResource(Res.string.cancel)) } },
+        )
+    }
+    if (showChanges) NitrateDialog(
+        onDismissRequest = { showChanges = false },
+        title = { Text(stringResource(Res.string.track_changes)) },
+        text = {
+            val list = changes
+            when {
+                list == null -> CircularProgressIndicator()
+                list.isEmpty() -> Text(stringResource(Res.string.track_changes_empty))
+                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(list, key = { it.first.id }) { (fix, name) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(name, style = MaterialTheme.typography.bodyLarge)
+                                Text(stringResource(Res.string.track_change_line, fix.summary, fix.user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (!fix.undone) TextButton(onClick = {
+                                scope.launch {
+                                    runCatching { container.undoTrackFix(fix.id) }
+                                        .onFailure { e -> error = e.message }
+                                    changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
+                                }
+                            }) { Text(stringResource(Res.string.track_change_undo)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showChanges = false }) { Text(stringResource(Res.string.close)) } },
+    )
     merging?.let { f ->
         NitrateDialog(
             onDismissRequest = { merging = null },
