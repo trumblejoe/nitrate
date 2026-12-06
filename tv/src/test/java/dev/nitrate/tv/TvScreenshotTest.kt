@@ -2344,7 +2344,7 @@ class TvScreenshotTest {
     }
 
     /** Changes made to files: a made track that copies its full track is flagged first, with Remove 1 flagged track. */
-    @Test fun trackFixChangesFlagged() = shoot("tv-track-fix-changes-flagged", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+    @Test fun trackFixChangesFlagged() = shoot("tv-track-fix-changes-flagged", setup = { c -> trackFixes(c); c.refreshAccount(); c.refreshCompanionForTests() }, act = {
         compose.onAllNodes(androidx.compose.ui.test.hasText("Changes made to files") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))
             .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         settle(200)
