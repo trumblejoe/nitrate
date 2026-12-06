@@ -38,7 +38,11 @@ public static class TrackMeasure
     /// </summary>
     public static SubtitleFacts FromPackets(int index, IReadOnlyList<(long StartMs, long? DurationMs, int Bytes)> packets, long runtimeMs)
     {
-        var sorted = packets.OrderBy(p => p.StartMs).ToList();
+        // One display set per moment: inside a video each is one packet, but a .sup file beside it
+        // lists every part of the set (composition, window, palette, picture, end) on its own.
+        var sorted = packets.GroupBy(p => p.StartMs)
+            .Select(g => (StartMs: g.Key, DurationMs: g.Max(p => p.DurationMs), Bytes: g.Sum(p => p.Bytes)))
+            .OrderBy(p => p.StartMs).ToList();
         var spans = new List<(long Start, long End)>();
         for (var i = 0; i < sorted.Count; i++)
         {

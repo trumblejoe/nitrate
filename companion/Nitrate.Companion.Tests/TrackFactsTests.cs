@@ -95,6 +95,24 @@ public class TrackFactsTests
     }
 
     [Fact]
+    public void ASupFileBesideTheVideoListsEachPartOfADisplaySet()
+    {
+        // As ffprobe lists a .sup: composition, window, palette, picture and end at one moment, then
+        // the clearing set's composition, window and end. The same 300 lines as inside a video.
+        var packets = new List<(long, long?, int)>();
+        for (var i = 0; i < 300; i++)
+        {
+            var start = i * (Runtime / 300);
+            packets.AddRange(new (long, long?, int)[] { (start, null, 22), (start, null, 13), (start, null, 10), (start, null, 3900), (start, null, 3) });
+            packets.AddRange(new (long, long?, int)[] { (start + 2500, null, 14), (start + 2500, null, 13), (start + 2500, null, 3) });
+        }
+
+        var facts = TrackMeasure.FromPackets(6, packets, Runtime);
+        Assert.Equal(300, facts.Lines);
+        Assert.InRange(facts.SpokenMs, 300 * 2400L, 300 * 2600L);
+    }
+
+    [Fact]
     public void ReadingsAreKeptPerFileVersion()
     {
         var store = new TrackFactsStore(new Nitrate.Companion.Storage.CompanionDb(":memory:"));

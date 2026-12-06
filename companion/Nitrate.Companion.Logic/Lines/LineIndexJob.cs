@@ -319,7 +319,13 @@ public class LineIndexJob : IScheduledTask
             {
                 if (PictureCodecs.Contains(s.Codec ?? string.Empty))
                 {
-                    if (!s.IsExternal && _encoder != null && !string.IsNullOrEmpty(item.Path))
+                    if (s.IsExternal && _encoder != null && !string.IsNullOrEmpty(s.Path) && File.Exists(s.Path))
+                    {
+                        // A picture subtitle file beside the video (.sup, .idx/.sub): small, its only stream read.
+                        var packets = await PacketsAsync(s.Path, 0, cancellationToken).ConfigureAwait(false);
+                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, packets, runtimeMs));
+                    }
+                    else if (!s.IsExternal && _encoder != null && !string.IsNullOrEmpty(item.Path))
                     {
                         var packets = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PacketsAsync(item.Path, s.Index, cancellationToken), cancellationToken).ConfigureAwait(false);
                         measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, packets, runtimeMs));
