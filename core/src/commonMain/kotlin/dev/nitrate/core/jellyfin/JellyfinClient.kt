@@ -2210,7 +2210,13 @@ class JellyfinClient(
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
     override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) = companionApi.makeTrack(itemId, kind, sourceIndex, previewId)
     override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.previewTrack(itemId, kind, sourceIndex)
-    override suspend fun foreignLines(itemId: String, index: Int) = companionApi.foreignLines(itemId, index)
+    override suspend fun smartLines(itemId: String, index: Int) =
+        if (companionHas("smartlines")) companionApi.smartLines(itemId, index) else dev.nitrate.core.playback.SmartLines.NONE
+    override suspend fun householdLook(showId: String): dev.nitrate.core.playback.HouseholdLook? =
+        if (companionHas("smartlines")) runCatching { companionApi.householdLook(showId) }.getOrNull() else null
+    override suspend fun setMyLooks(looks: Map<String, Pair<dev.nitrate.core.playback.SubtitleLook?, Long?>>) {
+        if (companionHas("smartlines")) companionApi.setMyLooks(looks)
+    }
     override suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String) = companionApi.saveStyledTrack(itemId, sourceIndex, script)
     override suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> =
         if (companionHas(dev.nitrate.core.diagnostics.TrackFixes.FEATURE)) companionApi.trackFixes() else emptyList()

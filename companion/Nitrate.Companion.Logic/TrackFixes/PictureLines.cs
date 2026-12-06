@@ -1,0 +1,414 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+using Jellyfin.Data.Enums;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.MediaEncoding;
+using MediaBrowser.Model.Entities;
+using Microsoft.Extensions.Logging;
+
+namespace Nitrate.Companion.TrackFixes;
+
+/// <summary>
+/// What the picture says for smart subtitle styling, read once per file version and kept in the
+/// Companion's database (kind <c>picturelines</c>; nothing written to the library): where each sign
+/// line's sign is (its place, slant, colours and any slow pan; stage 2), and when writing sits low in
+/// the picture where subtitles go (stage 3). Read when someone plays a title in the smart look (asked
+/// through the Lines call, one title at a time, before the nightly tasks), and overnight for the
+/// newest titles within a budget (after "Index spoken lines").
+/// </summary>
+public class PictureLines
+{
+    /// <summary>The record kind.</summary>
+    public const string Kind = "picturelines";
+
+    /// <summary>At most this many sign lines a track are looked at (an episode usually has 10 to 50).</summary>
+    public const int MaxSigns = 80;
+
+    /// <summary>Sign lines shorter than this are left at the top (too brief to look at).</summary>
+    public const long MinSignMs = 700;
+
+    /// <summary>At most this many titles a night are read ahead.</summary>
+    public const int NightTitles = 40;
+
+    /// <summary>A night's reading stops after this long.</summary>
+    public static readonly TimeSpan NightBudget = TimeSpan.FromMinutes(90);
+
+    private const string Owner = "server";
+    private static readonly JsonSerializerOptions Json = new();
+
+    private readonly Nitrate.Companion.Storage.CompanionDb _db;
+    private readonly ILibraryManager _library;
+    private readonly IMediaSourceManager _sources;
+    private readonly Nitrate.Companion.Lines.LineIndexJob _subtitles;
+    private readonly IMediaEncoder? _encoder;
+    private readonly TimeProvider _time;
+    private readonly ILogger<PictureLines> _log;
+    private readonly ConcurrentDictionary<string, byte> _asked = new();
+    private readonly SemaphoreSlim _one = new(1, 1);
+
+    /// <summary>Initializes a new instance of the <see cref="PictureLines"/> class.</summary>
+    public PictureLines(Nitrate.Companion.Storage.CompanionDb db, ILibraryManager library, IMediaSourceManager sources, Nitrate.Companion.Lines.LineIndexJob subtitles, TimeProvider time, ILogger<PictureLines> log, IMediaEncoder? encoder = null)
+    {
+        _db = db;
+        _library = library;
+        _sources = sources;
+        _subtitles = subtitles;
+        _time = time;
+        _log = log;
+        _encoder = encoder;
+    }
+
+    /// <summary>One title's low writing, kept per file version.</summary>
+    /// <param name="Version">The file version read.</param>
+    /// <param name="Spans">The stretches with writing low in the picture (ms).</param>
+    public record LowRecord(string Version, IReadOnlyList<long[]> Spans);
+
+    /// <summary>One track's sign placements, kept per file version.</summary>
+    /// <param name="Version">The file version read.</param>
+    /// <param name="Signs">Each placed sign line.</param>
+    public record SignsRecord(string Version, IReadOnlyList<SignPlaceOut> Signs);
+
+    /// <summary>A title's version as read: when it changed and its streams (another file, or tracks added, reads it again).</summary>
+    public static string VersionOf(BaseItem item, IEnumerable<MediaStream> streams) =>
+        string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+
+    /// <summary>Whether [stream] is a plain text track smart styling draws (not ASS/SSA, kept as made).</summary>
+    public static bool IsPlainText(MediaStream stream) =>
+        stream.Type == MediaStreamType.Subtitle && stream.IsTextSubtitleStream && (stream.Codec ?? string.Empty).ToLowerInvariant() is not ("ass" or "ssa");
+
+    /// <summary>
+    /// What is kept for [itemId]'s track [index] at the file's current version: the sign placements
+    /// and the low writing, each null when not read yet.
+    /// </summary>
+    public (IReadOnlyList<SignPlaceOut>? Signs, IReadOnlyList<(long StartMs, long EndMs)>? Low) Kept(Guid itemId, int index)
+    {
+        if (_library.GetItemById(itemId) is not { } item)
+        {
+            return (null, null);
+        }
+
+        var version = VersionOf(item, _sources.GetMediaStreams(itemId));
+        var low = Read<LowRecord>(LowKey(itemId)) is { } l && l.Version == version ? l.Spans.Select(s => (s[0], s[1])).ToList() : null;
+        var signs = Read<SignsRecord>(SignsKey(itemId, index)) is { } s && s.Version == version ? s.Signs : null;
+        return (signs, low);
+    }
+
+    /// <summary>
+    /// Asks for [itemId]'s track [index] to be read (someone is watching it in the smart look): once,
+    /// in the background, one title at a time, before the nightly tasks. Nothing when it's kept or
+    /// already asked for.
+    /// </summary>
+    public void Ask(Guid itemId, int index)
+    {
+        if (_encoder == null || !_asked.TryAdd(SignsKey(itemId, index), 0))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _one.WaitAsync().ConfigureAwait(false);
+                try
+                {
+                    using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(20));
+                    await ReadAsync(itemId, index, priority: true, limit.Token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    _one.Release();
+                }
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                _log.LogWarning("Smart subtitles: couldn't read the picture of {Item}: {Message}", itemId, e.Message);
+            }
+            finally
+            {
+                _asked.TryRemove(SignsKey(itemId, index), out _);
+            }
+        });
+    }
+
+    /// <summary>Reads [itemId]'s low writing and track [index]'s signs where not kept for this file version.</summary>
+    public async Task ReadAsync(Guid itemId, int index, bool priority, CancellationToken cancellationToken)
+    {
+        if (_encoder == null || _library.GetItemById(itemId) is not Video item || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        {
+            return;
+        }
+
+        var streams = _sources.GetMediaStreams(itemId).ToList();
+        var version = VersionOf(item, streams);
+        var video = streams.FirstOrDefault(s => s.Type == MediaStreamType.Video);
+        var aspect = video is { Width: > 0, Height: > 0 } ? (double)video.Width.Value / video.Height.Value : 16.0 / 9.0;
+        var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+
+        if (Read<LowRecord>(LowKey(itemId)) is not { } low || low.Version != version)
+        {
+            var keyframes = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => LowBandAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
+            var spans = LowText.Spans(keyframes, runtimeMs);
+            Put(LowKey(itemId), new LowRecord(version, spans.Select(s => new[] { s.StartMs, s.EndMs }).ToList()));
+            _log.LogInformation("Smart subtitles: {Name} has writing low in the picture {Count} times", item.Name, spans.Count);
+        }
+
+        var stream = streams.FirstOrDefault(s => s.Index == index);
+        if (stream == null || !IsPlainText(stream) || (Read<SignsRecord>(SignsKey(itemId, index)) is { } kept && kept.Version == version))
+        {
+            return;
+        }
+
+        var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, stream, cancellationToken, priority).ConfigureAwait(false);
+        var lines = SignLines(TrackPicking.Read(text, extension).Cues);
+        var placed = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(
+            async () =>
+            {
+                var output = new List<SignPlaceOut>();
+                foreach (var line in lines)
+                {
+                    var found = new List<TextBox?>();
+                    foreach (var share in SignPlacing.Moments)
+                    {
+                        var at = line.StartMs + (long)((line.EndMs - line.StartMs) * share);
+                        var rgb = await FrameAsync(item.Path, at, cancellationToken).ConfigureAwait(false);
+                        found.Add(rgb == null ? null : PictureText.Find(rgb, null, PictureText.Width, PictureText.Height, aspect));
+                    }
+
+                    if (SignPlacing.Place(line.StartMs, line.EndMs, found) is { } place)
+                    {
+                        output.Add(place);
+                    }
+                }
+
+                return output;
+            },
+            cancellationToken,
+            priority).ConfigureAwait(false);
+        Put(SignsKey(itemId, index), new SignsRecord(version, placed));
+        _log.LogInformation("Smart subtitles: placed {Placed} of {Signs} sign lines on {Name}'s pictures", placed.Count, lines.Count, item.Name);
+    }
+
+    /// <summary>
+    /// The lines of a plain text track worth looking for a sign under: placed at the top, or reading
+    /// like a sign (short, in capitals), long enough to look at; at most <see cref="MaxSigns"/>.
+    /// </summary>
+    public static IReadOnlyList<RawCue> SignLines(IReadOnlyList<RawCue> cues) =>
+        TrackPicking.Signs(cues)
+            .Where(p => p.Why is "placed at the top" or "reads like a sign")
+            .Select(p => p.Cue)
+            .Where(c => c.EndMs - c.StartMs >= MinSignMs)
+            .Take(MaxSigns)
+            .ToList();
+
+    /// <summary>
+    /// Reads ahead overnight (after "Index spoken lines"): the newest films and episodes with a plain
+    /// text track not read yet, each household language's track, within <see cref="NightTitles"/> and
+    /// <see cref="NightBudget"/>.
+    /// </summary>
+    public async Task NightAsync(CancellationToken cancellationToken)
+    {
+        if (_encoder == null)
+        {
+            return;
+        }
+
+        var until = _time.GetUtcNow() + NightBudget;
+        var items = _library.GetItemList(new InternalItemsQuery
+        {
+            IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
+            Recursive = true,
+            IsVirtualItem = false,
+            OrderBy = new[] { (ItemSortBy.DateCreated, Jellyfin.Database.Implementations.Enums.SortOrder.Descending) },
+            Limit = 400,
+        });
+        var read = 0;
+        foreach (var item in items)
+        {
+            if (read >= NightTitles || _time.GetUtcNow() > until)
+            {
+                break;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var streams = _sources.GetMediaStreams(item.Id).ToList();
+            var version = VersionOf(item, streams);
+            var tracks = Nitrate.Companion.Lines.LineIndexJob.Pick(streams).Where(IsPlainText).ToList();
+            var due = tracks.Where(t => Read<SignsRecord>(SignsKey(item.Id, t.Index)) is not { } s || s.Version != version).ToList();
+            if (due.Count == 0)
+            {
+                continue;
+            }
+
+            try
+            {
+                foreach (var t in due)
+                {
+                    await ReadAsync(item.Id, t.Index, priority: false, cancellationToken).ConfigureAwait(false);
+                }
+
+                read++;
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                _log.LogWarning("Smart subtitles: couldn't read the picture of {Name}: {Message}", item.Name, e.Message);
+            }
+        }
+    }
+
+    /** ffmpeg's arguments for one frame of [path] at [atMs], <see cref="PictureText.Width"/>×<see cref="PictureText.Height"/> RGB on its output. */
+    public static IReadOnlyList<string> FrameArguments(string path, long atMs) => new[]
+    {
+        "-v", "error", "-ss", (atMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
+        "-frames:v", "1", "-vf", $"scale={PictureText.Width}:{PictureText.Height}:flags=area,format=rgb24", "-f", "rawvideo", "-",
+    };
+
+    /**
+     * ffmpeg's arguments for the bottom band of every keyframe of [path] (only keyframes decoded, no
+     * deblocking), <see cref="LowText.Width"/>×<see cref="LowText.Height"/> grey on its output, each
+     * frame's time logged by <c>showinfo</c>.
+     */
+    public static IReadOnlyList<string> LowBandArguments(string path)
+    {
+        var band = FormattableString.Invariant($"crop=iw:trunc(ih*{LowText.BandBottom - LowText.BandTop:0.###}/2)*2:0:trunc(ih*{LowText.BandTop:0.###}/2)*2,showinfo,scale={LowText.Width}:{LowText.Height}:flags=area,format=gray");
+        return new[]
+        {
+            "-hide_banner", "-nostdin", "-nostats", "-loglevel", "info", "-skip_frame", "nokey", "-skip_loop_filter", "all",
+            "-i", path, "-an", "-sn", "-dn", "-map", "0:v:0", "-fps_mode", "passthrough", "-vf", band, "-f", "rawvideo", "-",
+        };
+    }
+
+    private static string LowKey(Guid itemId) => itemId.ToString("N", CultureInfo.InvariantCulture);
+
+    private static string SignsKey(Guid itemId, int index) => $"{itemId:N}:{index}";
+
+    private T? Read<T>(string key)
+        where T : class
+    {
+        try
+        {
+            return _db.Record(Kind, Owner, key) is { } json ? JsonSerializer.Deserialize<T>(json, Json) : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private void Put<T>(string key, T value) => _db.PutRecord(Kind, Owner, key, JsonSerializer.Serialize(value, Json), _time.GetUtcNow().ToUnixTimeMilliseconds());
+
+    /// <summary>One frame at [atMs], <see cref="PictureText.Width"/>×<see cref="PictureText.Height"/> RGB; null when it couldn't be read.</summary>
+    private async Task<byte[]?> FrameAsync(string path, long atMs, CancellationToken cancellationToken)
+    {
+        var size = PictureText.Width * PictureText.Height * 3;
+        var bytes = await RunAsync(FrameArguments(path, atMs), null, cancellationToken).ConfigureAwait(false);
+        return bytes.Length == size ? bytes : null;
+    }
+
+    /// <summary>The keyframes' bottom bands through the title, one ffmpeg run (keyframes only, nothing else decoded), each with its time.</summary>
+    private async Task<IReadOnlyList<(long AtMs, bool Writing)>> LowBandAsync(string path, CancellationToken cancellationToken)
+    {
+        var times = new List<double>();
+        var writing = new List<bool>();
+        await RunAsync(
+            LowBandArguments(path),
+            line =>
+            {
+                if (Nitrate.Companion.Credits.CreditScanJob.ShowInfoTime(line) is { } t)
+                {
+                    lock (times)
+                    {
+                        times.Add(t);
+                    }
+                }
+            },
+            cancellationToken,
+            LowText.Width * LowText.Height,
+            luma => writing.Add(LowText.HasWriting(luma))).ConfigureAwait(false);
+        lock (times)
+        {
+            return writing.Take(times.Count).Select((w, i) => ((long)Math.Round(times[i] * 1000), w)).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Runs the server's ffmpeg with [arguments]: its output whole, or with [frameSize] each frame of
+    /// that many bytes handed to [frame] as it arrives (one held at a time); each log line to [errorLine].
+    /// </summary>
+    private async Task<byte[]> RunAsync(IEnumerable<string> arguments, Action<string>? errorLine, CancellationToken cancellationToken, int frameSize = 0, Action<byte[]>? frame = null)
+    {
+        var info = new ProcessStartInfo(_encoder!.EncoderPath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in arguments)
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = Process.Start(info) ?? throw new InvalidOperationException("ffmpeg did not start");
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try
+            {
+                process.Kill(true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        var errors = Task.Run(
+            async () =>
+            {
+                while (await process.StandardError.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+                {
+                    errorLine?.Invoke(line);
+                }
+            },
+            CancellationToken.None);
+        using var memory = new MemoryStream();
+        if (frame != null && frameSize > 0)
+        {
+            var buffer = new byte[frameSize];
+            while (true)
+            {
+                var got = 0;
+                while (got < frameSize)
+                {
+                    var n = await process.StandardOutput.BaseStream.ReadAsync(buffer.AsMemory(got, frameSize - got), cancellationToken).ConfigureAwait(false);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    got += n;
+                }
+
+                if (got < frameSize)
+                {
+                    break;
+                }
+
+                frame(buffer);
+            }
+        }
+        else
+        {
+            await process.StandardOutput.BaseStream.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
+        }
+
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        await errors.ConfigureAwait(false);
+        return memory.ToArray();
+    }
+}

@@ -196,14 +196,37 @@ class DesktopPlayerSession(
     /** The player's subtitle look for this show (every episode): redrawn at once. */
     fun chooseSubtitleLook(look: dev.nitrate.core.playback.SubtitleLook) {
         showHasLook = true
+        _lookFromHousehold.value = false
         _subtitleLook.value = look
         _item.value?.let { item -> scope.launch { runCatching { container.rememberSubtitleLook(item, look) } } }
         applySubtitles()
     }
 
-    /** Reads the title's show's subtitle look (its own, else this PC's) before its subtitles are drawn. */
+    private val _subtitleAccent = MutableStateFlow<Long?>(null)
+
+    /** The colour picked for this show's foreign lines and songs (ARGB), or null for the household's or the artwork's. */
+    val subtitleAccent: StateFlow<Long?> = _subtitleAccent
+
+    private val _lookFromHousehold = MutableStateFlow(false)
+
+    /** Whether this show's look is the household's (this person hasn't picked one; someone else has). */
+    val lookFromHousehold: StateFlow<Boolean> = _lookFromHousehold
+
+    /** The colour for this show's foreign lines and songs (null: the household's, else the artwork's): redrawn once remembered. */
+    fun chooseSubtitleAccent(argb: Long?) {
+        val item = _item.value ?: return
+        _subtitleAccent.value = argb
+        scope.launch {
+            runCatching { container.rememberSubtitleAccent(item, argb) }
+            applySubtitles()
+        }
+    }
+
+    /** Reads the title's show's subtitle look (its own, else the household's, else this PC's) before its subtitles are drawn. */
     private suspend fun readLook(item: MediaItem) {
         val picked = runCatching { container.subtitleLookFor(item) }.getOrNull()
+        _lookFromHousehold.value = runCatching { container.subtitleLookIsHouseholds(item) }.getOrNull() == true
+        _subtitleAccent.value = runCatching { container.subtitleAccentFor(item) }.getOrNull()
         showHasLook = picked != null
         _subtitleLook.value = picked ?: container.playbackSettings.current().subtitleStyle.look
     }
@@ -235,14 +258,37 @@ class DesktopPlayerSession(
         }
     }
 
+    private var pictureWait: Job? = null
+
+    /**
+     * The Companion is reading [itemId]'s picture for smart styling (asked by the first look): asks
+     * again every two minutes, a few times, and redraws once it has read it.
+     */
+    private fun waitForPicture(itemId: String, index: Int) {
+        if (pictureWait?.isActive == true) return
+        pictureWait = scope.launch {
+            repeat(8) {
+                delay(120_000)
+                val p = _plan.value ?: return@launch
+                if (p.itemId != itemId || p.subtitleIndex != index) return@launch
+                if (runCatching { server.smartLines(itemId, index) }.getOrNull()?.pictureRead == true) {
+                    applySubtitles()
+                    return@launch
+                }
+            }
+        }
+    }
+
     /** The script to show for [stream] in a smart look, or null when the track's own shows as it is. */
     private suspend fun smartScript(p: PlaybackPlan, item: MediaItem, stream: dev.nitrate.core.model.MediaStream, look: dev.nitrate.core.playback.SubtitleLook, style: dev.nitrate.core.playback.SubtitleStyle): String? {
         val index = stream.index
         if (dev.nitrate.core.playback.isPlainTextSubtitle(stream.codec)) {
             val local = p.externalSubtitles.firstOrNull { it.streamIndex == index && !it.url.startsWith("http") }?.url
             val text = local?.let { java.io.File(it).readText() } ?: server.subtitleText(p.itemId, p.source, index, "srt")
-            val foreign = if (download != null) emptyList() else runCatching { server.foreignLines(p.itemId, index) }.getOrDefault(emptyList())
-            return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), foreign, style, look, container.showLookFor(item))
+            val lines = if (download != null) dev.nitrate.core.playback.SmartLines.NONE
+            else runCatching { server.smartLines(p.itemId, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
+            if (!lines.pictureRead) waitForPicture(p.itemId, index)
+            return dev.nitrate.core.playback.SmartSubtitles.toAss(dev.nitrate.core.playback.SmartSubtitles.parse(text), lines, style, look, container.showLookFor(item))
         }
         if (!dev.nitrate.core.playback.isStyledSubtitle(stream.codec)) return null
         val local = p.assScripts[index]

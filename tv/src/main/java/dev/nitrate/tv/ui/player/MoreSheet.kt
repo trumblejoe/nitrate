@@ -6,6 +6,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -415,6 +417,9 @@ internal fun SubtitleLookPage(
     look: dev.nitrate.core.playback.SubtitleLook,
     onLook: (dev.nitrate.core.playback.SubtitleLook) -> Unit,
     onSave: (suspend () -> Unit)?,
+    accent: Long? = null,
+    onAccent: ((Long?) -> Unit)? = null,
+    fromHousehold: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf<String?>(null) }
@@ -435,7 +440,20 @@ internal fun SubtitleLookPage(
             trailingContent = if (look == value) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
         )
     }
-    Text(stringResource(R.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(if (fromHousehold) R.string.subtitle_look_household else R.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The show's colour, for the smart look: each press steps to the next (From the artwork first).
+    if (onAccent != null && look == dev.nitrate.core.playback.SubtitleLook.SMART) {
+        val choices = listOf<dev.nitrate.core.playback.SubtitleAccent?>(null) + dev.nitrate.core.playback.SubtitleAccent.entries
+        val now = dev.nitrate.core.playback.SubtitleAccent.of(accent)
+        androidx.tv.material3.ListItem(
+            selected = false,
+            onClick = { onAccent(choices[(choices.indexOf(now) + 1).mod(choices.size)]?.argb) },
+            headlineContent = { Text(stringResource(R.string.subtitle_accent_title)) },
+            supportingContent = { Text(stringResource(R.string.subtitle_accent_note)) },
+            leadingContent = { AccentSwatch(now) },
+            trailingContent = { Text(accentName(now) + "  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
+        )
+    }
     if (onSave != null) {
         androidx.tv.material3.OutlinedButton(enabled = saving == null || saving == savedText, onClick = {
             saving = savingText
@@ -444,6 +462,34 @@ internal fun SubtitleLookPage(
         Text(saving ?: stringResource(R.string.subtitle_look_save_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** A round sample of a show's subtitle colour (the artwork's as a two-colour stand-in). */
+@Composable
+private fun AccentSwatch(accent: dev.nitrate.core.playback.SubtitleAccent?) {
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Box(
+        Modifier.size(28.dp).clip(shape).background(
+            if (accent == null) androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFFFFE9B0), Color(0xFF8CCBFF)))
+            else androidx.compose.ui.graphics.SolidColor(Color(accent.argb.toInt())),
+        ),
+    )
+}
+
+/** A subtitle colour's name, from the strings file. */
+@Composable
+internal fun accentName(accent: dev.nitrate.core.playback.SubtitleAccent?): String = stringResource(
+    when (accent) {
+        null -> R.string.subtitle_accent_auto
+        dev.nitrate.core.playback.SubtitleAccent.AMBER -> R.string.subtitle_accent_amber
+        dev.nitrate.core.playback.SubtitleAccent.EMBER -> R.string.subtitle_accent_ember
+        dev.nitrate.core.playback.SubtitleAccent.ROSE -> R.string.subtitle_accent_rose
+        dev.nitrate.core.playback.SubtitleAccent.VIOLET -> R.string.subtitle_accent_violet
+        dev.nitrate.core.playback.SubtitleAccent.SKY -> R.string.subtitle_accent_sky
+        dev.nitrate.core.playback.SubtitleAccent.TEAL -> R.string.subtitle_accent_teal
+        dev.nitrate.core.playback.SubtitleAccent.GREEN -> R.string.subtitle_accent_green
+        dev.nitrate.core.playback.SubtitleAccent.IVORY -> R.string.subtitle_accent_ivory
+    },
+)
 
 /** The [TitleStrip] label of a title's extras. */
 internal const val EXTRAS = "Extras"
@@ -485,6 +531,8 @@ internal fun rememberPlayerChoices(
     val findSubtitlesPage = stringResource(R.string.more_sheet_page_find_subtitles)
     val lookPage = stringResource(R.string.subtitle_look_page)
     val look by session.subtitleLook.collectAsState()
+    val accent by session.subtitleAccent.collectAsState()
+    val fromHousehold by session.lookFromHousehold.collectAsState()
     val subtitleOn = plan?.let { p -> p.source.streams.any { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == p.subtitleIndex } } == true
     val plainText = plan?.let { p -> p.source.streams.firstOrNull { it.kind == dev.nitrate.core.model.StreamKind.SUBTITLE && it.index == p.subtitleIndex } }
         ?.let { dev.nitrate.core.playback.isPlainTextSubtitle(it.codec) } == true
@@ -498,7 +546,7 @@ internal fun rememberPlayerChoices(
                 seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }) { Text(c.title + (c.detail?.let { " · $it" } ?: "")) } }
             }
         })
-        if (subtitleOn) add(lookPage to { _ -> SubtitleLookPage(look, session::chooseSubtitleLook, onSaveStyled.takeIf { plainText && look != dev.nitrate.core.playback.SubtitleLook.FILE && look != dev.nitrate.core.playback.SubtitleLook.MINE }) })
+        if (subtitleOn) add(lookPage to { _ -> SubtitleLookPage(look, session::chooseSubtitleLook, onSaveStyled.takeIf { plainText && look != dev.nitrate.core.playback.SubtitleLook.FILE && look != dev.nitrate.core.playback.SubtitleLook.MINE }, accent, session::chooseSubtitleAccent, fromHousehold) })
         add(findSubtitlesPage to { back -> SubtitleSearch(repository, session, onDone = { lang -> session.reloadWithNewSubtitle(lang); onDone() }, onBack = back) })
     }
     return PlayerChoices(

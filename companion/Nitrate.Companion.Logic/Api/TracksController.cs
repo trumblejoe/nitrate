@@ -16,6 +16,16 @@ namespace Nitrate.Companion.Api;
 /// <param name="Subtitles">Each subtitle track read.</param>
 public record TrackFactsOut(string ItemId, long RuntimeMs, IReadOnlyList<SubtitleFacts> Subtitles);
 
+/// <summary>A text subtitle track's lines as smart styling draws them.</summary>
+/// <param name="Spans">Stretches by kind: "foreign" (another language spoken) and "lowtext" (writing low in the picture, where subtitles go).</param>
+/// <param name="Signs">Sign lines placed on their sign in the picture.</param>
+/// <param name="PictureRead">Whether the picture has been read (false: being read now; ask again in a few minutes).</param>
+public record SmartLinesOut(IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut> Spans, IReadOnlyList<Nitrate.Companion.TrackFixes.SignPlaceOut> Signs, bool PictureRead);
+
+/// <summary>A person's own subtitle looks per show, sent by their apps.</summary>
+/// <param name="Looks">Show (or film) id → its look and colour.</param>
+public record MyLooksIn(Dictionary<string, MyLookIn>? Looks);
+
 /// <summary>What the admin sets for one language's household way.</summary>
 /// <param name="Way">The way's name, or null to follow the household.</param>
 public record HouseholdWayIn(string? Way);
@@ -44,11 +54,15 @@ public class TracksController : ControllerBase
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
     private readonly Nitrate.Companion.TrackFixes.TrackFixer? _fixer;
+    private readonly Nitrate.Companion.TrackFixes.PictureLines? _pictures;
+    private readonly HouseholdLooks? _looks;
 
     /// <summary>Initializes a new instance of the <see cref="TracksController"/> class.</summary>
-    public TracksController(TrackFactsStore facts, HouseholdWays ways, IUserManager users, ILibraryManager library, Nitrate.Companion.TrackFixes.TrackFixer? fixer = null)
+    public TracksController(TrackFactsStore facts, HouseholdWays ways, IUserManager users, ILibraryManager library, Nitrate.Companion.TrackFixes.TrackFixer? fixer = null, Nitrate.Companion.TrackFixes.PictureLines? pictures = null, HouseholdLooks? looks = null)
     {
+        _looks = looks;
         _fixer = fixer;
+        _pictures = pictures;
         _facts = facts;
         _ways = ways;
         _users = users;
@@ -77,14 +91,16 @@ public class TracksController : ControllerBase
     }
 
     /// <summary>
-    /// The stretches of [itemId]'s text subtitle track [index] spoken in another language, for smart
-    /// subtitle styling (worked out from the subtitles the first time, then kept); 404 for a title the
-    /// caller can't see or a track that isn't text.
+    /// [itemId]'s text subtitle track [index] as smart subtitle styling draws it: the stretches spoken
+    /// in another language (from the subtitles, the first time, then kept), when writing sits low in the
+    /// picture, and where each sign line's sign is. The picture is read once, in the background, the
+    /// first time it's asked for (PictureRead false until then). 404 for a title the caller can't see
+    /// or a track that isn't text.
     /// </summary>
     [HttpGet("Tracks/{itemId}/Lines/{index}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut>>> Lines([FromRoute] Guid itemId, [FromRoute] int index, CancellationToken cancellationToken)
+    public async Task<ActionResult<SmartLinesOut>> Lines([FromRoute] Guid itemId, [FromRoute] int index, CancellationToken cancellationToken)
     {
         if (Caller() is not { } user)
         {
@@ -97,14 +113,25 @@ public class TracksController : ControllerBase
             return NotFound();
         }
 
+        IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut> foreign;
         try
         {
-            return Ok(await _fixer.ForeignSpansAsync(itemId, index, cancellationToken).ConfigureAwait(false));
+            foreign = await _fixer.ForeignSpansAsync(itemId, index, cancellationToken).ConfigureAwait(false);
         }
         catch (Nitrate.Companion.TrackFixes.TrackFixException)
         {
             return NotFound();
         }
+
+        var (signs, low) = _pictures?.Kept(itemId, index) ?? (null, null);
+        var read = _pictures == null || (signs != null && low != null);
+        if (!read)
+        {
+            _pictures!.Ask(itemId, index);
+        }
+
+        var spans = foreign.Concat((low ?? Array.Empty<(long, long)>()).Select(s => new Nitrate.Companion.TrackFixes.TrackFixer.LineSpanOut(s.Item1, s.Item2, "lowtext"))).ToList();
+        return Ok(new SmartLinesOut(spans, signs ?? Array.Empty<Nitrate.Companion.TrackFixes.SignPlaceOut>(), read));
     }
 
     /// <summary>The readings of several titles (comma-separated <c>ids</c>, at most <see cref="MaxIds"/>): only those read and visible to the caller.</summary>
@@ -181,6 +208,43 @@ public class TracksController : ControllerBase
         }
 
         _ways.SetMine(user.Id, body?.Ways);
+        return NoContent();
+    }
+
+    /// <summary>
+    /// The household's subtitle look for a show (or film) the caller can see: the look and colour most
+    /// chosen by the people who picked one, and how many did (counts only, never who); 404 otherwise.
+    /// </summary>
+    [HttpGet("Looks/{showId}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public ActionResult<HouseholdLookOut> Look([FromRoute] Guid showId)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        var item = _library.GetItemById(showId);
+        if (item == null || !item.IsVisibleStandalone(user) || _looks == null)
+        {
+            return NotFound();
+        }
+
+        return Ok(_looks.For(showId, id => _users.GetUserById(id) != null));
+    }
+
+    /// <summary>Keeps the caller's own subtitle looks per show, for the household's.</summary>
+    [HttpPut("Looks/Mine")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public ActionResult SetMyLooks([FromBody] MyLooksIn body)
+    {
+        if (Caller() is not { } user)
+        {
+            return Unauthorized();
+        }
+
+        _looks?.SetMine(user.Id, body?.Looks);
         return NoContent();
     }
 

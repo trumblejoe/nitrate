@@ -1,0 +1,232 @@
+using Nitrate.Companion.TrackFixes;
+using Xunit;
+
+namespace Nitrate.Companion.Tests;
+
+public class PictureTextTests
+{
+    private const int W = PictureText.Width;
+    private const int H = PictureText.Height;
+
+    /// <summary>A frame of [back] with a row of [letters] letter-like shapes in [ink], centred at (cx, cy), slanted [angle] degrees clockwise; a soft gradient behind.</summary>
+    private static byte[] Frame((int R, int G, int B) back, (int R, int G, int B) ink, double cx, double cy, int letters, double angle = 0, int glyph = 12, (int X0, int Y0, int X1, int Y1)? sign = null, (int R, int G, int B)? signColour = null)
+    {
+        var rgb = new byte[W * H * 3];
+        var a = angle * Math.PI / 180;
+        var width = letters * glyph * 0.8;
+        for (var y = 0; y < H; y++)
+        {
+            for (var x = 0; x < W; x++)
+            {
+                var c = back;
+                c = (Math.Clamp(c.R + (y / 30), 0, 255), c.G, c.B);
+                if (sign is { } s && x >= s.X0 && x < s.X1 && y >= s.Y0 && y < s.Y1)
+                {
+                    c = signColour!.Value;
+                }
+
+                // Into the writing's own frame: along u, across v.
+                var (dx, dy) = (x - cx, y - cy);
+                var u = (dx * Math.Cos(a)) + (dy * Math.Sin(a)) + (width / 2);
+                var v = (-dx * Math.Sin(a)) + (dy * Math.Cos(a)) + (glyph / 2.0);
+                if (u >= 0 && u < width && v >= 0 && v < glyph)
+                {
+                    var gu = u % (glyph * 0.8);
+                    // Each letter: a box outline two pixels thick, with a bar down its middle on every other one.
+                    var inBox = gu < glyph * 0.6 && (gu < 2 || gu > (glyph * 0.6) - 2 || v < 2 || v > glyph - 2 || ((int)(u / (glyph * 0.8)) % 2 == 0 && Math.Abs(gu - (glyph * 0.3)) < 1));
+                    if (inBox)
+                    {
+                        c = ink;
+                    }
+                }
+
+                var i = ((y * W) + x) * 3;
+                rgb[i] = (byte)c.R;
+                rgb[i + 1] = (byte)c.G;
+                rgb[i + 2] = (byte)c.B;
+            }
+        }
+
+        return rgb;
+    }
+
+    [Fact]
+    public void LevelWritingIsFoundWithItsPlaceAndColours()
+    {
+        var frame = Frame((30, 40, 60), (250, 250, 250), 300, 90, 8, sign: (220, 70, 380, 112), signColour: (196, 22, 63));
+        var box = PictureText.Find(frame, null, W, H);
+        Assert.NotNull(box);
+        Assert.InRange(box!.X, 290.0 / W, 310.0 / W);
+        Assert.InRange(box.Y, 84.0 / H, 96.0 / H);
+        Assert.InRange(box.Angle, -3, 3);
+        // White writing on the red sign: the writing is the smaller, lighter part.
+        Assert.True(((box.Ink >> 16) & 0xFF) > 200 && (box.Ink & 0xFF) > 200);
+        Assert.True(((box.Back >> 16) & 0xFF) > 150 && (box.Back & 0xFF) < 100);
+    }
+
+    [Fact]
+    public void ASlantedSignIsMeasuredAsShown()
+    {
+        var box = PictureText.Find(Frame((20, 20, 30), (255, 230, 120), 240, 140, 10, angle: -8), null, W, H);
+        Assert.NotNull(box);
+        Assert.InRange(box!.Angle, -12, -4);
+    }
+
+    [Fact]
+    public void DarkWritingOnALightSignIsFoundToo()
+    {
+        var box = PictureText.Find(Frame((235, 235, 225), (20, 20, 20), 200, 120, 7), null, W, H);
+        Assert.NotNull(box);
+        Assert.True((box!.Ink & 0xFF) < 80);
+    }
+
+    [Fact]
+    public void APlainPictureHasNoWriting()
+    {
+        var rgb = new byte[W * H * 3];
+        for (var i = 0; i < W * H; i++)
+        {
+            rgb[i * 3] = (byte)(40 + (i / W / 3));
+            rgb[(i * 3) + 1] = 60;
+            rgb[(i * 3) + 2] = 90;
+        }
+
+        Assert.Null(PictureText.Find(rgb, null, W, H));
+    }
+
+    [Fact]
+    public void AStillSignIsPlacedWhereTheMomentsAgree()
+    {
+        TextBox Box(double x) => new(x, 0.3, 0.2, 0.05, 2, 0xFFFFFF, 0xC4163F, 3);
+        var place = SignPlacing.Place(1_000, 4_000, new TextBox?[] { Box(0.50), Box(0.51), null });
+        Assert.NotNull(place);
+        Assert.Equal("#FFFFFF", place!.Ink);
+        Assert.Equal("#C4163F", place.Back);
+        Assert.Null(place.X2);
+        Assert.InRange(place.X, 0.50, 0.51);
+    }
+
+    [Fact]
+    public void ASlowPanIsFollowedFromTheLinesStartToItsEnd()
+    {
+        TextBox Box(double x) => new(x, 0.3, 0.2, 0.05, 0, 0xFFFFFF, 0, 3);
+        var place = SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.40), Box(0.50), Box(0.60) });
+        Assert.NotNull(place);
+        Assert.Equal(0.3571, place!.X, 3);
+        Assert.Equal(0.6429, place.X2!.Value, 3);
+    }
+
+    [Fact]
+    public void WritingThatJumpsAboutOrChangesSizeIsNotPlaced()
+    {
+        TextBox Box(double x, double thick = 0.05) => new(x, 0.3, 0.2, thick, 0, 0xFFFFFF, 0, 3);
+        Assert.Null(SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.2), Box(0.7), Box(0.4) }));
+        Assert.Null(SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.5), Box(0.5, 0.12), null }));
+        Assert.Null(SignPlacing.Place(0, 1_000, new TextBox?[] { Box(0.5), null, null }));
+    }
+
+    [Fact]
+    public void BurnedInCaptionsLowInThePictureAreSeen()
+    {
+        var w = LowText.Width;
+        var h = LowText.Height;
+        var luma = new byte[w * h];
+        for (var i = 0; i < luma.Length; i++)
+        {
+            luma[i] = 35;
+        }
+
+        // A caption: white letters, 10 high, across the middle.
+        for (var x = 60; x < 260; x++)
+        {
+            for (var y = 22; y < 32; y++)
+            {
+                var gx = (x - 60) % 9;
+                if (gx < 7 && (gx < 2 || gx > 4 || y < 24 || y > 29))
+                {
+                    luma[(y * w) + x] = 240;
+                }
+            }
+        }
+
+        Assert.True(LowText.HasWriting(luma));
+        Assert.False(LowText.HasWriting(new byte[w * h]));
+    }
+
+    [Fact]
+    public void LowWritingBecomesStretchesUnlessItIsAlwaysThere()
+    {
+        var keyframes = new List<(long, bool)> { (0, false), (2_000, true), (4_000, true), (6_000, false), (20_000, true), (40_000, false) };
+        var spans = LowText.Spans(keyframes, 600_000);
+        Assert.Equal(new[] { (1_000L, 6_000L), (19_000L, 24_000L) }, spans);
+        Assert.Empty(LowText.Spans(keyframes, 20_000));
+    }
+
+    [Fact]
+    public void SignLinesAreThoseAtTheTopOrReadingLikeASign()
+    {
+        var cues = new List<RawCue>
+        {
+            new(0, 2_000, "Then we leave tonight."),
+            new(3_000, 5_000, "{\\an8}CLOSED"),
+            new(6_000, 8_000, "DOCKING BAY 3"),
+            new(9_000, 9_300, "EXIT"),
+            new(10_000, 12_000, "♪ Over the hills ♪"),
+        };
+        Assert.Equal(new long[] { 3_000, 6_000 }, PictureLines.SignLines(cues).Select(c => c.StartMs));
+    }
+}
+
+/// <summary>
+/// The picture reading's ffmpeg commands against a real video (runs with NITRATE_PICTURE_VIDEO naming
+/// a video with a white sign 2–6 s and a caption low in the picture 7–11 s, and ffmpeg on the path).
+/// </summary>
+public class PictureLinesFfmpegTests
+{
+    private static byte[] Run(IReadOnlyList<string> args, List<string>? log = null)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo("ffmpeg") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (var a in args)
+        {
+            info.ArgumentList.Add(a);
+        }
+
+        using var p = System.Diagnostics.Process.Start(info)!;
+        var err = Task.Run(() => p.StandardError.ReadToEnd());
+        using var m = new MemoryStream();
+        p.StandardOutput.BaseStream.CopyTo(m);
+        p.WaitForExit();
+        log?.AddRange(err.Result.Split('\n'));
+        return m.ToArray();
+    }
+
+    [Fact]
+    public void ASignAndALowCaptionAreFoundInARealVideo()
+    {
+        var video = Environment.GetEnvironmentVariable("NITRATE_PICTURE_VIDEO");
+        if (string.IsNullOrEmpty(video) || !File.Exists(video))
+        {
+            return;
+        }
+
+        var frame = Run(PictureLines.FrameArguments(video, 4_000));
+        Assert.Equal(PictureText.Width * PictureText.Height * 3, frame.Length);
+        var box = PictureText.Find(frame, null, PictureText.Width, PictureText.Height);
+        Assert.NotNull(box);
+        Assert.InRange(box!.Y, 0.2, 0.45);
+        // White writing, edged with the red sign.
+        Assert.True(((box.Ink >> 16) & 0xFF) > 235 && ((box.Ink >> 8) & 0xFF) > 225 && (box.Ink & 0xFF) > 225, box.Ink.ToString("X6"));
+        Assert.True(((box.Back >> 16) & 0xFF) > 150 && ((box.Back >> 8) & 0xFF) < 80, box.Back.ToString("X6"));
+
+        var log = new List<string>();
+        var bands = Run(PictureLines.LowBandArguments(video), log);
+        var times = log.Select(Nitrate.Companion.Credits.CreditScanJob.ShowInfoTime).Where(t => t != null).Select(t => (long)(t!.Value * 1000)).ToList();
+        var size = LowText.Width * LowText.Height;
+        Assert.Equal(times.Count, bands.Length / size);
+        var keyframes = times.Select((t, i) => (t, LowText.HasWriting(bands.AsSpan(i * size, size).ToArray()))).ToList();
+        // As in an episode: a 12 s clip with 4 s of captions would count as captions most of the time.
+        var spans = LowText.Spans(keyframes, 600_000);
+        Assert.Contains(spans, s => s.StartMs <= 8_000 && s.EndMs >= 10_000);
+        Assert.DoesNotContain(spans, s => s.EndMs < 6_000);
+    }
+}

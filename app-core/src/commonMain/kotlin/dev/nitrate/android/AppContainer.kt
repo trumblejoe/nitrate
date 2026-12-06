@@ -1391,6 +1391,12 @@ class AppContainer(
         override suspend fun setSubtitleLook(item: MediaItem, look: dev.nitrate.core.playback.SubtitleLook?) = rememberSubtitleLook(item, look)
 
         override suspend fun showLook(item: MediaItem) = showLookFor(item)
+
+        override suspend fun subtitleAccent(item: MediaItem) = subtitleAccentFor(item)
+
+        override suspend fun setSubtitleAccent(item: MediaItem, argb: Long?) = rememberSubtitleAccent(item, argb)
+
+        override suspend fun lookFromHousehold(item: MediaItem) = subtitleLookIsHouseholds(item)
     }
 
     /** Each show's artwork accent (ARGB) as the apps read it from its artwork (details page, player), for its smart subtitle look. */
@@ -1402,19 +1408,72 @@ class AppContainer(
         showAccents.update { (it - key + (key to argb)).let { m -> if (m.size > 200) m - m.keys.first() else m } }
     }
 
-    /** [item]'s show's own look for smart subtitles: its artwork's accent (when the app has read it) and its genres. */
-    fun showLookFor(item: MediaItem): dev.nitrate.core.playback.ShowLook =
-        dev.nitrate.core.playback.ShowLook.of(item.genres, showAccents.value[dev.nitrate.core.playback.TrackSelection.memoryKey(item)])
+    /**
+     * [item]'s show's own look for smart subtitles: its genres' typeface, and the colour this person
+     * picked for it, else the household's (stage 4), else its artwork's accent (when the app has read it).
+     */
+    suspend fun showLookFor(item: MediaItem): dev.nitrate.core.playback.ShowLook {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        val base = dev.nitrate.core.playback.ShowLook.of(item.genres, showAccents.value[key])
+        val picked = subtitleAccentFor(item)
+            ?: householdLookFor(item)?.accent?.let { dev.nitrate.core.playback.SmartSubtitles.hexColour(it, 0L) }?.takeIf { it != 0L }
+        return picked?.let { dev.nitrate.core.playback.ShowLook.withAccent(base, it) } ?: base
+    }
 
-    /** The subtitle look picked in the player for [item]'s show, or null to follow the device's. */
+    /**
+     * The subtitle look for [item]'s show: the one this person picked in the player, else the one the
+     * household chose most (stage 4); null follows the device's.
+     */
     suspend fun subtitleLookFor(item: MediaItem): dev.nitrate.core.playback.SubtitleLook? =
-        runCatching { trackMemory.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()?.subtitleLook
+        ownChoice(item)?.subtitleLook ?: householdLookFor(item)?.look
 
-    /** Remembers the subtitle look picked in the player for [item]'s show (every episode; null follows the device again). */
+    /** Whether [item]'s show's look is the household's (this person hasn't picked one, someone else has). */
+    suspend fun subtitleLookIsHouseholds(item: MediaItem): Boolean =
+        ownChoice(item)?.subtitleLook == null && householdLookFor(item)?.look != null
+
+    /** The colour this person picked for [item]'s show's foreign lines and songs (ARGB), or null. */
+    suspend fun subtitleAccentFor(item: MediaItem): Long? = ownChoice(item)?.subtitleAccent
+
+    private suspend fun ownChoice(item: MediaItem) =
+        runCatching { trackMemory.get(dev.nitrate.core.playback.TrackSelection.memoryKey(item)) }.getOrNull()
+
+    /** Remembers the subtitle look picked in the player for [item]'s show (every episode; null follows the household's, then the device's). */
     suspend fun rememberSubtitleLook(item: MediaItem, look: dev.nitrate.core.playback.SubtitleLook?) {
+        changeChoice(item) { it.copy(subtitleLook = look) }
+    }
+
+    /** Remembers the colour picked for [item]'s show ([argb]; null: the household's, else the artwork's). */
+    suspend fun rememberSubtitleAccent(item: MediaItem, argb: Long?) {
+        changeChoice(item) { it.copy(subtitleAccent = argb) }
+    }
+
+    private suspend fun changeChoice(item: MediaItem, change: (dev.nitrate.core.playback.LanguageChoice) -> dev.nitrate.core.playback.LanguageChoice) {
         val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
         val before = runCatching { trackMemory.get(key) }.getOrNull() ?: dev.nitrate.core.playback.LanguageChoice(version = dev.nitrate.core.playback.TrackMemory.VERSION)
-        trackMemory.set(key, before.copy(subtitleLook = look))
+        trackMemory.set(key, change(before))
+        sendMyLooks()
+    }
+
+    /** Each show's household look, asked at most every ten minutes per show. */
+    private val householdLooks = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Pair<Long, dev.nitrate.core.playback.HouseholdLook?>>>(emptyMap())
+
+    /** The household's look for [item]'s show (Companion), kept ten minutes; null without the Companion or when nobody picked one. */
+    suspend fun householdLookFor(item: MediaItem): dev.nitrate.core.playback.HouseholdLook? {
+        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
+        householdLooks.value[key]?.takeIf { nowMs() - it.first < 10 * 60_000L }?.let { return it.second }
+        val answer = kotlinx.coroutines.withTimeoutOrNull(3_000) { runCatching { server.householdLook(key) }.getOrNull() }?.takeIf { it.people > 0 }
+        householdLooks.update { (it + (key to (nowMs() to answer))).let { m -> if (m.size > 200) m - m.keys.first() else m } }
+        return answer
+    }
+
+    /** Sends this person's own looks and colours per show to the Companion, for the household's (counts only). */
+    private fun sendMyLooks() {
+        networkScope.launch {
+            runCatching {
+                server.setMyLooks(trackMemory.all().filterValues { it.subtitleLook != null || it.subtitleAccent != null }
+                    .mapValues { it.value.subtitleLook to it.value.subtitleAccent })
+            }
+        }
     }
 
     /** The last track decision per title, for its playback log. */
@@ -1858,10 +1917,10 @@ class AppContainer(
      */
     suspend fun saveStyledTrack(item: MediaItem, source: dev.nitrate.core.model.MediaSource, index: Int, look: dev.nitrate.core.playback.SubtitleLook): dev.nitrate.core.diagnostics.TrackFix {
         val text = server.subtitleText(item.id, source, index, "srt")
-        val foreign = runCatching { server.foreignLines(item.id, index) }.getOrDefault(emptyList())
+        val lines = runCatching { server.smartLines(item.id, index) }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
         val smart = if (look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE) look else dev.nitrate.core.playback.SubtitleLook.SMART
         val script = dev.nitrate.core.playback.SmartSubtitles.toAss(
-            dev.nitrate.core.playback.SmartSubtitles.parse(text), foreign, playbackSettings.current().subtitleStyle, smart, showLookFor(item),
+            dev.nitrate.core.playback.SmartSubtitles.parse(text), lines, playbackSettings.current().subtitleStyle, smart, showLookFor(item),
         )
         return server.saveStyledTrack(item.id, index, script)
     }

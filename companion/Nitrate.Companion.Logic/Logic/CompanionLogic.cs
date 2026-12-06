@@ -49,7 +49,7 @@ public sealed class CompanionLogic : ICompanionLogic
             [typeof(Credits.CreditScanner).FullName!] = _services.GetRequiredService<Credits.CreditScanJob>(),
             [typeof(Intros.IntroScanner).FullName!] = _services.GetRequiredService<Intros.IntroScanJob>(),
             [typeof(Recommendations.BecauseBuilder).FullName!] = _services.GetRequiredService<Recommendations.BecauseRowsBuilder>(),
-            [typeof(Lines.LineIndexer).FullName!] = _services.GetRequiredService<Lines.LineIndexJob>(),
+            [typeof(Lines.LineIndexer).FullName!] = _services.GetRequiredService<Lines.SpokenLinesNight>(),
             [typeof(Timing.TimingScanner).FullName!] = _services.GetRequiredService<Timing.TimingScanJob>(),
             [typeof(SmartCollections.SmartCollectionUpdater).FullName!] = _services.GetRequiredService<SmartCollections.SmartCollectionJob>(),
         };

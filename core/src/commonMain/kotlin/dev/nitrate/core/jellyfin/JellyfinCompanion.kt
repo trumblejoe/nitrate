@@ -263,12 +263,24 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             }
         }.bodyAsText())
 
-    /** A text subtitle track's foreign-language stretches; empty when the Companion has none or can't say. */
-    suspend fun foreignLines(itemId: String, index: Int): List<dev.nitrate.core.playback.LineSpan> = runCatching {
-        JellyfinJson.decodeFromString<List<dev.nitrate.core.playback.LineSpan>>(
+    /** A text subtitle track's lines for smart styling; nothing known when the Companion has none or can't say. */
+    suspend fun smartLines(itemId: String, index: Int): dev.nitrate.core.playback.SmartLines = runCatching {
+        JellyfinJson.decodeFromString<dev.nitrate.core.playback.SmartLines>(
             client.http.get(client.url("Nitrate", "Tracks", itemId.replace("-", ""), "Lines", index.toString())) { with(client) { auth() } }.bodyAsText(),
         )
-    }.getOrDefault(emptyList())
+    }.getOrDefault(dev.nitrate.core.playback.SmartLines.NONE)
+
+    /** The household's subtitle look for a show (`GET /Nitrate/Looks/{id}`). */
+    suspend fun householdLook(showId: String): dev.nitrate.core.playback.HouseholdLook =
+        call { client.get("Nitrate", "Looks", showId.replace("-", "")) }.decode<dev.nitrate.core.playback.HouseholdLook>()
+
+    /** This person's own looks and colours per show, for the household's (`PUT /Nitrate/Looks/Mine`). */
+    suspend fun setMyLooks(looks: Map<String, Pair<dev.nitrate.core.playback.SubtitleLook?, Long?>>) {
+        val body = MyLooksDto(looks.mapKeys { it.key.replace("-", "") }.mapValues { (_, v) ->
+            MyLookDto(v.first?.name, v.second?.let { "#" + (it and 0xFFFFFF).toString(16).padStart(6, '0').uppercase() })
+        })
+        call { client.http.put(client.url("Nitrate", "Looks", "Mine")) { json(body) } }
+    }
 
     /** Saves a smart-styled script beside the title's video as a new subtitle file. */
     suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String): dev.nitrate.core.diagnostics.TrackFix = trackFix {
@@ -893,6 +905,12 @@ internal data class HouseholdWayDto(val way: String?)
 
 @kotlinx.serialization.Serializable
 internal data class MyWaysDto(val ways: Map<String, String>)
+
+@Serializable
+internal data class MyLooksDto(val looks: Map<String, MyLookDto>)
+
+@Serializable
+internal data class MyLookDto(val look: String? = null, val accent: String? = null)
 
 @kotlinx.serialization.Serializable
 internal data class TagChangeDto(val index: Int, val default: Boolean?, val forced: Boolean?)

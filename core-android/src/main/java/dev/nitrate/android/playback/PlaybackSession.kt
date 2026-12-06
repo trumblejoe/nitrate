@@ -2275,15 +2275,43 @@ class PlaybackSession(
         dev.nitrate.core.playback.SubtitleFont.allFiles.mapNotNull { f -> runCatching { f to appContext.assets.open("${dev.nitrate.core.playback.SubtitleFont.FOLDER}/$f").use { it.readBytes() } }.getOrNull() }
     }
 
+    private val _subtitleAccent = MutableStateFlow<Long?>(null)
+
+    /** The colour picked for this show's foreign lines and songs (ARGB), or null for the household's or the artwork's. */
+    val subtitleAccent: StateFlow<Long?> = _subtitleAccent
+
+    private val _lookFromHousehold = MutableStateFlow(false)
+
+    /** Whether this show's look is the household's (this person hasn't picked one; someone else has). */
+    val lookFromHousehold: StateFlow<Boolean> = _lookFromHousehold
+
     /** Reads [item]'s show's subtitle look and own look, then redraws its subtitles if they changed. */
     private suspend fun refreshLook(item: dev.nitrate.core.model.MediaItem) {
         val picked = runCatching { trackDecider?.subtitleLook(item) }.getOrNull()
         showHasLook = picked != null
-        showLookNow = runCatching { trackDecider?.showLook(item) }.getOrNull() ?: dev.nitrate.core.playback.ShowLook.of(item.genres, null)
+        _lookFromHousehold.value = runCatching { trackDecider?.lookFromHousehold(item) }.getOrNull() == true
+        _subtitleAccent.value = runCatching { trackDecider?.subtitleAccent(item) }.getOrNull()
+        val show = runCatching { trackDecider?.showLook(item) }.getOrNull() ?: dev.nitrate.core.playback.ShowLook.of(item.genres, null)
+        val showChanged = show != showLookNow
+        showLookNow = show
         val look = picked ?: subtitleStyleNow.look
-        if (look != _subtitleLook.value) {
+        if (look != _subtitleLook.value || showChanged) {
             _subtitleLook.value = look
             _plan.value?.let { applySelection(it); updateAss(it) }
+        }
+    }
+
+    /**
+     * The colour for this show's foreign lines and songs ([argb]; null: the household's, else the
+     * artwork's), for every episode on all this person's devices. Redraws once remembered.
+     */
+    fun chooseSubtitleAccent(argb: Long?) {
+        val item = _item.value ?: return
+        _subtitleAccent.value = argb
+        log("Subtitle colour for this show: ${argb?.let { "#" + (it and 0xFFFFFF).toString(16).padStart(6, '0') } ?: "from the artwork"}")
+        scope.launch {
+            runCatching { trackDecider?.setSubtitleAccent(item, argb) }
+            refreshLook(item)
         }
     }
 
@@ -2294,6 +2322,7 @@ class PlaybackSession(
     fun chooseSubtitleLook(look: dev.nitrate.core.playback.SubtitleLook) {
         val item = _item.value
         showHasLook = true
+        _lookFromHousehold.value = false
         _subtitleLook.value = look
         log("Subtitle look for this show: ${look.name.lowercase()}")
         _plan.value?.let { applySelection(it); updateAss(it) }
@@ -2309,7 +2338,33 @@ class PlaybackSession(
     private fun assKey(p: PlaybackPlan) = "${p.itemId}/${p.mediaSourceId}/${p.subtitleIndex}"
 
     /** The key of what libass draws: the track, and the look and style it was drawn in. */
-    private fun drawKey(p: PlaybackPlan) = "${assKey(p)}/${_subtitleLook.value}/${subtitleStyleNow.hashCode()}/${showLookNow.hashCode()}"
+    private fun drawKey(p: PlaybackPlan) = "${assKey(p)}/${_subtitleLook.value}/${subtitleStyleNow.hashCode()}/${showLookNow.hashCode()}/$pictureRound"
+
+    /** Bumped when the Companion has read the picture of what's playing (signs, low writing): the smart script is made again. */
+    private var pictureRound = 0
+    private var pictureWait: Job? = null
+
+    /**
+     * The Companion is reading [itemId]'s picture for smart styling (asked by the first look): asks
+     * again every two minutes, a few times, and redraws once it has read it.
+     */
+    private fun waitForPicture(itemId: String, index: Int) {
+        if (pictureWait?.isActive == true) return
+        pictureWait = scope.launch {
+            repeat(8) {
+                delay(120_000)
+                val p = _plan.value ?: return@launch
+                if (p.itemId != itemId || p.subtitleIndex != index) return@launch
+                val lines = runCatching { server.smartLines(itemId, index) }.getOrNull() ?: return@repeat
+                if (lines.pictureRead) {
+                    log("Smart subtitles: the picture has been read, ${lines.signs.size} signs placed")
+                    pictureRound++
+                    updateAss(p)
+                    return@launch
+                }
+            }
+        }
+    }
 
     /**
      * Whether libass draws [p]'s subtitle (built in, not burned in by the server): a styled (ASS/SSA)
@@ -2353,12 +2408,13 @@ class PlaybackSession(
                         // A plain text track in a smart look: a script made from its lines, the bundled fonts.
                         val local = p.externalSubtitles.firstOrNull { it.streamIndex == index && it.url.startsWith("/") && it.mimeType != MimeTypes.TEXT_SSA }?.url
                         val text = local?.let { File(it).readText() } ?: fetchText(server.subtitleFileUrl(itemId, p.source, index, "srt"))
-                        val foreign = if (localProgress != null) emptyList()
-                        else kotlinx.coroutines.withTimeoutOrNull(4_000) { runCatching { server.foreignLines(itemId, index) }.getOrNull() }.orEmpty()
+                        val lines = if (localProgress != null) dev.nitrate.core.playback.SmartLines.NONE
+                        else kotlinx.coroutines.withTimeoutOrNull(4_000) { runCatching { server.smartLines(itemId, index) }.getOrNull() } ?: dev.nitrate.core.playback.SmartLines.NONE
                         val cues = dev.nitrate.core.playback.SmartSubtitles.parse(text)
-                        val script = dev.nitrate.core.playback.SmartSubtitles.toAss(cues, foreign, style, look, show)
+                        val script = dev.nitrate.core.playback.SmartSubtitles.toAss(cues, lines, style, look, show)
                         assRestyled = false
-                        log("Smart subtitles: ${cues.size} lines, ${foreign.size} in another language, ${look.name.lowercase()}, ${show.font.family}")
+                        if (!lines.pictureRead) withContext(Dispatchers.Main) { waitForPicture(itemId, index) }
+                        log("Smart subtitles: ${cues.size} lines, ${lines.foreign.size} in another language, ${lines.signs.size} signs placed, ${lines.lowText.size} times with writing low in the picture, ${look.name.lowercase()}, ${show.font.family}")
                         return@withContext AssTrack(key, script.encodeToByteArray(), bundledFonts)
                     }
                     val local = p.assScripts[index]

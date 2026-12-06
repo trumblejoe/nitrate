@@ -612,6 +612,15 @@ interface TrackDecider {
 
     /** [item]'s show's own look for smart subtitles: its artwork's accent and its genres. */
     suspend fun showLook(item: dev.nitrate.core.model.MediaItem): ShowLook = ShowLook.of(item.genres, null)
+
+    /** The colour picked for [item]'s show (ARGB), or null for the household's or the artwork's. */
+    suspend fun subtitleAccent(item: dev.nitrate.core.model.MediaItem): Long? = null
+
+    /** Remembers [argb] as [item]'s show's colour (null: back to the household's or the artwork's). */
+    suspend fun setSubtitleAccent(item: dev.nitrate.core.model.MediaItem, argb: Long?) {}
+
+    /** Whether [item]'s show's look comes from the household (nothing picked by this person). */
+    suspend fun lookFromHousehold(item: dev.nitrate.core.model.MediaItem): Boolean = false
 }
 
 

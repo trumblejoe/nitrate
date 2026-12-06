@@ -4,7 +4,6 @@ import dev.nitrate.mobile.ui.res.subtitle_look_save_note
 import dev.nitrate.mobile.ui.res.subtitle_look_save
 import dev.nitrate.mobile.ui.res.subtitle_look_saved
 import dev.nitrate.mobile.ui.res.subtitle_look_saving
-import dev.nitrate.mobile.ui.res.subtitle_look_note
 import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
 import dev.nitrate.mobile.ui.res.subtitle_look_mine
 import dev.nitrate.mobile.ui.res.subtitle_look_file
@@ -131,7 +130,12 @@ fun PlayerMoreSheet(
                                 dev.nitrate.core.playback.SubtitleLook.SMART_MINE to Res.string.subtitle_look_smart_mine,
                             ).forEach { (value, label) -> FilterChip(selected = look == value, onClick = { session.chooseSubtitleLook(value) }, label = { Text(stringResource(label)) }) }
                         }
-                        Text(stringResource(Res.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val fromHousehold by session.lookFromHousehold.collectAsState()
+                        SubtitleLookNote(fromHousehold)
+                        if (look == dev.nitrate.core.playback.SubtitleLook.SMART) {
+                            val accent by session.subtitleAccent.collectAsState()
+                            SubtitleAccentChoice(accent, session::chooseSubtitleAccent)
+                        }
                         val account by actions.container.account.collectAsState()
                         val companion by actions.container.companion.collectAsState()
                         val canSave = account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) == true &&

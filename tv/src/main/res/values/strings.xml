@@ -89,6 +89,18 @@
     <string name="subtitle_look_smart_mine">Smart styling, my colours</string>
     <string name="subtitle_look_smart_mine_detail">Each line styled by what it is, in my colours and font</string>
     <string name="subtitle_look_note">Applies to every episode of this show, on all your devices.</string>
+    <string name="subtitle_accent_title">Colour for this show</string>
+    <string name="subtitle_accent_note">Foreign-language lines and songs take this colour in Smart styling, on every episode and all your devices.</string>
+    <string name="subtitle_accent_auto">From the artwork</string>
+    <string name="subtitle_accent_amber">Amber</string>
+    <string name="subtitle_accent_ember">Ember</string>
+    <string name="subtitle_accent_rose">Rose</string>
+    <string name="subtitle_accent_violet">Violet</string>
+    <string name="subtitle_accent_sky">Sky blue</string>
+    <string name="subtitle_accent_teal">Teal</string>
+    <string name="subtitle_accent_green">Green</string>
+    <string name="subtitle_accent_ivory">Ivory</string>
+    <string name="subtitle_look_household">Your household chose this look most often for this show. Pick a look to make it your own.</string>
     <string name="subtitle_look_save">Save as a track</string>
     <string name="subtitle_look_save_note">Writes these subtitles in this look beside the video as a styled track for other players. You can undo this from Changes made to files.</string>
     <string name="subtitle_look_saving">Saving the styled track…</string>
@@ -111,5 +123,5 @@
     <string name="subtitle_font_rounded">Rounded (Nunito)</string>
     <string name="subtitle_font_condensed">Condensed (Roboto Condensed)</string>
     <string name="subtitle_font_typewriter">Typewriter (Courier Prime)</string>
-    <string name="subtitle_settings_smart_note">Smart styling applies to plain text subtitles. Styled (ASS) files, such as fansubs, keep their own look unless their dialogue is hard to read.</string>
+    <string name="subtitle_settings_smart_note">Smart styling applies to plain text subtitles. Styled (ASS) files, such as fansubs, keep their own look unless their dialogue is hard to read. With Nitrate Companion, signs are typeset onto the sign in the picture, and subtitles move to the top while writing appears at the bottom of the picture.</string>
 </resources>

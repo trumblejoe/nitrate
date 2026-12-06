@@ -462,8 +462,19 @@ interface MediaServer {
      */
     suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
-    /** The stretches of [itemId]'s text subtitle track [index] spoken in another language (Companion `smartlines`), for smart subtitle styling. */
-    suspend fun foreignLines(itemId: String, index: Int): List<dev.nitrate.core.playback.LineSpan> = emptyList()
+    /**
+     * What the Companion knows about [itemId]'s text subtitle track [index] for smart subtitle styling
+     * (feature `smartlines`): the stretches spoken in another language or with writing low in the
+     * picture, and each sign line's place on its sign. Asking starts the picture's reading when it
+     * hasn't been read ([dev.nitrate.core.playback.SmartLines.pictureRead]).
+     */
+    suspend fun smartLines(itemId: String, index: Int): dev.nitrate.core.playback.SmartLines = dev.nitrate.core.playback.SmartLines.NONE
+
+    /** The household's subtitle look for show (or film) [showId] (Companion `smartlines`); null without it. */
+    suspend fun householdLook(showId: String): dev.nitrate.core.playback.HouseholdLook? = null
+
+    /** Sends this person's own looks and colours per show ([looks]: id to look and ARGB colour), for the household's. */
+    suspend fun setMyLooks(looks: Map<String, Pair<dev.nitrate.core.playback.SubtitleLook?, Long?>>) {}
 
     /** Saves a smart-styled [script] beside [itemId]'s video as a new subtitle track (admins; Save as a track). */
     suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()

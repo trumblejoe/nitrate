@@ -4112,7 +4112,7 @@ class TvScreenshotTest {
         }
     }
 
-    /** The player's subtitle look for this show: four looks, smart styling picked, and Save as a track for admins. */
+    /** The player's subtitle look for this show: four looks, smart styling picked (the household's), its colour, and Save as a track for admins. */
     @Test fun playerSubtitleLook() = shoot("tv-player-subtitle-look", act = {
         settle(300)
         check(focusedHasText("Smart styling")) { "Smart styling is focused; focused: ${focusedNodes()}" }
@@ -4122,7 +4122,10 @@ class TvScreenshotTest {
                 Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(32.dp).width(560.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
-                dev.nitrate.tv.ui.player.SubtitleLookPage(dev.nitrate.core.playback.SubtitleLook.SMART, onLook = {}, onSave = {})
+                dev.nitrate.tv.ui.player.SubtitleLookPage(
+                    dev.nitrate.core.playback.SubtitleLook.SMART, onLook = {}, onSave = {},
+                    accent = dev.nitrate.core.playback.SubtitleAccent.AMBER.argb, onAccent = {}, fromHousehold = true,
+                )
             }
         }
     }

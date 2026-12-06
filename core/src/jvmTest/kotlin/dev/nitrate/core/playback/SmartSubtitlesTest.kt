@@ -160,3 +160,69 @@ class SmartPiecesTest {
         assertTrue(SmartSubtitles.pieces(SmartCue(0, 1, "[door slams]"), LineKind.SOUND, SubtitleStyle(sounds = SoundDescriptions.HIDE)).isEmpty())
     }
 }
+
+class PictureLinesTest {
+    private val cues = listOf(
+        SmartCue(1_000, 3_000, "Where is everyone?"),
+        SmartCue(4_000, 7_000, "Closed today"),
+        SmartCue(8_000, 10_000, "Stay close and follow my lead."),
+    )
+
+    @Test fun aSignFoundInThePictureIsTypesetOnIt() {
+        val sign = SignPlace(4_000, 7_000, x = 0.4, y = 0.3, length = 0.2, thick = 0.08, angle = -8.0, ink = "#FFFFFF", back = "#C4163F")
+        val lines = SmartLines(signs = listOf(sign))
+        // Not capitals and not at the top: it's a sign because the Companion found it on one.
+        assertEquals(LineKind.SIGN, SmartSubtitles.kindOf(cues[1], lines))
+        val ass = SmartSubtitles.toAss(cues, lines, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        val line = ass.lines().first { "Closed today" in it }
+        assertTrue(line.startsWith("Dialogue: 1,0:00:04.00,0:00:07.00,Typeset,"), line)
+        // Below the writing, turned with it, in the writing's white edged with the sign's red.
+        assertTrue("\\an5\\pos(" in line && "\\frz8" in line, line)
+        assertTrue("\\c&H00FFFFFF\\3c&H003F16C4" in line, line)
+        val (x, y) = Regex("""\\pos\((\d+),(\d+)\)""").find(line)!!.destructured
+        assertTrue(y.toInt() > 0.3 * 1080 && x.toInt() > 768, line)
+    }
+
+    @Test fun aPanningSignMovesWithThePicture() {
+        val sign = SignPlace(4_000, 7_000, x = 0.3, y = 0.3, length = 0.2, thick = 0.08, x2 = 0.5, y2 = 0.3)
+        val ass = SmartSubtitles.toAss(cues, SmartLines(signs = listOf(sign)), SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        assertTrue(Regex("""\\move\(576,\d+,960,\d+\)""").containsMatchIn(ass), ass)
+    }
+
+    @Test fun mySmartColoursKeepThePlaceButNotTheSignsColours() {
+        val sign = SignPlace(4_000, 7_000, x = 0.4, y = 0.3, length = 0.2, thick = 0.08, ink = "#FFD24A", back = "#1D2A2E")
+        val ass = SmartSubtitles.toAss(cues, SmartLines(signs = listOf(sign)), SubtitleStyle(), SubtitleLook.SMART_MINE, ShowLook.PLAIN)
+        assertTrue("\\c&H00FFFFFF\\3c&H00000000" in ass, ass)
+    }
+
+    @Test fun aSignLowInThePictureGoesAbove() {
+        val sign = SignPlace(4_000, 7_000, x = 0.5, y = 0.88, length = 0.2, thick = 0.06)
+        val line = SmartSubtitles.toAss(cues, SmartLines(signs = listOf(sign)), SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN).lines().first { "Closed" in it }
+        val y = Regex("""\\pos\(\d+,(\d+)\)""").find(line)!!.groupValues[1].toInt()
+        assertTrue(y < 0.88 * 1080, line)
+    }
+
+    @Test fun linesGoToTheTopWhileWritingSitsLowInThePicture() {
+        val lines = SmartLines(spans = listOf(LineSpan(7_500, 9_500, LineSpan.LOW_TEXT), LineSpan(1_000, 1_200, LineSpan.LOW_TEXT)))
+        val ass = SmartSubtitles.toAss(cues, lines, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        assertTrue(",Dialogue,,0,0,0,,{\\an8}Stay close and follow my lead." in ass, ass)
+        // A brief moment of writing under a long line leaves it where it is.
+        assertTrue(",Dialogue,,0,0,0,,Where is everyone?" in ass, ass)
+        // Low writing isn't another language.
+        assertEquals(LineKind.DIALOGUE, SmartSubtitles.kindOf(cues[2], lines))
+    }
+
+    @Test fun theCompanionsAnswerIsRead() {
+        // As the live Companion answered for a test video: a slanted white-on-red sign, a caption low in the picture.
+        val lines = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<SmartLines>(
+            """{"Spans":[{"StartMs":7000,"EndMs":14000,"Kind":"lowtext"}],"Signs":[{"StartMs":2300,"EndMs":5700,"X":0.5209,"Y":0.4466,"Length":0.3726,"Thick":0.0673,"Angle":8,"Ink":"#F9E1EA","Back":"#B7193F"}],"PictureRead":true}""",
+        )
+        assertEquals(1, lines.lowText.size)
+        assertEquals(8.0, lines.signs.single().angle)
+        assertEquals(null, lines.signs.single().x2)
+        assertTrue(lines.pictureRead)
+        val household = dev.nitrate.core.jellyfin.JellyfinJson.decodeFromString<HouseholdLook>("""{"Look":"SMART","Accent":"#FFC94A","People":1}""")
+        assertEquals(SubtitleLook.SMART, household.look)
+        assertEquals(0xFFFFC94AL, SmartSubtitles.hexColour(household.accent!!, 0L))
+    }
+}

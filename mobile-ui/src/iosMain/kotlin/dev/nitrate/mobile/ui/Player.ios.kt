@@ -80,7 +80,6 @@ import dev.nitrate.mobile.ui.res.player_ios_subtitle_timing
 import dev.nitrate.mobile.ui.res.player_ios_subtitles
 import dev.nitrate.mobile.ui.res.subtitle_look_file
 import dev.nitrate.mobile.ui.res.subtitle_look_mine
-import dev.nitrate.mobile.ui.res.subtitle_look_note
 import dev.nitrate.mobile.ui.res.subtitle_look_smart
 import dev.nitrate.mobile.ui.res.subtitle_look_smart_mine
 import dev.nitrate.mobile.ui.res.subtitle_look_title
@@ -506,7 +505,12 @@ private fun IosPlayerMore(
                         androidx.compose.material3.FilterChip(selected = look == l, onClick = { session.chooseSubtitleLook(l) }, label = { Text(stringResource(name)) })
                     }
                 }
-                Text(stringResource(Res.string.subtitle_look_note), style = MaterialTheme.typography.bodySmall)
+                val fromHousehold by session.lookFromHousehold.collectAsState()
+                SubtitleLookNote(fromHousehold)
+                if (look == dev.nitrate.core.playback.SubtitleLook.SMART) {
+                    val accent by session.subtitleAccent.collectAsState()
+                    SubtitleAccentChoice(accent, session::chooseSubtitleAccent)
+                }
             }
             val choices = dev.nitrate.core.playback.SecondSubtitles.choices(plan.source, plan.subtitleIndex)
             if (choices.isNotEmpty()) {

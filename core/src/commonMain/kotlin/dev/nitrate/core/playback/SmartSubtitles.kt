@@ -1,7 +1,12 @@
 package dev.nitrate.core.playback
 
 import kotlinx.serialization.Serializable
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.roundToInt
 
 /**
@@ -60,6 +65,34 @@ enum class SubtitleFont(val family: String, val file: String?) {
     }
 }
 
+/**
+ * The colours offered for a show's foreign lines and songs in place of its artwork's (stage 4), each
+ * light enough to read over a picture; [key] names it in the strings files.
+ */
+enum class SubtitleAccent(val argb: Long, val key: String) {
+    AMBER(0xFFFFC94AL, "amber"),
+    EMBER(0xFFFF9F45L, "ember"),
+    ROSE(0xFFFF8FAAL, "rose"),
+    VIOLET(0xFFC9A8FFL, "violet"),
+    SKY(0xFF8CCBFFL, "sky"),
+    TEAL(0xFF6FE3CFL, "teal"),
+    GREEN(0xFFA6E08AL, "green"),
+    IVORY(0xFFF4EBD0L, "ivory"),
+    ;
+
+    companion object {
+        /** The offered colour [argb] is, if it is one. */
+        fun of(argb: Long?): SubtitleAccent? = entries.firstOrNull { it.argb == argb }
+    }
+}
+
+/**
+ * The household's subtitle look for a show (Companion `GET /Nitrate/Looks/{id}`): the [look] and
+ * [accent] ("#RRGGBB") most chosen by the [people] who picked one, used by someone who hasn't.
+ */
+@Serializable
+data class HouseholdLook(val look: SubtitleLook? = null, val accent: String? = null, val people: Int = 0)
+
 /** What a subtitle line is, which decides how it looks. */
 enum class LineKind { DIALOGUE, FOREIGN, SIGN, SONG, SOUND }
 
@@ -69,9 +102,69 @@ enum class LineKind { DIALOGUE, FOREIGN, SIGN, SONG, SOUND }
  */
 data class SmartCue(val startMs: Long, val endMs: Long, val text: String, val top: Boolean = false)
 
-/** A stretch of time the Companion found spoken in another language (`GET /Nitrate/Tracks/{id}/Lines/{index}`). */
+/**
+ * A stretch of time the Companion found (`GET /Nitrate/Tracks/{id}/Lines/{index}`): [kind] "foreign"
+ * (spoken in another language) or "lowtext" (writing low in the picture, where subtitles go).
+ */
 @Serializable
-data class LineSpan(val startMs: Long, val endMs: Long, val kind: String)
+data class LineSpan(val startMs: Long, val endMs: Long, val kind: String) {
+    /** How much of [fromMs]–[toMs] this covers, in ms. */
+    fun overlap(fromMs: Long, toMs: Long): Long = maxOf(0L, minOf(endMs, toMs) - maxOf(startMs, fromMs))
+
+    companion object {
+        const val FOREIGN = "foreign"
+        const val LOW_TEXT = "lowtext"
+    }
+}
+
+/**
+ * Where the Companion found a sign line's sign in the picture: its centre ([x], [y], shares of the
+ * frame) at the line's start and, for a slow pan, ([x2], [y2]) at its end; the writing's [length]
+ * (share of the width) and [thick]ness (share of the height), its [angle] (degrees, clockwise on
+ * screen), and its colours ([ink] the writing's, [back] around it, "#RRGGBB").
+ */
+@Serializable
+data class SignPlace(
+    val startMs: Long,
+    val endMs: Long,
+    val x: Double,
+    val y: Double,
+    val length: Double,
+    val thick: Double,
+    val angle: Double = 0.0,
+    val ink: String = "#FFFFFF",
+    val back: String = "#000000",
+    val x2: Double? = null,
+    val y2: Double? = null,
+)
+
+/**
+ * What the Companion knows about a text subtitle track's lines for smart styling: [spans] by kind,
+ * the [signs] placed on their sign, and whether the picture has been read ([pictureRead] false: being
+ * read now, ask again in a few minutes).
+ */
+@Serializable
+data class SmartLines(
+    val spans: List<LineSpan> = emptyList(),
+    val signs: List<SignPlace> = emptyList(),
+    val pictureRead: Boolean = true,
+) {
+    val foreign: List<LineSpan> get() = spans.filter { it.kind == LineSpan.FOREIGN }
+    val lowText: List<LineSpan> get() = spans.filter { it.kind == LineSpan.LOW_TEXT }
+
+    /** The sign placement read for [cue] (the same line: start and end within a few frames). */
+    fun signFor(cue: SmartCue): SignPlace? = signs.firstOrNull { abs(it.startMs - cue.startMs) <= 120 && abs(it.endMs - cue.endMs) <= 120 }
+
+    /** Whether writing sits low in the picture for a good part (a third) of [cue]. */
+    fun overLowText(cue: SmartCue): Boolean {
+        val length = max(1L, cue.endMs - cue.startMs)
+        return lowText.sumOf { it.overlap(cue.startMs, cue.endMs) } * 3 >= length
+    }
+
+    companion object {
+        val NONE = SmartLines()
+    }
+}
 
 /** A show's own look: the accent for foreign lines, a second for songs, and the typeface. Colours are ARGB. */
 data class ShowLook(val accent: Long, val accent2: Long, val font: SubtitleFont) {
@@ -112,6 +205,9 @@ data class ShowLook(val accent: Long, val accent2: Long, val font: SubtitleFont)
             }
             return 0xFF000000L or (r.toLong() shl 16) or (g.toLong() shl 8) or b.toLong()
         }
+
+        /** [look] with the colour picked for the show ([accent], ARGB) in place of the artwork's: the song colour follows it. */
+        fun withAccent(look: ShowLook, accent: Long): ShowLook = look.copy(accent = readable(accent), accent2 = second(readable(accent)))
 
         /** The song colour: the accent, paler. */
         private fun second(accent: Long): Long {
@@ -188,10 +284,14 @@ object SmartSubtitles {
      * a song (♪); a sound description (only brackets or parentheses); a sign (placed at the top by the
      * file, or a short line in capitals without sentence punctuation); else dialogue.
      */
-    fun kindOf(cue: SmartCue, foreign: List<LineSpan>): LineKind {
+    fun kindOf(cue: SmartCue, foreign: List<LineSpan>): LineKind = kindOf(cue, SmartLines(foreign))
+
+    /** What [cue] is, as [kindOf], and a sign wherever the Companion placed it on a sign in the picture. */
+    fun kindOf(cue: SmartCue, lines: SmartLines): LineKind {
         val plain = plain(cue.text)
         val length = max(1L, cue.endMs - cue.startMs)
-        if (foreign.any { minOf(it.endMs, cue.endMs) - maxOf(it.startMs, cue.startMs) >= length / 2 }) return LineKind.FOREIGN
+        if (lines.foreign.any { it.overlap(cue.startMs, cue.endMs) >= length / 2 }) return LineKind.FOREIGN
+        if (lines.signFor(cue) != null && '♪' !in plain && '♫' !in plain) return LineKind.SIGN
         if ('♪' in plain || '♫' in plain) return LineKind.SONG
         if (plain.replace(bracketed, "").replace(Regex("[\\s-]"), "").isEmpty()) return LineKind.SOUND
         if (cue.top) return LineKind.SIGN
@@ -207,7 +307,15 @@ object SmartSubtitles {
      * signs smaller in a box at the top, sound descriptions dimmed or hidden, speaker names kept or
      * dropped, and a song that meets dialogue moved to the top.
      */
-    fun toAss(cues: List<SmartCue>, foreign: List<LineSpan>, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
+    fun toAss(cues: List<SmartCue>, foreign: List<LineSpan>, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String =
+        toAss(cues, SmartLines(foreign), style, look, show)
+
+    /**
+     * The ASS script for [cues] as [toAss], with what the picture says ([lines]): signs typeset on
+     * their sign (its place, slant and colours, following a slow pan; [typeset]), and lines moved to
+     * the top while writing sits low in the picture.
+     */
+    fun toAss(cues: List<SmartCue>, lines: SmartLines, style: SubtitleStyle, look: SubtitleLook, show: ShowLook): String {
         val mine = look == SubtitleLook.SMART_MINE
         val font = when {
             mine || style.font != SubtitleFont.AUTO -> if (style.font == SubtitleFont.AUTO) SubtitleFont.SANS else style.font
@@ -234,8 +342,9 @@ object SmartSubtitles {
             line("Song", accent2, true),
             line("Sound", 0xFFB8B8B8L, true, 0.9f),
             line("Sign", 0xFFFFFFFFL, false, 0.8f, align = 8, b = 3, o = 8, s = 0, box = 0xB3000000L),
+            line("Typeset", 0xFFFFFFFFL, false, 0.8f, align = 5, b = 1, o = 3, s = 0),
         )
-        val kinds = cues.map { kindOf(it, foreign) }
+        val kinds = cues.map { kindOf(it, lines) }
         val talking = cues.indices.filter { kinds[it] == LineKind.DIALOGUE || kinds[it] == LineKind.FOREIGN }.map { cues[it] }
         val events = cues.indices.mapNotNull { i ->
             val cue = cues[i]
@@ -251,9 +360,14 @@ object SmartSubtitles {
                 LineKind.SOUND -> if (style.sounds == SoundDescriptions.DIM) "Sound" else "Dialogue"
                 LineKind.SIGN -> "Sign"
             }
-            // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the file put there.
+            // A sign the Companion found in the picture is typeset on it.
+            if (kind == LineKind.SIGN) lines.signFor(cue)?.let { place ->
+                return@mapNotNull "Dialogue: 1,${assTime(cue.startMs)},${assTime(cue.endMs)},Typeset,,0,0,0,,${typeset(place, body, look == SubtitleLook.SMART_MINE)}"
+            }
+            // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the
+            // file put there, and any line while writing sits low in the picture.
             val meetsTalk = kind == LineKind.SONG && talking.any { it.startMs < cue.endMs && it.endMs > cue.startMs }
-            if ((meetsTalk || (cue.top && kind != LineKind.SIGN))) body = "{\\an8}$body"
+            if (kind != LineKind.SIGN && (meetsTalk || cue.top || lines.overLowText(cue))) body = "{\\an8}$body"
             "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},$name,,0,0,0,,$body"
         }
         return buildString {
@@ -264,6 +378,44 @@ object SmartSubtitles {
             events.forEach { append(it).append('\n') }
         }
     }
+
+    /**
+     * The tags and text typesetting a sign line's translation on its sign ([place]): beside the
+     * writing (below it, or above when there is no room), slanted with it, sized to it, moving with a
+     * slow pan, in the sign's own colours (the writing's colour edged with the sign's), or white edged
+     * in black with [mine] (Smart styling, my colours).
+     */
+    fun typeset(place: SignPlace, body: String, mine: Boolean): String {
+        val chars = max(1, plain(body.replace(anyBrace, "")).length)
+        val writingHeight = place.thick * PLAY_RES_Y
+        val fits = max(place.length * PLAY_RES_X * 1.3, 260.0) / (chars * 0.55)
+        val size = min((writingHeight * 0.6).coerceIn(26.0, 72.0), fits).coerceAtLeast(24.0)
+        val radians = place.angle * PI / 180
+        // Across the writing, downwards on screen.
+        val nx = -sin(radians)
+        val ny = cos(radians)
+        val gap = writingHeight / 2 + size * 0.7
+        val side = if (place.y * PLAY_RES_Y + gap + size <= PLAY_RES_Y * 0.92) 1 else -1
+        fun at(x: Double, y: Double) = (x * PLAY_RES_X + nx * gap * side).roundToInt() to (y * PLAY_RES_Y + ny * gap * side).roundToInt()
+        val (x1, y1) = at(place.x, place.y)
+        val position = if (place.x2 != null && place.y2 != null) {
+            val (x2, y2) = at(place.x2, place.y2)
+            "\\move($x1,$y1,$x2,$y2)"
+        } else "\\pos($x1,$y1)"
+        val ink = if (mine) 0xFFFFFFFFL else hexColour(place.ink, 0xFFFFFFFFL)
+        val edge = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
+        val turn = if (place.angle == 0.0) "" else "\\frz${degrees(-place.angle)}"
+        return "{\\an5$position$turn\\fs${size.roundToInt()}\\c${assColour(ink)}\\3c${assColour(edge)}\\bord3\\shad0\\blur0.6\\i0}$body"
+    }
+
+    private fun degrees(a: Double): String {
+        val tenths = (a * 10).roundToInt()
+        return if (tenths % 10 == 0) (tenths / 10).toString() else (tenths / 10.0).toString()
+    }
+
+    /** "#RRGGBB" as an opaque ARGB colour; [fallback] when it isn't one. */
+    fun hexColour(hex: String, fallback: Long): Long =
+        hex.removePrefix("#").takeIf { it.length == 6 }?.toLongOrNull(16)?.let { 0xFF000000L or it } ?: fallback
 
     /** A piece of a line as drawn by a player that draws its own subtitles (iPhone): its words, italic, dimmed. */
     data class Piece(val text: String, val italic: Boolean, val dim: Boolean)

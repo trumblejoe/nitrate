@@ -182,6 +182,7 @@ public static class LogicServices
             Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "companion.db")));
         // Subtitle readings for track kinds, and the household's ways of watching.
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.TrackFactsStore(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>()));
+        serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.HouseholdLooks(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Tracks.HouseholdWays(sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(), sp.GetRequiredService<TimeProvider>()));
         serviceCollection.AddSingleton(sp => new Nitrate.Companion.Timing.TimingStore(
             sp.GetRequiredService<Nitrate.Companion.Storage.CompanionDb>(),
@@ -218,6 +219,9 @@ public static class LogicServices
         serviceCollection.AddSingleton<Nitrate.Companion.Lines.LineIndexJob>();
         // Admin tools that change files: tags fixed in place, signs and foreign-lines tracks made beside videos.
         serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.TrackFixer>();
+        // Smart subtitle styling's picture reading: signs' places and writing low in the picture.
+        serviceCollection.AddSingleton<Nitrate.Companion.TrackFixes.PictureLines>();
+        serviceCollection.AddSingleton<Nitrate.Companion.Lines.SpokenLinesNight>();
         serviceCollection.AddSingleton<Nitrate.Companion.Timing.TimingScanJob>();
         serviceCollection.AddSingleton<Nitrate.Companion.Subtitles.PictureSubtitles>();
         serviceCollection.AddSingleton<Nitrate.Companion.SmartCollections.SmartCollectionJob>();

@@ -229,8 +229,8 @@ class FakeServer : MediaServer {
     )
     override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = trackPreview
     /** Foreign-language stretches per title, for smart subtitle styling. */
-    var foreignLineSpans = mapOf<String, List<dev.nitrate.core.playback.LineSpan>>()
-    override suspend fun foreignLines(itemId: String, index: Int) = foreignLineSpans[itemId].orEmpty()
+    var smartLineSets = mapOf<String, dev.nitrate.core.playback.SmartLines>()
+    override suspend fun smartLines(itemId: String, index: Int) = smartLineSets[itemId] ?: dev.nitrate.core.playback.SmartLines.NONE
     override suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String) =
         dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_400_000L, "joe", itemId, "styled", madeFile = "Styled.ass",
             lines = script.lines().count { it.startsWith("Dialogue:") }).also { trackFixesMade.add(0, it) }

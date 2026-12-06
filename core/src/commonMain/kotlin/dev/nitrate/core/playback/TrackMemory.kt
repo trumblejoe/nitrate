@@ -21,6 +21,8 @@ data class LanguageChoice(
     val originalLanguage: String? = null,
     /** The subtitle look picked in the player for this show ([SubtitleLook]); null follows the device's. */
     val subtitleLook: SubtitleLook? = null,
+    /** The colour picked for this show's foreign lines and songs (ARGB); null takes the household's, else the artwork's. */
+    val subtitleAccent: Long? = null,
     /**
      * 2: only what the user picked is set, the rest is left to the server's settings. Earlier
      * choices (0) also pinned whatever happened to be playing for the other kind, so they're ignored.
