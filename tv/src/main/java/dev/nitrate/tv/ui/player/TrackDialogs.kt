@@ -41,12 +41,48 @@ fun TrackDialog(
                         selected = isSelected,
                         onClick = { onSelect(choice.index) },
                         headlineContent = { Text(choice.title) },
-                        supportingContent = choice.detail?.let { { Text(it) } },
+                        // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
+                        supportingContent = if (choice.detail == null && !choice.recommended) null else ({
+                            Text(listOfNotNull(choice.detail, "Recommended".takeIf { choice.recommended }).joinToString(" · "))
+                        }),
                         trailingContent = if (isSelected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (isSelected || (selected == null && choice == choices.first())) Modifier.focusRequester(focus) else Modifier,
                     )
                 }
             }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+/**
+ * "How you watch <show>": each way the show offers in plain words, focus on the current one (else
+ * the first), the household's recommended way labelled "Recommended" for everyone. One choice for
+ * every episode, on every device.
+ */
+@Composable
+fun WayOfWatchingPanel(
+    show: String,
+    setup: dev.nitrate.core.playback.TrackSetup,
+    onChoose: (dev.nitrate.core.playback.WayOfWatching) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 520) {
+        Column(Modifier.fillMaxWidth()) {
+            Text("How you watch $show", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+            setup.ways.forEachIndexed { i, way ->
+                val chosen = way == setup.way
+                ListItem(
+                    selected = chosen,
+                    onClick = { onChoose(way) },
+                    headlineContent = { Text(way.label) },
+                    supportingContent = { Text(setup.describe(way) + if (way == setup.recommended.way) " · Recommended" else "") },
+                    trailingContent = if (chosen) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+                    modifier = if (chosen || (setup.way !in setup.ways && i == 0)) Modifier.focusRequester(focus) else Modifier,
+                )
+            }
+            Text("For every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

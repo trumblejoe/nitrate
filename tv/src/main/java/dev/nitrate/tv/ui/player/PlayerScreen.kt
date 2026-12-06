@@ -1092,10 +1092,10 @@ fun PlayerScreen(
         PersonDialog(repository, who, item, onDismiss = { person = null; touch() })
     }
     if (p != null && panel == Panel.AUDIO) {
-        TrackDialog("Audio", p.audioChoices(), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, onSelect = { selectTrack(StreamKind.AUDIO, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
     }
     if (p != null && panel == Panel.SUBTITLES) {
-        TrackDialog("Subtitles", p.subtitleChoices(), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
+        TrackDialog("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, onSelect = { selectTrack(StreamKind.SUBTITLE, it); panel = Panel.NONE }, onDismiss = { panel = Panel.NONE })
     }
 }
 

@@ -725,7 +725,7 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
         val audio = kind == dev.nitrate.core.model.StreamKind.AUDIO
         TrackPicker(
             if (audio) "Audio" else "Subtitles",
-            if (audio) t.source.audioChoices() else t.source.subtitleChoices(),
+            if (audio) t.audioChoices() else t.subtitleChoices(),
             if (audio) t.audioIndex else t.subtitleIndex,
             onSelect = { index ->
                 picking = null

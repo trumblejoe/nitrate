@@ -186,6 +186,37 @@ class FakeServer : MediaServer {
                 ),
             )
         } ?: films.firstOrNull { it.id == id } ?: films[0]
+    }.let { item -> originalLanguages[item.id]?.let { item.copy(originalLanguage = it) } ?: item }
+
+    /** Original languages given to titles (ways of watching): none unless a test sets one. */
+    var originalLanguages: Map<String, String> = emptyMap()
+
+    /** The household's ways of watching (Companion `tracks`): Japanese set to the original with subtitles, Korean followed, French dubbed. */
+    var householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(listOf(
+        dev.nitrate.core.playback.HouseholdWay("jpn", dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES,
+            mapOf(dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 4, dev.nitrate.core.playback.WayOfWatching.DUB to 1)),
+        dev.nitrate.core.playback.HouseholdWay("kor", null, mapOf(dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 2)),
+        dev.nitrate.core.playback.HouseholdWay("fra", dev.nitrate.core.playback.WayOfWatching.DUB, mapOf(dev.nitrate.core.playback.WayOfWatching.DUB to 1, dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 1)),
+    ))
+    override suspend fun householdWays() = householdWaysAnswer.takeIf { dev.nitrate.core.playback.HouseholdLines.FEATURE in companionFeatures }
+    override suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {
+        val others = householdWaysAnswer.languages.filterNot { it.language == language }
+        val line = householdWaysAnswer.languages.firstOrNull { it.language == language } ?: dev.nitrate.core.playback.HouseholdWay(language)
+        householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(others + line.copy(way = way))
+    }
+    override suspend fun accountLanguages() = dev.nitrate.core.playback.AccountLanguages("eng", "eng")
+
+    /** What [mediaSource]'s subtitles hold: track 3 every line, track 4 the signs and songs. */
+    override suspend fun trackFacts(itemId: String) = dev.nitrate.core.playback.TrackFacts(itemId, 24 * 60_000L, listOf(
+        dev.nitrate.core.playback.SubtitleFacts(3, 320, 9 * 60_000L, 1f),
+        dev.nitrate.core.playback.SubtitleFacts(4, 40, 90_000L, 0.3f),
+    )).takeIf { dev.nitrate.core.playback.HouseholdLines.FEATURE in companionFeatures }
+    override suspend fun trackFacts(itemIds: List<String>) = if (dev.nitrate.core.playback.HouseholdLines.FEATURE !in companionFeatures) emptyList() else itemIds.map { id ->
+        // The health scan's anime episodes: track 3 tagged forced yet holding every line.
+        dev.nitrate.core.playback.TrackFacts(id, 24 * 60_000L, listOf(
+            dev.nitrate.core.playback.SubtitleFacts(3, 320, 9 * 60_000L, 1f),
+            dev.nitrate.core.playback.SubtitleFacts(4, 40, 90_000L, 0.3f),
+        ))
     }
     override suspend fun seasons(seriesId: String) = seasonList
     override suspend fun episodes(seriesId: String, seasonId: String) = (seasonId.removePrefix("season-").toIntOrNull() ?: 2).let { s -> (1..6).map { episode(s, it, s < 2 || (s == 2 && it < 4)) } }
@@ -455,15 +486,26 @@ class FakeServer : MediaServer {
         val art = dev.nitrate.core.model.ItemImages(primary = "p", backdrops = listOf("b"))
         fun movie(id: String, name: String, year: Int, images: dev.nitrate.core.model.ItemImages = art) =
             dev.nitrate.core.model.MediaItem(id, name, dev.nitrate.core.model.ItemKind.MOVIE, productionYear = year, images = images)
-        val show = dev.nitrate.core.model.MediaItem("h-show", "Harbour Lights", dev.nitrate.core.model.ItemKind.SERIES, productionYear = 2019, images = art)
-        val episodes = (1..10).map { dev.nitrate.core.model.MediaItem("h-e$it", "Episode $it", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "h-show") }
+        val show = dev.nitrate.core.model.MediaItem("h-show", "Harbour Lights", dev.nitrate.core.model.ItemKind.SERIES, productionYear = 2019, images = art, originalLanguage = "ja")
+        val episodes = (1..10).map { dev.nitrate.core.model.MediaItem("h-e$it", "The Secret of Pier $it", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "h-show", seriesName = "Harbour Lights", seasonNumber = 2, indexNumber = it) }
+        fun track(i: Int, kind: dev.nitrate.core.model.StreamKind, lang: String, title: String? = null, default: Boolean = false, forced: Boolean = false) =
+            dev.nitrate.core.model.MediaStream(i, kind, language = lang, title = title, isDefault = default, isForced = forced)
+        // Episodes 5–7: the full English track tagged forced, a real signs track beside it.
+        val animeTracks = episodes.map { e ->
+            val badlyTagged = (e.indexNumber ?: 0) in 5..7
+            e to listOf(
+                track(1, dev.nitrate.core.model.StreamKind.AUDIO, "jpn", default = true), track(2, dev.nitrate.core.model.StreamKind.AUDIO, "eng"),
+                track(3, dev.nitrate.core.model.StreamKind.SUBTITLE, "eng", "English", default = !badlyTagged, forced = badlyTagged),
+                track(4, dev.nitrate.core.model.StreamKind.SUBTITLE, "eng", "Signs"),
+            )
+        }
         return dev.nitrate.core.diagnostics.HealthScan(
             titles = listOf(
                 movie("h-1", "Night Shift", 2021).let { dev.nitrate.core.diagnostics.HealthTitle(it, true, true, listOf(it to streams("h264"))) },
                 movie("h-2", "Night Shift", 2021).let { dev.nitrate.core.diagnostics.HealthTitle(it, true, true, listOf(it to streams("hevc"))) },
                 movie("h-3", "The Long Field", 2017, dev.nitrate.core.model.ItemImages(backdrops = listOf("b"))).let { dev.nitrate.core.diagnostics.HealthTitle(it, false, true, listOf(it to streams("av1"))) },
                 movie("h-4", "home_movie_2004_final", 2004, dev.nitrate.core.model.ItemImages()).let { dev.nitrate.core.diagnostics.HealthTitle(it, false, false, listOf(it to streams("h264", audio = "truehd"))) },
-                dev.nitrate.core.diagnostics.HealthTitle(show, true, true, episodes.mapIndexed { i, e -> e to streams(if (i < 4) "hevc" else "h264", ranges = if (i < 4) setOf("dovi") else setOf("sdr")) }),
+                dev.nitrate.core.diagnostics.HealthTitle(show, true, true, episodes.mapIndexed { i, e -> e to streams(if (i < 4) "hevc" else "h264", ranges = if (i < 4) setOf("dovi") else setOf("sdr")) }, tracks = animeTracks),
             ),
             missingEpisodes = listOf(2, 5).map { n ->
                 dev.nitrate.core.model.MediaItem("h-m$n", "Missing $n", dev.nitrate.core.model.ItemKind.EPISODE, seriesId = "h-show", seriesName = "Harbour Lights", seasonNumber = 1, indexNumber = n)

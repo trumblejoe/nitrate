@@ -162,6 +162,8 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink("Library images overview") { nav.navigate(ImagesOverviewRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Skip marks", "Intros · recaps · credits found") { nav.navigate(SkipMarksRoute) },
+                ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) listOf(
+                    dev.nitrate.tv.ui.settings.SettingsLink("Starting ways of watching", "Subtitles or dubbed · per original language") { nav.navigate(WaysOfWatchingRoute) },
                 ) else emptyList()) + listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink("Manage server", "Libraries · tasks · devices · users") { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),
@@ -213,6 +215,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
                     dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)
                     dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> nav.navigate(SkipMarksRoute)
+                    dev.nitrate.core.settings.SettingsPlace.WAYS -> nav.navigate(WaysOfWatchingRoute)
                     dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> nav.navigate(ServerAdminRoute)
                     dev.nitrate.core.settings.SettingsPlace.UPDATES -> nav.navigate(UpdatesRoute)
                     dev.nitrate.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)

@@ -114,12 +114,14 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                 val key = "${f.check}:${f.item.id}"
                 val fixed = key in done
                 Column(Modifier.padding(start = 24.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(f.item.name + (f.item.productionYear?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.titleMedium)
+                    // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
+                    Text(f.label, style = MaterialTheme.typography.titleMedium)
                     Text(
                         if (fixed) "✓ Asked the server" else f.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         f.fixes.filter { admin || !it.needsAdmin }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) {

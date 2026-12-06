@@ -58,6 +58,7 @@ import kotlinx.serialization.Serializable
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
 @Serializable object SkipMarksRoute
+@Serializable object WaysOfWatchingRoute
 @Serializable data class SkipDetailRoute(val itemId: String)
 
 /** Settings → Checkup: every check, whether it's due and why ([dev.nitrate.core.setup.Checkup]). */

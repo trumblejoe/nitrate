@@ -47,7 +47,10 @@ fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSel
                         modifier = Modifier.clickable { onSelect(choice.index) },
                         leadingContent = { RadioButton(selected = choice.index == selected, onClick = { onSelect(choice.index) }) },
                         headlineContent = { Text(choice.title) },
-                        supportingContent = choice.detail?.let { { Text(it) } },
+                        // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
+                        supportingContent = if (choice.detail == null && !choice.recommended) null else ({
+                            Text(listOfNotNull(choice.detail, "Recommended".takeIf { choice.recommended }).joinToString(" · "))
+                        }),
                     )
                 }
             }

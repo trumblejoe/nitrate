@@ -200,6 +200,9 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) item {
                 Link("Skip marks", "Intros, recaps and credits found") { actions.nav.navigate(SkipMarksRoute) }
             }
+            if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) item {
+                Link("Starting ways of watching", "Subtitles or dubbed, per original language") { actions.nav.navigate(WaysOfWatchingRoute) }
+            }
             item { Link("Manage server", "Libraries, tasks, users") { actions.nav.navigate(ServerAdminRoute) } }
         }
 
@@ -265,6 +268,7 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> actions.nav.navigate(ImagesOverviewRoute)
         dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> actions.nav.navigate(SkipMarksRoute)
+        dev.nitrate.core.settings.SettingsPlace.WAYS -> actions.nav.navigate(WaysOfWatchingRoute)
         dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> actions.nav.navigate(ServerAdminRoute)
         dev.nitrate.core.settings.SettingsPlace.LICENCES -> actions.nav.navigate(LicensesRoute)
         // The phone's Display page holds what the TV splits into several.

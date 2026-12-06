@@ -322,8 +322,8 @@ actual fun PlayerScreen(
     ) { more = false }
     when {
         p == null || picking == null -> Unit
-        picking == StreamKind.AUDIO -> TrackPicker("Audio", p.audioChoices(), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); picking = null }) { picking = null }
-        else -> TrackPicker("Subtitles", p.subtitleChoices(), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); picking = null }) { picking = null }
+        picking == StreamKind.AUDIO -> TrackPicker("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); picking = null }) { picking = null }
+        else -> TrackPicker("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); picking = null }) { picking = null }
     }
 }
 

@@ -2283,6 +2283,52 @@ class TvScreenshotTest {
         c.refreshCompanionForTests()
     }) { c -> dev.nitrate.tv.ui.settings.SkipMarksScreen(c, onOpen = {}) }
 
+    // ---- Ways of watching ----
+
+    private val anime = dev.nitrate.core.model.MediaItem("m1", "Harbour Lights", dev.nitrate.core.model.ItemKind.MOVIE, originalLanguage = "ja")
+
+    private fun ways(c: AppContainer) {
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fake.companionFeatures += dev.nitrate.core.playback.HouseholdLines.FEATURE
+        fake.originalLanguages = mapOf("m1" to "ja")
+    }
+
+    /** A Japanese original's page: the line under the title starts with "How you watch". */
+    @Test fun waysOfWatchingDetails() = shoot("tv-ways-of-watching-details", setup = { c -> ways(c); c.refreshCompanionForTests() }) { c ->
+        dev.nitrate.tv.ui.details.DetailsScreen(
+            c.server, "m1", null, onPlay = { _, _ -> }, onOpen = {},
+            trackSetup = { c.trackSetup(it) }, pickTrack = { item, setup, kind, index -> c.pickTrack(item, setup, kind, index) },
+            chooseWay = { item, setup, way -> c.chooseWay(item, setup, way) },
+        )
+    }
+
+    private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
+
+    /** The side panel: focus on the chosen way (dubbed with signs), the household's way labelled Recommended. */
+    @Test fun waysOfWatchingPanel() = shoot("tv-ways-of-watching-panel", setup = { c ->
+        ways(c); c.refreshCompanionForTests()
+        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
+    }, act = {
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Dubbed, with signs and songs") } }
+        check(focusedHasText("Dubbed, with signs and songs")) { "the chosen way is focused; focused: ${focusedNodes()}" }
+    }) { _ -> waySetup?.let { dev.nitrate.tv.ui.player.WayOfWatchingPanel("Harbour Lights", it, onChoose = {}) {} } }
+
+    /** The player's subtitle list named by kind, the household's pick labelled Recommended. */
+    @Test fun recommendedTracks() = shoot("tv-recommended-tracks", setup = { c ->
+        ways(c); c.refreshCompanionForTests()
+        waySetup = c.trackSetup(anime)
+    }) { _ -> waySetup?.let { dev.nitrate.tv.ui.player.TrackDialog("Subtitles", it.subtitleChoices(), it.subtitleIndex, onSelect = {}, onDismiss = {}) } }
+
+    /** Starting ways of watching (admins): focus on the first language, people counted, never named. */
+    @Test fun waysOfWatchingAdmin() = shoot("tv-ways-of-watching-admin", setup = { c -> ways(c); c.refreshCompanionForTests() }) { c ->
+        dev.nitrate.tv.ui.settings.WaysOfWatchingScreen(c)
+    }
+
+    /** Library health with the tracks checks. */
+    @Test fun libraryHealthTracks() = shoot("tv-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) }) { c ->
+        dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
+    }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("tv-skip-detail") { c -> dev.nitrate.tv.ui.settings.SkipDetailScreen(c, "show-west") }
 

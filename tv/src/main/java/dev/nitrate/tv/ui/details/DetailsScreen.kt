@@ -102,6 +102,8 @@ fun DetailsScreen(
     /** The tracks a title will start with, and picking others (remembered like a pick in the player). */
     trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)? = null,
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup = { _, s, _, _ -> s },
+    /** Chooses the show's way of watching (`AppContainer.chooseWay`). */
+    chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** Plays from a point (a marked moment). */
     onPlayFrom: (MediaItem, Long) -> Unit = { i, _ -> onPlay(i, false) },
     /** The Chat choice in "What it starts with" (null: none, as before the Companion). */
@@ -174,7 +176,7 @@ fun DetailsScreen(
         ) {
             item(key = "header") {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
-                Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat,
+                Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, chooseWay = chooseWay,
                     season = if (seasonId != null && item.kind == ItemKind.SERIES) state.seasons.getOrNull(state.selectedSeason) else null)
                 }
             }

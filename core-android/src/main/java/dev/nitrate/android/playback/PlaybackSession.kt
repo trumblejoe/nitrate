@@ -2010,9 +2010,9 @@ class PlaybackSession(
         val plan = _plan.value
         if (decider != null && item != null && plan != null) {
             // The person's pick: remembered for the show, and the show's way of watching follows it.
-            val setup = _trackSetup.value?.takeIf { it.source.id == plan.source.id } ?: dev.nitrate.core.playback.TrackSetup(plan.source, plan.audioIndex, plan.subtitleIndex ?: -1)
+            val setup = _trackSetup.value?.takeIf { it.source.id == plan.source.id } ?: dev.nitrate.core.playback.TrackSetup(plan.source, plan.audioIndex, plan.subtitleIndex)
             val audio = if (kind == StreamKind.AUDIO) index else plan.audioIndex
-            val subtitle = if (kind == StreamKind.SUBTITLE) index else (plan.subtitleIndex ?: -1)
+            val subtitle = if (kind == StreamKind.SUBTITLE) index else (plan.subtitleIndex)
             appScope.launch { runCatching { decider.picked(item, setup, kind, index, audio, subtitle) } }
             return
         }

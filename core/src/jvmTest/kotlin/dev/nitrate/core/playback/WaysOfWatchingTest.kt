@@ -247,4 +247,15 @@ class WaysOfWatchingTest {
         assertEquals("Original", audio.single { it.index == 1 }.detail)
         assertTrue(audio.single { it.index == 1 }.recommended)
     }
+
+    @Test fun `the admin page lists each language with counts of people, never names`() {
+        val lines = HouseholdLines.lines(HouseholdWays(listOf(
+            HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES, mapOf(WayOfWatching.ORIGINAL_SUBTITLES to 4, WayOfWatching.DUB to 1)),
+            HouseholdWay("fra", people = mapOf(WayOfWatching.DUB to 1)),
+        )))
+        assertEquals(listOf("Japanese", "Korean", "French", "Other languages"), lines.map { it.name })
+        assertEquals("Original with subtitles · 4 of 5 people here watch this way", lines[0].summary)
+        assertEquals("Follow the household", lines[1].summary)
+        assertEquals("Follow the household · now Dubbed · 1 person", lines[2].summary)
+    }
 }

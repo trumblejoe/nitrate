@@ -17,6 +17,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Family, locked titles: the PIN pad over a remote Play from another app and over SyncPlay on a TV; "Everything for 2 hours" locking again when the TV sleeps (Android TV's own sleep, Fire TV's screensaver); Google TV's channels and Play Next dropping a title once it's locked; a new-episode notification for a locked show never coming.
 - Family, across devices: two of a child's devices sharing one allowance (minutes from each added up within about a minute), time given from a parent's phone reaching the TV mid-episode, and a device that was offline all evening reporting its minutes when it's back.
 - Family, bedtime: the wind-down's dimming over the player and video surfaces (HDR, tunneled playback) and the sound fading on each player (ExoPlayer volume with passthrough to a receiver may not fade: bitstreamed sound has no volume), a long film pausing at bedtime on each platform, the goodnight screen against the TV's own sleep timer and the phone's lock screen, minutes counted while the app is in the background on a phone (picture in picture).
+- Ways of watching on real files: the line-count thresholds telling full subtitles from signs and songs, foreign lines and hearing-impaired (`TrackKinds` FULL_SPREAD/FULL_SPOKEN/PARTIAL_OF_FULLEST/HEARING_IMPAIRED_SOUNDS) across the library's anime, Korean shows and English films; picture subtitles (PGS, VobSub) measured from their packets (`TrackMeasure.FromPackets`, the 100-byte clear threshold); real servers filling `OriginalLanguage` in Jellyfin's details (TMDB/TVDB) for shows and films; a release mixing track orders across a season coming out the same; downloads choosing the same offline; Group Watch Sessions with one person subbed and another dubbed; the Android builds, screenshot tests and the live Jellyfin check (not run where this was written).
 
 ## Ideas offered, not yet chosen
 
@@ -32,6 +33,8 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.
+- Admin file tools through the Companion: fix files' default and forced tags (from the library check's "Tracks tagged wrongly", with what Nitrate does instead as the fix); Nitrate itself never changes files.
+- Admin file tools through the Companion: make a signs and songs track from a full one (the library check's "A signs and songs track would help").
 
 ## Windows, not done yet
 

@@ -542,8 +542,8 @@ fun DesktopPlayer(
                 val close = { panel = null; runCatching { focus.requestFocus() }; Unit }
                 when (panel) {
                     null -> Unit
-                    Panel.AUDIO -> if (p != null) TrackPicker("Audio", p.audioChoices(), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); close() }, close)
-                    Panel.SUBTITLES -> if (p != null) TrackPicker("Subtitles", p.subtitleChoices(), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); close() }, close)
+                    Panel.AUDIO -> if (p != null) TrackPicker("Audio", p.source.audioChoices(session.trackLabels(p)), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); close() }, close)
+                    Panel.SUBTITLES -> if (p != null) TrackPicker("Subtitles", p.source.subtitleChoices(session.trackLabels(p)), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); close() }, close)
                     Panel.CHAPTERS -> item?.let { ChapterSheet(it, container.server, session.currentMs(), onSeek = { at -> session.seekTo(at); close() }, onDismiss = close) }
                     Panel.INFO -> if (p != null) PlayerInfoDialog(session, p, local, onDismiss = close)
                     Panel.MORE -> if (p != null) DesktopPlayerMore(

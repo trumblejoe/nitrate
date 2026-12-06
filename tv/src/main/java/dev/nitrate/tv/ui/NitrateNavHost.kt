@@ -364,6 +364,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 checkPlayback = { item -> container.checkPlayback(item.id, item.mediaKind == dev.nitrate.core.model.MediaKind.AUDIO, item) },
                 trackSetup = { item -> container.trackSetup(item) },
                 pickTrack = { item, setup, kind, index -> container.pickTrack(item, setup, kind, index) },
+                chooseWay = { item, setup, way -> container.chooseWay(item, setup, way) },
                 applyPlaybackFix = { item, fix -> container.applyPlaybackFix(item.id, fix) },
                 watchPartners = partnersOn,
                 chat = container.detailsChat(viewing),
@@ -532,6 +533,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
+        composable<WaysOfWatchingRoute> { dev.nitrate.tv.ui.settings.WaysOfWatchingScreen(container) }
         composable<SkipMarksRoute> { dev.nitrate.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
         composable<SkipDetailRoute> { e -> dev.nitrate.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
         composable<PlaybackOverviewRoute> {

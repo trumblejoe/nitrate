@@ -60,8 +60,15 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     if (s == null && chatFor == null) return
     var picking by remember { mutableStateOf<StreamKind?>(null) }
     var choosingChat by remember { mutableStateOf(false) }
+    var choosingWay by remember { mutableStateOf(false) }
+    val easy = LocalDisplayPrefs.current.easyMode
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (s != null) {
+        // How you watch this show, where it offers a real choice of sound (one way for every episode).
+        if (s != null && s.ways.isNotEmpty()) {
+            TrackPill("How you watch", s.way?.let { s.describe(it) } ?: "Choose") { choosingWay = true }
+        }
+        // Easy mode keeps the way of watching and drops the per-episode track pills.
+        if (s != null && !(easy && s.ways.isNotEmpty())) {
             TrackPill("Audio", s.audioName) { picking = StreamKind.AUDIO }
             TrackPill("Subtitles", s.subtitleName) { picking = StreamKind.SUBTITLE }
         }
@@ -71,13 +78,19 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
         val audio = kind == StreamKind.AUDIO
         TrackPicker(
             if (audio) "Audio" else "Subtitles",
-            if (audio) s.source.audioChoices() else s.source.subtitleChoices(),
+            if (audio) s.audioChoices() else s.subtitleChoices(),
             if (audio) s.audioIndex else s.subtitleIndex,
             onSelect = { index ->
                 picking = null
                 scope.launch { setup = actions.container.pickTrack(item, s, kind, index) }
             },
         ) { picking = null }
+    }
+    if (choosingWay && s != null) {
+        WayOfWatchingSheet(item, s, onChoose = { way ->
+            choosingWay = false
+            scope.launch { setup = runCatching { actions.container.chooseWay(item, s, way) }.getOrNull() ?: s }
+        }) { choosingWay = false }
     }
     if (choosingChat && chatFor != null && chat != null) {
         LaunchedEffect(chatFor.id) { if (threads == null) threads = chat.threads(chatFor) }
@@ -253,6 +266,34 @@ private fun ChatPicker(
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
+    }
+}
+
+/**
+ * "How you watch <show>": each way it offers in plain words ("Japanese sound, English subtitles"),
+ * the current one marked, the household's recommended one labelled "Recommended" for everyone.
+ * Never shows an episode's name: the show's (or film's) own name only.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrate.core.playback.WayOfWatching) -> Unit, onDismiss: () -> Unit) {
+    NitrateSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("How you watch ${item.seriesName ?: item.name}", style = MaterialTheme.typography.titleLarge)
+            setup.ways.forEach { way ->
+                val chosen = way == setup.way
+                val recommended = way == setup.recommended.way
+                androidx.compose.material3.ListItem(
+                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                        .selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.RadioButton) { onChoose(way) },
+                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = if (chosen) accentColor().copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
+                    leadingContent = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
+                    headlineContent = { Text(way.label) },
+                    supportingContent = { Text(setup.describe(way) + if (recommended) " · Recommended" else "") },
+                )
+            }
+            Text("For every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 

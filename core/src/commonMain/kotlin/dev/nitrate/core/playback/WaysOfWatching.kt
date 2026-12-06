@@ -604,3 +604,36 @@ interface TrackDecider {
     /** The person picked stream [index] of [kind] while [audioIndex] and [subtitleIndex] are the current tracks (after the pick). */
     suspend fun picked(item: dev.nitrate.core.model.MediaItem, setup: TrackSetup, kind: StreamKind, index: Int, audioIndex: Int?, subtitleIndex: Int)
 }
+
+
+/** The admin's "Starting ways of watching" page (Settings → Tools), the same words on TV and phone. */
+object HouseholdLines {
+    /** The Companion feature that serves track readings and household ways. */
+    const val FEATURE = "tracks"
+
+    /** Languages always listed, so an admin can set one before anyone has watched it. */
+    private val ALWAYS = listOf("jpn", "kor")
+
+    /** One original language's line: its name, what's set or followed, and how many people watch which way. */
+    data class Line(val language: String, val name: String, val summary: String, val way: WayOfWatching?)
+
+    fun lines(ways: HouseholdWays?): List<Line> {
+        val known = ways?.languages.orEmpty()
+        val codes = (ALWAYS + known.map { it.language }.filter { it != HouseholdWays.OTHER }.mapNotNull { Languages.normal(it) }).distinct() + HouseholdWays.OTHER
+        return codes.map { code ->
+            val line = known.firstOrNull { (if (it.language == HouseholdWays.OTHER) it.language else Languages.normal(it.language)) == code } ?: HouseholdWay(code)
+            Line(code, if (code == HouseholdWays.OTHER) "Other languages" else languageName(code), summary(line), line.way)
+        }
+    }
+
+    fun summary(line: HouseholdWay): String {
+        val total = line.people.values.sum()
+        fun people(n: Int) = if (n == 1) "1 person" else "$n people"
+        val set = line.way
+        return if (set != null) {
+            set.label + if (total > 0) " · ${line.people[set] ?: 0} of $total ${if (total == 1) "person" else "people"} here watch this way" else ""
+        } else {
+            "Follow the household" + (line.starting?.let { " · now ${it.label}" } ?: "") + if (total > 0) " · ${people(total)}" else ""
+        }
+    }
+}

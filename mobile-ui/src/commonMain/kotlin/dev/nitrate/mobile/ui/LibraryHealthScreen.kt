@@ -113,8 +113,10 @@ fun LibraryHealthScreen(actions: AppActions) {
             if (open == check) items(list, key = { "$check:${it.item.id}" }) { f ->
                 val fixed = "${f.check}:${f.item.id}" in done.value
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding + 8.dp, vertical = 6.dp)) {
-                    Text(f.item.name + (f.item.productionYear?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodyLarge)
+                    // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
+                    Text(f.label, style = MaterialTheme.typography.bodyLarge)
                     Text(if (fixed) "Asked the server; it'll update shortly." else f.detail, style = MaterialTheme.typography.bodySmall, color = if (fixed) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
+                    f.instead?.takeIf { !fixed }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         f.fixes.filter { admin || !it.needsAdmin }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) { Text(x.label) }

@@ -409,6 +409,50 @@ class ScreenshotTest {
         c.refreshCompanionForTests()
     }) { dev.nitrate.mobile.ui.SkipMarksScreen(it) }
 
+    // ---- Ways of watching ----
+
+    private val anime = dev.nitrate.core.model.MediaItem("m1", "Harbour Lights", dev.nitrate.core.model.ItemKind.MOVIE, originalLanguage = "ja")
+
+    private fun ways(c: AppContainer) {
+        val fake = c.server as dev.nitrate.testing.FakeServer
+        fake.companionFeatures += dev.nitrate.core.playback.HouseholdLines.FEATURE
+        fake.originalLanguages = mapOf("m1" to "ja")
+    }
+
+    /** A Japanese original's page: "How you watch" first (the household's starting way), then Audio and Subtitles named by kind. */
+    @Test fun waysOfWatchingLine() = shoot("phone-ways-of-watching-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { actions ->
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.TrackLine(actions, anime) }
+    }
+
+    /** Easy mode keeps the way of watching and drops the per-episode track pills. */
+    @Test fun waysOfWatchingLineEasy() = shoot("phone-ways-of-watching-line-easy", setup = { c ->
+        ways(c); c.refreshCompanionForTests()
+        c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(easyMode = true))
+    }) { actions ->
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.TrackLine(actions, anime) }
+    }
+
+    private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
+
+    /** The sheet: three ways in plain words, the chosen one (dubbed with signs) marked, the household's labelled Recommended. */
+    @Test fun waysOfWatchingSheet() = shoot("phone-ways-of-watching-sheet", wholeScreen = true, setup = { c ->
+        ways(c); c.refreshCompanionForTests()
+        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
+    }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.WayOfWatchingSheet(anime, it, onChoose = {}) {} } }
+
+    /** The subtitle list named by kind, the household's pick labelled Recommended. */
+    @Test fun recommendedTracks() = shoot("phone-recommended-tracks", wholeScreen = true, setup = { c ->
+        ways(c); c.refreshCompanionForTests()
+        waySetup = c.trackSetup(anime)
+    }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.TrackPicker("Subtitles", it.subtitleChoices(), it.subtitleIndex, onSelect = {}) {} } }
+
+    /** Starting ways of watching (admins): one line per original language, people counted, never named. */
+    @Test fun waysOfWatchingAdmin() = shoot("phone-ways-of-watching-admin", setup = { c -> ways(c); c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WaysOfWatchingScreen(it) }
+
+    /** Library health with the tracks checks: tags that contradict contents, by show and episode number only. */
+    @Test fun libraryHealthTracks() = shoot("phone-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) },
+        act = { compose.onNodeWithText("Tracks tagged wrongly", substring = true).performClick() }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */
     @Test fun skipDetail() = shoot("phone-skip-detail") { dev.nitrate.mobile.ui.SkipDetailScreen(it, "show-west") }
 

@@ -177,6 +177,10 @@ class ApplePlayerSession(private val container: AppContainer, private val report
         private set
 
     private var tracks: TrackSetup? = null
+
+    /** What the track lists know beyond the file's labels (kinds, the household's recommendation), for the playing file. */
+    fun trackLabels(plan: dev.nitrate.core.model.PlaybackPlan?): dev.nitrate.core.playback.TrackLabels? =
+        tracks?.takeIf { plan != null && it.source.id == plan.source.id }?.labels
     private var progressJob: Job? = null
     private var endObserver: Any? = null
 
