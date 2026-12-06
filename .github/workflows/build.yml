@@ -76,8 +76,9 @@ jobs:
             tv/build/outputs/roborazzi/*.png
             desktop/build/outputs/desktop/*.png
       # When tests fail, their results with each failure's message (the log shows only the line).
+      # Always kept (small): each test's time, to compare runs when a screen gets slower.
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with:
           name: test-results
           path: "**/build/test-results/**/*.xml"

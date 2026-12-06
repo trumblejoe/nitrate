@@ -423,7 +423,9 @@ class TvScreenshotTest {
     @Test fun setupMenu() = setupShot("tv-setup-menu", dev.nitrate.core.setup.SetupStep.MENU) { compose.onAllNodesWithText("Your menu:", substring = true).onFirst().assertExists() }
     @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { 
         // What's due is worked out from what's kept here (slower on CI): wait for it, then focus is on its button.
+        val waited = System.nanoTime()
         repeat(120) { if (!focusedHasText("Run the checks now (")) { Thread.sleep(25); settle(100) } }
+        println("setupDone: due checks shown after ${(System.nanoTime() - waited) / 1_000_000} ms")
         // A new box has every check to do: the setup ends by offering them, Later beside it.
         check(focusedHasText("Run the checks now (")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
         check(shows("Later")) { "Later is beside it" }
@@ -2490,9 +2492,17 @@ class TvScreenshotTest {
         ))) }
         c.playbackSettings.beforeCheck("tvcheck", 1_700_000_000_000)
         c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
+        // How long what the page reads takes on its own (CI compares runs with these).
+        val t0 = System.nanoTime()
+        val facts = c.checkupFacts(tv = true, note = false)
+        val t1 = System.nanoTime()
+        dev.nitrate.core.setup.Checkup.items(facts)
+        println("checkup: facts ${(t1 - t0) / 1_000_000} ms, items ${(System.nanoTime() - t1) / 1_000_000} ms")
     }, act = {
         // The page reads what's kept here (and how the box is wired) first: slower on CI.
+        val waited = System.nanoTime()
         repeat(120) { if (!shows("Your setup") || !shows("Run due checks")) { Thread.sleep(25); settle(100) } }
+        println("checkup: due checks shown after ${(System.nanoTime() - waited) / 1_000_000} ms")
         check(shows("Checkup")) { "the page's heading" }
         check(shows("Run due checks")) { "one button runs everything due" }
         check(shows("Your setup")) { "Your setup's verdicts lead the page" }
