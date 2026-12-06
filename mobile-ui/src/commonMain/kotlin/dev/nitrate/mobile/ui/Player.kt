@@ -1,6 +1,7 @@
 package dev.nitrate.mobile.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ListItem
@@ -44,8 +45,9 @@ fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSel
             LazyColumn {
                 items(choices, key = { it.index }) { choice ->
                     ListItem(
-                        modifier = Modifier.clickable { onSelect(choice.index) },
-                        leadingContent = { RadioButton(selected = choice.index == selected, onClick = { onSelect(choice.index) }) },
+                        // One target per row: the radio button is part of it, so a screen reader reads the track with it.
+                        modifier = Modifier.selectable(choice.index == selected, role = Role.RadioButton) { onSelect(choice.index) },
+                        leadingContent = { RadioButton(selected = choice.index == selected, onClick = null) },
                         headlineContent = { Text(choice.title) },
                         // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
                         supportingContent = if (choice.detail == null && !choice.recommended) null else ({

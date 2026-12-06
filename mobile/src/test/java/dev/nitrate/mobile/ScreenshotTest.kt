@@ -144,6 +144,9 @@ class ScreenshotTest {
                 .imageDecoderEnabled(false)
                 .build(),
         )
+        // The app's resources provider sets this at start; Robolectric doesn't run it.
+        @OptIn(org.jetbrains.compose.resources.ExperimentalResourceApi::class)
+        org.jetbrains.compose.resources.setResourceReaderAndroidContext(compose.activity)
         compose.setContent {
             NitrateTheme {
                 // Same root as the app: background and text colours come from this Surface.
@@ -455,9 +458,11 @@ class ScreenshotTest {
 
     // ---- Track fixes (admins) ----
 
-    private fun trackFixes(c: AppContainer) {
+    /** The track fixes are for admins: the account is read, as at sign-in. */
+    private suspend fun trackFixes(c: AppContainer) {
         ways(c)
         (c.server as dev.nitrate.testing.FakeServer).companionFeatures += dev.nitrate.core.diagnostics.TrackFixes.FEATURE
+        c.refreshAccount()
     }
 
     /** Library health with Fix tags, Fix all and Make a signs and songs track on the tracks findings. */
@@ -1495,7 +1500,7 @@ class ScreenshotTest {
         check(compose.onAllNodesWithText("Pattern", substring = true).fetchSemanticsNodes().isEmpty()) { "a view's pattern is its list's own, on This page" }
         check(compose.onAllNodesWithText("Full list").fetchSemanticsNodes().isEmpty()) { "Full list is this list's own" }
         compose.onNodeWithText("Your display profile", substring = true).assertExists()
-        compose.onNodeWithText("What's shown", substring = true).assertExists()
+        compose.onNodeWithText("What is shown", substring = true).assertExists()
     }
 
     /** Artwork picked in Customize: the All tab shows wide artwork at once, saved under the library's own key. */
@@ -1801,7 +1806,7 @@ class ScreenshotTest {
             compose.onNodeWithText("Delete").performScrollTo().performClick()
             compose.waitForIdle(); settle(400)
         }, wholeScreen = true) { a -> androidx.compose.foundation.lazy.LazyColumn { item { dev.nitrate.mobile.ui.DeviceBackupSection(a.container.backups) } } }
-        compose.onNodeWithText("can't be brought back", substring = true).assertExists()
+        compose.onNodeWithText("cannot be recovered", substring = true).assertExists()
         val saved = kotlinx.coroutines.runBlocking { shot!!.backups.savedBackups() }
         check(saved.size == 1 && saved[0].slot == 1) { "one saved backup in slot 1: $saved" }
     }
@@ -2355,11 +2360,11 @@ class ScreenshotTest {
         compose.onNodeWithText("Audio sync").performScrollTo().assertExists()
         compose.onNodeWithText("On DENON-AVR (HDMI)").performScrollTo().assertExists()
         compose.onNodeWithText("Decoded here · 5.1").performScrollTo().assertExists()
-        compose.onNodeWithText("−80 ms (sound earlier)").performScrollTo().assertExists()
+        compose.onNodeWithText("−80 ms (audio earlier)").performScrollTo().assertExists()
         compose.onNodeWithText("Dolby Vision").performScrollTo().assertExists()
         // The TV sends both untouched, but the library holds only DTS-HD MA (no Atmos in E-AC-3), so only it is named.
         compose.onNodeWithText("Not timed: DTS-HD MA / DTS:X. No test clip can be made for these, so they get no correction.").performScrollTo().assertExists()
-        compose.onNodeWithText("✓ Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
+        compose.onNodeWithText("Checked: the first clip timed again within 8 ms").performScrollTo().assertExists()
         compose.onNodeWithText("Save on Living room TV").performScrollTo().assertExists()
         // Then the way to run it again.
         compose.onNodeWithText("Run again on Living room TV").performScrollTo().assertExists()
@@ -2378,7 +2383,7 @@ class ScreenshotTest {
     @Test fun phoneCheckHeard() = shoot("phone-check-heard", act = {
         waitFor("Summary")
         compose.onNodeWithText("Heard").performScrollTo().assertExists()
-        compose.onNodeWithText("✗ Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
+        compose.onNodeWithText("Centre: not heard · Surround right: -14 dB").performScrollTo().assertExists()
         compose.onNodeWithText("DTS-HD MA / DTS:X · from your library").performScrollTo().assertExists()
         compose.onNodeWithText(dev.nitrate.core.playback.AvSync.HEARD_NOISE).performScrollTo().assertExists()
         compose.onNodeWithText("Decode Dolby TrueHD, DTS on Living room TV").performScrollTo().assertExists()
@@ -2407,7 +2412,7 @@ class ScreenshotTest {
     /** Results whose repeat disagrees aren't offered for saving. */
     @Test fun phoneCheckUnreliable() = shoot("phone-check-unreliable", act = {
         waitFor("Summary")
-        compose.onNodeWithText("✗ Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again").performScrollTo().assertExists()
+        compose.onNodeWithText("Not reliable: the first clip timed again 185 ms apart. Hold the phone still and check again.").performScrollTo().assertExists()
         compose.onNodeWithText("Save on Living room TV").assertDoesNotExist()
     }) { a ->
         dev.nitrate.mobile.ui.PhoneCheckScreen(
@@ -2498,11 +2503,11 @@ class ScreenshotTest {
         }
     }, act = {
         compose.onNodeWithText("Suggestions").assertExists()
-        compose.onNodeWithText("⚠ HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertExists()
+        compose.onNodeWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertExists()
         compose.onNodeWithText("Convert above 1080p").performClick()
         compose.waitForIdle()
         settle(300)
-        compose.onNodeWithText("⚠ HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertDoesNotExist()
+        compose.onNodeWithText("Warning: HEVC 10-bit HDR10 4K stuttered in 3 of 4 plays").assertDoesNotExist()
     }) { SettingsPageScreen(it, SettingsPage.SOUND) }
 
     /** Receiver model: the brands the HDMI name names first, searched, or typed in. */

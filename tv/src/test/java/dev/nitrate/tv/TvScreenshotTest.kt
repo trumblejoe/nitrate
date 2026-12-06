@@ -410,7 +410,7 @@ class TvScreenshotTest {
     /** How it's wired: the one found from HDMI marked and focused, each with what it means. */
     @Test fun setupWiring() = setupShot("tv-setup-wiring", dev.nitrate.core.setup.SetupStep.WIRING) {
         compose.onAllNodesWithText("Found from HDMI · LG TV SSCR2 in front", substring = true).onFirst().assertExists()
-        check(shows("No HDR reaches the TV right now")) { "whether HDR reaches the TV, live, on top" }
+        check(shows("no HDR reaches the TV")) { "whether HDR reaches the TV, live, on top" }
         check(focusedHasText("Box → TV → receiver")) { "the wiring found takes focus; focused: ${focusedNodes()}" }
     }
     @Test fun setupSound() = setupShot("tv-setup-sound", dev.nitrate.core.setup.SetupStep.SOUND)
@@ -418,12 +418,12 @@ class TvScreenshotTest {
     /** The sound timing check offered at setup: the formats, how long, Check now taking focus. */
     @Test fun setupSoundTiming() = setupShot("tv-setup-sound-timing", dev.nitrate.core.setup.SetupStep.SOUND_TIMING) {
         check(focusedHasText("Check now")) { "Check now takes focus; focused: ${focusedNodes()}" }
-        check(shows("DTS · Dolby TrueHD · Dolby Digital Plus · about 12 min · plays sound from your library")) { "formats and time shown" }
+        check(shows("DTS · Dolby TrueHD · Dolby Digital Plus · about 12 min · plays audio from your library")) { "formats and time shown" }
     }
     @Test fun setupMenu() = setupShot("tv-setup-menu", dev.nitrate.core.setup.SetupStep.MENU) { compose.onAllNodesWithText("Your menu:", substring = true).onFirst().assertExists() }
     @Test fun setupDone() = setupShot("tv-setup-done", dev.nitrate.core.setup.SetupStep.DONE) { 
         // What's due is worked out from what's kept here (slower on CI): wait for it, then focus is on its button.
-        repeat(60) { if (!focusedHasText("Run the checks now (") && !focusedHasText("Start watching")) { Thread.sleep(25); settle(100) } }
+        repeat(120) { if (!focusedHasText("Run the checks now (")) { Thread.sleep(25); settle(100) } }
         // A new box has every check to do: the setup ends by offering them, Later beside it.
         check(focusedHasText("Run the checks now (")) { "the due checks are offered and take focus; focused: ${focusedNodes()}" }
         check(shows("Later")) { "Later is beside it" }
@@ -959,7 +959,7 @@ class TvScreenshotTest {
             check(shows("Delete…")) { "unlocked, Delete shows" }
             press("ok")
             settle(600)
-            check(focusedHasText("Cancel") && shows("It can't be brought back")) { "deleting asks first, Cancel focused" }
+            check(focusedHasText("Cancel") && shows("It cannot be recovered")) { "deleting asks first, Cancel focused" }
             press("right")
             press("ok")
             repeat(30) { if (saved.isNotEmpty()) { settle(200); saved = runBlocking { container.backups.savedBackups() } } }
@@ -2467,10 +2467,10 @@ class TvScreenshotTest {
         repeat(40) { if (!focusedHasText("Check them all")) { Thread.sleep(25); settle(100) } }
         repeat(60) { if (!focusedHasText("Film motion · 23.976")) press("down") }
         check(focusedHasText("Film motion · 23.976")) { "the film motion line is reachable; focused: ${focusedNodes()}" }
-        check(focusedHasText("needs your phone")) { "it says it needs the phone; focused: ${focusedNodes()}" }
+        check(focusedHasText("requires your phone")) { "it says it needs the phone; focused: ${focusedNodes()}" }
         press("ok")
         settle(300)
-        check(shows("Needs your phone · Film motion · 23.976")) { "OK says why" }
+        check(shows("Requires your phone · Film motion · 23.976")) { "OK says why" }
         check(shows("Waiting for your phone · open Nitrate on your phone")) { "and asks the phones" }
         check(!shows("Continue without it")) { "only a phone measures it" }
         check(focusedHasText("Cancel")) { "Cancel takes focus; focused: ${focusedNodes()}" }
@@ -2492,9 +2492,9 @@ class TvScreenshotTest {
         c.playbackSettings.update { it.copy(audioDelayMs = 60, speakerLayouts = mapOf("HDMI:DENON-AVR" to dev.nitrate.core.playback.SpeakerLayout.FIVE_ONE)) }
     }, act = {
         // The page reads what's kept here (and how the box is wired) first: slower on CI.
-        repeat(60) { if (!shows("Your setup") || !shows("Run what's due")) { Thread.sleep(25); settle(100) } }
+        repeat(60) { if (!shows("Your setup") || !shows("Run due checks")) { Thread.sleep(25); settle(100) } }
         check(shows("Checkup")) { "the page's heading" }
-        check(shows("Run what's due")) { "one button runs everything due" }
+        check(shows("Run due checks")) { "one button runs everything due" }
         check(shows("Your setup")) { "Your setup's verdicts lead the page" }
         check(shows("New parts")) { "an update's new formats show as new parts" }
         // Further down the list: scrolled to, as the D-pad would.
@@ -3761,7 +3761,7 @@ class TvScreenshotTest {
         ) }
     }, act = {
         check(shows("What this device plays")) { "the page's heading" }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ HDR10"))
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Warning: HDR10"))
         settle(300)
         check(shows("Your TV showed it, though Android does not report it")) { "the disagreement, in words" }
         check(shows("OK: Set HDR10 to This device")) { "the change that settles it" }
@@ -3792,11 +3792,11 @@ class TvScreenshotTest {
         ))) }
     }, act = {
         check(shows("What this device plays")) { "the page's heading" }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ VobSub (DVD pictures) subtitles"))
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Warning: VobSub (DVD pictures) subtitles"))
         settle(300)
         check(shows("Not drawn in the playback test")) { "the subtitle kind that wasn't drawn" }
         check(shows("OK: Server burns it in")) { "burning it in offered" }
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("⚠ AAC"))
+        compose.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Warning: AAC"))
         settle(300)
         check(shows("In the playback test, center from Front left")) { "AAC 5.1's centre in the front left" }
     }) { c -> dev.nitrate.tv.ui.settings.DevicePlaysScreen(c, onFormats = {}, caps = c.capabilities) }
@@ -4669,7 +4669,7 @@ class TvScreenshotTest {
             }
         }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Opens Thursday 7pm")).fetchSemanticsNodes().isNotEmpty()) { "says when it opens" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("doesn't allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("does not allow playing ahead", substring = true)).fetchSemanticsNodes().isNotEmpty()) { "says why" }
         check(compose.onAllNodes(androidx.compose.ui.test.hasText("Watch individually")).fetchSemanticsNodes().isEmpty()) { "nothing to watch for oneself" }
         // Focus is asked for over the dialog's first frames.
         repeat(20) { if (!focusedHasText("OK")) { settle(100) } }
@@ -5412,8 +5412,8 @@ class TvScreenshotTest {
     @Test fun checkupPhoneWaiting() = shoot("tv-checkup-phone-waiting", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = null, measuredSync = emptyMap()) }
     }, act = {
-        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run what's due")) { Thread.sleep(25); settle(100) } }
-        check(focusedHasText("Run what's due")) { "Run what's due takes focus; focused: ${focusedNodes()}" }
+        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run due checks")) { Thread.sleep(25); settle(100) } }
+        check(focusedHasText("Run due checks")) { "Run what's due takes focus; focused: ${focusedNodes()}" }
         check(shows("With your phone: fewer questions")) { "the TV check says the phone can do it" }
         press("right")
         check(focusedHasText("Check with your phone")) { "Right reaches Check with your phone; focused: ${focusedNodes()}" }
@@ -5430,7 +5430,7 @@ class TvScreenshotTest {
     @Test fun checkupPhoneWaitingBack() = shoot("tv-checkup-phone-waiting-back", setup = { c ->
         c.playbackSettings.update { it.copy(deviceCheck = null, measuredSync = emptyMap()) }
     }, act = {
-        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run what's due")) { Thread.sleep(25); settle(100) } }
+        repeat(60) { if (!shows("Check with your phone") || !focusedHasText("Run due checks")) { Thread.sleep(25); settle(100) } }
         press("right", "ok")
         settle(300)
         check(shows("Waiting for your phone")) { "waiting" }

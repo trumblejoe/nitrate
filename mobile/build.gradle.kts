@@ -118,6 +118,8 @@ dependencies {
     testImplementation(libs.roborazzi.compose)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
+    // The shared screens' strings (Compose resources) are read through an Android context, which the tests set.
+    testImplementation("org.jetbrains.compose.components:components-resources:${libs.versions.compose.multiplatform.get()}")
     debugImplementation(libs.compose.ui.test.manifest)
 }
 

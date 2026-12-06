@@ -51,8 +51,9 @@ fun TrackDialog(
                 }
             }
         }
+        // Inside the panel: its window composes after the caller, so asked from outside, focus has nothing to land on.
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }
 
 /**
@@ -84,6 +85,6 @@ fun WayOfWatchingPanel(
             }
             Text("Applies to every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
+        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

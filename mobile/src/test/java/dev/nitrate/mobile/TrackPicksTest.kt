@@ -24,9 +24,9 @@ class TrackPicksTest {
             runBlocking {
                 c.displaySettings.import("user-1", emptyMap())
                 val film = MediaItem("m1", "Nitrate", ItemKind.MOVIE)
-                // The server's picks to start with: English, subtitles off.
+                // To start with: English, and the forced English signs track (the file's forced flag, which nothing contradicts, comes before the server's "off").
                 val first = c.trackSetup(film)
-                assertEquals(1 to -1, first.audioIndex to first.subtitleIndex)
+                assertEquals(1 to 4, first.audioIndex to first.subtitleIndex)
                 c.pickTrack(film, first, StreamKind.AUDIO, 2)
                 c.pickTrack(film, c.trackSetup(film), StreamKind.SUBTITLE, 4)
                 // Opening the film again (a new screen): Japanese with the signs track.
