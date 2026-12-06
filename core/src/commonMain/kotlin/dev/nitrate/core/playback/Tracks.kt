@@ -58,7 +58,7 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
  * Nitrate made; else the file's own name for it in quotes (where it says more than the language,
  * e.g. "Latin America"), so two tracks of one kind and language can be told apart; "Always shown"
  * for a full track tagged forced (shown even with subtitles off: right with audio in another
- * language); where it is ("Separate file" beside the video); and its format.
+ * language); whether it is a file beside the video ("External", Jellyfin's word); and its format.
  */
 private fun subtitleDetail(s: MediaStream, known: KnownSubtitle?, language: String): String? {
     val ownName = s.title?.trim()?.takeIf { t ->
@@ -68,7 +68,7 @@ private fun subtitleDetail(s: MediaStream, known: KnownSubtitle?, language: Stri
         "Made by Nitrate".takeIf { known?.made == true },
         ownName?.let { "\u201C$it\u201D" },
         "Always shown".takeIf { s.isForced && known?.kind?.dialogue == true },
-        "Separate file".takeIf { s.isExternal },
+        "External".takeIf { s.isExternal },
         s.codec?.uppercase(),
     ).joinToString(" · ").ifEmpty { null }
 }

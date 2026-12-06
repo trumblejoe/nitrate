@@ -266,12 +266,12 @@ class WaysOfWatchingTest {
         assertEquals("\u201CLatin America\u201D", of(4).detail)
         assertNull(of(5).detail)
         assertEquals("English · Foreign lines only", of(8).title)
-        assertEquals("Made by Nitrate · Separate file · SRT", of(8).detail)
+        assertEquals("Made by Nitrate · External · SRT", of(8).detail)
         // Once read, what a made track holds wins: a copy of the full track shows as one.
         val copy = facts.copy(subtitles = facts.subtitles + fullFacts(8))
         val read8 = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, copy, original), original)).single { it.index == 8 }
         assertEquals("English · Full", read8.title)
-        assertEquals("Made by Nitrate · Always shown · Separate file · SRT", read8.detail)
+        assertEquals("Made by Nitrate · Always shown · External · SRT", read8.detail)
     }
 
     @Test fun `the admin page lists each language with counts of people, never names`() {
