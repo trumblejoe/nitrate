@@ -10,7 +10,10 @@ public static partial class SubtitleText
     /// The file's lines in time order: styling tags, sound descriptions ("[door slams]",
     /// "(music)") and music notes dropped, a speaker's name kept off ("JOHN: hello" → "hello").
     /// </summary>
-    public static IReadOnlyList<LineCue> Parse(string srt)
+    /// <param name="srt">The file's text.</param>
+    /// <param name="keepAll">Also keep cues with nothing said (a sound description alone), each marked
+    /// <see cref="CueMarks.Sounds"/> where it describes sounds or names a speaker: for reading a track's kind.</param>
+    public static IReadOnlyList<LineCue> Parse(string srt, bool keepAll = false)
     {
         var cues = new List<LineCue>();
         var lines = srt.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
@@ -32,9 +35,9 @@ public static partial class SubtitleText
 
             var raw = string.Join(' ', body);
             var text = Clean(raw);
-            if (start is not null && end is not null && text.Length > 0)
+            if (start is not null && end is not null && (text.Length > 0 || (keepAll && raw.Trim().Length > 0)))
             {
-                cues.Add(new LineCue(start.Value, end.Value, text, MarksOf(raw)));
+                cues.Add(new LineCue(start.Value, end.Value, text, keepAll ? MarksOf(raw) | SoundMarks(raw) : MarksOf(raw)));
             }
         }
 
@@ -45,14 +48,14 @@ public static partial class SubtitleText
     public static readonly IReadOnlyList<string> CachedExtensions = new[] { "srt", "ass", "ssa", "vtt" };
 
     /// <summary>A subtitle file's lines by its extension: ASS/SSA, else SRT (WebVTT reads the same way).</summary>
-    public static IReadOnlyList<LineCue> ParseAny(string text, string extension) =>
-        extension.TrimStart('.').ToLowerInvariant() is "ass" or "ssa" ? ParseAss(text) : Parse(text);
+    public static IReadOnlyList<LineCue> ParseAny(string text, string extension, bool keepAll = false) =>
+        extension.TrimStart('.').ToLowerInvariant() is "ass" or "ssa" ? ParseAss(text, keepAll) : Parse(text, keepAll);
 
     /// <summary>
     /// An ASS/SSA script's Dialogue lines, read like SRT cues: override tags dropped (italics,
     /// <c>{\i1}</c>, still mark a cue italic), <c>\N</c> line breaks as spaces, drawings left out.
     /// </summary>
-    public static IReadOnlyList<LineCue> ParseAss(string script)
+    public static IReadOnlyList<LineCue> ParseAss(string script, bool keepAll = false)
     {
         var cues = new List<LineCue>();
         int start = 1, end = 2, text = 9;
@@ -94,9 +97,9 @@ public static partial class SubtitleText
 
             var raw = fields[text].Replace("\\N", " ", StringComparison.Ordinal).Replace("\\n", " ", StringComparison.Ordinal).Replace("\\h", " ", StringComparison.Ordinal);
             var cleaned = Clean(raw);
-            if (AssMs(fields[start]) is { } s && AssMs(fields[end]) is { } e && cleaned.Length > 0)
+            if (AssMs(fields[start]) is { } s && AssMs(fields[end]) is { } e && (cleaned.Length > 0 || (keepAll && Tags().Replace(raw, string.Empty).Trim().Length > 0)))
             {
-                cues.Add(new LineCue(s, e, cleaned, MarksOf(raw)));
+                cues.Add(new LineCue(s, e, cleaned, keepAll ? MarksOf(raw) | SoundMarks(raw) : MarksOf(raw)));
             }
         }
 
@@ -149,6 +152,13 @@ public static partial class SubtitleText
         }
 
         return marks;
+    }
+
+    /// <summary><see cref="CueMarks.Sounds"/> when a cue describes a sound ("[door slams]", "(laughs)") or names its speaker ("JOHN:").</summary>
+    public static CueMarks SoundMarks(string raw)
+    {
+        var t = Tags().Replace(raw, string.Empty);
+        return Sounds().IsMatch(t) || Speaker().IsMatch(t) ? CueMarks.Sounds : CueMarks.None;
     }
 
     private static long? Ms(string s)

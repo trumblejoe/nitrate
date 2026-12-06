@@ -17,6 +17,9 @@ public enum CueMarks
 
     /// <summary>All in italics (lyrics, or a voice off screen).</summary>
     Italic = 2,
+
+    /// <summary>Describes a sound or names its speaker (hearing-impaired subtitles); only set when reading a track's kind.</summary>
+    Sounds = 4,
 }
 
 /// <summary>One subtitle line of a title.</summary>

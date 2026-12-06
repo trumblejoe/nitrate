@@ -18,6 +18,9 @@ namespace Nitrate.Companion.Lines;
 /// already extracted (<see cref="IPathManager.GetSubtitlePath"/>, the folder Jellyfin keeps them in)
 /// when there is one; only without one does the server extract them, reading the whole file, and
 /// only then is the file-reading gate taken, so the first run over a large library takes a while.
+/// It also measures every subtitle track of each new or changed file (lines, how they spread, how
+/// long they're on screen; picture tracks from their packets) into the <see cref="Tracks.TrackFactsStore"/>,
+/// so the apps can tell full subtitles from signs and songs by what they hold, not their labels.
 /// </summary>
 public class LineIndexJob : IScheduledTask
 {
@@ -32,12 +35,18 @@ public class LineIndexJob : IScheduledTask
     private readonly ILogger<LineIndexJob> _log;
 
     private readonly Nitrate.Companion.Scanning.ReadFailures _failures;
+    private readonly Nitrate.Companion.Scanning.ReadFailures _trackFailures;
+    private readonly Nitrate.Companion.Tracks.TrackFactsStore? _facts;
+    private readonly IMediaEncoder? _encoder;
 
     /// <summary>Initializes a new instance of the <see cref="LineIndexJob"/> class.</summary>
-    public LineIndexJob(LineIndex index, ILibraryManager library, IMediaSourceManager sources, ISubtitleEncoder subtitles, ILogger<LineIndexJob> log, Nitrate.Companion.Storage.CompanionDb db, IPathManager? paths = null)
+    public LineIndexJob(LineIndex index, ILibraryManager library, IMediaSourceManager sources, ISubtitleEncoder subtitles, ILogger<LineIndexJob> log, Nitrate.Companion.Storage.CompanionDb db, IPathManager? paths = null, Nitrate.Companion.Tracks.TrackFactsStore? facts = null, IMediaEncoder? encoder = null)
     {
         _paths = paths;
+        _facts = facts;
+        _encoder = encoder;
         _failures = new Nitrate.Companion.Scanning.ReadFailures(db, "lines");
+        _trackFailures = new Nitrate.Companion.Scanning.ReadFailures(db, "trackfacts");
         _index = index;
         _library = library;
         _sources = sources;
@@ -52,7 +61,7 @@ public class LineIndexJob : IScheduledTask
     public string Key => "NitrateIndexSpokenLines";
 
     /// <inheritdoc />
-    public string Description => "Reads the subtitles of films and episodes so Nitrate can search what people say.";
+    public string Description => "Reads the subtitles of films and episodes so Nitrate can search what people say and tell each subtitle track's kind (full, signs and songs, hearing-impaired) by what it holds.";
 
     /// <inheritdoc />
     public string Category => "Nitrate Companion";
@@ -70,10 +79,8 @@ public class LineIndexJob : IScheduledTask
 
     private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
-        if (!(Plugin.Instance?.Configuration.EnableLines ?? true))
-        {
-            return;
-        }
+        // Track kinds are read even with spoken lines switched off.
+        var lines = Plugin.Instance?.Configuration.EnableLines ?? true;
 
         var items = _library.GetItemList(new InternalItemsQuery
         {
@@ -88,15 +95,34 @@ public class LineIndexJob : IScheduledTask
         }
 
         _failures.KeepOnly(present);
+        _trackFailures.KeepOnly(present);
+        _facts?.KeepOnly(present);
 
         var done = 0;
         foreach (var item in items)
         {
             cancellationToken.ThrowIfCancellationRequested();
             progress.Report(100.0 * done++ / Math.Max(1, items.Count));
+            if (lines)
+            {
+                try
+                {
+                    await IndexAsync(item, cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    // One unreadable file never stops the rest.
+                    _log.LogWarning("Spoken lines: couldn't read {Name}'s subtitles: {Message}", item.Name, e.Message);
+                }
+            }
+
             try
             {
-                await IndexAsync(item, cancellationToken).ConfigureAwait(false);
+                await MeasureTracksAsync(item, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -104,8 +130,7 @@ public class LineIndexJob : IScheduledTask
             }
             catch (Exception e)
             {
-                // One unreadable file never stops the rest.
-                _log.LogWarning("Spoken lines: couldn't read {Name}'s subtitles: {Message}", item.Name, e.Message);
+                _log.LogWarning("Track kinds: couldn't measure {Name}'s subtitles: {Message}", item.Name, e.Message);
             }
         }
 
@@ -174,13 +199,150 @@ public class LineIndexJob : IScheduledTask
         _index.Replace(item.Id, version, tracks);
     }
 
-    private async Task<IReadOnlyList<LineCue>> ServerSrtAsync(BaseItem item, MediaStream s, CancellationToken cancellationToken)
+    /// <summary>The codecs of picture-based subtitles, measured from their packets.</summary>
+    public static readonly IReadOnlySet<string> PictureCodecs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "pgssub", "hdmv_pgs_subtitle", "pgs", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub", "dvb_subtitle",
+    };
+
+    /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time.</summary>
+    public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken)
+    {
+        if (_facts == null)
+        {
+            return;
+        }
+
+        var all = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle).ToList();
+        if (Readable(item.Path, all, File.Exists) is not { } streams)
+        {
+            return;
+        }
+
+        var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var version = string.Join(
+            ';',
+            new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture), runtimeMs.ToString(CultureInfo.InvariantCulture) }
+                .Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+        if (!_facts.Needs(item.Id, version) || !_trackFailures.MayRead(item.Id, version))
+        {
+            return;
+        }
+
+        try
+        {
+            var measured = new List<Tracks.SubtitleFacts>();
+            foreach (var s in streams)
+            {
+                if (PictureCodecs.Contains(s.Codec ?? string.Empty))
+                {
+                    if (!s.IsExternal && _encoder != null && !string.IsNullOrEmpty(item.Path))
+                    {
+                        var packets = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PacketsAsync(item.Path, s.Index, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        measured.Add(Tracks.TrackMeasure.FromPackets(s.Index, packets, runtimeMs));
+                    }
+
+                    continue;
+                }
+
+                if (!s.IsTextSubtitleStream)
+                {
+                    continue;
+                }
+
+                IReadOnlyList<LineCue> cues;
+                if (!s.IsExternal && Cached(item, s) is { } cached)
+                {
+                    cues = SubtitleText.ParseAny(await File.ReadAllTextAsync(cached, cancellationToken).ConfigureAwait(false), Path.GetExtension(cached), keepAll: true);
+                }
+                else if (s.IsExternal)
+                {
+                    cues = await ServerSrtAsync(item, s, cancellationToken, keepAll: true).ConfigureAwait(false);
+                }
+                else
+                {
+                    cues = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ServerSrtAsync(item, s, cancellationToken, keepAll: true), cancellationToken).ConfigureAwait(false);
+                }
+
+                measured.Add(Tracks.TrackMeasure.FromCues(s.Index, cues, runtimeMs));
+            }
+
+            _facts.Put(item.Id, new Tracks.TrackFactsResult(version, runtimeMs, measured, DateTimeOffset.UtcNow));
+            _trackFailures.Succeeded(item.Id);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _trackFailures.Failed(item.Id, version);
+            throw;
+        }
+    }
+
+    /// <summary>One subtitle stream's packets (start, duration, size) from the server's ffprobe: no decoding.</summary>
+    private async Task<IReadOnlyList<(long StartMs, long? DurationMs, int Bytes)>> PacketsAsync(string path, int index, CancellationToken cancellationToken)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo(_encoder!.ProbePath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in new[] { "-v", "error", "-select_streams", index.ToString(CultureInfo.InvariantCulture), "-show_entries", "packet=pts_time,duration_time,size", "-of", "csv=p=0", path })
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("ffprobe didn't start");
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try
+            {
+                process.Kill(true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        var errors = process.StandardError.ReadToEndAsync(cancellationToken);
+        var packets = new List<(long, long?, int)>();
+        while (await process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+        {
+            if (ParsePacket(line) is { } p)
+            {
+                packets.Add(p);
+            }
+        }
+
+        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException("ffprobe: " + (await errors.ConfigureAwait(false)).Trim().Split('\n').LastOrDefault());
+        }
+
+        return packets;
+    }
+
+    /// <summary>One "pts_time,duration_time,size" line of ffprobe's packet list; null when unreadable.</summary>
+    public static (long StartMs, long? DurationMs, int Bytes)? ParsePacket(string line)
+    {
+        var parts = line.Split(',');
+        if (parts.Length < 3 || !double.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var start)
+            || !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size))
+        {
+            return null;
+        }
+
+        long? duration = double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var d) ? (long)(d * 1000) : null;
+        return ((long)(start * 1000), duration, size);
+    }
+
+    private async Task<IReadOnlyList<LineCue>> ServerSrtAsync(BaseItem item, MediaStream s, CancellationToken cancellationToken, bool keepAll = false)
     {
         var stream = await _subtitles.GetSubtitles(item, item.Id.ToString("N", CultureInfo.InvariantCulture), s.Index, "srt", 0, 0, false, cancellationToken).ConfigureAwait(false);
         await using (stream.ConfigureAwait(false))
         {
             using var reader = new StreamReader(stream);
-            return SubtitleText.Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false));
+            return SubtitleText.Parse(await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false), keepAll);
         }
     }
 

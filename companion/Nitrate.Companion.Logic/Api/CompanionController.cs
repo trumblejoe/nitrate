@@ -101,6 +101,8 @@ public class CompanionController : ControllerBase
         // Admins' Credits check: GET /Nitrate/Credits/{itemId}/Report (frame by frame, for tuning).
         features.Add("creditsreport");
         features.Add("timing");
+        // Track kinds and ways of watching: GET /Nitrate/Tracks(/{itemId}), GET /Nitrate/Ways, PUT /Nitrate/Ways/Household/{language} and /Nitrate/Ways/Mine.
+        features.Add("tracks");
         features.Add("intros");
         // Facts for "Because you watched" (GET /Nitrate/Because/Facts); the rows are the apps' to make.
         features.Add("becausefacts");
