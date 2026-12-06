@@ -392,6 +392,24 @@ class DesktopPlayerSession(
         player.setAudioDelay(ms)
     }
 
+    /**
+     * After More → Find subtitles had the server download one: the server's subtitle list read again
+     * and playing carries on from here with the new subtitle in [language] (or the first new one),
+     * the audio and version as they were (a new play session, as a track change makes).
+     */
+    fun reloadWithNewSubtitle(language: String?) {
+        val p = _plan.value ?: return
+        val before = p.source.streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.index }.toSet()
+        val at = currentMs()
+        scope.launch {
+            val source = runCatching { server.mediaSource(p.itemId) }.getOrNull()
+            val added = source?.streams?.filter { it.kind == StreamKind.SUBTITLE && it.index !in before }
+                ?.let { list -> list.firstOrNull { it.language.equals(language, ignoreCase = true) } ?: list.firstOrNull() }
+            runCatching { play(p.itemId, at, p.audioIndex, added?.index ?: p.subtitleIndex) }
+                .onFailure { showNotice("Couldn't load the new subtitles: ${it.message ?: "the server didn't answer"}") }
+        }
+    }
+
     fun setSubtitleDelay(ms: Int) {
         _subtitleDelayMs.value = ms
         player.setSubtitleDelay(ms)

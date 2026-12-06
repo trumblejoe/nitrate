@@ -1011,6 +1011,20 @@ class FakeServer : MediaServer {
         ),
     )
 
+    /** Subtitles a provider offers (More → Find subtitles), and the ones downloaded (each adds a subtitle to [mediaSource]). */
+    val subtitlesDownloaded = mutableListOf<String>()
+    override suspend fun searchSubtitles(itemId: String, language: String) = listOf(
+        dev.nitrate.core.playback.RemoteSubtitle("os-1", "Film.2019.1080p.$language", language, "Open Subtitles", "srt", 1200, 8.5f, hashMatch = true, forced = false, hearingImpaired = false, machineTranslated = false),
+        dev.nitrate.core.playback.RemoteSubtitle("os-2", "Film.2019.$language.SDH", language, "Open Subtitles", "srt", 300, null, hashMatch = false, forced = false, hearingImpaired = true, machineTranslated = false),
+    )
+    override suspend fun downloadSubtitle(itemId: String, subtitleId: String) { subtitlesDownloaded += "$itemId:$subtitleId" }
+
+    /** Where Play on another device sent things, as "session:itemId@ms". */
+    val playedOn = mutableListOf<String>()
+    override suspend fun playOn(sessionId: String, itemIds: List<String>, startMs: Long, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?) {
+        playedOn += "$sessionId:${itemIds.joinToString(",")}@$startMs"
+    }
+
     /** A typical file: English 5.1 and Japanese audio, full and signs-only ASS subtitles; the server picks English, subtitles off. */
     override suspend fun mediaSource(itemId: String) = dev.nitrate.core.model.MediaSource(
         "src-$itemId", "mkv", 12_000_000,
@@ -1020,7 +1034,9 @@ class FakeServer : MediaServer {
             dev.nitrate.core.model.MediaStream(2, dev.nitrate.core.model.StreamKind.AUDIO, codec = "aac", language = "jpn", title = "Japanese", channels = 2, channelLayout = "stereo"),
             dev.nitrate.core.model.MediaStream(3, dev.nitrate.core.model.StreamKind.SUBTITLE, codec = "ass", language = "eng", title = "Full"),
             dev.nitrate.core.model.MediaStream(4, dev.nitrate.core.model.StreamKind.SUBTITLE, codec = "ass", language = "eng", title = "Signs & Songs", isForced = true),
-        ),
+        ) + subtitlesDownloaded.filter { it.startsWith("$itemId:") }.mapIndexed { i, _ ->
+            dev.nitrate.core.model.MediaStream(5 + i, dev.nitrate.core.model.StreamKind.SUBTITLE, codec = "srt", language = "eng", title = "Downloaded", isExternal = true)
+        },
         size = 3_200_000_000, defaultAudioIndex = 1, defaultSubtitleIndex = -1, defaultsKnown = true,
     )
 

@@ -41,11 +41,6 @@ import kotlinx.coroutines.launch
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 private val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
 
-/** Languages offered for subtitle search (ISO 639-2), most common first. */
-val SUBTITLE_LANGUAGES = listOf("eng" to "English", "spa" to "Spanish", "fre" to "French", "ger" to "German", "ita" to "Italian", "por" to "Portuguese",
-    "dut" to "Dutch", "swe" to "Swedish", "nor" to "Norwegian", "dan" to "Danish", "fin" to "Finnish", "pol" to "Polish", "rus" to "Russian",
-    "jpn" to "Japanese", "kor" to "Korean", "chi" to "Chinese", "ara" to "Arabic", "heb" to "Hebrew", "tur" to "Turkish", "hin" to "Hindi")
-
 private enum class MorePage { MAIN, SUBTITLES, PLAY_ON }
 
 /** Speed, sleep timer, sound (normal, clearer dialogue, night), subtitle timing and search, play elsewhere, picture-in-picture. */
@@ -117,15 +112,15 @@ fun PlayerMoreSheet(
                         if (audioDelay != 0) androidx.compose.material3.AssistChip(onClick = { setAudioDelay(actions, session, 0) }, label = { Text("Reset") })
                     }
                     HorizontalDivider()
-                    MenuRow("Find subtitles…", null) { page = MorePage.SUBTITLES }
-                    MenuRow("Play on another device…", null) { page = MorePage.PLAY_ON }
-                    MenuRow("Picture-in-picture", null, onPictureInPicture)
+                    PlayerMenuRow("Find subtitles…", null) { page = MorePage.SUBTITLES }
+                    PlayerMenuRow("Play on another device…", null) { page = MorePage.PLAY_ON }
+                    PlayerMenuRow("Picture-in-picture", null, onPictureInPicture)
                 }
-                MorePage.SUBTITLES -> SubtitleSearch(actions, session, onDone = { language ->
+                MorePage.SUBTITLES -> SubtitleSearch(actions.server, session.item.collectAsState().value?.id, onDone = { language ->
                     session.reloadWithNewSubtitle(language)
                     onDismiss()
                 })
-                MorePage.PLAY_ON -> PlayOn(actions, session, onPlayed = onPlayedElsewhere)
+                MorePage.PLAY_ON -> PlayOnDevices(actions, session.item.collectAsState().value, positionMs = { session.player.currentPosition }, plan = { session.plan.value }, onPlayed = onPlayedElsewhere)
             }
         },
         confirmButton = { TextButton(onClick = { if (page == MorePage.MAIN) onDismiss() else page = MorePage.MAIN }) { Text(if (page == MorePage.MAIN) "Close" else "Back") } },
@@ -151,92 +146,3 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     }
 }
 
-@Composable
-private fun MenuRow(title: String, detail: String?, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-        detail?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-}
-
-@Composable
-private fun SubtitleSearch(actions: AppActions, session: PlaybackSession, onDone: (String) -> Unit) {
-    val item by session.item.collectAsState()
-    var language by remember { mutableStateOf("eng") }
-    var downloading by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
-    val itemId = item?.id
-    val results by produceState<Result<List<RemoteSubtitle>>?>(null, language, itemId) {
-        value = null
-        if (itemId != null) value = runCatching { actions.server.searchSubtitles(itemId, language) }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SUBTITLE_LANGUAGES.take(8).forEach { (code, name) -> FilterChip(selected = language == code, onClick = { language = code }, label = { Text(name) }) }
-        }
-        val list = results?.getOrNull()
-        when {
-            results == null -> CircularProgressIndicator()
-            list == null -> Text("Search failed. The server needs a subtitle provider plugin (e.g. OpenSubtitles). ${results?.exceptionOrNull()?.message.orEmpty()}", color = MaterialTheme.colorScheme.error)
-            list.isEmpty() -> Text("No subtitles found in that language.")
-            else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
-                items(list, key = { it.id }) { sub ->
-                    Column(
-                        Modifier.fillMaxWidth().clickable(enabled = downloading == null) {
-                            downloading = sub.id
-                            scope.launch {
-                                runCatching { actions.server.downloadSubtitle(itemId!!, sub.id) }
-                                    .onSuccess { onDone(language) }
-                                    .onFailure { error = it.message; downloading = null }
-                            }
-                        }.padding(vertical = 8.dp),
-                    ) {
-                        Text(sub.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                        Text(
-                            listOfNotNull(
-                                sub.provider, sub.format?.uppercase(), "Matches this file".takeIf { sub.hashMatch }, sub.downloads?.let { "$it downloads" },
-                                "Forced".takeIf { sub.forced }, "SDH".takeIf { sub.hearingImpaired }, "Machine translated".takeIf { sub.machineTranslated },
-                                "Downloading…".takeIf { downloading == sub.id },
-                            ).joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (sub.hashMatch) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-        }
-        error?.let { Text("Couldn't download: $it", color = MaterialTheme.colorScheme.error) }
-    }
-}
-
-@Composable
-private fun PlayOn(actions: AppActions, session: PlaybackSession, onPlayed: () -> Unit) {
-    val item by session.item.collectAsState()
-    val scope = rememberCoroutineScope()
-    val targets = rememberRemoteDevices(actions)
-    val list = targets?.getOrNull()
-    when {
-        targets == null -> CircularProgressIndicator()
-        list.isNullOrEmpty() -> Text("No devices · open Nitrate or Jellyfin on your TV")
-        else -> Column {
-            list.forEach { t ->
-                MenuRow(t.deviceName ?: t.client ?: "Device", listOfNotNull(t.userName, t.client).joinToString(" · ")) {
-                    val current = item ?: return@MenuRow
-                    val at = session.player.currentPosition
-                    // Carries on there with the same audio, subtitles and version as here.
-                    val plan = session.plan.value
-                    scope.launch {
-                        // The guards first, asked here: nothing is sent unless they allow it.
-                        val send = actions.checkBeforeSending(current) ?: return@launch
-                        val same = send.id == current.id
-                        runCatching {
-                            if (same) actions.server.playOn(t.id, listOf(send.id), at, plan?.audioIndex, plan?.subtitleIndex, plan?.mediaSourceId)
-                            else actions.server.playOn(t.id, listOf(send.id), send.user.positionMs, null, null, null)
-                        }.onSuccess { onPlayed(); actions.nav.navigate(RemoteRoute(t.id)) }
-                    }
-                }
-            }
-        }
-    }
-}

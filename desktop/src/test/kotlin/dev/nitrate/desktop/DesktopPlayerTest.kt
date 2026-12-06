@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.navigation.compose.rememberNavController
@@ -143,6 +144,39 @@ class DesktopPlayerTest {
         waitUntil(timeoutMillis = 10_000) { fake.clientLogs.isNotEmpty() }
         assertTrue("playback report" in fake.clientLogs.single(), fake.clientLogs.single().take(200))
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Saved on your server", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        session.release()
+    }
+
+    @Test
+    fun `More finds subtitles on the server and plays on with the new one, and lists devices to play on`() = runDesktopComposeUiTest(1280, 800) {
+        val fake = dev.nitrate.testing.FakeServer()
+        val c = container(PlayingServer(fake))
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        setContent {
+            NitrateTheme {
+                val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Find subtitles…"))[0].performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Matches this file", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        val loadsBefore = mpv.loads.size
+        onAllNodes(hasText("Film.2019.1080p.eng"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { fake.subtitlesDownloaded.isNotEmpty() && mpv.loads.size > loadsBefore }
+        assertEquals(5, session.plan.value?.subtitleIndex, "plays on with the downloaded subtitle")
+
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Play on another device…")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Play on another device…"))[0].performScrollTo().performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Living room TV")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Back"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Find subtitles…")).fetchSemanticsNodes().isNotEmpty() }
         session.release()
     }
 

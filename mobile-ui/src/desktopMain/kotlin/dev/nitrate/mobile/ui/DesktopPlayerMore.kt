@@ -39,8 +39,25 @@ fun DesktopPlayerMore(
     sleepAtEnd: Boolean,
     onSleep: (at: Long?, atEnd: Boolean) -> Unit,
     groupChat: (@Composable () -> Unit)? = null,
+    actions: AppActions? = null,
+    onPlayedElsewhere: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    // Find subtitles and Play on another device open in More's place, with Back (as on the phone).
+    var page by remember { mutableStateOf(MorePage.MAIN) }
+    val itemNow = session.item.collectAsState().value
+    // A page in More's place: the same dialog, so a click that opens it can't land outside a new one.
+    @Composable
+    fun pageContent() {
+        when (page) {
+            MorePage.SUBTITLES -> SubtitleSearch(session.container.server, itemNow?.id, onDone = { language ->
+                session.reloadWithNewSubtitle(language)
+                onDismiss()
+            })
+            MorePage.PLAY_ON -> if (actions != null) PlayOnDevices(actions, itemNow, positionMs = { session.currentMs() }, plan = { session.plan.value }, onPlayed = onPlayedElsewhere)
+            MorePage.MAIN -> {}
+        }
+    }
     val speed by session.speed.collectAsState()
     val second by session.secondSubtitle.collectAsState()
     val audioDelay by session.audioDelayMs.collectAsState()
@@ -64,8 +81,12 @@ fun DesktopPlayerMore(
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("More") },
+        title = { Text(when (page) { MorePage.MAIN -> "More"; MorePage.SUBTITLES -> "Find subtitles"; MorePage.PLAY_ON -> "Play on another device" }) },
         text = {
+            if (page != MorePage.MAIN) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { pageContent() }
+                return@NitrateDialog
+            }
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 groupChat?.invoke()
                 // Normal, clearer dialogue or night, as on the phone: remembered for this PC, heard at once.
@@ -133,13 +154,18 @@ fun DesktopPlayerMore(
                         FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text("Media overlay") })
                     }
                 }
+                PlayerMenuRow("Find subtitles…", "Search the server's subtitle providers") { page = MorePage.SUBTITLES }
+                if (actions != null) PlayerMenuRow("Play on another device…", "Carry on watching on a TV or phone") { page = MorePage.PLAY_ON }
                 androidx.compose.foundation.layout.Row {
                     TextButton(onClick = { info = true }) { Text("Media info") }
                     TextButton(onClick = { reporting = true }) { Text("Send report") }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = {
+            if (page == MorePage.MAIN) TextButton(onClick = onDismiss) { Text("Close") }
+            else TextButton(onClick = { page = MorePage.MAIN }) { Text("Back") }
+        },
     )
 }
 
@@ -158,3 +184,5 @@ private fun Timing(title: String, ms: Int, hint: String, onChange: (Int) -> Unit
 }
 
 private val BITSTREAM_NAMES = mapOf("ac3" to "Dolby Digital", "eac3" to "Dolby Digital Plus", "dts" to "DTS / DTS-HD", "truehd" to "Dolby TrueHD")
+
+private enum class MorePage { MAIN, SUBTITLES, PLAY_ON }
