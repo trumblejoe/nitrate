@@ -4118,9 +4118,12 @@ class TvScreenshotTest {
         settle(300)
         check(focusedHasText("Smart styling")) { "Smart styling is focused; focused: ${focusedNodes()}" }
     }) { _ ->
+        // In the player, More focuses its page's first stop; here the page stands alone, so the test does.
+        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101418))) {
             androidx.compose.foundation.layout.Column(
-                Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(32.dp).width(560.dp),
+                Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(32.dp).width(560.dp).focusRequester(first).focusGroup(),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 dev.nitrate.tv.ui.player.SubtitleLookPage(
