@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.playback.withSoundMode
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -66,6 +68,21 @@ fun DesktopPlayerMore(
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 groupChat?.invoke()
+                // Normal, clearer dialogue or night, as on the phone: remembered for this PC, heard at once.
+                val playback by session.container.playbackSettings.settings.collectAsState(null)
+                val sound = playback?.let(dev.nitrate.core.playback.SoundMode::of) ?: dev.nitrate.core.playback.SoundMode.NORMAL
+                val soundScope = androidx.compose.runtime.rememberCoroutineScope()
+                Text("Sound", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    dev.nitrate.core.playback.SoundMode.entries.forEach { m ->
+                        FilterChip(selected = sound == m, onClick = {
+                            soundScope.launch { session.container.playbackSettings.update { it.withSoundMode(m) } }
+                        }, label = { Text(m.label) })
+                    }
+                }
+                if (sound != dev.nitrate.core.playback.SoundMode.NORMAL && values.bitstream.isNotEmpty()) {
+                    Text("Nothing goes to the receiver untouched while this is on (from the next video).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text("Speed", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->

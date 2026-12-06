@@ -117,6 +117,36 @@ class DesktopPlayerTest {
     }
 
     @Test
+    fun `More picks the sound and Info sends this playback's log, as on the phone`() = runDesktopComposeUiTest(1280, 800) {
+        val fake = dev.nitrate.testing.FakeServer()
+        val c = container(PlayingServer(fake))
+        val mpv = FakeMpvPlayer()
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m1", fromStart = true, startMs = null)
+        setContent {
+            NitrateTheme {
+                val actions = AppActions(c, rememberNavController(), play = { _, _ -> })
+                DesktopPlayer(actions, session, DesktopPlayerSettings.shared(c.platform.filesDir), local = false, onExit = {}, onEnded = {}, onPlayNext = null, clipEndMs = null)
+            }
+        }
+        waitUntil(timeoutMillis = 10_000) { mpv.loads.isNotEmpty() && onAllNodes(hasText("More")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("More"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Clearer dialogue")).fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodes(hasText("Send report")).fetchSemanticsNodes().isNotEmpty(), "More offers a report")
+        onAllNodes(hasText("Clearer dialogue"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { kotlinx.coroutines.runBlocking { dev.nitrate.core.playback.SoundMode.of(c.playbackSettings.current()) } == dev.nitrate.core.playback.SoundMode.CLEARER_DIALOGUE }
+        onAllNodes(hasText("Close"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Info")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Info"))[0].performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Send log")).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasText("Send log"))[0].performClick()
+        waitUntil(timeoutMillis = 10_000) { fake.clientLogs.isNotEmpty() }
+        assertTrue("playback report" in fake.clientLogs.single(), fake.clientLogs.single().take(200))
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("Saved on your server", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        session.release()
+    }
+
+    @Test
     fun `the controls fade though the same mouse position keeps being reported, and come back on a real move`() = runDesktopComposeUiTest(1280, 720) {
         val c = container(PlayingServer())
         val mpv = FakeMpvPlayer()

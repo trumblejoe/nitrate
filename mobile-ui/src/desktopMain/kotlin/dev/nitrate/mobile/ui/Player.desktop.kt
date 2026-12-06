@@ -494,7 +494,7 @@ fun DesktopPlayer(
                     null -> Unit
                     Panel.AUDIO -> if (p != null) TrackPicker("Audio", p.audioChoices(), p.audioIndex, { session.selectTrack(StreamKind.AUDIO, it); close() }, close)
                     Panel.SUBTITLES -> if (p != null) TrackPicker("Subtitles", p.subtitleChoices(), p.subtitleIndex, { session.selectTrack(StreamKind.SUBTITLE, it); close() }, close)
-                    Panel.CHAPTERS -> ChaptersDialog(item?.chapters.orEmpty(), positionMs, onPick = { session.seekTo(it); close() }, onDismiss = close)
+                    Panel.CHAPTERS -> item?.let { ChapterSheet(it, container.server, session.currentMs(), onSeek = { at -> session.seekTo(at); close() }, onDismiss = close) }
                     Panel.INFO -> if (p != null) PlayerInfoDialog(session, p, local, onDismiss = close)
                     Panel.MORE -> if (p != null) DesktopPlayerMore(
                         session, settings, p, sleepAt, sleepAtEnd, onSleep = { at, end -> sleepAt = at; sleepAtEnd = end },
@@ -713,19 +713,6 @@ private fun BoxScope.BottomBar(
     }
 }
 
-/** The chapters, the one playing marked; picking one jumps there. */
-@Composable
-private fun ChaptersDialog(chapters: List<dev.nitrate.core.model.Chapter>, positionMs: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
-    val current = chapters.indexOfLast { it.startMs <= positionMs }
-    TrackPicker(
-        "Chapters",
-        chapters.mapIndexed { i, c -> dev.nitrate.core.playback.TrackChoice(i, c.name.ifBlank { "Chapter ${i + 1}" }, formatClock(c.startMs)) },
-        current.takeIf { it >= 0 },
-        { onPick(chapters[it].startMs) },
-        onDismiss,
-    )
-}
-
 /** Info: how it plays (the server's decision) and what mpv says (decoder, picture, sound), refreshed each second. */
 @Composable
 private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.core.model.PlaybackPlan, local: Boolean, onDismiss: () -> Unit) {
@@ -738,6 +725,18 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
     }
     val decoding = remember(mpvRows) { session.player.decoding() }
     val processing = session.soundProcessing.collectAsState().value
+    // This playback as a report, as the phone's Info sends: what was played and how, with mpv's readings.
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    var logMessage by remember { mutableStateOf<String?>(null) }
+    fun report() = dev.nitrate.android.PlayerReport(
+        item = session.item.value,
+        plan = plan,
+        videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
+        audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+        events = session.player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(processing?.let { "Sound processing: $it" }),
+        error = null,
+    )
     // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
     val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
         plan.infoSections(
@@ -759,9 +758,31 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                         }
                     }
                 }
+                logMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 12.dp)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = {
+            Row {
+                // To the Jellyfin server's logs (Dashboard → Logs), as the phone's Send log.
+                TextButton(onClick = {
+                    logMessage = "Sending…"
+                    scope.launch {
+                        logMessage = session.container.sendPlaybackReport(report()).fold(
+                            { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
+                            { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
+                        )
+                    }
+                }) { Text("Send log") }
+                // A PC's share sheet: the clipboard.
+                TextButton(onClick = {
+                    scope.launch {
+                        platform.copy(session.container.playbackReport(report()), "Nitrate playback log")
+                        logMessage = "Copied the playback log"
+                    }
+                }) { Text("Copy") }
+            }
+        },
     )
 }
 
