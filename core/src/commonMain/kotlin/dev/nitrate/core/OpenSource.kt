@@ -114,6 +114,10 @@ object OpenSource {
             note = "Calls libmpv from the app. JNA is offered under Apache 2.0 or LGPL 2.1+; Nitrate uses it under Apache 2.0.",
         ),
         OpenSourceComponent(
+            "JmDNS (Windows app)", APACHE, "Apache-2.0.txt", "https://github.com/jmdns/jmdns",
+            note = "Finds Chromecasts on the network for casting from the PC.",
+        ),
+        OpenSourceComponent(
             "OpenJDK runtime (Windows app)", "GNU GPL 2 with the Classpath Exception", "GPL-2.0-Classpath-OpenJDK.txt", "https://openjdk.org",
             note = "The Java runtime the Windows app brings with it (Eclipse Temurin 21, trimmed by jlink). The Classpath " +
                 "Exception lets programs run on it under their own licences; its own notices are in the app's runtime/legal folder.",

@@ -35,7 +35,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 
 ## Windows, not done yet
 
-- Code signing, the Microsoft Store (MSIX), Windows on ARM, notifications while the PC app is closed (a startup task, or Windows' own scheduled task), Cast, following another device's playback in the media overlay, Readium for EPUBs.
+- Code signing, the Microsoft Store (MSIX), Windows on ARM, notifications while the PC app is closed (a startup task, or Windows' own scheduled task), casting from the PC tried with a real Chromecast (and Windows Firewall's first-use question for finding them), following another device's playback in the media overlay, Readium for EPUBs.
 - An Appearance choice (Dark / Follow Windows / Light) for those who want the desktop light; it's always dark for now (the light look works, phones and tablets follow the system).
 - A right-click menu for every card (Play from the start, Mark watched, Add to a list, Go to the show), as the TV's details More has; today a right-click opens only what a long press already opens (Watching together cards, playlist entries).
 

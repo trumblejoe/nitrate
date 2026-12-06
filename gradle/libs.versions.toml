@@ -106,6 +106,8 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 
 # The desktop player's binding to libmpv (JNA: Apache 2.0 / LGPL 2.1, used under Apache 2.0).
 jna = { module = "net.java.dev.jna:jna", version = "5.17.0" }
+# Finding Chromecasts from the PC (DNS-SD; Apache 2.0).
+jmdns = { module = "org.jmdns:jmdns", version = "3.6.5" }
 
 [plugins]
 android-test = { id = "com.android.test", version.ref = "agp" }

@@ -54,6 +54,8 @@ kotlin {
             implementation(libs.cmp.ui.backhandler)
             implementation(libs.coil.network.ktor3)
             implementation(libs.ktor.client.okhttp)
+            // Chromecasts on the network (DesktopCast).
+            implementation(libs.jmdns)
         }
         androidMain.dependencies {
             api(project(":core-android"))

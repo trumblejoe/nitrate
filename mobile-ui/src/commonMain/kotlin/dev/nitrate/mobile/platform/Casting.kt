@@ -18,9 +18,9 @@ data class CastState(
 )
 
 /**
- * The platform's casting: Google's Cast framework on Android (talking to Jellyfin's receiver), none
- * elsewhere yet. Messages are built and read by the server client; this only finds devices,
- * connects and carries them.
+ * The platform's casting to Jellyfin's receiver: Google's Cast framework on Android and iOS, the
+ * open Cast protocol on the PC (`DesktopCast`). Messages are built and read by the server client;
+ * this only finds devices, connects and carries them.
  */
 interface CastControl {
     val state: StateFlow<CastState>
@@ -32,7 +32,7 @@ interface CastControl {
     fun send(message: String)
 }
 
-/** Casting on this device, or null where it isn't available (no Google Play services, iOS for now). */
+/** Casting on this device, or null where it isn't available (no Google Play services). */
 @Composable
 expect fun rememberCast(): CastControl?
 

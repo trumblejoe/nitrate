@@ -232,9 +232,14 @@ actual fun softwareImage(builder: coil3.request.ImageRequest.Builder): coil3.req
 
 actual val canTestPlay: Boolean = false
 
-// No Chromecasts from the desktop (Google's Cast SDK is Android's and iOS's).
+// Chromecasts from the PC over the open Cast protocol (DesktopCast), to Jellyfin's receiver as on the phone.
 @Composable
-actual fun rememberCast(): CastControl? = null
+actual fun rememberCast(): CastControl? {
+    val container = dev.nitrate.mobile.ui.LocalAppContainer.current
+    return remember(container) {
+        DesktopCast.shared.also { cast -> container?.let { c -> cast.parse = { c.server.castStatus(it) } } }
+    }
+}
 
 // Windows' media overlay for another device's playback comes later.
 @Composable
