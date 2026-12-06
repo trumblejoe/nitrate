@@ -66,31 +66,26 @@ data class TrackFix(
     val undone: Boolean = false,
     /** For a made track: how many lines the full track it was made from has (0 for tracks made before this was kept). */
     val sourceLines: Int = 0,
-    /** For a made track still in place: what is wrong with it ("gone", "copy", "duplicate"; [problemWords]). */
+    /** For a made track still in place: what is wrong with it ([TrackProblem]'s codes; the apps' strings files say it in words). */
     val problems: List<String> = emptyList(),
 ) {
     /** A made track still in place with something wrong with it: Remove takes it away (an undo). */
     val flagged: Boolean get() = !undone && madeFile != null && problems.isNotEmpty()
 
-    /** What is wrong with it, in whole sentences for the admin. */
-    val problemWords: List<String>
-        get() = problems.mapNotNull {
-            when (it) {
-                "gone" -> "The file is no longer there."
-                "copy" -> "It holds most of the full track's lines, so it is a copy of it rather than part of it."
-                "duplicate" -> "A newer track of the same kind and language is beside it."
-                else -> null
-            }
-        }
+    /** [problems] the apps know. */
+    val knownProblems: List<TrackProblem> get() = problems.mapNotNull { code -> TrackProblem.entries.firstOrNull { it.code == code } }
+}
 
-    /** What was done, in words ("Tags changed", "Signs and songs track made · 42 lines"). */
-    val summary: String
-        get() = when (kind) {
-            "tags" -> "Tags changed on ${changes.size} ${if (changes.size == 1) "track" else "tracks"}"
-            TrackFixes.SIGNS -> "Signs and songs track made · ${lines} ${if (lines == 1) "line" else "lines"}"
-            TrackFixes.STYLED -> "Styled track saved · ${lines} ${if (lines == 1) "line" else "lines"}"
-            else -> "Foreign-language lines track made · ${lines} ${if (lines == 1) "line" else "lines"}"
-        } + if (undone) " · undone" else ""
+/** What can be wrong with a made track (`Problems` in `GET /Nitrate/TrackFixes`). */
+enum class TrackProblem(val code: String) {
+    /** The file is no longer there. */
+    GONE("gone"),
+
+    /** It holds most of the full track's lines: a copy rather than part of it. */
+    COPY("copy"),
+
+    /** A newer track of the same kind and language is beside it. */
+    DUPLICATE("duplicate"),
 }
 
 /** The Companion refused a fix; [message] says why, in words for the admin. */

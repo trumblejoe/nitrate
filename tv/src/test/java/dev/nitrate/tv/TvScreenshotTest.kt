@@ -2343,6 +2343,38 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {})
     }
 
+    /** Changes made to files: a made track that copies its full track is flagged first, with Remove 1 flagged track. */
+    @Test fun trackFixChangesFlagged() = shoot("tv-track-fix-changes-flagged", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        repeat(8) { if (!focusedHasText("Changes made to files")) press("down") }
+        check(focusedHasText("Changes made to files")) { "Changes made to files is reachable; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(400)
+        check(shows("1 made track needs attention.")) { "the flagged count" }
+        check(shows("It holds most of the full track's lines, so it is a copy of it rather than part of it.")) { "why it is flagged" }
+        check(shows("Foreign-language lines track made · 410 lines")) { "what the change did, from the strings file" }
+    }) { c -> dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {}) }
+
+    /** A subtitle list's marks in the strings file's words (Forced, External, Made by Nitrate, the file's own name), and an admin's Remove under a made track, asking again before it removes. */
+    @Test fun subtitleMarks() = shoot("tv-subtitle-marks", act = {
+        check(shows("Made by Nitrate · Forced · External · SRT")) { "a made track's marks" }
+        check(shows("Forced · \u201CEnglish [Forced]\u201D · SRT")) { "a forced full track with the file's own name" }
+        repeat(8) { if (!focusedHasText("Remove this track")) press("down") }
+        check(focusedHasText("Remove this track")) { "Remove is reachable; focused: ${focusedNodes()}" }
+        press("ok")
+        settle(200)
+        check(focusedHasText("Press again to remove it")) { "asks again; focused: ${focusedNodes()}" }
+    }) { _ ->
+        dev.nitrate.tv.ui.player.TrackDialog("Subtitles", markedChoices, 3, onSelect = {}, onDismiss = {}, onRemove = {})
+    }
+
+    private val markedChoices = listOf(
+        dev.nitrate.core.playback.TrackChoice(-1, "Off"),
+        dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(dev.nitrate.core.playback.TrackMark.FORCED), name = "English [Forced]", format = "SRT"),
+        dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", name = "Latin America", format = "SRT", recommended = true),
+        dev.nitrate.core.playback.TrackChoice(8, "English · Foreign lines only",
+            listOf(dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE, dev.nitrate.core.playback.TrackMark.FORCED, dev.nitrate.core.playback.TrackMark.EXTERNAL), format = "SRT", madeFix = "fx0"),
+    )
+
     /** Make a subtitle track: focus on Signs and songs, the full track it is made from. */
     @Test fun makeTrack() = shoot("tv-make-track", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Signs and songs") } }

@@ -116,7 +116,7 @@ fun PlayerMoreSheet(
                     val seconds = plan?.let { dev.nitrate.core.playback.SecondSubtitles.choices(it.source, it.subtitleIndex) }.orEmpty()
                     if (seconds.isNotEmpty()) Section(stringResource(Res.string.player_more_second_subtitles)) {
                         FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text(stringResource(Res.string.player_more_off)) })
-                        seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(c.title + (c.detail?.let { " · $it" } ?: "")) }) }
+                        seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(trackTitle(c) + (trackDetail(c)?.let { " · $it" } ?: "")) }) }
                     }
                     // The subtitle look for this show (every episode), and Save as a track for admins.
                     val look by session.subtitleLook.collectAsState()

@@ -105,6 +105,7 @@ internal fun Header(
     season: MediaItem? = null,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
     chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
 ) {
     // Music pages have more buttons in a row.
     val wideHeader = item.kind == ItemKind.MUSIC_ALBUM || item.kind == ItemKind.MUSIC_ARTIST
@@ -249,7 +250,7 @@ internal fun Header(
             val actionError = vm.state.collectAsState().value.actionError
             actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             // What Play starts with: sound, subtitles and which version, in one quiet line.
-            StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, chooseWay)
+            StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, chooseWay, removeMadeTrack)
             if (item.isPlayable) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
                 places = placesOf(item, season, state, onOpen)) { moreOpen = false }
@@ -309,6 +310,7 @@ internal fun StartsWithLine(
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
     chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
+    removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     val chatFor = playTarget?.takeIf { it.isPlayable && chat?.choosable?.invoke(it) == true }
@@ -382,6 +384,10 @@ internal fun StartsWithLine(
                 if (audio) s.audioIndex else s.subtitleIndex,
                 onSelect = { index -> picking = null; scope.launch { setup = pickTrack(playTarget, s, kind, index) } },
                 onDismiss = { picking = null },
+                onRemove = if (audio || removeMadeTrack == null) null else ({ choice ->
+                    picking = null
+                    scope.launch { setup = runCatching { removeMadeTrack(playTarget, s, choice) }.getOrNull() ?: s }
+                }),
             )
         }
         "chat" -> if (chatFor != null && chat != null) {

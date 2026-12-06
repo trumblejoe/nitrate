@@ -58,6 +58,14 @@ import dev.nitrate.mobile.ui.res.track_change_undo
 import dev.nitrate.mobile.ui.res.track_changes
 import dev.nitrate.mobile.ui.res.track_changes_empty
 import dev.nitrate.mobile.ui.res.track_changes_flagged
+import dev.nitrate.mobile.ui.res.track_change_tags
+import dev.nitrate.mobile.ui.res.track_change_signs
+import dev.nitrate.mobile.ui.res.track_change_styled
+import dev.nitrate.mobile.ui.res.track_change_foreign
+import dev.nitrate.mobile.ui.res.track_change_undone
+import dev.nitrate.mobile.ui.res.track_problem_gone
+import dev.nitrate.mobile.ui.res.track_problem_copy
+import dev.nitrate.mobile.ui.res.track_problem_duplicate
 import dev.nitrate.mobile.ui.res.track_changes_remove_flagged
 import dev.nitrate.mobile.ui.res.track_changes_removed
 import dev.nitrate.mobile.ui.res.track_fix_all
@@ -278,8 +286,8 @@ fun LibraryHealthScreen(actions: AppActions) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(name, style = MaterialTheme.typography.bodyLarge)
-                                Text(stringResource(Res.string.track_change_line, fix.summary, fix.user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (fix.flagged) Text(fix.problemWords.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                                Text(stringResource(Res.string.track_change_line, trackFixSummary(fix), fix.user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (fix.flagged) Text(fix.knownProblems.map { stringResource(trackProblemWords(it)) }.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                             if (!fix.undone) TextButton(onClick = {
                                 scope.launch {
@@ -313,4 +321,22 @@ fun LibraryHealthScreen(actions: AppActions) {
             dismissButton = { TextButton(onClick = { merging = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
+}
+
+/** What a change to files did, in the app's words ("Signs and songs track made · 42 lines"). */
+@Composable
+private fun trackFixSummary(fix: dev.nitrate.core.diagnostics.TrackFix): String {
+    val what = when (fix.kind) {
+        "tags" -> pluralStringResource(Res.plurals.track_change_tags, fix.changes.size, fix.changes.size)
+        dev.nitrate.core.diagnostics.TrackFixes.SIGNS -> pluralStringResource(Res.plurals.track_change_signs, fix.lines, fix.lines)
+        dev.nitrate.core.diagnostics.TrackFixes.STYLED -> pluralStringResource(Res.plurals.track_change_styled, fix.lines, fix.lines)
+        else -> pluralStringResource(Res.plurals.track_change_foreign, fix.lines, fix.lines)
+    }
+    return if (fix.undone) stringResource(Res.string.track_change_undone, what) else what
+}
+
+private fun trackProblemWords(problem: dev.nitrate.core.diagnostics.TrackProblem): org.jetbrains.compose.resources.StringResource = when (problem) {
+    dev.nitrate.core.diagnostics.TrackProblem.GONE -> Res.string.track_problem_gone
+    dev.nitrate.core.diagnostics.TrackProblem.COPY -> Res.string.track_problem_copy
+    dev.nitrate.core.diagnostics.TrackProblem.DUPLICATE -> Res.string.track_problem_duplicate
 }

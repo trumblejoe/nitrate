@@ -366,6 +366,7 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
                 trackSetup = { item -> container.trackSetup(item) },
                 pickTrack = { item, setup, kind, index -> container.pickTrack(item, setup, kind, index) },
                 chooseWay = { item, setup, way -> container.chooseWay(item, setup, way) },
+                removeMadeTrack = if (account?.isAdmin == true && companion?.features?.contains(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) == true && !displayPrefs.easyMode) ({ item, setup, choice -> container.removeMadeTrack(item, setup, choice) }) else null,
                 onArtColor = container::noteShowAccent,
                 applyPlaybackFix = { item, fix -> container.applyPlaybackFix(item.id, fix) },
                 watchPartners = partnersOn,

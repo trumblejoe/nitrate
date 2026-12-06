@@ -9,12 +9,28 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.TrackChoice
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.player_no_tracks
+import dev.nitrate.mobile.ui.res.track_off
+import dev.nitrate.mobile.ui.res.track_remove
+import dev.nitrate.mobile.ui.res.track_remove_confirm
+import dev.nitrate.mobile.ui.res.track_remove_note
+import dev.nitrate.mobile.ui.res.track_mark_name
+import dev.nitrate.mobile.ui.res.track_mark_made
+import dev.nitrate.mobile.ui.res.track_mark_original
+import dev.nitrate.mobile.ui.res.track_mark_default
+import dev.nitrate.mobile.ui.res.track_mark_forced
+import dev.nitrate.mobile.ui.res.track_mark_external
 import dev.nitrate.mobile.ui.res.player_recommended
 import org.jetbrains.compose.resources.stringResource
 
@@ -41,7 +57,16 @@ expect fun PlayerScreen(
 )
 
 @Composable
-fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+fun TrackPicker(
+    title: String,
+    choices: List<TrackChoice>,
+    selected: Int?,
+    onSelect: (Int) -> Unit,
+    /** Admins on a details page: removes a track Nitrate made (a second tap confirms). */
+    onRemove: ((TrackChoice) -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
+    var confirming by remember { mutableStateOf<Int?>(null) }
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -53,15 +78,46 @@ fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSel
                         // One target per row: the radio button is part of it, so a screen reader reads the track with it.
                         modifier = Modifier.selectable(choice.index == selected, role = Role.RadioButton) { onSelect(choice.index) },
                         leadingContent = { RadioButton(selected = choice.index == selected, onClick = null) },
-                        headlineContent = { Text(choice.title) },
+                        headlineContent = { Text(trackTitle(choice)) },
                         // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
-                        supportingContent = if (choice.detail == null && !choice.recommended) null else ({
-                            Text(listOfNotNull(choice.detail, stringResource(Res.string.player_recommended).takeIf { choice.recommended }).joinToString(" · "))
-                        }),
+                        supportingContent = trackDetail(choice)?.let { d -> { Text(d) } },
                     )
+                    if (onRemove != null && choice.madeFix != null) {
+                        val sure = confirming == choice.index
+                        ListItem(
+                            modifier = Modifier.clickable { if (sure) { confirming = null; onRemove(choice) } else confirming = choice.index },
+                            headlineContent = { Text(if (sure) stringResource(Res.string.track_remove_confirm) else stringResource(Res.string.track_remove), color = MaterialTheme.colorScheme.error) },
+                            supportingContent = { Text(stringResource(Res.string.track_remove_note)) },
+                        )
+                    }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
+}
+
+/** A track choice's title, "Off" in the app's words. */
+@Composable
+fun trackTitle(choice: TrackChoice): String =
+    if (choice.off) stringResource(Res.string.track_off) else choice.title
+
+/** What tells a track choice from its neighbours, in the app's words: its marks, the file's own name for it, its format, and "Recommended". */
+@Composable
+fun trackDetail(choice: TrackChoice): String? {
+    val parts = choice.marks.map { stringResource(trackMarkWords(it)) } +
+        listOfNotNull(
+            choice.name?.let { stringResource(Res.string.track_mark_name, it) },
+            choice.format,
+            stringResource(Res.string.player_recommended).takeIf { choice.recommended },
+        )
+    return parts.joinToString(" · ").ifEmpty { null }
+}
+
+fun trackMarkWords(mark: dev.nitrate.core.playback.TrackMark): org.jetbrains.compose.resources.StringResource = when (mark) {
+    dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE -> Res.string.track_mark_made
+    dev.nitrate.core.playback.TrackMark.ORIGINAL -> Res.string.track_mark_original
+    dev.nitrate.core.playback.TrackMark.DEFAULT -> Res.string.track_mark_default
+    dev.nitrate.core.playback.TrackMark.FORCED -> Res.string.track_mark_forced
+    dev.nitrate.core.playback.TrackMark.EXTERNAL -> Res.string.track_mark_external
 }

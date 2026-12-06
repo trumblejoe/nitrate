@@ -518,7 +518,7 @@ private fun IosPlayerMore(
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text(stringResource(Res.string.player_ios_off)) })
                     choices.forEach { c ->
-                        androidx.compose.material3.FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(c.title + (c.detail?.let { " · $it" } ?: "")) })
+                        androidx.compose.material3.FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(trackTitle(c) + (trackDetail(c)?.let { " · $it" } ?: "")) })
                     }
                 }
             }

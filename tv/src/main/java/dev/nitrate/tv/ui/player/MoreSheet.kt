@@ -543,7 +543,7 @@ internal fun rememberPlayerChoices(
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }) { Text(stringResource(R.string.more_sheet_off)) }
-                seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }) { Text(c.title + (c.detail?.let { " · $it" } ?: "")) } }
+                seconds.forEach { c -> FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }) { Text(trackTitle(c) + (trackDetail(c)?.let { " · $it" } ?: "")) } }
             }
         })
         if (subtitleOn) add(lookPage to { _ -> SubtitleLookPage(look, session::chooseSubtitleLook, onSaveStyled.takeIf { plainText && look != dev.nitrate.core.playback.SubtitleLook.FILE && look != dev.nitrate.core.playback.SubtitleLook.MINE }, accent, session::chooseSubtitleAccent, fromHousehold) })

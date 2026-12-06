@@ -8,12 +8,41 @@ import dev.nitrate.core.model.StreamKind
 import dev.nitrate.core.model.formatOneDecimal
 
 /**
- * One choice in a track list; [index] is the server stream index (-1 for "Off"). [recommended]:
- * what the household's recommended way picks here (an admin's choice), shown as "Recommended".
+ * One choice in a track list; [index] is the server stream index (-1 for "Off", which the apps name
+ * from their strings files). Under its [title] the apps show, in this order, its [marks] in their
+ * own words, the file's own [name] for it in quotes (where it says more than the language), its
+ * [format] as it is ("SRT", "AAC · 5.1"), and "Recommended" when [recommended] (what the household's
+ * recommended way picks here, an admin's choice).
  */
-data class TrackChoice(val index: Int, val title: String, val detail: String?, val recommended: Boolean = false) {
-    /** What a screen reader says: the title, its details and "Recommended". */
-    val spoken: String get() = listOfNotNull(title, detail, "Recommended".takeIf { recommended }).joinToString(", ")
+data class TrackChoice(
+    val index: Int,
+    val title: String,
+    val marks: List<TrackMark> = emptyList(),
+    val name: String? = null,
+    val format: String? = null,
+    val recommended: Boolean = false,
+    /** For a track Nitrate made: the change that made it (undoing it removes the track), where the Companion knows it. */
+    val madeFix: String? = null,
+) {
+    val off: Boolean get() = index < 0
+}
+
+/** What the apps say about a track beside its title, each in their strings files' words. */
+enum class TrackMark {
+    /** A subtitle track Nitrate made. */
+    MADE_BY_NITRATE,
+
+    /** Audio in the title's original language, where there's a choice of languages. */
+    ORIGINAL,
+
+    /** Tagged default in the file. */
+    DEFAULT,
+
+    /** Tagged forced in the file (Jellyfin's word: shown even with subtitles off). */
+    FORCED,
+
+    /** A file beside the video (Jellyfin's word), whoever made it. */
+    EXTERNAL,
 }
 
 /**
@@ -35,7 +64,7 @@ fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
         val base = s.toChoice()
         val original = soundChoice && TrackKinds.isOriginal(s, labels.originalLanguage) && !TrackKinds.isCommentary(s) && !AudioDescription.isDescribed(s)
         base.copy(
-            detail = listOfNotNull("Original".takeIf { original }, base.detail).joinToString(" · ").ifEmpty { null },
+            marks = listOfNotNull(TrackMark.ORIGINAL.takeIf { original }) + base.marks,
             recommended = labels.recommendedAudio == s.index,
         )
     }
@@ -44,33 +73,29 @@ fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
 /** Subtitle choices named by language and kind ("English · Signs and songs"), not the file's label, with the recommended one marked. */
 fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
     labels ?: return subtitleChoices()
-    val off = TrackChoice(-1, "Off", null, recommended = labels.recommendedSubtitle == -1)
+    val off = TrackChoice(-1, "Off", recommended = labels.recommendedSubtitle == -1)
     return listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
         val known = labels.kinds[s.index]
         val kind = known?.kind
         val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
-        TrackChoice(s.index, if (kind != null) "$language · ${kind.words}" else s.toChoice().title, subtitleDetail(s, known, language), recommended = labels.recommendedSubtitle == s.index)
+        val ownName = s.title?.trim()?.takeIf { t ->
+            t.isNotEmpty() && known?.made != true && !t.equals(language, ignoreCase = true) && !t.equals(kind?.words, ignoreCase = true)
+        }
+        TrackChoice(
+            s.index,
+            if (kind != null) "$language · ${kind.words}" else s.toChoice().title,
+            marks = listOfNotNull(
+                TrackMark.MADE_BY_NITRATE.takeIf { known?.made == true },
+                TrackMark.FORCED.takeIf { s.isForced },
+                TrackMark.EXTERNAL.takeIf { s.isExternal },
+            ),
+            // Where the file's name for it says more than the language ("Latin America"), so two tracks of one kind can be told apart.
+            name = if (kind != null) ownName else null,
+            format = s.codec?.uppercase(),
+            recommended = labels.recommendedSubtitle == s.index,
+            madeFix = known?.madeFix,
+        )
     }
-}
-
-/**
- * What tells a subtitle track from its neighbours beside its kind: "Made by Nitrate" for a track
- * Nitrate made; else the file's own name for it in quotes (where it says more than the language,
- * e.g. "Latin America"), so two tracks of one kind and language can be told apart; "Always shown"
- * for a full track tagged forced (shown even with subtitles off: right with audio in another
- * language); whether it is a file beside the video ("External", Jellyfin's word); and its format.
- */
-private fun subtitleDetail(s: MediaStream, known: KnownSubtitle?, language: String): String? {
-    val ownName = s.title?.trim()?.takeIf { t ->
-        t.isNotEmpty() && known?.made != true && !t.equals(language, ignoreCase = true) && !t.equals(known?.kind?.words, ignoreCase = true)
-    }
-    return listOfNotNull(
-        "Made by Nitrate".takeIf { known?.made == true },
-        ownName?.let { "\u201C$it\u201D" },
-        "Always shown".takeIf { s.isForced && known?.kind?.dialogue == true },
-        "External".takeIf { s.isExternal },
-        s.codec?.uppercase(),
-    ).joinToString(" · ").ifEmpty { null }
 }
 
 fun PlaybackPlan.audioChoices(): List<TrackChoice> = source.audioChoices()
@@ -80,7 +105,7 @@ fun PlaybackPlan.subtitleChoices(): List<TrackChoice> = source.subtitleChoices()
 fun MediaSource.audioChoices(): List<TrackChoice> = streams.filter { it.kind == StreamKind.AUDIO }.map { it.toChoice() }
 
 fun MediaSource.subtitleChoices(): List<TrackChoice> =
-    listOf(TrackChoice(-1, "Off", null)) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() }
+    listOf(TrackChoice(-1, "Off")) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() }
 
 /** A short name for stream [index] ("Japanese · 5.1", "English (Signs)"), or "Off" for -1. */
 fun MediaSource.trackName(index: Int?): String {
@@ -106,14 +131,8 @@ private val LANGUAGES = mapOf(
 )
 
 private fun MediaStream.toChoice(): TrackChoice {
-    val flags = buildList {
-        if (isDefault) add("Default")
-        if (isForced) add("Forced")
-        if (isExternal) add("External")
-        codec?.let { add(it.uppercase()) }
-        channelLayout?.let { add(it) }
-    }
-    return TrackChoice(index, title ?: language ?: "Track $index", flags.joinToString(" · ").ifEmpty { null })
+    val marks = listOfNotNull(TrackMark.DEFAULT.takeIf { isDefault }, TrackMark.FORCED.takeIf { isForced }, TrackMark.EXTERNAL.takeIf { isExternal })
+    return TrackChoice(index, title ?: language ?: "Track $index", marks, format = listOfNotNull(codec?.uppercase(), channelLayout).joinToString(" · ").ifEmpty { null })
 }
 
 /** "VideoCodecNotSupported" -> "Video codec not supported". */

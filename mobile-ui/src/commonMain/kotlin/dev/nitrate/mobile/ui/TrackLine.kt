@@ -106,6 +106,8 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
         }
         if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)) { choosingChat = true }
     }
+    val canRemove = actions.container.account.collectAsState().value?.isAdmin == true &&
+        actions.container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode
     if (s != null) picking?.let { kind ->
         val audio = kind == StreamKind.AUDIO
         TrackPicker(
@@ -116,6 +118,11 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
                 picking = null
                 scope.launch { setup = actions.container.pickTrack(item, s, kind, index) }
             },
+            // Admins (not in easy mode) can remove a track Nitrate made from here.
+            onRemove = if (audio || !canRemove) null else ({ choice ->
+                picking = null
+                scope.launch { setup = runCatching { actions.container.removeMadeTrack(item, s, choice) }.getOrNull() ?: s }
+            }),
         ) { picking = null }
     }
     if (choosingWay && s != null) {

@@ -259,8 +259,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                                 headlineContent = { Text(name) },
                                 supportingContent = {
                                     Column {
-                                        Text(stringResource(R.string.track_change_line, fix.summary, fix.user))
-                                        if (fix.flagged) Text(fix.problemWords.joinToString(" "), color = MaterialTheme.colorScheme.error)
+                                        Text(stringResource(R.string.track_change_line, trackFixSummary(fix), fix.user))
+                                        if (fix.flagged) Text(fix.knownProblems.map { stringResource(trackProblemWords(it)) }.joinToString(" "), color = MaterialTheme.colorScheme.error)
                                     }
                                 },
                                 trailingContent = if (!fix.undone) ({ Text(stringResource(R.string.track_change_undo), color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
@@ -274,4 +274,22 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         LaunchedEffect(Unit) { runCatching { close.requestFocus() } }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+}
+
+/** What a change to files did, in this app's words ("Signs and songs track made · 42 lines"). */
+@Composable
+private fun trackFixSummary(fix: TrackFix): String {
+    val what = when (fix.kind) {
+        "tags" -> pluralStringResource(R.plurals.track_change_tags, fix.changes.size, fix.changes.size)
+        TrackFixes.SIGNS -> pluralStringResource(R.plurals.track_change_signs, fix.lines, fix.lines)
+        TrackFixes.STYLED -> pluralStringResource(R.plurals.track_change_styled, fix.lines, fix.lines)
+        else -> pluralStringResource(R.plurals.track_change_foreign, fix.lines, fix.lines)
+    }
+    return if (fix.undone) stringResource(R.string.track_change_undone, what) else what
+}
+
+private fun trackProblemWords(problem: dev.nitrate.core.diagnostics.TrackProblem): Int = when (problem) {
+    dev.nitrate.core.diagnostics.TrackProblem.GONE -> R.string.track_problem_gone
+    dev.nitrate.core.diagnostics.TrackProblem.COPY -> R.string.track_problem_copy
+    dev.nitrate.core.diagnostics.TrackProblem.DUPLICATE -> R.string.track_problem_duplicate
 }

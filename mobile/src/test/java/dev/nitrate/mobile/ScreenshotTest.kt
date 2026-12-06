@@ -482,7 +482,31 @@ class ScreenshotTest {
         compose.onAllNodesWithText("Fix tags").onFirst().performClick()
     }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
-    /** Changes made to files: each with its title by number, who made it, and Undo where it can be undone. */
+    /** Remove 1 flagged track: the made copy is removed (an undo), and the count says so. */
+    @Test fun trackFixRemoveFlagged() = shoot("phone-track-fix-remove-flagged", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
+        compose.onNodeWithText("Changes made to files").performClick()
+        compose.onNodeWithText("Remove 1 flagged track").performClick()
+        compose.waitForIdle()
+        settle(400)
+        compose.onNodeWithText("1 track removed.").assertExists()
+    }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
+
+    /** A subtitle list's marks in the strings file's words, and an admin's Remove under a made track, asking again before it removes. */
+    @Test fun subtitleMarks() = shoot("phone-subtitle-marks", wholeScreen = true, act = {
+        compose.onNodeWithText("Made by Nitrate · Forced · External · SRT").assertExists()
+        compose.onNodeWithText("Remove this track").performClick()
+        compose.onNodeWithText("Press again to remove it").assertExists()
+    }) { _ ->
+        dev.nitrate.mobile.ui.TrackPicker("Subtitles", listOf(
+            dev.nitrate.core.playback.TrackChoice(-1, "Off"),
+            dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(dev.nitrate.core.playback.TrackMark.FORCED), name = "English [Forced]", format = "SRT"),
+            dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", name = "Latin America", format = "SRT", recommended = true),
+            dev.nitrate.core.playback.TrackChoice(8, "English · Foreign lines only",
+                listOf(dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE, dev.nitrate.core.playback.TrackMark.FORCED, dev.nitrate.core.playback.TrackMark.EXTERNAL), format = "SRT", madeFix = "fx0"),
+        ), 3, onSelect = {}, onRemove = {}, onDismiss = {})
+    }
+
+    /** Changes made to files: the flagged made track first with why, then each with its title by number, who made it, and Undo where it can be undone. */
     @Test fun trackFixChanges() = shoot("phone-track-fix-changes", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
         compose.onNodeWithText("Changes made to files").performClick()
     }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }

@@ -52,11 +52,6 @@ object TrackTagHealth {
 
     private fun lang(s: MediaStream) = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: "untagged"
 
-    /** Every audio track's language is known and none is [subtitle]'s. */
-    private fun onlyOtherAudio(audio: List<MediaStream>, subtitle: MediaStream): Boolean =
-        audio.isNotEmpty() && Languages.normal(subtitle.language) != null &&
-            audio.all { Languages.normal(it.language) != null } && audio.none { Languages.same(it.language, subtitle.language) }
-
     private fun fileFindings(file: MediaItem, source: MediaSource, kinds: Map<Int, KnownSubtitle>, original: String?, languages: AccountLanguages): List<HealthFinding> {
         val out = mutableListOf<HealthFinding>()
         fun add(check: HealthCheck, detail: String, instead: String, tags: List<TagChange> = emptyList(), signsFrom: Int? = null) =
@@ -82,7 +77,7 @@ object TrackTagHealth {
                         tags = if (s.isForced) listOf(TagChange(s.index, forced = false, label = name(k))) else emptyList(), signsFrom = s.index)
                 // Full subtitles tagged forced are right when no audio is in their language (a film with
                 // only foreign audio): every line needs translating, so they show even with subtitles off.
-                k.fromContents && k.kind.dialogue && s.isForced && !onlyOtherAudio(audio, s) ->
+                k.fromContents && k.kind.dialogue && s.isForced && !TrackKinds.onlyOtherAudio(source, s) ->
                     add(HealthCheck.TRACK_TAGS, "Full ${lang(s)} subtitles tagged as forced", "Nitrate treats the track as full subtitles", listOf(TagChange(s.index, forced = false, label = name(k))))
                 k.kind == SubtitleContent.EMPTY && (s.isDefault || s.isForced) ->
                     add(HealthCheck.TRACK_TAGS, "Empty ${lang(s)} subtitle track tagged as ${if (s.isDefault) "default" else "forced"}", "Nitrate ignores the tag",

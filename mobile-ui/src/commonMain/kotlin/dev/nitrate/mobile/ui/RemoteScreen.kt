@@ -289,7 +289,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
         if (audio.size > 1 || subs.size > 1) {
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (audio.size > 1) TrackPill(stringResource(Res.string.remote_screen_audio), audio.firstOrNull { it.index == view.audioIndex }?.title ?: stringResource(Res.string.remote_screen_default_track)) { picking = StreamKind.AUDIO }
-                if (subs.size > 1) TrackPill(stringResource(Res.string.remote_screen_subtitles), subs.firstOrNull { it.index == (view.subtitleIndex ?: -1) }?.title ?: stringResource(Res.string.remote_screen_subtitles_off)) { picking = StreamKind.SUBTITLE }
+                if (subs.size > 1) TrackPill(stringResource(Res.string.remote_screen_subtitles), subs.firstOrNull { it.index == (view.subtitleIndex ?: -1) }?.let { trackTitle(it) } ?: stringResource(Res.string.remote_screen_subtitles_off)) { picking = StreamKind.SUBTITLE }
             }
         }
         picking?.let { kind ->

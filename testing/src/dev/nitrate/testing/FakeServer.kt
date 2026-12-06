@@ -205,8 +205,10 @@ class FakeServer : MediaServer {
         householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(others + line.copy(way = way))
     }
     override suspend fun accountLanguages() = dev.nitrate.core.playback.AccountLanguages("eng", "eng")
-    /** Changes made to files through the track fixes (Companion `trackfixes`): one tags fix and one made track, the second undone. */
+    /** Changes made to files through the track fixes (Companion `trackfixes`): a made track that is a copy of its full track (flagged), one tags fix, and one made track undone. */
     val trackFixesMade = mutableListOf(
+        dev.nitrate.core.diagnostics.TrackFix("fx0", 1_765_000_050_000L, "joe", "h-e6", dev.nitrate.core.diagnostics.TrackFixes.FOREIGN,
+            madeFile = "Harbour Lights S02E06.eng.Nitrate foreign lines.forced.srt", lines = 410, sourceLines = 420, problems = listOf("copy")),
         dev.nitrate.core.diagnostics.TrackFix("fx1", 1_765_000_000_000L, "joe", "h-e5", "tags", listOf(dev.nitrate.core.diagnostics.TagChangeMade(3, false, true, false, false))),
         dev.nitrate.core.diagnostics.TrackFix("fx2", 1_765_000_100_000L, "joe", "m1", dev.nitrate.core.diagnostics.TrackFixes.SIGNS, madeFile = "Harbour Lights.eng.Signs and songs.forced.ass", lines = 42, undone = true),
     )

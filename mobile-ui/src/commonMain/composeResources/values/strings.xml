@@ -47,6 +47,36 @@
     <string name="track_changes_empty">No changes have been made to files.</string>
     <string name="track_change_line">%1$s · by %2$s</string>
     <string name="track_change_undo">Undo</string>
+    <string name="track_off">Off</string>
+    <string name="track_remove">Remove this track</string>
+    <string name="track_remove_note">Deletes the subtitle file Nitrate made.</string>
+    <string name="track_remove_confirm">Press again to remove it</string>
+    <string name="track_mark_made">Made by Nitrate</string>
+    <string name="track_mark_original">Original</string>
+    <string name="track_mark_default">Default</string>
+    <string name="track_mark_forced">Forced</string>
+    <string name="track_mark_external">External</string>
+    <string name="track_mark_name">“%1$s”</string>
+    <plurals name="track_change_tags">
+        <item quantity="one">Tags changed on %1$d track</item>
+        <item quantity="other">Tags changed on %1$d tracks</item>
+    </plurals>
+    <plurals name="track_change_signs">
+        <item quantity="one">Signs and songs track made · %1$d line</item>
+        <item quantity="other">Signs and songs track made · %1$d lines</item>
+    </plurals>
+    <plurals name="track_change_foreign">
+        <item quantity="one">Foreign-language lines track made · %1$d line</item>
+        <item quantity="other">Foreign-language lines track made · %1$d lines</item>
+    </plurals>
+    <plurals name="track_change_styled">
+        <item quantity="one">Styled track saved · %1$d line</item>
+        <item quantity="other">Styled track saved · %1$d lines</item>
+    </plurals>
+    <string name="track_change_undone">%1$s · undone</string>
+    <string name="track_problem_gone">The file is no longer there.</string>
+    <string name="track_problem_copy">It holds most of the full track's lines, so it is a copy of it rather than part of it.</string>
+    <string name="track_problem_duplicate">A newer track of the same kind and language is beside it.</string>
     <plurals name="track_changes_flagged">
         <item quantity="one">%1$d made track needs attention.</item>
         <item quantity="other">%1$d made tracks need attention.</item>

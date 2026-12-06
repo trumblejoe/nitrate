@@ -51,8 +51,8 @@ public record TrackFixOut(
     int SourceLines = 0,
     IReadOnlyList<string>? Problems = null);
 
-/// <summary>A subtitle track of a title that Nitrate made: its stream index and kind ("signs", "foreign" or "styled").</summary>
-public record MadeTrackOut(int Index, string Kind);
+/// <summary>A subtitle track of a title that Nitrate made: its stream index, kind ("signs", "foreign" or "styled"), and the change that made it (null for a file known only by its name; undoing the change removes it).</summary>
+public record MadeTrackOut(int Index, string Kind, string? FixId = null);
 
 /// <summary>One line a track would have: when it shows, its words (styling removed) and why it was picked.</summary>
 public record PreviewLineOut(long StartMs, long EndMs, string Text, string Why);
@@ -209,12 +209,11 @@ public class TrackFixer
     /// </summary>
     public IReadOnlyList<MadeTrackOut> MadeIn(Guid itemId)
     {
-        var kept = All().Where(f => !f.Undone && f.MadeFile != null).GroupBy(f => f.MadeFile!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Kind, StringComparer.Ordinal);
+        var kept = All().Where(f => !f.Undone && f.MadeFile != null).GroupBy(f => f.MadeFile!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         return _sources.GetMediaStreams(itemId)
             .Where(s => s.Type == MediaStreamType.Subtitle && s.IsExternal && !string.IsNullOrEmpty(s.Path))
-            .Select(s => (s.Index, Kind: kept.TryGetValue(s.Path!, out var k) ? k : TrackPicking.MadeKind(s.Path)))
-            .Where(m => m.Kind != null)
-            .Select(m => new MadeTrackOut(m.Index, m.Kind!))
+            .Select(s => kept.TryGetValue(s.Path!, out var f) ? new MadeTrackOut(s.Index, f.Kind, f.Id) : TrackPicking.MadeKind(s.Path) is { } k ? new MadeTrackOut(s.Index, k) : null)
+            .OfType<MadeTrackOut>()
             .ToList();
     }
 
@@ -372,6 +371,7 @@ public class TrackFixer
             SourceLines: full.Cues.Count);
         Keep(fix);
         Rescan(item);
+        RereadAfterRescan(item.Id, made, present: true);
         _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
         return fix;
     }
@@ -649,6 +649,7 @@ public class TrackFixer
             "styled", path, Array.Empty<TagChangeOut>(), MadeFile: made, Lines: lines);
         Keep(fix);
         Rescan(item);
+        RereadAfterRescan(item.Id, made, present: true);
         _log.LogInformation("Track fixes: {User} saved a styled track {Made} ({Lines} lines)", user, made, lines);
         return Task.FromResult(fix);
     }
@@ -701,6 +702,10 @@ public class TrackFixer
         if (Guid.TryParse(fix.ItemId, out var itemId) && _library.GetItemById(itemId) is { } item)
         {
             Rescan(item);
+            if (fix.MadeFile != null)
+            {
+                RereadAfterRescan(itemId, fix.MadeFile, present: false);
+            }
         }
 
         _log.LogInformation("Track fixes: {User} undid change {Id}", user, id);
@@ -903,6 +908,48 @@ public class TrackFixer
     }
 
     private void Keep(TrackFixOut fix) => _db.PutRecord(Kind, Owner, fix.Id, JsonSerializer.Serialize(fix, Json), fix.At);
+
+    /// <summary>
+    /// Whether [facts] still describe [itemId]'s subtitle streams: a track made or removed beside the
+    /// video moves the others' indexes, so older readings would name the wrong tracks.
+    /// </summary>
+    public bool FactsCurrent(Guid itemId, Nitrate.Companion.Tracks.TrackFactsResult facts) =>
+        _library.GetItemById(itemId) is not { } item || _subtitles.FactsVersion(item) is not { } now || now.Version == facts.Version;
+
+    /// <summary>How long a title's rescan is waited for before its subtitles are read again.</summary>
+    public static readonly TimeSpan RereadWait = TimeSpan.FromMinutes(3);
+
+    /// <summary>
+    /// Once Jellyfin's rescan has [madeFile] among the title's streams ([present]) or gone from them,
+    /// reads the title's subtitles again, so its readings name the right tracks that minute, not the
+    /// next night.
+    /// </summary>
+    private void RereadAfterRescan(Guid itemId, string? madeFile, bool present)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var until = _time.GetUtcNow() + RereadWait;
+                while (_time.GetUtcNow() < until)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                    var there = _sources.GetMediaStreams(itemId).Any(s => s.IsExternal && string.Equals(s.Path, madeFile, StringComparison.Ordinal));
+                    if (there == present && _library.GetItemById(itemId) is { } item)
+                    {
+                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None).ConfigureAwait(false);
+                        return;
+                    }
+                }
+
+                _log.LogInformation("Track fixes: the rescan of {Id} did not finish in time; its subtitles are read again tonight", itemId);
+            }
+            catch (Exception e) when (e is not OutOfMemoryException)
+            {
+                _log.LogWarning("Track fixes: could not read {Id}'s subtitles again: {Message}", itemId, e.Message);
+            }
+        });
+    }
 
     private void Rescan(BaseItem item)
     {

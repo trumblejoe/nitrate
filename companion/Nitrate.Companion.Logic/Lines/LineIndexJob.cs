@@ -288,6 +288,27 @@ public class LineIndexJob : IScheduledTask
         "pgssub", "hdmv_pgs_subtitle", "pgs", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub", "dvb_subtitle",
     };
 
+    /// <summary>
+    /// The version [item]'s subtitle readings are kept under (the file's date and running time, and
+    /// each subtitle stream's index, codec and file) with the streams there are to read; null when
+    /// the media file is gone. Readings of another version describe other stream indexes.
+    /// </summary>
+    public (string Version, IReadOnlyList<MediaStream> Streams)? FactsVersion(BaseItem item)
+    {
+        var all = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle).ToList();
+        if (Readable(item.Path, all, File.Exists) is not { } streams)
+        {
+            return null;
+        }
+
+        var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var version = string.Join(
+            ';',
+            new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture), runtimeMs.ToString(CultureInfo.InvariantCulture) }
+                .Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
+        return (version, streams);
+    }
+
     /// <summary>Measures every subtitle track of [item]'s file, unless unchanged since last time.</summary>
     public async Task MeasureTracksAsync(BaseItem item, CancellationToken cancellationToken)
     {
@@ -296,17 +317,13 @@ public class LineIndexJob : IScheduledTask
             return;
         }
 
-        var all = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle).ToList();
-        if (Readable(item.Path, all, File.Exists) is not { } streams)
+        if (FactsVersion(item) is not { } read)
         {
             return;
         }
 
+        var (version, streams) = read;
         var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
-        var version = string.Join(
-            ';',
-            new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture), runtimeMs.ToString(CultureInfo.InvariantCulture) }
-                .Concat(streams.Select(s => $"{s.Index}:{s.Codec}:{s.Path}")));
         if (!_facts.Needs(item.Id, version) || !_trackFailures.MayRead(item.Id, version))
         {
             return;

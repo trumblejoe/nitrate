@@ -107,6 +107,18 @@ class WaysOfWatchingTest {
         assertTrue(d.notes.any { "default tag on #4 ignored" in it }, d.notes.toString())
     }
 
+    @Test fun `a forced full track is shown when no audio is in its language`() {
+        // Japanese audio only: every line needs translating, so the forced English track starts on.
+        val source = MediaSource("s", "mkv", null, listOf(audio(1, "jpn", default = true), sub(3, "eng", forced = true)), defaultAudioIndex = 1, defaultSubtitleIndex = 3, defaultsKnown = true)
+        val facts = TrackFacts("m", runtime, listOf(fullFacts(3)))
+        val d = choose(source, facts, "ja")
+        assertEquals(3, d.subtitleIndex)
+        assertTrue(d.notes.any { "forced tag on #3 kept" in it }, d.notes.toString())
+        // With English audio beside it, the tag goes back to being ignored.
+        val dual = source.copy(streams = listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", forced = true)))
+        assertTrue(choose(dual, facts, "ja").notes.any { "forced tag on #3 ignored" in it })
+    }
+
     @Test fun `an English film's untagged foreign-lines track is shown with English sound`() {
         val source = MediaSource("s", "mkv", null, listOf(audio(1, "eng", default = true), sub(3, "eng"), sub(4, "eng")))
         val facts = TrackFacts("m", 120 * 60_000L, listOf(SubtitleFacts(3, 1400, 50 * 60_000L, 1f), SubtitleFacts(4, 14, 40_000, 0.2f)))
@@ -242,13 +254,12 @@ class WaysOfWatchingTest {
         val subs = source.subtitleChoices(labels)
         assertEquals(listOf("Off", "English · Full", "English · Signs and songs"), subs.map { it.title })
         assertTrue(subs.single { it.index == 3 }.recommended)
-        assertTrue(subs.single { it.index == 3 }.spoken.endsWith("Recommended"))
         val audio = source.audioChoices(labels)
-        assertEquals("Original", audio.single { it.index == 1 }.detail)
+        assertEquals(listOf(TrackMark.ORIGINAL), audio.single { it.index == 1 }.marks)
         assertTrue(audio.single { it.index == 1 }.recommended)
     }
 
-    @Test fun `subtitles say what tells them apart - made by Nitrate, the file's own name, always shown`() {
+    @Test fun `subtitles say what tells them apart - made by Nitrate, the file's own name, forced, external`() {
         val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Nitrate foreign lines", isForced = true, isExternal = true, codec = "srt")
         val streams = listOf(
             audio(1, "jpn"), audio(2, "eng"),
@@ -259,19 +270,23 @@ class WaysOfWatchingTest {
         val facts = read.copy(made = listOf(MadeTrack(8, "foreign")))
         val subs = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
         fun of(i: Int) = subs.single { it.index == i }
-        // A full track tagged forced is full, shown even with subtitles off, with the file's own name.
+        // A full track tagged forced is full, marked Forced as Jellyfin says, with the file's own name.
         assertEquals("English · Full", of(3).title)
-        assertEquals("\u201CEnglish [Forced]\u201D · Always shown", of(3).detail)
+        assertEquals(listOf(TrackMark.FORCED), of(3).marks)
+        assertEquals("English [Forced]", of(3).name)
         // Two Spanish tracks are told apart by the file's names; a name that is only the language adds nothing.
-        assertEquals("\u201CLatin America\u201D", of(4).detail)
-        assertNull(of(5).detail)
+        assertEquals("Latin America", of(4).name)
+        assertNull(of(5).name)
+        assertEquals(emptyList(), of(5).marks)
         assertEquals("English · Foreign lines only", of(8).title)
-        assertEquals("Made by Nitrate · External · SRT", of(8).detail)
+        assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), of(8).marks)
+        assertNull(of(8).name)
+        assertEquals("SRT", of(8).format)
         // Once read, what a made track holds wins: a copy of the full track shows as one.
         val copy = facts.copy(subtitles = facts.subtitles + fullFacts(8))
         val read8 = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, copy, original), original)).single { it.index == 8 }
         assertEquals("English · Full", read8.title)
-        assertEquals("Made by Nitrate · Always shown · External · SRT", read8.detail)
+        assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), read8.marks)
     }
 
     @Test fun `the admin page lists each language with counts of people, never names`() {

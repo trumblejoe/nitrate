@@ -1942,6 +1942,21 @@ class AppContainer(
     suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = server.undoTrackFix(id)
 
     /**
+     * Removes a subtitle track Nitrate made ([choice], an undo of the change that made it; admins),
+     * then gives [item]'s tracks again once the server's rescan no longer lists it (up to 20 s).
+     */
+    suspend fun removeMadeTrack(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, choice: dev.nitrate.core.playback.TrackChoice): dev.nitrate.core.playback.TrackSetup {
+        server.undoTrackFix(choice.madeFix ?: error("Not a track Nitrate made"))
+        val before = setup.source.streams.size
+        repeat(10) {
+            kotlinx.coroutines.delay(2_000)
+            val now = runCatching { server.mediaSource(item.id) }.getOrNull()
+            if (now != null && now.streams.size < before) return decideTracks(item, now)
+        }
+        return trackSetup(item)
+    }
+
+    /**
      * Removes every made track the Companion flags (a copy of the full track, a duplicate, or a file
      * already gone), each as an undo; returns how many were removed and the first refusal, if any.
      */

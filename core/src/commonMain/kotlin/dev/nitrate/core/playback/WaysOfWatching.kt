@@ -44,9 +44,9 @@ data class TrackFacts(
     fun madeOf(index: Int): MadeTrack? = made.firstOrNull { it.index == index }
 }
 
-/** A subtitle track Nitrate made: its stream index and [kind] ("signs", "foreign" or "styled"). */
+/** A subtitle track Nitrate made: its stream index, [kind] ("signs", "foreign" or "styled"), and the change that made it ([fixId]: undoing it removes the track; null when known only by its file's name). */
 @Serializable
-data class MadeTrack(val index: Int, val kind: String) {
+data class MadeTrack(val index: Int, val kind: String, val fixId: String? = null) {
     /** What it was made to hold. */
     val content: SubtitleContent
         get() = when (kind) {
@@ -80,7 +80,7 @@ enum class SubtitleContent(val words: String) {
  * tags, and whether Nitrate [made] it (its kind is then what it was made to hold until it's read:
  * once read, what it holds wins, so a made track that is really a copy shows as one).
  */
-data class KnownSubtitle(val stream: MediaStream, val kind: SubtitleContent, val fromContents: Boolean, val made: Boolean = false)
+data class KnownSubtitle(val stream: MediaStream, val kind: SubtitleContent, val fromContents: Boolean, val made: Boolean = false, val madeFix: String? = null)
 
 /** Language codes compared whatever their form: "ja" (TMDB's) and "jpn" (the file's) are one language. */
 object Languages {
@@ -153,8 +153,8 @@ object TrackKinds {
             val made = facts?.madeOf(s.index)
             s.index to when {
                 made == null -> known
-                known.fromContents -> known.copy(made = true)
-                else -> KnownSubtitle(s, made.content, fromContents = false, made = true)
+                known.fromContents -> known.copy(made = true, madeFix = made.fixId)
+                else -> KnownSubtitle(s, made.content, fromContents = false, made = true, madeFix = made.fixId)
             }
         }
     }
@@ -202,6 +202,16 @@ object TrackKinds {
             HI_WORDS.containsMatchIn(title) -> SubtitleContent.HEARING_IMPAIRED
             else -> SubtitleContent.FULL
         }
+    }
+
+    /**
+     * Every audio track's language is known and none is [subtitle]'s (a film with only foreign
+     * audio): full subtitles tagged forced are then right, shown even with subtitles off.
+     */
+    fun onlyOtherAudio(source: MediaSource, subtitle: MediaStream): Boolean {
+        val audio = source.streams.filter { it.kind == StreamKind.AUDIO }
+        return audio.isNotEmpty() && Languages.normal(subtitle.language) != null &&
+            audio.all { Languages.normal(it.language) != null } && audio.none { Languages.same(it.language, subtitle.language) }
     }
 
     fun isCommentary(audio: MediaStream): Boolean = COMMENTARY_WORDS.containsMatchIn(audio.title.orEmpty())
@@ -563,6 +573,10 @@ object TrackChooser {
         for (s in subs.filter { it.isForced }) {
             val k = kinds[s.index] ?: continue
             when {
+                k.fromContents && k.kind.dialogue && TrackKinds.onlyOtherAudio(source, s) -> {
+                    notes += "forced tag on #${s.index} kept (full track, no audio in its language)"
+                    return s.index
+                }
                 k.fromContents && (k.kind.dialogue || k.kind == SubtitleContent.EMPTY) -> notes += "forced tag on #${s.index} ignored (${k.kind.words.lowercase()} track)"
                 sameOrUnknown(s.language, audioLanguage) -> return s.index
             }
@@ -595,7 +609,7 @@ object TrackChooser {
         val pick = source.defaultSubtitleIndex ?: return -1
         if (pick < 0 || source.streams.none { it.kind == StreamKind.SUBTITLE && it.index == pick }) return -1
         val k = kinds[pick]
-        if (k != null && k.fromContents && k.stream.isForced && k.kind.dialogue) {
+        if (k != null && k.fromContents && k.stream.isForced && k.kind.dialogue && !TrackKinds.onlyOtherAudio(source, k.stream)) {
             notes += "the server's pick #$pick is tagged forced but holds every line: not shown"
             return -1
         }
