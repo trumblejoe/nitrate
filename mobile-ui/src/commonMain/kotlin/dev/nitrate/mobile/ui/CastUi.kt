@@ -41,6 +41,16 @@ import dev.nitrate.mobile.platform.CastDevice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cast_ui_casting_to
+import dev.nitrate.mobile.ui.res.cast_ui_connected
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.cast_ui_pause
+import dev.nitrate.mobile.ui.res.cast_ui_play
+import dev.nitrate.mobile.ui.res.cast_ui_playing
+import dev.nitrate.mobile.ui.res.cast_ui_ready
+import dev.nitrate.mobile.ui.res.cast_ui_searching
+import dev.nitrate.mobile.ui.res.cast_ui_stop
 
 /**
  * What casting [item] starts: a song with its album around it, anything else on its own from where
@@ -82,7 +92,7 @@ fun CastDeviceList(cast: CastControl, busy: String?, onPick: (CastDevice) -> Uni
     val state by cast.state.collectAsState()
     val devices = (listOfNotNull(state.connected) + state.devices).distinctBy { it.name }
     Text("Chromecast", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-    if (devices.isEmpty()) Text("Searching for Chromecasts on your network…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (devices.isEmpty()) Text(stringResource(Res.string.cast_ui_searching), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     devices.forEach { d ->
         val connected = state.connected?.name == d.name
         Row(
@@ -92,7 +102,7 @@ fun CastDeviceList(cast: CastControl, busy: String?, onPick: (CastDevice) -> Uni
             Icon(NitrateIcons.Cast, null, tint = accentColor(), modifier = Modifier.padding(end = 14.dp))
             Column(Modifier.weight(1f)) {
                 Text(d.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(if (connected) "Connected" else d.description ?: "Chromecast", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (connected) stringResource(Res.string.cast_ui_connected) else d.description ?: "Chromecast", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (busy == d.id || state.connecting?.id == d.id) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
@@ -128,7 +138,7 @@ fun CastBar(actions: AppActions, cast: CastControl?, modifier: Modifier = Modifi
             .pressable({ actions.nav.navigate(RemoteRoute(CAST_REMOTE)) }).padding(start = 14.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(NitrateIcons.Cast, "Casting to ${device.name}", tint = accentColor(), modifier = Modifier.size(22.dp))
+        Icon(NitrateIcons.Cast, stringResource(Res.string.cast_ui_casting_to, device.name), tint = accentColor(), modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             // The cast icon says "casting"; where it is and the device sit above the title.
             Text(
@@ -137,17 +147,17 @@ fun CastBar(actions: AppActions, cast: CastControl?, modifier: Modifier = Modifi
                 style = MaterialTheme.typography.labelMedium, color = accentColor(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                status?.title ?: if (status != null) "Playing" else "Ready: press Play on anything",
+                status?.title ?: if (status != null) stringResource(Res.string.cast_ui_playing) else stringResource(Res.string.cast_ui_ready),
                 style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
         if (status != null) {
             IconButton(modifier = Modifier.size(44.dp), onClick = { send(CastCommand.SEEK, (at - Cast.JUMP_MS).coerceAtLeast(0)) }) { Text("−10", fontWeight = FontWeight.Bold) }
             IconButton(modifier = Modifier.size(44.dp), onClick = { send(if (status.paused) CastCommand.UNPAUSE else CastCommand.PAUSE) }) {
-                if (status.paused) Icon(Icons.Default.PlayArrow, "Play") else Icon(NitrateIcons.Pause, "Pause")
+                if (status.paused) Icon(Icons.Default.PlayArrow, stringResource(Res.string.cast_ui_play)) else Icon(NitrateIcons.Pause, stringResource(Res.string.cast_ui_pause))
             }
             IconButton(modifier = Modifier.size(44.dp), onClick = { send(CastCommand.SEEK, at + Cast.JUMP_MS) }) { Text("+10", fontWeight = FontWeight.Bold) }
         }
-        IconButton(modifier = Modifier.size(44.dp), onClick = { cast.disconnect() }) { Icon(NitrateIcons.Stop, "Stop casting") }
+        IconButton(modifier = Modifier.size(44.dp), onClick = { cast.disconnect() }) { Icon(NitrateIcons.Stop, stringResource(Res.string.cast_ui_stop)) }
     }
 }

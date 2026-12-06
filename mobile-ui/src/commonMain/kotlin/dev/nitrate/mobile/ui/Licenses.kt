@@ -25,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nitrate.core.OpenSource
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.licenses_title
+import org.jetbrains.compose.resources.stringResource
 
 /** What Nitrate is built with and under which licences; tap one for its notes and full licence text. */
 @Composable
@@ -34,7 +37,7 @@ fun LicensesScreen() {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
-                Text("Open-source licences", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(Res.string.licenses_title), style = MaterialTheme.typography.headlineSmall)
             }
         }
         items(OpenSource.components, key = { it.name }) { c ->

@@ -51,6 +51,49 @@ import dev.nitrate.core.nights.Pick
 import dev.nitrate.core.nights.Votes
 import dev.nitrate.mobile.platform.PlatformBackHandler
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.movie_night_age_limit
+import dev.nitrate.mobile.ui.res.movie_night_any_age
+import dev.nitrate.mobile.ui.res.movie_night_deal_again
+import dev.nitrate.mobile.ui.res.movie_night_deal_three
+import dev.nitrate.mobile.ui.res.movie_night_dealing
+import dev.nitrate.mobile.ui.res.movie_night_guest_line
+import dev.nitrate.mobile.ui.res.movie_night_guests_can_join
+import dev.nitrate.mobile.ui.res.movie_night_guests_cannot_join
+import dev.nitrate.mobile.ui.res.movie_night_hosts_not_dealt
+import dev.nitrate.mobile.ui.res.movie_night_hosts_tap
+import dev.nitrate.mobile.ui.res.movie_night_person_waiting
+import dev.nitrate.mobile.ui.res.movie_night_person_you
+import dev.nitrate.mobile.ui.res.movie_night_play
+import dev.nitrate.mobile.ui.res.movie_night_play_title
+import dev.nitrate.mobile.ui.res.movie_night_remove
+import dev.nitrate.mobile.ui.res.movie_night_remove_guest
+import dev.nitrate.mobile.ui.res.movie_night_remove_title
+import dev.nitrate.mobile.ui.res.movie_night_tonights_three
+import dev.nitrate.mobile.ui.res.movie_night_what_to_watch
+import dev.nitrate.mobile.ui.res.movie_night_with_host
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.movie_night_age
+import dev.nitrate.mobile.ui.res.movie_night_back
+import dev.nitrate.mobile.ui.res.movie_night_change
+import dev.nitrate.mobile.ui.res.movie_night_copy_link
+import dev.nitrate.mobile.ui.res.movie_night_ended
+import dev.nitrate.mobile.ui.res.movie_night_from
+import dev.nitrate.mobile.ui.res.movie_night_guests
+import dev.nitrate.mobile.ui.res.movie_night_guests_note
+import dev.nitrate.mobile.ui.res.movie_night_how_long
+import dev.nitrate.mobile.ui.res.movie_night_join_and_vote
+import dev.nitrate.mobile.ui.res.movie_night_leave
+import dev.nitrate.mobile.ui.res.movie_night_mood
+import dev.nitrate.mobile.ui.res.movie_night_not_tonight
+import dev.nitrate.mobile.ui.res.movie_night_one_of_three
+import dev.nitrate.mobile.ui.res.movie_night_play_winner
+import dev.nitrate.mobile.ui.res.movie_night_queue
+import dev.nitrate.mobile.ui.res.movie_night_queue_empty
+import dev.nitrate.mobile.ui.res.movie_night_title
+import dev.nitrate.mobile.ui.res.movie_night_vote
+import dev.nitrate.mobile.ui.res.movie_night_who_is_here
+import dev.nitrate.mobile.ui.res.movie_night_your_vote
 
 /**
  * "What should we watch?" on phones, tablets and desktop (docs/features/partners.md "Movie night"):
@@ -94,19 +137,19 @@ fun MovieNightScreen(actions: AppActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { if (showingPicks) nights.change() else actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Text(if (showingPicks) "Tonight's three" else "What should we watch?", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                IconButton(onClick = { if (showingPicks) nights.change() else actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.movie_night_back)) }
+                Text(if (showingPicks) stringResource(Res.string.movie_night_tonights_three) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }
         if (!showingPicks) {
             item {
                 Column(verticalArrangement = gap) {
-                    Text("Who is here", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.movie_night_who_is_here), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         state.people.forEachIndexed { i, p ->
                             val label = when {
-                                i == 0 -> "${p.name} (you)"
-                                p.kind == NightPerson.Kind.WAITING -> "${p.name} · waiting to join"
+                                i == 0 -> stringResource(Res.string.movie_night_person_you, p.name)
+                                p.kind == NightPerson.Kind.WAITING -> stringResource(Res.string.movie_night_person_waiting, p.name)
                                 else -> p.name
                             }
                             FilterChip(p.id in state.here || p.kind == NightPerson.Kind.WAITING, onClick = { nights.toggle(p.id) }, label = { Text(label) })
@@ -114,31 +157,32 @@ fun MovieNightScreen(actions: AppActions) {
                     }
                     // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
                     if (state.libraries.size > 1) {
-                        Text("From", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.movie_night_from), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = gap) {
                             state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { nights.toggleLibrary(id) }, label = { Text(name) }) }
                         }
                     }
-                    Text("How long", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { nights.setTime(t) }, label = { Text(t.label) }) }
                     }
                     if (!easy) {
-                        Text("Mood", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = gap) {
                             Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label) }) }
                         }
                     }
                     // Guests or not: the oldest age a pick may be rated for.
-                    Text("Age", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         dev.nitrate.core.nights.AgeLimit.entries.forEach { a ->
+                            val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(Res.string.movie_night_any_age) else stringResource(Res.string.movie_night_age_limit, a.label)
                             FilterChip(state.age == a, onClick = { nights.setAge(a) }, label = { Text(a.label) },
-                                modifier = Modifier.semantics { contentDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) "Any age" else "Age ${a.label}" })
+                                modifier = Modifier.semantics { contentDescription = ageDescription })
                         }
                     }
                     state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    Button(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.fillMaxWidth()) { Text(if (state.dealing) "Dealing…" else "Deal three picks") }
+                    Button(onClick = nights::deal, enabled = !state.dealing, modifier = Modifier.fillMaxWidth()) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_three)) }
                 }
             }
             val url = state.guestUrl
@@ -147,15 +191,15 @@ fun MovieNightScreen(actions: AppActions) {
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)).padding(16.dp),
                     verticalArrangement = gap,
                 ) {
-                    Text("Guests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Send this link to guests: they add titles and vote from their phones, no account needed.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.movie_night_guests), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(Res.string.movie_night_guests_note), style = MaterialTheme.typography.bodySmall)
                     Text(url, style = MaterialTheme.typography.bodySmall, color = accentColor())
                     Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
                     // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                     val open = night.rules?.open != false
                     FlowRow(horizontalArrangement = gap) {
-                        OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text("Copy link") }
-                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) "Guests can join" else "Guests cannot join") })
+                        OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text(stringResource(Res.string.movie_night_copy_link)) }
+                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) stringResource(Res.string.movie_night_guests_can_join) else stringResource(Res.string.movie_night_guests_cannot_join)) })
                     }
                 }
             }
@@ -166,40 +210,43 @@ fun MovieNightScreen(actions: AppActions) {
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
                 item(key = pick.id) {
                     PickRow(actions, shown, pick, partners?.groups.orEmpty().let(pick::viewing), if (state.anyVotes) Votes.words(tally[pick.id] ?: 0) else null) {
-                        Button(onClick = { play(pick) }) { Text("Play") }
+                        Button(onClick = { play(pick) }) { Text(stringResource(Res.string.movie_night_play)) }
                     }
                 }
             }
             error?.let { e -> item { Text(e, color = MaterialTheme.colorScheme.error) } }
             item {
                 FlowRow(horizontalArrangement = gap) {
-                    if (state.anyVotes) Button(onClick = { nights.winner()?.let(::play) }) { Text("Play the winner") }
-                    OutlinedButton(onClick = nights::deal, enabled = !state.dealing) { Text(if (state.dealing) "Dealing…" else "Deal again") }
-                    if (!easy) OutlinedButton(onClick = nights::change) { Text("Change") }
+                    if (state.anyVotes) Button(onClick = { nights.winner()?.let(::play) }) { Text(stringResource(Res.string.movie_night_play_winner)) }
+                    OutlinedButton(onClick = nights::deal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(Res.string.movie_night_dealing) else stringResource(Res.string.movie_night_deal_again)) }
+                    if (!easy) OutlinedButton(onClick = nights::change) { Text(stringResource(Res.string.movie_night_change)) }
                 }
             }
         }
         val queue = night?.queue.orEmpty()
         if (!easy && night != null) {
-            item { Text("Tonight's queue", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
-            if (queue.isEmpty()) item { Text("The queue is empty. Guests add titles from their phones.", style = MaterialTheme.typography.bodySmall) }
+            item { Text(stringResource(Res.string.movie_night_queue), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+            if (queue.isEmpty()) item { Text(stringResource(Res.string.movie_night_queue_empty), style = MaterialTheme.typography.bodySmall) }
             queue.forEach { q ->
                 item(key = "q" + q.itemId) {
+                    val playDescription = stringResource(Res.string.movie_night_play_title, q.name)
+                    val removeDescription = stringResource(Res.string.movie_night_remove_title, q.name)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
                         Column(Modifier.weight(1f)) {
                             Text(q.name, style = MaterialTheme.typography.titleSmall)
                             Text(q.line, style = MaterialTheme.typography.bodySmall)
                         }
-                        TextButton(onClick = { scope.launch { nights.playable(q.itemId)?.let { actions.play(it, false) } } }, modifier = Modifier.semantics { contentDescription = "Play ${q.name}" }) { Text("Play") }
-                        TextButton(onClick = { nights.removeQueued(q.itemId) }, modifier = Modifier.semantics { contentDescription = "Remove ${q.name}" }) { Text("Remove") }
+                        TextButton(onClick = { scope.launch { nights.playable(q.itemId)?.let { actions.play(it, false) } } }, modifier = Modifier.semantics { contentDescription = playDescription }) { Text(stringResource(Res.string.movie_night_play)) }
+                        TextButton(onClick = { nights.removeQueued(q.itemId) }, modifier = Modifier.semantics { contentDescription = removeDescription }) { Text(stringResource(Res.string.movie_night_remove)) }
                     }
                 }
             }
             night.guests.forEach { g ->
                 item(key = "g" + g.id) {
+                    val removeGuestDescription = stringResource(Res.string.movie_night_remove_guest, g.name)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Guest · ${g.name}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { nights.removeGuest(g.id) }, modifier = Modifier.semantics { contentDescription = "Remove guest ${g.name}" }) { Text("Remove") }
+                        Text(stringResource(Res.string.movie_night_guest_line, g.name), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { nights.removeGuest(g.id) }, modifier = Modifier.semantics { contentDescription = removeGuestDescription }) { Text(stringResource(Res.string.movie_night_remove)) }
                     }
                 }
             }
@@ -241,7 +288,7 @@ fun MovieNightAskPrompt(actions: AppActions, inPlayer: Boolean) {
     val n = asking ?: return
     NitrateDialog(
         onDismissRequest = { scope.launch { nights.answer(n, join = false) } },
-        title = { Text("Movie night") },
+        title = { Text(stringResource(Res.string.movie_night_title)) },
         text = { Text(problem ?: NightWords.asked(n)) },
         confirmButton = {
             TextButton(onClick = {
@@ -249,9 +296,9 @@ fun MovieNightAskPrompt(actions: AppActions, inPlayer: Boolean) {
                     problem = nights.answer(n, join = true)
                     if (problem == null) actions.nav.navigate(JoinedNightRoute)
                 }
-            }) { Text("Join and vote") }
+            }) { Text(stringResource(Res.string.movie_night_join_and_vote)) }
         },
-        dismissButton = { TextButton(onClick = { scope.launch { nights.answer(n, join = false) } }) { Text("Not tonight") } },
+        dismissButton = { TextButton(onClick = { scope.launch { nights.answer(n, join = false) } }) { Text(stringResource(Res.string.movie_night_not_tonight)) } },
     )
 }
 
@@ -268,27 +315,27 @@ fun JoinedNightScreen(actions: AppActions) {
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
-                Text("Movie night", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.movie_night_back)) }
+                Text(stringResource(Res.string.movie_night_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
             }
         }
         val j = joined
         if (j == null) {
-            item { Text("This movie night has ended.", style = MaterialTheme.typography.bodyLarge) }
+            item { Text(stringResource(Res.string.movie_night_ended), style = MaterialTheme.typography.bodyLarge) }
             return@LazyColumn
         }
-        item { Text("${j.night.hostName} hosts · ${if (j.items.isEmpty()) "the picks aren't dealt yet" else "tap the one you'd watch"}", style = MaterialTheme.typography.bodyMedium) }
+        item { Text(if (j.items.isEmpty()) stringResource(Res.string.movie_night_hosts_not_dealt, j.night.hostName) else stringResource(Res.string.movie_night_hosts_tap, j.night.hostName), style = MaterialTheme.typography.bodyMedium) }
         j.items.forEachIndexed { i, item ->
             val shown = safe.getOrElse(i) { item }.showPictured()
             val votes = j.night.tally[item.id] ?: 0
             val mine = j.night.myVote == item.id
             item(key = item.id) {
-                PickRow(actions, shown, Pick(listOf(item), "One of tonight's three"), "", Votes.words(votes)) {
-                    if (mine) Text("Your vote", style = MaterialTheme.typography.labelLarge, color = accentColor()) else OutlinedButton(onClick = { nights.voteJoined(item.id) }) { Text("Vote") }
+                PickRow(actions, shown, Pick(listOf(item), stringResource(Res.string.movie_night_one_of_three)), "", Votes.words(votes)) {
+                    if (mine) Text(stringResource(Res.string.movie_night_your_vote), style = MaterialTheme.typography.labelLarge, color = accentColor()) else OutlinedButton(onClick = { nights.voteJoined(item.id) }) { Text(stringResource(Res.string.movie_night_vote)) }
                 }
             }
         }
-        item { OutlinedButton(onClick = { nights.leaveJoined(); actions.nav.popBackStack() }) { Text("Leave movie night") } }
+        item { OutlinedButton(onClick = { nights.leaveJoined(); actions.nav.popBackStack() }) { Text(stringResource(Res.string.movie_night_leave)) } }
     }
 }
 
@@ -303,7 +350,7 @@ fun MovieNightEntry(actions: AppActions) {
             .pressable({ actions.nav.navigate(if (j != null) JoinedNightRoute else MovieNightRoute) }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(if (j != null) "Movie night with ${j.night.hostName}" else "What should we watch?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(if (j != null) stringResource(Res.string.movie_night_with_host, j.night.hostName) else stringResource(Res.string.movie_night_what_to_watch), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
     }
 }

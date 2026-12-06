@@ -61,17 +61,31 @@ import dev.nitrate.android.viewmodel.RowsState
 import dev.nitrate.android.viewmodel.RowsViewModel
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.writing.WritingPlugin
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.main_screen_arrange
+import dev.nitrate.mobile.ui.res.main_screen_channels
+import dev.nitrate.mobile.ui.res.main_screen_libraries_failed
+import dev.nitrate.mobile.ui.res.main_screen_library
+import dev.nitrate.mobile.ui.res.main_screen_tab_downloads
+import dev.nitrate.mobile.ui.res.main_screen_tab_home
+import dev.nitrate.mobile.ui.res.main_screen_tab_library
+import dev.nitrate.mobile.ui.res.main_screen_tab_remote
+import dev.nitrate.mobile.ui.res.main_screen_tab_search
+import dev.nitrate.mobile.ui.res.main_screen_tab_settings
+import dev.nitrate.mobile.ui.res.main_screen_tab_writing
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Default.Home),
+private enum class Tab(val label: StringResource, val icon: ImageVector) {
+    HOME(Res.string.main_screen_tab_home, Icons.Default.Home),
     /** Not in the bar: Home's search box opens it. */
-    SEARCH("Search", Icons.Default.Search),
+    SEARCH(Res.string.main_screen_tab_search, Icons.Default.Search),
     /** Not a page: opens the TV remote (the device to control asked when there's more than one). */
-    REMOTE("Remote", NitrateIcons.Remote),
-    LIBRARIES("Library", Icons.AutoMirrored.Filled.List),
-    DOWNLOADS("Downloads", NitrateIcons.Download),
-    WRITING("Writing", Icons.Default.Edit),
-    SETTINGS("Settings", Icons.Default.Settings),
+    REMOTE(Res.string.main_screen_tab_remote, NitrateIcons.Remote),
+    LIBRARIES(Res.string.main_screen_tab_library, Icons.AutoMirrored.Filled.List),
+    DOWNLOADS(Res.string.main_screen_tab_downloads, NitrateIcons.Download),
+    WRITING(Res.string.main_screen_tab_writing, Icons.Default.Edit),
+    SETTINGS(Res.string.main_screen_tab_settings, Icons.Default.Settings),
 }
 
 /** Bottom space tab screens leave for the floating navigation pill, which sits above the system navigation bar. */
@@ -124,7 +138,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
     // Room above the nav pill for the bars over it: what's playing here, and on another device.
     androidx.compose.runtime.CompositionLocalProvider(LocalPlayingElsewhere provides (if (playingElsewhere) 72.dp else 0.dp) + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)) {
     Row(Modifier.fillMaxSize()) {
-    if (rail) SideRail(barTabs.map { NavTab(it.label, it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost)
+    if (rail) SideRail(barTabs.map { NavTab(stringResource(it.label), it.icon) }, barTabs.indexOf(tab), onSelect = ::select, host = sectionHost)
     Box(Modifier.weight(1f).fillMaxSize()) {
         val padded = Modifier.fillMaxSize().padding(bottom = NavBarClearance)
         when (tab) {
@@ -143,7 +157,7 @@ fun MainScreen(actions: AppActions, startOnLibrary: Boolean = false, onSignedOut
         CastBar(actions, cast, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp)), onShown = { casting = it })
         PlayingElsewhereBar(actions, Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = base - 8.dp + (if (listening) 70.dp else 0.dp) + (if (casting) 70.dp else 0.dp)), onShown = { playingElsewhere = it })
         if (!rail) GlassNavBar(
-            tabs = barTabs.map { NavTab(it.label, it.icon) },
+            tabs = barTabs.map { NavTab(stringResource(it.label), it.icon) },
             selected = barTabs.indexOf(tab),
             onSelect = ::select,
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -165,7 +179,7 @@ private fun ChannelsEntry(actions: AppActions) {
             .pressable({ actions.nav.navigate(ChannelsRoute) }).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Channels", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(stringResource(Res.string.main_screen_channels), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         Text("›", style = MaterialTheme.typography.headlineSmall, color = accentColor())
     }
 }
@@ -185,7 +199,7 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
     if (arranging) result?.getOrNull()?.let { ArrangeLibrariesSheet(actions, it, prefs) { arranging = false } }
     when {
         result == null -> Loading(modifier)
-        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: "Could not load the libraries", modifier = modifier)
+        result.isFailure -> ErrorMessage(result.exceptionOrNull()?.message ?: stringResource(Res.string.main_screen_libraries_failed), modifier = modifier)
         else -> LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 220.dp),
             contentPadding = PaddingValues(ScreenPadding),
@@ -197,9 +211,9 @@ private fun LibrariesTab(actions: AppActions, modifier: Modifier) {
                 Column {
                     Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
                     Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                        Text(stringResource(Res.string.main_screen_library), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                         // The page's own order and hidden libraries (the TV menu keeps its own).
-                        androidx.compose.material3.TextButton(onClick = { arranging = true }) { Text("Arrange", color = accentTextColor()) }
+                        androidx.compose.material3.TextButton(onClick = { arranging = true }) { Text(stringResource(Res.string.main_screen_arrange), color = accentTextColor()) }
                     }
                 }
             }

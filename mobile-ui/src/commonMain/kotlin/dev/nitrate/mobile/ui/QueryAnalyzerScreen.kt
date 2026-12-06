@@ -32,6 +32,39 @@ import dev.nitrate.core.diagnostics.QueryLog
 import dev.nitrate.core.diagnostics.QuerySummary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.query_analyzer_clear
+import dev.nitrate.mobile.ui.res.query_analyzer_cleared
+import dev.nitrate.mobile.ui.res.query_analyzer_copied
+import dev.nitrate.mobile.ui.res.query_analyzer_copy
+import dev.nitrate.mobile.ui.res.query_analyzer_from
+import dev.nitrate.mobile.ui.res.query_analyzer_household_note
+import dev.nitrate.mobile.ui.res.query_analyzer_no_response
+import dev.nitrate.mobile.ui.res.query_analyzer_not_recording
+import dev.nitrate.mobile.ui.res.query_analyzer_record_visit
+import dev.nitrate.mobile.ui.res.query_analyzer_recording
+import dev.nitrate.mobile.ui.res.query_analyzer_save_to_logs
+import dev.nitrate.mobile.ui.res.query_analyzer_saved_as
+import dev.nitrate.mobile.ui.res.query_analyzer_saving
+import dev.nitrate.mobile.ui.res.query_analyzer_server_ms
+import dev.nitrate.mobile.ui.res.query_analyzer_server_times
+import dev.nitrate.mobile.ui.res.query_analyzer_server_times_added
+import dev.nitrate.mobile.ui.res.query_analyzer_server_times_added_companion
+import dev.nitrate.mobile.ui.res.query_analyzer_show_everything
+import dev.nitrate.mobile.ui.res.query_analyzer_show_visit
+import dev.nitrate.mobile.ui.res.query_analyzer_stop_recording
+import dev.nitrate.mobile.ui.res.query_analyzer_this_run
+import dev.nitrate.mobile.ui.res.query_analyzer_title
+import dev.nitrate.mobile.ui.res.query_analyzer_trends_note
+import dev.nitrate.mobile.ui.res.query_analyzer_view_by_page
+import dev.nitrate.mobile.ui.res.query_analyzer_view_costliest
+import dev.nitrate.mobile.ui.res.query_analyzer_view_household
+import dev.nitrate.mobile.ui.res.query_analyzer_view_latest
+import dev.nitrate.mobile.ui.res.query_analyzer_view_over_time
+import dev.nitrate.mobile.ui.res.query_analyzer_visit
+import dev.nitrate.mobile.ui.res.save_failed
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private val HintColor = Color(0xFFFFB74D)
 
@@ -59,18 +92,22 @@ fun QueryAnalyzerScreen(actions: AppActions) {
     LaunchedEffect(Unit) { trends = container.queryTrends() }
     LaunchedEffect(Unit) {
         names = container.queryNames()
-        if (container.fetchServerQueryTimes()) message = "Server times added (Nitrate Companion)"
+        if (container.fetchServerQueryTimes()) message = getString(Res.string.query_analyzer_server_times_added_companion)
     }
     val shown = recording?.takeIf { !everything }?.let { r -> all.filter(r::covers) } ?: all
     val readable = remember(shown, names) { shown.map { it.copy(origin = QueryLog.readable(it.origin, names)) } }
     val summary = remember(readable) { QuerySummary.of(readable) }
-    val title = recording?.takeIf { !everything }?.let { "Visit: ${it.label}" } ?: "This run"
+    val title = recording?.takeIf { !everything }?.let { stringResource(Res.string.query_analyzer_visit, it.label) } ?: stringResource(Res.string.query_analyzer_this_run)
+    val recordingMessage = stringResource(Res.string.query_analyzer_recording)
+    val savingMessage = stringResource(Res.string.query_analyzer_saving)
+    val copiedMessage = stringResource(Res.string.query_analyzer_copied)
+    val clearedMessage = stringResource(Res.string.query_analyzer_cleared)
 
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Column(Modifier.padding(horizontal = ScreenPadding, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Query analyzer", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                if (log == null) Text("This server connection does not record requests.")
+                Text(stringResource(Res.string.query_analyzer_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                if (log == null) Text(stringResource(Res.string.query_analyzer_not_recording))
                 // Every action in sight: they wrap onto a second line rather than run off the screen.
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val r = recording
@@ -78,24 +115,24 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                         if (r == null || !r.recording) {
                             log?.startRecording("visit at ${dev.nitrate.mobile.platform.formatTime(dev.nitrate.android.nowMs())}")
                             everything = false
-                            message = "Recording · open a page, then Stop"
+                            message = recordingMessage
                         } else { log?.stopRecording(); message = null }
-                    }) { Text(if (r?.recording == true) "Stop recording" else "Record a visit") }
-                    if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) "Show the visit" else "Show everything") }
+                    }) { Text(if (r?.recording == true) stringResource(Res.string.query_analyzer_stop_recording) else stringResource(Res.string.query_analyzer_record_visit)) }
+                    if (r != null) OutlinedButton(onClick = { everything = !everything }) { Text(if (everything) stringResource(Res.string.query_analyzer_show_visit) else stringResource(Res.string.query_analyzer_show_everything)) }
                     OutlinedButton(onClick = {
-                        message = "Saving…"
-                        scope.launch { message = container.sendQueryReport(title, shown).fold({ "Saved on your server as $it (Dashboard → Logs)" }, { "Could not save: ${it.message}" }) }
-                    }) { Text("Save to server logs") }
-                    OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Nitrate query analyzer"); message = "Copied" }) { Text("Copy") }
+                        message = savingMessage
+                        scope.launch { message = container.sendQueryReport(title, shown).fold({ getString(Res.string.query_analyzer_saved_as, it) }, { getString(Res.string.save_failed, it.message.toString()) }) }
+                    }) { Text(stringResource(Res.string.query_analyzer_save_to_logs)) }
+                    OutlinedButton(onClick = { platformActions.copy(summary.render(title), "Nitrate query analyzer"); message = copiedMessage }) { Text(stringResource(Res.string.query_analyzer_copy)) }
                     if (container.serverTimesQueries()) OutlinedButton(onClick = {
-                        scope.launch { message = if (container.fetchServerQueryTimes()) "Server times added" else "The server did not respond" }
-                    }) { Text("Server times") }
-                    OutlinedButton(onClick = { log?.clear(); message = "Cleared" }) { Text("Clear") }
+                        scope.launch { message = if (container.fetchServerQueryTimes()) getString(Res.string.query_analyzer_server_times_added) else getString(Res.string.query_analyzer_no_response) }
+                    }) { Text(stringResource(Res.string.query_analyzer_server_times)) }
+                    OutlinedButton(onClick = { log?.clear(); message = clearedMessage }) { Text(stringResource(Res.string.query_analyzer_clear)) }
                 }
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = accentColor()) }
                 Text("$title: ${summary.headline}", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (listOf("Costliest", "By page", "Latest") + (if (household.isNotEmpty()) listOf("Household") else emptyList()) + (if (trends.isNotEmpty()) listOf("Over time") else emptyList())).forEachIndexed { i, label -> FilterChip(view == i, { view = i }, label = { Text(label) }) }
+                    (listOf(stringResource(Res.string.query_analyzer_view_costliest), stringResource(Res.string.query_analyzer_view_by_page), stringResource(Res.string.query_analyzer_view_latest)) + (if (household.isNotEmpty()) listOf(stringResource(Res.string.query_analyzer_view_household)) else emptyList()) + (if (trends.isNotEmpty()) listOf(stringResource(Res.string.query_analyzer_view_over_time)) else emptyList())).forEachIndexed { i, label -> FilterChip(view == i, { view = i }, label = { Text(label) }) }
                 }
             }
         }
@@ -104,7 +141,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().copyOnLongPress(g.shape).padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                     Text(g.shape, style = MaterialTheme.typography.titleSmall, maxLines = 3)
                     Text(g.counts, style = MaterialTheme.typography.bodySmall)
-                    Text("From: " + g.origins.take(4).joinToString("; "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.query_analyzer_from, g.origins.take(4).joinToString("; ")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     g.hints.forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = HintColor) }
                 }
             }
@@ -117,7 +154,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             3 -> {
                 item {
                     Text(
-                        "Everyone · last 2 hours · no names or titles",
+                        stringResource(Res.string.query_analyzer_household_note),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding),
                     )
@@ -132,7 +169,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
             4 -> {
                 item {
                     Text(
-                        "Last 7 days compared with the 7 before",
+                        stringResource(Res.string.query_analyzer_trends_note),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = ScreenPadding),
                     )
@@ -148,7 +185,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp)) {
                     Text("${r.method} ${r.endpoint}", style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     Text(
-                        listOfNotNull(r.origin, r.outcome.label, "${r.ms} ms", r.serverMs?.let { "server $it ms" }, r.bytes?.let { QuerySummary.size(it) }).joinToString(" · "),
+                        listOfNotNull(r.origin, r.outcome.label, "${r.ms} ms", r.serverMs?.let { stringResource(Res.string.query_analyzer_server_ms, it) }, r.bytes?.let { QuerySummary.size(it) }).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                     )
                     r.hints.forEach { Text("•  $it", style = MaterialTheme.typography.bodySmall, color = HintColor) }

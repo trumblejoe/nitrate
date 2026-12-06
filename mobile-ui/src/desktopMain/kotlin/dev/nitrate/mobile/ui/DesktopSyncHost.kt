@@ -19,6 +19,9 @@ import dev.nitrate.core.playback.MeterCalibration
 import dev.nitrate.core.remote.RemoteSync
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.desktop_sync_host_this_computer
+import org.jetbrains.compose.resources.getString
 
 /**
  * The computer answering a phone's audio sync check, as a TV does: the phone's PLAY shows its sync
@@ -92,7 +95,7 @@ fun DesktopSyncHost(container: AppContainer) {
         val report = runCatching { container.platform.hdmiReport() }.getOrNull()
         val key = container.soundOutputOrHdmi(report)?.let { AvSync.deviceKey(it.key, tunneled = false) }
             ?: report?.name?.takeIf { it.isNotBlank() }?.let(AvSync::displayKey)
-        val label = container.soundOutputOrHdmi(report)?.label ?: report?.name?.ifBlank { null } ?: "This computer"
+        val label = container.soundOutputOrHdmi(report)?.label ?: report?.name?.ifBlank { null } ?: getString(Res.string.desktop_sync_host_this_computer)
         tell(RemoteSync(
             RemoteSync.Kind.PLAYING, ask.run, clipId = ask.clipId, itemId = ask.itemId,
             output = decoding.syncOutput, rate = displayRate(), device = key, deviceLabel = label,

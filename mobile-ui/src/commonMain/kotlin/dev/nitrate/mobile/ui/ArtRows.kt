@@ -68,11 +68,18 @@ import dev.nitrate.core.rows.MediaRow
 import androidx.compose.foundation.layout.widthIn
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.art_rows_details
+import dev.nitrate.mobile.ui.res.art_rows_play
+import dev.nitrate.mobile.ui.res.art_rows_resume
+import dev.nitrate.mobile.ui.res.art_rows_watch
+import org.jetbrains.compose.resources.stringResource
 
 /** The widest picture for an item: backdrop, then thumb, then its poster. */
 private fun AppActions.artwork(item: MediaItem) = server.wideArtwork(item)
 
-private fun playLabel(item: MediaItem) = if (item.kind == ItemKind.SERIES) "Watch" else if (item.user.positionMs > 0) "Resume" else "Play"
+@Composable
+private fun playLabel(item: MediaItem) = if (item.kind == ItemKind.SERIES) stringResource(Res.string.art_rows_watch) else if (item.user.positionMs > 0) stringResource(Res.string.art_rows_resume) else stringResource(Res.string.art_rows_play)
 
 /** Turns content on its side, reading upwards, and takes up the turned size. */
 private fun Modifier.sideways() = layout { measurable, _ ->
@@ -147,7 +154,7 @@ fun FilmStripRow(row: MediaRow, actions: AppActions) {
                 LocalCardLine.current(item)?.let { Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
                     PillButton(playLabel(item), Icons.Default.PlayArrow, primary = true, onClick = { actions.playOrOpen(item) })
-                    PillButton("Details", Icons.Default.Info, primary = false, onClick = { actions.open(item, "${row.key}-${item.id}") })
+                    PillButton(stringResource(Res.string.art_rows_details), Icons.Default.Info, primary = false, onClick = { actions.open(item, "${row.key}-${item.id}") })
                 }
             }
         }

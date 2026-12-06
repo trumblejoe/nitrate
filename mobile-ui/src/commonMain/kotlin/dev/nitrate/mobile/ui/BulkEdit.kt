@@ -30,6 +30,34 @@ import dev.nitrate.core.admin.BulkEdit
 import dev.nitrate.core.admin.LockableField
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.bulk_edit_already_set
+import dev.nitrate.mobile.ui.res.bulk_edit_apply_to
+import dev.nitrate.mobile.ui.res.bulk_edit_changed
+import dev.nitrate.mobile.ui.res.bulk_edit_failed
+import dev.nitrate.mobile.ui.res.bulk_edit_for_each
+import dev.nitrate.mobile.ui.res.bulk_edit_names_and_more
+import dev.nitrate.mobile.ui.res.bulk_edit_saving_progress
+import dev.nitrate.mobile.ui.res.bulk_edit_title
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.bulk_edit_add_commas
+import dev.nitrate.mobile.ui.res.bulk_edit_age_rating
+import dev.nitrate.mobile.ui.res.bulk_edit_back
+import dev.nitrate.mobile.ui.res.bulk_edit_clear
+import dev.nitrate.mobile.ui.res.bulk_edit_done
+import dev.nitrate.mobile.ui.res.bulk_edit_genres
+import dev.nitrate.mobile.ui.res.bulk_edit_lock
+import dev.nitrate.mobile.ui.res.bulk_edit_locked
+import dev.nitrate.mobile.ui.res.bulk_edit_remove
+import dev.nitrate.mobile.ui.res.bulk_edit_review
+import dev.nitrate.mobile.ui.res.bulk_edit_set_to
+import dev.nitrate.mobile.ui.res.bulk_edit_studios
+import dev.nitrate.mobile.ui.res.bulk_edit_tags
+import dev.nitrate.mobile.ui.res.bulk_edit_unchanged
+import dev.nitrate.mobile.ui.res.bulk_edit_unlock
+import dev.nitrate.mobile.ui.res.bulk_edit_whole_item_unchanged
+import dev.nitrate.mobile.ui.res.cancel
 
 /** "a, b , c" → {a, b, c}. */
 fun words(text: String): Set<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
@@ -68,30 +96,30 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
 
     NitrateSheet(onDismissRequest = { if (step != "running") onDone(result?.changed?.let { it > 0 } == true) }) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Edit ${items.size} titles", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(pluralStringResource(Res.plurals.bulk_edit_title, items.size, items.size), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             when (step) {
                 "edit" -> {
-                    Text("Genres", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addGenres, { addGenres = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(Res.string.bulk_edit_genres), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(addGenres, { addGenres = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
                     if (presentGenres.isNotEmpty()) {
-                        Text("Remove", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.bulk_edit_remove), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             presentGenres.forEach { g -> FilterChip(g in removeGenres, { removeGenres = if (g in removeGenres) removeGenres - g else removeGenres + g }, label = { Text(g) }) }
                         }
                     }
-                    Text("Tags", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addTags, { addTags = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(removeTags, { removeTags = it }, label = { Text("Remove") }, modifier = Modifier.fillMaxWidth())
-                    Text("Studios", style = MaterialTheme.typography.titleSmall)
-                    OutlinedTextField(addStudios, { addStudios = it }, label = { Text("Add (separate with commas)") }, modifier = Modifier.fillMaxWidth())
-                    OutlinedTextField(removeStudios, { removeStudios = it }, label = { Text("Remove") }, modifier = Modifier.fillMaxWidth())
-                    Text("Age rating", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.bulk_edit_tags), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(addTags, { addTags = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(removeTags, { removeTags = it }, label = { Text(stringResource(Res.string.bulk_edit_remove)) }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(Res.string.bulk_edit_studios), style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(addStudios, { addStudios = it }, label = { Text(stringResource(Res.string.bulk_edit_add_commas)) }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(removeStudios, { removeStudios = it }, label = { Text(stringResource(Res.string.bulk_edit_remove)) }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(Res.string.bulk_edit_age_rating), style = MaterialTheme.typography.titleSmall)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(rating == null, { rating = null }, label = { Text("Unchanged") })
-                        FilterChip(rating == "", { rating = "" }, label = { Text("Clear") })
-                        OutlinedTextField(rating?.takeIf { it.isNotEmpty() }.orEmpty(), { rating = it.ifBlank { null } }, label = { Text("Set to") }, singleLine = true, modifier = Modifier.weight(1f))
+                        FilterChip(rating == null, { rating = null }, label = { Text(stringResource(Res.string.bulk_edit_unchanged)) })
+                        FilterChip(rating == "", { rating = "" }, label = { Text(stringResource(Res.string.bulk_edit_clear)) })
+                        OutlinedTextField(rating?.takeIf { it.isNotEmpty() }.orEmpty(), { rating = it.ifBlank { null } }, label = { Text(stringResource(Res.string.bulk_edit_set_to)) }, singleLine = true, modifier = Modifier.weight(1f))
                     }
-                    Text("Locked against refreshes", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.bulk_edit_locked), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LockableField.entries.forEach { f ->
                             val state = locks[f]
@@ -101,38 +129,38 @@ fun BulkEditSheet(actions: AppActions, items: List<MediaItem>, libraryGenres: Li
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(lockItem == null, { lockItem = null }, label = { Text("Whole item: unchanged") })
-                        FilterChip(lockItem == true, { lockItem = true }, label = { Text("Lock") })
-                        FilterChip(lockItem == false, { lockItem = false }, label = { Text("Unlock") })
+                        FilterChip(lockItem == null, { lockItem = null }, label = { Text(stringResource(Res.string.bulk_edit_whole_item_unchanged)) })
+                        FilterChip(lockItem == true, { lockItem = true }, label = { Text(stringResource(Res.string.bulk_edit_lock)) })
+                        FilterChip(lockItem == false, { lockItem = false }, label = { Text(stringResource(Res.string.bulk_edit_unlock)) })
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { onDone(false) }) { Text("Cancel") }
-                        TextButton(onClick = { step = "review" }, enabled = !edit.isEmpty) { Text("Review") }
+                        TextButton(onClick = { onDone(false) }) { Text(stringResource(Res.string.cancel)) }
+                        TextButton(onClick = { step = "review" }, enabled = !edit.isEmpty) { Text(stringResource(Res.string.bulk_edit_review)) }
                     }
                 }
                 "review" -> {
-                    Text("For each of the ${items.size} titles:", style = MaterialTheme.typography.bodyMedium)
+                    Text(pluralStringResource(Res.plurals.bulk_edit_for_each, items.size, items.size), style = MaterialTheme.typography.bodyMedium)
                     edit.describe().forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                    Text(items.take(8).joinToString { it.name } + if (items.size > 8) " and ${items.size - 8} more" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (items.size > 8) stringResource(Res.string.bulk_edit_names_and_more, items.take(8).joinToString { it.name }, items.size - 8) else items.take(8).joinToString { it.name }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = { step = "edit" }) { Text("Back") }
+                        TextButton(onClick = { step = "edit" }) { Text(stringResource(Res.string.bulk_edit_back)) }
                         TextButton(onClick = {
                             step = "running"
                             scope.launch {
                                 result = edit.run(actions.server, items) { done, total -> progress = done to total }
                                 step = "done"
                             }
-                        }) { Text("Apply to ${items.size}") }
+                        }) { Text(stringResource(Res.string.bulk_edit_apply_to, items.size)) }
                     }
                 }
                 "running" -> {
-                    Text("Saving ${progress.first} of ${progress.second}…")
+                    Text(stringResource(Res.string.bulk_edit_saving_progress, progress.first, progress.second))
                     LinearProgressIndicator(progress = { if (progress.second == 0) 0f else progress.first.toFloat() / progress.second }, modifier = Modifier.fillMaxWidth())
                 }
                 else -> result?.let { r ->
-                    Text("Changed ${r.changed}" + (if (r.unchanged > 0) " · already set: ${r.unchanged}" else "") + if (r.failed.isNotEmpty()) " · failed: ${r.failed.size}" else "", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.bulk_edit_changed, r.changed) + (if (r.unchanged > 0) " · " + stringResource(Res.string.bulk_edit_already_set, r.unchanged) else "") + if (r.failed.isNotEmpty()) " · " + stringResource(Res.string.bulk_edit_failed, r.failed.size) else "", style = MaterialTheme.typography.bodyLarge)
                     r.failed.forEach { Text("${it.item.name}: ${it.reason}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                    TextButton(onClick = { onDone(r.changed > 0) }) { Text("Done") }
+                    TextButton(onClick = { onDone(r.changed > 0) }) { Text(stringResource(Res.string.bulk_edit_done)) }
                 }
             }
         }

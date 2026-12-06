@@ -51,6 +51,20 @@ import dev.nitrate.core.livetv.Guide
 import dev.nitrate.core.livetv.LiveChannel
 import dev.nitrate.core.livetv.TvProgram
 import dev.nitrate.core.model.ImageKind
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.live_tv_next
+import dev.nitrate.mobile.ui.res.live_tv_tab_guide
+import dev.nitrate.mobile.ui.res.live_tv_tab_on_now
+import dev.nitrate.mobile.ui.res.live_tv_tab_recordings
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.live_tv_cancel_recording
+import dev.nitrate.mobile.ui.res.live_tv_earlier
+import dev.nitrate.mobile.ui.res.live_tv_later
+import dev.nitrate.mobile.ui.res.live_tv_no_channels
+import dev.nitrate.mobile.ui.res.live_tv_no_listings
+import dev.nitrate.mobile.ui.res.live_tv_no_recordings
+import dev.nitrate.mobile.ui.res.live_tv_record
 
 private fun time(ms: Long) = dev.nitrate.mobile.platform.formatTime(ms)
 
@@ -67,14 +81,14 @@ fun LiveTvScreen(actions: AppActions) {
     val channels = state.channels
     Column(Modifier.fillMaxSize()) {
         PrimaryTabRow(selectedTabIndex = tab) {
-            listOf("On now", "Guide", "Recordings").forEachIndexed { i, t -> NitrateTab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
+            listOf(stringResource(Res.string.live_tv_tab_on_now), stringResource(Res.string.live_tv_tab_guide), stringResource(Res.string.live_tv_tab_recordings)).forEachIndexed { i, t -> NitrateTab(tab == i, onClick = { tab = i }, text = { Text(t) }) }
         }
         state.message?.let {
             Text(it, color = accentColor(), modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp))
         }
         when {
             channels == null -> Loading()
-            channels.isEmpty() -> ErrorMessage(state.error ?: "No channels · requires a tuner on the server", vm::refresh)
+            channels.isEmpty() -> ErrorMessage(state.error ?: stringResource(Res.string.live_tv_no_channels), vm::refresh)
             tab == 0 -> LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = bottomInset(8.dp))) {
                 items(channels, key = { it.id }) { ch ->
                     OnNowRow(actions, ch, state.guide[ch.id].orEmpty(), state.nowMs) { actions.play(ch.item, false) }
@@ -84,7 +98,7 @@ fun LiveTvScreen(actions: AppActions) {
                 if (program.isAiring(state.nowMs)) actions.play(channel.item, false) else chosen = program
             }
             else -> if (state.recordings.isEmpty()) {
-                ErrorMessage("No recordings yet")
+                ErrorMessage(stringResource(Res.string.live_tv_no_recordings))
             } else LazyVerticalGrid(GridCells.Adaptive(160.dp), contentPadding = screenListPadding(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(state.recordings, key = { it.id }) { r ->
                     MediaCard(r, actions.server.cardImage(r, CardShape.WIDE), CardShape.WIDE, title = r.name, subtitle = r.episodeLabel, onClick = { actions.play(r, false) })
@@ -103,8 +117,8 @@ fun LiveTvScreen(actions: AppActions) {
                     p.overview?.takeIf { LocalDisplayPrefs.current.overview }?.let { Text(it, modifier = Modifier.copyOnLongPress(it)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { vm.toggleRecording(p); chosen = null }) { Text(if (p.timerId != null) "Cancel recording" else "Record") } },
-            dismissButton = { TextButton(onClick = { chosen = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { vm.toggleRecording(p); chosen = null }) { Text(if (p.timerId != null) stringResource(Res.string.live_tv_cancel_recording) else stringResource(Res.string.live_tv_record)) } },
+            dismissButton = { TextButton(onClick = { chosen = null }) { Text(stringResource(Res.string.close)) } },
         )
     }
 }
@@ -120,9 +134,9 @@ private fun OnNowRow(actions: AppActions, channel: LiveChannel, programs: List<T
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(listOfNotNull(channel.number, channel.name).joinToString("  "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(now?.title ?: "No listings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(now?.title ?: stringResource(Res.string.live_tv_no_listings), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (now != null) LinearProgressIndicator(progress = { now.progress(nowMs) }, color = accentColor(), modifier = Modifier.fillMaxWidth().height(3.dp))
-            next?.let { Text("Next ${time(it.startMs)}  ${it.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            next?.let { Text(stringResource(Res.string.live_tv_next, time(it.startMs), it.title), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }
@@ -144,9 +158,9 @@ private fun GuideGrid(
     val scroll = rememberScrollState()
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(horizontal = ScreenPadding, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onShift(-slots / 2) }, enabled = windowStartMs > Guide.windowStart(nowMs)) { Text("‹ Earlier") }
+            TextButton(onClick = { onShift(-slots / 2) }, enabled = windowStartMs > Guide.windowStart(nowMs)) { Text(stringResource(Res.string.live_tv_earlier)) }
             Text("${time(windowStartMs)} – ${time(windowStartMs + windowMs)}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            TextButton(onClick = { onShift(slots / 2) }) { Text("Later ›") }
+            TextButton(onClick = { onShift(slots / 2) }) { Text(stringResource(Res.string.live_tv_later)) }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomInset(24.dp))) {
             item {

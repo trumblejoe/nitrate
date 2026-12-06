@@ -88,14 +88,81 @@ import dev.nitrate.core.writing.WritingSettings
 import dev.nitrate.mobile.platform.rememberFilePickers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.writing_screen_back
+import dev.nitrate.mobile.ui.res.writing_screen_close_writing
+import dev.nitrate.mobile.ui.res.writing_screen_comment
+import dev.nitrate.mobile.ui.res.writing_screen_delete
+import dev.nitrate.mobile.ui.res.writing_screen_delete_ellipsis
+import dev.nitrate.mobile.ui.res.writing_screen_documents
+import dev.nitrate.mobile.ui.res.writing_screen_done
+import dev.nitrate.mobile.ui.res.writing_screen_element_action
+import dev.nitrate.mobile.ui.res.writing_screen_element_character
+import dev.nitrate.mobile.ui.res.writing_screen_element_dialogue
+import dev.nitrate.mobile.ui.res.writing_screen_element_paren
+import dev.nitrate.mobile.ui.res.writing_screen_element_scene
+import dev.nitrate.mobile.ui.res.writing_screen_element_transition
+import dev.nitrate.mobile.ui.res.writing_screen_export_fadein
+import dev.nitrate.mobile.ui.res.writing_screen_export_fountain
+import dev.nitrate.mobile.ui.res.writing_screen_failed
+import dev.nitrate.mobile.ui.res.writing_screen_import
+import dev.nitrate.mobile.ui.res.writing_screen_import_failed
+import dev.nitrate.mobile.ui.res.writing_screen_keep_on_device
+import dev.nitrate.mobile.ui.res.writing_screen_kept_on_device
+import dev.nitrate.mobile.ui.res.writing_screen_me
+import dev.nitrate.mobile.ui.res.writing_screen_more
+import dev.nitrate.mobile.ui.res.writing_screen_move
+import dev.nitrate.mobile.ui.res.writing_screen_move_failed
+import dev.nitrate.mobile.ui.res.writing_screen_move_text
+import dev.nitrate.mobile.ui.res.writing_screen_move_text_others
+import dev.nitrate.mobile.ui.res.writing_screen_move_text_removed
+import dev.nitrate.mobile.ui.res.writing_screen_move_text_removed_others
+import dev.nitrate.mobile.ui.res.writing_screen_move_title
+import dev.nitrate.mobile.ui.res.writing_screen_move_to_account
+import dev.nitrate.mobile.ui.res.writing_screen_moved_to
+import dev.nitrate.mobile.ui.res.writing_screen_new_script
+import dev.nitrate.mobile.ui.res.writing_screen_off
+import dev.nitrate.mobile.ui.res.writing_screen_open_failed
+import dev.nitrate.mobile.ui.res.writing_screen_pin
+import dev.nitrate.mobile.ui.res.writing_screen_restored
+import dev.nitrate.mobile.ui.res.writing_screen_saved
+import dev.nitrate.mobile.ui.res.writing_screen_saved_backed_up
+import dev.nitrate.mobile.ui.res.writing_screen_saved_backup_waiting
+import dev.nitrate.mobile.ui.res.writing_screen_script_actions
+import dev.nitrate.mobile.ui.res.writing_screen_sending
+import dev.nitrate.mobile.ui.res.writing_screen_share_with_people
+import dev.nitrate.mobile.ui.res.writing_screen_shared_offline
+import dev.nitrate.mobile.ui.res.writing_screen_sharing
+import dev.nitrate.mobile.ui.res.writing_screen_someone
+import dev.nitrate.mobile.ui.res.writing_screen_tab_activity
+import dev.nitrate.mobile.ui.res.writing_screen_tab_lists
+import dev.nitrate.mobile.ui.res.writing_screen_tab_map
+import dev.nitrate.mobile.ui.res.writing_screen_tab_scenes
+import dev.nitrate.mobile.ui.res.writing_screen_tab_script
+import dev.nitrate.mobile.ui.res.writing_screen_transfer
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_keep_open
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_no_address
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_off_background
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_on
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_open
+import dev.nitrate.mobile.ui.res.writing_screen_transfer_page
+import dev.nitrate.mobile.ui.res.writing_screen_unshared
+import dev.nitrate.mobile.ui.res.writing_screen_who_wrote
+import dev.nitrate.mobile.ui.res.writing_screen_with_others
+import dev.nitrate.mobile.ui.res.writing_screen_words_pages
+import dev.nitrate.mobile.ui.res.writing_screen_working_out_writers
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 private val ELEMENTS = listOf(
-    "Scene" to Element.SCENE_HEADING,
-    "Action" to Element.ACTION,
-    "Character" to Element.CHARACTER,
-    "Paren" to Element.PARENTHETICAL,
-    "Dialogue" to Element.DIALOGUE,
-    "Transition" to Element.TRANSITION,
+    Res.string.writing_screen_element_scene to Element.SCENE_HEADING,
+    Res.string.writing_screen_element_action to Element.ACTION,
+    Res.string.writing_screen_element_character to Element.CHARACTER,
+    Res.string.writing_screen_element_paren to Element.PARENTHETICAL,
+    Res.string.writing_screen_element_dialogue to Element.DIALOGUE,
+    Res.string.writing_screen_element_transition to Element.TRANSITION,
 )
 
 /** Hardware-keyboard shortcuts, the same as on TV: Ctrl+1-6 set the line's element. */
@@ -162,7 +229,7 @@ fun WritingScreen(
     LaunchedEffect(sessionStatus) {
         if (sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.UNAVAILABLE) {
             docId?.let { shared.lost(it) }
-            status = "No longer shared with you: kept here as your own"
+            status = getString(Res.string.writing_screen_unshared)
         }
     }
     /** Every change to the text goes through here, so a shared script hears of it. */
@@ -208,7 +275,7 @@ fun WritingScreen(
         value = value.copy(selection = TextRange(scene.start))
     }
     val storyCtx = dev.nitrate.android.writing.StoryContext(
-        text = value.text, scenes = scenes, story = story, selfId = actions.server.userId, selfName = account?.name ?: "Me",
+        text = value.text, scenes = scenes, story = story, selfId = actions.server.userId, selfName = account?.name ?: stringResource(Res.string.writing_screen_me),
         people = people, changeStory = { scriptStory?.change(it) }, applyText = ::applyOp, openInScript = ::showScene, history = history,
     )
     var commenting by remember { mutableStateOf(false) }
@@ -235,8 +302,9 @@ fun WritingScreen(
     val transfer = dev.nitrate.mobile.platform.rememberScriptTransfer(store)
     val transferState by (transfer?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(dev.nitrate.mobile.platform.TransferState()) }).collectAsState()
     DisposableEffect(transfer) { onDispose { transfer?.stop() } }
+    val transferOffBackground = stringResource(Res.string.writing_screen_transfer_off_background)
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (transfer?.state?.value?.running == true) transfer.stop("Off · Nitrate moved to the background")
+        if (transfer?.state?.value?.running == true) transfer.stop(transferOffBackground)
     }
 
     fun open(id: String) = scope.launch {
@@ -247,14 +315,14 @@ fun WritingScreen(
     }
 
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = "Could not import: ${it.message}" } } },
+        onOpened = { bytes -> scope.launch { runCatching { open(store.create(Scripts.importText(bytes))) }.onFailure { status = getString(Res.string.writing_screen_import_failed, it.message.toString()) } } },
         onResult = { status = it },
     )
 
     LaunchedEffect(Unit) {
         if (settings.backupToServer) {
             store.flushPending()
-            store.restore().takeIf { it > 0 }?.let { status = "Restored $it from the server" }
+            store.restore().takeIf { it > 0 }?.let { status = getString(Res.string.writing_screen_restored, it) }
         }
         open(store.docs.value.firstOrNull()?.id ?: store.create())
     }
@@ -265,10 +333,10 @@ fun WritingScreen(
         delay(800)
         store.save(id, value.text)
         saved = value.text
-        status = "Saved"
+        status = getString(Res.string.writing_screen_saved)
         if (settings.backupToServer) {
             delay(5_000)
-            status = if (store.backUp(id)) "Saved · backed up" else "Saved here · backup waiting for the server"
+            status = if (store.backUp(id)) getString(Res.string.writing_screen_saved_backed_up) else getString(Res.string.writing_screen_saved_backup_waiting)
         }
     }
 
@@ -294,40 +362,40 @@ fun WritingScreen(
     Column(modifier.fillMaxSize().imePadding()) {
         if (!pane) Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = if (pane) 4.dp else 0.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) "Close writing" else "Back") }
+            if (onBack != null) IconButton(onClick = onBack) { Icon(if (pane) Icons.Default.Close else Icons.AutoMirrored.Filled.ArrowBack, if (pane) stringResource(Res.string.writing_screen_close_writing) else stringResource(Res.string.writing_screen_back)) }
             Column(Modifier.weight(1f).padding(start = 8.dp)) {
                 Text(Scripts.titleOf(value.text), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sharedNote = when {
                     session == null -> ""
-                    sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> " · Shared: offline, changes kept"
-                    others.isNotEmpty() -> " · With " + others.joinToString { it.userName }
-                    sessionPending -> " · Sending…"
+                    sessionStatus == dev.nitrate.core.writing.SharedScriptSession.Status.OFFLINE -> " · " + stringResource(Res.string.writing_screen_shared_offline)
+                    others.isNotEmpty() -> " · " + stringResource(Res.string.writing_screen_with_others, others.joinToString { it.userName })
+                    sessionPending -> " · " + stringResource(Res.string.writing_screen_sending)
                     else -> docs.firstOrNull { it.id == docId }?.let { " · " + it.placeLabel }.orEmpty()
                 }
                 Text(
-                    "${Fountain.wordCount(value.text)} words · ~${dev.nitrate.mobile.platform.formatDecimal(Fountain.estimatePages(value.text).toDouble(), 1)} pages$sharedNote${if (status.isNotEmpty()) " · $status" else ""}",
+                    stringResource(Res.string.writing_screen_words_pages, Fountain.wordCount(value.text), dev.nitrate.mobile.platform.formatDecimal(Fountain.estimatePages(value.text).toDouble(), 1)) + "$sharedNote${if (status.isNotEmpty()) " · $status" else ""}",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
             headerActions()
-            IconButton(onClick = { showDocs = !showDocs }) { Icon(Icons.AutoMirrored.Filled.List, "Documents") }
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.Add, "More") }
+            IconButton(onClick = { showDocs = !showDocs }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(Res.string.writing_screen_documents)) }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.Add, stringResource(Res.string.writing_screen_more)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text("New script") }, onClick = { menu = false; scope.launch { open(store.create()) } })
-                if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) "Sharing…" else "Share with people…") }, onClick = { menu = false; sharing = true })
-                DropdownMenuItem(text = { Text("Export .fadein (Fade In)") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_new_script)) }, onClick = { menu = false; scope.launch { open(store.create()) } })
+                if (sharedOn) DropdownMenuItem(text = { Text(if (linkedId != null) stringResource(Res.string.writing_screen_sharing) else stringResource(Res.string.writing_screen_share_with_people)) }, onClick = { menu = false; sharing = true })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fadein)) }, onClick = {
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.FADE_IN), ExportFormat.FADE_IN.mime, ExportFormat.FADE_IN.bytes(value.text))
                 })
-                DropdownMenuItem(text = { Text("Export .fountain") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_export_fountain)) }, onClick = {
                     menu = false
                     pickers.save(Scripts.fileName(value.text, ExportFormat.FOUNTAIN), ExportFormat.FOUNTAIN.mime, ExportFormat.FOUNTAIN.bytes(value.text))
                 })
-                DropdownMenuItem(text = { Text("Import .fadein or .fountain") }, onClick = { menu = false; pickers.open() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_import)) }, onClick = { menu = false; pickers.open() })
                 if (transfer != null) DropdownMenuItem(
-                    text = { Text(if (transferState.running) "Transfer to a computer (on)" else "Transfer to a computer") },
+                    text = { Text(if (transferState.running) stringResource(Res.string.writing_screen_transfer_on) else stringResource(Res.string.writing_screen_transfer)) },
                     onClick = { menu = false; showTransfer = true },
                 )
             }
@@ -336,7 +404,7 @@ fun WritingScreen(
         if (!showDocs) {
             ScrollableTabRow(selectedTabIndex = StoryTab.entries.indexOf(tab), edgePadding = 8.dp, divider = {}) {
                 StoryTab.entries.filter { it != StoryTab.ACTIVITY || history != null }.forEach { t ->
-                    NitrateTab(selected = tab == t, onClick = { tab = t }, text = { Text(t.label) })
+                    NitrateTab(selected = tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) })
                 }
             }
         }
@@ -344,7 +412,7 @@ fun WritingScreen(
             LazyColumn(Modifier.weight(1f)) {
                 if (sharedOn) item(key = "shared-with-you") {
                     SharedWithYou(shared, docs.mapNotNull { it.sharedId }.toSet()) { s ->
-                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = "Could not open: ${it.message}" } }
+                        scope.launch { runCatching { open(shared.open(s.id)) }.onFailure { status = getString(Res.string.writing_screen_open_failed, it.message.toString()) } }
                     }
                 }
                 items(docs, key = { it.id }) { doc ->
@@ -363,9 +431,9 @@ fun WritingScreen(
                                         store.delete(doc.id, settings.backupToServer)
                                         if (doc.id == docId) open(store.docs.value.firstOrNull()?.id ?: store.create())
                                     }
-                                }) { Text("Delete", color = colors.error) }
+                                }) { Text(stringResource(Res.string.writing_screen_delete), color = colors.error) }
                             } else androidx.compose.foundation.layout.Box {
-                                IconButton(onClick = { actions = true }) { Icon(Icons.Default.MoreVert, "Script actions") }
+                                IconButton(onClick = { actions = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.writing_screen_script_actions)) }
                                 ScriptActionsMenu(actions, doc, shared, onDismiss = { actions = false }, onDelete = { confirm = true }, onMessage = { status = it }) { moved ->
                                     if (moved && doc.id == docId) scope.launch { open(store.docs.value.firstOrNull()?.id ?: store.create()) }
                                 }
@@ -384,10 +452,10 @@ fun WritingScreen(
             ActivityPanel(storyCtx, Modifier.weight(1f))
         } else {
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(ELEMENTS) { (label, element) -> AssistChip(onClick = { convert(element) }, label = { Text(label) }) }
+                items(ELEMENTS) { (label, element) -> AssistChip(onClick = { convert(element) }, label = { Text(stringResource(label)) }) }
                 // A comment on the line being written (kept on its scene, quoting the line).
-                item { AssistChip(onClick = { commenting = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text("Comment") }) }
-                if (history != null) item { FilterChip(whoWrote, { whoWrote = !whoWrote }, label = { Text("Who wrote this") }) }
+                item { AssistChip(onClick = { commenting = true }, enabled = scenes.any { it.start <= value.selection.start && it.id != null }, label = { Text(stringResource(Res.string.writing_screen_comment)) }) }
+                if (history != null) item { FilterChip(whoWrote, { whoWrote = !whoWrote }, label = { Text(stringResource(Res.string.writing_screen_who_wrote)) }) }
             }
             if (whoWrote) {
                 val names = people.associate { it.id to it.name }
@@ -395,10 +463,10 @@ fun WritingScreen(
                     (writers?.shares()?.keys ?: emptySet()).forEach { id ->
                         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             androidx.compose.foundation.layout.Box(Modifier.size(10.dp).background(Color(dev.nitrate.core.writing.story.StoryColors.writer(id)), androidx.compose.foundation.shape.CircleShape))
-                            Text(" " + (names[id] ?: "someone"), style = MaterialTheme.typography.labelSmall)
+                            Text(" " + (names[id] ?: stringResource(Res.string.writing_screen_someone)), style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    if (writers == null) Text("Working out who wrote what…", style = MaterialTheme.typography.labelSmall)
+                    if (writers == null) Text(stringResource(Res.string.writing_screen_working_out_writers), style = MaterialTheme.typography.labelSmall)
                 }
             }
             BasicTextField(
@@ -413,7 +481,7 @@ fun WritingScreen(
                         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return@onPreviewKeyEvent false
                         ELEMENT_KEYS[event.key]?.let { convert(it); return@onPreviewKeyEvent true }
                         when (event.key) {
-                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); saved = value.text; status = "Saved" } }; true }
+                            Key.S -> { docId?.let { id -> scope.launch { store.save(id, value.text); saved = value.text; status = getString(Res.string.writing_screen_saved) } }; true }
                             Key.N -> { scope.launch { open(store.create()) }; true }
                             Key.O -> { showDocs = true; true }
                             Key.K -> { playback?.togglePlay(); playback != null }
@@ -451,30 +519,33 @@ private fun ScriptActionsMenu(
         if (doc.ownerName == null) {
             options.filter { it.account.key != shared.accountKey }.forEach { o ->
                 DropdownMenuItem(
-                    text = { Text("Move to ${o.account.serverName} (${o.account.userName})") },
+                    text = { Text(stringResource(Res.string.writing_screen_move_to_account, o.account.serverName, o.account.userName)) },
                     onClick = { onDismiss(); confirmMove = o },
                 )
             }
-            if (doc.sharedId != null) DropdownMenuItem(text = { Text("Keep on this device only") }, onClick = {
+            if (doc.sharedId != null) DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_keep_on_device)) }, onClick = {
                 onDismiss()
                 scope.launch {
                     runCatching { shared.move(doc.id, null) }
-                        .onSuccess { onMessage("Kept on this device only") }
-                        .onFailure { onMessage("Failed: ${it.message}") }
+                        .onSuccess { onMessage(getString(Res.string.writing_screen_kept_on_device)) }
+                        .onFailure { onMessage(getString(Res.string.writing_screen_failed, it.message.toString())) }
                 }
             })
         }
-        DropdownMenuItem(text = { Text("Delete…") }, onClick = { onDismiss(); onDelete() })
+        DropdownMenuItem(text = { Text(stringResource(Res.string.writing_screen_delete_ellipsis)) }, onClick = { onDismiss(); onDelete() })
     }
     confirmMove?.let { o ->
         NitrateDialog(
             onDismissRequest = { confirmMove = null },
-            title = { Text("Move to ${o.account.serverName}?") },
+            title = { Text(stringResource(Res.string.writing_screen_move_title, o.account.serverName)) },
             text = {
                 Text(
-                    "Becomes ${o.account.userName}'s script" +
-                        (if (doc.sharedId != null) " · removed from this server, with its history" else "") +
-                        (if (doc.isShared) " · the others stop writing in it" else ""),
+                    when {
+                        doc.sharedId != null && doc.isShared -> stringResource(Res.string.writing_screen_move_text_removed_others, o.account.userName)
+                        doc.sharedId != null -> stringResource(Res.string.writing_screen_move_text_removed, o.account.userName)
+                        doc.isShared -> stringResource(Res.string.writing_screen_move_text_others, o.account.userName)
+                        else -> stringResource(Res.string.writing_screen_move_text, o.account.userName)
+                    },
                 )
             },
             confirmButton = {
@@ -482,18 +553,18 @@ private fun ScriptActionsMenu(
                     confirmMove = null
                     scope.launch {
                         runCatching { shared.move(doc.id, o.account.key) }
-                            .onSuccess { onMessage("Moved to ${o.account.serverName}"); onMoved(true) }
-                            .onFailure { onMessage("Could not move: ${it.message}") }
+                            .onSuccess { onMessage(getString(Res.string.writing_screen_moved_to, o.account.serverName)); onMoved(true) }
+                            .onFailure { onMessage(getString(Res.string.writing_screen_move_failed, it.message.toString())) }
                     }
-                }) { Text("Move") }
+                }) { Text(stringResource(Res.string.writing_screen_move)) }
             },
-            dismissButton = { TextButton(onClick = { confirmMove = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmMove = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
 
 /** The editor's tabs: the script itself, then its story. */
-private enum class StoryTab(val label: String) { SCRIPT("Script"), SCENES("Scenes"), LISTS("Lists"), MAP("Map"), ACTIVITY("Activity") }
+private enum class StoryTab(val label: StringResource) { SCRIPT(Res.string.writing_screen_tab_script), SCENES(Res.string.writing_screen_tab_scenes), LISTS(Res.string.writing_screen_tab_lists), MAP(Res.string.writing_screen_tab_map), ACTIVITY(Res.string.writing_screen_tab_activity) }
 
 /** A comment on the line at the cursor, kept on its scene with the line quoted. */
 @Composable
@@ -506,7 +577,7 @@ private fun LineCommentDialog(ctx: dev.nitrate.android.writing.StoryContext, cur
         onDismissRequest = onDismiss,
         title = { Text(scene.heading, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = { Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) { CommentThread(ctx, "scene:${scene.id}", quote = line.takeIf { it.isNotEmpty() }) } },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.writing_screen_done)) } },
     )
 }
 
@@ -516,43 +587,43 @@ fun TransferDialog(state: dev.nitrate.mobile.platform.TransferState, onToggle: (
     val clipboard = LocalClipboardManager.current
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Transfer to a computer") },
+        title = { Text(stringResource(Res.string.writing_screen_transfer)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
                     Modifier.fillMaxWidth().clickable { onToggle(!state.running) }.padding(vertical = 4.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
                 ) {
-                    Text("Transfer page", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(stringResource(Res.string.writing_screen_transfer_page), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     Switch(checked = state.running, onCheckedChange = null)
                 }
                 when {
                     state.running && state.address != null -> {
-                        Text("On a computer on the same Wi-Fi, open:", style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.writing_screen_transfer_open), style = MaterialTheme.typography.bodyMedium)
                         Text(
                             state.address!!,
                             style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace),
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.clickable { clipboard.setText(AnnotatedString(state.address!!)) },
                         )
-                        Text("PIN", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(Res.string.writing_screen_pin), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text(state.pin.orEmpty(), style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace, letterSpacing = 6.sp))
                         Text(
-                            "Keep this screen open · turns off after 15 minutes unused",
+                            stringResource(Res.string.writing_screen_transfer_keep_open),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    state.running -> Text("No network address · connect to Wi-Fi · PIN ${state.pin}")
+                    state.running -> Text(stringResource(Res.string.writing_screen_transfer_no_address, state.pin.toString()))
                     else -> Text(
-                        state.note ?: "Off",
+                        state.note ?: stringResource(Res.string.writing_screen_off),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.writing_screen_done)) } },
     )
 }
 

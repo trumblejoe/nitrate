@@ -36,6 +36,40 @@ import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.core.rows.RowDisplay
 import dev.nitrate.core.rows.RowSize
 import dev.nitrate.core.rows.RowStyle
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.customize_sheet_display_profile
+import dev.nitrate.mobile.ui.res.customize_sheet_display_profile_named
+import dev.nitrate.mobile.ui.res.customize_sheet_ink_colour
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.customize_sheet_edit_rows
+import dev.nitrate.mobile.ui.res.customize_sheet_everywhere
+import dev.nitrate.mobile.ui.res.customize_sheet_full_list
+import dev.nitrate.mobile.ui.res.customize_sheet_hide_row
+import dev.nitrate.mobile.ui.res.customize_sheet_ink
+import dev.nitrate.mobile.ui.res.customize_sheet_lines_join
+import dev.nitrate.mobile.ui.res.customize_sheet_move_down
+import dev.nitrate.mobile.ui.res.customize_sheet_move_up
+import dev.nitrate.mobile.ui.res.customize_sheet_on_every_page
+import dev.nitrate.mobile.ui.res.customize_sheet_pattern
+import dev.nitrate.mobile.ui.res.customize_sheet_rename
+import dev.nitrate.mobile.ui.res.customize_sheet_rename_row
+import dev.nitrate.mobile.ui.res.customize_sheet_reset_row
+import dev.nitrate.mobile.ui.res.customize_sheet_save
+import dev.nitrate.mobile.ui.res.customize_sheet_show_cards
+import dev.nitrate.mobile.ui.res.customize_sheet_show_details
+import dev.nitrate.mobile.ui.res.customize_sheet_show_logo
+import dev.nitrate.mobile.ui.res.customize_sheet_show_overview
+import dev.nitrate.mobile.ui.res.customize_sheet_show_ratings
+import dev.nitrate.mobile.ui.res.customize_sheet_size
+import dev.nitrate.mobile.ui.res.customize_sheet_style
+import dev.nitrate.mobile.ui.res.customize_sheet_this_page
+import dev.nitrate.mobile.ui.res.customize_sheet_this_row
+import dev.nitrate.mobile.ui.res.customize_sheet_this_section
+import dev.nitrate.mobile.ui.res.customize_sheet_title
+import dev.nitrate.mobile.ui.res.customize_sheet_titles_under
+import dev.nitrate.mobile.ui.res.customize_sheet_view
+import dev.nitrate.mobile.ui.res.customize_sheet_what_is_shown
 
 /** The page a row is on, for the Customize sheet: its name, its rows, and the library it's in. */
 class PagePanel(val title: String, val vm: RowsViewModel, val libraryId: String?)
@@ -63,12 +97,12 @@ fun CustomizeSheet(row: MediaRow?, panel: PagePanel?, actions: AppActions, onDis
     else NitrateSheet(onDismissRequest = onDismiss) {
         var tab by remember { mutableIntStateOf(0) }
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else "On every page", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(if (tab == 0) list?.title ?: panel?.title.orEmpty() else stringResource(Res.string.customize_sheet_on_every_page), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 // A library's list (a section of the library) is This section; any other page, This page.
-                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(if (list != null) "This section" else "This page") })
-                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Everywhere") })
+                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(if (list != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page)) })
+                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(Res.string.customize_sheet_everywhere)) })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) ListSections(list, actions, divider = false)
@@ -91,7 +125,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
     // TV-only views (Bouncing box…) show as Posters here, as the list draws them.
     val view = state.options.view.let { if (it.tvOnly) dev.nitrate.core.pages.BrowseView.GRID else it }
     if (divider) HorizontalDivider()
-    Text("View", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(Res.string.customize_sheet_view), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         dev.nitrate.core.pages.BrowseView.entries.filterNot { it.tvOnly }.forEach { v ->
             FilterChip(selected = view == v, onClick = { list.vm.update { it.copy(view = v) } }, label = { Text(v.label) })
@@ -99,7 +133,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
     }
     // This list's own pattern and lines, as its view.
     if (view == dev.nitrate.core.pages.BrowseView.COMPOSITION) {
-        Text("Pattern", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.customize_sheet_pattern), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.pages.Composition.entries.forEach { c ->
                 FilterChip(selected = state.options.composition == c, onClick = { list.vm.update { it.copy(composition = c) } }, label = { Text(c.label) })
@@ -108,7 +142,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         Text(state.options.composition.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (view == dev.nitrate.core.pages.BrowseView.COLLAGE) {
-        Text("Lines join", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.customize_sheet_lines_join), style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             dev.nitrate.core.pages.CollageLines.entries.forEach { l ->
                 FilterChip(selected = state.options.collageLines == l, onClick = { list.vm.update { it.copy(collageLines = l) } }, label = { Text(l.label) })
@@ -117,7 +151,7 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
         Text(state.options.collageLines.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     // This list's bar: pinned, or scrolling away with the posters.
-    Text("Full list", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(Res.string.customize_sheet_full_list), style = MaterialTheme.typography.titleSmall)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         dev.nitrate.core.pages.GridLayout.entries.forEach { g ->
             FilterChip(selected = state.options.gridLayout == g, onClick = { list.vm.update { it.copy(gridLayout = g) } }, label = { Text(g.label) })
@@ -134,9 +168,9 @@ private fun ListSections(list: ListPanel?, actions: AppActions, divider: Boolean
 private fun EverywhereSection(actions: AppActions, onDismiss: () -> Unit) {
     val user = actions.server.userId
     val profile by remember(user) { user?.let { actions.container.displaySettings.activeProfileName(it) } ?: kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
-    Text("Your display profile" + (profile?.let { " “$it”" } ?: ""), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
+    Text(profile?.let { stringResource(Res.string.customize_sheet_display_profile_named, it) } ?: stringResource(Res.string.customize_sheet_display_profile), style = MaterialTheme.typography.titleMedium, color = accentTextColor())
     TextButton(onClick = { onDismiss(); actions.nav.navigate(SettingsPageRoute(SettingsPage.SHOWN.name)) }) {
-        Text("What is shown: ratings, year, runtime, end time, plots, logos…")
+        Text(stringResource(Res.string.customize_sheet_what_is_shown))
     }
 }
 
@@ -159,66 +193,66 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
         var name by remember { mutableStateOf(vm.titleOf(entry)) }
         NitrateDialog(
             onDismissRequest = { renaming = false },
-            title = { Text("Rename row") },
+            title = { Text(stringResource(Res.string.customize_sheet_rename_row)) },
             text = { OutlinedTextField(name, { name = it }, singleLine = true) },
-            confirmButton = { TextButton(onClick = { vm.rename(entry.id, name); renaming = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { vm.rename(entry.id, name); renaming = false }) { Text(stringResource(Res.string.customize_sheet_save)) } },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-            Text("Customize", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> "On every page" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> stringResource(Res.string.customize_sheet_on_every_page) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
-                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("This row") })
+                NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(Res.string.customize_sheet_this_row)) })
                 // A library's rows are one of its sections: their page is This section there.
-                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (panel.libraryId != null) "This section" else "This page") })
-                NitrateTab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("Everywhere") })
+                NitrateTab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(if (panel.libraryId != null) stringResource(Res.string.customize_sheet_this_section) else stringResource(Res.string.customize_sheet_this_page)) })
+                NitrateTab(selected = tab == 2, onClick = { tab = 2 }, text = { Text(stringResource(Res.string.customize_sheet_everywhere)) })
             }
             Column(Modifier.fillMaxWidth().fadingScroll().padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (tab == 0) {
-                    Text("Style", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.customize_sheet_style), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RowStyle.choices.forEach { s -> FilterChip(selected = display.style == s, onClick = { save(display.copy(style = s, cards = true)) }, label = { Text(s.label) }) }
                     }
-                    Text("Size", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.customize_sheet_size), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         RowSize.entries.forEach { s -> FilterChip(selected = display.size == s, onClick = { save(display.copy(size = s)) }, label = { Text(s.label) }) }
                     }
-                    if (display.style == RowStyle.WIDE) SwitchLine("Show cards", null, display.cards) { save(display.copy(cards = it)) }
+                    if (display.style == RowStyle.WIDE) SwitchLine(stringResource(Res.string.customize_sheet_show_cards), null, display.cards) { save(display.copy(cards = it)) }
                     val prefs = LocalDisplayPrefs.current
                     val by = dev.nitrate.core.pages.ShownBy
                     if (display.style == RowStyle.POSTER || (display.style == RowStyle.WIDE && display.cards)) {
-                        SwitchLine("Titles under pictures", by.titles(prefs), display.showTitles) { save(display.copy(showTitles = it)) }
+                        SwitchLine(stringResource(Res.string.customize_sheet_titles_under), by.titles(prefs), display.showTitles) { save(display.copy(showTitles = it)) }
                     }
                     if (display.cardsHidden) {
                         // One title at a time: what its caption shows (What's shown is the base; this only hides more).
                         fun showcase(change: dev.nitrate.core.rows.ShowcaseOptions.() -> dev.nitrate.core.rows.ShowcaseOptions) = save(display.copy(showcase = display.showcase.change()))
-                        SwitchLine("Show logo", by.logos(prefs), display.showcase.showLogo) { showcase { copy(showLogo = it) } }
-                        SwitchLine("Show details", null, display.showcase.showDetails) { showcase { copy(showDetails = it) } }
-                        SwitchLine("Show ratings", by.ratings(prefs), display.showcase.showRatings) { showcase { copy(showRatings = it) } }
-                        SwitchLine("Show overview", by.overview(prefs), display.showcase.showOverview) { showcase { copy(showOverview = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_logo), by.logos(prefs), display.showcase.showLogo) { showcase { copy(showLogo = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_details), null, display.showcase.showDetails) { showcase { copy(showDetails = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_ratings), by.ratings(prefs), display.showcase.showRatings) { showcase { copy(showRatings = it) } }
+                        SwitchLine(stringResource(Res.string.customize_sheet_show_overview), by.overview(prefs), display.showcase.showOverview) { showcase { copy(showOverview = it) } }
                     }
                     if (display.style == RowStyle.CRESSIDA) {
-                        Text("Ink", style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.customize_sheet_ink), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             dev.nitrate.core.rows.CressidaInk.entries.forEach { i -> FilterChip(selected = display.ink == i, onClick = { save(display.copy(ink = i)) }, label = { Text(i.label) }) }
                         }
-                        TextButton(onClick = { colouring = true }) { Text("Ink colour: ${display.inkColourLabel()}") }
+                        TextButton(onClick = { colouring = true }) { Text(stringResource(Res.string.customize_sheet_ink_colour, display.inkColourLabel())) }
                     }
                     if (entry != null) {
                         HorizontalDivider()
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(onClick = { vm.move(entry.id, -1) }) { Text("Move up") }
-                            TextButton(onClick = { vm.move(entry.id, 1) }) { Text("Move down") }
-                            TextButton(onClick = { renaming = true }) { Text("Rename") }
+                            TextButton(onClick = { vm.move(entry.id, -1) }) { Text(stringResource(Res.string.customize_sheet_move_up)) }
+                            TextButton(onClick = { vm.move(entry.id, 1) }) { Text(stringResource(Res.string.customize_sheet_move_down)) }
+                            TextButton(onClick = { renaming = true }) { Text(stringResource(Res.string.customize_sheet_rename)) }
                         }
-                        TextButton(onClick = { vm.setHidden(entry.id, true); onDismiss() }) { Text("Hide this row") }
+                        TextButton(onClick = { vm.setHidden(entry.id, true); onDismiss() }) { Text(stringResource(Res.string.customize_sheet_hide_row)) }
                     }
-                    if (display != row.defaultDisplay.normalized()) TextButton(onClick = { save(row.defaultDisplay.normalized()) }) { Text("Reset this row's look") }
+                    if (display != row.defaultDisplay.normalized()) TextButton(onClick = { save(row.defaultDisplay.normalized()) }) { Text(stringResource(Res.string.customize_sheet_reset_row)) }
                 } else if (tab == 1) {
-                    TextButton(onClick = { editingRows = true }) { Text("Edit rows") }
+                    TextButton(onClick = { editingRows = true }) { Text(stringResource(Res.string.customize_sheet_edit_rows)) }
                 } else {
                     EverywhereSection(actions, onDismiss)
                 }

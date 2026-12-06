@@ -1,0 +1,827 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- ManageItem.kt: Manage (metadata, Identify, images, refresh) -->
+    <string name="manage_item_tab_details">Details</string>
+    <string name="manage_item_tab_identify">Identify</string>
+    <string name="manage_item_tab_images">Images</string>
+    <string name="manage_item_tab_refresh">Refresh</string>
+    <string name="manage_item_field_locked">%1$s: locked (select to unlock)</string>
+    <string name="manage_item_field_lock">%1$s: lock against refreshes</string>
+    <string name="manage_item_file">File</string>
+    <string name="manage_item_copy">Copy</string>
+    <string name="manage_item_theme_music">Theme music</string>
+    <string name="manage_item_checking">Checking…</string>
+    <string name="manage_item_could_not_check">Could not check</string>
+    <string name="manage_item_theme_none">None · add a theme.mp3 to its folder</string>
+    <string name="manage_item_theme_one_series">“%1$s” · from the series</string>
+    <string name="manage_item_theme_one_own">“%1$s” · its own</string>
+    <plurals name="manage_item_theme_songs_series">
+        <item quantity="one">%1$d song · from the series</item>
+        <item quantity="other">%1$d songs · from the series</item>
+    </plurals>
+    <plurals name="manage_item_theme_songs_own">
+        <item quantity="one">%1$d song · its own</item>
+        <item quantity="other">%1$d songs · its own</item>
+    </plurals>
+    <string name="manage_item_stop">Stop</string>
+    <string name="manage_item_play">Play</string>
+    <string name="manage_item_back">Back</string>
+    <string name="manage_item_manage">Manage</string>
+    <string name="manage_item_logged_for_admins">Your changes are logged for admins</string>
+    <plurals name="manage_item_fix_run_finished">
+        <item quantity="one">Fix run finished: %1$d title</item>
+        <item quantity="other">Fix run finished: %1$d titles</item>
+    </plurals>
+    <string name="manage_item_fixing">Fixing %1$d of %2$d · %3$s · %4$s</string>
+    <string name="manage_item_skip">Skip ›</string>
+    <string name="manage_item_done">Done</string>
+    <string name="manage_item_all_done">All done</string>
+    <string name="manage_item_load_metadata_failed">Could not load metadata: %1$s</string>
+    <string name="manage_item_field_title">Title</string>
+    <string name="manage_item_field_original_title">Original title</string>
+    <string name="manage_item_field_sort_title">Sort title</string>
+    <string name="manage_item_field_tagline">Tagline</string>
+    <string name="manage_item_field_overview">Overview</string>
+    <string name="manage_item_field_year">Year</string>
+    <string name="manage_item_field_released">Released (YYYY-MM-DD)</string>
+    <string name="manage_item_field_ended">Ended (YYYY-MM-DD)</string>
+    <string name="manage_item_field_age_rating">Age rating</string>
+    <string name="manage_item_field_rating">Rating</string>
+    <string name="manage_item_field_critics">Critics %</string>
+    <string name="manage_item_numbering">Numbering</string>
+    <string name="manage_item_field_season">Season</string>
+    <string name="manage_item_field_episode">Episode</string>
+    <string name="manage_item_specials_order">Specials: viewing order</string>
+    <string name="manage_item_field_airs_before_season">Airs before season</string>
+    <string name="manage_item_field_airs_before_episode">…episode</string>
+    <string name="manage_item_field_airs_after_season">Airs after season</string>
+    <string name="manage_item_genres">Genres</string>
+    <string name="manage_item_tags">Tags</string>
+    <string name="manage_item_studios">Studios</string>
+    <string name="manage_item_lock_item">Lock this item</string>
+    <string name="manage_item_locked_against_refreshes">Locked against refreshes</string>
+    <string name="manage_item_saving">Saving…</string>
+    <string name="manage_item_save_changes">Save changes</string>
+    <string name="manage_item_saved">Saved</string>
+    <string name="manage_item_remove">Remove %1$s</string>
+    <string name="manage_item_chip_add">Add %1$s</string>
+    <string name="manage_item_add">Add</string>
+    <string name="manage_item_cast_crew">Cast &amp; crew</string>
+    <string name="manage_item_person_name">Name</string>
+    <string name="manage_item_person_role">Role</string>
+    <string name="manage_item_external_ids">External IDs</string>
+    <string name="manage_item_open_on">Open on %1$s</string>
+    <string name="manage_item_identify_unsupported">Identify works on movies, shows and collections. For an episode, identify its show.</string>
+    <string name="manage_item_search">Search</string>
+    <string name="manage_item_id_or_link">Or an ID or link</string>
+    <string name="manage_item_id_hint_series">tt0944947, a TVDb number, or a themoviedb.org link</string>
+    <string name="manage_item_id_hint_movie">tt9652782, a TMDb number, or a themoviedb.org link</string>
+    <string name="manage_item_searching_by">Searching by %1$s %2$s</string>
+    <string name="manage_item_id_not_recognised">Not an ID or link Nitrate recognises</string>
+    <string name="manage_item_search_failed">Search failed: %1$s</string>
+    <string name="manage_item_no_matches">No matches</string>
+    <string name="manage_item_use_match">Use “%1$s”?</string>
+    <string name="manage_item_from_provider">From %1$s</string>
+    <string name="manage_item_replace_images">Replace existing images</string>
+    <string name="manage_item_identified_as">Identified as %1$s</string>
+    <string name="manage_item_apply_failed">Could not apply: %1$s</string>
+    <string name="manage_item_apply">Apply</string>
+    <string name="manage_item_placement_done">%1$s: done</string>
+    <string name="manage_item_image_set">Image set</string>
+    <string name="manage_item_set_image_failed">Could not set the image: %1$s</string>
+    <string name="manage_item_load_images_failed">Could not load images: %1$s</string>
+    <string name="manage_item_add_found">Add found</string>
+    <string name="manage_item_find">Find</string>
+    <string name="manage_item_link">Link</string>
+    <string name="manage_item_add_yours">Add yours</string>
+    <string name="manage_item_upload">Upload</string>
+    <string name="manage_item_best_size">Best size: %1$s</string>
+    <string name="manage_item_none">None</string>
+    <string name="manage_item_image_small">small: %1$s</string>
+    <string name="manage_item_image_main">main</string>
+    <string name="manage_item_delete_failed">Could not delete: %1$s</string>
+    <string name="manage_item_delete">Delete</string>
+    <string name="manage_item_main_backdrop_set">Main backdrop set</string>
+    <string name="manage_item_move_failed">Could not move it: %1$s</string>
+    <string name="manage_item_make_main">Make main</string>
+    <string name="manage_item_new_image">New %1$s</string>
+    <string name="manage_item_from_providers">%1$s from providers</string>
+    <string name="manage_item_replaces_current">Replaces the current one</string>
+    <string name="manage_item_all_providers">All providers</string>
+    <string name="manage_item_all_languages">All languages</string>
+    <string name="manage_item_textless_only">Textless only</string>
+    <string name="manage_item_hide_small">Hide small</string>
+    <string name="manage_item_search_images_failed">Could not search: %1$s</string>
+    <string name="manage_item_none_filtered">None left with these filters</string>
+    <string name="manage_item_none_found">No %1$s found. The server may not have internet access or a matching provider ID.</string>
+    <string name="manage_item_none_in_language">None in the server's metadata language. Try "All languages".</string>
+    <string name="manage_item_picked">Picked</string>
+    <string name="manage_item_from_link">%1$s from a link</string>
+    <string name="manage_item_image_address">Image address</string>
+    <string name="manage_item_image_at_address">The %1$s at that address</string>
+    <string name="manage_item_reading_it">Reading it…</string>
+    <string name="manage_item_use_it">Use it</string>
+    <string name="manage_item_how_it_looks">How this %1$s looks</string>
+    <string name="manage_item_the_image">The %1$s</string>
+    <string name="manage_item_on_dark">On dark</string>
+    <string name="manage_item_on_light">On light</string>
+    <string name="manage_item_use_this">Use this %1$s</string>
+    <string name="manage_item_regenerate_thumbnails">Regenerate scrubbing thumbnails</string>
+    <string name="manage_item_refresh">Refresh</string>
+    <string name="manage_item_refresh_started">Refresh started on the server</string>
+    <string name="manage_item_refresh_failed">Could not refresh: %1$s</string>
+    <string name="manage_item_credits_check_failed">Could not check: %1$s</string>
+    <string name="manage_item_credits_check">Credits check</string>
+    <string name="manage_item_check_now">Check now</string>
+    <string name="manage_item_copy_report">Copy report</string>
+
+    <!-- SettingsScreen.kt: the Settings tab -->
+    <string name="settings_screen_group_account">Account &amp; servers</string>
+    <string name="settings_screen_group_watching">Your watching</string>
+    <string name="settings_screen_group_tools">Tools</string>
+    <string name="settings_screen_group_about">About</string>
+    <string name="settings_screen_no_match">No setting matches "%1$s".</string>
+    <string name="settings_screen_companion_update_waiting">Server update waiting: Nitrate Companion %1$s</string>
+    <string name="settings_screen_reports">Reports</string>
+    <string name="settings_screen_reports_detail">Problem reports from the household's devices</string>
+    <string name="settings_screen_reports_new">%1$d new</string>
+    <string name="settings_screen_could_not_open">Could not open %1$s</string>
+    <string name="settings_screen_open_log_folder">Open log folder</string>
+    <string name="settings_screen_copy_log">Copy log</string>
+    <string name="settings_screen_copy_log_detail">This run's, the one before and the player's, for a bug report</string>
+
+    <!-- SettingsScreen.kt: the Settings tab, rows -->
+    <string name="settings_screen_title">Settings</string>
+    <string name="settings_screen_search">Search settings</string>
+    <string name="settings_screen_clear_search">Clear search</string>
+    <string name="settings_screen_picture_sound">Picture &amp; Sound</string>
+    <string name="settings_screen_picture_sound_detail">Sound, speakers, audio sync</string>
+    <string name="settings_screen_subtitles">Subtitles</string>
+    <string name="settings_screen_display">Display</string>
+    <string name="settings_screen_display_detail">Look, profile, what's shown</string>
+    <string name="settings_screen_while_watching">While watching</string>
+    <string name="settings_screen_while_watching_detail">Credits, recaps, spoilers</string>
+    <string name="settings_screen_notifications">Notifications</string>
+    <string name="settings_screen_not_signed_in">Not signed in</string>
+    <string name="settings_screen_server">Server</string>
+    <string name="settings_screen_sign_out">Sign out</string>
+    <string name="settings_screen_sign_out_title">Sign out?</string>
+    <string name="settings_screen_sign_out_text">You will need your password to sign in again.</string>
+    <string name="settings_screen_switch_account">Switch account</string>
+    <string name="settings_screen_family">Family</string>
+    <string name="settings_screen_family_detail">Parent PIN · locked titles</string>
+    <string name="settings_screen_servers">Servers</string>
+    <string name="settings_screen_device_backup">Device backup</string>
+    <string name="settings_screen_set_up_again">Set up this device again</string>
+    <string name="settings_screen_your_year">Your year</string>
+    <string name="settings_screen_trip">Packing for a trip</string>
+    <string name="settings_screen_diary">Watch diary</string>
+    <string name="settings_screen_watch_groups">Watch groups</string>
+    <string name="settings_screen_control_device">Control a device</string>
+    <string name="settings_screen_checkup">Checkup</string>
+    <string name="settings_screen_checkup_detail">What to run, and when again</string>
+    <string name="settings_screen_device_plays">What this device plays</string>
+    <string name="settings_screen_device_plays_detail">Reported, checked and chosen, per format</string>
+    <string name="settings_screen_guide">Checking how things play</string>
+    <string name="settings_screen_advanced">Advanced playback settings</string>
+    <string name="settings_screen_advanced_detail">Formats, direct play, resolution</string>
+    <string name="settings_screen_overview">Library playback overview</string>
+    <string name="settings_screen_phone_check_detail">Your phone answers the TV &amp; receiver check and times its audio</string>
+    <string name="settings_screen_query_analyzer">Query analyzer</string>
+    <string name="settings_screen_query_analyzer_detail">Requests to your server</string>
+    <string name="settings_screen_household_devices">Household devices</string>
+    <string name="settings_screen_library_health">Library health</string>
+    <string name="settings_screen_library_health_detail">Missing art, duplicates, gaps</string>
+    <string name="settings_screen_images_overview">Library images overview</string>
+    <string name="settings_screen_skip_marks">Skip marks</string>
+    <string name="settings_screen_skip_marks_detail">Intros, recaps and credits found</string>
+    <string name="settings_screen_ways">Starting ways of watching</string>
+    <string name="settings_screen_ways_detail">Subtitled or dubbed, by original language</string>
+    <string name="settings_screen_manage_server">Manage server</string>
+    <string name="settings_screen_manage_server_detail">Libraries, tasks, users</string>
+    <string name="settings_screen_updates">Updates</string>
+    <string name="settings_screen_plugins">Plugins</string>
+    <string name="settings_screen_licences">Open-source licences</string>
+
+    <!-- WritingScreen.kt: the script editor -->
+    <string name="writing_screen_element_scene">Scene</string>
+    <string name="writing_screen_element_action">Action</string>
+    <string name="writing_screen_element_character">Character</string>
+    <string name="writing_screen_element_paren">Paren</string>
+    <string name="writing_screen_element_dialogue">Dialogue</string>
+    <string name="writing_screen_element_transition">Transition</string>
+    <string name="writing_screen_unshared">No longer shared with you: kept here as your own</string>
+    <string name="writing_screen_me">Me</string>
+    <string name="writing_screen_transfer_off_background">Off · Nitrate moved to the background</string>
+    <string name="writing_screen_import_failed">Could not import: %1$s</string>
+    <string name="writing_screen_restored">Restored %1$d from the server</string>
+    <string name="writing_screen_saved">Saved</string>
+    <string name="writing_screen_saved_backed_up">Saved · backed up</string>
+    <string name="writing_screen_saved_backup_waiting">Saved here · backup waiting for the server</string>
+    <string name="writing_screen_close_writing">Close writing</string>
+    <string name="writing_screen_back">Back</string>
+    <string name="writing_screen_shared_offline">Shared: offline, changes kept</string>
+    <string name="writing_screen_with_others">With %1$s</string>
+    <string name="writing_screen_sending">Sending…</string>
+    <string name="writing_screen_words_pages">%1$d words · ~%2$s pages</string>
+    <string name="writing_screen_documents">Documents</string>
+    <string name="writing_screen_more">More</string>
+    <string name="writing_screen_new_script">New script</string>
+    <string name="writing_screen_sharing">Sharing…</string>
+    <string name="writing_screen_share_with_people">Share with people…</string>
+    <string name="writing_screen_export_fadein">Export .fadein (Fade In)</string>
+    <string name="writing_screen_export_fountain">Export .fountain</string>
+    <string name="writing_screen_import">Import .fadein or .fountain</string>
+    <string name="writing_screen_transfer_on">Transfer to a computer (on)</string>
+    <string name="writing_screen_transfer">Transfer to a computer</string>
+    <string name="writing_screen_open_failed">Could not open: %1$s</string>
+    <string name="writing_screen_delete">Delete</string>
+    <string name="writing_screen_script_actions">Script actions</string>
+    <string name="writing_screen_comment">Comment</string>
+    <string name="writing_screen_who_wrote">Who wrote this</string>
+    <string name="writing_screen_someone">someone</string>
+    <string name="writing_screen_working_out_writers">Working out who wrote what…</string>
+    <string name="writing_screen_move_to_account">Move to %1$s (%2$s)</string>
+    <string name="writing_screen_keep_on_device">Keep on this device only</string>
+    <string name="writing_screen_kept_on_device">Kept on this device only</string>
+    <string name="writing_screen_failed">Failed: %1$s</string>
+    <string name="writing_screen_delete_ellipsis">Delete…</string>
+    <string name="writing_screen_move_title">Move to %1$s?</string>
+    <string name="writing_screen_move_text">Becomes %1$s's script</string>
+    <string name="writing_screen_move_text_removed">Becomes %1$s's script · removed from this server, with its history</string>
+    <string name="writing_screen_move_text_others">Becomes %1$s's script · the others stop writing in it</string>
+    <string name="writing_screen_move_text_removed_others">Becomes %1$s's script · removed from this server, with its history · the others stop writing in it</string>
+    <string name="writing_screen_moved_to">Moved to %1$s</string>
+    <string name="writing_screen_move_failed">Could not move: %1$s</string>
+    <string name="writing_screen_move">Move</string>
+    <string name="writing_screen_tab_script">Script</string>
+    <string name="writing_screen_tab_scenes">Scenes</string>
+    <string name="writing_screen_tab_lists">Lists</string>
+    <string name="writing_screen_tab_map">Map</string>
+    <string name="writing_screen_tab_activity">Activity</string>
+    <string name="writing_screen_done">Done</string>
+    <string name="writing_screen_transfer_page">Transfer page</string>
+    <string name="writing_screen_transfer_open">On a computer on the same Wi-Fi, open:</string>
+    <string name="writing_screen_pin">PIN</string>
+    <string name="writing_screen_transfer_keep_open">Keep this screen open · turns off after 15 minutes unused</string>
+    <string name="writing_screen_transfer_no_address">No network address · connect to Wi-Fi · PIN %1$s</string>
+    <string name="writing_screen_off">Off</string>
+
+    <!-- DeviceBackup.kt: device backups -->
+    <string name="device_backup_age_just_now">just now</string>
+    <string name="device_backup_age_minutes">%1$d min ago</string>
+    <string name="device_backup_age_hours">%1$d h ago</string>
+    <plurals name="device_backup_age_days">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="device_backup_this_device_saved_before">This device (saved before)</string>
+    <string name="device_backup_set_up_like">Set this device up like…</string>
+    <string name="device_backup_not_now">Not now</string>
+    <string name="device_backup_read_failed">Could not read that backup</string>
+    <string name="device_backup_backup_line">%1$s · %2$s · saved %3$s</string>
+    <string name="device_backup_differences">Differences</string>
+    <string name="device_backup_from_saved">From %1$s, saved %2$s</string>
+    <string name="device_backup_from_saved_codec">From %1$s, saved %2$s · with codec tests</string>
+    <string name="device_backup_no_differences">No differences</string>
+    <string name="device_backup_ok">OK</string>
+    <plurals name="device_backup_apply_changes">
+        <item quantity="one">Apply %1$d change</item>
+        <item quantity="other">Apply %1$d changes</item>
+    </plurals>
+    <string name="device_backup_back">Back</string>
+    <string name="device_backup_not_a_backup">That file is not a Nitrate settings backup</string>
+    <string name="device_backup_saving">Saving…</string>
+    <string name="device_backup_restored">Restored</string>
+    <string name="device_backup_backed_up">Backed up to your server</string>
+    <string name="device_backup_last_saved">Last saved %1$s</string>
+    <string name="device_backup_not_saved_yet">Not saved yet from this device</string>
+    <string name="device_backup_saved">Saved</string>
+    <string name="device_backup_server_unreachable">server unreachable</string>
+    <string name="device_backup_back_up_now">Back up now</string>
+    <string name="device_backup_no_other_devices">No other devices have backed up yet</string>
+    <string name="device_backup_could_not_reach">Could not reach your server</string>
+    <string name="device_backup_restore_from_other">Restore from another device</string>
+    <string name="device_backup_export">Export to a file</string>
+    <string name="device_backup_export_detail">Excludes PINs and scripts</string>
+    <string name="device_backup_import">Import from a file</string>
+    <string name="device_backup_restore_from">Restore from…</string>
+    <string name="device_backup_saved_backups">Saved backups</string>
+    <string name="device_backup_saved_note">Up to %1$d per display profile, kept locked on your server until you unlock and delete one.</string>
+    <string name="device_backup_saved_note_profile">Up to %1$d per display profile, kept locked on your server until you unlock and delete one. “%2$s” has %3$d of %1$d.</string>
+    <string name="device_backup_save_a_backup">Save a backup</string>
+    <string name="device_backup_full">Full: unlock and delete one to save another</string>
+    <string name="device_backup_save_detail">This device's settings and its display profile's</string>
+    <string name="device_backup_saved_name">Saved %1$s</string>
+    <string name="device_backup_save">Save</string>
+    <string name="device_backup_none_saved">None saved yet</string>
+    <string name="device_backup_this_device">This device</string>
+    <string name="device_backup_saved_line">%1$s · saved %2$s · %3$s</string>
+    <string name="device_backup_unlocked">Unlocked</string>
+    <string name="device_backup_locked">Locked</string>
+    <string name="device_backup_restore">Restore</string>
+    <string name="device_backup_delete">Delete</string>
+    <string name="device_backup_unlock">Unlock</string>
+    <string name="device_backup_delete_title">Delete %1$s?</string>
+    <string name="device_backup_delete_text">%1$s's saved backup from %2$s is removed from your server. It cannot be recovered.</string>
+    <string name="device_backup_deleted">Deleted %1$s</string>
+    <string name="device_backup_delete_failed">Could not delete: %1$s</string>
+
+    <!-- MovieNightScreen.kt: movie night -->
+    <string name="movie_night_person_you">%1$s (you)</string>
+    <string name="movie_night_person_waiting">%1$s · waiting to join</string>
+    <string name="movie_night_any_age">Any age</string>
+    <string name="movie_night_age_limit">Age %1$s</string>
+    <string name="movie_night_dealing">Dealing…</string>
+    <string name="movie_night_deal_three">Deal three picks</string>
+    <string name="movie_night_deal_again">Deal again</string>
+    <string name="movie_night_guests_can_join">Guests can join</string>
+    <string name="movie_night_guests_cannot_join">Guests cannot join</string>
+    <string name="movie_night_play_title">Play %1$s</string>
+    <string name="movie_night_remove_title">Remove %1$s</string>
+    <string name="movie_night_play">Play</string>
+    <string name="movie_night_remove">Remove</string>
+    <string name="movie_night_remove_guest">Remove guest %1$s</string>
+    <string name="movie_night_guest_line">Guest · %1$s</string>
+    <string name="movie_night_hosts_not_dealt">%1$s hosts · the picks aren't dealt yet</string>
+    <string name="movie_night_hosts_tap">%1$s hosts · tap the one you'd watch</string>
+    <string name="movie_night_with_host">Movie night with %1$s</string>
+    <string name="movie_night_what_to_watch">What should we watch?</string>
+    <string name="movie_night_tonights_three">Tonight's three</string>
+
+    <!-- MovieNightScreen.kt: movie night, labels -->
+    <string name="movie_night_back">Back</string>
+    <string name="movie_night_who_is_here">Who is here</string>
+    <string name="movie_night_from">From</string>
+    <string name="movie_night_how_long">How long</string>
+    <string name="movie_night_mood">Mood</string>
+    <string name="movie_night_age">Age</string>
+    <string name="movie_night_guests">Guests</string>
+    <string name="movie_night_guests_note">Send this link to guests: they add titles and vote from their phones, no account needed.</string>
+    <string name="movie_night_copy_link">Copy link</string>
+    <string name="movie_night_play_winner">Play the winner</string>
+    <string name="movie_night_change">Change</string>
+    <string name="movie_night_queue">Tonight's queue</string>
+    <string name="movie_night_queue_empty">The queue is empty. Guests add titles from their phones.</string>
+    <string name="movie_night_title">Movie night</string>
+    <string name="movie_night_join_and_vote">Join and vote</string>
+    <string name="movie_night_not_tonight">Not tonight</string>
+    <string name="movie_night_ended">This movie night has ended.</string>
+    <string name="movie_night_one_of_three">One of tonight's three</string>
+    <string name="movie_night_your_vote">Your vote</string>
+    <string name="movie_night_vote">Vote</string>
+    <string name="movie_night_leave">Leave movie night</string>
+
+    <!-- AuthScreens.kt: connecting and signing in -->
+    <string name="auth_screens_unreachable">Could not reach the server</string>
+    <string name="auth_screens_incorrect">Incorrect username or password</string>
+    <string name="auth_screens_sign_in_failed">Sign-in failed</string>
+    <string name="auth_screens_quick_connect_failed">Quick Connect failed</string>
+    <string name="auth_screens_no_browser">No browser is available to open the sign-in page.</string>
+    <string name="auth_screens_sign_in_with">Sign in with %1$s</string>
+    <string name="auth_screens_cannot_reach">Cannot reach %1$s</string>
+    <string name="auth_screens_your_server">your server</string>
+
+    <!-- AuthScreens.kt: connecting and signing in, labels -->
+    <string name="auth_screens_connect_title">Connect to your Jellyfin server</string>
+    <string name="auth_screens_found">Found on your network</string>
+    <string name="auth_screens_searching">Searching for servers on your network…</string>
+    <string name="auth_screens_none_found">No servers found on your network</string>
+    <string name="auth_screens_search_again">Search again</string>
+    <string name="auth_screens_server_address">Server address</string>
+    <string name="auth_screens_address_hint">192.168.1.20:8096 or jellyfin.example.com</string>
+    <string name="auth_screens_connecting">Connecting…</string>
+    <string name="auth_screens_connect">Connect</string>
+    <string name="auth_screens_sign_in">Sign in</string>
+    <string name="auth_screens_or_password">Or with your Jellyfin password:</string>
+    <string name="auth_screens_username">Username</string>
+    <string name="auth_screens_password">Password</string>
+    <string name="auth_screens_signing_in">Signing in…</string>
+    <string name="auth_screens_use_quick_connect">Use Quick Connect</string>
+    <string name="auth_screens_quick_connect">Quick Connect</string>
+    <string name="auth_screens_quick_connect_where">On a signed-in device: Profile › Quick Connect</string>
+    <string name="auth_screens_waiting_approval">Waiting for approval…</string>
+    <string name="auth_screens_try_again">Try again</string>
+    <string name="auth_screens_use_password">Use password instead</string>
+    <string name="auth_screens_finish_in_browser">Finish in your browser. The page shows:</string>
+    <string name="auth_screens_waiting_sign_in">Waiting for you to sign in…</string>
+    <string name="auth_screens_open_again">Open the page again</string>
+    <string name="auth_screens_offline">Working offline</string>
+    <string name="auth_screens_downloads">Downloads</string>
+    <string name="auth_screens_writing">Writing</string>
+    <string name="auth_screens_server_addresses">Server addresses</string>
+    <string name="auth_screens_checking">Checking…</string>
+
+    <!-- CustomizeSheet.kt: Customize -->
+    <string name="customize_sheet_display_profile">Your display profile</string>
+    <string name="customize_sheet_display_profile_named">Your display profile “%1$s”</string>
+    <string name="customize_sheet_ink_colour">Ink colour: %1$s</string>
+
+    <!-- CustomizeSheet.kt: Customize, labels -->
+    <string name="customize_sheet_title">Customize</string>
+    <string name="customize_sheet_on_every_page">On every page</string>
+    <string name="customize_sheet_this_section">This section</string>
+    <string name="customize_sheet_this_page">This page</string>
+    <string name="customize_sheet_everywhere">Everywhere</string>
+    <string name="customize_sheet_view">View</string>
+    <string name="customize_sheet_pattern">Pattern</string>
+    <string name="customize_sheet_lines_join">Lines join</string>
+    <string name="customize_sheet_full_list">Full list</string>
+    <string name="customize_sheet_what_is_shown">What is shown: ratings, year, runtime, end time, plots, logos…</string>
+    <string name="customize_sheet_rename_row">Rename row</string>
+    <string name="customize_sheet_save">Save</string>
+    <string name="customize_sheet_this_row">This row</string>
+    <string name="customize_sheet_style">Style</string>
+    <string name="customize_sheet_size">Size</string>
+    <string name="customize_sheet_show_cards">Show cards</string>
+    <string name="customize_sheet_titles_under">Titles under pictures</string>
+    <string name="customize_sheet_show_logo">Show logo</string>
+    <string name="customize_sheet_show_details">Show details</string>
+    <string name="customize_sheet_show_ratings">Show ratings</string>
+    <string name="customize_sheet_show_overview">Show overview</string>
+    <string name="customize_sheet_ink">Ink</string>
+    <string name="customize_sheet_move_up">Move up</string>
+    <string name="customize_sheet_move_down">Move down</string>
+    <string name="customize_sheet_rename">Rename</string>
+    <string name="customize_sheet_hide_row">Hide this row</string>
+    <string name="customize_sheet_reset_row">Reset this row's look</string>
+    <string name="customize_sheet_edit_rows">Edit rows</string>
+
+    <!-- QueryAnalyzerScreen.kt: the query analyzer -->
+    <string name="query_analyzer_server_times_added_companion">Server times added (Nitrate Companion)</string>
+    <string name="query_analyzer_visit">Visit: %1$s</string>
+    <string name="query_analyzer_this_run">This run</string>
+    <string name="query_analyzer_recording">Recording · open a page, then Stop</string>
+    <string name="query_analyzer_saving">Saving…</string>
+    <string name="query_analyzer_copied">Copied</string>
+    <string name="query_analyzer_cleared">Cleared</string>
+    <string name="query_analyzer_stop_recording">Stop recording</string>
+    <string name="query_analyzer_record_visit">Record a visit</string>
+    <string name="query_analyzer_show_visit">Show the visit</string>
+    <string name="query_analyzer_show_everything">Show everything</string>
+    <string name="query_analyzer_saved_as">Saved on your server as %1$s (Dashboard → Logs)</string>
+    <string name="query_analyzer_save_to_logs">Save to server logs</string>
+    <string name="query_analyzer_copy">Copy</string>
+    <string name="query_analyzer_server_times_added">Server times added</string>
+    <string name="query_analyzer_no_response">The server did not respond</string>
+    <string name="query_analyzer_server_times">Server times</string>
+    <string name="query_analyzer_clear">Clear</string>
+    <string name="query_analyzer_view_costliest">Costliest</string>
+    <string name="query_analyzer_view_by_page">By page</string>
+    <string name="query_analyzer_view_latest">Latest</string>
+    <string name="query_analyzer_view_household">Household</string>
+    <string name="query_analyzer_view_over_time">Over time</string>
+    <string name="query_analyzer_from">From: %1$s</string>
+    <string name="query_analyzer_household_note">Everyone · last 2 hours · no names or titles</string>
+    <string name="query_analyzer_trends_note">Last 7 days compared with the 7 before</string>
+    <string name="query_analyzer_server_ms">server %1$s ms</string>
+    <string name="query_analyzer_title">Query analyzer</string>
+    <string name="query_analyzer_not_recording">This server connection does not record requests.</string>
+
+    <!-- SpeedCheck.kt: server speed check and Watched timing -->
+    <string name="speed_check_copied">Copied the results</string>
+    <string name="speed_check_saving">Saving…</string>
+    <string name="speed_check_copy">Copy</string>
+    <string name="speed_check_saved_as">Saved on your server as %1$s (Dashboard → Logs)</string>
+    <string name="speed_check_checking">Checking… %1$d of %2$d</string>
+    <string name="speed_check_start_failed">Could not start: %1$s</string>
+    <string name="speed_check_timing_running">Timing · press Watched and Unwatched on a few titles</string>
+    <string name="speed_check_timing_idle">Times Watched and Unwatched for 3 minutes</string>
+    <string name="speed_check_start">Start</string>
+    <string name="speed_check_start_again">Start again</string>
+
+    <!-- SpeedCheck.kt: labels -->
+    <string name="speed_check_title">Server speed check</string>
+    <string name="speed_check_row_detail">Network, server or this device</string>
+    <string name="speed_check_what_it_shows">What it shows</string>
+    <string name="speed_check_each_step">Each step</string>
+    <string name="speed_check_save_to_logs">Save to server logs</string>
+    <string name="speed_check_run_again">Run again</string>
+    <string name="speed_check_watched_title">Why is Watched slow?</string>
+    <string name="speed_check_each_listener">Each listener (middle · slowest)</string>
+    <string name="speed_check_stop">Stop</string>
+
+    <!-- BulkEdit.kt: editing several titles at once -->
+    <plurals name="bulk_edit_title">
+        <item quantity="one">Edit %1$d title</item>
+        <item quantity="other">Edit %1$d titles</item>
+    </plurals>
+    <plurals name="bulk_edit_for_each">
+        <item quantity="one">For each of the %1$d title:</item>
+        <item quantity="other">For each of the %1$d titles:</item>
+    </plurals>
+    <string name="bulk_edit_names_and_more">%1$s and %2$d more</string>
+    <string name="bulk_edit_apply_to">Apply to %1$d</string>
+    <string name="bulk_edit_saving_progress">Saving %1$d of %2$d…</string>
+    <string name="bulk_edit_changed">Changed %1$d</string>
+    <string name="bulk_edit_already_set">already set: %1$d</string>
+    <string name="bulk_edit_failed">failed: %1$d</string>
+
+    <!-- BulkEdit.kt: labels -->
+    <string name="bulk_edit_genres">Genres</string>
+    <string name="bulk_edit_add_commas">Add (separate with commas)</string>
+    <string name="bulk_edit_remove">Remove</string>
+    <string name="bulk_edit_tags">Tags</string>
+    <string name="bulk_edit_studios">Studios</string>
+    <string name="bulk_edit_age_rating">Age rating</string>
+    <string name="bulk_edit_unchanged">Unchanged</string>
+    <string name="bulk_edit_clear">Clear</string>
+    <string name="bulk_edit_set_to">Set to</string>
+    <string name="bulk_edit_locked">Locked against refreshes</string>
+    <string name="bulk_edit_whole_item_unchanged">Whole item: unchanged</string>
+    <string name="bulk_edit_lock">Lock</string>
+    <string name="bulk_edit_unlock">Unlock</string>
+    <string name="bulk_edit_review">Review</string>
+    <string name="bulk_edit_back">Back</string>
+    <string name="bulk_edit_done">Done</string>
+
+    <!-- SharedWritingUi.kt: sharing a script -->
+    <string name="shared_writing_unreachable">Could not reach the server</string>
+    <string name="shared_writing_from_owner">From %1$s</string>
+    <string name="shared_writing_writing_with">Writing with: %1$s</string>
+    <string name="shared_writing_no_one_called">There is no one called "%1$s" on this server.</string>
+    <string name="shared_writing_stopped">Stopped sharing</string>
+    <string name="shared_writing_left">Left · your copy stays</string>
+    <string name="shared_writing_shared_with">Shared with %1$s</string>
+    <string name="shared_writing_no_one_yet">no one yet</string>
+    <string name="shared_writing_updated">Sharing updated</string>
+
+    <!-- SharedWritingUi.kt: labels -->
+    <string name="shared_writing_share_title">Share this script</string>
+    <string name="shared_writing_shared_title">Shared script</string>
+    <string name="shared_writing_contacting">Contacting the server…</string>
+    <string name="shared_writing_people">People</string>
+    <string name="shared_writing_add_by_name">Add by user name</string>
+    <string name="shared_writing_add">Add</string>
+    <string name="shared_writing_stop_confirm">Stop sharing with everyone? Tap to confirm.</string>
+    <string name="shared_writing_stop">Stop sharing…</string>
+    <string name="shared_writing_leave">Leave</string>
+    <string name="shared_writing_share">Share</string>
+    <string name="shared_writing_save">Save</string>
+    <string name="shared_writing_shared_with_you">Shared with you</string>
+
+    <!-- HomeScreen.kt: Home -->
+    <string name="home_screen_home">Home</string>
+    <string name="home_screen_edit_home">Edit Home</string>
+    <string name="home_screen_search">Search</string>
+    <string name="home_screen_show_cards">Show cards</string>
+    <string name="home_screen_ink">Ink</string>
+    <string name="home_screen_ink_colour">Ink colour: %1$s</string>
+    <string name="home_screen_titles_under">Titles under pictures</string>
+    <string name="home_screen_watch">Watch</string>
+    <string name="home_screen_resume">Resume</string>
+    <string name="home_screen_play">Play</string>
+    <string name="home_screen_details">Details</string>
+    <string name="home_screen_time_left">%1$s left</string>
+
+    <!-- StatsScreen.kt: Your year -->
+    <string name="stats_screen_month_jan">J</string>
+    <string name="stats_screen_month_feb">F</string>
+    <string name="stats_screen_month_mar">M</string>
+    <string name="stats_screen_month_apr">A</string>
+    <string name="stats_screen_month_may">M</string>
+    <string name="stats_screen_month_jun">J</string>
+    <string name="stats_screen_month_jul">J</string>
+    <string name="stats_screen_month_aug">A</string>
+    <string name="stats_screen_month_sep">S</string>
+    <string name="stats_screen_month_oct">O</string>
+    <string name="stats_screen_month_nov">N</string>
+    <string name="stats_screen_month_dec">D</string>
+    <string name="stats_screen_your_year">Your %1$d</string>
+    <string name="stats_screen_your_watching">Your watching</string>
+    <string name="stats_screen_history_failed">Could not read your history: %1$s</string>
+    <string name="stats_screen_from_diary">From your watch diary since %1$s</string>
+    <string name="stats_screen_from_history">From your server's watch history</string>
+    <string name="stats_screen_watching">watching</string>
+    <plurals name="stats_screen_films">
+        <item quantity="one">film</item>
+        <item quantity="other">films</item>
+    </plurals>
+    <plurals name="stats_screen_episodes_of_shows">
+        <item quantity="one">episodes of %1$d show</item>
+        <item quantity="other">episodes of %1$d shows</item>
+    </plurals>
+    <plurals name="stats_screen_songs">
+        <item quantity="one">song</item>
+        <item quantity="other">songs</item>
+    </plurals>
+    <string name="stats_screen_top_shows">Top shows</string>
+    <plurals name="stats_screen_episodes_time">
+        <item quantity="one">%1$d episode · %2$s</item>
+        <item quantity="other">%1$d episodes · %2$s</item>
+    </plurals>
+    <string name="stats_screen_top_genres">Top genres</string>
+    <string name="stats_screen_watched_again">Watched again</string>
+    <plurals name="stats_screen_times">
+        <item quantity="one">%1$d time</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="stats_screen_top_artists">Top artists</string>
+    <plurals name="stats_screen_plays">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+    <string name="stats_screen_with_groups">with groups</string>
+    <string name="stats_screen_films_and_episodes">films and episodes</string>
+    <string name="stats_screen_by_group">By group</string>
+    <string name="stats_screen_watched_time">%1$d watched · %2$s</string>
+    <string name="stats_screen_month_by_month">Month by month</string>
+
+    <!-- StatsScreen.kt: labels -->
+    <string name="stats_screen_back">Back</string>
+    <string name="stats_screen_calculating">Calculating…</string>
+    <string name="stats_screen_nothing_finished">Nothing finished yet</string>
+    <string name="stats_screen_all_time">All time</string>
+    <string name="stats_screen_screen_time">Time in front of the screen</string>
+    <string name="stats_screen_with_watch_groups">With your watch groups</string>
+
+    <!-- MainScreen.kt: the tabs -->
+    <string name="main_screen_tab_home">Home</string>
+    <string name="main_screen_tab_search">Search</string>
+    <string name="main_screen_tab_remote">Remote</string>
+    <string name="main_screen_tab_library">Library</string>
+    <string name="main_screen_tab_downloads">Downloads</string>
+    <string name="main_screen_tab_writing">Writing</string>
+    <string name="main_screen_tab_settings">Settings</string>
+    <string name="main_screen_libraries_failed">Could not load the libraries</string>
+    <string name="main_screen_channels">Channels</string>
+    <string name="main_screen_library">Library</string>
+    <string name="main_screen_arrange">Arrange</string>
+
+    <!-- Servers.kt: server addresses -->
+    <string name="servers_saved">Saved</string>
+    <string name="servers_saved_no_response">Saved, but no address is responding right now</string>
+
+    <!-- Servers.kt: labels -->
+    <string name="servers_title">Servers</string>
+    <string name="servers_add">Add a server</string>
+    <string name="servers_primary">PRIMARY</string>
+    <string name="servers_local">Local address</string>
+    <string name="servers_local_hint">On your home network, e.g. 192.168.1.20:8096</string>
+    <string name="servers_vpn">VPN address</string>
+    <string name="servers_vpn_hint">Through your VPN, e.g. 100.64.0.7:8096</string>
+    <string name="servers_remote">Remote address</string>
+    <string name="servers_remote_hint">From anywhere, e.g. https://jellyfin.example.com</string>
+    <string name="servers_saving">Saving…</string>
+    <string name="servers_save">Save</string>
+    <string name="servers_make_primary">Make primary</string>
+    <string name="servers_switch_to">Switch to</string>
+    <string name="servers_testing">Testing…</string>
+    <string name="servers_test">Test connection</string>
+
+    <!-- LiveTv.kt: live TV -->
+    <string name="live_tv_tab_on_now">On now</string>
+    <string name="live_tv_tab_guide">Guide</string>
+    <string name="live_tv_tab_recordings">Recordings</string>
+    <string name="live_tv_next">Next %1$s  %2$s</string>
+
+    <!-- LiveTv.kt: labels -->
+    <string name="live_tv_no_channels">No channels · requires a tuner on the server</string>
+    <string name="live_tv_no_recordings">No recordings yet</string>
+    <string name="live_tv_cancel_recording">Cancel recording</string>
+    <string name="live_tv_record">Record</string>
+    <string name="live_tv_no_listings">No listings</string>
+    <string name="live_tv_earlier">‹ Earlier</string>
+    <string name="live_tv_later">Later ›</string>
+
+    <!-- CastUi.kt: casting -->
+    <string name="cast_ui_casting_to">Casting to %1$s</string>
+    <string name="cast_ui_connected">Connected</string>
+
+    <!-- CastUi.kt: labels -->
+    <string name="cast_ui_searching">Searching for Chromecasts on your network…</string>
+    <string name="cast_ui_playing">Playing</string>
+    <string name="cast_ui_ready">Ready: press Play on anything</string>
+    <string name="cast_ui_play">Play</string>
+    <string name="cast_ui_pause">Pause</string>
+    <string name="cast_ui_stop">Stop casting</string>
+
+    <!-- Catalogs.kt: comic catalogs -->
+    <string name="catalogs_server_no_response">The server did not respond: %1$s</string>
+    <string name="catalogs_catalog_no_response">The catalog did not respond.</string>
+    <string name="catalogs_search">Search %1$s</string>
+
+    <!-- Catalogs.kt: labels -->
+    <string name="catalogs_title">Comic catalogs</string>
+    <string name="catalogs_loading">Loading…</string>
+    <string name="catalogs_none">No comic catalogs yet</string>
+    <string name="catalogs_open_clu">Open CLU</string>
+    <string name="catalogs_no_items">No items here.</string>
+
+    <!-- PhoneWatchPart.kt: the phone watching the TV check -->
+    <string name="phone_watch_part_done">Done</string>
+    <string name="phone_watch_part_stopped">Stopped</string>
+    <string name="phone_watch_part_watching">Watching the TV &amp; receiver check on %1$s</string>
+    <string name="phone_watch_part_quiet">Nothing for the phone yet · is Nitrate open on %1$s?</string>
+    <string name="phone_watch_part_waiting">Waiting for a clip the phone can answer · answer the rest on the TV</string>
+
+    <!-- DetailsParts.kt: details page lines -->
+    <string name="details_parts_watched">%1$d watched</string>
+    <string name="details_parts_ends">Ends %1$s</string>
+    <string name="details_parts_chapters">Chapters</string>
+    <string name="details_parts_chapter">Chapter %1$d</string>
+
+    <!-- RecapScreen.kt: the recap before an episode -->
+    <string name="recap_screen_last_time">Last time</string>
+    <string name="recap_screen_where_since">%1$s · you last watched %2$s</string>
+    <string name="recap_screen_play">Play %1$s</string>
+    <string name="recap_screen_watch_ending">Watch the ending of %1$s (%2$d min)</string>
+    <string name="recap_screen_watched">Watched %1$s</string>
+    <string name="recap_screen_skip">Skip the recap</string>
+
+    <!-- ArtRows.kt: artwork rows -->
+    <string name="art_rows_watch">Watch</string>
+    <string name="art_rows_resume">Resume</string>
+    <string name="art_rows_play">Play</string>
+    <string name="art_rows_details">Details</string>
+
+    <!-- WritingLayout.kt: the writing pane's split -->
+    <string name="writing_layout_split">Split: %1$s</string>
+
+    <!-- Licenses.kt: open-source licences -->
+    <string name="licenses_title">Open-source licences</string>
+
+    <!-- PlayerMore.kt (Android): the player's More -->
+    <string name="player_more_title_playback">Playback</string>
+    <string name="player_more_sleep_timer">Sleep timer</string>
+    <string name="player_more_sleep_stops_at">Sleep timer · stops at %1$s</string>
+    <string name="player_more_sleep_end_of_this">Sleep timer · end of this</string>
+    <string name="player_more_minutes">%1$d min</string>
+    <string name="player_more_normal">Normal</string>
+    <string name="player_more_subtitle_timing">Subtitle timing · %1$s</string>
+    <string name="player_more_in_sync">In sync</string>
+    <string name="player_more_audio_sync">Audio sync · %1$s</string>
+    <string name="player_more_back">Back</string>
+
+    <!-- PlayerMore.kt (Android): labels -->
+    <string name="player_more_find_subtitles">Find subtitles</string>
+    <string name="player_more_play_on">Play on another device</string>
+    <string name="player_more_second_subtitles">Second subtitles (at the top)</string>
+    <string name="player_more_off">Off</string>
+    <string name="player_more_speed">Speed</string>
+    <string name="player_more_end_of_this">End of this</string>
+    <string name="player_more_sound">Sound</string>
+    <string name="player_more_reset">Reset</string>
+    <string name="player_more_find_subtitles_more">Find subtitles…</string>
+    <string name="player_more_play_on_more">Play on another device…</string>
+    <string name="player_more_pip">Picture-in-picture</string>
+
+    <!-- DesktopPlayerMore.kt (Windows): the player's More -->
+    <string name="desktop_player_more_title_more">More</string>
+    <string name="desktop_player_more_find_subtitles">Find subtitles</string>
+    <string name="desktop_player_more_play_on">Play on another device</string>
+    <string name="desktop_player_more_sleep_timer">Sleep timer</string>
+    <string name="desktop_player_more_sleep_stops_at">Sleep timer · stops at %1$s</string>
+    <string name="desktop_player_more_sleep_end_of_this">Sleep timer · end of this</string>
+    <string name="desktop_player_more_minutes">%1$d min</string>
+    <string name="desktop_player_more_normal">Normal</string>
+    <string name="desktop_player_more_audio_sync">Audio sync</string>
+    <string name="desktop_player_more_audio_sync_hint">+ plays the audio later</string>
+    <string name="desktop_player_more_subtitle_timing">Subtitle timing</string>
+    <string name="desktop_player_more_subtitle_timing_hint">+ shows subtitles later</string>
+    <string name="desktop_player_more_find_subtitles_more">Find subtitles…</string>
+    <string name="desktop_player_more_find_subtitles_detail">Search the server's subtitle providers</string>
+    <string name="desktop_player_more_play_on_more">Play on another device…</string>
+    <string name="desktop_player_more_play_on_detail">Carry on watching on a TV or phone</string>
+    <string name="desktop_player_more_in_sync">In sync</string>
+
+    <!-- DesktopPlayerMore.kt (Windows): labels -->
+    <string name="desktop_player_more_sound">Sound</string>
+    <string name="desktop_player_more_no_bitstream_note">Nothing goes to the receiver untouched while this is on (from the next video).</string>
+    <string name="desktop_player_more_speed">Speed</string>
+    <string name="desktop_player_more_off">Off</string>
+    <string name="desktop_player_more_end_of_this">End of this</string>
+    <string name="desktop_player_more_second_subtitles">Second subtitles</string>
+    <string name="desktop_player_more_this_pc">This PC</string>
+    <string name="desktop_player_more_from_next_video">From the next video</string>
+    <string name="desktop_player_more_bitstream">Send to a receiver untouched (bitstream)</string>
+    <string name="desktop_player_more_bitstream_note">Only with an AV receiver that decodes these</string>
+    <string name="desktop_player_more_hardware_decoding">Hardware decoding</string>
+    <string name="desktop_player_more_media_overlay">Media overlay</string>
+    <string name="desktop_player_more_media_info">Media info</string>
+    <string name="desktop_player_more_send_report">Send report</string>
+    <string name="desktop_player_more_back">Back</string>
+    <string name="desktop_player_more_reset">Reset</string>
+
+    <!-- ApplePlayerSession.kt (iPhone): the player's messages -->
+    <string name="apple_player_session_start_failed">Could not start: %1$s</string>
+    <string name="apple_player_session_download_gone">This download is no longer on the device.</string>
+    <string name="apple_player_session_download_file_missing">This download's file is missing.</string>
+    <string name="apple_player_session_download_failed">Could not play the download: %1$s</string>
+    <string name="apple_player_session_bad_address">The server gave an address the player cannot open.</string>
+    <string name="apple_player_session_lowered_quality">Lowered the quality to %1$s — it kept buffering</string>
+    <string name="apple_player_session_lower_failed">Could not lower the quality: %1$s</string>
+    <string name="apple_player_session_track_failed">Could not change the track: %1$s</string>
+
+    <!-- Epub.desktop.kt (Windows): the EPUB reader -->
+    <string name="epub_desktop_cannot_open">This EPUB cannot be opened.</string>
+    <string name="epub_desktop_back">Back</string>
+    <string name="epub_desktop_done">Done</string>
+    <string name="epub_desktop_previous">‹ Previous</string>
+    <string name="epub_desktop_next">Next ›</string>
+    <string name="epub_desktop_progress">Chapter %1$d of %2$d · %3$d%</string>
+
+    <!-- DesktopSyncHost.kt (Windows): the phone's sync check -->
+    <string name="desktop_sync_host_this_computer">This computer</string>
+</resources>

@@ -71,6 +71,73 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.settings_screen_companion_update_waiting
+import dev.nitrate.mobile.ui.res.settings_screen_copy_log
+import dev.nitrate.mobile.ui.res.settings_screen_copy_log_detail
+import dev.nitrate.mobile.ui.res.settings_screen_could_not_open
+import dev.nitrate.mobile.ui.res.settings_screen_group_about
+import dev.nitrate.mobile.ui.res.settings_screen_group_account
+import dev.nitrate.mobile.ui.res.settings_screen_group_tools
+import dev.nitrate.mobile.ui.res.settings_screen_group_watching
+import dev.nitrate.mobile.ui.res.settings_screen_no_match
+import dev.nitrate.mobile.ui.res.settings_screen_open_log_folder
+import dev.nitrate.mobile.ui.res.settings_screen_reports
+import dev.nitrate.mobile.ui.res.settings_screen_reports_detail
+import dev.nitrate.mobile.ui.res.settings_screen_reports_new
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.settings_screen_advanced
+import dev.nitrate.mobile.ui.res.settings_screen_advanced_detail
+import dev.nitrate.mobile.ui.res.settings_screen_checkup
+import dev.nitrate.mobile.ui.res.settings_screen_checkup_detail
+import dev.nitrate.mobile.ui.res.settings_screen_clear_search
+import dev.nitrate.mobile.ui.res.settings_screen_control_device
+import dev.nitrate.mobile.ui.res.settings_screen_device_backup
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays
+import dev.nitrate.mobile.ui.res.settings_screen_device_plays_detail
+import dev.nitrate.mobile.ui.res.settings_screen_diary
+import dev.nitrate.mobile.ui.res.settings_screen_display
+import dev.nitrate.mobile.ui.res.settings_screen_display_detail
+import dev.nitrate.mobile.ui.res.settings_screen_family
+import dev.nitrate.mobile.ui.res.settings_screen_family_detail
+import dev.nitrate.mobile.ui.res.settings_screen_guide
+import dev.nitrate.mobile.ui.res.settings_screen_household_devices
+import dev.nitrate.mobile.ui.res.settings_screen_images_overview
+import dev.nitrate.mobile.ui.res.settings_screen_library_health
+import dev.nitrate.mobile.ui.res.settings_screen_library_health_detail
+import dev.nitrate.mobile.ui.res.settings_screen_licences
+import dev.nitrate.mobile.ui.res.settings_screen_manage_server
+import dev.nitrate.mobile.ui.res.settings_screen_manage_server_detail
+import dev.nitrate.mobile.ui.res.settings_screen_not_signed_in
+import dev.nitrate.mobile.ui.res.settings_screen_notifications
+import dev.nitrate.mobile.ui.res.settings_screen_overview
+import dev.nitrate.mobile.ui.res.settings_screen_phone_check_detail
+import dev.nitrate.mobile.ui.res.settings_screen_picture_sound
+import dev.nitrate.mobile.ui.res.settings_screen_picture_sound_detail
+import dev.nitrate.mobile.ui.res.settings_screen_plugins
+import dev.nitrate.mobile.ui.res.settings_screen_query_analyzer
+import dev.nitrate.mobile.ui.res.settings_screen_query_analyzer_detail
+import dev.nitrate.mobile.ui.res.settings_screen_search
+import dev.nitrate.mobile.ui.res.settings_screen_server
+import dev.nitrate.mobile.ui.res.settings_screen_servers
+import dev.nitrate.mobile.ui.res.settings_screen_set_up_again
+import dev.nitrate.mobile.ui.res.settings_screen_sign_out
+import dev.nitrate.mobile.ui.res.settings_screen_sign_out_text
+import dev.nitrate.mobile.ui.res.settings_screen_sign_out_title
+import dev.nitrate.mobile.ui.res.settings_screen_skip_marks
+import dev.nitrate.mobile.ui.res.settings_screen_skip_marks_detail
+import dev.nitrate.mobile.ui.res.settings_screen_subtitles
+import dev.nitrate.mobile.ui.res.settings_screen_switch_account
+import dev.nitrate.mobile.ui.res.settings_screen_title
+import dev.nitrate.mobile.ui.res.settings_screen_trip
+import dev.nitrate.mobile.ui.res.settings_screen_updates
+import dev.nitrate.mobile.ui.res.settings_screen_watch_groups
+import dev.nitrate.mobile.ui.res.settings_screen_ways
+import dev.nitrate.mobile.ui.res.settings_screen_ways_detail
+import dev.nitrate.mobile.ui.res.settings_screen_while_watching
+import dev.nitrate.mobile.ui.res.settings_screen_while_watching_detail
+import dev.nitrate.mobile.ui.res.settings_screen_your_year
 
 /** Settings subpages, opened from the Settings tab ([SettingsPageRoute.page]). */
 enum class SettingsPage(val title: String) {
@@ -109,107 +176,111 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
     val pane = LocalSettingsPane.current
     fun open(page: SettingsPage) = pane?.invoke(page) ?: actions.nav.navigate(SettingsPageRoute(page.name))
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialQuery) }
+    val groupAccount = stringResource(Res.string.settings_screen_group_account)
+    val groupWatching = stringResource(Res.string.settings_screen_group_watching)
+    val groupTools = stringResource(Res.string.settings_screen_group_tools)
+    val groupAbout = stringResource(Res.string.settings_screen_group_about)
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
         item { Spacer(Modifier.windowInsetsTopHeight(WindowInsets.statusBars)) }
-        item { Text("Settings", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
+        item { Text(stringResource(Res.string.settings_screen_title), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) }
         // Any setting by name or the words around it (core SettingsSearch); the groups below while nothing's typed.
         item {
             androidx.compose.material3.OutlinedTextField(
                 query, { query = it },
-                placeholder = { Text("Search settings") },
+                placeholder = { Text(stringResource(Res.string.settings_screen_search)) },
                 singleLine = true,
                 leadingIcon = { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Search, null) },
                 trailingIcon = if (query.isNotEmpty()) ({
-                    androidx.compose.material3.IconButton(onClick = { query = "" }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, "Clear search") }
+                    androidx.compose.material3.IconButton(onClick = { query = "" }) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Default.Close, stringResource(Res.string.settings_screen_clear_search)) }
                 }) else null,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
         if (query.isNotBlank()) {
             val found = dev.nitrate.core.settings.SettingsSearch.find(query, tv = false, admin = account?.isAdmin == true)
-            if (found.isEmpty()) item { Text("No setting matches \"$query\".", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
+            if (found.isEmpty()) item { Text(stringResource(Res.string.settings_screen_no_match, query), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(16.dp)) }
             found.forEach { e -> item(key = "found/${e.place}/${e.title}") { Link(e.title, e.place.path) { openPlace(actions, e.place, ::open) } } }
             return@LazyColumn
         }
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
-            item { Link("Server update waiting: Nitrate Companion ${u.waiting}", u.summary) { open(SettingsPage.UPDATES) } }
+            item { Link(stringResource(Res.string.settings_screen_companion_update_waiting, u.waiting.toString()), u.summary) { open(SettingsPage.UPDATES) } }
         }
-        item { Link("Picture & Sound", "Sound, speakers, audio sync") { open(SettingsPage.SOUND) } }
-        item { Link("Subtitles", null) { open(SettingsPage.SUBTITLES) } }
-        item { Link("Display", "Look, profile, what's shown") { open(SettingsPage.DISPLAY) } }
-        item { Link("While watching", "Credits, recaps, spoilers") { open(SettingsPage.WATCHING) } }
-        item { Link("Notifications", null) { open(SettingsPage.NOTIFICATIONS) } }
+        item { Link(stringResource(Res.string.settings_screen_picture_sound), stringResource(Res.string.settings_screen_picture_sound_detail)) { open(SettingsPage.SOUND) } }
+        item { Link(stringResource(Res.string.settings_screen_subtitles), null) { open(SettingsPage.SUBTITLES) } }
+        item { Link(stringResource(Res.string.settings_screen_display), stringResource(Res.string.settings_screen_display_detail)) { open(SettingsPage.DISPLAY) } }
+        item { Link(stringResource(Res.string.settings_screen_while_watching), stringResource(Res.string.settings_screen_while_watching_detail)) { open(SettingsPage.WATCHING) } }
+        item { Link(stringResource(Res.string.settings_screen_notifications), null) { open(SettingsPage.NOTIFICATIONS) } }
 
-        group("Account & servers")
+        group(groupAccount)
         item {
             ListItem(
-                headlineContent = { Text(actions.server.serverUrl ?: "Not signed in") },
-                supportingContent = { Text("Server") },
+                headlineContent = { Text(actions.server.serverUrl ?: stringResource(Res.string.settings_screen_not_signed_in)) },
+                supportingContent = { Text(stringResource(Res.string.settings_screen_server)) },
                 trailingContent = {
                     // Easy mode asks first.
                     var asking by remember { mutableStateOf(false) }
-                    OutlinedButton(onClick = { if (easy) asking = true else c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text("Sign out") }
+                    OutlinedButton(onClick = { if (easy) asking = true else c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text(stringResource(Res.string.settings_screen_sign_out)) }
                     if (asking) NitrateDialog(
                         onDismissRequest = { asking = false },
-                        title = { Text("Sign out?") },
-                        text = { Text("You will need your password to sign in again.") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text("Sign out") } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text("Cancel") } },
+                        title = { Text(stringResource(Res.string.settings_screen_sign_out_title)) },
+                        text = { Text(stringResource(Res.string.settings_screen_sign_out_text)) },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { asking = false; c.childTime.leave { scope.launch { c.signOut(); onSignedOut() } } }) { Text(stringResource(Res.string.settings_screen_sign_out)) } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = { asking = false }) { Text(stringResource(Res.string.cancel)) } },
                     )
                 },
             )
         }
-        item { Link("Switch account", null) { actions.nav.navigate(ProfilesRoute) } }
-        item { Link("Family", "Parent PIN · locked titles") { open(SettingsPage.FAMILY) } }
-        item { Link("Servers", null) { actions.nav.navigate(ServerAddressesRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_switch_account), null) { actions.nav.navigate(ProfilesRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_family), stringResource(Res.string.settings_screen_family_detail)) { open(SettingsPage.FAMILY) } }
+        item { Link(stringResource(Res.string.settings_screen_servers), null) { actions.nav.navigate(ServerAddressesRoute) } }
         item { ServerSettingsRow(actions) }
         item { QuickConnectRow(actions) }
-        item { Link("Device backup", null) { open(SettingsPage.BACKUP) } }
-        item { Link("Set up this device again", null) { c.setup.rerun() } }
+        item { Link(stringResource(Res.string.settings_screen_device_backup), null) { open(SettingsPage.BACKUP) } }
+        item { Link(stringResource(Res.string.settings_screen_set_up_again), null) { c.setup.rerun() } }
 
-        group("Your watching")
-        item { Link("Your year", null) { actions.nav.navigate(StatsRoute) } }
-        item { Link("Packing for a trip", null) { actions.nav.navigate(TripsRoute) } }
+        group(groupWatching)
+        item { Link(stringResource(Res.string.settings_screen_your_year), null) { actions.nav.navigate(StatsRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_trip), null) { actions.nav.navigate(TripsRoute) } }
         if (companion?.features?.contains(dev.nitrate.core.diary.Diary.FEATURE) == true) item {
-            Link("Watch diary", null) { actions.nav.navigate(DiaryRoute) }
+            Link(stringResource(Res.string.settings_screen_diary), null) { actions.nav.navigate(DiaryRoute) }
         }
-        item { if (partnersAvailable(actions)) Link("Watch groups", null) { actions.nav.navigate(WatchPartnersRoute) } }
-        item { Link("Control a device", null) { open(SettingsPage.REMOTE) } }
+        item { if (partnersAvailable(actions)) Link(stringResource(Res.string.settings_screen_watch_groups), null) { actions.nav.navigate(WatchPartnersRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_control_device), null) { open(SettingsPage.REMOTE) } }
 
-        group("Tools")
-        item { Link("Checkup", "What to run, and when again") { actions.nav.navigate(CheckupRoute) } }
-        item { Link("What this device plays", "Reported, checked and chosen, per format") { actions.nav.navigate(DevicePlaysRoute) } }
-        item { Link("Checking how things play", null) { actions.nav.navigate(GuideRoute) } }
-        item { Link("Advanced playback settings", "Formats, direct play, resolution") { open(SettingsPage.ADVANCED) } }
-        item { Link("Library playback overview", null) { actions.nav.navigate(PlaybackOverviewRoute) } }
+        group(groupTools)
+        item { Link(stringResource(Res.string.settings_screen_checkup), stringResource(Res.string.settings_screen_checkup_detail)) { actions.nav.navigate(CheckupRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_device_plays), stringResource(Res.string.settings_screen_device_plays_detail)) { actions.nav.navigate(DevicePlaysRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_guide), null) { actions.nav.navigate(GuideRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_advanced), stringResource(Res.string.settings_screen_advanced_detail)) { open(SettingsPage.ADVANCED) } }
+        item { Link(stringResource(Res.string.settings_screen_overview), null) { actions.nav.navigate(PlaybackOverviewRoute) } }
         // Check with your phone: the TV & receiver check answered, and the TV's sound timed, by the phone's camera and microphone (Android phones and iPhones).
-        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, "Your phone answers the TV & receiver check and times its audio") { actions.nav.navigate(PhoneCheckRoute()) } }
+        if (syncMeter != null || checkWatcher != null) item { Link(dev.nitrate.core.setup.PhoneCheck.TITLE, stringResource(Res.string.settings_screen_phone_check_detail)) { actions.nav.navigate(PhoneCheckRoute()) } }
         item { SpeedCheckRow(actions) }
         if (actions.container.canTimeWatched()) item { WatchTimingRow(actions) }
-        item { Link("Query analyzer", "Requests to your server") { actions.nav.navigate(QueryAnalyzerRoute) } }
+        item { Link(stringResource(Res.string.settings_screen_query_analyzer), stringResource(Res.string.settings_screen_query_analyzer_detail)) { actions.nav.navigate(QueryAnalyzerRoute) } }
         item { DeviceReportRow(actions) }
         item { LastCrashRow(actions) }
         if (account?.isAdmin == true) {
-            item { Link("Household devices", null) { actions.nav.navigate(HouseholdDevicesRoute) } }
+            item { Link(stringResource(Res.string.settings_screen_household_devices), null) { actions.nav.navigate(HouseholdDevicesRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.diagnostics.ProblemReport.FEATURE) == true) item { ReportsLink(actions) }
-            item { Link("Library health", "Missing art, duplicates, gaps") { actions.nav.navigate(LibraryHealthRoute) } }
+            item { Link(stringResource(Res.string.settings_screen_library_health), stringResource(Res.string.settings_screen_library_health_detail)) { actions.nav.navigate(LibraryHealthRoute) } }
             if (companion?.features?.contains(dev.nitrate.core.admin.ImageGuide.FEATURE) == true) item {
-                Link("Library images overview", null) { actions.nav.navigate(ImagesOverviewRoute) }
+                Link(stringResource(Res.string.settings_screen_images_overview), null) { actions.nav.navigate(ImagesOverviewRoute) }
             }
             if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) item {
-                Link("Skip marks", "Intros, recaps and credits found") { actions.nav.navigate(SkipMarksRoute) }
+                Link(stringResource(Res.string.settings_screen_skip_marks), stringResource(Res.string.settings_screen_skip_marks_detail)) { actions.nav.navigate(SkipMarksRoute) }
             }
             if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) item {
-                Link("Starting ways of watching", "Subtitled or dubbed, by original language") { actions.nav.navigate(WaysOfWatchingRoute) }
+                Link(stringResource(Res.string.settings_screen_ways), stringResource(Res.string.settings_screen_ways_detail)) { actions.nav.navigate(WaysOfWatchingRoute) }
             }
-            item { Link("Manage server", "Libraries, tasks, users") { actions.nav.navigate(ServerAdminRoute) } }
+            item { Link(stringResource(Res.string.settings_screen_manage_server), stringResource(Res.string.settings_screen_manage_server_detail)) { actions.nav.navigate(ServerAdminRoute) } }
         }
 
-        group("About")
-        item { Link("Updates", "Nitrate ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
-        item { Link("Plugins", null) { open(SettingsPage.PLUGINS) } }
-        item { Link("Open-source licences", null) { actions.nav.navigate(LicensesRoute) } }
+        group(groupAbout)
+        item { Link(stringResource(Res.string.settings_screen_updates), "Nitrate ${c.updater.versionName}") { open(SettingsPage.UPDATES) } }
+        item { Link(stringResource(Res.string.settings_screen_plugins), null) { open(SettingsPage.PLUGINS) } }
+        item { Link(stringResource(Res.string.settings_screen_licences), null) { actions.nav.navigate(LicensesRoute) } }
         // Where the app keeps its own log (the desktop): for a bug report after a crash.
         item { SendReportRow(c) }
         c.platform.appLog()?.let { log -> item { AppLogRows(log) } }
@@ -222,16 +293,17 @@ private fun ReportsLink(actions: AppActions) {
     val fresh by androidx.compose.runtime.produceState<Int?>(null) {
         value = runCatching { actions.server.problemReports().count { !it.read } }.getOrNull()
     }
-    Link("Reports", fresh?.let { if (it == 0) "Problem reports from the household's devices" else "$it new" }) { actions.nav.navigate(ReportsRoute) }
+    Link(stringResource(Res.string.settings_screen_reports), fresh?.let { if (it == 0) stringResource(Res.string.settings_screen_reports_detail) else stringResource(Res.string.settings_screen_reports_new, it) }) { actions.nav.navigate(ReportsRoute) }
 }
 
 /** The app's log (the desktop's): its folder opened in the file browser, or its recent text copied for a bug report. */
 @Composable
 private fun AppLogRows(log: dev.nitrate.android.AppLog) {
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
+    val couldNotOpen = stringResource(Res.string.settings_screen_could_not_open, log.folder)
     androidx.compose.foundation.layout.Column {
-        Link("Open log folder", log.folder) { if (!log.openFolder()) platform.toast("Could not open ${log.folder}") }
-        Link("Copy log", "This run's, the one before and the player's, for a bug report") { platform.copy(log.text(), "Nitrate log") }
+        Link(stringResource(Res.string.settings_screen_open_log_folder), log.folder) { if (!log.openFolder()) platform.toast(couldNotOpen) }
+        Link(stringResource(Res.string.settings_screen_copy_log), stringResource(Res.string.settings_screen_copy_log_detail)) { platform.copy(log.text(), "Nitrate log") }
     }
 }
 

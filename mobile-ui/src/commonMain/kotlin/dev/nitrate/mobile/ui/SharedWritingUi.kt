@@ -28,6 +28,31 @@ import dev.nitrate.android.writing.SharedWriting
 import dev.nitrate.core.writing.SharedScriptInfo
 import dev.nitrate.core.writing.UserRef
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.shared_writing_from_owner
+import dev.nitrate.mobile.ui.res.shared_writing_left
+import dev.nitrate.mobile.ui.res.shared_writing_no_one_called
+import dev.nitrate.mobile.ui.res.shared_writing_no_one_yet
+import dev.nitrate.mobile.ui.res.shared_writing_shared_with
+import dev.nitrate.mobile.ui.res.shared_writing_stopped
+import dev.nitrate.mobile.ui.res.shared_writing_unreachable
+import dev.nitrate.mobile.ui.res.shared_writing_updated
+import dev.nitrate.mobile.ui.res.shared_writing_writing_with
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.shared_writing_add
+import dev.nitrate.mobile.ui.res.shared_writing_add_by_name
+import dev.nitrate.mobile.ui.res.shared_writing_contacting
+import dev.nitrate.mobile.ui.res.shared_writing_leave
+import dev.nitrate.mobile.ui.res.shared_writing_people
+import dev.nitrate.mobile.ui.res.shared_writing_save
+import dev.nitrate.mobile.ui.res.shared_writing_share
+import dev.nitrate.mobile.ui.res.shared_writing_share_title
+import dev.nitrate.mobile.ui.res.shared_writing_shared_title
+import dev.nitrate.mobile.ui.res.shared_writing_shared_with_you
+import dev.nitrate.mobile.ui.res.shared_writing_stop
+import dev.nitrate.mobile.ui.res.shared_writing_stop_confirm
 
 /**
  * Sharing a script: who it's shared with. Not shared yet: pick people and share. The owner
@@ -50,14 +75,14 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
             info = shared.info(localId)
             people = shared.people()
             chosen = info?.members?.map { it.id }?.toSet().orEmpty()
-        }.onFailure { error = it.message ?: "Could not reach the server" }
+        }.onFailure { error = it.message ?: getString(Res.string.shared_writing_unreachable) }
         loading = false
     }
     fun act(block: suspend () -> Unit) {
         busy = true
         error = null
         scope.launch {
-            runCatching { block() }.onFailure { error = it.message ?: "Could not reach the server" }
+            runCatching { block() }.onFailure { error = it.message ?: getString(Res.string.shared_writing_unreachable) }
             busy = false
         }
     }
@@ -66,17 +91,17 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
     val isOwner = current == null || current.isOwner(shared.userId)
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (current == null) "Share this script" else "Shared script") },
+        title = { Text(if (current == null) stringResource(Res.string.shared_writing_share_title) else stringResource(Res.string.shared_writing_shared_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
-                    loading -> Text("Contacting the server…")
+                    loading -> Text(stringResource(Res.string.shared_writing_contacting))
                     current != null && !isOwner -> {
-                        Text("From ${current.owner.name}", style = MaterialTheme.typography.bodyMedium)
-                        Text("Writing with: " + (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name })
+                        Text(stringResource(Res.string.shared_writing_from_owner, current.owner.name), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.shared_writing_writing_with, (listOf(current.owner) + current.members).filter { it.id != shared.userId }.joinToString { it.name }))
                     }
                     else -> {
-                        Text("People", style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(Res.string.shared_writing_people), style = MaterialTheme.typography.labelLarge)
                         val list = (people.orEmpty() + current?.members.orEmpty()).distinctBy { it.id }.sortedBy { it.name.lowercase() }
                         FadingLazyColumn(Modifier.heightIn(max = 300.dp)) {
                             items(list, key = { it.id }) { p ->
@@ -91,22 +116,22 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
                         }
                         // Servers can hide the list: invite by exact user name instead.
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(byName, { byName = it }, label = { Text("Add by user name") }, singleLine = true, modifier = Modifier.weight(1f))
+                            OutlinedTextField(byName, { byName = it }, label = { Text(stringResource(Res.string.shared_writing_add_by_name)) }, singleLine = true, modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 act {
                                     val found = shared.findPerson(byName.trim())
-                                    if (found == null) error = "There is no one called \"${byName.trim()}\" on this server."
+                                    if (found == null) error = getString(Res.string.shared_writing_no_one_called, byName.trim())
                                     else { people = (people.orEmpty() + found).distinctBy { it.id }; chosen = chosen + found.id; byName = "" }
                                 }
-                            }, enabled = byName.isNotBlank() && !busy) { Text("Add") }
+                            }, enabled = byName.isNotBlank() && !busy) { Text(stringResource(Res.string.shared_writing_add)) }
                         }
                         if (current != null) {
                             if (confirmStop) {
                                 TextButton(onClick = {
-                                    act { shared.stopSharing(localId); onMessage("Stopped sharing"); onDismiss() }
-                                }) { Text("Stop sharing with everyone? Tap to confirm.", color = MaterialTheme.colorScheme.error) }
+                                    act { shared.stopSharing(localId); onMessage(getString(Res.string.shared_writing_stopped)); onDismiss() }
+                                }) { Text(stringResource(Res.string.shared_writing_stop_confirm), color = MaterialTheme.colorScheme.error) }
                             } else {
-                                TextButton(onClick = { confirmStop = true }) { Text("Stop sharing…", color = MaterialTheme.colorScheme.error) }
+                                TextButton(onClick = { confirmStop = true }) { Text(stringResource(Res.string.shared_writing_stop), color = MaterialTheme.colorScheme.error) }
                             }
                         }
                     }
@@ -118,21 +143,21 @@ fun ShareScriptDialog(shared: SharedWriting, localId: String, onMessage: (String
             when {
                 loading -> Unit
                 current != null && !isOwner -> TextButton(onClick = {
-                    act { shared.leave(localId); onMessage("Left · your copy stays"); onDismiss() }
-                }, enabled = !busy) { Text("Leave") }
+                    act { shared.leave(localId); onMessage(getString(Res.string.shared_writing_left)); onDismiss() }
+                }, enabled = !busy) { Text(stringResource(Res.string.shared_writing_leave)) }
                 current == null -> TextButton(onClick = {
                     act {
                         val made = shared.share(localId, chosen.toList())
-                        onMessage("Shared with ${made.members.joinToString { it.name }.ifEmpty { "no one yet" }}")
+                        onMessage(getString(Res.string.shared_writing_shared_with, made.members.joinToString { it.name }.ifEmpty { getString(Res.string.shared_writing_no_one_yet) }))
                         onDismiss()
                     }
-                }, enabled = !busy && chosen.isNotEmpty()) { Text("Share") }
+                }, enabled = !busy && chosen.isNotEmpty()) { Text(stringResource(Res.string.shared_writing_share)) }
                 else -> TextButton(onClick = {
-                    act { shared.setMembers(localId, chosen.toList()); onMessage("Sharing updated"); onDismiss() }
-                }, enabled = !busy) { Text("Save") }
+                    act { shared.setMembers(localId, chosen.toList()); onMessage(getString(Res.string.shared_writing_updated)); onDismiss() }
+                }, enabled = !busy) { Text(stringResource(Res.string.shared_writing_save)) }
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -144,11 +169,11 @@ fun SharedWithYou(shared: SharedWriting, linked: Set<String>, onOpen: (SharedScr
     }
     if (list.isEmpty()) return
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Shared with you", style = MaterialTheme.typography.labelLarge, color = accentColor())
+        Text(stringResource(Res.string.shared_writing_shared_with_you), style = MaterialTheme.typography.labelLarge, color = accentColor())
         list.forEach { s ->
             Column(Modifier.fillMaxWidth().clickable { onOpen(s) }.padding(vertical = 8.dp)) {
                 Text(s.title, style = MaterialTheme.typography.bodyLarge)
-                Text("From ${s.owner.name}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.shared_writing_from_owner, s.owner.name), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

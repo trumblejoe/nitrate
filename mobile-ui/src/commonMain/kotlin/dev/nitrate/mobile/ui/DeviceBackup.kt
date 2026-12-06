@@ -32,20 +32,80 @@ import dev.nitrate.core.backup.BackupSummary
 import dev.nitrate.core.backup.Difference
 import dev.nitrate.mobile.platform.rememberFilePickers
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.device_backup_age_days
+import dev.nitrate.mobile.ui.res.device_backup_age_hours
+import dev.nitrate.mobile.ui.res.device_backup_age_just_now
+import dev.nitrate.mobile.ui.res.device_backup_age_minutes
+import dev.nitrate.mobile.ui.res.device_backup_apply_changes
+import dev.nitrate.mobile.ui.res.device_backup_back
+import dev.nitrate.mobile.ui.res.device_backup_back_up_now
+import dev.nitrate.mobile.ui.res.device_backup_backed_up
+import dev.nitrate.mobile.ui.res.device_backup_backup_line
+import dev.nitrate.mobile.ui.res.device_backup_could_not_reach
+import dev.nitrate.mobile.ui.res.device_backup_delete
+import dev.nitrate.mobile.ui.res.device_backup_delete_failed
+import dev.nitrate.mobile.ui.res.device_backup_delete_text
+import dev.nitrate.mobile.ui.res.device_backup_delete_title
+import dev.nitrate.mobile.ui.res.device_backup_deleted
+import dev.nitrate.mobile.ui.res.device_backup_differences
+import dev.nitrate.mobile.ui.res.device_backup_export
+import dev.nitrate.mobile.ui.res.device_backup_export_detail
+import dev.nitrate.mobile.ui.res.device_backup_from_saved
+import dev.nitrate.mobile.ui.res.device_backup_from_saved_codec
+import dev.nitrate.mobile.ui.res.device_backup_full
+import dev.nitrate.mobile.ui.res.device_backup_import
+import dev.nitrate.mobile.ui.res.device_backup_last_saved
+import dev.nitrate.mobile.ui.res.device_backup_locked
+import dev.nitrate.mobile.ui.res.device_backup_no_differences
+import dev.nitrate.mobile.ui.res.device_backup_no_other_devices
+import dev.nitrate.mobile.ui.res.device_backup_none_saved
+import dev.nitrate.mobile.ui.res.device_backup_not_a_backup
+import dev.nitrate.mobile.ui.res.device_backup_not_now
+import dev.nitrate.mobile.ui.res.device_backup_not_saved_yet
+import dev.nitrate.mobile.ui.res.device_backup_ok
+import dev.nitrate.mobile.ui.res.device_backup_read_failed
+import dev.nitrate.mobile.ui.res.device_backup_restore
+import dev.nitrate.mobile.ui.res.device_backup_restore_from
+import dev.nitrate.mobile.ui.res.device_backup_restore_from_other
+import dev.nitrate.mobile.ui.res.device_backup_restored
+import dev.nitrate.mobile.ui.res.device_backup_save
+import dev.nitrate.mobile.ui.res.device_backup_save_a_backup
+import dev.nitrate.mobile.ui.res.device_backup_save_detail
+import dev.nitrate.mobile.ui.res.device_backup_saved
+import dev.nitrate.mobile.ui.res.device_backup_saved_backups
+import dev.nitrate.mobile.ui.res.device_backup_saved_line
+import dev.nitrate.mobile.ui.res.device_backup_saved_name
+import dev.nitrate.mobile.ui.res.device_backup_saved_note
+import dev.nitrate.mobile.ui.res.device_backup_saved_note_profile
+import dev.nitrate.mobile.ui.res.device_backup_saving
+import dev.nitrate.mobile.ui.res.device_backup_server_unreachable
+import dev.nitrate.mobile.ui.res.device_backup_set_up_like
+import dev.nitrate.mobile.ui.res.device_backup_this_device
+import dev.nitrate.mobile.ui.res.device_backup_this_device_saved_before
+import dev.nitrate.mobile.ui.res.device_backup_unlock
+import dev.nitrate.mobile.ui.res.device_backup_unlocked
+import dev.nitrate.mobile.ui.res.save_failed
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** "When" in words, for backups. */
+@Composable
 fun backupAge(savedAtMs: Long, now: Long = dev.nitrate.android.nowMs()): String {
     val minutes = (now - savedAtMs) / 60_000
     return when {
-        minutes < 1 -> "just now"
-        minutes < 60 -> "$minutes min ago"
-        minutes < 48 * 60 -> "${minutes / 60} h ago"
-        else -> "${minutes / (24 * 60)} days ago"
+        minutes < 1 -> stringResource(Res.string.device_backup_age_just_now)
+        minutes < 60 -> stringResource(Res.string.device_backup_age_minutes, minutes)
+        minutes < 48 * 60 -> stringResource(Res.string.device_backup_age_hours, minutes / 60)
+        else -> (minutes / (24 * 60)).toInt().let { pluralStringResource(Res.plurals.device_backup_age_days, it, it) }
     }
 }
 
+@Composable
 fun backupTitle(b: BackupSummary, thisDevice: String) =
-    if (b.deviceId == thisDevice) "This device (saved before)" else b.deviceName
+    if (b.deviceId == thisDevice) stringResource(Res.string.device_backup_this_device_saved_before) else b.deviceName
 
 /**
  * Asked once after signing in on a device that hasn't backed up for this account: set it up like
@@ -57,11 +117,11 @@ fun BackupPrompt(manager: DeviceBackupManager) {
     val scope = rememberCoroutineScope()
     val o = offer ?: return
     RestoreChooser(
-        title = "Set this device up like…",
+        title = stringResource(Res.string.device_backup_set_up_like),
         intro = null,
         backups = o.backups,
         manager = manager,
-        dismissLabel = "Not now",
+        dismissLabel = stringResource(Res.string.device_backup_not_now),
         onDismiss = { scope.launch { manager.notNow() } },
         onApplied = {},
     )
@@ -98,11 +158,11 @@ fun RestoreChooser(
                         ListItem(
                             modifier = Modifier.clickable {
                                 message = null
-                                scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } }
+                                scope.launch { preview = runCatching { manager.preview(b) }.getOrNull() ?: run { message = getString(Res.string.device_backup_read_failed); null } }
                             },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             headlineContent = { Text(backupTitle(b, manager.deviceId)) },
-                            supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${backupAge(b.savedAtMs)}") },
+                            supportingContent = { Text(stringResource(Res.string.device_backup_backup_line, b.appLabel, b.model, backupAge(b.savedAtMs))) },
                         )
                     }
                 }
@@ -117,17 +177,17 @@ fun RestoreChooser(
 fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -> Unit) {
     NitrateDialog(
         onDismissRequest = onBack,
-        title = { Text("Differences") },
+        title = { Text(stringResource(Res.string.device_backup_differences)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "From ${preview.source.deviceName}, saved ${backupAge(preview.source.savedAtMs)}" +
-                        if (preview.sameModel) " · with codec tests" else "",
+                    if (preview.sameModel) stringResource(Res.string.device_backup_from_saved_codec, preview.source.deviceName, backupAge(preview.source.savedAtMs))
+                    else stringResource(Res.string.device_backup_from_saved, preview.source.deviceName, backupAge(preview.source.savedAtMs)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (preview.differences.isEmpty()) {
-                    Text("No differences")
+                    Text(stringResource(Res.string.device_backup_no_differences))
                 } else {
                     DifferenceList(preview.differences, Modifier.heightIn(max = 380.dp))
                 }
@@ -135,10 +195,10 @@ fun DifferencesDialog(preview: RestorePreview, onApply: () -> Unit, onBack: () -
         },
         confirmButton = {
             TextButton(onClick = onApply) {
-                Text(if (preview.differences.isEmpty()) "OK" else "Apply ${preview.differences.size} change${if (preview.differences.size == 1) "" else "s"}")
+                Text(if (preview.differences.isEmpty()) stringResource(Res.string.device_backup_ok) else pluralStringResource(Res.plurals.device_backup_apply_changes, preview.differences.size, preview.differences.size))
             }
         },
-        dismissButton = { TextButton(onClick = onBack) { Text("Back") } },
+        dismissButton = { TextButton(onClick = onBack) { Text(stringResource(Res.string.device_backup_back)) } },
     )
 }
 
@@ -172,18 +232,20 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
     var choosing by remember { mutableStateOf<List<BackupSummary>?>(null) }
     var filePreview by remember { mutableStateOf<RestorePreview?>(null) }
     val pickers = rememberFilePickers(
-        onOpened = { bytes -> scope.launch { filePreview = manager.previewFile(bytes) ?: run { status = "That file is not a Nitrate settings backup"; null } } },
+        onOpened = { bytes -> scope.launch { filePreview = manager.previewFile(bytes) ?: run { status = getString(Res.string.device_backup_not_a_backup); null } } },
         onResult = { status = it },
     )
+    val savingText = stringResource(Res.string.device_backup_saving)
+    val restoredText = stringResource(Res.string.device_backup_restored)
     Column {
         ListItem(
-            headlineContent = { Text("Backed up to your server") },
-            supportingContent = { Text(status ?: saved?.let { "Last saved ${backupAge(it)}" } ?: "Not saved yet from this device") },
+            headlineContent = { Text(stringResource(Res.string.device_backup_backed_up)) },
+            supportingContent = { Text(status ?: saved?.let { stringResource(Res.string.device_backup_last_saved, backupAge(it)) } ?: stringResource(Res.string.device_backup_not_saved_yet)) },
             trailingContent = {
                 OutlinedButton(onClick = {
-                    status = "Saving…"
-                    scope.launch { status = manager.backUpNow().fold({ "Saved" }, { "Could not save: ${it.message ?: "server unreachable"}" }) }
-                }) { Text("Back up now") }
+                    status = savingText
+                    scope.launch { status = manager.backUpNow().fold({ getString(Res.string.device_backup_saved) }, { getString(Res.string.save_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) }) }
+                }) { Text(stringResource(Res.string.device_backup_back_up_now)) }
             },
         )
         ListItem(
@@ -191,32 +253,32 @@ fun DeviceBackupSection(manager: DeviceBackupManager) {
                 status = null
                 scope.launch {
                     runCatching { manager.backups().filter { it.deviceId != manager.deviceId } }
-                        .onSuccess { if (it.isEmpty()) status = "No other devices have backed up yet" else choosing = it }
-                        .onFailure { status = "Could not reach your server" }
+                        .onSuccess { if (it.isEmpty()) status = getString(Res.string.device_backup_no_other_devices) else choosing = it }
+                        .onFailure { status = getString(Res.string.device_backup_could_not_reach) }
                 }
             },
-            headlineContent = { Text("Restore from another device") },
+            headlineContent = { Text(stringResource(Res.string.device_backup_restore_from_other)) },
             trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
         )
         ListItem(
             modifier = Modifier.clickable { scope.launch { pickers.save("nitrate-settings.json", "text/plain", manager.exportFile()) } },
-            headlineContent = { Text("Export to a file") },
-            supportingContent = { Text("Excludes PINs and scripts") },
+            headlineContent = { Text(stringResource(Res.string.device_backup_export)) },
+            supportingContent = { Text(stringResource(Res.string.device_backup_export_detail)) },
         )
         ListItem(
             modifier = Modifier.clickable { status = null; pickers.open() },
-            headlineContent = { Text("Import from a file") },
+            headlineContent = { Text(stringResource(Res.string.device_backup_import)) },
         )
         SavedBackupsSection(manager, onStatus = { status = it })
     }
     choosing?.let { list ->
         RestoreChooser(
-            title = "Restore from…", intro = null, backups = list, manager = manager, dismissLabel = "Cancel",
-            onDismiss = { choosing = null }, onApplied = { choosing = null; status = "Restored" },
+            title = stringResource(Res.string.device_backup_restore_from), intro = null, backups = list, manager = manager, dismissLabel = stringResource(Res.string.cancel),
+            onDismiss = { choosing = null }, onApplied = { choosing = null; status = restoredText },
         )
     }
     filePreview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); filePreview = null; status = "Restored" } }, onBack = { filePreview = null })
+        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); filePreview = null; status = getString(Res.string.device_backup_restored) } }, onBack = { filePreview = null })
     }
 }
 
@@ -236,36 +298,37 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
     var preview by remember { mutableStateOf<RestorePreview?>(null) }
     val max = dev.nitrate.core.backup.SavedBackups.MAX
     val mine = saved.orEmpty().count { it.profileId == profile?.first }
+    val savingText = stringResource(Res.string.device_backup_saving)
     Column(Modifier.padding(top = 16.dp)) {
-        Text("Saved backups", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
-        Text("Up to $max per display profile, kept locked on your server until you unlock and delete one." + (profile?.let { " “${it.second}” has $mine of $max." } ?: ""),
+        Text(stringResource(Res.string.device_backup_saved_backups), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
+        Text(profile?.let { stringResource(Res.string.device_backup_saved_note_profile, max, it.second, mine) } ?: stringResource(Res.string.device_backup_saved_note, max),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         ListItem(
-            headlineContent = { Text("Save a backup") },
-            supportingContent = { Text(if (mine >= max) "Full: unlock and delete one to save another" else "This device's settings and its display profile's") },
+            headlineContent = { Text(stringResource(Res.string.device_backup_save_a_backup)) },
+            supportingContent = { Text(if (mine >= max) stringResource(Res.string.device_backup_full) else stringResource(Res.string.device_backup_save_detail)) },
             trailingContent = {
                 OutlinedButton(enabled = profile != null && mine < max, onClick = {
-                    onStatus("Saving…")
-                    scope.launch { onStatus(manager.saveBackup().fold({ "Saved ${it.name}" }, { "Could not save: ${it.message ?: "server unreachable"}" })); refresh++ }
-                }) { Text("Save") }
+                    onStatus(savingText)
+                    scope.launch { onStatus(manager.saveBackup().fold({ getString(Res.string.device_backup_saved_name, it.name) }, { getString(Res.string.save_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ }
+                }) { Text(stringResource(Res.string.device_backup_save)) }
             },
         )
         val groups = dev.nitrate.core.backup.SavedBackups.byDevice(saved.orEmpty())
-        if (saved != null && groups.isEmpty()) Text("None saved yet", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+        if (saved != null && groups.isEmpty()) Text(stringResource(Res.string.device_backup_none_saved), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         groups.forEach { (device, list) ->
-            Text((if (device.deviceId == manager.deviceId) "This device" else device.deviceName) + " · " + device.appLabel,
+            Text((if (device.deviceId == manager.deviceId) stringResource(Res.string.device_backup_this_device) else device.deviceName) + " · " + device.appLabel,
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp))
             list.forEach { b ->
                 val key = b.profileId + "|" + b.slot
                 val open = key in unlocked
                 ListItem(
                     headlineContent = { Text(b.name) },
-                    supportingContent = { Text("${b.profileName} · saved ${backupAge(b.savedAtMs)} · ${if (open) "Unlocked" else "Locked"}") },
+                    supportingContent = { Text(stringResource(Res.string.device_backup_saved_line, b.profileName, backupAge(b.savedAtMs), if (open) stringResource(Res.string.device_backup_unlocked) else stringResource(Res.string.device_backup_locked))) },
                     trailingContent = {
                         androidx.compose.foundation.layout.Row {
-                            TextButton(onClick = { scope.launch { preview = runCatching { manager.preview(b) }.getOrNull(); if (preview == null) onStatus("Could not read that backup") } }) { Text("Restore") }
-                            if (open) TextButton(onClick = { deleting = b }) { Text("Delete") }
-                            else TextButton(onClick = { unlocked = unlocked + key }) { Text("Unlock") }
+                            TextButton(onClick = { scope.launch { preview = runCatching { manager.preview(b) }.getOrNull(); if (preview == null) onStatus(getString(Res.string.device_backup_read_failed)) } }) { Text(stringResource(Res.string.device_backup_restore)) }
+                            if (open) TextButton(onClick = { deleting = b }) { Text(stringResource(Res.string.device_backup_delete)) }
+                            else TextButton(onClick = { unlocked = unlocked + key }) { Text(stringResource(Res.string.device_backup_unlock)) }
                         }
                     },
                 )
@@ -273,15 +336,15 @@ private fun SavedBackupsSection(manager: DeviceBackupManager, onStatus: (String?
         }
     }
     preview?.let { p ->
-        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onStatus("Restored") } }, onBack = { preview = null })
+        DifferencesDialog(p, onApply = { scope.launch { manager.apply(p); preview = null; onStatus(getString(Res.string.device_backup_restored)) } }, onBack = { preview = null })
     }
     deleting?.let { b ->
         NitrateDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${b.name}?") },
-            text = { Text("${b.profileName}'s saved backup from ${b.device.deviceName} is removed from your server. It cannot be recovered.") },
-            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ "Deleted ${b.name}" }, { "Could not delete: ${it.message ?: "server unreachable"}" })); refresh++ } }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            title = { Text(stringResource(Res.string.device_backup_delete_title, b.name)) },
+            text = { Text(stringResource(Res.string.device_backup_delete_text, b.profileName, b.device.deviceName)) },
+            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { onStatus(manager.deleteSaved(b).fold({ getString(Res.string.device_backup_deleted, b.name) }, { getString(Res.string.device_backup_delete_failed, it.message ?: getString(Res.string.device_backup_server_unreachable)) })); refresh++ } }) { Text(stringResource(Res.string.device_backup_delete)) } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }

@@ -86,8 +86,140 @@ import dev.nitrate.core.admin.RemoteMatch
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.manage_item_add
+import dev.nitrate.mobile.ui.res.manage_item_add_found
+import dev.nitrate.mobile.ui.res.manage_item_add_yours
+import dev.nitrate.mobile.ui.res.manage_item_all_done
+import dev.nitrate.mobile.ui.res.manage_item_all_languages
+import dev.nitrate.mobile.ui.res.manage_item_all_providers
+import dev.nitrate.mobile.ui.res.manage_item_apply
+import dev.nitrate.mobile.ui.res.manage_item_apply_failed
+import dev.nitrate.mobile.ui.res.manage_item_back
+import dev.nitrate.mobile.ui.res.manage_item_best_size
+import dev.nitrate.mobile.ui.res.manage_item_cast_crew
+import dev.nitrate.mobile.ui.res.manage_item_check_now
+import dev.nitrate.mobile.ui.res.manage_item_checking
+import dev.nitrate.mobile.ui.res.manage_item_chip_add
+import dev.nitrate.mobile.ui.res.manage_item_copy
+import dev.nitrate.mobile.ui.res.manage_item_copy_report
+import dev.nitrate.mobile.ui.res.manage_item_could_not_check
+import dev.nitrate.mobile.ui.res.manage_item_credits_check
+import dev.nitrate.mobile.ui.res.manage_item_credits_check_failed
+import dev.nitrate.mobile.ui.res.manage_item_delete
+import dev.nitrate.mobile.ui.res.manage_item_delete_failed
+import dev.nitrate.mobile.ui.res.manage_item_done
+import dev.nitrate.mobile.ui.res.manage_item_external_ids
+import dev.nitrate.mobile.ui.res.manage_item_field_age_rating
+import dev.nitrate.mobile.ui.res.manage_item_field_airs_after_season
+import dev.nitrate.mobile.ui.res.manage_item_field_airs_before_episode
+import dev.nitrate.mobile.ui.res.manage_item_field_airs_before_season
+import dev.nitrate.mobile.ui.res.manage_item_field_critics
+import dev.nitrate.mobile.ui.res.manage_item_field_ended
+import dev.nitrate.mobile.ui.res.manage_item_field_episode
+import dev.nitrate.mobile.ui.res.manage_item_field_lock
+import dev.nitrate.mobile.ui.res.manage_item_field_locked
+import dev.nitrate.mobile.ui.res.manage_item_field_original_title
+import dev.nitrate.mobile.ui.res.manage_item_field_overview
+import dev.nitrate.mobile.ui.res.manage_item_field_rating
+import dev.nitrate.mobile.ui.res.manage_item_field_released
+import dev.nitrate.mobile.ui.res.manage_item_field_season
+import dev.nitrate.mobile.ui.res.manage_item_field_sort_title
+import dev.nitrate.mobile.ui.res.manage_item_field_tagline
+import dev.nitrate.mobile.ui.res.manage_item_field_title
+import dev.nitrate.mobile.ui.res.manage_item_field_year
+import dev.nitrate.mobile.ui.res.manage_item_file
+import dev.nitrate.mobile.ui.res.manage_item_find
+import dev.nitrate.mobile.ui.res.manage_item_fix_run_finished
+import dev.nitrate.mobile.ui.res.manage_item_fixing
+import dev.nitrate.mobile.ui.res.manage_item_from_link
+import dev.nitrate.mobile.ui.res.manage_item_from_provider
+import dev.nitrate.mobile.ui.res.manage_item_from_providers
+import dev.nitrate.mobile.ui.res.manage_item_genres
+import dev.nitrate.mobile.ui.res.manage_item_hide_small
+import dev.nitrate.mobile.ui.res.manage_item_how_it_looks
+import dev.nitrate.mobile.ui.res.manage_item_id_hint_movie
+import dev.nitrate.mobile.ui.res.manage_item_id_hint_series
+import dev.nitrate.mobile.ui.res.manage_item_id_not_recognised
+import dev.nitrate.mobile.ui.res.manage_item_id_or_link
+import dev.nitrate.mobile.ui.res.manage_item_identified_as
+import dev.nitrate.mobile.ui.res.manage_item_identify_unsupported
+import dev.nitrate.mobile.ui.res.manage_item_image_address
+import dev.nitrate.mobile.ui.res.manage_item_image_at_address
+import dev.nitrate.mobile.ui.res.manage_item_image_main
+import dev.nitrate.mobile.ui.res.manage_item_image_set
+import dev.nitrate.mobile.ui.res.manage_item_image_small
+import dev.nitrate.mobile.ui.res.manage_item_link
+import dev.nitrate.mobile.ui.res.manage_item_load_images_failed
+import dev.nitrate.mobile.ui.res.manage_item_load_metadata_failed
+import dev.nitrate.mobile.ui.res.manage_item_lock_item
+import dev.nitrate.mobile.ui.res.manage_item_locked_against_refreshes
+import dev.nitrate.mobile.ui.res.manage_item_logged_for_admins
+import dev.nitrate.mobile.ui.res.manage_item_main_backdrop_set
+import dev.nitrate.mobile.ui.res.manage_item_make_main
+import dev.nitrate.mobile.ui.res.manage_item_manage
+import dev.nitrate.mobile.ui.res.manage_item_move_failed
+import dev.nitrate.mobile.ui.res.manage_item_new_image
+import dev.nitrate.mobile.ui.res.manage_item_no_matches
+import dev.nitrate.mobile.ui.res.manage_item_none
+import dev.nitrate.mobile.ui.res.manage_item_none_filtered
+import dev.nitrate.mobile.ui.res.manage_item_none_found
+import dev.nitrate.mobile.ui.res.manage_item_none_in_language
+import dev.nitrate.mobile.ui.res.manage_item_numbering
+import dev.nitrate.mobile.ui.res.manage_item_on_dark
+import dev.nitrate.mobile.ui.res.manage_item_on_light
+import dev.nitrate.mobile.ui.res.manage_item_open_on
+import dev.nitrate.mobile.ui.res.manage_item_person_name
+import dev.nitrate.mobile.ui.res.manage_item_person_role
+import dev.nitrate.mobile.ui.res.manage_item_picked
+import dev.nitrate.mobile.ui.res.manage_item_placement_done
+import dev.nitrate.mobile.ui.res.manage_item_play
+import dev.nitrate.mobile.ui.res.manage_item_reading_it
+import dev.nitrate.mobile.ui.res.manage_item_refresh
+import dev.nitrate.mobile.ui.res.manage_item_refresh_failed
+import dev.nitrate.mobile.ui.res.manage_item_refresh_started
+import dev.nitrate.mobile.ui.res.manage_item_regenerate_thumbnails
+import dev.nitrate.mobile.ui.res.manage_item_remove
+import dev.nitrate.mobile.ui.res.manage_item_replace_images
+import dev.nitrate.mobile.ui.res.manage_item_replaces_current
+import dev.nitrate.mobile.ui.res.manage_item_save_changes
+import dev.nitrate.mobile.ui.res.manage_item_saved
+import dev.nitrate.mobile.ui.res.manage_item_saving
+import dev.nitrate.mobile.ui.res.manage_item_search
+import dev.nitrate.mobile.ui.res.manage_item_search_failed
+import dev.nitrate.mobile.ui.res.manage_item_search_images_failed
+import dev.nitrate.mobile.ui.res.manage_item_searching_by
+import dev.nitrate.mobile.ui.res.manage_item_set_image_failed
+import dev.nitrate.mobile.ui.res.manage_item_skip
+import dev.nitrate.mobile.ui.res.manage_item_specials_order
+import dev.nitrate.mobile.ui.res.manage_item_stop
+import dev.nitrate.mobile.ui.res.manage_item_studios
+import dev.nitrate.mobile.ui.res.manage_item_tab_details
+import dev.nitrate.mobile.ui.res.manage_item_tab_identify
+import dev.nitrate.mobile.ui.res.manage_item_tab_images
+import dev.nitrate.mobile.ui.res.manage_item_tab_refresh
+import dev.nitrate.mobile.ui.res.manage_item_tags
+import dev.nitrate.mobile.ui.res.manage_item_textless_only
+import dev.nitrate.mobile.ui.res.manage_item_the_image
+import dev.nitrate.mobile.ui.res.manage_item_theme_music
+import dev.nitrate.mobile.ui.res.manage_item_theme_none
+import dev.nitrate.mobile.ui.res.manage_item_theme_one_own
+import dev.nitrate.mobile.ui.res.manage_item_theme_one_series
+import dev.nitrate.mobile.ui.res.manage_item_theme_songs_own
+import dev.nitrate.mobile.ui.res.manage_item_theme_songs_series
+import dev.nitrate.mobile.ui.res.manage_item_upload
+import dev.nitrate.mobile.ui.res.manage_item_use_it
+import dev.nitrate.mobile.ui.res.manage_item_use_match
+import dev.nitrate.mobile.ui.res.manage_item_use_this
+import dev.nitrate.mobile.ui.res.save_failed
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
-private enum class ManageTab(val label: String) { DETAILS("Details"), IDENTIFY("Identify"), IMAGES("Images"), REFRESH("Refresh") }
+private enum class ManageTab(val label: StringResource) { DETAILS(Res.string.manage_item_tab_details), IDENTIFY(Res.string.manage_item_tab_identify), IMAGES(Res.string.manage_item_tab_images), REFRESH(Res.string.manage_item_tab_refresh) }
 
 /** Fields that can be locked against metadata refreshes, by Jellyfin's names. */
 /** Locks one field against refreshes (or shows it's locked with the whole item). */
@@ -100,7 +232,7 @@ private fun LockButton(meta: ItemMetadata, field: dev.nitrate.core.admin.Lockabl
     }) {
         Icon(
             androidx.compose.material.icons.Icons.Default.Lock,
-            if (locked) "${field.label}: locked (select to unlock)" else "${field.label}: lock against refreshes",
+            if (locked) stringResource(Res.string.manage_item_field_locked, field.label) else stringResource(Res.string.manage_item_field_lock, field.label),
             tint = if (locked) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
         )
     }
@@ -114,12 +246,12 @@ private fun LockButton(meta: ItemMetadata, field: dev.nitrate.core.admin.Lockabl
 private fun FilePathRow(path: String) {
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("File", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.manage_item_file), style = MaterialTheme.typography.titleSmall)
         Row(verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
                 Text(path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.TextButton(onClick = { platform.copy(path, "File path") }) { Text("Copy") }
+            androidx.compose.material3.TextButton(onClick = { platform.copy(path, "File path") }) { Text(stringResource(Res.string.manage_item_copy)) }
         }
     }
 }
@@ -134,23 +266,27 @@ private fun ThemeMusicInfoRow(actions: AppActions, item: MediaItem) {
     androidx.compose.runtime.DisposableEffect(item.id) { onDispose { if (playing) actions.container.themeMusic.stop() } }
     val i = info?.getOrNull()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Theme music", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.manage_item_theme_music), style = MaterialTheme.typography.titleSmall)
         when {
-            info == null -> Text("Checking…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            i == null -> Text("Could not check", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            info == null -> Text(stringResource(Res.string.manage_item_checking), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            i == null -> Text(stringResource(Res.string.manage_item_could_not_check), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             i.songs.isEmpty() -> Text(
-                "None · add a theme.mp3 to its folder",
+                stringResource(Res.string.manage_item_theme_none),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    (if (i.songs.size == 1) "“${i.songs.first().name}”" else "${i.songs.size} songs") + if (i.inheritedFrom(item.id) != null) " · from the series" else " · its own",
+                    if (i.inheritedFrom(item.id) != null) {
+                        if (i.songs.size == 1) stringResource(Res.string.manage_item_theme_one_series, i.songs.first().name) else pluralStringResource(Res.plurals.manage_item_theme_songs_series, i.songs.size, i.songs.size)
+                    } else {
+                        if (i.songs.size == 1) stringResource(Res.string.manage_item_theme_one_own, i.songs.first().name) else pluralStringResource(Res.plurals.manage_item_theme_songs_own, i.songs.size, i.songs.size)
+                    },
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
                 )
                 TextButton(onClick = {
                     if (playing) actions.container.themeMusic.stop() else actions.container.themeMusic.show(item.id)
                     playing = !playing
-                }) { Text(if (playing) "Stop" else "Play") }
+                }) { Text(if (playing) stringResource(Res.string.manage_item_stop) else stringResource(Res.string.manage_item_play)) }
             }
         }
     }
@@ -178,31 +314,31 @@ fun ManageItemScreen(actions: AppActions, itemId: String, images: Boolean = fals
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.manage_item_back)) }
                 Column(Modifier.weight(1f)) {
-                    Text("Manage", style = MaterialTheme.typography.labelLarge, color = accentColor())
+                    Text(stringResource(Res.string.manage_item_manage), style = MaterialTheme.typography.labelLarge, color = accentColor())
                     Text(item?.let { it.episodeLabel ?: it.name }.orEmpty(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (account?.let { !it.isAdmin && it.metadataEditor.isEditor } == true) Text(
-                        "Your changes are logged for admins",
+                        stringResource(Res.string.manage_item_logged_for_admins),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             PrimaryScrollableTabRow(selectedTabIndex = tab.ordinal, edgePadding = ScreenPadding) {
-                ManageTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(t.label) }) }
+                ManageTab.entries.forEach { t -> NitrateTab(tab == t, onClick = { tab = t }, text = { Text(stringResource(t.label)) }) }
             }
             if (fixRun.isNotEmpty()) Row(
                 Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 6.dp).background(accentColor().copy(alpha = 0.14f), RoundedCornerShape(10.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    if (step == null) "Fix run finished: ${fixRun.size} titles" else "Fixing ${at + 1} of ${fixRun.size} · ${step.title} · ${step.type.label.lowercase()}",
+                    if (step == null) pluralStringResource(Res.plurals.manage_item_fix_run_finished, fixRun.size, fixRun.size) else stringResource(Res.string.manage_item_fixing, at + 1, fixRun.size, step.title, step.type.label.lowercase()),
                     style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                if (step != null) TextButton(onClick = { at++ }) { Text("Skip ›") } else TextButton(onClick = { actions.nav.popBackStack() }) { Text("Done") }
+                if (step != null) TextButton(onClick = { at++ }) { Text(stringResource(Res.string.manage_item_skip)) } else TextButton(onClick = { actions.nav.popBackStack() }) { Text(stringResource(Res.string.manage_item_done)) }
             }
             val i = item
-            if (fixRun.isNotEmpty() && step == null) Text("All done", modifier = Modifier.padding(ScreenPadding))
+            if (fixRun.isNotEmpty() && step == null) Text(stringResource(Res.string.manage_item_all_done), modifier = Modifier.padding(ScreenPadding))
             else if (i == null) Loading() else when (tab) {
                 ManageTab.DETAILS -> MetadataEditor(actions, i, ::notify)
                 ManageTab.IDENTIFY -> IdentifyPane(actions, i, ::notify)
@@ -228,7 +364,7 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
     val meta = m
     when {
         loaded == null -> { Loading(); return }
-        meta == null -> { ErrorMessage("Could not load metadata: ${loaded?.exceptionOrNull()?.message}"); return }
+        meta == null -> { ErrorMessage(stringResource(Res.string.manage_item_load_metadata_failed, loaded?.exceptionOrNull()?.message.toString())); return }
     }
     meta!!
     val episodic = item.kind == ItemKind.EPISODE || item.kind == ItemKind.SEASON
@@ -237,52 +373,52 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             meta.path?.let { FilePathRow(it) }
             ThemeMusicInfoRow(actions, item)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Field("Title", meta.name, Modifier.weight(1f)) { m = meta.copy(name = it) }
+                Field(stringResource(Res.string.manage_item_field_title), meta.name, Modifier.weight(1f)) { m = meta.copy(name = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.NAME) { m = it }
             }
-            Field("Original title", meta.originalTitle.orEmpty()) { m = meta.copy(originalTitle = it) }
-            Field("Sort title", meta.sortName.orEmpty()) { m = meta.copy(sortName = it) }
-            Field("Tagline", meta.tagline.orEmpty()) { m = meta.copy(tagline = it) }
+            Field(stringResource(Res.string.manage_item_field_original_title), meta.originalTitle.orEmpty()) { m = meta.copy(originalTitle = it) }
+            Field(stringResource(Res.string.manage_item_field_sort_title), meta.sortName.orEmpty()) { m = meta.copy(sortName = it) }
+            Field(stringResource(Res.string.manage_item_field_tagline), meta.tagline.orEmpty()) { m = meta.copy(tagline = it) }
             Row(verticalAlignment = Alignment.Top) {
-                Field("Overview", meta.overview.orEmpty(), Modifier.weight(1f), lines = 5) { m = meta.copy(overview = it) }
+                Field(stringResource(Res.string.manage_item_field_overview), meta.overview.orEmpty(), Modifier.weight(1f), lines = 5) { m = meta.copy(overview = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.OVERVIEW) { m = it }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Year", meta.productionYear?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(productionYear = it.toIntOrNull()) }
-                Field("Released (YYYY-MM-DD)", meta.premiereDate.orEmpty(), Modifier.weight(2f)) { m = meta.copy(premiereDate = it) }
+                Field(stringResource(Res.string.manage_item_field_year), meta.productionYear?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(productionYear = it.toIntOrNull()) }
+                Field(stringResource(Res.string.manage_item_field_released), meta.premiereDate.orEmpty(), Modifier.weight(2f)) { m = meta.copy(premiereDate = it) }
             }
-            if (item.kind == ItemKind.SERIES) Field("Ended (YYYY-MM-DD)", meta.endDate.orEmpty()) { m = meta.copy(endDate = it) }
+            if (item.kind == ItemKind.SERIES) Field(stringResource(Res.string.manage_item_field_ended), meta.endDate.orEmpty()) { m = meta.copy(endDate = it) }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Field("Age rating", meta.officialRating.orEmpty(), Modifier.weight(1f)) { m = meta.copy(officialRating = it) }
+                Field(stringResource(Res.string.manage_item_field_age_rating), meta.officialRating.orEmpty(), Modifier.weight(1f)) { m = meta.copy(officialRating = it) }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.OFFICIAL_RATING) { m = it }
-                Field("Rating", meta.communityRating?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(communityRating = it.toFloatOrNull()) }
-                Field("Critics %", meta.criticRating?.toInt()?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(criticRating = it.toFloatOrNull()) }
+                Field(stringResource(Res.string.manage_item_field_rating), meta.communityRating?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(communityRating = it.toFloatOrNull()) }
+                Field(stringResource(Res.string.manage_item_field_critics), meta.criticRating?.toInt()?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(criticRating = it.toFloatOrNull()) }
             }
             if (episodic) {
-                Text("Numbering", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.manage_item_numbering), style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (item.kind == ItemKind.EPISODE) Field("Season", meta.parentIndexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(parentIndexNumber = it.toIntOrNull()) }
-                    Field(if (item.kind == ItemKind.EPISODE) "Episode" else "Season", meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(indexNumber = it.toIntOrNull()) }
+                    if (item.kind == ItemKind.EPISODE) Field(stringResource(Res.string.manage_item_field_season), meta.parentIndexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(parentIndexNumber = it.toIntOrNull()) }
+                    Field(if (item.kind == ItemKind.EPISODE) stringResource(Res.string.manage_item_field_episode) else stringResource(Res.string.manage_item_field_season), meta.indexNumber?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(indexNumber = it.toIntOrNull()) }
                 }
                 if (item.kind == ItemKind.EPISODE) {
-                    Text("Specials: viewing order", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.manage_item_specials_order), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Field("Airs before season", meta.airsBeforeSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeSeason = it.toIntOrNull()) }
-                        Field("…episode", meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
-                        Field("Airs after season", meta.airsAfterSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsAfterSeason = it.toIntOrNull()) }
+                        Field(stringResource(Res.string.manage_item_field_airs_before_season), meta.airsBeforeSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeSeason = it.toIntOrNull()) }
+                        Field(stringResource(Res.string.manage_item_field_airs_before_episode), meta.airsBeforeEpisode?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsBeforeEpisode = it.toIntOrNull()) }
+                        Field(stringResource(Res.string.manage_item_field_airs_after_season), meta.airsAfterSeason?.toString().orEmpty(), Modifier.weight(1f), number = true) { m = meta.copy(airsAfterSeason = it.toIntOrNull()) }
                     }
                 }
             }
             Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) { ChipList("Genres", meta.genres) { m = meta.copy(genres = it) } }
+                Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_genres), meta.genres) { m = meta.copy(genres = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.GENRES) { m = it }
             }
             Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) { ChipList("Tags", meta.tags) { m = meta.copy(tags = it) } }
+                Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_tags), meta.tags) { m = meta.copy(tags = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.TAGS) { m = it }
             }
             Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) { ChipList("Studios", meta.studios) { m = meta.copy(studios = it) } }
+                Column(Modifier.weight(1f)) { ChipList(stringResource(Res.string.manage_item_studios), meta.studios) { m = meta.copy(studios = it) } }
                 LockButton(meta, dev.nitrate.core.admin.LockableField.STUDIOS) { m = it }
             }
             Row(verticalAlignment = Alignment.Top) {
@@ -292,13 +428,13 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             ProviderIdsEditor(actions, item, meta.providerIds, meta.links) { m = meta.copy(providerIds = it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Lock this item", style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.manage_item_lock_item), style = MaterialTheme.typography.bodyLarge)
                 }
-                Switch(checked = meta.lockData, onCheckedChange = { m = meta.copy(lockData = it) }, modifier = Modifier.labelled("Lock this item"))
+                Switch(checked = meta.lockData, onCheckedChange = { m = meta.copy(lockData = it) }, modifier = Modifier.labelled(stringResource(Res.string.manage_item_lock_item)))
             }
             if (!meta.lockData) {
                 // Every field Jellyfin can lock on its own (the lock icons above, plus two not edited here).
-                Text("Locked against refreshes", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.manage_item_locked_against_refreshes), style = MaterialTheme.typography.titleSmall)
                 val locked = meta.lockedFields.mapNotNull(dev.nitrate.core.admin.LockableField::of).toSet()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.admin.LockableField.entries.forEach { f ->
@@ -311,13 +447,13 @@ private fun MetadataEditor(actions: AppActions, item: MediaItem, notify: (String
             Spacer(Modifier.height(8.dp))
         }
         Box(Modifier.fillMaxWidth().padding(ScreenPadding)) {
-            PillButton(if (saving) "Saving…" else "Save changes", null, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
+            PillButton(if (saving) stringResource(Res.string.manage_item_saving) else stringResource(Res.string.manage_item_save_changes), null, primary = true, modifier = Modifier.fillMaxWidth(), onClick = {
                 if (saving) return@PillButton
                 saving = true
                 scope.launch {
                     runCatching { server.saveMetadata(meta) }
-                        .onSuccess { notify("Saved") }
-                        .onFailure { notify("Could not save: ${it.message}") }
+                        .onSuccess { notify(getString(Res.string.manage_item_saved)) }
+                        .onFailure { notify(getString(Res.string.save_failed, it.message.toString())) }
                     saving = false
                 }
             })
@@ -345,15 +481,15 @@ private fun ChipList(title: String, values: List<String>, onChange: (List<String
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            values.forEach { v -> InputChip(selected = false, onClick = { onChange(values - v) }, label = { Text(v) }, trailingIcon = { Icon(Icons.Default.Close, "Remove $v", Modifier.size(16.dp)) }) }
+            values.forEach { v -> InputChip(selected = false, onClick = { onChange(values - v) }, label = { Text(v) }, trailingIcon = { Icon(Icons.Default.Close, stringResource(Res.string.manage_item_remove, v), Modifier.size(16.dp)) }) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(adding, { adding = it }, placeholder = { Text("Add ${title.lowercase().removeSuffix("s")}") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(adding, { adding = it }, placeholder = { Text(stringResource(Res.string.manage_item_chip_add, title.lowercase().removeSuffix("s"))) }, singleLine = true, modifier = Modifier.weight(1f))
             IconButton(onClick = {
                 val v = adding.trim()
                 if (v.isNotEmpty() && v !in values) onChange(values + v)
                 adding = ""
-            }) { Icon(Icons.Default.Add, "Add") }
+            }) { Icon(Icons.Default.Add, stringResource(Res.string.manage_item_add)) }
         }
     }
 }
@@ -364,19 +500,19 @@ private fun PeopleEditor(people: List<PersonCredit>, onChange: (List<PersonCredi
     var role by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("Actor") }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Cast & crew", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.manage_item_cast_crew), style = MaterialTheme.typography.titleSmall)
         people.forEachIndexed { i, p ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.bodyLarge)
                     Text(listOfNotNull(p.type, p.role).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClick = { onChange(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, "Remove ${p.name}") }
+                IconButton(onClick = { onChange(people.filterIndexed { j, _ -> j != i }) }) { Icon(Icons.Default.Delete, stringResource(Res.string.manage_item_remove, p.name)) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it }, placeholder = { Text("Name") }, singleLine = true, modifier = Modifier.weight(1f))
-            OutlinedTextField(role, { role = it }, placeholder = { Text("Role") }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(name, { name = it }, placeholder = { Text(stringResource(Res.string.manage_item_person_name)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(role, { role = it }, placeholder = { Text(stringResource(Res.string.manage_item_person_role)) }, singleLine = true, modifier = Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -385,7 +521,7 @@ private fun PeopleEditor(people: List<PersonCredit>, onChange: (List<PersonCredi
             TextButton(enabled = name.isNotBlank(), onClick = {
                 onChange(people + PersonCredit(name.trim(), role.trim().ifBlank { null }, type))
                 name = ""; role = ""
-            }) { Text("Add") }
+            }) { Text(stringResource(Res.string.manage_item_add)) }
         }
     }
 }
@@ -401,13 +537,13 @@ private fun ProviderIdsEditor(actions: AppActions, item: MediaItem, ids: Map<Str
     val fields = dev.nitrate.core.admin.ExternalIds.fields(accepted.ifEmpty { listOf("Tmdb", "Imdb", "Tvdb").map { dev.nitrate.core.admin.ExternalIdField(it, it, null) } }, ids)
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("External IDs", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.manage_item_external_ids), style = MaterialTheme.typography.titleSmall)
         fields.forEach { f ->
             val value = ids.entries.firstOrNull { it.key.equals(f.key, ignoreCase = true) }?.value.orEmpty()
             Field(f.label, value) { v -> onChange(ids.filterKeys { !it.equals(f.key, ignoreCase = true) } + (if (v.isBlank()) emptyMap() else mapOf(f.key to v.trim()))) }
         }
         if (links.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            links.forEach { (name, url) -> androidx.compose.material3.AssistChip(onClick = { platform.openUrl(url) }, label = { Text("Open on $name") }) }
+            links.forEach { (name, url) -> androidx.compose.material3.AssistChip(onClick = { platform.openUrl(url) }, label = { Text(stringResource(Res.string.manage_item_open_on, name)) }) }
         }
     }
 }
@@ -436,30 +572,30 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
     }
     LaunchedEffect(Unit) { if (supported) search() }
     if (!supported) {
-        ErrorMessage("Identify works on movies, shows and collections. For an episode, identify its show.")
+        ErrorMessage(stringResource(Res.string.manage_item_identify_unsupported))
         return
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(name, { name = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.weight(2f))
-            OutlinedTextField(year, { year = it }, label = { Text("Year") }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            IconButton(onClick = ::search) { if (searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, "Search") }
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.manage_item_field_title)) }, singleLine = true, modifier = Modifier.weight(2f))
+            OutlinedTextField(year, { year = it }, label = { Text(stringResource(Res.string.manage_item_field_year)) }, singleLine = true, modifier = Modifier.weight(1f), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            IconButton(onClick = ::search) { if (searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Icon(Icons.Default.Search, stringResource(Res.string.manage_item_search)) }
         }
         OutlinedTextField(
             byId, { byId = it }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(horizontal = ScreenPadding),
-            label = { Text("Or an ID or link") },
-            placeholder = { Text(if (item.kind == ItemKind.SERIES) "tt0944947, a TVDb number, or a themoviedb.org link" else "tt9652782, a TMDb number, or a themoviedb.org link") },
+            label = { Text(stringResource(Res.string.manage_item_id_or_link)) },
+            placeholder = { Text(if (item.kind == ItemKind.SERIES) stringResource(Res.string.manage_item_id_hint_series) else stringResource(Res.string.manage_item_id_hint_movie)) },
             supportingText = if (byId.isBlank()) null else ({
                 val id = dev.nitrate.core.admin.ExternalIds.guess(byId, digitsAre = if (item.kind == ItemKind.SERIES) "Tvdb" else "Tmdb")
-                Text(id?.let { "Searching by ${it.first} ${it.second}" } ?: "Not an ID or link Nitrate recognises")
+                Text(id?.let { stringResource(Res.string.manage_item_searching_by, it.first, it.second) } ?: stringResource(Res.string.manage_item_id_not_recognised))
             }),
             keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { search() }),
         )
         val list = results?.getOrNull()
         when {
-            results?.isFailure == true -> ErrorMessage("Search failed: ${results?.exceptionOrNull()?.message}")
-            list != null && list.isEmpty() -> Text("No matches", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
+            results?.isFailure == true -> ErrorMessage(stringResource(Res.string.manage_item_search_failed, results?.exceptionOrNull()?.message.toString()))
+            list != null && list.isEmpty() -> Text(stringResource(Res.string.manage_item_no_matches), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding))
             list != null -> LazyColumn(contentPadding = PaddingValues(ScreenPadding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(list) { r ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainer).clickable { applying = r }.padding(10.dp)) {
@@ -482,13 +618,13 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
         var replaceImages by remember { mutableStateOf(true) }
         NitrateDialog(
             onDismissRequest = { applying = null },
-            title = { Text("Use “${match.name}”?") },
+            title = { Text(stringResource(Res.string.manage_item_use_match, match.name)) },
             text = {
                 Column {
-                    match.providerName?.let { Text("From $it") }
+                    match.providerName?.let { Text(stringResource(Res.string.manage_item_from_provider, it)) }
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                        Text("Replace existing images", modifier = Modifier.weight(1f))
-                        Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled("Replace existing images"))
+                        Text(stringResource(Res.string.manage_item_replace_images), modifier = Modifier.weight(1f))
+                        Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled(stringResource(Res.string.manage_item_replace_images)))
                     }
                 }
             },
@@ -497,12 +633,12 @@ private fun IdentifyPane(actions: AppActions, item: MediaItem, notify: (String) 
                     applying = null
                     scope.launch {
                         runCatching { server.applyMatch(item.id, match, replaceImages) }
-                            .onSuccess { notify("Identified as ${match.name}") }
-                            .onFailure { notify("Could not apply: ${it.message}") }
+                            .onSuccess { notify(getString(Res.string.manage_item_identified_as, match.name)) }
+                            .onFailure { notify(getString(Res.string.manage_item_apply_failed, it.message.toString())) }
                     }
-                }) { Text("Apply") }
+                }) { Text(stringResource(Res.string.manage_item_apply)) }
             },
-            dismissButton = { TextButton(onClick = { applying = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { applying = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -529,8 +665,8 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     fun place(type: ImageType, placement: dev.nitrate.core.admin.ImagePlacement, add: suspend () -> Unit) {
         scope.launch {
             runCatching { dev.nitrate.core.admin.ImagePlacing.place(server, item.id, type, placement, add) }
-                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) "${placement.label}: done" else "Image set"); reload++; onPlaced() }
-                .onFailure { notify("Could not set the image: ${it.message}") }
+                .onSuccess { notify(if (dev.nitrate.core.admin.ImagePlacing.holdsSeveral(type)) getString(Res.string.manage_item_placement_done, placement.label) else getString(Res.string.manage_item_image_set)); reload++; onPlaced() }
+                .onFailure { notify(getString(Res.string.manage_item_set_image_failed, it.message.toString())) }
         }
     }
     val picker = dev.nitrate.mobile.platform.rememberImagePicker { bytes, mime ->
@@ -541,7 +677,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     }
     val list = images?.getOrNull()
     if (list == null) {
-        if (images?.isFailure == true) ErrorMessage("Could not load images: ${images?.exceptionOrNull()?.message}") else Loading()
+        if (images?.isFailure == true) ErrorMessage(stringResource(Res.string.manage_item_load_images_failed, images?.exceptionOrNull()?.message.toString())) else Loading()
         return
     }
     // The kinds the providers have for this title, and any the title already has.
@@ -555,16 +691,16 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(type.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { browsing = type }) { Text(if (several) "Add found" else "Find") }
-                    TextButton(onClick = { linking = type }) { Text("Link") }
+                    TextButton(onClick = { browsing = type }) { Text(if (several) stringResource(Res.string.manage_item_add_found) else stringResource(Res.string.manage_item_find)) }
+                    TextButton(onClick = { linking = type }) { Text(stringResource(Res.string.manage_item_link)) }
                     TextButton(onClick = {
                         uploadType = type
                         picker()
-                    }) { Text(if (several) "Add yours" else "Upload") }
+                    }) { Text(if (several) stringResource(Res.string.manage_item_add_yours) else stringResource(Res.string.manage_item_upload)) }
                 }
-                Text("Best size: ${dev.nitrate.core.admin.RemoteImages.spec(type, episode).line}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.manage_item_best_size, dev.nitrate.core.admin.RemoteImages.spec(type, episode).line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (ofType.isEmpty()) {
-                    Text("None", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.manage_item_none), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 } else {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         items(ofType, key = { "${it.type}-${it.index}" }) { img ->
@@ -574,24 +710,24 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                                     val short = dev.nitrate.core.admin.RemoteImages.shortfall(type, img.width, img.height, episode)
                                     val small = short != null
                                     Text(
-                                        listOfNotNull(dev.nitrate.core.admin.RemoteImages.size(img.width, img.height), short?.let { "small: $it" }, "main".takeIf { several && (img.index ?: 0) == 0 }).joinToString(" · "),
+                                        listOfNotNull(dev.nitrate.core.admin.RemoteImages.size(img.width, img.height), short?.let { stringResource(Res.string.manage_item_image_small, it) }, stringResource(Res.string.manage_item_image_main).takeIf { several && (img.index ?: 0) == 0 }).joinToString(" · "),
                                         style = MaterialTheme.typography.labelSmall, color = if (small) Color(0xFFFFC266) else Color.White,
                                         modifier = Modifier.align(Alignment.BottomStart).background(Color(0x99000000)).padding(horizontal = 6.dp, vertical = 2.dp),
                                     )
                                     IconButton(onClick = {
                                         scope.launch {
-                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify("Could not delete: ${it.message}") }
+                                            runCatching { server.deleteImage(item.id, img.type, img.index) }.onSuccess { reload++ }.onFailure { notify(getString(Res.string.manage_item_delete_failed, it.message.toString())) }
                                         }
                                     }, modifier = Modifier.align(Alignment.TopEnd)) {
-                                        Icon(Icons.Default.Delete, "Delete", tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp))
+                                        Icon(Icons.Default.Delete, stringResource(Res.string.manage_item_delete), tint = Color.White, modifier = Modifier.background(Color(0x99000000), RoundedCornerShape(50)).padding(4.dp))
                                     }
                                 }
                                 val index = img.index
                                 if (several && index != null && index > 0) TextButton(onClick = {
                                     scope.launch {
-                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify("Main backdrop set"); reload++ }.onFailure { notify("Could not move it: ${it.message}") }
+                                        runCatching { server.moveImage(item.id, type, index, 0) }.onSuccess { notify(getString(Res.string.manage_item_main_backdrop_set)); reload++ }.onFailure { notify(getString(Res.string.manage_item_move_failed, it.message.toString())) }
                                     }
-                                }) { Text("Make main") }
+                                }) { Text(stringResource(Res.string.manage_item_make_main)) }
                             }
                         }
                     }
@@ -618,7 +754,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
     placing?.let { (type, add) ->
         NitrateDialog(
             onDismissRequest = { placing = null },
-            title = { Text("New ${type.label.lowercase().removeSuffix("s")}") },
+            title = { Text(stringResource(Res.string.manage_item_new_image, type.label.lowercase().removeSuffix("s"))) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     dev.nitrate.core.admin.ImagePlacement.entries.forEach { p ->
@@ -629,7 +765,7 @@ private fun ImagesPane(actions: AppActions, item: MediaItem, openOn: ImageType? 
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { placing = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { placing = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -661,33 +797,33 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = dev.nitrate.mobile.platform.fullScreenDialog()) {
         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing)) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, "Close") }
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
                 // The title keeps the line's width; the note goes under it rather than squeezing it onto two lines.
                 Column(Modifier.weight(1f)) {
-                    Text("${type.label} from providers", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
-                    if (type != ImageType.BACKDROP) Text("Replaces the current one", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.manage_item_from_providers, type.label), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                    if (type != ImageType.BACKDROP) Text(stringResource(Res.string.manage_item_replaces_current), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (type == ImageType.BACKDROP) TextButton(onClick = onDismiss) { Text("Done") }
+                if (type == ImageType.BACKDROP) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.manage_item_done)) }
             }
             androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.FilterChip(provider == null, { provider = null }, label = { Text("All providers") })
+                androidx.compose.material3.FilterChip(provider == null, { provider = null }, label = { Text(stringResource(Res.string.manage_item_all_providers)) })
                 providers.forEach { p -> androidx.compose.material3.FilterChip(provider == p, { provider = p }, label = { Text(p) }) }
-                androidx.compose.material3.FilterChip(allLanguages, { allLanguages = !allLanguages }, label = { Text("All languages") })
-                androidx.compose.material3.FilterChip(textlessOnly, { textlessOnly = !textlessOnly }, label = { Text("Textless only") })
-                androidx.compose.material3.FilterChip(hideSmall, { hideSmall = !hideSmall }, label = { Text("Hide small") })
+                androidx.compose.material3.FilterChip(allLanguages, { allLanguages = !allLanguages }, label = { Text(stringResource(Res.string.manage_item_all_languages)) })
+                androidx.compose.material3.FilterChip(textlessOnly, { textlessOnly = !textlessOnly }, label = { Text(stringResource(Res.string.manage_item_textless_only)) })
+                androidx.compose.material3.FilterChip(hideSmall, { hideSmall = !hideSmall }, label = { Text(stringResource(Res.string.manage_item_hide_small)) })
             }
-            Text("Best size: ${dev.nitrate.core.admin.RemoteImages.spec(type, episode).line}",
+            Text(stringResource(Res.string.manage_item_best_size, dev.nitrate.core.admin.RemoteImages.spec(type, episode).line),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = ScreenPadding, vertical = 4.dp))
             val list = found?.getOrNull()?.filter {
                 (!textlessOnly || dev.nitrate.core.admin.RemoteImages.isTextless(it)) && !(hideSmall && dev.nitrate.core.admin.RemoteImages.isSmall(type, it.width, it.height, episode))
             }
             when {
                 found == null -> Loading()
-                list == null -> ErrorMessage("Could not search: ${found?.exceptionOrNull()?.message}")
+                list == null -> ErrorMessage(stringResource(Res.string.manage_item_search_images_failed, found?.exceptionOrNull()?.message.toString()))
                 list.isEmpty() -> Text(
-                    if (textlessOnly || hideSmall) "None left with these filters"
-                    else if (allLanguages) "No ${type.label.lowercase()} found. The server may not have internet access or a matching provider ID."
-                    else "None in the server's metadata language. Try \"All languages\".",
+                    if (textlessOnly || hideSmall) stringResource(Res.string.manage_item_none_filtered)
+                    else if (allLanguages) stringResource(Res.string.manage_item_none_found, type.label.lowercase())
+                    else stringResource(Res.string.manage_item_none_in_language),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(ScreenPadding),
                 )
                 else -> LazyVerticalGrid(GridCells.Adaptive(if (type == ImageType.PRIMARY) 110.dp else 200.dp), contentPadding = PaddingValues(ScreenPadding),
@@ -699,7 +835,7 @@ private fun RemoteImagesDialog(actions: AppActions, item: MediaItem, type: Image
                             Box(Modifier.fillMaxWidth().aspectRatio(img.width?.let { w -> img.height?.let { h -> w.toFloat() / h } } ?: 1f).clip(RoundedCornerShape(10.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp))) {
                                 AsyncImage(img.thumbnailUrl ?: img.url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                if (img.url in picked) Text("Picked", style = MaterialTheme.typography.labelMedium, color = Color.White,
+                                if (img.url in picked) Text(stringResource(Res.string.manage_item_picked), style = MaterialTheme.typography.labelMedium, color = Color.White,
                                     modifier = Modifier.align(Alignment.Center).background(Color(0xCC000000), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp))
                                 Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode), style = MaterialTheme.typography.labelSmall,
                                     color = if (small) Color(0xFFFFC266) else Color.White, maxLines = 2,
@@ -732,22 +868,22 @@ private fun FromLink(actions: AppActions, item: MediaItem, type: ImageType, onUs
     val shown = dev.nitrate.core.admin.RemoteImages.sized(RemoteImage(url, null, "Link", null, null, null, null), facts)
     NitrateDialog(
         onDismissRequest = onCancel,
-        title = { Text("${type.label} from a link") },
+        title = { Text(stringResource(Res.string.manage_item_from_link, type.label)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, label = { Text("Image address") }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
+                androidx.compose.material3.OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(Res.string.manage_item_image_address)) }, placeholder = { Text("https://…") }, modifier = Modifier.fillMaxWidth())
                 if (url.isNotEmpty() && problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 if (problem == null) {
                     Box(Modifier.fillMaxWidth().aspectRatio(shown.width?.let { w -> shown.height?.let { h -> (w.toFloat() / h).coerceIn(0.5f, 3f) } } ?: 1.5f).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
-                        AsyncImage(url, "The ${type.label.lowercase()} at that address", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        AsyncImage(url, stringResource(Res.string.manage_item_image_at_address, type.label.lowercase()), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                     }
-                    Text(if (facts == null) "Reading it…" else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodySmall)
-                    Text("Best size: " + dev.nitrate.core.admin.RemoteImages.spec(type, episode).line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (facts == null) stringResource(Res.string.manage_item_reading_it) else dev.nitrate.core.admin.RemoteImages.band(type, shown, episode).removePrefix("Link · Textless · "), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.manage_item_best_size, dev.nitrate.core.admin.RemoteImages.spec(type, episode).line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onUse(url) }, enabled = problem == null) { Text("Use it") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onUse(url) }, enabled = problem == null) { Text(stringResource(Res.string.manage_item_use_it)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -763,17 +899,17 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(Icons.Default.Close, "Back") }
-                Text("How this ${type.label.lowercase()} looks", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                IconButton(onClick = onBack) { Icon(Icons.Default.Close, stringResource(Res.string.manage_item_back)) }
+                Text(stringResource(Res.string.manage_item_how_it_looks, type.label.lowercase()), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.Black)) {
                 AsyncImage(actions.server.backdropUrl(item), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0x99000000), Color.Transparent))))
-                AsyncImage(img.url, "The ${type.label.lowercase()}", contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
+                AsyncImage(img.url, stringResource(Res.string.manage_item_the_image, type.label.lowercase()), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart,
                     modifier = Modifier.align(Alignment.BottomStart).padding(16.dp).fillMaxWidth(0.5f).aspectRatio(2.6f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("On dark" to Color(0xFF101114), "On light" to Color(0xFFE9E6E0)).forEach { (label, bg) ->
+                listOf(stringResource(Res.string.manage_item_on_dark) to Color(0xFF101114), stringResource(Res.string.manage_item_on_light) to Color(0xFFE9E6E0)).forEach { (label, bg) ->
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(bg).padding(10.dp)) {
@@ -784,8 +920,8 @@ fun LogoPreview(actions: AppActions, item: MediaItem, type: ImageType, img: Remo
             }
             Text(dev.nitrate.core.admin.RemoteImages.band(type, img, episode), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                androidx.compose.material3.Button(onClick = onUse) { Text("Use this ${type.label.lowercase()}") }
-                androidx.compose.material3.OutlinedButton(onClick = onBack) { Text("Back") }
+                androidx.compose.material3.Button(onClick = onUse) { Text(stringResource(Res.string.manage_item_use_this, type.label.lowercase())) }
+                androidx.compose.material3.OutlinedButton(onClick = onBack) { Text(stringResource(Res.string.manage_item_back)) }
             }
         }
     }
@@ -805,18 +941,18 @@ private fun RefreshPane(actions: AppActions, item: MediaItem, notify: (String) -
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Replace existing images", modifier = Modifier.weight(1f))
-            Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled("Replace existing images"))
+            Text(stringResource(Res.string.manage_item_replace_images), modifier = Modifier.weight(1f))
+            Switch(checked = replaceImages, onCheckedChange = { replaceImages = it }, modifier = Modifier.labelled(stringResource(Res.string.manage_item_replace_images)))
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Regenerate scrubbing thumbnails", Modifier.weight(1f))
-            Switch(checked = trickplay, onCheckedChange = { trickplay = it }, modifier = Modifier.labelled("Regenerate scrubbing thumbnails"))
+            Text(stringResource(Res.string.manage_item_regenerate_thumbnails), Modifier.weight(1f))
+            Switch(checked = trickplay, onCheckedChange = { trickplay = it }, modifier = Modifier.labelled(stringResource(Res.string.manage_item_regenerate_thumbnails)))
         }
-        PillButton("Refresh", Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), onClick = {
+        PillButton(stringResource(Res.string.manage_item_refresh), Icons.Default.Refresh, primary = true, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), onClick = {
             scope.launch {
                 runCatching { actions.server.refreshItem(item.id, mode, replaceImages, trickplay) }
-                    .onSuccess { notify("Refresh started on the server") }
-                    .onFailure { notify("Could not refresh: ${it.message}") }
+                    .onSuccess { notify(getString(Res.string.manage_item_refresh_started)) }
+                    .onFailure { notify(getString(Res.string.manage_item_refresh_failed, it.message.toString())) }
             }
         })
         val account by actions.container.account.collectAsState()
@@ -844,7 +980,7 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
         scope.launch {
             runCatching { actions.server.creditsReport(item.id) }
                 .onSuccess { report = it; error = null }
-                .onFailure { error = "Could not check: ${it.message}" }
+                .onFailure { error = getString(Res.string.manage_item_credits_check_failed, it.message.toString()) }
             asking = false
         }
     }
@@ -852,11 +988,11 @@ private fun CreditsCheck(actions: AppActions, item: MediaItem) {
         if (report?.reading == true) { kotlinx.coroutines.delay(dev.nitrate.core.playback.CreditsReport.RECHECK_MS); ask() }
     }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Credits check", style = MaterialTheme.typography.titleSmall)
-        PillButton(if (asking) "Checking…" else "Check now", null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { if (!asking) ask() })
+        Text(stringResource(Res.string.manage_item_credits_check), style = MaterialTheme.typography.titleSmall)
+        PillButton(if (asking) stringResource(Res.string.manage_item_checking) else stringResource(Res.string.manage_item_check_now), null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { if (!asking) ask() })
         report?.let { r ->
             Text(r.summary(), style = MaterialTheme.typography.bodyMedium)
-            if (r.rows > 0) PillButton("Copy report", null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { platform.copy(r.json, "Credits report") })
+            if (r.rows > 0) PillButton(stringResource(Res.string.manage_item_copy_report), null, primary = false, modifier = Modifier.fillMaxWidth(), onClick = { platform.copy(r.json, "Credits report") })
         }
         error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
     }

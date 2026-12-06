@@ -23,6 +23,42 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.DesktopPlayback
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.desktop_player_more_audio_sync
+import dev.nitrate.mobile.ui.res.desktop_player_more_audio_sync_hint
+import dev.nitrate.mobile.ui.res.desktop_player_more_find_subtitles
+import dev.nitrate.mobile.ui.res.desktop_player_more_find_subtitles_detail
+import dev.nitrate.mobile.ui.res.desktop_player_more_find_subtitles_more
+import dev.nitrate.mobile.ui.res.desktop_player_more_in_sync
+import dev.nitrate.mobile.ui.res.desktop_player_more_minutes
+import dev.nitrate.mobile.ui.res.desktop_player_more_normal
+import dev.nitrate.mobile.ui.res.desktop_player_more_play_on
+import dev.nitrate.mobile.ui.res.desktop_player_more_play_on_detail
+import dev.nitrate.mobile.ui.res.desktop_player_more_play_on_more
+import dev.nitrate.mobile.ui.res.desktop_player_more_sleep_end_of_this
+import dev.nitrate.mobile.ui.res.desktop_player_more_sleep_stops_at
+import dev.nitrate.mobile.ui.res.desktop_player_more_sleep_timer
+import dev.nitrate.mobile.ui.res.desktop_player_more_subtitle_timing
+import dev.nitrate.mobile.ui.res.desktop_player_more_subtitle_timing_hint
+import dev.nitrate.mobile.ui.res.desktop_player_more_title_more
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.desktop_player_more_back
+import dev.nitrate.mobile.ui.res.desktop_player_more_bitstream
+import dev.nitrate.mobile.ui.res.desktop_player_more_bitstream_note
+import dev.nitrate.mobile.ui.res.desktop_player_more_end_of_this
+import dev.nitrate.mobile.ui.res.desktop_player_more_from_next_video
+import dev.nitrate.mobile.ui.res.desktop_player_more_hardware_decoding
+import dev.nitrate.mobile.ui.res.desktop_player_more_media_info
+import dev.nitrate.mobile.ui.res.desktop_player_more_media_overlay
+import dev.nitrate.mobile.ui.res.desktop_player_more_no_bitstream_note
+import dev.nitrate.mobile.ui.res.desktop_player_more_off
+import dev.nitrate.mobile.ui.res.desktop_player_more_reset
+import dev.nitrate.mobile.ui.res.desktop_player_more_second_subtitles
+import dev.nitrate.mobile.ui.res.desktop_player_more_send_report
+import dev.nitrate.mobile.ui.res.desktop_player_more_sound
+import dev.nitrate.mobile.ui.res.desktop_player_more_speed
+import dev.nitrate.mobile.ui.res.desktop_player_more_this_pc
 
 /**
  * The desktop player's More: speed, sleep timer, a second subtitle at the top, sound and subtitle
@@ -81,7 +117,7 @@ fun DesktopPlayerMore(
     }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text(when (page) { MorePage.MAIN -> "More"; MorePage.SUBTITLES -> "Find subtitles"; MorePage.PLAY_ON -> "Play on another device" }) },
+        title = { Text(when (page) { MorePage.MAIN -> stringResource(Res.string.desktop_player_more_title_more); MorePage.SUBTITLES -> stringResource(Res.string.desktop_player_more_find_subtitles); MorePage.PLAY_ON -> stringResource(Res.string.desktop_player_more_play_on) }) },
         text = {
             if (page != MorePage.MAIN) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { pageContent() }
@@ -93,7 +129,7 @@ fun DesktopPlayerMore(
                 val playback by session.container.playbackSettings.settings.collectAsState(null)
                 val sound = playback?.let(dev.nitrate.core.playback.SoundMode::of) ?: dev.nitrate.core.playback.SoundMode.NORMAL
                 val soundScope = androidx.compose.runtime.rememberCoroutineScope()
-                Text("Sound", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.desktop_player_more_sound), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     dev.nitrate.core.playback.SoundMode.entries.forEach { m ->
                         FilterChip(selected = sound == m, onClick = {
@@ -102,43 +138,43 @@ fun DesktopPlayerMore(
                     }
                 }
                 if (sound != dev.nitrate.core.playback.SoundMode.NORMAL && values.bitstream.isNotEmpty()) {
-                    Text("Nothing goes to the receiver untouched while this is on (from the next video).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(Res.string.desktop_player_more_no_bitstream_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("Speed", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.desktop_player_more_speed), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { s ->
-                        FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) "Normal" else "${s}×") })
+                        FilterChip(selected = speed == s, onClick = { session.setSpeed(s) }, label = { Text(if (s == 1f) stringResource(Res.string.desktop_player_more_normal) else "${s}×") })
                     }
                 }
                 Text(
-                    "Sleep timer" + (sleepAt?.let { " · stops at ${dev.nitrate.mobile.platform.formatTime(it)}" } ?: if (sleepAtEnd) " · end of this" else ""),
+                    sleepAt?.let { stringResource(Res.string.desktop_player_more_sleep_stops_at, dev.nitrate.mobile.platform.formatTime(it)) } ?: if (sleepAtEnd) stringResource(Res.string.desktop_player_more_sleep_end_of_this) else stringResource(Res.string.desktop_player_more_sleep_timer),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text("Off") })
+                    FilterChip(selected = sleepAt == null && !sleepAtEnd, onClick = { onSleep(null, false) }, label = { Text(stringResource(Res.string.desktop_player_more_off)) })
                     listOf(15, 30, 45, 60, 90).forEach { m ->
-                        FilterChip(selected = false, onClick = { onSleep(dev.nitrate.android.nowMs() + m * 60_000L, false) }, label = { Text("$m min") })
+                        FilterChip(selected = false, onClick = { onSleep(dev.nitrate.android.nowMs() + m * 60_000L, false) }, label = { Text(stringResource(Res.string.desktop_player_more_minutes, m)) })
                     }
-                    FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text("End of this") })
+                    FilterChip(selected = sleepAtEnd, onClick = { onSleep(null, true) }, label = { Text(stringResource(Res.string.desktop_player_more_end_of_this)) })
                 }
                 val choices = dev.nitrate.core.playback.SecondSubtitles.choices(plan.source, plan.subtitleIndex)
                 if (choices.isNotEmpty()) {
-                    Text("Second subtitles", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(Res.string.desktop_player_more_second_subtitles), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text("Off") })
+                        FilterChip(selected = second == null, onClick = { session.setSecondSubtitle(null) }, label = { Text(stringResource(Res.string.desktop_player_more_off)) })
                         choices.forEach { c ->
                             FilterChip(selected = second?.index == c.index, onClick = { session.setSecondSubtitle(c.index) }, label = { Text(c.title + (c.detail?.let { " · $it" } ?: "")) })
                         }
                     }
                 }
-                Timing("Audio sync", audioDelay, "+ plays the audio later", session::setAudioDelay)
-                Timing("Subtitle timing", subDelay, "+ shows subtitles later", session::setSubtitleDelay)
+                Timing(stringResource(Res.string.desktop_player_more_audio_sync), audioDelay, stringResource(Res.string.desktop_player_more_audio_sync_hint), session::setAudioDelay)
+                Timing(stringResource(Res.string.desktop_player_more_subtitle_timing), subDelay, stringResource(Res.string.desktop_player_more_subtitle_timing_hint), session::setSubtitleDelay)
 
-                Text("This PC", style = MaterialTheme.typography.titleSmall)
-                Text("From the next video", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Send to a receiver untouched (bitstream)", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.desktop_player_more_this_pc), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(Res.string.desktop_player_more_from_next_video), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.desktop_player_more_bitstream), style = MaterialTheme.typography.labelLarge)
                 Text(
-                    "Only with an AV receiver that decodes these",
+                    stringResource(Res.string.desktop_player_more_bitstream_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,23 +184,23 @@ fun DesktopPlayerMore(
                     }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = values.hardwareDecoding, onClick = { settings.update { it.copy(hardwareDecoding = !it.hardwareDecoding) } }, label = { Text("Hardware decoding") })
+                    FilterChip(selected = values.hardwareDecoding, onClick = { settings.update { it.copy(hardwareDecoding = !it.hardwareDecoding) } }, label = { Text(stringResource(Res.string.desktop_player_more_hardware_decoding)) })
                     // Windows' media overlay (and the keyboard's media keys); from the next video.
                     if (DesktopMediaControls.system != null) {
-                        FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text("Media overlay") })
+                        FilterChip(selected = values.mediaOverlay, onClick = { settings.update { it.copy(mediaOverlay = !it.mediaOverlay) } }, label = { Text(stringResource(Res.string.desktop_player_more_media_overlay)) })
                     }
                 }
-                PlayerMenuRow("Find subtitles…", "Search the server's subtitle providers") { page = MorePage.SUBTITLES }
-                if (actions != null) PlayerMenuRow("Play on another device…", "Carry on watching on a TV or phone") { page = MorePage.PLAY_ON }
+                PlayerMenuRow(stringResource(Res.string.desktop_player_more_find_subtitles_more), stringResource(Res.string.desktop_player_more_find_subtitles_detail)) { page = MorePage.SUBTITLES }
+                if (actions != null) PlayerMenuRow(stringResource(Res.string.desktop_player_more_play_on_more), stringResource(Res.string.desktop_player_more_play_on_detail)) { page = MorePage.PLAY_ON }
                 androidx.compose.foundation.layout.Row {
-                    TextButton(onClick = { info = true }) { Text("Media info") }
-                    TextButton(onClick = { reporting = true }) { Text("Send report") }
+                    TextButton(onClick = { info = true }) { Text(stringResource(Res.string.desktop_player_more_media_info)) }
+                    TextButton(onClick = { reporting = true }) { Text(stringResource(Res.string.desktop_player_more_send_report)) }
                 }
             }
         },
         confirmButton = {
-            if (page == MorePage.MAIN) TextButton(onClick = onDismiss) { Text("Close") }
-            else TextButton(onClick = { page = MorePage.MAIN }) { Text("Back") }
+            if (page == MorePage.MAIN) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
+            else TextButton(onClick = { page = MorePage.MAIN }) { Text(stringResource(Res.string.desktop_player_more_back)) }
         },
     )
 }
@@ -173,13 +209,13 @@ fun DesktopPlayerMore(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Timing(title: String, ms: Int, hint: String, onChange: (Int) -> Unit) {
-    Text("$title · " + if (ms == 0) "In sync" else "${if (ms > 0) "+" else "−"}${kotlin.math.abs(ms)} ms", style = MaterialTheme.typography.titleSmall)
+    Text("$title · " + if (ms == 0) stringResource(Res.string.desktop_player_more_in_sync) else "${if (ms > 0) "+" else "−"}${kotlin.math.abs(ms)} ms", style = MaterialTheme.typography.titleSmall)
     Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(-100, -25, 25, 100).forEach { step ->
             androidx.compose.material3.AssistChip(onClick = { onChange(ms + step) }, label = { Text("${if (step > 0) "+" else "−"}${kotlin.math.abs(step)} ms") })
         }
-        if (ms != 0) androidx.compose.material3.AssistChip(onClick = { onChange(0) }, label = { Text("Reset") })
+        if (ms != 0) androidx.compose.material3.AssistChip(onClick = { onChange(0) }, label = { Text(stringResource(Res.string.desktop_player_more_reset)) })
     }
 }
 
