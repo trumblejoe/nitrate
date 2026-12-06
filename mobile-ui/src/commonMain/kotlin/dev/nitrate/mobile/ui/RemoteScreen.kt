@@ -72,6 +72,54 @@ import dev.nitrate.core.remote.RemotePrompt
 import dev.nitrate.mobile.platform.rememberArtworkColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.remote_screen_ahead_30
+import dev.nitrate.mobile.ui.res.remote_screen_arrows
+import dev.nitrate.mobile.ui.res.remote_screen_audio
+import dev.nitrate.mobile.ui.res.remote_screen_back
+import dev.nitrate.mobile.ui.res.remote_screen_back_10
+import dev.nitrate.mobile.ui.res.remote_screen_casting
+import dev.nitrate.mobile.ui.res.remote_screen_chapter_numbered
+import dev.nitrate.mobile.ui.res.remote_screen_chapters
+import dev.nitrate.mobile.ui.res.remote_screen_choose_for
+import dev.nitrate.mobile.ui.res.remote_screen_default_track
+import dev.nitrate.mobile.ui.res.remote_screen_device
+import dev.nitrate.mobile.ui.res.remote_screen_down
+import dev.nitrate.mobile.ui.res.remote_screen_episode_minutes
+import dev.nitrate.mobile.ui.res.remote_screen_episode_title
+import dev.nitrate.mobile.ui.res.remote_screen_episodes
+import dev.nitrate.mobile.ui.res.remote_screen_go_to
+import dev.nitrate.mobile.ui.res.remote_screen_home
+import dev.nitrate.mobile.ui.res.remote_screen_left
+import dev.nitrate.mobile.ui.res.remote_screen_mute
+import dev.nitrate.mobile.ui.res.remote_screen_next
+import dev.nitrate.mobile.ui.res.remote_screen_not_casting
+import dev.nitrate.mobile.ui.res.remote_screen_not_connected
+import dev.nitrate.mobile.ui.res.remote_screen_nothing_playing
+import dev.nitrate.mobile.ui.res.remote_screen_now
+import dev.nitrate.mobile.ui.res.remote_screen_ok
+import dev.nitrate.mobile.ui.res.remote_screen_on_the_tv
+import dev.nitrate.mobile.ui.res.remote_screen_pause
+import dev.nitrate.mobile.ui.res.remote_screen_play
+import dev.nitrate.mobile.ui.res.remote_screen_playback
+import dev.nitrate.mobile.ui.res.remote_screen_previous
+import dev.nitrate.mobile.ui.res.remote_screen_remote
+import dev.nitrate.mobile.ui.res.remote_screen_right
+import dev.nitrate.mobile.ui.res.remote_screen_search
+import dev.nitrate.mobile.ui.res.remote_screen_send
+import dev.nitrate.mobile.ui.res.remote_screen_stop
+import dev.nitrate.mobile.ui.res.remote_screen_subtitles
+import dev.nitrate.mobile.ui.res.remote_screen_subtitles_off
+import dev.nitrate.mobile.ui.res.remote_screen_the_tv
+import dev.nitrate.mobile.ui.res.remote_screen_type
+import dev.nitrate.mobile.ui.res.remote_screen_type_hint
+import dev.nitrate.mobile.ui.res.remote_screen_type_on
+import dev.nitrate.mobile.ui.res.remote_screen_up
+import dev.nitrate.mobile.ui.res.remote_screen_volume_down
+import dev.nitrate.mobile.ui.res.remote_screen_volume_up
+import org.jetbrains.compose.resources.stringResource
+import dev.nitrate.mobile.ui.res.remote_screen_position
 
 /** [RemoteRoute.sessionId] for the Chromecast being cast to. */
 const val CAST_REMOTE = "cast"
@@ -89,7 +137,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
         if (sessionId == CAST_REMOTE) cast?.let { CastTarget(actions.container, it) } else SessionTarget(actions.container, sessionId, actions::checkBeforeSending)
     }
     if (remote == null) {
-        Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Not casting") }
+        Box(Modifier.fillMaxSize(), Alignment.Center) { Text(stringResource(Res.string.remote_screen_not_casting)) }
         return
     }
     // Lock-screen and notification controls while it plays (a device through the server).
@@ -117,12 +165,12 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                IconButton(onClick = { actions.nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.remote_screen_back)) }
                 Column(Modifier.weight(1f)) {
-                    Text(if (sessionId == CAST_REMOTE) "Casting" else "Remote", style = MaterialTheme.typography.labelLarge, color = accentTextColor())
-                    Text(view?.deviceName ?: "Device", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(if (sessionId == CAST_REMOTE) stringResource(Res.string.remote_screen_casting) else stringResource(Res.string.remote_screen_remote), style = MaterialTheme.typography.labelLarge, color = accentTextColor())
+                    Text(view?.deviceName ?: stringResource(Res.string.remote_screen_device), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (view?.navigable == true) Chip(if (arrows) "Playback" else "Arrows", selected = arrows) { arrows = !arrows }
+                if (view?.navigable == true) Chip(if (arrows) stringResource(Res.string.remote_screen_playback) else stringResource(Res.string.remote_screen_arrows), selected = arrows) { arrows = !arrows }
             }
             view?.prompt?.takeIf { it.id !in answered }?.let { p ->
                 PromptCard(p) { choice ->
@@ -137,7 +185,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
             }
             // Nitrate on a TV: choose on the phone, type, and go straight to a page (not over something playing).
             if (view?.choosable == true) {
-                val name = view?.deviceName ?: "the TV"
+                val name = view?.deviceName ?: stringResource(Res.string.remote_screen_the_tv)
                 ChooseActions(
                     deviceName = name,
                     onChoose = { ChooseForTv.start(sessionId, name); actions.nav.popBackStack() },
@@ -156,7 +204,7 @@ fun RemoteScreen(actions: AppActions, sessionId: String, target: RemoteTarget? =
             Box(Modifier.width(200.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
                 val art = np?.let { actions.server.cardImage(it, CardShape.POSTER, 600) }
                 if (art != null) AsyncImage(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else Text(if (view == null) "Not connected" else "Nothing playing", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Text(if (view == null) stringResource(Res.string.remote_screen_not_connected) else stringResource(Res.string.remote_screen_nothing_playing), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(16.dp))
             Text(np?.displayTitle ?: "", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
@@ -194,6 +242,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
     if (duration > 0) {
         var seeking by remember { mutableStateOf<Float?>(null) }
         var barWidth by remember { mutableIntStateOf(0) }
+        val positionLabel = stringResource(Res.string.remote_screen_position)
         val trickplay by produceState<dev.nitrate.core.model.TrickplayInfo?>(null, np.id) { value = runCatching { server.trickplay(np.id, null) }.getOrNull() }
         Box(Modifier.fillMaxWidth().padding(top = 12.dp).onSizeChanged { barWidth = it.width }) {
             Slider(
@@ -204,7 +253,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
                     seeking = null
                     send { seek(to) }
                 },
-                modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Position" },
+                modifier = Modifier.fillMaxWidth().semantics { contentDescription = positionLabel },
             )
             // A frame from where the finger is, while seeking.
             seeking?.let { f -> TrickplayPreview(server, np.id, trickplay, (f * duration).toLong(), f * barWidth, 0f) }
@@ -218,17 +267,17 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
 
     Spacer(Modifier.height(12.dp))
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RemoteKey(NitrateIcons.SkipPrevious, "Previous") { send { previous() } }
-        RemoteKey(NitrateIcons.Replay, "Back 10 seconds", "10") { send { seek(position - 10_000) } }
+        RemoteKey(NitrateIcons.SkipPrevious, stringResource(Res.string.remote_screen_previous)) { send { previous() } }
+        RemoteKey(NitrateIcons.Replay, stringResource(Res.string.remote_screen_back_10), "10") { send { seek(position - 10_000) } }
         Box(
             Modifier.size(76.dp).clip(CircleShape).background(accentColor()).pressable({ send { setPaused(!view.paused) } }),
             Alignment.Center,
         ) {
-            if (view.paused) Icon(Icons.Default.PlayArrow, "Play", tint = contentOn(accentColor()), modifier = Modifier.size(40.dp))
-            else Icon(NitrateIcons.Pause, "Pause", tint = contentOn(accentColor()), modifier = Modifier.size(36.dp))
+            if (view.paused) Icon(Icons.Default.PlayArrow, stringResource(Res.string.remote_screen_play), tint = contentOn(accentColor()), modifier = Modifier.size(40.dp))
+            else Icon(NitrateIcons.Pause, stringResource(Res.string.remote_screen_pause), tint = contentOn(accentColor()), modifier = Modifier.size(36.dp))
         }
-        RemoteKey(NitrateIcons.Forward, "Ahead 30 seconds", "30") { send { seek(position + 30_000) } }
-        RemoteKey(NitrateIcons.SkipNext, "Next") { send { next() } }
+        RemoteKey(NitrateIcons.Forward, stringResource(Res.string.remote_screen_ahead_30), "30") { send { seek(position + 30_000) } }
+        RemoteKey(NitrateIcons.SkipNext, stringResource(Res.string.remote_screen_next)) { send { next() } }
     }
 
     // The audio and subtitles playing there, each changeable from here.
@@ -239,14 +288,14 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
         val subs = src.subtitleChoices()
         if (audio.size > 1 || subs.size > 1) {
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (audio.size > 1) TrackPill("Audio", audio.firstOrNull { it.index == view.audioIndex }?.title ?: "Default") { picking = StreamKind.AUDIO }
-                if (subs.size > 1) TrackPill("Subtitles", subs.firstOrNull { it.index == (view.subtitleIndex ?: -1) }?.title ?: "Off") { picking = StreamKind.SUBTITLE }
+                if (audio.size > 1) TrackPill(stringResource(Res.string.remote_screen_audio), audio.firstOrNull { it.index == view.audioIndex }?.title ?: stringResource(Res.string.remote_screen_default_track)) { picking = StreamKind.AUDIO }
+                if (subs.size > 1) TrackPill(stringResource(Res.string.remote_screen_subtitles), subs.firstOrNull { it.index == (view.subtitleIndex ?: -1) }?.title ?: stringResource(Res.string.remote_screen_subtitles_off)) { picking = StreamKind.SUBTITLE }
             }
         }
         picking?.let { kind ->
             val isAudio = kind == StreamKind.AUDIO
             TrackPicker(
-                if (isAudio) "Audio" else "Subtitles",
+                if (isAudio) stringResource(Res.string.remote_screen_audio) else stringResource(Res.string.remote_screen_subtitles),
                 if (isAudio) audio else subs,
                 if (isAudio) view.audioIndex else view.subtitleIndex ?: -1,
                 onSelect = { index -> picking = null; send { track(kind, index) } },
@@ -256,21 +305,22 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
 
     Spacer(Modifier.height(16.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        RemoteKey(NitrateIcons.VolumeDown, "Volume down") { send { volume(GeneralCommand.VOLUME_DOWN) } }
-        RemoteKey(NitrateIcons.VolumeOff, "Mute") { send { volume(GeneralCommand.TOGGLE_MUTE) } }
-        RemoteKey(NitrateIcons.VolumeUp, "Volume up") { send { volume(GeneralCommand.VOLUME_UP) } }
-        RemoteKey(NitrateIcons.Stop, "Stop") { send { stop() } }
+        RemoteKey(NitrateIcons.VolumeDown, stringResource(Res.string.remote_screen_volume_down)) { send { volume(GeneralCommand.VOLUME_DOWN) } }
+        RemoteKey(NitrateIcons.VolumeOff, stringResource(Res.string.remote_screen_mute)) { send { volume(GeneralCommand.TOGGLE_MUTE) } }
+        RemoteKey(NitrateIcons.VolumeUp, stringResource(Res.string.remote_screen_volume_up)) { send { volume(GeneralCommand.VOLUME_UP) } }
+        RemoteKey(NitrateIcons.Stop, stringResource(Res.string.remote_screen_stop)) { send { stop() } }
     }
 
     // Chapters: tap one to go there.
     if (full.chapters.size > 1) {
-        SectionLabel("Chapters")
+        SectionLabel(stringResource(Res.string.remote_screen_chapters))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             itemsIndexed(full.chapters) { i, c ->
+                val chapterName = stringResource(Res.string.remote_screen_chapter_numbered, i + 1)
                 val current = position >= c.startMs && (full.chapters.getOrNull(i + 1)?.startMs ?: Long.MAX_VALUE) > position
                 StillCard(
                     picture = server.chapterImageUrl(full, i, 320), blur = false,
-                    title = c.name.ifBlank { "Chapter ${i + 1}" }, line = formatClock(c.startMs), current = current,
+                    title = c.name.ifBlank { chapterName }, line = formatClock(c.startMs), current = current,
                 ) { send { seek(c.startMs) } }
             }
         }
@@ -282,7 +332,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
     if (full.isEpisode && seriesId != null && seasonId != null) {
         val episodes by produceState(emptyList<MediaItem>(), seasonId) { value = runCatching { server.episodes(seriesId, seasonId) }.getOrDefault(emptyList()) }
         if (episodes.size > 1) {
-            SectionLabel("Episodes")
+            SectionLabel(stringResource(Res.string.remote_screen_episodes))
             val start = episodes.indexOfFirst { it.id == np.id }.coerceAtLeast(0)
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth(),
@@ -291,7 +341,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
                 itemsIndexed(episodes, key = { _, e -> e.id }) { _, e ->
                     StillCard(
                         picture = server.imageUrl(e, dev.nitrate.core.model.ImageKind.PRIMARY, 320), blur = spoilerStill(e),
-                        title = "E${e.indexNumber ?: "?"} · ${e.name}", line = e.runtimeMs?.let { "${it / 60_000} min" }, current = e.id == np.id,
+                        title = stringResource(Res.string.remote_screen_episode_title, (e.indexNumber ?: "?").toString(), e.name), line = e.runtimeMs?.let { stringResource(Res.string.remote_screen_episode_minutes, (it / 60_000).toInt()) }, current = e.id == np.id,
                     ) { if (e.id != np.id) send { play(e, if (e.user.played) 0 else e.user.positionMs) } }
                 }
             }
@@ -307,7 +357,7 @@ private fun PromptCard(prompt: RemotePrompt, onChoice: (String) -> Unit) {
         Modifier.fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("On the TV", style = MaterialTheme.typography.labelMedium, color = accentColor())
+        Text(stringResource(Res.string.remote_screen_on_the_tv), style = MaterialTheme.typography.labelMedium, color = accentColor())
         Text(prompt.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         prompt.detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
@@ -321,18 +371,18 @@ private fun PromptCard(prompt: RemotePrompt, onChoice: (String) -> Unit) {
 private fun ArrowPad(onKey: (GeneralCommand) -> Unit) {
     Column(Modifier.padding(top = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.padding(top = 16.dp).size(260.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f))) {
-            PadKey(NitrateIcons.ArrowUp, "Up", Modifier.align(Alignment.TopCenter)) { onKey(GeneralCommand.MOVE_UP) }
-            PadKey(NitrateIcons.ArrowDown, "Down", Modifier.align(Alignment.BottomCenter)) { onKey(GeneralCommand.MOVE_DOWN) }
-            PadKey(NitrateIcons.ArrowLeft, "Left", Modifier.align(Alignment.CenterStart)) { onKey(GeneralCommand.MOVE_LEFT) }
-            PadKey(NitrateIcons.ArrowRight, "Right", Modifier.align(Alignment.CenterEnd)) { onKey(GeneralCommand.MOVE_RIGHT) }
+            PadKey(NitrateIcons.ArrowUp, stringResource(Res.string.remote_screen_up), Modifier.align(Alignment.TopCenter)) { onKey(GeneralCommand.MOVE_UP) }
+            PadKey(NitrateIcons.ArrowDown, stringResource(Res.string.remote_screen_down), Modifier.align(Alignment.BottomCenter)) { onKey(GeneralCommand.MOVE_DOWN) }
+            PadKey(NitrateIcons.ArrowLeft, stringResource(Res.string.remote_screen_left), Modifier.align(Alignment.CenterStart)) { onKey(GeneralCommand.MOVE_LEFT) }
+            PadKey(NitrateIcons.ArrowRight, stringResource(Res.string.remote_screen_right), Modifier.align(Alignment.CenterEnd)) { onKey(GeneralCommand.MOVE_RIGHT) }
             Box(
                 Modifier.align(Alignment.Center).size(96.dp).clip(CircleShape).background(accentColor()).pressable({ onKey(GeneralCommand.SELECT) }),
                 Alignment.Center,
-            ) { Text("OK", color = contentOn(accentColor()), fontWeight = FontWeight.Black, fontSize = 22.sp) }
+            ) { Text(stringResource(Res.string.remote_screen_ok), color = contentOn(accentColor()), fontWeight = FontWeight.Black, fontSize = 22.sp) }
         }
         Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            RemoteKey(Icons.AutoMirrored.Filled.ArrowBack, "Back") { onKey(GeneralCommand.BACK) }
-            RemoteKey(NitrateIcons.Home, "Home") { onKey(GeneralCommand.GO_HOME) }
+            RemoteKey(Icons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.remote_screen_back)) { onKey(GeneralCommand.BACK) }
+            RemoteKey(NitrateIcons.Home, stringResource(Res.string.remote_screen_home)) { onKey(GeneralCommand.GO_HOME) }
         }
     }
 }
@@ -357,7 +407,7 @@ private fun StillCard(picture: String?, blur: Boolean, title: String, line: Stri
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.08f))) {
             picture?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().then(if (blur) Modifier.blur(dev.nitrate.core.partners.Spoilers.BLUR_DP.dp) else Modifier)) }
             if (current) Text(
-                "Now", color = contentOn(accentColor()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                stringResource(Res.string.remote_screen_now), color = contentOn(accentColor()), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
                 modifier = Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(6.dp)).background(accentColor()).padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
@@ -373,9 +423,9 @@ fun ChooseActions(deviceName: String, onChoose: () -> Unit, onType: (String) -> 
     Column(Modifier.fillMaxWidth()) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(onClick = onChoose, modifier = Modifier.weight(1f)) {
-            Text("Choose for $deviceName", maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(Res.string.remote_screen_choose_for, deviceName), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        OutlinedButton(onClick = { typing = true }) { Text("Type") }
+        OutlinedButton(onClick = { typing = true }) { Text(stringResource(Res.string.remote_screen_type)) }
     }
     if (typing) {
         var text by remember { mutableStateOf("") }
@@ -383,15 +433,15 @@ fun ChooseActions(deviceName: String, onChoose: () -> Unit, onType: (String) -> 
         Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
-                    text, { text = it }, singleLine = true, placeholder = { Text("A title, a name…") },
-                    label = { Text("Type on $deviceName") },
+                    text, { text = it }, singleLine = true, placeholder = { Text(stringResource(Res.string.remote_screen_type_hint)) },
+                    label = { Text(stringResource(Res.string.remote_screen_type_on, deviceName)) },
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
                     keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { go() }),
                     modifier = Modifier.weight(1f),
                 )
-                Button(onClick = ::go, enabled = text.isNotBlank()) { Text("Send") }
+                Button(onClick = ::go, enabled = text.isNotBlank()) { Text(stringResource(Res.string.remote_screen_send)) }
             }
-            TextButton(onClick = { typing = false }) { Text("Cancel") }
+            TextButton(onClick = { typing = false }) { Text(stringResource(Res.string.cancel)) }
         }
     }
     }
@@ -404,10 +454,10 @@ internal fun GoToRow(actions: AppActions, onGo: (MediaItem?) -> Unit, onSearch: 
         runCatching { actions.server.views() }.getOrNull()?.let { value = it }
     }
     Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel("Go to")
+        SectionLabel(stringResource(Res.string.remote_screen_go_to))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Home", selected = false) { onGo(null) }
-            Chip("Search", selected = false, onClick = onSearch)
+            Chip(stringResource(Res.string.remote_screen_home), selected = false) { onGo(null) }
+            Chip(stringResource(Res.string.remote_screen_search), selected = false, onClick = onSearch)
             libraries.forEach { lib -> Chip(lib.name, selected = false) { onGo(lib) } }
         }
     }

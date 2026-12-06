@@ -34,6 +34,11 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.car_nothing_found
+import dev.nitrate.mobile.ui.res.car_sign_in
+import dev.nitrate.mobile.ui.res.car_unreachable
+import org.jetbrains.compose.resources.getString
 
 /**
  * The session's player: the listening player (or the video player in the background), with the
@@ -119,12 +124,12 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
     private fun <T : Any> later(work: suspend () -> LibraryResult<T>): ListenableFuture<LibraryResult<T>> {
         val f = SettableFuture.create<LibraryResult<T>>()
         scope.launch {
-            f.set(runCatching { work() }.getOrElse { LibraryResult.ofError<T>(SessionError(SessionError.ERROR_IO, "Could not reach your server")) })
+            f.set(runCatching { work() }.getOrElse { LibraryResult.ofError<T>(SessionError(SessionError.ERROR_IO, getString(Res.string.car_unreachable))) })
         }
         return f
     }
 
-    private val signIn = SessionError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, "Open Nitrate on your phone to sign in")
+    private suspend fun signIn() = SessionError(SessionError.ERROR_SESSION_AUTHENTICATION_EXPIRED, getString(Res.string.car_sign_in))
 
     override fun onGetLibraryRoot(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, params: MediaLibraryService.LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> {
         val extras = Bundle().apply {
@@ -138,18 +143,18 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
     }
 
     override fun onGetChildren(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: MediaLibraryService.LibraryParams?) = later<ImmutableList<MediaItem>> {
-        val server = server() ?: return@later LibraryResult.ofError(signIn)
+        val server = server() ?: return@later LibraryResult.ofError(signIn())
         LibraryResult.ofItemList(CarLibrary.children(server, parentId, page, pageSize.coerceIn(1, CarLibrary.PAGE)).map { item(server, it) }, params)
     }
 
     override fun onGetItem(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String) = later<MediaItem> {
-        val server = server() ?: return@later LibraryResult.ofError(signIn)
+        val server = server() ?: return@later LibraryResult.ofError(signIn())
         val tab = CarLibrary.tabs.firstOrNull { it.id == mediaId }
         LibraryResult.ofItem(item(server, tab ?: CarNode(mediaId, "", playable = mediaId.startsWith("play:"))), null)
     }
 
     override fun onSearch(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: MediaLibraryService.LibraryParams?) = later<Void> {
-        val server = server() ?: return@later LibraryResult.ofError(signIn)
+        val server = server() ?: return@later LibraryResult.ofError(signIn())
         val found = CarLibrary.search(server, query)
         synchronized(searches) { searches[query] = found }
         session.notifySearchResultChanged(browser, query, found.size, params)
@@ -157,7 +162,7 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
     }
 
     override fun onGetSearchResult(session: MediaLibraryService.MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: MediaLibraryService.LibraryParams?) = later<ImmutableList<MediaItem>> {
-        val server = server() ?: return@later LibraryResult.ofError(signIn)
+        val server = server() ?: return@later LibraryResult.ofError(signIn())
         val found = synchronized(searches) { searches[query] } ?: CarLibrary.search(server, query)
         LibraryResult.ofItemList(found.drop(page * pageSize).take(pageSize).map { item(server, it) }, params)
     }
@@ -179,7 +184,7 @@ class CarBrowsing(private val context: Context, private val scope: CoroutineScop
                 }.getOrNull()
                 q?.let(::hold) ?: requested.takeIf { it.localConfiguration != null }
             }
-            if (resolved.isEmpty()) f.setException(IllegalStateException("Nothing found to play")) else f.set(resolved.toMutableList())
+            if (resolved.isEmpty()) f.setException(IllegalStateException(getString(Res.string.car_nothing_found))) else f.set(resolved.toMutableList())
         }
         return f
     }

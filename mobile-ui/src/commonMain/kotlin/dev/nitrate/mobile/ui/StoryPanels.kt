@@ -84,6 +84,101 @@ import dev.nitrate.core.writing.story.StoryEntry
 import dev.nitrate.core.writing.story.StoryGraph
 import dev.nitrate.core.writing.story.StoryList
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.story_panels_a_scene
+import dev.nitrate.mobile.ui.res.story_panels_activity
+import dev.nitrate.mobile.ui.res.story_panels_activity_line
+import dev.nitrate.mobile.ui.res.story_panels_activity_line_changes
+import dev.nitrate.mobile.ui.res.story_panels_add
+import dev.nitrate.mobile.ui.res.story_panels_add_comment
+import dev.nitrate.mobile.ui.res.story_panels_add_link
+import dev.nitrate.mobile.ui.res.story_panels_add_scene
+import dev.nitrate.mobile.ui.res.story_panels_add_scene_after
+import dev.nitrate.mobile.ui.res.story_panels_add_to
+import dev.nitrate.mobile.ui.res.story_panels_an_entry
+import dev.nitrate.mobile.ui.res.story_panels_assign
+import dev.nitrate.mobile.ui.res.story_panels_bio
+import dev.nitrate.mobile.ui.res.story_panels_changed_by
+import dev.nitrate.mobile.ui.res.story_panels_colour
+import dev.nitrate.mobile.ui.res.story_panels_comment_count
+import dev.nitrate.mobile.ui.res.story_panels_comments
+import dev.nitrate.mobile.ui.res.story_panels_delete
+import dev.nitrate.mobile.ui.res.story_panels_delete_confirm
+import dev.nitrate.mobile.ui.res.story_panels_details_comments_history
+import dev.nitrate.mobile.ui.res.story_panels_entry_scene_count
+import dev.nitrate.mobile.ui.res.story_panels_find
+import dev.nitrate.mobile.ui.res.story_panels_found_in_script
+import dev.nitrate.mobile.ui.res.story_panels_from_script
+import dev.nitrate.mobile.ui.res.story_panels_hide_history
+import dev.nitrate.mobile.ui.res.story_panels_hide_resolved
+import dev.nitrate.mobile.ui.res.story_panels_history
+import dev.nitrate.mobile.ui.res.story_panels_history_changed
+import dev.nitrate.mobile.ui.res.story_panels_history_deleted
+import dev.nitrate.mobile.ui.res.story_panels_history_line
+import dev.nitrate.mobile.ui.res.story_panels_history_wrote
+import dev.nitrate.mobile.ui.res.story_panels_in_script
+import dev.nitrate.mobile.ui.res.story_panels_link
+import dev.nitrate.mobile.ui.res.story_panels_link_how
+import dev.nitrate.mobile.ui.res.story_panels_link_title
+import dev.nitrate.mobile.ui.res.story_panels_linked_to
+import dev.nitrate.mobile.ui.res.story_panels_links
+import dev.nitrate.mobile.ui.res.story_panels_list_count
+import dev.nitrate.mobile.ui.res.story_panels_loading
+import dev.nitrate.mobile.ui.res.story_panels_map_focus
+import dev.nitrate.mobile.ui.res.story_panels_map_link_from
+import dev.nitrate.mobile.ui.res.story_panels_map_nothing
+import dev.nitrate.mobile.ui.res.story_panels_map_only_joined
+import dev.nitrate.mobile.ui.res.story_panels_map_scenes
+import dev.nitrate.mobile.ui.res.story_panels_map_show_all
+import dev.nitrate.mobile.ui.res.story_panels_move_down
+import dev.nitrate.mobile.ui.res.story_panels_move_end
+import dev.nitrate.mobile.ui.res.story_panels_move_start
+import dev.nitrate.mobile.ui.res.story_panels_move_up
+import dev.nitrate.mobile.ui.res.story_panels_name
+import dev.nitrate.mobile.ui.res.story_panels_new_list
+import dev.nitrate.mobile.ui.res.story_panels_new_list_chip
+import dev.nitrate.mobile.ui.res.story_panels_new_list_hint
+import dev.nitrate.mobile.ui.res.story_panels_new_scene
+import dev.nitrate.mobile.ui.res.story_panels_no_changes
+import dev.nitrate.mobile.ui.res.story_panels_no_one
+import dev.nitrate.mobile.ui.res.story_panels_no_one_writing
+import dev.nitrate.mobile.ui.res.story_panels_not_set
+import dev.nitrate.mobile.ui.res.story_panels_notes
+import dev.nitrate.mobile.ui.res.story_panels_progress
+import dev.nitrate.mobile.ui.res.story_panels_put_back
+import dev.nitrate.mobile.ui.res.story_panels_refresh
+import dev.nitrate.mobile.ui.res.story_panels_remove
+import dev.nitrate.mobile.ui.res.story_panels_reopen
+import dev.nitrate.mobile.ui.res.story_panels_reply
+import dev.nitrate.mobile.ui.res.story_panels_reply_to
+import dev.nitrate.mobile.ui.res.story_panels_resolve
+import dev.nitrate.mobile.ui.res.story_panels_resolved_count
+import dev.nitrate.mobile.ui.res.story_panels_restore
+import dev.nitrate.mobile.ui.res.story_panels_restore_confirm
+import dev.nitrate.mobile.ui.res.story_panels_restore_version
+import dev.nitrate.mobile.ui.res.story_panels_save
+import dev.nitrate.mobile.ui.res.story_panels_save_summary
+import dev.nitrate.mobile.ui.res.story_panels_scene
+import dev.nitrate.mobile.ui.res.story_panels_scene_actions
+import dev.nitrate.mobile.ui.res.story_panels_scene_count
+import dev.nitrate.mobile.ui.res.story_panels_scene_heading
+import dev.nitrate.mobile.ui.res.story_panels_scenes_getting_ready
+import dev.nitrate.mobile.ui.res.story_panels_send
+import dev.nitrate.mobile.ui.res.story_panels_shared_only
+import dev.nitrate.mobile.ui.res.story_panels_show_in_script
+import dev.nitrate.mobile.ui.res.story_panels_show_in_the_script
+import dev.nitrate.mobile.ui.res.story_panels_someone
+import dev.nitrate.mobile.ui.res.story_panels_speaking
+import dev.nitrate.mobile.ui.res.story_panels_version_after
+import dev.nitrate.mobile.ui.res.story_panels_version_title
+import dev.nitrate.mobile.ui.res.story_panels_what_happens
+import dev.nitrate.mobile.ui.res.story_panels_where
+import dev.nitrate.mobile.ui.res.story_panels_writing_it
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.getString
 
 private fun whenText(ms: Long) = if (ms > 0) dev.nitrate.mobile.platform.formatDateTime(ms) else ""
 
@@ -91,8 +186,8 @@ private fun whenText(ms: Long) = if (ms > 0) dev.nitrate.mobile.platform.formatD
 @Composable
 private fun ChangedBy(record: dev.nitrate.core.writing.story.StoryRecord?) {
     if (record == null) return
-    val who = record.updatedByName ?: "someone"
-    Text("Changed by $who · ${whenText(record.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val who = record.updatedByName ?: stringResource(Res.string.story_panels_someone)
+    Text(stringResource(Res.string.story_panels_changed_by, who, whenText(record.updatedAt)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 // ---- Scenes ----
@@ -107,10 +202,10 @@ fun ScenesPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${ctx.scenes.size} scenes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = { adding = null; addingAt = true }) { Text("Add scene") }
+                Text(stringResource(Res.string.story_panels_scene_count, ctx.scenes.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                OutlinedButton(onClick = { adding = null; addingAt = true }) { Text(stringResource(Res.string.story_panels_add_scene)) }
             }
-            if (unmarked > 0) Text("Getting $unmarked new ${if (unmarked == 1) "scene" else "scenes"} ready…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
+            if (unmarked > 0) Text(pluralStringResource(Res.plurals.story_panels_scenes_getting_ready, unmarked, unmarked), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp))
         }
         items(ctx.scenes, key = { it.id ?: "i${it.index}" }) { scene ->
             SceneCard(ctx, scene, onDetails = { scene.id?.let { details = it } }, onAddAfter = { adding = scene.id; addingAt = true })
@@ -125,6 +220,7 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
     val meta = scene.id?.let { ctx.story.sceneMeta(it) }
     val comments = scene.id?.let { id -> ctx.story.comments("scene:$id").count { !it.resolved } } ?: 0
     var menu by remember { mutableStateOf(false) }
+    val commentCount = pluralStringResource(Res.plurals.story_panels_comment_count, comments, comments)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp)
             .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(12.dp))
@@ -138,23 +234,23 @@ private fun SceneCard(ctx: StoryContext, scene: Scene, onDetails: () -> Unit, on
                 meta?.status?.label,
                 meta?.assigneeName?.let { "→ $it" },
                 scene.characters.takeIf { it.isNotEmpty() }?.joinToString(),
-                "$comments comment${if (comments == 1) "" else "s"}".takeIf { comments > 0 },
+                commentCount.takeIf { comments > 0 },
             )
             if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Box {
-            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, "Scene actions") }
+            IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(Res.string.story_panels_scene_actions)) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 val id = scene.id
                 fun move(to: Int) { if (id != null) Outline.move(ctx.text, id, to)?.let(ctx.applyText); menu = false }
-                DropdownMenuItem(text = { Text("Show in script") }, onClick = { menu = false; ctx.openInScript(scene) })
-                DropdownMenuItem(text = { Text("Details, comments, history") }, onClick = { menu = false; onDetails() })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_show_in_script)) }, onClick = { menu = false; ctx.openInScript(scene) })
+                DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_details_comments_history)) }, onClick = { menu = false; onDetails() })
                 if (id != null) {
-                    DropdownMenuItem(text = { Text("Move up") }, enabled = scene.index > 0, onClick = { move(scene.index - 1) })
-                    DropdownMenuItem(text = { Text("Move down") }, enabled = scene.index < ctx.scenes.size - 1, onClick = { move(scene.index + 2) })
-                    DropdownMenuItem(text = { Text("Move to the start") }, enabled = scene.index > 0, onClick = { move(0) })
-                    DropdownMenuItem(text = { Text("Move to the end") }, enabled = scene.index < ctx.scenes.size - 1, onClick = { move(ctx.scenes.size) })
-                    DropdownMenuItem(text = { Text("Add a scene after") }, onClick = { menu = false; onAddAfter() })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_move_up)) }, enabled = scene.index > 0, onClick = { move(scene.index - 1) })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_move_down)) }, enabled = scene.index < ctx.scenes.size - 1, onClick = { move(scene.index + 2) })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_move_start)) }, enabled = scene.index > 0, onClick = { move(0) })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_move_end)) }, enabled = scene.index < ctx.scenes.size - 1, onClick = { move(ctx.scenes.size) })
+                    DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_add_scene_after)) }, onClick = { menu = false; onAddAfter() })
                 }
             }
         }
@@ -166,10 +262,10 @@ private fun AddSceneDialog(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var heading by remember { mutableStateOf("INT. ") }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New scene") },
-        text = { OutlinedTextField(heading, { heading = it }, label = { Text("Scene heading") }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onAdd(heading) }, enabled = heading.trim().length > 4) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        title = { Text(stringResource(Res.string.story_panels_new_scene)) },
+        text = { OutlinedTextField(heading, { heading = it }, label = { Text(stringResource(Res.string.story_panels_scene_heading)) }, singleLine = true) },
+        confirmButton = { TextButton(onClick = { onAdd(heading) }, enabled = heading.trim().length > 4) { Text(stringResource(Res.string.story_panels_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -183,11 +279,11 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
     var assigning by remember { mutableStateOf(false) }
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(scene?.heading ?: "Scene", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(scene?.heading ?: stringResource(Res.string.story_panels_scene), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             ChangedBy(meta.record)
-            OutlinedTextField(synopsis, { synopsis = it }, label = { Text("What happens") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-            if (synopsis != meta.synopsis) TextButton(onClick = { ctx.changeStory(listOf(Story.sceneMeta(sceneId, synopsis = synopsis))) }) { Text("Save summary") }
-            Text("Colour", style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(synopsis, { synopsis = it }, label = { Text(stringResource(Res.string.story_panels_what_happens)) }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+            if (synopsis != meta.synopsis) TextButton(onClick = { ctx.changeStory(listOf(Story.sceneMeta(sceneId, synopsis = synopsis))) }) { Text(stringResource(Res.string.story_panels_save_summary)) }
+            Text(stringResource(Res.string.story_panels_colour), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StoryColors.SCENE.forEachIndexed { i, c ->
                     Box(
@@ -197,19 +293,19 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
                     )
                 }
             }
-            Text("Progress", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(Res.string.story_panels_progress), style = MaterialTheme.typography.labelLarge)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }, label = { Text("Not set") })
+                FilterChip(meta.status == null, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, clearStatus = true))) }, label = { Text(stringResource(Res.string.story_panels_not_set)) })
                 SceneStatus.entries.forEach { st ->
                     FilterChip(meta.status == st, { ctx.changeStory(listOf(Story.sceneMeta(sceneId, status = st))) }, label = { Text(st.label) })
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Writing it: ${meta.assigneeName ?: "no one"}", modifier = Modifier.weight(1f))
+                Text(stringResource(Res.string.story_panels_writing_it, meta.assigneeName ?: stringResource(Res.string.story_panels_no_one_writing)), modifier = Modifier.weight(1f))
                 Box {
-                    TextButton(onClick = { assigning = true }) { Text("Assign") }
+                    TextButton(onClick = { assigning = true }) { Text(stringResource(Res.string.story_panels_assign)) }
                     DropdownMenu(expanded = assigning, onDismissRequest = { assigning = false }) {
-                        DropdownMenuItem(text = { Text("No one") }, onClick = { assigning = false; ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) })
+                        DropdownMenuItem(text = { Text(stringResource(Res.string.story_panels_no_one)) }, onClick = { assigning = false; ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = "" to ""))) })
                         ctx.people.forEach { p ->
                             DropdownMenuItem(text = { Text(p.name) }, onClick = { assigning = false; ctx.changeStory(listOf(Story.sceneMeta(sceneId, assignee = p.id to p.name))) })
                         }
@@ -217,9 +313,9 @@ private fun SceneSheet(ctx: StoryContext, sceneId: String, onDismiss: () -> Unit
                 }
             }
             scene?.let { s ->
-                if (s.characters.isNotEmpty()) Text("Speaking: " + s.characters.joinToString(), style = MaterialTheme.typography.bodySmall)
-                s.location?.let { Text("Where: $it", style = MaterialTheme.typography.bodySmall) }
-                TextButton(onClick = { onDismiss(); ctx.openInScript(s) }) { Text("Show in the script") }
+                if (s.characters.isNotEmpty()) Text(stringResource(Res.string.story_panels_speaking, s.characters.joinToString()), style = MaterialTheme.typography.bodySmall)
+                s.location?.let { Text(stringResource(Res.string.story_panels_where, it), style = MaterialTheme.typography.bodySmall) }
+                TextButton(onClick = { onDismiss(); ctx.openInScript(s) }) { Text(stringResource(Res.string.story_panels_show_in_the_script)) }
             }
             HorizontalDivider()
             CommentThread(ctx, "scene:$sceneId")
@@ -245,15 +341,15 @@ fun ListsPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     Column(modifier) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             lists.forEach { l -> FilterChip(l.id == list?.id, { listId = l.id }, label = { Text(l.name) }) }
-            AssistChip(onClick = { newList = true }, label = { Text("+ List") })
+            AssistChip(onClick = { newList = true }, label = { Text(stringResource(Res.string.story_panels_new_list_chip)) })
         }
         if (list != null) {
             val items = ctx.story.listItems(list, ctx.scenes)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${items.size} in ${list.name}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { newEntry = true }) { Text("Add") }
+                        Text(stringResource(Res.string.story_panels_list_count, items.size, list.name), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { newEntry = true }) { Text(stringResource(Res.string.story_panels_add)) }
                     }
                 }
                 items(items, key = { it.id }) { e ->
@@ -262,21 +358,21 @@ fun ListsPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                         Text(e.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         val note = when {
                             e.notes.isNotBlank() -> e.notes
-                            e.record == null -> "From the script"
+                            e.record == null -> stringResource(Res.string.story_panels_from_script)
                             else -> ""
                         }
-                        val tail = if (scenes > 0) "$scenes scene${if (scenes == 1) "" else "s"}" else ""
+                        val tail = if (scenes > 0) pluralStringResource(Res.plurals.story_panels_entry_scene_count, scenes, scenes) else ""
                         Text(listOf(note, tail).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
     }
-    if (newList) NameDialog("New list", "Name (Props, Themes…)", onDone = { name ->
+    if (newList) NameDialog(stringResource(Res.string.story_panels_new_list), stringResource(Res.string.story_panels_new_list_hint), onDone = { name ->
         ctx.changeStory(listOf(Story.setList("l-" + newId(), name, ListKind.CUSTOM, 10 + lists.size)))
         newList = false
     }) { newList = false }
-    if (newEntry && list != null) NameDialog("Add to ${list.name}", "Name", onDone = { name ->
+    if (newEntry && list != null) NameDialog(stringResource(Res.string.story_panels_add_to, list.name), stringResource(Res.string.story_panels_name), onDone = { name ->
         val id = if (list.kind == ListKind.CUSTOM) "e-" + newId() else Story.detectedId(list.id, name)
         ctx.changeStory(listOf(Story.setEntry(id, list.id, name.trim(), "")))
         newEntry = false
@@ -291,8 +387,8 @@ private fun NameDialog(title: String, label: String, onDone: (String) -> Unit, o
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { OutlinedTextField(name, { name = it }, label = { Text(label) }, singleLine = true) },
-        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = { onDone(name.trim()) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.story_panels_add)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -309,27 +405,28 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).fadingScroll(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(live.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            if (live.record == null) Text("Found in the script", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (live.record == null) Text(stringResource(Res.string.story_panels_found_in_script), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChangedBy(live.record)
-            OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(notes, { notes = it }, label = { Text(if (list?.kind == ListKind.CHARACTERS) "Bio" else "Notes") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+            OutlinedTextField(name, { name = it }, label = { Text(stringResource(Res.string.story_panels_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(notes, { notes = it }, label = { Text(if (list?.kind == ListKind.CHARACTERS) stringResource(Res.string.story_panels_bio) else stringResource(Res.string.story_panels_notes)) }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             if (name != live.name || notes != live.notes) {
-                TextButton(onClick = { ctx.changeStory(listOf(Story.setEntry(entry.id, entry.listId, name.trim(), notes))) }, enabled = name.isNotBlank()) { Text("Save") }
+                TextButton(onClick = { ctx.changeStory(listOf(Story.setEntry(entry.id, entry.listId, name.trim(), notes))) }, enabled = name.isNotBlank()) { Text(stringResource(Res.string.story_panels_save)) }
             }
             val scenes = ctx.story.scenesOf(live, list, ctx.scenes)
             if (scenes.isNotEmpty()) {
-                Text("In the script", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.story_panels_in_script), style = MaterialTheme.typography.labelLarge)
                 scenes.forEach { s -> Text("${s.index + 1}. ${s.heading}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.clickable { onDismiss(); ctx.openInScript(s) }.padding(vertical = 2.dp)) }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Links", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { linking = true }) { Text("Add link") }
+                Text(stringResource(Res.string.story_panels_links), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = { linking = true }) { Text(stringResource(Res.string.story_panels_add_link)) }
             }
             ctx.story.links().filter { it.from == ref || it.to == ref }.forEach { l ->
                 val other = if (l.from == ref) l.to else l.from
+                val linkedTo = stringResource(Res.string.story_panels_linked_to)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${l.label.ifBlank { "linked to" }} → ${nameOf(ctx, other)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    TextButton(onClick = { ctx.changeStory(listOf(Story.deleteRecord(l.record))) }) { Text("Remove") }
+                    Text("${l.label.ifBlank { linkedTo }} → ${nameOf(ctx, other)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { ctx.changeStory(listOf(Story.deleteRecord(l.record))) }) { Text(stringResource(Res.string.story_panels_remove)) }
                 }
             }
             HorizontalDivider()
@@ -342,16 +439,17 @@ private fun EntrySheet(ctx: StoryContext, entry: StoryEntry, list: StoryList?, o
                 TextButton(onClick = {
                     val record = live.record ?: return@TextButton
                     if (confirmDelete) { ctx.changeStory(listOf(Story.deleteRecord(record))); onDismiss() } else confirmDelete = true
-                }) { Text(if (confirmDelete) "Delete ${live.name}? Tap again to confirm." else "Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(if (confirmDelete) stringResource(Res.string.story_panels_delete_confirm, live.name) else stringResource(Res.string.story_panels_delete), color = MaterialTheme.colorScheme.error) }
             }
         }
     }
     if (linking) LinkDialog(ctx, ref, onDismiss = { linking = false })
 }
 
+@Composable
 private fun nameOf(ctx: StoryContext, ref: Ref): String = when (ref.kind) {
-    Ref.Kind.SCENE -> ctx.scenes.firstOrNull { it.id == ref.id }?.heading ?: "a scene"
-    Ref.Kind.ENTRY -> ctx.story.entry(ref.id)?.name ?: ctx.story.lists().flatMap { ctx.story.listItems(it, ctx.scenes) }.firstOrNull { it.id == ref.id }?.name ?: "an entry"
+    Ref.Kind.SCENE -> ctx.scenes.firstOrNull { it.id == ref.id }?.heading ?: stringResource(Res.string.story_panels_a_scene)
+    Ref.Kind.ENTRY -> ctx.story.entry(ref.id)?.name ?: ctx.story.lists().flatMap { ctx.story.listItems(it, ctx.scenes) }.firstOrNull { it.id == ref.id }?.name ?: stringResource(Res.string.story_panels_an_entry)
 }
 
 /** Links [from] to another entry or a scene, with a label ("sister of", "owns"). */
@@ -366,12 +464,12 @@ private fun LinkDialog(ctx: StoryContext, from: Ref, to: Ref? = null, onDismiss:
     }.filter { it.first != from }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Link ${nameOf(ctx, from)} to…") },
+        title = { Text(stringResource(Res.string.story_panels_link_title, nameOf(ctx, from))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(label, { label = it }, label = { Text("How (sister of, owns, meets…)") }, singleLine = true)
+                OutlinedTextField(label, { label = it }, label = { Text(stringResource(Res.string.story_panels_link_how)) }, singleLine = true)
                 if (to == null) {
-                    OutlinedTextField(query, { query = it }, label = { Text("Find") }, singleLine = true)
+                    OutlinedTextField(query, { query = it }, label = { Text(stringResource(Res.string.story_panels_find)) }, singleLine = true)
                     FadingLazyColumn(Modifier.heightIn(max = 260.dp)) {
                         items(options.filter { query.isBlank() || it.second.contains(query, ignoreCase = true) }, key = { it.first.toString() }) { (r, name) ->
                             Text(
@@ -386,9 +484,9 @@ private fun LinkDialog(ctx: StoryContext, from: Ref, to: Ref? = null, onDismiss:
             }
         },
         confirmButton = {
-            TextButton(onClick = { target?.let { ctx.changeStory(listOf(Story.link("k-" + newId(), from, it, label.trim()))) }; onDismiss() }, enabled = target != null) { Text("Link") }
+            TextButton(onClick = { target?.let { ctx.changeStory(listOf(Story.link("k-" + newId(), from, it, label.trim()))) }; onDismiss() }, enabled = target != null) { Text(stringResource(Res.string.story_panels_link)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -401,38 +499,39 @@ fun CommentThread(ctx: StoryContext, on: String, quote: String? = null) {
     var draft by remember(on) { mutableStateOf("") }
     var replyTo by remember(on) { mutableStateOf<String?>(null) }
     var showResolved by remember(on) { mutableStateOf(false) }
+    val someone = stringResource(Res.string.story_panels_someone)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         val top = all.filter { it.parentId == null }
         val resolved = top.count { it.resolved }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Comments", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            if (resolved > 0) TextButton(onClick = { showResolved = !showResolved }) { Text(if (showResolved) "Hide resolved" else "$resolved resolved") }
+            Text(stringResource(Res.string.story_panels_comments), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            if (resolved > 0) TextButton(onClick = { showResolved = !showResolved }) { Text(if (showResolved) stringResource(Res.string.story_panels_hide_resolved) else stringResource(Res.string.story_panels_resolved_count, resolved)) }
         }
         top.filter { showResolved || !it.resolved }.forEach { c ->
             Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(10.dp)).padding(10.dp)) {
-                Text("${c.authorName ?: "someone"} · ${whenText(c.createdAt)}", style = MaterialTheme.typography.labelSmall, color = accentColor())
+                Text("${c.authorName ?: someone} · ${whenText(c.createdAt)}", style = MaterialTheme.typography.labelSmall, color = accentColor())
                 c.quote?.let { Text("“$it”", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 Text(c.text, style = MaterialTheme.typography.bodyMedium)
                 all.filter { it.parentId == c.id }.forEach { r ->
                     Column(Modifier.padding(start = 14.dp, top = 6.dp)) {
-                        Text("${r.authorName ?: "someone"} · ${whenText(r.createdAt)}", style = MaterialTheme.typography.labelSmall, color = accentColor())
+                        Text("${r.authorName ?: someone} · ${whenText(r.createdAt)}", style = MaterialTheme.typography.labelSmall, color = accentColor())
                         Text(r.text, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Row {
-                    TextButton(onClick = { replyTo = c.id }) { Text("Reply") }
-                    TextButton(onClick = { ctx.changeStory(listOf(Story.resolve(c.id, !c.resolved))) }) { Text(if (c.resolved) "Reopen" else "Resolve") }
+                    TextButton(onClick = { replyTo = c.id }) { Text(stringResource(Res.string.story_panels_reply)) }
+                    TextButton(onClick = { ctx.changeStory(listOf(Story.resolve(c.id, !c.resolved))) }) { Text(if (c.resolved) stringResource(Res.string.story_panels_reopen) else stringResource(Res.string.story_panels_resolve)) }
                 }
             }
         }
         val replying = replyTo?.let { id -> top.firstOrNull { it.id == id } }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(draft, { draft = it }, label = { Text(if (replying != null) "Reply to ${replying.authorName}" else "Add a comment") }, modifier = Modifier.weight(1f))
+            OutlinedTextField(draft, { draft = it }, label = { Text(if (replying != null) stringResource(Res.string.story_panels_reply_to, replying.authorName.toString()) else stringResource(Res.string.story_panels_add_comment)) }, modifier = Modifier.weight(1f))
             TextButton(onClick = {
                 ctx.changeStory(listOf(Story.comment("c-" + newId(), on, draft.trim(), ctx.selfName, quote = quote.takeIf { replying == null }, parentId = replying?.id)))
                 draft = ""
                 replyTo = null
-            }, enabled = draft.isNotBlank()) { Text("Send") }
+            }, enabled = draft.isNotBlank()) { Text(stringResource(Res.string.story_panels_send)) }
         }
     }
 }
@@ -445,20 +544,23 @@ private fun RecordHistory(ctx: StoryContext, history: StoryHistory, recordId: St
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Hide history" else "History") }
+    val deletedText = stringResource(Res.string.story_panels_history_deleted)
+    val changedText = stringResource(Res.string.story_panels_history_changed)
+    val wroteText = stringResource(Res.string.story_panels_history_wrote)
+    TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) stringResource(Res.string.story_panels_hide_history) else stringResource(Res.string.story_panels_history)) }
     if (!expanded) return
     val log by produceState<List<ScriptEdit>?>(null, recordId) { value = runCatching { history.log() }.getOrNull() ?: emptyList() }
     val entries = log?.let { l ->
-        History.of(recordId, l).map { (e, c) -> Triple(e, (c.set.keys.joinToString().ifEmpty { if (c.delete) "deleted" else "changed" }), true) } +
-            (textSceneId?.let { sid -> l.filter { it.op != null && it.sceneId == sid }.reversed().take(30).map { Triple(it, "wrote in the scene", false) } } ?: emptyList())
+        History.of(recordId, l).map { (e, c) -> Triple(e, (c.set.keys.joinToString().ifEmpty { if (c.delete) deletedText else changedText }), true) } +
+            (textSceneId?.let { sid -> l.filter { it.op != null && it.sceneId == sid }.reversed().take(30).map { Triple(it, wroteText, false) } } ?: emptyList())
     }?.sortedByDescending { it.first.version }
     when {
-        log == null -> Text("Loading…", style = MaterialTheme.typography.bodySmall)
-        entries.isNullOrEmpty() -> Text("No changes yet.", style = MaterialTheme.typography.bodySmall)
+        log == null -> Text(stringResource(Res.string.story_panels_loading), style = MaterialTheme.typography.bodySmall)
+        entries.isNullOrEmpty() -> Text(stringResource(Res.string.story_panels_no_changes), style = MaterialTheme.typography.bodySmall)
         else -> entries.take(40).forEach { (e, what, restorable) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("${e.userName} $what", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.story_panels_history_line, e.userName, what), style = MaterialTheme.typography.bodySmall)
                     Text(whenText(e.atMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (restorable) TextButton(onClick = {
@@ -466,9 +568,9 @@ private fun RecordHistory(ctx: StoryContext, history: StoryHistory, recordId: St
                         // The record as it was right after this change.
                         val then = runCatching { history.recordAt(e.version, recordId) }.getOrNull()
                         ctx.changeStory(listOf(History.restore(ctx.story.records[recordId], then, recordId, type)))
-                        message = "Put back as it was at ${whenText(e.atMs)}"
+                        message = getString(Res.string.story_panels_put_back, whenText(e.atMs))
                     }
-                }) { Text("Restore") }
+                }) { Text(stringResource(Res.string.story_panels_restore)) }
             }
         }
     }
@@ -479,7 +581,7 @@ private fun RecordHistory(ctx: StoryContext, history: StoryHistory, recordId: St
 @Composable
 fun ActivityPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     val history = ctx.history ?: run {
-        Text("Only for shared scripts", modifier = modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.story_panels_shared_only), modifier = modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         return
     }
     var refresh by remember { mutableStateOf(0) }
@@ -489,16 +591,16 @@ fun ActivityPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
     LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Activity", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                TextButton(onClick = { refresh++ }) { Text("Refresh") }
+                Text(stringResource(Res.string.story_panels_activity), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { refresh++ }) { Text(stringResource(Res.string.story_panels_refresh)) }
             }
         }
-        if (activities == null) item { Text("Loading…", modifier = Modifier.padding(16.dp)) }
+        if (activities == null) item { Text(stringResource(Res.string.story_panels_loading), modifier = Modifier.padding(16.dp)) }
         else items(activities, key = { "${it.fromVersion}-${it.userId}-${it.kind}" }) { a ->
             Row(Modifier.fillMaxWidth().clickable { viewing = a }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).background(Color(StoryColors.writer(a.userId)), CircleShape))
                 Column(Modifier.padding(start = 10.dp)) {
-                    Text("${a.userName} ${a.kind.verb} ${a.targetName}" + if (a.count > 1) " (${a.count} changes)" else "", style = MaterialTheme.typography.bodyMedium)
+                    Text(if (a.count > 1) pluralStringResource(Res.plurals.story_panels_activity_line_changes, a.count, a.userName, a.kind.verb, a.targetName, a.count) else stringResource(Res.string.story_panels_activity_line, a.userName, a.kind.verb, a.targetName), style = MaterialTheme.typography.bodyMedium)
                     Text(whenText(a.untilMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -514,12 +616,12 @@ private fun VersionDialog(ctx: StoryContext, history: StoryHistory, activity: Ac
     var confirm by remember { mutableStateOf(false) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("As it was at ${whenText(activity.untilMs)}") },
+        title = { Text(stringResource(Res.string.story_panels_version_title, whenText(activity.untilMs))) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).fadingScroll()) {
-                Text("After ${activity.userName} ${activity.kind.verb} ${activity.targetName}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(Res.string.story_panels_version_after, activity.userName, activity.kind.verb, activity.targetName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
-                Text(text?.let(Outline::stripMarkers) ?: "Loading…", fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                Text(text?.let(Outline::stripMarkers) ?: stringResource(Res.string.story_panels_loading), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
             }
         },
         confirmButton = {
@@ -529,9 +631,9 @@ private fun VersionDialog(ctx: StoryContext, history: StoryHistory, activity: Ac
                 // Restoring is a new change on top (nothing in the history is lost).
                 TextOperation.diff(ctx.text, old).takeIf { !it.isNoop }?.let(ctx.applyText)
                 onDismiss()
-            }, enabled = text != null) { Text(if (confirm) "Tap again to restore the script" else "Restore this version") }
+            }, enabled = text != null) { Text(if (confirm) stringResource(Res.string.story_panels_restore_confirm) else stringResource(Res.string.story_panels_restore_version)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }
 
@@ -568,7 +670,7 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
             }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(filter.showScenes, { filter = filter.copy(showScenes = !filter.showScenes) }, label = { Text("Scenes") })
+            FilterChip(filter.showScenes, { filter = filter.copy(showScenes = !filter.showScenes) }, label = { Text(stringResource(Res.string.story_panels_map_scenes)) })
             lists.forEach { l ->
                 val on = filter.lists?.contains(l.id) ?: true
                 FilterChip(on, {
@@ -576,7 +678,7 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                     filter = filter.copy(lists = if (on) now - l.id else now + l.id)
                 }, label = { Text(l.name) }, leadingIcon = { Box(Modifier.size(10.dp).background(listColor[l.id] ?: Color.Gray, CircleShape)) })
             }
-            FilterChip(filter.hideLoose, { filter = filter.copy(hideLoose = !filter.hideLoose) }, label = { Text("Only joined") })
+            FilterChip(filter.hideLoose, { filter = filter.copy(hideLoose = !filter.hideLoose) }, label = { Text(stringResource(Res.string.story_panels_map_only_joined)) })
         }
         Box(
             Modifier.weight(1f).fillMaxWidth().padding(8.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(12.dp))
@@ -627,23 +729,23 @@ fun MapPanel(ctx: StoryContext, modifier: Modifier = Modifier) {
                     drawText(measured, topLeft = Offset(x, p.y - measured.size.height / 2f))
                 }
             }
-            if (shown.nodes.isEmpty()) Text("Nothing to show with these filters.", modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (shown.nodes.isEmpty()) Text(stringResource(Res.string.story_panels_map_nothing), modifier = Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val sel = selected
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 when {
-                    linkFrom != null -> "Tap what to link ${nameOf(ctx, linkFrom!!)} to"
+                    linkFrom != null -> stringResource(Res.string.story_panels_map_link_from, nameOf(ctx, linkFrom!!))
                     sel != null -> nameOf(ctx, sel)
                     else -> ""
                 },
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             if (sel != null && linkFrom == null) {
-                TextButton(onClick = { filter = filter.copy(focus = if (filter.focus == sel) null else sel) }) { Text(if (filter.focus == sel) "Show all" else "Focus") }
-                TextButton(onClick = { linkFrom = sel }) { Text("Link") }
+                TextButton(onClick = { filter = filter.copy(focus = if (filter.focus == sel) null else sel) }) { Text(if (filter.focus == sel) stringResource(Res.string.story_panels_map_show_all) else stringResource(Res.string.story_panels_map_focus)) }
+                TextButton(onClick = { linkFrom = sel }) { Text(stringResource(Res.string.story_panels_link)) }
             }
-            if (linkFrom != null) TextButton(onClick = { linkFrom = null }) { Text("Cancel") }
+            if (linkFrom != null) TextButton(onClick = { linkFrom = null }) { Text(stringResource(Res.string.cancel)) }
         }
     }
     linkTo?.let { (a, b) -> LinkDialog(ctx, a, b) { linkTo = null } }

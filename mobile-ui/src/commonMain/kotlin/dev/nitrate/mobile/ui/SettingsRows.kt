@@ -73,6 +73,25 @@ import dev.nitrate.core.plugins.update
 import dev.nitrate.core.writing.WritingPlugin
 import dev.nitrate.core.writing.WritingSettings
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.settings_rows_approve
+import dev.nitrate.mobile.ui.res.settings_rows_approve_failed
+import dev.nitrate.mobile.ui.res.settings_rows_approved
+import dev.nitrate.mobile.ui.res.settings_rows_code
+import dev.nitrate.mobile.ui.res.settings_rows_copy
+import dev.nitrate.mobile.ui.res.settings_rows_crashed
+import dev.nitrate.mobile.ui.res.settings_rows_done
+import dev.nitrate.mobile.ui.res.settings_rows_forget
+import dev.nitrate.mobile.ui.res.settings_rows_report_failed
+import dev.nitrate.mobile.ui.res.settings_rows_report_saved
+import dev.nitrate.mobile.ui.res.settings_rows_report_where
+import dev.nitrate.mobile.ui.res.settings_rows_send_report
+import dev.nitrate.mobile.ui.res.settings_rows_send_report_row
+import dev.nitrate.mobile.ui.res.settings_rows_sending
+import dev.nitrate.mobile.ui.res.settings_rows_sign_in_device
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString
 
 internal fun LazyListScope.group(title: String) {
     item(key = "g-$title") {
@@ -120,7 +139,7 @@ internal fun QuickConnectRow(actions: AppActions) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         modifier = Modifier.clickable { open = true },
-        headlineContent = { Text("Sign in another device") },
+        headlineContent = { Text(stringResource(Res.string.settings_rows_sign_in_device)) },
         supportingContent = { Text("Quick Connect") },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
@@ -135,13 +154,13 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     NitrateDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sign in another device") },
+        title = { Text(stringResource(Res.string.settings_rows_sign_in_device)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
                     code,
                     { code = it.filter(Char::isLetterOrDigit).take(8); status = null },
-                    label = { Text("Code") },
+                    label = { Text(stringResource(Res.string.settings_rows_code)) },
                     singleLine = true,
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
                 )
@@ -150,7 +169,7 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
         },
         confirmButton = {
             if (status?.first == true) {
-                androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Done") }
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.settings_rows_done)) }
             } else {
                 androidx.compose.material3.TextButton(
                     enabled = code.length >= 6 && !busy,
@@ -158,14 +177,14 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
                         busy = true
                         scope.launch {
                             status = runCatching { actions.server.authorizeQuickConnect(code) }
-                                .fold({ true to "Approved" }, { false to (it.message ?: "Could not approve that code") })
+                                .fold({ true to getString(Res.string.settings_rows_approved) }, { false to (it.message ?: getString(Res.string.settings_rows_approve_failed)) })
                             busy = false
                         }
                     },
-                ) { Text("Approve") }
+                ) { Text(stringResource(Res.string.settings_rows_approve)) }
             }
         },
-        dismissButton = { if (status?.first != true) androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { if (status?.first != true) androidx.compose.material3.TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -174,18 +193,19 @@ fun QuickConnectDialog(actions: AppActions, onDismiss: () -> Unit) {
 internal fun DeviceReportRow(actions: AppActions) {
     val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
+    val sendingText = stringResource(Res.string.settings_rows_sending)
     ListItem(
         modifier = Modifier.clickable {
-            message = "Sending…"
+            message = sendingText
             scope.launch {
                 message = actions.container.sendPlaybackReport().fold(
-                    { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
-                    { e -> "Could not send: ${e.message ?: e::class.simpleName}" },
+                    { name -> getString(Res.string.settings_rows_report_saved, name) },
+                    { e -> getString(Res.string.settings_rows_report_failed, (e.message ?: e::class.simpleName).toString()) },
                 )
             }
         },
-        headlineContent = { Text("Send device report") },
-        supportingContent = { Text(message ?: "To your server's logs") },
+        headlineContent = { Text(stringResource(Res.string.settings_rows_send_report_row)) },
+        supportingContent = { Text(message ?: stringResource(Res.string.settings_rows_report_where)) },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
 }
@@ -205,12 +225,12 @@ internal fun LastCrashRow(actions: AppActions) {
     if (sending) SendReportDialog(actions.container, crash = true, onDismiss = { sending = false; crash = actions.container.lastCrash() })
     ListItem(
         modifier = Modifier.clickable { open = true },
-        headlineContent = { Text("Nitrate closed unexpectedly") },
+        headlineContent = { Text(stringResource(Res.string.settings_rows_crashed)) },
         trailingContent = { Text("›", color = MaterialTheme.colorScheme.primary) },
     )
     if (open) NitrateDialog(
         onDismissRequest = { open = false },
-        title = { Text("Nitrate closed unexpectedly") },
+        title = { Text(stringResource(Res.string.settings_rows_crashed)) },
         text = {
             androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
@@ -218,10 +238,10 @@ internal fun LastCrashRow(actions: AppActions) {
         },
         confirmButton = {
             androidx.compose.foundation.layout.Row {
-                TextButton(onClick = { platform.copy(text, "Nitrate crash") }) { Text("Copy") }
-                TextButton(onClick = { open = false; sending = true }) { Text("Send report") }
+                TextButton(onClick = { platform.copy(text, "Nitrate crash") }) { Text(stringResource(Res.string.settings_rows_copy)) }
+                TextButton(onClick = { open = false; sending = true }) { Text(stringResource(Res.string.settings_rows_send_report)) }
             }
         },
-        dismissButton = { TextButton(onClick = { actions.container.clearLastCrash(); crash = null; open = false }) { Text("Forget") } },
+        dismissButton = { TextButton(onClick = { actions.container.clearLastCrash(); crash = null; open = false }) { Text(stringResource(Res.string.settings_rows_forget)) } },
     )
 }

@@ -4,17 +4,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
 import java.util.Properties
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.desktop_player_settings_software
+import dev.nitrate.mobile.ui.res.desktop_player_settings_software_detail
+import dev.nitrate.mobile.ui.res.desktop_player_settings_window
+import dev.nitrate.mobile.ui.res.desktop_player_settings_window_detail
+import org.jetbrains.compose.resources.StringResource
 
 /**
  * How mpv shows the picture: not a choice, each system has one ([DesktopPlayerSettings.output]).
  * Windows embeds mpv's own window (the GPU end to end, HDR out); elsewhere Nitrate draws the frames.
  */
-enum class VideoOutput(val label: String, val detail: String) {
+enum class VideoOutput(val label: StringResource, val detail: StringResource) {
     /** mpv draws into a native window inside Nitrate's (the GPU end to end: HDR, any size); Windows' default. */
-    WINDOW("In its own window", "Full GPU path, HDR on HDR screens"),
+    WINDOW(Res.string.desktop_player_settings_window, Res.string.desktop_player_settings_window_detail),
 
     /** mpv draws each frame into memory and Nitrate shows it (works everywhere, costs CPU at 4K, no HDR output). */
-    SOFTWARE("Drawn by Nitrate", "Works everywhere; heavier at 4K, SDR only"),
+    SOFTWARE(Res.string.desktop_player_settings_software, Res.string.desktop_player_settings_software_detail),
 }
 
 /**

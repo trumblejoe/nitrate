@@ -29,11 +29,43 @@ import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.PlaybackPlan
 import dev.nitrate.core.playback.RemoteSubtitle
 import kotlinx.coroutines.launch
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.player_shared_device
+import dev.nitrate.mobile.ui.res.player_shared_download_failed
+import dev.nitrate.mobile.ui.res.player_shared_downloading
+import dev.nitrate.mobile.ui.res.player_shared_downloads
+import dev.nitrate.mobile.ui.res.player_shared_forced
+import dev.nitrate.mobile.ui.res.player_shared_language_arabic
+import dev.nitrate.mobile.ui.res.player_shared_language_chinese
+import dev.nitrate.mobile.ui.res.player_shared_language_danish
+import dev.nitrate.mobile.ui.res.player_shared_language_dutch
+import dev.nitrate.mobile.ui.res.player_shared_language_english
+import dev.nitrate.mobile.ui.res.player_shared_language_finnish
+import dev.nitrate.mobile.ui.res.player_shared_language_french
+import dev.nitrate.mobile.ui.res.player_shared_language_german
+import dev.nitrate.mobile.ui.res.player_shared_language_hebrew
+import dev.nitrate.mobile.ui.res.player_shared_language_hindi
+import dev.nitrate.mobile.ui.res.player_shared_language_italian
+import dev.nitrate.mobile.ui.res.player_shared_language_japanese
+import dev.nitrate.mobile.ui.res.player_shared_language_korean
+import dev.nitrate.mobile.ui.res.player_shared_language_norwegian
+import dev.nitrate.mobile.ui.res.player_shared_language_polish
+import dev.nitrate.mobile.ui.res.player_shared_language_portuguese
+import dev.nitrate.mobile.ui.res.player_shared_language_russian
+import dev.nitrate.mobile.ui.res.player_shared_language_spanish
+import dev.nitrate.mobile.ui.res.player_shared_language_swedish
+import dev.nitrate.mobile.ui.res.player_shared_language_turkish
+import dev.nitrate.mobile.ui.res.player_shared_machine_translated
+import dev.nitrate.mobile.ui.res.player_shared_matches_file
+import dev.nitrate.mobile.ui.res.player_shared_no_devices
+import dev.nitrate.mobile.ui.res.player_shared_no_subtitles
+import dev.nitrate.mobile.ui.res.player_shared_search_failed
+import org.jetbrains.compose.resources.stringResource
 
 /** Languages offered for subtitle search (ISO 639-2), most common first. */
-val SUBTITLE_LANGUAGES = listOf("eng" to "English", "spa" to "Spanish", "fre" to "French", "ger" to "German", "ita" to "Italian", "por" to "Portuguese",
-    "dut" to "Dutch", "swe" to "Swedish", "nor" to "Norwegian", "dan" to "Danish", "fin" to "Finnish", "pol" to "Polish", "rus" to "Russian",
-    "jpn" to "Japanese", "kor" to "Korean", "chi" to "Chinese", "ara" to "Arabic", "heb" to "Hebrew", "tur" to "Turkish", "hin" to "Hindi")
+val SUBTITLE_LANGUAGES = listOf("eng" to Res.string.player_shared_language_english, "spa" to Res.string.player_shared_language_spanish, "fre" to Res.string.player_shared_language_french, "ger" to Res.string.player_shared_language_german, "ita" to Res.string.player_shared_language_italian, "por" to Res.string.player_shared_language_portuguese,
+    "dut" to Res.string.player_shared_language_dutch, "swe" to Res.string.player_shared_language_swedish, "nor" to Res.string.player_shared_language_norwegian, "dan" to Res.string.player_shared_language_danish, "fin" to Res.string.player_shared_language_finnish, "pol" to Res.string.player_shared_language_polish, "rus" to Res.string.player_shared_language_russian,
+    "jpn" to Res.string.player_shared_language_japanese, "kor" to Res.string.player_shared_language_korean, "chi" to Res.string.player_shared_language_chinese, "ara" to Res.string.player_shared_language_arabic, "heb" to Res.string.player_shared_language_hebrew, "tur" to Res.string.player_shared_language_turkish, "hin" to Res.string.player_shared_language_hindi)
 
 /** A line in a player's More that opens something: its title and, under it, what it says. */
 @Composable
@@ -62,13 +94,13 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            SUBTITLE_LANGUAGES.take(8).forEach { (code, name) -> FilterChip(selected = language == code, onClick = { language = code }, label = { Text(name) }) }
+            SUBTITLE_LANGUAGES.take(8).forEach { (code, name) -> FilterChip(selected = language == code, onClick = { language = code }, label = { Text(stringResource(name)) }) }
         }
         val list = results?.getOrNull()
         when {
             results == null -> CircularProgressIndicator()
-            list == null -> Text("Search failed. The server requires a subtitle provider plugin (e.g. OpenSubtitles). ${results?.exceptionOrNull()?.message.orEmpty()}", color = MaterialTheme.colorScheme.error)
-            list.isEmpty() -> Text("No subtitles found in that language.")
+            list == null -> Text(stringResource(Res.string.player_shared_search_failed, results?.exceptionOrNull()?.message.orEmpty()), color = MaterialTheme.colorScheme.error)
+            list.isEmpty() -> Text(stringResource(Res.string.player_shared_no_subtitles))
             else -> LazyColumn(Modifier.heightIn(max = 360.dp)) {
                 items(list, key = { it.id }) { sub ->
                     Column(
@@ -84,9 +116,9 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
                         Text(sub.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                         Text(
                             listOfNotNull(
-                                sub.provider, sub.format?.uppercase(), "Matches this file".takeIf { sub.hashMatch }, sub.downloads?.let { "$it downloads" },
-                                "Forced".takeIf { sub.forced }, "SDH".takeIf { sub.hearingImpaired }, "Machine translated".takeIf { sub.machineTranslated },
-                                "Downloading…".takeIf { downloading == sub.id },
+                                sub.provider, sub.format?.uppercase(), stringResource(Res.string.player_shared_matches_file).takeIf { sub.hashMatch }, sub.downloads?.let { stringResource(Res.string.player_shared_downloads, it) },
+                                stringResource(Res.string.player_shared_forced).takeIf { sub.forced }, "SDH".takeIf { sub.hearingImpaired }, stringResource(Res.string.player_shared_machine_translated).takeIf { sub.machineTranslated },
+                                stringResource(Res.string.player_shared_downloading).takeIf { downloading == sub.id },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                             color = if (sub.hashMatch) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -95,7 +127,7 @@ internal fun SubtitleSearch(server: MediaServer, itemId: String?, onDone: (Strin
                 }
             }
         }
-        error?.let { Text("Could not download: $it", color = MaterialTheme.colorScheme.error) }
+        error?.let { Text(stringResource(Res.string.player_shared_download_failed, it), color = MaterialTheme.colorScheme.error) }
     }
 }
 
@@ -111,10 +143,10 @@ internal fun PlayOnDevices(actions: AppActions, item: MediaItem?, positionMs: ()
     val list = targets?.getOrNull()
     when {
         targets == null -> CircularProgressIndicator()
-        list.isNullOrEmpty() -> Text("No devices · open Nitrate or Jellyfin on your TV")
+        list.isNullOrEmpty() -> Text(stringResource(Res.string.player_shared_no_devices))
         else -> Column {
             list.forEach { t ->
-                PlayerMenuRow(t.deviceName ?: t.client ?: "Device", listOfNotNull(t.userName, t.client).joinToString(" · ")) {
+                PlayerMenuRow(t.deviceName ?: t.client ?: stringResource(Res.string.player_shared_device), listOfNotNull(t.userName, t.client).joinToString(" · ")) {
                     val current = item ?: return@PlayerMenuRow
                     val at = positionMs()
                     val p = plan()

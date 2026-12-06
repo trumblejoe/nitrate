@@ -12,6 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.TrackChoice
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.player_no_tracks
+import dev.nitrate.mobile.ui.res.player_recommended
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The player, per platform: Media3 on Android, Apple's player on iOS. Plays [itemId] from its
@@ -41,7 +46,7 @@ fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSel
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            if (choices.isEmpty()) Text("No tracks available")
+            if (choices.isEmpty()) Text(stringResource(Res.string.player_no_tracks))
             LazyColumn {
                 items(choices, key = { it.index }) { choice ->
                     ListItem(
@@ -51,12 +56,12 @@ fun TrackPicker(title: String, choices: List<TrackChoice>, selected: Int?, onSel
                         headlineContent = { Text(choice.title) },
                         // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
                         supportingContent = if (choice.detail == null && !choice.recommended) null else ({
-                            Text(listOfNotNull(choice.detail, "Recommended".takeIf { choice.recommended }).joinToString(" · "))
+                            Text(listOfNotNull(choice.detail, stringResource(Res.string.player_recommended).takeIf { choice.recommended }).joinToString(" · "))
                         }),
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }

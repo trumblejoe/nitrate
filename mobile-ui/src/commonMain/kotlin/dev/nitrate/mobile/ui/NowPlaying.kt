@@ -53,6 +53,45 @@ import dev.nitrate.mobile.platform.rememberArtworkColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.close
+import dev.nitrate.mobile.ui.res.now_playing_bookmark
+import dev.nitrate.mobile.ui.res.now_playing_bookmark_at
+import dev.nitrate.mobile.ui.res.now_playing_bookmarks
+import dev.nitrate.mobile.ui.res.now_playing_chapter_numbered
+import dev.nitrate.mobile.ui.res.now_playing_chapters
+import dev.nitrate.mobile.ui.res.now_playing_download
+import dev.nitrate.mobile.ui.res.now_playing_download_this
+import dev.nitrate.mobile.ui.res.now_playing_downloaded
+import dev.nitrate.mobile.ui.res.now_playing_downloading
+import dev.nitrate.mobile.ui.res.now_playing_keep
+import dev.nitrate.mobile.ui.res.now_playing_lyrics
+import dev.nitrate.mobile.ui.res.now_playing_next_chapter
+import dev.nitrate.mobile.ui.res.now_playing_next_song
+import dev.nitrate.mobile.ui.res.now_playing_note
+import dev.nitrate.mobile.ui.res.now_playing_note_optional
+import dev.nitrate.mobile.ui.res.now_playing_pause
+import dev.nitrate.mobile.ui.res.now_playing_play
+import dev.nitrate.mobile.ui.res.now_playing_position
+import dev.nitrate.mobile.ui.res.now_playing_previous_chapter
+import dev.nitrate.mobile.ui.res.now_playing_previous_song
+import dev.nitrate.mobile.ui.res.now_playing_queue
+import dev.nitrate.mobile.ui.res.now_playing_remove
+import dev.nitrate.mobile.ui.res.now_playing_remove_bookmark
+import dev.nitrate.mobile.ui.res.now_playing_remove_downloads
+import dev.nitrate.mobile.ui.res.now_playing_remove_from_queue
+import dev.nitrate.mobile.ui.res.now_playing_remove_text
+import dev.nitrate.mobile.ui.res.now_playing_remove_title
+import dev.nitrate.mobile.ui.res.now_playing_save
+import dev.nitrate.mobile.ui.res.now_playing_shuffle_off
+import dev.nitrate.mobile.ui.res.now_playing_shuffle_on
+import dev.nitrate.mobile.ui.res.now_playing_skip
+import dev.nitrate.mobile.ui.res.now_playing_sleep
+import dev.nitrate.mobile.ui.res.now_playing_sleep_off
+import dev.nitrate.mobile.ui.res.now_playing_speed
+import dev.nitrate.mobile.ui.res.now_playing_title
+import dev.nitrate.mobile.ui.res.now_playing_up_next
+import org.jetbrains.compose.resources.stringResource
 
 /** The listening player's full screen. */
 @Serializable object NowPlayingRoute
@@ -90,9 +129,9 @@ fun MiniPlayer(actions: AppActions, modifier: Modifier = Modifier, onShown: (Boo
                 Text(song.artists.joinToString(", ").ifEmpty { song.album ?: "" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             IconButton(onClick = listening::toggle) {
-                if (state.playing) Icon(NitrateIcons.Pause, "Pause") else Icon(Icons.Default.PlayArrow, "Play")
+                if (state.playing) Icon(NitrateIcons.Pause, stringResource(Res.string.now_playing_pause)) else Icon(Icons.Default.PlayArrow, stringResource(Res.string.now_playing_play))
             }
-            IconButton(onClick = listening::next, enabled = state.index < state.queue.lastIndex || state.repeat != Repeat.OFF) { Icon(NitrateIcons.SkipNext, "Next song") }
+            IconButton(onClick = listening::next, enabled = state.index < state.queue.lastIndex || state.repeat != Repeat.OFF) { Icon(NitrateIcons.SkipNext, stringResource(Res.string.now_playing_next_song)) }
         }
         val fraction = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.1f))) {
@@ -128,10 +167,10 @@ fun NowPlayingScreen(
         var note by remember(mark.id) { mutableStateOf(mark.note) }
         NitrateDialog(
             onDismissRequest = { noting = null },
-            title = { Text("Bookmark at ${dev.nitrate.core.music.Bookmarks.place(mark, song.chapters)}") },
-            text = { androidx.compose.material3.OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, modifier = Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.edit(marks, mark.id, note)); noting = null }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { noting = null }) { Text("Skip") } },
+            title = { Text(stringResource(Res.string.now_playing_bookmark_at, dev.nitrate.core.music.Bookmarks.place(mark, song.chapters))) },
+            text = { androidx.compose.material3.OutlinedTextField(note, { note = it }, label = { Text(stringResource(Res.string.now_playing_note_optional)) }, modifier = Modifier.fillMaxWidth()) },
+            confirmButton = { TextButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.edit(marks, mark.id, note)); noting = null }) { Text(stringResource(Res.string.now_playing_save)) } },
+            dismissButton = { TextButton(onClick = { noting = null }) { Text(stringResource(Res.string.now_playing_skip)) } },
         )
     }
     val tint by rememberArtworkColor(actions.server.imageUrl(song, ImageKind.PRIMARY, 300))
@@ -142,9 +181,9 @@ fun NowPlayingScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.Close, "Close") }
-                    Text("Now playing", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                    if (lyrics != null) TextButton(onClick = { lyricsShown = !lyricsShown }) { Text(if (lyricsShown) "Queue" else "Lyrics") }
+                    IconButton(onClick = onBack) { Icon(Icons.Default.Close, stringResource(Res.string.close)) }
+                    Text(stringResource(Res.string.now_playing_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    if (lyrics != null) TextButton(onClick = { lyricsShown = !lyricsShown }) { Text(if (lyricsShown) stringResource(Res.string.now_playing_queue) else stringResource(Res.string.now_playing_lyrics)) }
                 }
             }
             item {
@@ -167,7 +206,7 @@ fun NowPlayingScreen(
                         value = dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f),
                         onValueChange = { dragging = it },
                         onValueChangeFinished = { dragging?.let { listening.seekTo((it * duration).toLong()) }; dragging = null },
-                        modifier = Modifier.padding(top = 12.dp).labelled("Position"),
+                        modifier = Modifier.padding(top = 12.dp).labelled(stringResource(Res.string.now_playing_position)),
                     )
                     Row {
                         Text(formatClock(dragging?.let { (it * duration).toLong() } ?: position), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -176,18 +215,18 @@ fun NowPlayingScreen(
                     }
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                         if (!book) IconButton(onClick = { listening.setShuffle(!state.shuffle) }) {
-                            Icon(NitrateIcons.Shuffle, if (state.shuffle) "Shuffle on" else "Shuffle off", tint = if (state.shuffle) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(NitrateIcons.Shuffle, if (state.shuffle) stringResource(Res.string.now_playing_shuffle_on) else stringResource(Res.string.now_playing_shuffle_off), tint = if (state.shuffle) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         if (book) TextButton(onClick = { listening.skipBy(-dev.nitrate.core.music.Audiobooks.BACK_MS) }) { Text("−15 s") }
-                        IconButton(onClick = listening::previous) { Icon(NitrateIcons.SkipPrevious, if (book) "Previous chapter" else "Previous song", Modifier.size(32.dp)) }
+                        IconButton(onClick = listening::previous) { Icon(NitrateIcons.SkipPrevious, if (book) stringResource(Res.string.now_playing_previous_chapter) else stringResource(Res.string.now_playing_previous_song), Modifier.size(32.dp)) }
                         Box(
-                            Modifier.size(68.dp).clip(RoundedCornerShape(34.dp)).background(accentColor()).pressable(listening::toggle).labelled(if (state.playing) "Pause" else "Play"),
+                            Modifier.size(68.dp).clip(RoundedCornerShape(34.dp)).background(accentColor()).pressable(listening::toggle).labelled(if (state.playing) stringResource(Res.string.now_playing_pause) else stringResource(Res.string.now_playing_play)),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (state.playing) Icon(NitrateIcons.Pause, null, tint = Color.Black, modifier = Modifier.size(34.dp))
                             else Icon(Icons.Default.PlayArrow, null, tint = Color.Black, modifier = Modifier.size(38.dp))
                         }
-                        IconButton(onClick = listening::next) { Icon(NitrateIcons.SkipNext, if (book) "Next chapter" else "Next song", Modifier.size(32.dp)) }
+                        IconButton(onClick = listening::next) { Icon(NitrateIcons.SkipNext, if (book) stringResource(Res.string.now_playing_next_chapter) else stringResource(Res.string.now_playing_next_song), Modifier.size(32.dp)) }
                         if (book) TextButton(onClick = { listening.skipBy(dev.nitrate.core.music.Audiobooks.FORWARD_MS) }) { Text("+30 s") }
                         val next = Repeat.entries[(state.repeat.ordinal + 1) % Repeat.entries.size]
                         if (!book) IconButton(onClick = { listening.setRepeat(next) }) {
@@ -199,7 +238,7 @@ fun NowPlayingScreen(
                     }
                     state.problem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     if (book) BookChoices(listening, state, position)
-                    if (book) PillButton("Bookmark", null, primary = false, onClick = {
+                    if (book) PillButton(stringResource(Res.string.now_playing_bookmark), null, primary = false, onClick = {
                         val mark = dev.nitrate.core.music.Bookmark(kotlin.random.Random.nextLong().toULong().toString(36), position, createdMs = dev.nitrate.android.nowMs())
                         // One tap marks the place; a note can be added from the list.
                         saveMarks(dev.nitrate.core.music.Bookmarks.add(marks, mark))
@@ -209,7 +248,7 @@ fun NowPlayingScreen(
             if (book) {
                 // Bookmarks: a tap goes there; the note can be changed, or the bookmark removed.
                 if (marks.isNotEmpty()) {
-                    item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader("Bookmarks") } }
+                    item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader(stringResource(Res.string.now_playing_bookmarks)) } }
                     items(marks.size, key = { "bm-" + marks[it].id }) { i ->
                         val m = marks[i]
                         Row(
@@ -217,25 +256,25 @@ fun NowPlayingScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(m.note.ifBlank { "Bookmark" }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(m.note.ifBlank { stringResource(Res.string.now_playing_bookmark) }, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(dev.nitrate.core.music.Bookmarks.place(m, song.chapters), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            TextButton(onClick = { noting = m }) { Text("Note") }
-                            IconButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.remove(marks, m.id)) }) { Icon(Icons.Default.Close, "Remove bookmark ${m.note.ifBlank { formatClock(m.positionMs) }}") }
+                            TextButton(onClick = { noting = m }) { Text(stringResource(Res.string.now_playing_note)) }
+                            IconButton(onClick = { saveMarks(dev.nitrate.core.music.Bookmarks.remove(marks, m.id)) }) { Icon(Icons.Default.Close, stringResource(Res.string.now_playing_remove_bookmark, m.note.ifBlank { formatClock(m.positionMs) })) }
                         }
                     }
                 }
                 // A book's chapters in place of what's up next: the one playing marked, a tap goes there.
                 val chapters = song.chapters
                 if (chapters.isNotEmpty()) {
-                    item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader("Chapters") } }
+                    item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader(stringResource(Res.string.now_playing_chapters)) } }
                     val at = dev.nitrate.core.music.Audiobooks.chapterAt(chapters, position)
                     itemsIndexed(chapters, key = { i, c -> "ch$i-${c.startMs}" }) { i, c ->
                         Row(
                             Modifier.fillMaxWidth().pressable({ listening.seekTo(c.startMs) }).padding(horizontal = ScreenPadding, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(c.name.ifBlank { "Chapter ${i + 1}" }, style = MaterialTheme.typography.bodyMedium, fontWeight = if (i == at) FontWeight.Bold else FontWeight.Normal,
+                            Text(c.name.ifBlank { stringResource(Res.string.now_playing_chapter_numbered, i + 1) }, style = MaterialTheme.typography.bodyMedium, fontWeight = if (i == at) FontWeight.Bold else FontWeight.Normal,
                                 color = if (i == at) accentColor() else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(formatClock(c.startMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -248,7 +287,7 @@ fun NowPlayingScreen(
             if (lyricsShown && shownLyrics != null) {
                 item { LyricsView(shownLyrics, position, onSeek = listening::seekTo, modifier = Modifier.fillMaxWidth().height(420.dp)) }
             } else {
-                item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader("Up next") } }
+                item { Column(Modifier.fillMaxWidth().padding(top = 16.dp)) { SectionHeader(stringResource(Res.string.now_playing_up_next)) } }
                 itemsIndexed(state.queue, key = { i, s -> "$i-${s.id}" }) { i, s ->
                     if (i <= state.index) return@itemsIndexed
                     Row(
@@ -259,7 +298,7 @@ fun NowPlayingScreen(
                             Text(s.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(s.artists.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton(onClick = { listening.remove(i) }) { Icon(Icons.Default.Close, "Remove ${s.name} from the queue") }
+                        IconButton(onClick = { listening.remove(i) }) { Icon(Icons.Default.Close, stringResource(Res.string.now_playing_remove_from_queue, s.name)) }
                     }
                 }
                 item { Spacer(Modifier.height(32.dp)) }
@@ -282,21 +321,21 @@ fun MusicDownloadButton(actions: AppActions, songs: List<dev.nitrate.core.model.
     val done = mine.count { it.state == dev.nitrate.core.downloads.DownloadState.COMPLETED }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val label = when {
-        done == songs.size -> "Downloaded"
-        mine.isNotEmpty() -> "Downloading $done/${songs.size}"
-        else -> "Download"
+        done == songs.size -> stringResource(Res.string.now_playing_downloaded)
+        mine.isNotEmpty() -> stringResource(Res.string.now_playing_downloading, done, songs.size)
+        else -> stringResource(Res.string.now_playing_download)
     }
     var confirming by remember { mutableStateOf(false) }
     PillButton(label, NitrateIcons.Download, primary = false, onClick = {
         if (done == songs.size) confirming = true
         else scope.launch { actions.container.downloads.enqueue(songs, dev.nitrate.core.downloads.DownloadQuality.ORIGINAL, hevc = false) }
-    }, modifier = Modifier.labelled(if (done == songs.size) "Remove this $what's downloads" else "Download this $what"))
+    }, modifier = Modifier.labelled(if (done == songs.size) stringResource(Res.string.now_playing_remove_downloads, what) else stringResource(Res.string.now_playing_download_this, what)))
     if (confirming) NitrateDialog(
         onDismissRequest = { confirming = false },
-        title = { Text("Remove the downloaded songs?") },
-        text = { Text("${songs.size} songs · they stay on your server") },
-        confirmButton = { TextButton(onClick = { confirming = false; scope.launch { songs.forEach { actions.container.downloads.remove(it.id) } } }) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep") } },
+        title = { Text(stringResource(Res.string.now_playing_remove_title)) },
+        text = { Text(stringResource(Res.string.now_playing_remove_text, songs.size)) },
+        confirmButton = { TextButton(onClick = { confirming = false; scope.launch { songs.forEach { actions.container.downloads.remove(it.id) } } }) { Text(stringResource(Res.string.now_playing_remove)) } },
+        dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(Res.string.now_playing_keep)) } },
     )
 }
 
@@ -307,15 +346,15 @@ private fun BookChoices(listening: Listening, state: dev.nitrate.core.music.List
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(dev.nitrate.core.music.Audiobooks.timeLeft(position, state.durationMs, state.speed), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Each heading on its own line, its chips below (as in the player's own sheet).
-        Text("Speed", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(Res.string.now_playing_speed), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             dev.nitrate.core.music.Audiobooks.SPEEDS.forEach { s ->
                 androidx.compose.material3.FilterChip(state.speed == s, { listening.setSpeed(s) }, label = { Text(dev.nitrate.core.music.Audiobooks.speedLabel(s)) })
             }
         }
-        Text("Sleep", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+        Text(stringResource(Res.string.now_playing_sleep), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            androidx.compose.material3.FilterChip(state.sleep == null, { listening.setSleep(null) }, label = { Text("Off") })
+            androidx.compose.material3.FilterChip(state.sleep == null, { listening.setSleep(null) }, label = { Text(stringResource(Res.string.now_playing_sleep_off)) })
             dev.nitrate.core.music.Sleep.CHOICES.forEach { s ->
                 androidx.compose.material3.FilterChip(state.sleep == s, { listening.setSleep(s) }, label = { Text(s.label) })
             }

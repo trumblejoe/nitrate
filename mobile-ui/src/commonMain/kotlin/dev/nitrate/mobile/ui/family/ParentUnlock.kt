@@ -22,6 +22,15 @@ import dev.nitrate.android.family.FamilyLock
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.mobile.ui.NitrateDialog
 import dev.nitrate.mobile.ui.PinDialog
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.cancel
+import dev.nitrate.mobile.ui.res.parent_unlock_everything
+import dev.nitrate.mobile.ui.res.parent_unlock_pin
+import dev.nitrate.mobile.ui.res.parent_unlock_pin_title
+import dev.nitrate.mobile.ui.res.parent_unlock_text
+import dev.nitrate.mobile.ui.res.parent_unlock_this_title
+import dev.nitrate.mobile.ui.res.parent_unlock_title
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * A locked title asking for the parent PIN (`FamilyLock.mayPlay`): the PIN headed with its rating,
@@ -36,7 +45,7 @@ fun ParentUnlockHost(family: FamilyLock) {
     var pinOk by remember(current) { mutableStateOf(false) }
     if (!pinOk) {
         PinDialog(
-            title = "${current.label}. Parent PIN",
+            title = stringResource(Res.string.parent_unlock_pin_title, current.label),
             check = family::checkParent,
             onDone = { pinOk = true },
             onDismiss = { family.answer(current, null) },
@@ -45,15 +54,15 @@ fun ParentUnlockHost(family: FamilyLock) {
     } else {
         NitrateDialog(
             onDismissRequest = { family.answer(current, null) },
-            title = { Text("Unlock") },
-            text = { Text("Either locks again when this device sleeps.") },
+            title = { Text(stringResource(Res.string.parent_unlock_title)) },
+            text = { Text(stringResource(Res.string.parent_unlock_text)) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End) {
-                    TextButton(onClick = { family.answer(current, FamilyLock.Unlock.TITLE) }) { Text("Just this title") }
-                    TextButton(onClick = { family.answer(current, FamilyLock.Unlock.EVERYTHING) }) { Text("Everything for 2 hours") }
+                    TextButton(onClick = { family.answer(current, FamilyLock.Unlock.TITLE) }) { Text(stringResource(Res.string.parent_unlock_this_title)) }
+                    TextButton(onClick = { family.answer(current, FamilyLock.Unlock.EVERYTHING) }) { Text(stringResource(Res.string.parent_unlock_everything)) }
                 }
             },
-            dismissButton = { TextButton(onClick = { family.answer(current, null) }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { family.answer(current, null) }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
@@ -85,6 +94,6 @@ fun ParentOnlyOnChild(container: dev.nitrate.android.AppContainer, onRefused: ()
     LaunchedEffect(Unit) { if (!ok) { ok = !container.childTime.childActive(); asked = true } }
     when {
         ok -> content()
-        asked -> PinDialog("Parent PIN", check = container.family::checkParent, onDone = { ok = true }, onDismiss = onRefused, tryAgainAt = container.family.tryAgainAt)
+        asked -> PinDialog(stringResource(Res.string.parent_unlock_pin), check = container.family::checkParent, onDone = { ok = true }, onDismiss = onRefused, tryAgainAt = container.family.tryAgainAt)
     }
 }

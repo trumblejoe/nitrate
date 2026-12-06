@@ -39,6 +39,18 @@ import dev.nitrate.core.companion.Emojis
 import dev.nitrate.core.companion.QuickPicks
 import dev.nitrate.core.remote.RemoteChatDo
 import dev.nitrate.core.remote.RemoteChatState
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.remote_chat_close_emoji
+import dev.nitrate.mobile.ui.res.remote_chat_emoji
+import dev.nitrate.mobile.ui.res.remote_chat_message
+import dev.nitrate.mobile.ui.res.remote_chat_no_messages
+import dev.nitrate.mobile.ui.res.remote_chat_off
+import dev.nitrate.mobile.ui.res.remote_chat_off_on_device
+import dev.nitrate.mobile.ui.res.remote_chat_send
+import dev.nitrate.mobile.ui.res.remote_chat_title
+import dev.nitrate.mobile.ui.res.remote_chat_turn_off
+import dev.nitrate.mobile.ui.res.remote_chat_turn_on
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * The remote's Chat card, while the TV ([deviceName]) plays something with group chat: what it
@@ -52,6 +64,8 @@ import dev.nitrate.core.remote.RemoteChatState
 fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatDo) -> Unit) {
     var picking by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
+    val closeEmojiLabel = stringResource(Res.string.remote_chat_close_emoji)
+    val emojiLabel = stringResource(Res.string.remote_chat_emoji)
     fun sendText() {
         val text = draft.trim()
         if (text.isEmpty()) return
@@ -62,18 +76,18 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
         Modifier.fillMaxWidth().padding(top = 16.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.08f)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Chat on $deviceName", style = MaterialTheme.typography.labelLarge, color = accentColor())
+        Text(stringResource(Res.string.remote_chat_title, deviceName), style = MaterialTheme.typography.labelLarge, color = accentColor())
         // Which conversation (chosen before playing), and Turn off for this playback.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (chat.on) chat.line else "Chat is off", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            if (chat.on) androidx.compose.material3.TextButton(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = false)) }) { Text("Turn off") }
+            Text(if (chat.on) chat.line else stringResource(Res.string.remote_chat_off), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (chat.on) androidx.compose.material3.TextButton(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = false)) }) { Text(stringResource(Res.string.remote_chat_turn_off)) }
         }
         if (!chat.on) {
-            Text("Chat is off on $deviceName.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = true)) }) { Text("Turn on") }
+            Text(stringResource(Res.string.remote_chat_off_on_device, deviceName), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button(onClick = { send(RemoteChatDo(RemoteChatDo.Kind.TURN, on = true)) }) { Text(stringResource(Res.string.remote_chat_turn_on)) }
             return@Column
         }
-        if (chat.recent.isEmpty()) Text("No messages up to this point.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        if (chat.recent.isEmpty()) Text(stringResource(Res.string.remote_chat_no_messages), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         chat.recent.forEach { m ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(m.name, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)
@@ -86,17 +100,17 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { picking = !picking }) {
-                Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) "Close the emoji list" else "Emoji" })
+                Text(if (picking) "⌨️" else "🙂", fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = if (picking) closeEmojiLabel else emojiLabel })
             }
             OutlinedTextField(
                 draft, { draft = it.take(500) },
-                placeholder = { Text("Message") },
+                placeholder = { Text(stringResource(Res.string.remote_chat_message)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { sendText() }),
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { sendText() }, enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = accentColor()) }
+            IconButton(onClick = { sendText() }, enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.remote_chat_send), tint = accentColor()) }
         }
         if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines))) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
     }

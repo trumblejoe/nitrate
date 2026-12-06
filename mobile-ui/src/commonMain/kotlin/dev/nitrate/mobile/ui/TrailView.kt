@@ -10,6 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.nitrate.core.playback.PlaybackTrail
+import dev.nitrate.mobile.ui.res.Res
+import dev.nitrate.mobile.ui.res.trail_view_as_predicted
+import dev.nitrate.mobile.ui.res.trail_view_differences
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
 
 /** Amber for steps that turned out other than predicted. */
 private val Differs = Color(0xFFFFB74D)
@@ -23,7 +28,7 @@ fun TrailView(trail: PlaybackTrail, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val differences = trail.differences
         Text(
-            if (differences.isEmpty()) "Everything so far went as predicted." else "${differences.size} step${if (differences.size == 1) "" else "s"} not as predicted (in amber).",
+            if (differences.isEmpty()) stringResource(Res.string.trail_view_as_predicted) else pluralStringResource(Res.plurals.trail_view_differences, differences.size, differences.size),
             style = MaterialTheme.typography.bodySmall,
             color = if (differences.isEmpty()) MaterialTheme.colorScheme.onSurfaceVariant else Differs,
         )
