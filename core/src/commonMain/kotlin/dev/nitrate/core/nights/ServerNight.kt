@@ -59,13 +59,11 @@ data class NightQueued(
     ).joinToString(" · ")
 }
 
-/** What guests may add: from these libraries, up to this age rating; [open] whether they may join now. */
-data class GuestRules(val libraryIds: List<String> = emptyList(), val maxRating: String? = null, val open: Boolean = true) {
-    companion object {
-        /** The choices offered for the highest rating guests may add ("Any" is null). */
-        val RATINGS = listOf("G", "PG", "PG-13", "R")
-    }
-}
+/**
+ * What guests may add: the libraries and age limit the host's picker deals from (one choice for both,
+ * kept in step by the app), and [open], whether guests may join now: the only choice that's the guests' own.
+ */
+data class GuestRules(val libraryIds: List<String> = emptyList(), val maxAge: Int? = null, val open: Boolean = true)
 
 /** News of a night (the "Nitrate.Party" message, kind [KIND]): only which night and what happened; the app reads it. */
 data class NightNews(val nightId: String, val event: String) {
@@ -90,7 +88,7 @@ object NightWords {
         val r = rules ?: return "Guests can't join"
         if (!r.open) return "Guests can't join right now"
         val from = r.libraryIds.mapNotNull { libraryNames[it] }.ifEmpty { listOf("nothing yet") }.joinToString(", ")
-        val rating = r.maxRating?.let { " · up to $it" }.orEmpty()
+        val rating = r.maxAge?.let { age -> " · " + (AgeLimit.entries.firstOrNull { it.maxAge == age }?.label ?: "$age+") }.orEmpty()
         return "Adding from $from$rating · ${if (guests == 1) "1 guest" else "$guests guests"} of ${MAX_GUESTS}"
     }
 

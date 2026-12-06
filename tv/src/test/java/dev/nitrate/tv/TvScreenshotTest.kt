@@ -4354,7 +4354,7 @@ class TvScreenshotTest {
             dev.nitrate.core.nights.NightQueued("m3", "The Grand Budapest Hotel", "Movie", 2014, 100 * 60_000L, "Will", ups = 3),
         ),
         code = "k7QmXr2pLs9dWv4nTb8yHc1e",
-        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies", "lib-shows"), "PG-13"),
+        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies", "lib-shows"), 13),
     )
 
     /** With the Companion: the guests' QR code beside the choices (not focusable), the rules in words, Guest rules and the queue as buttons. */
@@ -4364,7 +4364,7 @@ class TvScreenshotTest {
     }, act = {
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Joe (you)") } }
         check(focusedHasText("Joe (you)")) { "the first person is focused; focused: ${focusedNodes()}" }
-        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Adding from Movies, Shows · up to PG-13 · 2 guests of 12")).fetchSemanticsNodes().isNotEmpty()) { "the rules in words" }
+        check(compose.onAllNodes(androidx.compose.ui.test.hasText("Adding from Movies, Shows · 13+ · 2 guests of 12")).fetchSemanticsNodes().isNotEmpty()) { "the rules in words" }
     }) { c -> dev.nitrate.tv.ui.nights.MovieNightScreen(c, easy = false, onPlay = {}) }
 
     /** Tonight's queue: most-voted first, Play focused on the first, Remove each, the guests each removable. */

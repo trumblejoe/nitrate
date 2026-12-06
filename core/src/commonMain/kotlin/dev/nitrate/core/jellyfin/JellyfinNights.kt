@@ -27,7 +27,7 @@ import kotlin.time.Instant
     val itemId: String, val name: String = "", val kind: String = "Movie", val year: Int? = null, val runtimeMs: Long? = null,
     val addedBy: String? = null, val mine: Boolean = false, val ups: Int = 0, val upByMe: Boolean = false,
 )
-@Serializable internal data class GuestRulesDto(val libraryIds: List<String> = emptyList(), val maxRating: String? = null, val open: Boolean = true)
+@Serializable internal data class GuestRulesDto(val libraryIds: List<String> = emptyList(), val maxAge: Int? = null, val open: Boolean = true)
 @Serializable internal data class NightDto(
     val id: String, val hostName: String = "", val isHost: Boolean = false, val joined: Boolean = false,
     val here: List<NightPersonDto> = emptyList(), val guests: List<NightPersonDto> = emptyList(), val picks: List<NightPickDto> = emptyList(),
@@ -38,7 +38,7 @@ import kotlin.time.Instant
         here.map { NightMember(normalizeId(it.id), it.name) }, guests.map { NightMember(normalizeId(it.id), it.name) },
         picks.map { NightVoteCount(normalizeId(it.itemId), it.votes) }, myVote?.let(::normalizeId),
         queue.map { NightQueued(normalizeId(it.itemId), it.name, it.kind, it.year, it.runtimeMs, it.addedBy, it.mine, it.ups, it.upByMe) },
-        code, rules?.let { r -> GuestRules(r.libraryIds.map(::normalizeId), r.maxRating, r.open) },
+        code, rules?.let { r -> GuestRules(r.libraryIds.map(::normalizeId), r.maxAge, r.open) },
         expires?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: 0L,
     )
 }
@@ -49,7 +49,7 @@ import kotlin.time.Instant
 @Serializable internal data class NightAnswerDto(val join: Boolean)
 @Serializable internal data class NightNewsDto(val kind: String, val nightId: String, val event: String = "")
 
-internal fun GuestRules.toDto() = GuestRulesDto(libraryIds, maxRating, open)
+internal fun GuestRules.toDto() = GuestRulesDto(libraryIds, maxAge, open)
 
 internal fun decodeNightNews(text: String): NightNews? = runCatching {
     val kind = JellyfinJson.parseToJsonElement(text).let { (it as? kotlinx.serialization.json.JsonObject)?.get("Kind") as? kotlinx.serialization.json.JsonPrimitive }?.content

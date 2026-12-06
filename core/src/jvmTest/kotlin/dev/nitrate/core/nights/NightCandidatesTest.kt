@@ -74,4 +74,15 @@ class NightCandidatesTest {
         val filled = NightCandidates.filledOut(server, listOf(pick), NightTime.HOUR).single()
         assertEquals(listOf("loki3", "loki4"), filled.parts.map { it.id })
     }
+
+    @Test fun fromDealsOnlyFromTheLibrariesTicked() = runBlocking {
+        val films = MediaItem("lib-films", "Films", ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.MOVIES)
+        val kids = MediaItem("lib-kids", "Kids", ItemKind.LIBRARY, collection = dev.nitrate.core.model.CollectionKind.MOVIES)
+        queries.clear()
+        val onlyFilms = NightCandidates.gather(server, partners, standings, here = setOf("tommy"), from = listOf(films, kids))
+        assertEquals(listOf("lib-films", "lib-kids"), queries.map { it.libraryId }, "each film library asked, no shows")
+        assertTrue(onlyFilms.none { it.first.isEpisode }, "no TV library ticked: no episodes, a group's neither")
+        assertTrue(onlyFilms.none { it.collection != null }, "a collection's next film can sit anywhere: only when dealing from every library")
+    }
 }
+

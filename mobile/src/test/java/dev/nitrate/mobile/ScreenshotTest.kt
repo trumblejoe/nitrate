@@ -1127,7 +1127,7 @@ class ScreenshotTest {
         guests = listOf(dev.nitrate.core.nights.NightMember("g1", "Priya")),
         queue = listOf(dev.nitrate.core.nights.NightQueued("m2", "Paddington 2", "Movie", 2017, 103 * 60_000L, "Priya", ups = 4)),
         code = "k7QmXr2pLs9dWv4nTb8yHc1e",
-        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies"), "PG-13"),
+        rules = dev.nitrate.core.nights.GuestRules(listOf("lib-movies"), 13),
     )
 
     /** The host on a phone with the Companion: the guests' link (Copy), the rules, Guest rules, tonight's queue and its guests. */

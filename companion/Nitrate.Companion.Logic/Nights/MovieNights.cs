@@ -12,11 +12,14 @@ namespace Nitrate.Companion.Nights;
 /// <param name="Rating">Its age rating ("PG-13").</param>
 public record NightTitle(Guid Id, string Name, string Kind, int? Year, long? RuntimeMs, string? Rating);
 
-/// <summary>What guests may add, set by the host.</summary>
-/// <param name="LibraryIds">The libraries guests may add from (empty: none).</param>
-/// <param name="MaxRating">The highest age rating guests may add ("PG-13"); null: whatever the host may watch.</param>
-/// <param name="Open">Whether guests may join now (the host's "Hide code" closes it).</param>
-public record GuestRules(IReadOnlyList<Guid> LibraryIds, string? MaxRating = null, bool Open = true);
+/// <summary>
+/// What guests may add: the same libraries and age limit the host's picker deals from (one choice
+/// for both), and whether guests may join now, the only thing that's the guests' own.
+/// </summary>
+/// <param name="LibraryIds">The libraries the night deals from and guests add from (empty: none).</param>
+/// <param name="MaxAge">The oldest age a title may be rated for (Jellyfin's rating score: "PG-13" 13); null: no limit beyond the host's own.</param>
+/// <param name="Open">Whether guests may join now.</param>
+public record GuestRules(IReadOnlyList<Guid> LibraryIds, int? MaxAge = null, bool Open = true);
 
 /// <summary>What the Companion needs to know about the library and accounts for a movie night.</summary>
 public interface INightLibrary

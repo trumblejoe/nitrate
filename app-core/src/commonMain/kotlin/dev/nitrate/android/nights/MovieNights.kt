@@ -50,8 +50,12 @@ data class NightState(
     val night: ServerNight? = null,
     /** The guests' page (the QR code), host only. */
     val guestUrl: String? = null,
-    /** The libraries guests may be allowed to add from (id → name). */
+    /** The film and TV libraries (id → name), for From. */
     val libraries: Map<String, String> = emptyMap(),
+    /** From: the libraries the deal draws from and guests add from (all at first). */
+    val from: Set<String> = emptySet(),
+    /** The libraries as items (their kind decides films or shows). */
+    val libraryItems: List<MediaItem> = emptyList(),
     val error: String? = null,
 ) {
     val dealt get() = picks.isNotEmpty()
@@ -125,7 +129,7 @@ class MovieNights(
     /** The night this user joined from their phone (someone else hosts it): its three to vote on. */
     val joined: StateFlow<JoinedNight?> = joinedFlow
 
-    private var gathered: Pair<Set<String>, List<Candidate>>? = null
+    private var gathered: Pair<Pair<Set<String>, Set<String>>, List<Candidate>>? = null
     private var taste: Taste? = null
     private val dealtBefore = mutableSetOf<String>()
     private var round = 0
@@ -151,11 +155,12 @@ class MovieNights(
                 val device = mine.map { NightPerson(it.userId, it.userName, NightPerson.Kind.HERE) }
                 s.copy(people = s.people.take(1) + device + s.people.drop(1).filter { p -> device.none { it.id == p.id } }, onDevice = device.map { it.id }.toSet())
             }
-            if (!nightsOn()) return@launch
+            // From: every film and TV library, all ticked at first (with or without the Companion).
             val libraries = runCatching { server.views() }.getOrDefault(emptyList())
-                .filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.TV_SHOWS }
-            update { it.copy(libraries = libraries.associate { l -> l.id to l.name }) }
-            runCatching { server.startNight(GuestRules(libraries.map { it.id })) }
+                .filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.TV_SHOWS || it.collection == CollectionKind.MIXED }
+            update { it.copy(libraries = libraries.associate { l -> l.id to l.name }, libraryItems = libraries, from = libraries.map { l -> l.id }.toSet()) }
+            if (!nightsOn()) return@launch
+            runCatching { server.startNight(rulesOf(stateFlow.value, open = true)) }
                 .onSuccess { n -> update { it.copy(night = n, guestUrl = n.code?.let(server::nightGuestUrl)) } }
                 .onFailure { e -> update { it.copy(error = e.message) } }
         }
@@ -187,7 +192,32 @@ class MovieNights(
 
     fun setTime(time: NightTime) = update { it.copy(time = time) }
     fun setMood(mood: Mood) = update { it.copy(mood = mood) }
-    fun setAge(age: dev.nitrate.core.nights.AgeLimit) = update { it.copy(age = age) }
+    /** The age limit, for the deal and for what guests may add. */
+    fun setAge(age: dev.nitrate.core.nights.AgeLimit) { update { it.copy(age = age) }; syncGuests() }
+
+    /** Ticks a library in or out of From (the deal and what guests may add); the last one stays. */
+    fun toggleLibrary(id: String) {
+        val s = stateFlow.value
+        val from = if (id in s.from) s.from - id else s.from + id
+        if (from.isEmpty()) return
+        stateFlow.value = s.copy(from = from)
+        syncGuests()
+    }
+
+    /** Whether guests may join now: the guests' only setting of their own. */
+    fun setGuestsOpen(open: Boolean) {
+        val night = stateFlow.value.night ?: return
+        serverSays { server.setGuestRules(night.id, rulesOf(stateFlow.value, open)) }
+    }
+
+    /** What guests may add follows the picker: its libraries and age limit (whether they may join stays as set). */
+    private fun syncGuests() {
+        val s = stateFlow.value
+        val night = s.night ?: return
+        serverSays { server.setGuestRules(night.id, rulesOf(s, night.rules?.open ?: true)) }
+    }
+
+    private fun rulesOf(s: NightState, open: Boolean) = GuestRules(s.from.toList(), s.age.maxAge, open)
 
     /** Deals three (Deal again: the ones just dealt go last). */
     fun deal() {
@@ -195,8 +225,11 @@ class MovieNights(
         val s = stateFlow.value
         stateFlow.value = s.copy(dealing = true, note = null, error = null)
         job = scope.launch {
-            val candidates = gathered?.takeIf { it.first == s.here }?.second
-                ?: NightCandidates.gather(server, partners(), standings(), s.here).also { gathered = s.here to it }
+            // From: only the libraries ticked (null: all of them, so a collection's next film may come from any).
+            val from = s.libraryItems.filter { it.id in s.from }.takeIf { it.size < s.libraryItems.size }
+            val key = s.here to s.from
+            val candidates = gathered?.takeIf { it.first == key }?.second
+                ?: NightCandidates.gather(server, partners(), standings(), s.here, from = from).also { gathered = key to it }
             val night = stateFlow.value.night
             // With others here on the Companion: only what nobody else here has seen and everyone here can open.
             val narrowed = if (night != null && night.here.size > 1) runCatching { server.narrowNight(night.id, candidates.map { it.first.id }) }.getOrNull()?.toSet() else null
@@ -275,12 +308,6 @@ class MovieNights(
     }
 
     // ---- Guests and tonight's queue (host) ----
-
-    /** The host's guest rules: libraries, highest rating, and whether guests may join now. */
-    fun setRules(rules: GuestRules) {
-        val night = stateFlow.value.night ?: return
-        serverSays { server.setGuestRules(night.id, rules) }
-    }
 
     fun removeQueued(itemId: String) {
         val night = stateFlow.value.night ?: return

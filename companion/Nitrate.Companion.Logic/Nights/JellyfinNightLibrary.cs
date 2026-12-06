@@ -95,15 +95,14 @@ public class JellyfinNightLibrary : INightLibrary
             return false;
         }
 
-        if (string.IsNullOrEmpty(rules.MaxRating))
+        if (rules.MaxAge is not { } max)
         {
             return true;
         }
 
-        // Unrated titles aren't let in under a limit; rated ones by Jellyfin's own scale.
-        var max = _localization.GetRatingScore(rules.MaxRating, null);
+        // Unrated titles aren't let in under a limit; rated ones by Jellyfin's own scale (a score is the age a rating is for).
         var own = string.IsNullOrEmpty(item.OfficialRating) ? null : _localization.GetRatingScore(item.OfficialRating, null);
-        return max is not null && own is not null && own.Score <= max.Score;
+        return own is not null && own.Score <= max;
     }
 
     private static NightTitle TitleOf(BaseItem item) => new(

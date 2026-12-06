@@ -1,6 +1,7 @@
 package dev.nitrate.core.nights
 
 import dev.nitrate.core.MediaServer
+import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.pages.ItemQuery
@@ -24,23 +25,43 @@ object NightCandidates {
     const val SHOWS = 6
     const val RECENT = 5
 
+    /** The fewest asked of each library when several share the handful. */
+    const val MIN_EACH = 3
+
     suspend fun gather(
         server: MediaServer,
         partners: PartnersInfo?,
         standings: Map<String, KeepUp>,
         here: Set<String>,
         becauseOf: Map<String, String> = emptyMap(),
+        /** The libraries to deal from (the picker's From), or null for every library. */
+        from: List<MediaItem>? = null,
     ): List<Candidate> = coroutineScope {
         val groups = partners?.groups.orEmpty()
+        // Films from film libraries, shows from TV libraries (a mixed library has both).
+        val filmLibraries = from?.filter { it.collection == CollectionKind.MOVIES || it.collection == CollectionKind.MIXED }
+        val showLibraries = from?.filter { it.collection == CollectionKind.TV_SHOWS || it.collection == CollectionKind.MIXED }
+        val filmsOn = filmLibraries == null || filmLibraries.isNotEmpty()
+        val showsOn = showLibraries == null || showLibraries.isNotEmpty()
+
+        /** [kind] from each of [libraries] (null: the whole library), sharing [limit] between them. */
+        suspend fun query(kind: ItemKind, libraries: List<MediaItem>?, limit: Int): List<MediaItem> {
+            val ids = libraries?.map { it.id } ?: listOf(null)
+            val each = (limit / ids.size.coerceAtLeast(1)).coerceAtLeast(MIN_EACH)
+            return ids.flatMap { lib ->
+                runCatching { server.queryItems(ItemQuery(libraryId = lib, types = listOf(kind), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = each)) }.getOrDefault(emptyList())
+            }
+        }
         val groupTitles = groups.flatMap { g -> g.titles.map { it.id } }.toSet()
         fun inAGroup(item: MediaItem) = (item.seriesId ?: item.id) in groupTitles || item.id in groupTitles
 
-        val films = async { runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.MOVIE), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = FILMS)) }.getOrDefault(emptyList()) }
+        val films = async { if (filmsOn) query(ItemKind.MOVIE, filmLibraries, FILMS) else emptyList() }
         val shows = async {
-            val series = runCatching { server.queryItems(ItemQuery(types = listOf(ItemKind.SERIES), watched = WatchFilter.UNWATCHED, sort = QuerySort.RANDOM, limit = SHOWS)) }.getOrDefault(emptyList())
+            val series = if (showsOn) query(ItemKind.SERIES, showLibraries, SHOWS) else emptyList()
             series.filterNot { it.id in groupTitles }.map { s -> async { runCatching { server.nextUpFor(s.id) }.getOrNull()?.let { ep -> Candidate(listOf(ep), showGenres = s.genres, showRating = s.officialRating) } } }.awaitAll().filterNotNull()
         }
-        val collections = async { collectionNext(server) }
+        // A collection's next film can sit in any library: offered only when dealing from all of them.
+        val collections = async { if (from == null) collectionNext(server) else emptyList() }
         val forGroups = async {
             groups.filter { GroupPlace.memberHere(it, here) }.flatMap { g ->
                 g.titles.mapNotNull { t -> standings[t.id]?.let { k -> GroupPlace.next(g, t, k)?.let { id -> Triple(g to t.id, id, k) } } }
@@ -54,7 +75,7 @@ object NightCandidates {
                         Candidate(listOf(first) + rest.mapNotNull { r -> runCatching { server.getItem(r) }.getOrNull() }, groupId = g.id, groupName = g.label, groupTitleId = titleId, showRating = showRating)
                     }
                 }
-            }.awaitAll().filterNotNull()
+            }.awaitAll().filterNotNull().filter { c -> if (c.first.isEpisode) showsOn else filmsOn }
         }
         val fromCollections = collections.await()
         val inCollections = fromCollections.map { it.first.id }.toSet()

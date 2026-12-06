@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import dev.nitrate.android.nights.NightPlay
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.showPictured
-import dev.nitrate.core.nights.GuestRules
 import dev.nitrate.core.nights.Mood
 import dev.nitrate.core.nights.NightPerson
 import dev.nitrate.core.nights.NightTime
@@ -58,7 +57,7 @@ import kotlinx.coroutines.launch
  * who's here, how long, the mood (not in easy mode), Deal; then the three picks, each played with
  * a tap through the guards ([AppActions.play]: to the TV when choosing for one). A group's part plays
  * in the room with the group (Group), anything else Individual. With the Companion's movie nights:
- * the guests' link (Copy), guest rules and tonight's queue (not in easy mode), and votes from
+ * the guests' link (Copy), whether guests can join, and tonight's queue (not in easy mode), and votes from
  * everyone's phones. Back from the picks returns to the choices.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,10 +72,8 @@ fun MovieNightScreen(actions: AppActions) {
     val scope = rememberCoroutineScope()
     val platform = dev.nitrate.mobile.platform.rememberPlatformActions()
     var error by remember { mutableStateOf<String?>(null) }
-    var rules by remember { mutableStateOf(false) }
     val showingPicks = state.dealt || state.note != null
     PlatformBackHandler(enabled = showingPicks) { nights.change() }
-    if (rules) GuestRulesSheet(state.night?.rules ?: GuestRules(), state.libraries, onSave = { nights.setRules(it); rules = false }, onDismiss = { rules = false })
     val safe = spoilerSafe(state.picks.map { it.item })
     val tally = state.tally()
     fun play(pick: Pick) {
@@ -115,6 +112,13 @@ fun MovieNightScreen(actions: AppActions) {
                             FilterChip(p.id in state.here || p.kind == NightPerson.Kind.WAITING, onClick = { nights.toggle(p.id) }, label = { Text(label) })
                         }
                     }
+                    // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
+                    if (state.libraries.size > 1) {
+                        Text("From", style = MaterialTheme.typography.titleSmall)
+                        FlowRow(horizontalArrangement = gap) {
+                            state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { nights.toggleLibrary(id) }, label = { Text(name) }) }
+                        }
+                    }
                     Text("How long", style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { nights.setTime(t) }, label = { Text(t.label) }) }
@@ -147,9 +151,11 @@ fun MovieNightScreen(actions: AppActions) {
                     Text("Send this link to guests: they add titles and vote from their phones, no account needed.", style = MaterialTheme.typography.bodySmall)
                     Text(url, style = MaterialTheme.typography.bodySmall, color = accentColor())
                     Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = gap) {
+                    // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
+                    val open = night.rules?.open != false
+                    FlowRow(horizontalArrangement = gap) {
                         OutlinedButton(onClick = { platform.copy(url, "Movie night link") }) { Text("Copy link") }
-                        OutlinedButton(onClick = { rules = true }) { Text("Guest rules") }
+                        FilterChip(open, onClick = { nights.setGuestsOpen(!open) }, label = { Text(if (open) "Guests can join" else "Guests can't join") })
                     }
                 }
             }
@@ -219,36 +225,6 @@ private fun PickRow(actions: AppActions, shown: MediaItem, pick: Pick, viewing: 
             action()
         }
     }
-}
-
-/** Guest rules: whether guests may join now, the libraries they add from, the highest rating. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun GuestRulesSheet(now: GuestRules, libraries: Map<String, String>, onSave: (GuestRules) -> Unit, onDismiss: () -> Unit) {
-    var chosen by remember { mutableStateOf(now.libraryIds.toSet()) }
-    var rating by remember { mutableStateOf(now.maxRating) }
-    var open by remember { mutableStateOf(now.open) }
-    val gap = Arrangement.spacedBy(8.dp)
-    NitrateDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Guest rules") },
-        text = {
-            Column(verticalArrangement = gap) {
-                FilterChip(open, onClick = { open = !open }, label = { Text(if (open) "Guests can join" else "Guests can't join") })
-                Text("Add from", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = gap) {
-                    libraries.forEach { (id, name) -> FilterChip(id in chosen, onClick = { chosen = if (id in chosen) chosen - id else chosen + id }, label = { Text(name) }) }
-                }
-                Text("Highest rating", style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = gap) {
-                    FilterChip(rating == null, onClick = { rating = null }, label = { Text("Any") })
-                    GuestRules.RATINGS.forEach { r -> FilterChip(rating == r, onClick = { rating = r }, label = { Text(r) }) }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(GuestRules(chosen.toList(), rating, open)) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
 }
 
 /**

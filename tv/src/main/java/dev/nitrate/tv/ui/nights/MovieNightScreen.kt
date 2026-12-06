@@ -38,7 +38,6 @@ import dev.nitrate.android.nights.NightState
 import dev.nitrate.core.model.ImageKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.showPictured
-import dev.nitrate.core.nights.GuestRules
 import dev.nitrate.core.nights.Mood
 import dev.nitrate.core.nights.NightPerson
 import dev.nitrate.core.nights.NightTime
@@ -47,14 +46,13 @@ import dev.nitrate.core.nights.Pick
 import dev.nitrate.core.nights.Votes
 import dev.nitrate.tv.ui.components.MediaCard
 import dev.nitrate.tv.ui.components.QrCode
-import dev.nitrate.tv.ui.lists.TvDialog
 import dev.nitrate.tv.ui.partners.spoilerSafe
 import kotlinx.coroutines.launch
 
 /**
  * "What should we watch?" (docs/features/partners.md "Movie night"): who's here, how long, the
  * mood (not in easy mode), then three picks. With the Companion's movie nights, a QR code for guests
- * (beside the choices, not focusable; Guest rules and Tonight's queue as buttons; not in easy mode),
+ * (beside the choices, not focusable; Guests can join and Tonight's queue beside it; not in easy mode),
  * votes from everyone's phones on the picks, and Play the winner. Focus starts on the first choice of
  * each page; Back on the picks or the queue returns to the page before, then leaves. A pick plays
  * through the guards ([onPlay]); a group's part plays in the room with the group (Group), anything else Individual.
@@ -65,13 +63,11 @@ fun MovieNightScreen(container: AppContainer, easy: Boolean, onPlay: (MediaItem)
     LaunchedEffect(Unit) { nights.open() }
     val state by nights.state.collectAsState()
     var page by remember { mutableStateOf(Page.CHOICES) }
-    var rules by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    if (rules) GuestRulesDialog(state, onSave = { nights.setRules(it); rules = false }, onDismiss = { rules = false })
     when {
         page == Page.QUEUE -> Queue(state, onBack = { page = Page.CHOICES }, onPlay = { id -> scope.launch { nights.playable(id)?.let(onPlay) } }, onRemove = nights::removeQueued, onRemoveGuest = nights::removeGuest)
         state.dealt || state.note != null -> Picks(container, state, easy, onPlay, onQueue = { page = Page.QUEUE })
-        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onRules = { rules = true }, onQueue = { page = Page.QUEUE })
+        else -> Choices(state, easy, onDeal = nights::deal, onToggle = nights::toggle, onTime = nights::setTime, onMood = nights::setMood, onAge = nights::setAge, onLibrary = nights::toggleLibrary, onGuestsOpen = nights::setGuestsOpen, onQueue = { page = Page.QUEUE })
     }
 }
 
@@ -86,7 +82,7 @@ private fun label(p: NightPerson, first: Boolean) = when {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onRules: () -> Unit, onQueue: () -> Unit) {
+private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onToggle: (String) -> Unit, onTime: (NightTime) -> Unit, onMood: (Mood) -> Unit, onAge: (dev.nitrate.core.nights.AgeLimit) -> Unit, onLibrary: (String) -> Unit, onGuestsOpen: (Boolean) -> Unit, onQueue: () -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(state.people.isNotEmpty()) { if (state.people.isNotEmpty()) runCatching { first.requestFocus() } }
     val gap = Arrangement.spacedBy(10.dp)
@@ -100,6 +96,13 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                     FilterChip(on, onClick = { onToggle(p.id) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { Text(label(p, i == 0)) }
                 }
                 state.night?.guests?.takeIf { it.isNotEmpty() }?.let { g -> Text(if (g.size == 1) "1 guest" else "${g.size} guests", style = MaterialTheme.typography.bodyMedium) }
+            }
+            // From: the libraries the deal draws from, and guests add from (the last one stays ticked).
+            if (state.libraries.size > 1) {
+                Text("From", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+                    state.libraries.forEach { (id, name) -> FilterChip(id in state.from, onClick = { onLibrary(id) }) { Text(name) } }
+                }
             }
             Text("How long", style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
@@ -126,8 +129,10 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 Text("Guests: scan to add titles and vote", style = MaterialTheme.typography.titleMedium)
                 if (night.rules?.open != false) QrCode(url, size = 220.dp, modifier = Modifier.semantics { contentDescription = "A code for guests to scan with their phones" })
                 Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
+                // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
+                val open = night.rules?.open != false
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = onRules) { Text("Guest rules") }
+                    FilterChip(open, onClick = { onGuestsOpen(!open) }) { Text(if (open) "Guests can join" else "Guests can't join") }
                     OutlinedButton(onClick = onQueue) { Text("Tonight's queue (${night.queue.size})") }
                 }
             }
@@ -236,32 +241,5 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
             }
         }
         OutlinedButton(onClick = onBack, modifier = if (queue.isEmpty()) firstHolds else Modifier) { Text("Back") }
-    }
-}
-
-/** Guest rules: which libraries guests add from, the highest rating, and whether guests may join now. Save focused last; Back cancels. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun GuestRulesDialog(state: NightState, onSave: (GuestRules) -> Unit, onDismiss: () -> Unit) {
-    val now = state.night?.rules ?: GuestRules()
-    var libraries by remember { mutableStateOf(now.libraryIds.toSet()) }
-    var rating by remember { mutableStateOf(now.maxRating) }
-    var open by remember { mutableStateOf(now.open) }
-    val first = remember { FocusRequester() }
-    TvDialog(onDismiss) {
-        LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-        val gap = Arrangement.spacedBy(8.dp)
-        Text("Guest rules", style = MaterialTheme.typography.headlineSmall)
-        FilterChip(open, onClick = { open = !open }, modifier = Modifier.focusRequester(first)) { Text(if (open) "Guests can join" else "Guests can't join") }
-        Text("Add from", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-            state.libraries.forEach { (id, name) -> FilterChip(id in libraries, onClick = { libraries = if (id in libraries) libraries - id else libraries + id }) { Text(name) } }
-        }
-        Text("Highest rating", style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-            FilterChip(rating == null, onClick = { rating = null }) { Text("Any") }
-            GuestRules.RATINGS.forEach { r -> FilterChip(rating == r, onClick = { rating = r }) { Text(r) } }
-        }
-        Button(onClick = { onSave(GuestRules(libraries.toList(), rating, open)) }) { Text("Save") }
     }
 }

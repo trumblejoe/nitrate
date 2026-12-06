@@ -84,7 +84,7 @@ public class MovieNightTests
         };
 
         private static bool Within((NightTitle Title, Guid Library, int Rating) t, GuestRules rules) =>
-            rules.LibraryIds.Contains(t.Library) && (rules.MaxRating is null || t.Rating <= (rules.MaxRating == "PG" ? 8 : rules.MaxRating == "PG-13" ? 13 : 99));
+            rules.LibraryIds.Contains(t.Library) && (rules.MaxAge is null || t.Rating <= rules.MaxAge);
     }
 
     private (MovieNights Nights, Library Lib, PartnerHub Hub) Setup()
@@ -168,7 +168,7 @@ public class MovieNightTests
     public void GuestsAddOnlyWithinTheHostsRulesAndSeeNoAccountNames()
     {
         var (nights, _, _) = Setup();
-        var n = nights.Start(Joe, Tv, new GuestRules(new[] { Films, Adults }, "PG-13"));
+        var n = nights.Start(Joe, Tv, new GuestRules(new[] { Films, Adults }, 13));
         nights.SetHere(Joe, n.Id, new[] { Kim });
         var (guest, _) = nights.GuestJoin(n.Code!, "  Priya <script> ");
         Assert.Equal("Priya script", nights.GuestGet(n.Code!, guest).Name);

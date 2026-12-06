@@ -19,14 +19,14 @@ class ServerNightTest {
             "Here":[{"Id":"11111111111111111111111111111111","Name":"joe"}],"Guests":[{"Id":"22222222222222222222222222222222","Name":"Priya"}],
             "Picks":[{"ItemId":"33333333333333333333333333333333","Votes":2}],"MyVote":"33333333333333333333333333333333",
             "Queue":[{"ItemId":"44444444444444444444444444444444","Name":"Paddington 2","Kind":"Movie","Year":2017,"RuntimeMs":6180000,"AddedBy":"Priya","Mine":false,"Ups":4,"UpByMe":false}],
-            "Code":"abc_DEF-123","Rules":{"LibraryIds":["55555555555555555555555555555555"],"MaxRating":"PG","Open":true},"Expires":"2026-12-05T01:00:00+00:00"}"""
+            "Code":"abc_DEF-123","Rules":{"LibraryIds":["55555555555555555555555555555555"],"MaxAge":10,"Open":true},"Expires":"2026-12-05T01:00:00+00:00"}"""
         val n = JellyfinJson.decodeFromString(NightDto.serializer(), json).toModel()
         assertEquals("0f8fad5b-d9cb-469f-a165-70867728950e", n.id)
         assertEquals(mapOf("33333333-3333-3333-3333-333333333333" to 2), n.tally)
         assertEquals("Film · 2017 · 1h 43m · added by Priya · 4 up", n.queue.single().line)
-        assertEquals("PG", n.rules?.maxRating)
+        assertEquals(10, n.rules?.maxAge)
         assertEquals(1_796_432_400_000L, n.expiresMs)
-        assertEquals("Adding from Movies · up to PG · 1 guest of 12", NightWords.rules(n.rules, mapOf("55555555-5555-5555-5555-555555555555" to "Movies"), n.guests.size))
+        assertEquals("Adding from Movies · 10+ · 1 guest of 12", NightWords.rules(n.rules, mapOf("55555555-5555-5555-5555-555555555555" to "Movies"), n.guests.size))
         assertEquals("Guests can't join right now", NightWords.rules(n.rules!!.copy(open = false), emptyMap(), 0))
     }
 
