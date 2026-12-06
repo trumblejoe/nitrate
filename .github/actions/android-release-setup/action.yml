@@ -45,52 +45,68 @@ runs:
     - uses: gradle/actions/setup-gradle@v4
 
     # FFmpeg for the audio decoder (LGPL, audio-only; see ffmpeg-decoder/README.md). Built once
-    # and cached until tools/build-ffmpeg.sh changes.
-    - name: FFmpeg cache
+    # and kept on the build-deps release until tools/build-ffmpeg.sh changes (tools/build-deps.sh).
+    - name: FFmpeg saved copy
       id: ffmpeg
-      uses: actions/cache@v4
-      with:
-        path: ffmpeg-decoder/src/main/jni/ffmpeg
-        key: ffmpeg-${{ hashFiles('tools/build-ffmpeg.sh') }}
-    - name: Build FFmpeg
-      if: steps.ffmpeg.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: tools/build-deps.sh get ffmpeg "${{ hashFiles('tools/build-ffmpeg.sh') }}" ffmpeg-decoder/src/main/jni/ffmpeg
+    - name: Build FFmpeg
+      if: steps.ffmpeg.outputs.hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         # meson and ninja build dav1d (AV1) before FFmpeg.
         pip install meson ninja
         tools/build-ffmpeg.sh "$ANDROID_HOME/ndk/27.0.12077973"
+        tools/build-deps.sh put ffmpeg "${{ hashFiles('tools/build-ffmpeg.sh') }}" ffmpeg-decoder/src/main/jni/ffmpeg
     - name: Check FFmpeg
       shell: bash
       run: test -f ffmpeg-decoder/src/main/jni/ffmpeg/android-libs/arm64-v8a/libavcodec.a
     # libass for styled subtitles (ISC, with FreeType, HarfBuzz and FriBidi; see
-    # ass-renderer/README.md). Built once and cached until tools/build-libass.sh changes.
-    - name: libass cache
+    # ass-renderer/README.md). Built once and kept until tools/build-libass.sh changes.
+    - name: libass saved copy
       id: libass
-      uses: actions/cache@v4
-      with:
-        path: ass-renderer/src/main/jni/libass/android-libs
-        key: libass-${{ hashFiles('tools/build-libass.sh') }}
-    - name: Build libass
-      if: steps.libass.outputs.cache-hit != 'true'
       shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: tools/build-deps.sh get libass "${{ hashFiles('tools/build-libass.sh') }}" ass-renderer/src/main/jni/libass/android-libs
+    - name: Build libass
+      if: steps.libass.outputs.hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
       run: |
         pip install meson ninja
         tools/build-libass.sh "$ANDROID_HOME/ndk/27.0.12077973"
+        tools/build-deps.sh put libass "${{ hashFiles('tools/build-libass.sh') }}" ass-renderer/src/main/jni/libass/android-libs
     - name: Check libass
       shell: bash
       run: test -f ass-renderer/src/main/jni/libass/android-libs/arm64-v8a/lib/libass.a
     # libdovi (Rust, MIT) for Dolby Vision profile 7 as 8.1; see dovi-converter/README.md.
-    # Built once and cached until tools/build-libdovi.sh changes.
-    - name: libdovi cache
+    # Built once and kept until tools/build-libdovi.sh changes.
+    - name: libdovi saved copy
       id: libdovi
-      uses: actions/cache@v4
-      with:
-        path: dovi-converter/src/main/jni/libdovi/android-libs
-        key: libdovi-${{ hashFiles('tools/build-libdovi.sh') }}
-    - name: Build libdovi
-      if: steps.libdovi.outputs.cache-hit != 'true'
       shell: bash
-      run: tools/build-libdovi.sh "$ANDROID_HOME/ndk/27.0.12077973"
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: tools/build-deps.sh get libdovi "${{ hashFiles('tools/build-libdovi.sh') }}" dovi-converter/src/main/jni/libdovi/android-libs
+    - name: Build libdovi
+      if: steps.libdovi.outputs.hit != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        tools/build-libdovi.sh "$ANDROID_HOME/ndk/27.0.12077973"
+        tools/build-deps.sh put libdovi "${{ hashFiles('tools/build-libdovi.sh') }}" dovi-converter/src/main/jni/libdovi/android-libs
     - name: Check libdovi
       shell: bash
       run: test -f dovi-converter/src/main/jni/libdovi/android-libs/arm64-v8a/libdovi.a

@@ -453,21 +453,31 @@ jobs:
             echo "NITRATE_DESKTOP_CHANNEL=$channel"
           } >> "$GITHUB_ENV"
           echo "name=$name" >> "$GITHUB_OUTPUT"
-      - name: libmpv cache
+      # Kept on the build-deps release until the script changes (tools/build-deps.sh): the Actions
+      # cache dropped it on busy days, and building it takes about 8 minutes.
+      - name: libmpv saved copy
         id: libmpv
-        uses: actions/cache@v4
-        with:
-          path: desktop/resources/windows-x64
-          key: libmpv-windows-${{ hashFiles('tools/build-libmpv-windows.sh') }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: tools/build-deps.sh get libmpv-windows "${{ hashFiles('tools/build-libmpv-windows.sh') }}" desktop/resources/windows-x64
       - uses: msys2/setup-msys2@v2
-        if: steps.libmpv.outputs.cache-hit != 'true'
+        if: steps.libmpv.outputs.hit != 'true'
         with:
           msystem: UCRT64
           update: true
       - name: Build libmpv (LGPL)
-        if: steps.libmpv.outputs.cache-hit != 'true'
+        if: steps.libmpv.outputs.hit != 'true'
         shell: msys2 {0}
         run: tools/build-libmpv-windows.sh
+      - name: Save libmpv
+        if: steps.libmpv.outputs.hit != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: tools/build-deps.sh put libmpv-windows "${{ hashFiles('tools/build-libmpv-windows.sh') }}" desktop/resources/windows-x64
       # The libmpv checks (it loads, it's the LGPL build) and the packaging in one Gradle run, so the
       # desktop app is compiled once.
       - name: Check libmpv and package
