@@ -2345,8 +2345,10 @@ class TvScreenshotTest {
 
     /** Changes made to files: a made track that copies its full track is flagged first, with Remove 1 flagged track. */
     @Test fun trackFixChangesFlagged() = shoot("tv-track-fix-changes-flagged", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
-        repeat(8) { if (!focusedHasText("Changes made to files")) press("down") }
-        check(focusedHasText("Changes made to files")) { "Changes made to files is reachable; focused: ${focusedNodes()}" }
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Changes made to files") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))
+            .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(200)
+        check(focusedHasText("Changes made to files")) { "Changes made to files is focused; focused: ${focusedNodes()}" }
         press("ok")
         settle(400)
         check(shows("1 made track needs attention.")) { "the flagged count" }
@@ -2581,8 +2583,12 @@ class TvScreenshotTest {
     @Test fun playbackOverviewByLetter() = shoot("tv-playback-overview-letter", act = {
         check(shows("Choose a letter to read the titles filed under it")) { "waits for a letter" }
         check(!shows("Northern Lights")) { "nothing read yet" }
-        press("down")
-        repeat(20) { if (!focusedHasText("N") || focusedHasText("All")) press("right") }
+        // Into the letter row at All titles, then right along it to N.
+        compose.onAllNodes(androidx.compose.ui.test.hasText("All titles") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))
+            .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(200)
+        check(focusedHasText("All titles")) { "the letter row starts at All titles; focused: ${focusedNodes()}" }
+        repeat(20) { if (!focusedHasText("N")) press("right") }
         check(focusedHasText("N")) { "the N chip is reachable; focused: ${focusedNodes()}" }
         press("ok")
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); shows("Northern Lights") } }

@@ -1,6 +1,7 @@
 package dev.nitrate.mobile
 
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performScrollTo
 import dev.nitrate.mobile.ui.LowerQualityPrompt
 import dev.nitrate.mobile.ui.RepackagePrompt
 import androidx.compose.ui.test.onFirst
@@ -564,7 +565,8 @@ class ScreenshotTest {
     /** Opened fresh, nothing is read until a letter is chosen; N reads only the titles filed under N. */
     @Test fun playbackOverviewByLetter() = shoot("phone-playback-overview-letter", act = {
         compose.onNodeWithText("Choose a letter to read the titles filed under it", substring = true).assertExists()
-        compose.onNodeWithText("N").performClick()
+        // The letters scroll sideways: N is brought into view first.
+        compose.onNodeWithText("N").performScrollTo().performClick()
         compose.waitForIdle()
         settle(400)
         compose.onNodeWithText("Northern Lights", substring = true).assertExists()
@@ -573,7 +575,7 @@ class ScreenshotTest {
 
     /** Library health for one letter: H checks only the titles filed under H. */
     @Test fun libraryHealthByLetter() = shoot("phone-library-health-letter", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
-        compose.onNodeWithText("H").performClick()
+        compose.onNodeWithText("H").performScrollTo().performClick()
         compose.onNodeWithText("Check").performClick()
         compose.waitForIdle()
         settle(400)
