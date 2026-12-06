@@ -4115,15 +4115,15 @@ class TvScreenshotTest {
 
     /** The player's subtitle look for this show: four looks, smart styling picked (the household's), its colour, and Save as a track for admins. */
     @Test fun playerSubtitleLook() = shoot("tv-player-subtitle-look", act = {
+        // In the player, More focuses its page's first stop; here the page stands alone, so the test does.
+        compose.onAllNodes(androidx.compose.ui.test.hasText("Smart styling") and androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.RequestFocus))
+            .onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
         settle(300)
         check(focusedHasText("Smart styling")) { "Smart styling is focused; focused: ${focusedNodes()}" }
     }) { _ ->
-        // In the player, More focuses its page's first stop; here the page stands alone, so the test does.
-        val first = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
-        androidx.compose.runtime.LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF101418))) {
             androidx.compose.foundation.layout.Column(
-                Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(32.dp).width(560.dp).focusRequester(first).focusGroup(),
+                Modifier.align(androidx.compose.ui.Alignment.BottomStart).padding(32.dp).width(560.dp),
                 verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
             ) {
                 dev.nitrate.tv.ui.player.SubtitleLookPage(
