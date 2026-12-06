@@ -182,6 +182,7 @@ class LibMpvPlayer(
             "pause" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(paused = v) } }
             "eof-reached" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(ended = v) } }
             "paused-for-cache" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(buffering = v) } }
+            "seekable" -> (e.value as? Boolean)?.let { v -> _state.update { it.copy(seekable = v) } }
         }
     }
 
@@ -367,6 +368,7 @@ class LibMpvPlayer(
             3L to ("pause" to MpvFormat.FLAG),
             4L to ("eof-reached" to MpvFormat.FLAG),
             5L to ("paused-for-cache" to MpvFormat.FLAG),
+            6L to ("seekable" to MpvFormat.FLAG),
         )
 
         /** Seconds as mpv reads them (a dot, whatever the PC's language). */

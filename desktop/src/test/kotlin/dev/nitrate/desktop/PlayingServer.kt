@@ -11,6 +11,7 @@ import dev.nitrate.testing.FakeServer
 /** [FakeServer] that also answers for playing: the file as it is (or converted when forced), reports kept. */
 class PlayingServer(private val fake: FakeServer = FakeServer(), private val segments: List<MediaSegment> = emptyList()) : MediaServer by fake {
     val resolved = mutableListOf<Boolean>()
+    val repackaged = mutableListOf<Boolean>()
     val reports = mutableListOf<String>()
 
     override fun authorizationHeader() = "MediaBrowser Client=\"Nitrate\", Token=\"secret\""
@@ -20,6 +21,7 @@ class PlayingServer(private val fake: FakeServer = FakeServer(), private val seg
         mediaSourceId: String?, deviceCaps: dev.nitrate.core.playback.DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean,
     ): PlaybackPlan {
         resolved += forceTranscode
+        repackaged += repackage
         val source = fake.mediaSource(itemId)
         return PlaybackPlan(
             itemId = itemId,

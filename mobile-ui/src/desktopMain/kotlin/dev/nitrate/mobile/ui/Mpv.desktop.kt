@@ -31,6 +31,8 @@ data class MpvState(
     /** Why the file couldn't play (end-file with an error), or null. */
     val error: String? = null,
     val loaded: Boolean = false,
+    /** mpv can seek in it (false: a file without an index it can find, as some MKVs). */
+    val seekable: Boolean = true,
 )
 
 /**

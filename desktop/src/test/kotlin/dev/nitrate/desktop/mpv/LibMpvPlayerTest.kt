@@ -35,7 +35,7 @@ class LibMpvPlayerTest {
         assertEquals("wasapi", api.option("ao"))
         assertEquals("90", api.option("volume"))
         assertNull(api.option("audio-spdif"), "bitstreaming is off unless chosen")
-        assertTrue(listOf("time-pos", "duration", "pause", "eof-reached", "paused-for-cache").all { it in api.observed })
+        assertTrue(listOf("time-pos", "duration", "pause", "eof-reached", "paused-for-cache", "seekable").all { it in api.observed })
         player.release()
         assertTrue(api.destroyed)
     }

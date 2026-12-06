@@ -113,6 +113,29 @@ class DesktopPlayerTest {
         session.release()
     }
 
+    @Test
+    fun `a skip mpv can't take offers to repackage it, and the log is kept when it closes`() {
+        val server = PlayingServer()
+        val mpv = FakeMpvPlayer()
+        val c = container(server)
+        val session = DesktopPlayerSession(c, reported = true, player = mpv)
+        session.load("m2", fromStart = true, startMs = null)
+        waitFor("the file") { mpv.loads.isNotEmpty() }
+        mpv.state.update { it.copy(seekable = false) }
+        session.seekBy(30_000)
+        assertTrue(session.skipOffer.value, "offers to repackage")
+        assertFalse(mpv.calls.any { it.startsWith("seek=") }, "no seek mpv can't take")
+        session.repackageForSkipping()
+        waitFor("repackaged") { mpv.loads.size == 2 }
+        assertEquals(listOf(false, true), server.repackaged)
+        assertFalse(session.skipOffer.value)
+        session.seekBy(30_000)
+        assertTrue(mpv.calls.any { it.startsWith("seek=") }, "the repackaged stream skips")
+        session.release()
+        waitFor("the kept log") { c.lastPlaybackLog("m2") != null }
+        assertTrue(c.lastPlaybackLog("m2")!!.isNotBlank())
+    }
+
     private fun SemanticsNodeInteractionsProvider.save(name: String) {
         val out = File("build/outputs/desktop").apply { mkdirs() }
         javax.imageio.ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name.png"))

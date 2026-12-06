@@ -129,7 +129,7 @@ actual fun PlayerScreen(
                 userAgent = "Nitrate/${container.platform.identity.version}",
             ),
         )
-        DesktopPlayerSession(container, reported = clipEndMs == null, player = player)
+        DesktopPlayerSession(container, reported = clipEndMs == null, player = player, keepsLog = testPlay == null)
     }
     DisposableEffect(session) {
         // Written as it starts, removed when the player closes cleanly: if the app dies while playing,
@@ -416,6 +416,8 @@ fun DesktopPlayer(
                 val lowerOffer by session.travel.offer.collectAsState()
                 val lowerWhy by session.travel.why.collectAsState()
                 LowerQualityPrompt(lowerOffer?.takeIf { skipNow == null && !showUpNext }, onLower = session::lowerQuality, onDismiss = session.travel::dismiss, headline = lowerWhy?.short ?: "It keeps buffering")
+                val skipOffer by session.skipOffer.collectAsState()
+                RepackagePrompt(skipOffer && lowerOffer == null && skipNow == null && !showUpNext, onRepackage = session::repackageForSkipping, onDismiss = session::dismissSkipOffer)
                 session.notice.collectAsState().value?.let {
                     Text(
                         it, style = MaterialTheme.typography.bodyMedium,
@@ -752,14 +754,6 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
             kotlinx.coroutines.delay(2_000)
         }
     }
-    fun report() = dev.nitrate.android.PlayerReport(
-        item = session.item.value,
-        plan = plan,
-        videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
-        audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
-        events = session.player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(processing?.let { "Sound processing: $it" }),
-        error = null,
-    )
     // In the order the picture travels: the file, the server, this computer (mpv's own readings with it).
     val sections = listOf(dev.nitrate.core.playback.InfoSection("Playing", listOf("Player" to "mpv", "Source" to (if (local) "Downloaded copy" else "Streaming")))) +
         plan.infoSections(
@@ -801,7 +795,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                 TextButton(onClick = {
                     logMessage = "Sending…"
                     scope.launch {
-                        logMessage = session.container.sendPlaybackReport(report()).fold(
+                        logMessage = session.container.sendPlaybackReport(session.report()).fold(
                             { name -> "Saved on your server as $name (Jellyfin Dashboard → Logs)" },
                             { e -> "Couldn't send: ${e.message ?: e::class.simpleName}" },
                         )
@@ -810,7 +804,7 @@ private fun PlayerInfoDialog(session: DesktopPlayerSession, plan: dev.nitrate.co
                 // A PC's share sheet: the clipboard.
                 TextButton(onClick = {
                     scope.launch {
-                        platform.copy(session.container.playbackReport(report()), "Nitrate playback log")
+                        platform.copy(session.container.playbackReport(session.report()), "Nitrate playback log")
                         logMessage = "Copied the playback log"
                     }
                 }) { Text("Copy") }

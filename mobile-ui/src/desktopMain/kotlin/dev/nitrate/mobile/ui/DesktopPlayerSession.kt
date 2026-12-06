@@ -39,6 +39,8 @@ class DesktopPlayerSession(
     internal val container: AppContainer,
     private val reported: Boolean,
     val player: MpvPlayer,
+    /** Keeps this playback's log for details' "Send the last playback's log" (not for a device check's test play). */
+    private val keepsLog: Boolean = true,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
 ) : RemotePlayer {
     private val server = container.server
@@ -143,6 +145,13 @@ class DesktopPlayerSession(
     /** Called when the viewer did something (paused, played, jumped): for "Still watching?". */
     var onInput: (() -> Unit)? = null
 
+    private val _skipOffer = MutableStateFlow(false)
+    /** A skip the file can't take (mpv found no index): offers to repackage it on the server ([repackageForSkipping]). */
+    val skipOffer: StateFlow<Boolean> = _skipOffer
+
+    /** This title plays repackaged on the server so it can be skipped through. */
+    private var repackaged = false
+
     private var tracks: TrackSetup? = null
     private var progressJob: Job? = null
     private var convertedAfterFailure = false
@@ -221,7 +230,7 @@ class DesktopPlayerSession(
         val p = server.resolvePlayback(
             itemId, isAudio = false, startMs = startMs, forceTranscode = forceTranscode,
             audioIndex = audioIndex, subtitleIndex = subtitleIndex, mediaSourceId = version, convert = converted,
-            maxBitrate = travel.maxBitrateFor(itemId),
+            maxBitrate = travel.maxBitrateFor(itemId), repackage = repackaged,
         )
         matchRefresh(p)
         player.load(media(p, startMs, authHeaders()))
@@ -347,6 +356,10 @@ class DesktopPlayerSession(
     }
 
     fun seekTo(ms: Long) {
+        if (cantSkip()) {
+            _skipOffer.value = true
+            return
+        }
         travel.seeked()
         val to = ms.coerceAtLeast(0).let { t -> _durationMs.value.takeIf { it > 0 }?.let { d -> minOf(t, d - 500) } ?: t }
         player.seek(to / 1000.0)
@@ -355,6 +368,58 @@ class DesktopPlayerSession(
     }
 
     fun seekBy(deltaMs: Long) = seekTo(currentMs() + deltaMs)
+
+    /** The file as it is, streamed, and mpv says it can't seek in it (no index it can find). */
+    private fun cantSkip(): Boolean {
+        val p = _plan.value ?: return false
+        val s = player.state.value
+        return p.method == PlayMethod.DIRECT_PLAY && download == null && s.loaded && !s.seekable && s.durationSeconds > 0
+    }
+
+    /**
+     * Plays on from here repackaged on the server, for this title: the same picture and sound
+     * (copied, not converted) in a stream that can be skipped through.
+     */
+    fun repackageForSkipping() {
+        val p = _plan.value ?: return
+        val item = _item.value ?: return
+        _skipOffer.value = false
+        repackaged = true
+        scope.launch {
+            runCatching { play(item.id, currentMs(), p.audioIndex, p.subtitleIndex, forceTranscode = convertedAfterFailure) }
+                .onFailure { _error.value = "Couldn't repackage it: ${it.message}" }
+        }
+    }
+
+    /** "Repackage" put aside: offered again at the next skip. */
+    fun dismissSkipOffer() {
+        _skipOffer.value = false
+    }
+
+    /** This playback as a report (Info's Send log and Copy, and the kept log): what was played and how, with mpv's readings. */
+    fun report(): dev.nitrate.android.PlayerReport {
+        val decoding = player.decoding()
+        return dev.nitrate.android.PlayerReport(
+            item = _item.value,
+            plan = _plan.value,
+            videoDecoder = dev.nitrate.core.playback.Decoders.mpvPicture(decoding, "This computer's graphics card"),
+            audioDecoder = dev.nitrate.core.playback.Decoders.mpvSound(decoding),
+            events = player.describe().map { (k, v) -> "mpv · $k: $v" } + listOfNotNull(_soundProcessing.value?.let { "Sound processing: $it" }),
+            error = _error.value,
+        )
+    }
+
+    // The log kept as it plays (every few seconds when it changed, so a playback that ends with the
+    // app is still on record) and when it closes.
+    private val logKeeper = if (!keepsLog) null else scope.launch {
+        var lastKept: List<Any?>? = null
+        while (true) {
+            delay(LOG_KEEP_MS)
+            val r = runCatching { report() }.getOrNull() ?: continue
+            val key = listOf(r.item?.id, r.plan, r.events, r.error)
+            if (r.item != null && key != lastKept) { lastKept = key; container.keepPlaybackLog(r) }
+        }
+    }
 
     fun togglePlay() {
         if (player.state.value.paused) player.play() else player.pause()
@@ -565,6 +630,8 @@ class DesktopPlayerSession(
     }
 
     fun release() {
+        logKeeper?.cancel()
+        if (keepsLog) runCatching { report() }.getOrNull()?.takeIf { it.item != null }?.let(container::keepPlaybackLog)
         if (download != null) {
             // Outlives the screen: the last position is saved after the player's gone.
             val at = currentMs()
@@ -577,5 +644,9 @@ class DesktopPlayerSession(
         player.release()
         refresh.restore()
         scope.cancel()
+    }
+
+    private companion object {
+        const val LOG_KEEP_MS = 10_000L
     }
 }
