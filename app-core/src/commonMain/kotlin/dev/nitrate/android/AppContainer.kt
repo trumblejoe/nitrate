@@ -1931,13 +1931,28 @@ class AppContainer(
 
     /** The changes made to files, newest first, each with its title's name (episodes by number, never their names). */
     suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, String>> {
-        val fixes = server.trackFixes().take(100)
+        // Made tracks needing attention first (however old), then the newest changes.
+        val all = server.trackFixes()
+        val fixes = (all.filter { it.flagged } + all.take(100)).distinctBy { it.id }
         val names = fixes.map { it.itemId }.distinct().associateWith { id -> runCatching { dev.nitrate.core.diagnostics.HealthLabels.of(server.getItem(id)) }.getOrNull() }
         return fixes.map { it to (names[it.itemId] ?: "A title") }
     }
 
     /** Undoes a change made to a file: the tags put back, or the made track removed. */
     suspend fun undoTrackFix(id: String): dev.nitrate.core.diagnostics.TrackFix = server.undoTrackFix(id)
+
+    /**
+     * Removes every made track the Companion flags (a copy of the full track, a duplicate, or a file
+     * already gone), each as an undo; returns how many were removed and the first refusal, if any.
+     */
+    suspend fun removeFlaggedTracks(): Pair<Int, String?> {
+        var removed = 0
+        var refusal: String? = null
+        for (fix in server.trackFixes().filter { it.flagged }) {
+            runCatching { server.undoTrackFix(fix.id) }.onSuccess { removed++ }.onFailure { e -> if (refusal == null) refusal = e.message }
+        }
+        return removed to refusal
+    }
 
     /** Carries out a health fix that changes the server (admins); the others open a screen. */
     suspend fun applyHealthFix(finding: dev.nitrate.core.diagnostics.HealthFinding, fix: dev.nitrate.core.diagnostics.HealthFix) = when (fix) {

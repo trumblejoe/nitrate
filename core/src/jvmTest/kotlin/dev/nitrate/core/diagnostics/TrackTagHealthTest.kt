@@ -41,6 +41,16 @@ class TrackTagHealthTest {
         assertTrue(HealthFix.FIX_TAGS in forced.fixes)
     }
 
+    @Test fun `full subtitles tagged forced are right when no audio is in their language`() {
+        // Japanese audio only: every line needs translating, so the forced English track is shown with subtitles off.
+        val tracks = listOf(episode(5) to listOf(audio(1, "jpn", true), sub(3, "eng", "English", forced = true)))
+        val facts = mapOf("e2-5" to TrackFacts("e2-5", runtime, listOf(full(3))))
+        assertTrue(check(HealthTitle(show, true, true, emptyList(), tracks), facts).none { it.check == HealthCheck.TRACK_TAGS })
+        // With audio of unknown language, it may be English audio, so the tag is still questioned.
+        val unknown = listOf(episode(5) to listOf(audio(1, "und", true), sub(3, "eng", "English", forced = true)))
+        assertTrue(check(HealthTitle(show, true, true, emptyList(), unknown), facts).any { it.check == HealthCheck.TRACK_TAGS })
+    }
+
     @Test fun `a signs track that holds every line in a dubbed release says a signs track would help`() {
         val tracks = listOf(episode(1) to listOf(audio(1, "jpn", true), audio(2, "eng"), sub(3, "eng", "Signs")))
         val found = check(HealthTitle(show, true, true, emptyList(), tracks), mapOf("e2-1" to TrackFacts("e2-1", runtime, listOf(full(3)))))

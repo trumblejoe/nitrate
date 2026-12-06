@@ -32,6 +32,8 @@ public record TagChangeOut(int Index, bool DefaultBefore, bool ForcedBefore, boo
 /// <param name="FileLength">The video file's length after the change (an undo checks the file is unchanged since).</param>
 /// <param name="FileWritten">The video file's last write after the change (Unix ms).</param>
 /// <param name="Undone">Undone since.</param>
+/// <param name="SourceLines">For a made track: how many lines the full track it was made from has.</param>
+/// <param name="Problems">For a made track still there, when listed: what is wrong with it ("gone": the file is no longer there; "copy": it holds most of the full track's lines; "duplicate": a newer one of the same kind and language is beside it).</param>
 public record TrackFixOut(
     string Id,
     long At,
@@ -45,7 +47,12 @@ public record TrackFixOut(
     IReadOnlyDictionary<string, int>? Evidence = null,
     long FileLength = 0,
     long FileWritten = 0,
-    bool Undone = false);
+    bool Undone = false,
+    int SourceLines = 0,
+    IReadOnlyList<string>? Problems = null);
+
+/// <summary>A subtitle track of a title that Nitrate made: its stream index and kind ("signs", "foreign" or "styled").</summary>
+public record MadeTrackOut(int Index, string Kind);
 
 /// <summary>One line a track would have: when it shows, its words (styling removed) and why it was picked.</summary>
 public record PreviewLineOut(long StartMs, long EndMs, string Text, string Why);
@@ -105,6 +112,7 @@ public class TrackFixer
     private readonly IFileSystem? _fileSystem;
     private readonly IMediaEncoder? _encoder;
     private readonly Nitrate.Companion.Hosting.IListening? _listening;
+    private readonly Nitrate.Companion.Tracks.TrackFactsStore? _facts;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Picking> _previews = new();
     private readonly TimeProvider _time;
     private readonly ILogger<TrackFixer> _log;
@@ -120,8 +128,10 @@ public class TrackFixer
         IProviderManager? providers = null,
         IFileSystem? fileSystem = null,
         IMediaEncoder? encoder = null,
-        Nitrate.Companion.Hosting.IListening? listening = null)
+        Nitrate.Companion.Hosting.IListening? listening = null,
+        Nitrate.Companion.Tracks.TrackFactsStore? facts = null)
     {
+        _facts = facts;
         _db = db;
         _library = library;
         _sources = sources;
@@ -137,6 +147,101 @@ public class TrackFixer
     /// <summary>Every change kept, newest first.</summary>
     public IReadOnlyList<TrackFixOut> All() =>
         _db.Records(Kind, Owner).Select(r => JsonSerializer.Deserialize<TrackFixOut>(r.Value, Json)!).OrderByDescending(f => f.At).ToList();
+
+    /// <summary>Every change kept, newest first, each made track still in place marked with what is wrong with it (<see cref="TrackFixOut.Problems"/>).</summary>
+    public IReadOnlyList<TrackFixOut> Listed()
+    {
+        var all = All();
+        var live = all.Where(f => !f.Undone && f.MadeFile != null).ToList();
+        return all.Select(f => f.Undone || f.MadeFile == null ? f : f with { Problems = ProblemsOf(f, live) }).ToList();
+    }
+
+    private IReadOnlyList<string>? ProblemsOf(TrackFixOut fix, IReadOnlyList<TrackFixOut> live)
+    {
+        var problems = new List<string>();
+        if (!File.Exists(fix.MadeFile))
+        {
+            problems.Add("gone");
+        }
+        else
+        {
+            if (fix.Kind is "signs" or "foreign" && (fix.SourceLines > 0 ? fix.SourceLines : FullLinesBeside(fix)) is var full && full > 0 && !TrackPicking.Partial(fix.Lines, full))
+            {
+                problems.Add("copy");
+            }
+
+            if (live.Any(o => o.Id != fix.Id && o.ItemId == fix.ItemId && o.Kind == fix.Kind && o.At > fix.At && LanguageOfMade(o.MadeFile) == LanguageOfMade(fix.MadeFile) && File.Exists(o.MadeFile)))
+            {
+                problems.Add("duplicate");
+            }
+        }
+
+        return problems.Count == 0 ? null : problems;
+    }
+
+    /// <summary>The language a made track's file name gives ("…Episode 1.eng.Nitrate foreign lines.forced.srt" → "eng").</summary>
+    private static string? LanguageOfMade(string? path)
+    {
+        var name = System.IO.Path.GetFileName(path ?? string.Empty);
+        var at = name.IndexOf(".forced.", StringComparison.OrdinalIgnoreCase);
+        var parts = (at < 0 ? name : name[..at]).Split('.');
+        return parts.Length >= 3 ? parts[^2].ToLowerInvariant() : null;
+    }
+
+    /// <summary>The most lines of the title's own text tracks in a made track's language (read nightly), or 0 when not known.</summary>
+    private int FullLinesBeside(TrackFixOut fix)
+    {
+        if (_facts == null || !Guid.TryParse(fix.ItemId, out var itemId) || _facts.Get(itemId) is not { } facts)
+        {
+            return 0;
+        }
+
+        var language = Language3(LanguageOfMade(fix.MadeFile));
+        var own = _sources.GetMediaStreams(itemId)
+            .Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !IsMade(s) && Language3(s.Language) == language)
+            .Select(s => s.Index).ToHashSet();
+        return facts.Subtitles.Where(f => own.Contains(f.Index)).Select(f => f.Lines).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>
+    /// [itemId]'s subtitle tracks that Nitrate made: from the changes kept (a track saved by an app
+    /// as well), and files named as made tracks are named, earlier releases' names included.
+    /// </summary>
+    public IReadOnlyList<MadeTrackOut> MadeIn(Guid itemId)
+    {
+        var kept = All().Where(f => !f.Undone && f.MadeFile != null).GroupBy(f => f.MadeFile!, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Kind, StringComparer.Ordinal);
+        return _sources.GetMediaStreams(itemId)
+            .Where(s => s.Type == MediaStreamType.Subtitle && s.IsExternal && !string.IsNullOrEmpty(s.Path))
+            .Select(s => (s.Index, Kind: kept.TryGetValue(s.Path!, out var k) ? k : TrackPicking.MadeKind(s.Path)))
+            .Where(m => m.Kind != null)
+            .Select(m => new MadeTrackOut(m.Index, m.Kind!))
+            .ToList();
+    }
+
+    /// <summary>Whether [stream] is a track Nitrate made (by its file's name; <see cref="MadeIn"/> also knows saved styled tracks).</summary>
+    private static bool IsMade(MediaStream stream) => stream.IsExternal && TrackPicking.MadeKind(stream.Path) != null;
+
+    /// <summary>
+    /// The forced tracks among [sameLanguage] that say which lines are foreign to audio in their own
+    /// language: those holding only part of what the full track [fullLines] has. One holding most
+    /// lines translates everything, for audio in another language (a film with only foreign audio),
+    /// so it is no sign that every line is foreign. Tracks Nitrate made are never evidence.
+    /// </summary>
+    private async Task<List<IReadOnlyList<RawCue>>> PartialForcedAsync(BaseItem item, IEnumerable<MediaStream> sameLanguage, int fullLines, bool priority, CancellationToken cancellationToken)
+    {
+        var forced = new List<IReadOnlyList<RawCue>>();
+        foreach (var f in sameLanguage.Where(s => s.IsForced && !IsMade(s)))
+        {
+            var (t, e) = await _subtitles.ReadSubtitleTextAsync(item, f, cancellationToken, priority).ConfigureAwait(false);
+            var cues = TrackPicking.Read(t, e).Cues;
+            if (TrackPicking.Partial(cues.Count, fullLines))
+            {
+                forced.Add(cues);
+            }
+        }
+
+        return forced;
+    }
 
     /// <summary>
     /// Sets the default and forced tags of [itemId]'s tracks ([changes]: stream index, new default
@@ -235,7 +340,7 @@ public class TrackFixer
             : await PickAsync(itemId, kind, sourceIndex, cancellationToken).ConfigureAwait(false);
         var (item, path, full, picked, listeningNote) = (picking.Item, picking.Path, picking.Full, picking.Picked, picking.Note);
         var made = MadePath(path, picking.SourceLanguage, kind, full.IsAss);
-        if (File.Exists(made))
+        if (MadeAlready(path, picking.SourceLanguage, kind))
         {
             throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
         }
@@ -244,7 +349,8 @@ public class TrackFixer
         {
             await using var file = new FileStream(made, FileMode.CreateNew, FileAccess.Write);
             await using var writer = new StreamWriter(file, new System.Text.UTF8Encoding(false));
-            await writer.WriteAsync(TrackPicking.Write(full, picked.Select(p => p.Cue))).ConfigureAwait(false);
+            var script = TrackPicking.Write(full, picked.Select(p => p.Cue));
+            await writer.WriteAsync(full.IsAss ? TrackPicking.MarkMade(script, kind == "signs" ? TrackPicking.MadeSigns : TrackPicking.MadeForeign) : script).ConfigureAwait(false);
         }
         catch (UnauthorizedAccessException)
         {
@@ -262,7 +368,8 @@ public class TrackFixer
             Array.Empty<TagChangeOut>(),
             MadeFile: made,
             Lines: picked.Count,
-            Evidence: evidence);
+            Evidence: evidence,
+            SourceLines: full.Cues.Count);
         Keep(fix);
         Rescan(item);
         _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
@@ -300,7 +407,7 @@ public class TrackFixer
 
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken).ConfigureAwait(false);
         var full = TrackPicking.Read(text, extension);
-        var sameLanguage = streams.Where(s => s.Type == MediaStreamType.Subtitle && s.Index != index && s.IsTextSubtitleStream && Language3(s.Language) == Language3(source.Language)).ToList();
+        var sameLanguage = streams.Where(s => s.Type == MediaStreamType.Subtitle && s.Index != index && s.IsTextSubtitleStream && !IsMade(s) && Language3(s.Language) == Language3(source.Language)).ToList();
         IReadOnlyList<RawCue>? hearingImpaired = null;
         if (sameLanguage.FirstOrDefault(s => s.IsHearingImpaired || (s.Title ?? string.Empty).Contains("SDH", StringComparison.OrdinalIgnoreCase)) is { } hi)
         {
@@ -308,12 +415,7 @@ public class TrackFixer
             hearingImpaired = TrackPicking.Read(t, e).Cues;
         }
 
-        var forced = new List<IReadOnlyList<RawCue>>();
-        foreach (var f in sameLanguage.Where(s => s.IsForced))
-        {
-            var (t, e) = await _subtitles.ReadSubtitleTextAsync(item, f, cancellationToken).ConfigureAwait(false);
-            forced.Add(TrackPicking.Read(t, e).Cues);
-        }
+        var forced = await PartialForcedAsync(item, sameLanguage, full.Cues.Count, priority: false, cancellationToken).ConfigureAwait(false);
 
         var spans = TrackPicking.Foreign(full.Cues, hearingImpaired, forced, EnglishName(source.Language))
             .Select(p => new LineSpanOut(p.Cue.StartMs, p.Cue.EndMs, "foreign")).ToList();
@@ -345,10 +447,14 @@ public class TrackFixer
     /// <summary>Where a made track goes: beside the video, named so Jellyfin reads its language, kind and forced flag.</summary>
     private static string MadePath(string video, string? language, string kind, bool ass)
     {
-        var label = kind == "signs" ? "Signs and songs" : "Foreign lines";
-        var language3 = string.IsNullOrWhiteSpace(language) ? "und" : language.ToLowerInvariant();
-        return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(video)!, $"{System.IO.Path.GetFileNameWithoutExtension(video)}.{language3}.{label}.forced.{(ass ? "ass" : "srt")}");
+        return TrackPicking.MadeNames(video, MadeLanguage(language), kind, ass ? "ass" : "srt")[0];
     }
+
+    private static string MadeLanguage(string? language) => string.IsNullOrWhiteSpace(language) ? "und" : language.ToLowerInvariant();
+
+    /// <summary>Whether a [kind] track in [language] made earlier (under any name it has had, SRT or ASS) is beside [video].</summary>
+    private static bool MadeAlready(string video, string? language, string kind) =>
+        TrackPicking.MadeNames(video, MadeLanguage(language), kind, "srt").Any(File.Exists);
 
     /// <summary>The lines picked for a track, kept between a preview and making it.</summary>
     private sealed record Picking(Guid ItemId, string Kind, int SourceIndex, BaseItem Item, string Path, RawSubtitles Full, IReadOnlyList<PickedCue> Picked, string? Note, string? SourceLanguage, DateTimeOffset At);
@@ -369,9 +475,14 @@ public class TrackFixer
             throw new TrackFixException("Tracks can only be made from text subtitles, not picture-based ones.");
         }
 
+        if (IsMade(source) || All().Any(f => !f.Undone && f.MadeFile != null && string.Equals(f.MadeFile, source.Path, StringComparison.Ordinal)))
+        {
+            throw new TrackFixException("This track was made by Nitrate. Make tracks from the title's own full subtitle track.");
+        }
+
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken, priority: true).ConfigureAwait(false);
         var full = TrackPicking.Read(text, extension);
-        if (File.Exists(MadePath(path, source.Language, kind, full.IsAss)))
+        if (MadeAlready(path, source.Language, kind))
         {
             throw new TrackFixException("A track made earlier is already beside this video. Undo it first to make it again.");
         }
@@ -417,7 +528,17 @@ public class TrackFixer
         else
         {
             var language = source.Language;
-            var sameLanguage = streams.Where(s => s.Type == MediaStreamType.Subtitle && s.Index != sourceIndex && s.IsTextSubtitleStream && Language3(s.Language) == Language3(language)).ToList();
+            var audio = streams.Where(s => s.Type == MediaStreamType.Audio && Language3(s.Language) != null && Language3(s.Language) == Language3(language))
+                .OrderByDescending(s => s.IsDefault).FirstOrDefault();
+            var audioKnown = streams.Where(s => s.Type == MediaStreamType.Audio).All(s => Language3(s.Language) != null);
+            if (Language3(language) != null && audio == null && audioKnown)
+            {
+                // Foreign lines go with audio in the subtitles' own language; with only other audio,
+                // every line is foreign, and the full track (forced or not) is the one to show.
+                throw new TrackFixException($"This title has no {EnglishName(language)} audio track, so a foreign-lines track would have nothing to go with. With its other audio, the full {EnglishName(language)} track is the one to use.");
+            }
+
+            var sameLanguage = streams.Where(s => s.Type == MediaStreamType.Subtitle && s.Index != sourceIndex && s.IsTextSubtitleStream && !IsMade(s) && Language3(s.Language) == Language3(language)).ToList();
             IReadOnlyList<RawCue>? hearingImpaired = null;
             var hi = sameLanguage.FirstOrDefault(s => s.IsHearingImpaired || (s.Title ?? string.Empty).Contains("SDH", StringComparison.OrdinalIgnoreCase));
             if (hi != null)
@@ -426,20 +547,13 @@ public class TrackFixer
                 hearingImpaired = TrackPicking.Read(t, e).Cues;
             }
 
-            var forced = new List<IReadOnlyList<RawCue>>();
-            foreach (var f in sameLanguage.Where(s => s.IsForced))
-            {
-                var (t, e) = await _subtitles.ReadSubtitleTextAsync(item, f, cancellationToken, priority: true).ConfigureAwait(false);
-                forced.Add(TrackPicking.Read(t, e).Cues);
-            }
+            var forced = await PartialForcedAsync(item, sameLanguage, full.Cues.Count, priority: true, cancellationToken).ConfigureAwait(false);
 
             picked = TrackPicking.Foreign(full.Cues, hearingImpaired, forced, EnglishName(source.Language));
 
             // Filling the gaps the subtitles leave by listening: lines spoken in a language other
             // than the audio track's own, in the audio track these subtitles follow (same language).
             var own = Language1(language);
-            var audio = streams.Where(s => s.Type == MediaStreamType.Audio && Language3(s.Language) != null && Language3(s.Language) == Language3(language))
-                .OrderByDescending(s => s.IsDefault).FirstOrDefault();
             if (own == null || audio == null)
             {
                 listeningNote = $"The audio was not listened to: this title has no {EnglishName(language)} audio track.";
@@ -472,6 +586,9 @@ public class TrackFixer
                 _ => $"{untranslated} lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.",
             },
             listeningNote,
+            TrackPicking.Partial(picked.Count, full.Cues.Count) || picked.Count == 0
+                ? null
+                : $"This keeps {(int)Math.Round(100.0 * picked.Count / Math.Max(1, full.Cues.Count))}% of the full track's lines, so it is close to a copy of it. Check the lines before making it.",
         }.Where(n => n != null));
         if (picked.Count == 0)
         {

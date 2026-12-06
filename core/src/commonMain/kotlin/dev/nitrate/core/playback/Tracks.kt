@@ -46,11 +46,31 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
     labels ?: return subtitleChoices()
     val off = TrackChoice(-1, "Off", null, recommended = labels.recommendedSubtitle == -1)
     return listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
-        val kind = labels.kinds[s.index]?.kind
+        val known = labels.kinds[s.index]
+        val kind = known?.kind
         val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
-        val flags = listOfNotNull("External".takeIf { s.isExternal }, s.codec?.uppercase()).joinToString(" · ").ifEmpty { null }
-        TrackChoice(s.index, if (kind != null) "$language · ${kind.words}" else s.toChoice().title, flags, recommended = labels.recommendedSubtitle == s.index)
+        TrackChoice(s.index, if (kind != null) "$language · ${kind.words}" else s.toChoice().title, subtitleDetail(s, known, language), recommended = labels.recommendedSubtitle == s.index)
     }
+}
+
+/**
+ * What tells a subtitle track from its neighbours beside its kind: "Made by Nitrate" for a track
+ * Nitrate made; else the file's own name for it in quotes (where it says more than the language,
+ * e.g. "Latin America"), so two tracks of one kind and language can be told apart; "Always shown"
+ * for a full track tagged forced (shown even with subtitles off: right with audio in another
+ * language); where it is ("Separate file" beside the video); and its format.
+ */
+private fun subtitleDetail(s: MediaStream, known: KnownSubtitle?, language: String): String? {
+    val ownName = s.title?.trim()?.takeIf { t ->
+        t.isNotEmpty() && known?.made != true && !t.equals(language, ignoreCase = true) && !t.equals(known?.kind?.words, ignoreCase = true)
+    }
+    return listOfNotNull(
+        "Made by Nitrate".takeIf { known?.made == true },
+        ownName?.let { "\u201C$it\u201D" },
+        "Always shown".takeIf { s.isForced && known?.kind?.dialogue == true },
+        "Separate file".takeIf { s.isExternal },
+        s.codec?.uppercase(),
+    ).joinToString(" · ").ifEmpty { null }
 }
 
 fun PlaybackPlan.audioChoices(): List<TrackChoice> = source.audioChoices()

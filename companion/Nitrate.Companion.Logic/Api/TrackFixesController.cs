@@ -63,7 +63,7 @@ public class TrackFixesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult<IReadOnlyList<TrackFixOut>> All() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_fixer.All());
+    public ActionResult<IReadOnlyList<TrackFixOut>> All() => Admin() is null ? StatusCode(StatusCodes.Status403Forbidden) : Ok(_fixer.Listed());
 
     /// <summary>Changes a title's MKV file's default and forced tags in place.</summary>
     [HttpPost("Tags")]

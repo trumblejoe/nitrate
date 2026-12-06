@@ -64,7 +64,25 @@ data class TrackFix(
     val lines: Int = 0,
     val evidence: Map<String, Int>? = null,
     val undone: Boolean = false,
+    /** For a made track: how many lines the full track it was made from has (0 for tracks made before this was kept). */
+    val sourceLines: Int = 0,
+    /** For a made track still in place: what is wrong with it ("gone", "copy", "duplicate"; [problemWords]). */
+    val problems: List<String> = emptyList(),
 ) {
+    /** A made track still in place with something wrong with it: Remove takes it away (an undo). */
+    val flagged: Boolean get() = !undone && madeFile != null && problems.isNotEmpty()
+
+    /** What is wrong with it, in whole sentences for the admin. */
+    val problemWords: List<String>
+        get() = problems.mapNotNull {
+            when (it) {
+                "gone" -> "The file is no longer there."
+                "copy" -> "It holds most of the full track's lines, so it is a copy of it rather than part of it."
+                "duplicate" -> "A newer track of the same kind and language is beside it."
+                else -> null
+            }
+        }
+
     /** What was done, in words ("Tags changed", "Signs and songs track made · 42 lines"). */
     val summary: String
         get() = when (kind) {

@@ -49,6 +49,18 @@
     <string name="track_changes_empty">No changes have been made to files.</string>
     <string name="track_change_line">%1$s · by %2$s</string>
     <string name="track_change_undo">Undo</string>
+    <plurals name="track_changes_flagged">
+        <item quantity="one">%1$d made track needs attention.</item>
+        <item quantity="other">%1$d made tracks need attention.</item>
+    </plurals>
+    <plurals name="track_changes_remove_flagged">
+        <item quantity="one">Remove %1$d flagged track</item>
+        <item quantity="other">Remove %1$d flagged tracks</item>
+    </plurals>
+    <plurals name="track_changes_removed">
+        <item quantity="one">%1$d track removed.</item>
+        <item quantity="other">%1$d tracks removed.</item>
+    </plurals>
 
     <!-- Details page, More: making a subtitle track from a full one (admins) -->
     <string name="make_track_entry">Make a subtitle track…</string>

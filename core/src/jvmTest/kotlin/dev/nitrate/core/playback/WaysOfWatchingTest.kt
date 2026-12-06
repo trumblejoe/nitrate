@@ -248,6 +248,32 @@ class WaysOfWatchingTest {
         assertTrue(audio.single { it.index == 1 }.recommended)
     }
 
+    @Test fun `subtitles say what tells them apart - made by Nitrate, the file's own name, always shown`() {
+        val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Nitrate foreign lines", isForced = true, isExternal = true, codec = "srt")
+        val streams = listOf(
+            audio(1, "jpn"), audio(2, "eng"),
+            sub(3, "eng", "English [Forced]", forced = true), sub(4, "spa", "Latin America"), sub(5, "spa", "Spanish"), sub(6, "eng", "English"), made,
+        )
+        val (source, read, original) = anime(streams, listOf(fullFacts(3), fullFacts(4), fullFacts(5), fullFacts(6)))
+        // Nitrate's track is named before the Companion reads it (made today, read tonight).
+        val facts = read.copy(made = listOf(MadeTrack(8, "foreign")))
+        val subs = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
+        fun of(i: Int) = subs.single { it.index == i }
+        // A full track tagged forced is full, shown even with subtitles off, with the file's own name.
+        assertEquals("English · Full", of(3).title)
+        assertEquals("\u201CEnglish [Forced]\u201D · Always shown", of(3).detail)
+        // Two Spanish tracks are told apart by the file's names; a name that is only the language adds nothing.
+        assertEquals("\u201CLatin America\u201D", of(4).detail)
+        assertNull(of(5).detail)
+        assertEquals("English · Foreign lines only", of(8).title)
+        assertEquals("Made by Nitrate · Separate file · SRT", of(8).detail)
+        // Once read, what a made track holds wins: a copy of the full track shows as one.
+        val copy = facts.copy(subtitles = facts.subtitles + fullFacts(8))
+        val read8 = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, copy, original), original)).single { it.index == 8 }
+        assertEquals("English · Full", read8.title)
+        assertEquals("Made by Nitrate · Always shown · Separate file · SRT", read8.detail)
+    }
+
     @Test fun `the admin page lists each language with counts of people, never names`() {
         val lines = HouseholdLines.lines(HouseholdWays(listOf(
             HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES, mapOf(WayOfWatching.ORIGINAL_SUBTITLES to 4, WayOfWatching.DUB to 1)),

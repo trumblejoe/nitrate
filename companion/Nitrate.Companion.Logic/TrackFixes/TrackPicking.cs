@@ -41,6 +41,66 @@ public static partial class TrackPicking
     /// <summary>A line overlapping a forced line for at least this share of its own time is the same line.</summary>
     public const double SameLineShare = 0.5;
 
+    /// <summary>
+    /// A track holding fewer than this share of a full track's lines (same language) is partial, as
+    /// the apps judge tracks: a forced track that short goes with audio in its own language (the few
+    /// lines that aren't), one holding more translates everything, for audio in another language.
+    /// </summary>
+    public const double PartialShare = 0.35;
+
+    /// <summary>The words in a made track's file name: Jellyfin shows them as its title, so it is plain where it came from.</summary>
+    public const string MadeSigns = "Nitrate signs and songs";
+
+    /// <summary>See <see cref="MadeSigns"/>.</summary>
+    public const string MadeForeign = "Nitrate foreign lines";
+
+    /// <summary>What earlier releases named made tracks (still found as made, never made twice).</summary>
+    private static readonly string[] EarlierMade = ["Signs and songs", "Foreign lines"];
+
+    /// <summary>Whether a track of [lines] lines is partial beside a full one of [fullLines] (<see cref="PartialShare"/>).</summary>
+    public static bool Partial(int lines, int fullLines) => fullLines > 0 && lines < fullLines * PartialShare;
+
+    /// <summary>
+    /// The kind of track Nitrate made at [path] ("signs" or "foreign"), read from its file name, or
+    /// null when it isn't one: "&lt;video&gt;.&lt;lang&gt;.Nitrate foreign lines.forced.srt", and the
+    /// names earlier releases gave ("…eng.Foreign lines.forced.srt").
+    /// </summary>
+    public static string? MadeKind(string? path)
+    {
+        var name = System.IO.Path.GetFileName(path ?? string.Empty);
+        foreach (var (label, kind) in new[] { (MadeSigns, "signs"), (MadeForeign, "foreign"), (EarlierMade[0], "signs"), (EarlierMade[1], "foreign") })
+        {
+            if (name.Contains("." + label + ".forced.", StringComparison.OrdinalIgnoreCase))
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Every name a made [kind] track of [video] in [language3] has had ([ext] "srt" or "ass"): the current one first.</summary>
+    public static IReadOnlyList<string> MadeNames(string video, string language3, string kind, string ext)
+    {
+        var folder = System.IO.Path.GetDirectoryName(video) ?? string.Empty;
+        var stem = System.IO.Path.GetFileNameWithoutExtension(video);
+        var labels = kind == "signs" ? new[] { MadeSigns, EarlierMade[0] } : new[] { MadeForeign, EarlierMade[1] };
+        return labels.SelectMany(l => new[] { ext, ext == "ass" ? "srt" : "ass" }.Select(e => System.IO.Path.Combine(folder, $"{stem}.{language3}.{l}.forced.{e}"))).ToList();
+    }
+
+    /// <summary>A made ASS script marked as Nitrate's in its header (a comment line other programs skip); SRT has no place for one.</summary>
+    public static string MarkMade(string script, string label)
+    {
+        var at = script.IndexOf("[Script Info]", StringComparison.OrdinalIgnoreCase);
+        if (at < 0)
+        {
+            return script;
+        }
+
+        var end = script.IndexOf('\n', at);
+        return end < 0 ? script : script.Insert(end + 1, $"; Made by Nitrate: {label}\n");
+    }
+
     /// <summary>After a hearing-impaired "[in Dothraki]" mark, lines continue in that language while the gaps between them stay under this.</summary>
     public const long ConversationGapMs = 1500;
 

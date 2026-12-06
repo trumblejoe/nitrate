@@ -217,6 +217,8 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     }
     if (showChanges) {
         val close = remember { FocusRequester() }
+        var removing by remember { mutableStateOf(false) }
+        var removedNote by remember { mutableStateOf<String?>(null) }
         dev.nitrate.tv.ui.lists.TvPanel({ showChanges = false }, width = 640) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.track_changes), style = MaterialTheme.typography.headlineSmall)
@@ -225,6 +227,25 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     list == null -> Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     list.isEmpty() -> Text(stringResource(R.string.track_changes_empty))
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Made tracks the Companion flags (copies, duplicates, files gone): removed together.
+                        val flagged = list.count { it.first.flagged }
+                        if (flagged > 0 || removedNote != null) item(key = "flagged") {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                removedNote?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                                if (flagged > 0) {
+                                    Text(pluralStringResource(R.plurals.track_changes_flagged, flagged, flagged), color = MaterialTheme.colorScheme.error)
+                                    Button(enabled = !removing, onClick = {
+                                        removing = true
+                                        scope.launch {
+                                            val (removed, refusal) = container.removeFlaggedTracks()
+                                            removedNote = context.resources.getQuantityString(R.plurals.track_changes_removed, removed, removed) + (refusal?.let { " $it" } ?: "")
+                                            changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
+                                            removing = false
+                                        }
+                                    }) { Text(pluralStringResource(R.plurals.track_changes_remove_flagged, flagged, flagged)) }
+                                }
+                            }
+                        }
                         items(list, key = { it.first.id }) { (fix, name) ->
                             ListItem(
                                 selected = false,
@@ -236,7 +257,12 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                                     }
                                 },
                                 headlineContent = { Text(name) },
-                                supportingContent = { Text(stringResource(R.string.track_change_line, fix.summary, fix.user)) },
+                                supportingContent = {
+                                    Column {
+                                        Text(stringResource(R.string.track_change_line, fix.summary, fix.user))
+                                        if (fix.flagged) Text(fix.problemWords.joinToString(" "), color = MaterialTheme.colorScheme.error)
+                                    }
+                                },
                                 trailingContent = if (!fix.undone) ({ Text(stringResource(R.string.track_change_undo), color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                             )
                         }

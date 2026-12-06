@@ -57,6 +57,9 @@ import dev.nitrate.mobile.ui.res.track_change_line
 import dev.nitrate.mobile.ui.res.track_change_undo
 import dev.nitrate.mobile.ui.res.track_changes
 import dev.nitrate.mobile.ui.res.track_changes_empty
+import dev.nitrate.mobile.ui.res.track_changes_flagged
+import dev.nitrate.mobile.ui.res.track_changes_remove_flagged
+import dev.nitrate.mobile.ui.res.track_changes_removed
 import dev.nitrate.mobile.ui.res.track_fix_all
 import dev.nitrate.mobile.ui.res.track_fix_all_title
 import dev.nitrate.mobile.ui.res.track_fix_files
@@ -241,6 +244,8 @@ fun LibraryHealthScreen(actions: AppActions) {
             dismissButton = { TextButton(onClick = { confirmSigns = null }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
+    var removing by remember { mutableStateOf(false) }
+    var removedNote by remember { mutableStateOf<String?>(null) }
     if (showChanges) NitrateDialog(
         onDismissRequest = { showChanges = false },
         title = { Text(stringResource(Res.string.track_changes)) },
@@ -250,11 +255,31 @@ fun LibraryHealthScreen(actions: AppActions) {
                 list == null -> CircularProgressIndicator()
                 list.isEmpty() -> Text(stringResource(Res.string.track_changes_empty))
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Made tracks the Companion flags (copies, duplicates, files gone): removed together.
+                    val flagged = list.count { it.first.flagged }
+                    if (flagged > 0 || removedNote != null) item(key = "flagged") {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            removedNote?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                            if (flagged > 0) {
+                                Text(pluralStringResource(Res.plurals.track_changes_flagged, flagged, flagged), color = MaterialTheme.colorScheme.error)
+                                Button(enabled = !removing, onClick = {
+                                    removing = true
+                                    scope.launch {
+                                        val (removed, refusal) = container.removeFlaggedTracks()
+                                        removedNote = org.jetbrains.compose.resources.getPluralString(Res.plurals.track_changes_removed, removed, removed) + (refusal?.let { " $it" } ?: "")
+                                        changes = runCatching { container.trackFixes() }.getOrDefault(emptyList())
+                                        removing = false
+                                    }
+                                }) { Text(pluralStringResource(Res.plurals.track_changes_remove_flagged, flagged, flagged)) }
+                            }
+                        }
+                    }
                     items(list, key = { it.first.id }) { (fix, name) ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(name, style = MaterialTheme.typography.bodyLarge)
                                 Text(stringResource(Res.string.track_change_line, fix.summary, fix.user), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (fix.flagged) Text(fix.problemWords.joinToString(" "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                             }
                             if (!fix.undone) TextButton(onClick = {
                                 scope.launch {

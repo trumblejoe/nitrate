@@ -36,8 +36,24 @@ data class TrackFacts(
     /** The running time it was read against (ms). */
     val runtimeMs: Long,
     val subtitles: List<SubtitleFacts> = emptyList(),
+    /** The subtitle tracks Nitrate made (Make a track, Save as a track), named even before the Companion reads them. */
+    val made: List<MadeTrack> = emptyList(),
 ) {
     fun of(index: Int): SubtitleFacts? = subtitles.firstOrNull { it.index == index }
+
+    fun madeOf(index: Int): MadeTrack? = made.firstOrNull { it.index == index }
+}
+
+/** A subtitle track Nitrate made: its stream index and [kind] ("signs", "foreign" or "styled"). */
+@Serializable
+data class MadeTrack(val index: Int, val kind: String) {
+    /** What it was made to hold. */
+    val content: SubtitleContent
+        get() = when (kind) {
+            "signs" -> SubtitleContent.SIGNS
+            "foreign" -> SubtitleContent.FOREIGN_LINES
+            else -> SubtitleContent.FULL
+        }
 }
 
 /** What a subtitle track holds. Stored names are not; [words] are what the apps show. */
@@ -59,8 +75,12 @@ enum class SubtitleContent(val words: String) {
     val dialogue: Boolean get() = this == FULL || this == HEARING_IMPAIRED
 }
 
-/** A subtitle track's kind, and whether it was read from its contents or only guessed from its name and tags. */
-data class KnownSubtitle(val stream: MediaStream, val kind: SubtitleContent, val fromContents: Boolean)
+/**
+ * A subtitle track's kind, whether it was read from its contents or only guessed from its name and
+ * tags, and whether Nitrate [made] it (its kind is then what it was made to hold until it's read:
+ * once read, what it holds wins, so a made track that is really a copy shows as one).
+ */
+data class KnownSubtitle(val stream: MediaStream, val kind: SubtitleContent, val fromContents: Boolean, val made: Boolean = false)
 
 /** Language codes compared whatever their form: "ja" (TMDB's) and "jpn" (the file's) are one language. */
 object Languages {
@@ -128,7 +148,15 @@ object TrackKinds {
     fun subtitles(source: MediaSource, facts: TrackFacts?, originalLanguage: String?): Map<Int, KnownSubtitle> {
         val subs = source.streams.filter { it.kind == StreamKind.SUBTITLE }
         val fullest = subs.mapNotNull { facts?.of(it.index)?.lines }.maxOrNull() ?: 0
-        return subs.associate { it.index to subtitle(it, facts?.of(it.index), facts?.runtimeMs ?: 0L, originalLanguage, fullest) }
+        return subs.associate { s ->
+            val known = subtitle(s, facts?.of(s.index), facts?.runtimeMs ?: 0L, originalLanguage, fullest)
+            val made = facts?.madeOf(s.index)
+            s.index to when {
+                made == null -> known
+                known.fromContents -> known.copy(made = true)
+                else -> KnownSubtitle(s, made.content, fromContents = false, made = true)
+            }
+        }
     }
 
     /**

@@ -14,7 +14,8 @@ namespace Nitrate.Companion.Api;
 /// <param name="ItemId">The title (dashless id).</param>
 /// <param name="RuntimeMs">The running time measured against.</param>
 /// <param name="Subtitles">Each subtitle track read.</param>
-public record TrackFactsOut(string ItemId, long RuntimeMs, IReadOnlyList<SubtitleFacts> Subtitles);
+/// <param name="Made">The subtitle tracks Nitrate made, by stream index.</param>
+public record TrackFactsOut(string ItemId, long RuntimeMs, IReadOnlyList<SubtitleFacts> Subtitles, IReadOnlyList<Nitrate.Companion.TrackFixes.MadeTrackOut>? Made = null);
 
 /// <summary>A text subtitle track's lines as smart styling draws them.</summary>
 /// <param name="Spans">Stretches by kind: "foreign" (another language spoken) and "lowtext" (writing low in the picture, where subtitles go).</param>
@@ -89,7 +90,14 @@ public class TracksController : ControllerBase
             return NotFound();
         }
 
-        return _facts.Get(itemId) is { } r ? Ok(Out(itemId, r)) : NoContent();
+        // Tracks Nitrate made are named even before the file is read (a track just made is read that night).
+        var made = _fixer?.MadeIn(itemId) ?? Array.Empty<Nitrate.Companion.TrackFixes.MadeTrackOut>();
+        if (_facts.Get(itemId) is { } r)
+        {
+            return Ok(Out(itemId, r) with { Made = made });
+        }
+
+        return made.Count > 0 ? Ok(new TrackFactsOut(itemId.ToString("N", CultureInfo.InvariantCulture), 0, Array.Empty<SubtitleFacts>(), made)) : NoContent();
     }
 
     /// <summary>
@@ -167,7 +175,7 @@ public class TracksController : ControllerBase
         {
             if (_facts.Get(id) is { } r && _library.GetItemById(id) is { } item && item.IsVisibleStandalone(user))
             {
-                output.Add(Out(id, r));
+                output.Add(Out(id, r) with { Made = _fixer?.MadeIn(id) });
             }
         }
 
