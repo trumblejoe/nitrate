@@ -12,7 +12,7 @@
     <string name="server_unreachable">Could not reach the server: %1$s</string>
     <string name="save_failed">Could not save: %1$s</string>
     <string name="ways_admin_change">Change</string>
-    <string name="ways_admin_note">A way of watching set here is marked Recommended in every track list. A person\'s own choices take precedence once they have watched five shows in that language the same way.</string>
+    <string name="ways_admin_note">A way of watching set here is marked Recommended in every track list. A person's own choices take precedence once they have watched five shows in that language the same way.</string>
     <string name="ways_follow_household">Follow the household</string>
     <string name="ways_follow_household_detail">Uses the way most of the household chooses</string>
     <string name="close">Close</string>
