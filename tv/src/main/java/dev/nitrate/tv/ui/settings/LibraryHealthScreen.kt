@@ -68,6 +68,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     val first = remember { FocusRequester() }
     // Fixing tags and making tracks (admins with the Companion's track fixes; not in easy mode).
     val context = LocalContext.current
+    val readFailed = stringResource(R.string.library_health_read_failed)
     val companion by container.companion.collectAsState()
     val fixesFiles = admin && companion?.features?.contains(TrackFixes.FEATURE) == true && !dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
     var confirmTags by remember { mutableStateOf<List<HealthFinding>?>(null) }
@@ -96,7 +97,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         scope.launch {
             runCatching { container.checkLibraryHealth(libraryId) }
                 .onSuccess { found = it; open = it.keys.firstOrNull(); done = emptySet() }
-                .onFailure { error = it.message ?: "Could not read the library" }
+                .onFailure { error = it.message ?: readFailed }
             checking = false
         }
     }
@@ -120,17 +121,17 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Library health", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.library_health_title), style = MaterialTheme.typography.headlineMedium)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text("All libraries") } }
+                    item { FilterChip(libraryId == null, { libraryId = null }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.library_health_all_libraries)) } }
                     items(libraries, key = { it.id }) { l -> FilterChip(libraryId == l.id, { libraryId = l.id }) { Text(l.name) } }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = ::check, enabled = !checking) { Text(if (found == null) "Check" else "Check again") }
-                    if (checking) Text("Reading the library…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = ::check, enabled = !checking) { Text(if (found == null) stringResource(R.string.library_health_check) else stringResource(R.string.library_health_check_again)) }
+                    if (checking) Text(stringResource(R.string.library_health_reading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (found?.isEmpty() == true) Text("No problems found.", color = MaterialTheme.colorScheme.primary)
+                if (found?.isEmpty() == true) Text(stringResource(R.string.library_health_no_problems), color = MaterialTheme.colorScheme.primary)
                 if (fixesFiles) OutlinedButton(onClick = {
                     showChanges = true
                     scope.launch { changes = runCatching { container.trackFixes() }.getOrDefault(emptyList()) }
@@ -160,7 +161,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     // Never an episode's own name: "Show · S2 E5" (core HealthLabels).
                     Text(f.label, style = MaterialTheme.typography.titleMedium)
                     Text(
-                        results[key] ?: if (fixed) "Request sent to the server" else f.detail,
+                        results[key] ?: if (fixed) stringResource(R.string.library_health_request_sent) else f.detail,
                         style = MaterialTheme.typography.bodySmall,
                         color = if (fixed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -168,10 +169,10 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         f.fixes.filter { (admin || !it.needsAdmin) && (fixesFiles || (it != HealthFix.FIX_TAGS && it != HealthFix.MAKE_SIGNS)) }.forEach { x ->
                             OutlinedButton(onClick = { fix(f, x) }, enabled = !fixed) {
-                                Text(if (x == HealthFix.MERGE && confirmMerge == key) "Select again to merge ${f.related.size + 1} copies" else x.label)
+                                Text(if (x == HealthFix.MERGE && confirmMerge == key) pluralStringResource(R.plurals.library_health_confirm_merge, f.related.size + 1, f.related.size + 1) else x.label)
                             }
                         }
-                        if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) OutlinedButton(onClick = { onOpen(f.item.id) }) { Text("Open") }
+                        if (HealthFix.OPEN !in f.fixes && HealthFix.HOW_IT_PLAYS !in f.fixes) OutlinedButton(onClick = { onOpen(f.item.id) }) { Text(stringResource(R.string.library_health_open)) }
                     }
                 }
             }
@@ -183,7 +184,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         dev.nitrate.tv.ui.lists.TvDialog({ confirmTags = null }) {
             Text(if (list.size == 1) stringResource(R.string.track_fix_tags_title, list.single().label) else stringResource(R.string.track_fix_all_title), style = MaterialTheme.typography.headlineSmall)
             // Each change once, in words: "English · Full: Forced → not forced".
-            list.flatMap { f -> f.tagFixes.values.flatten().map { "${it.label}: ${it.describe}" } }.distinct().take(12).forEach { Text(it) }
+            list.flatMap { f -> f.tagFixes.values.flatten().map { stringResource(R.string.library_health_tag_change, it.label, it.describe) } }.distinct().take(12).forEach { Text(it) }
             Text(stringResource(R.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { confirmTags = null; runTags(list) }, modifier = Modifier.focusRequester(go)) { Text(pluralStringResource(R.plurals.track_fix_files, files, files)) }

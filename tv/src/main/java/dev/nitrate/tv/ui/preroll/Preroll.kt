@@ -53,6 +53,8 @@ import dev.nitrate.core.preroll.PrerollStep
 import dev.nitrate.core.preroll.Prerolls
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** What's about to play before a title: the steps the next [PrerollScreen] runs, and when pre-rolls last ran. */
 object PrerollPlan {
@@ -109,7 +111,7 @@ fun PrerollScreen(steps: List<PrerollStep>, prefs: PrerollPrefs, onDone: (List<M
         }
         var hint by remember { mutableStateOf(true) }
         LaunchedEffect(Unit) { delay(4_000); hint = false }
-        if (hint) Text("OK skips · Back goes straight to it", color = Color(0x88FFFFFF), fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(28.dp))
+        if (hint) Text(stringResource(R.string.preroll_skip_hint), color = Color(0x88FFFFFF), fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(28.dp))
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

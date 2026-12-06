@@ -63,6 +63,9 @@ import dev.nitrate.core.rows.RowStyle
 import dev.nitrate.tv.ui.components.Backdrop
 import dev.nitrate.tv.ui.components.ItemMetaLine
 import dev.nitrate.core.model.MediaItem
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 /** What rows can ask their page to do. */
 class RowActions(
@@ -101,6 +104,7 @@ fun RowsPage(
     // Every row style shows titles spoiler-safe (named "Episode 5", blurred, no description). With Watch groups
     // switched off on this device the Watching together row isn't shown (its cards would open nothing that works).
     val togetherOn = dev.nitrate.tv.ui.partners.LocalTogetherCards.current != null
+    val context = LocalContext.current
     @Suppress("NAME_SHADOWING") val rows = dev.nitrate.tv.ui.partners.spoilerSafeRows(if (togetherOn) rows else rows.filter { it.key !in dev.nitrate.core.partners.TogetherRow.ROW_KEYS })
     var focused by remember { mutableStateOf<MediaItem?>(null) }
     var activeShowcase by remember { mutableStateOf<String?>(null) }
@@ -422,7 +426,7 @@ fun RowsPage(
                                     holding = true
                                     runCatching { holder.requestFocus() }
                                     onSaveDisplay(row, next)
-                                    styleNote = "${row.title}: ${next.styleLabel}" to System.nanoTime()
+                                    styleNote = context.getString(R.string.rows_page_style_note, row.title, next.styleLabel) to System.nanoTime()
                                 }
                                 true
                             },
@@ -430,7 +434,7 @@ fun RowsPage(
                         androidx.compose.foundation.layout.Box(
                             Modifier.size(1.dp).focusRequester(holder).onFocusChanged { holderFocused = it.isFocused }
                                 // Holds focus a moment while the row's look changes: said as that.
-                                .semantics { contentDescription = "${row.title}: changing look" }
+                                .semantics { contentDescription = context.getString(R.string.rows_page_changing_look, row.title) }
                                 .focusProperties { canFocus = holding }.focusable(),
                         )
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowsScroll) {
@@ -613,7 +617,7 @@ fun RowsPage(
                 }
                 if (editButton) item(key = "customize-rows") {
                     OutlinedButton(onClick = { onEditPage?.invoke() ?: run { listingRows = true } }, modifier = Modifier.padding(start = RowPadding)) {
-                        Text(if (onEditPage != null) "Edit page" else "Customize rows")
+                        Text(if (onEditPage != null) stringResource(R.string.rows_page_edit_page) else stringResource(R.string.rows_page_customize_rows))
                     }
                 }
                 footer()

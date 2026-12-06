@@ -20,6 +20,8 @@ import dev.nitrate.tv.plugins.core.PlayerPanel
 import dev.nitrate.tv.plugins.core.PluginContext
 import dev.nitrate.tv.plugins.core.ScreenPlugin
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** TV screens for [WritingPlugin]: a pane beside the video (Ctrl+E) and a full page from Home. */
 object WritingUi : PlayerPanel, ScreenPlugin {
@@ -48,7 +50,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
         ListItem(
             selected = false,
             onClick = { scope.launch { context.store.update(pluginId, WritingSettings()) { it.copy(backupToServer = !it.backupToServer) } } },
-            headlineContent = { Text("Back up screenplays to the server") },
+            headlineContent = { Text(stringResource(R.string.writing_ui_backup_to_server)) },
             trailingContent = { Switch(checked = s.backupToServer, onCheckedChange = null) },
         )
         // Which accounts' scripts sync with their server (this TV only; Primary by default).
@@ -59,7 +61,7 @@ object WritingUi : PlayerPanel, ScreenPlugin {
         }
         val available by shared.available.collectAsState(false)
         if (!available) Text(
-            "Syncing requires the Nitrate Companion on the server",
+            stringResource(R.string.writing_ui_sync_requires_companion),
             style = androidx.tv.material3.MaterialTheme.typography.bodySmall,
         )
         options.forEach { o ->
@@ -70,8 +72,8 @@ object WritingUi : PlayerPanel, ScreenPlugin {
                     refresh++
                     scope.launch { runCatching { shared.autoSync() } }
                 },
-                headlineContent = { Text("Sync scripts with ${o.account.serverName} · ${o.account.userName}") },
-                supportingContent = { Text(if (o.primary) "Primary server" else "Another server") },
+                headlineContent = { Text(stringResource(R.string.writing_ui_sync_with, o.account.serverName, o.account.userName)) },
+                supportingContent = { Text(if (o.primary) stringResource(R.string.writing_ui_primary_server) else stringResource(R.string.writing_ui_another_server)) },
                 trailingContent = { Switch(checked = o.on, onCheckedChange = null) },
             )
         }

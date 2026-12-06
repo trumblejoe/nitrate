@@ -15,6 +15,8 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * A watch-together invite from an older Nitrate app (checked every two minutes while the app is open and as it comes back into view; TVs
@@ -37,11 +39,11 @@ fun WatchInvitePrompt(container: dev.nitrate.android.AppContainer) {
     val invite = invites.firstOrNull() ?: return
     val focus = remember(invite.id) { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvDialog({ scope.launch { container.dismissInvite(invite) } }, width = 640) {
-        Text("Watch with them?", style = MaterialTheme.typography.headlineSmall)
-        Text(invite.text + ". Joining adds this TV to their session: whatever they play also plays here.")
+        Text(stringResource(R.string.watch_together_title), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.watch_together_body, invite.text))
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            androidx.tv.material3.Button(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }, modifier = Modifier.focusRequester(focus)) { Text("Join") }
-            OutlinedButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text("Not now") }
+            androidx.tv.material3.Button(onClick = { scope.launch { runCatching { container.joinInvite(invite) } } }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.watch_together_join)) }
+            OutlinedButton(onClick = { scope.launch { container.dismissInvite(invite) } }) { Text(stringResource(R.string.watch_together_not_now)) }
         }
     }
     LaunchedEffect(invite.id) { kotlinx.coroutines.delay(50); runCatching { focus.requestFocus() } }

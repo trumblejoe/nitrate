@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Room the page frame keeps clear at the top end for its clock ([PageClock]), so the tabs top right
@@ -52,8 +54,9 @@ fun RowMarker(index: Int, count: Int, modifier: Modifier = Modifier) {
     val alpha by animateFloatAsState(if (fresh) 1f else 0.45f, label = "marker")
     val track = 150.dp
     val thumb = (track / count).coerceAtLeast(14.dp)
+    val rowLabel = stringResource(R.string.page_extras_row_position, index + 1, count)
     Column(
-        modifier.graphicsLayer { this.alpha = alpha }.clearAndSetSemantics { contentDescription = "Row ${index + 1} of $count" },
+        modifier.graphicsLayer { this.alpha = alpha }.clearAndSetSemantics { contentDescription = rowLabel },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

@@ -16,6 +16,8 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.core.pages.PageKeys
 import dev.nitrate.android.AppContainer
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * Asks before a change that reaches past what's in front of you (the Default Layout, a page's own
@@ -29,7 +31,7 @@ internal fun ConfirmChange(title: String, lines: List<String>, action: String, o
         Text(title, style = MaterialTheme.typography.headlineSmall)
         lines.forEach { Text(it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancel)) { Text("Cancel") }
+            OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
             Button(onClick = { onConfirm(); onDismiss() }) { Text(action) }
         }
     }
@@ -42,12 +44,14 @@ internal fun ConfirmChange(title: String, lines: List<String>, action: String, o
 internal fun rememberLayoutPages(container: AppContainer): List<Pair<String, String>> {
     val libraries = dev.nitrate.tv.ui.home.rememberLibraries(container)
     val pages = rememberCustomPages(container)
+    val homeName = stringResource(R.string.confirm_change_page_home)
+    val moreFromName = stringResource(R.string.confirm_change_page_more_from)
     return androidx.compose.runtime.remember(libraries, pages) {
-        listOf(PageKeys.HOME to "Home") +
+        listOf(PageKeys.HOME to homeName) +
             libraries.filter { it.collection != dev.nitrate.core.model.CollectionKind.LIVE_TV && it.collection != dev.nitrate.core.model.CollectionKind.PLAYLISTS }
                 .map { PageKeys.library(it.id) to it.name.orEmpty() } +
             pages.map { PageKeys.custom(it.id) to it.title } +
-            (PageKeys.MORE_FROM to "More from… pages")
+            (PageKeys.MORE_FROM to moreFromName)
     }
 }
 
@@ -62,7 +66,7 @@ internal fun defaultLayoutLines(container: AppContainer, prefs: dev.nitrate.core
     val keeping = dev.nitrate.core.pages.PageLooks.ownLayouts(prefs).filter { except == null || it != dev.nitrate.core.pages.PageLooks.ownerOf(except) }
     fun names(keys: List<String>) = keys.mapNotNull { k -> pages.firstOrNull { it.first == k }?.second }.joinToString(", ")
     return buildList {
-        if (using.isNotEmpty()) add("Pages using the Default Layout change too: " + names(using) + ".")
-        if (keeping.isNotEmpty()) names(keeping).takeIf { it.isNotEmpty() }?.let { add("Pages with their own layout keep it: $it.") }
+        if (using.isNotEmpty()) add(stringResource(R.string.confirm_change_using_default, names(using)))
+        if (keeping.isNotEmpty()) names(keeping).takeIf { it.isNotEmpty() }?.let { add(stringResource(R.string.confirm_change_keeping_own, it)) }
     }
 }

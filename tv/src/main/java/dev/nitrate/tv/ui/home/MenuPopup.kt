@@ -66,6 +66,8 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import dev.nitrate.tv.ui.partners.spoilerBlur
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val RowHeight = 42.dp
 private val PillHeight = 46.dp
@@ -179,11 +181,11 @@ internal fun MenuPopup(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 if (onSearch != null || onAvatar != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                    if (onSearch != null) HeaderPill("Search", Modifier.weight(1f).focusRequester(searchFocus).then(if (current == null) Modifier.focusRequester(menuFocus) else Modifier), onClick = { onClose(); onSearch() }) {
+                    if (onSearch != null) HeaderPill(stringResource(R.string.menu_popup_search), Modifier.weight(1f).focusRequester(searchFocus).then(if (current == null) Modifier.focusRequester(menuFocus) else Modifier), onClick = { onClose(); onSearch() }) {
                         Icon(NavIcons.search, contentDescription = null, modifier = Modifier.size(20.dp))
                     }
                     if (onAvatar != null) HeaderPill(
-                        account.name.ifBlank { "Account" }, Modifier.weight(1.4f).focusRequester(avatarFocus), spoken = account.spoken, onClick = onAvatar,
+                        account.name.ifBlank { stringResource(R.string.menu_popup_account) }, Modifier.weight(1.4f).focusRequester(avatarFocus), spoken = account.spoken, onClick = onAvatar,
                     ) { Avatar(account, 26.dp) }
                 }
                 stops.forEach { entry ->
@@ -196,7 +198,7 @@ internal fun MenuPopup(
                 }
                 if (more.isNotEmpty()) {
                     Text(
-                        "More", style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold),
+                        stringResource(R.string.menu_popup_more), style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 1.sp, fontWeight = FontWeight.SemiBold),
                         color = Color.White.copy(alpha = 0.55f), modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 2.dp),
                     )
                     more.forEach { entry ->
@@ -257,7 +259,7 @@ private fun StopPane(
                 Box(Modifier.width(4.dp).height(40.dp).background(MaterialTheme.colorScheme.secondary, RoundedCornerShape(2.dp)))
                 Text(entry.label, style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val readout = entry.readout ?: entry.children.takeIf { it.isNotEmpty() }?.let { "${it.size} inside" }
+            val readout = entry.readout ?: entry.children.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.menu_popup_inside_count, it.size) }
             if (readout != null) Text(readout, style = Mono(), color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp))
             Spacer(Modifier.height(4.dp))
             // Tiles, one size: the page's sections; for a group, each of its pages on a line of its own,
@@ -265,11 +267,11 @@ private fun StopPane(
             // any page in the group is one press away.
             val lines: List<Pair<String?, List<PaneTile>>> = if (entry.children.isNotEmpty()) entry.children.map { m ->
                 m.label to (m.sections.takeIf { it.isNotEmpty() }?.map { sec -> PaneTile(groupTileId(m, sec), sec.label, sec.detail, sec.selected && m.selected, sec.preview, sec.onClick, held(m)) }
-                    ?: listOf(PaneTile(groupTileId(m, null), "Open ${m.label}", if (m.selected) "Here now" else null, m.selected, emptyList(), m.onClick, held(m))))
+                    ?: listOf(PaneTile(groupTileId(m, null), stringResource(R.string.menu_popup_open_page, m.label), if (m.selected) stringResource(R.string.menu_popup_here_now) else null, m.selected, emptyList(), m.onClick, held(m))))
             } else listOf(null to entry.sections.map { sec -> PaneTile(sec.id, sec.label, sec.detail, sec.selected, sec.preview, sec.onClick, null) })
             val allTiles = lines.flatMap { it.second }
             if (allTiles.isEmpty()) Text(
-                "OK opens ${entry.label}", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp),
+                stringResource(R.string.menu_popup_ok_opens, entry.label), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.62f), modifier = Modifier.padding(start = 16.dp),
             ) else Box(Modifier.weight(1f).fillMaxWidth()) {
                 // The pills take what they need from the top; the space under them is the picture's, the
                 // preview row sits at the bottom.
@@ -326,7 +328,7 @@ private fun StopPane(
             if (titles.isNotEmpty() && server != null) {
                 if (allTiles.isEmpty()) Spacer(Modifier.weight(1f))
                 Text(
-                    ("In " + (if (own.isNotEmpty() && section != null) section.label else entry.label)).uppercase(),
+                    stringResource(R.string.menu_popup_in_section, if (own.isNotEmpty() && section != null) section.label else entry.label).uppercase(),
                     style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp, fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -366,6 +368,7 @@ private fun Mono() = MaterialTheme.typography.labelMedium.copy(fontFamily = Font
 @Composable
 private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
+    val hereState = stringResource(R.string.menu_popup_you_are_here)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -377,7 +380,7 @@ private fun StopLine(entry: NavEntry, onClick: () -> Unit, onLongClick: (() -> U
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.03f),
-        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = "You are here" },
+        modifier = modifier.fillMaxWidth().height(RowHeight).semantics { if (entry.selected) stateDescription = hereState },
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(8.dp).background(if (entry.selected) accent else Color.Transparent, CircleShape))
@@ -418,6 +421,7 @@ private fun PillRow(content: @Composable () -> Unit) {
 @Composable
 private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.secondary
+    val showingState = stringResource(R.string.menu_popup_showing_now)
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -429,7 +433,7 @@ private fun SectionPill(label: String, selected: Boolean, onClick: () -> Unit, o
             focusedContentColor = Color.Black,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.05f),
-        modifier = modifier.height(PillHeight).semantics { if (selected) stateDescription = "Showing now" },
+        modifier = modifier.height(PillHeight).semantics { if (selected) stateDescription = showingState },
     ) {
         Row(Modifier.fillMaxHeight().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The pill's own colour (dark once focused on its light face): the theme's type styles carry a grey of their own.

@@ -50,6 +50,9 @@ import dev.nitrate.android.storage.ProfileStore
 import dev.nitrate.core.model.SavedAccount
 import dev.nitrate.core.model.SessionState
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 /**
  * "Who's watching?": every account signed in on this TV, across servers. Pick one to switch (a
@@ -72,6 +75,7 @@ fun ProfilesScreen(
     var managing by remember { mutableStateOf<SavedAccount?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
 
     fun open(account: SavedAccount) {
         message = null
@@ -79,7 +83,7 @@ fun ProfilesScreen(
             when (container.switchAccount(account.key)) {
                 SessionState.VALID -> onOpened()
                 SessionState.EXPIRED -> onSignInAgain(account)
-                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
+                SessionState.UNREACHABLE -> message = context.getString(R.string.profiles_unreachable, account.serverName)
                 SessionState.NONE -> refresh++
             }
         }
@@ -88,7 +92,7 @@ fun ProfilesScreen(
     val list = accounts ?: return
     val manyServers = list.map { it.serverUrl }.distinct().size > 1
     Column(Modifier.fillMaxSize().padding(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(if (editing) "Manage profiles" else "Who's watching?", style = MaterialTheme.typography.displaySmall)
+        Text(if (editing) stringResource(R.string.profiles_manage) else stringResource(R.string.profiles_whos_watching), style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(12.dp))
         Text(message ?: " ", color = if (message != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(36.dp))
@@ -99,8 +103,8 @@ fun ProfilesScreen(
                     detail = account.serverName.takeIf { manyServers },
                     imageUrl = account.imageUrl,
                     badge = when {
-                        editing -> "Edit"
-                        account.key in locked -> "PIN"
+                        editing -> stringResource(R.string.profiles_edit_badge)
+                        account.key in locked -> stringResource(R.string.profiles_pin_badge)
                         else -> null
                     },
                     modifier = if (account == list.firstOrNull { it.key == container.server.currentAccountKey } ?: list.first()) Modifier.focusRequester(first) else Modifier,
@@ -113,16 +117,16 @@ fun ProfilesScreen(
                     },
                 )
             }
-            if (!editing) item { Tile(name = "Add account", detail = null, imageUrl = null, badge = null, initial = "+", onClick = onAdd) }
+            if (!editing) item { Tile(name = stringResource(R.string.profiles_add_account), detail = null, imageUrl = null, badge = null, initial = "+", onClick = onAdd) }
         }
         Spacer(Modifier.height(40.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = { editing = !editing }) { Text(if (editing) "Done" else "Manage profiles") }
+            OutlinedButton(onClick = { editing = !editing }) { Text(if (editing) stringResource(R.string.profiles_done) else stringResource(R.string.profiles_manage)) }
             if (editing) {
                 ListItem(
                     selected = false,
                     onClick = { scope.launch { container.profiles.setAskAtStart(!askAtStart) } },
-                    headlineContent = { Text("Ask who is watching every time Nitrate opens") },
+                    headlineContent = { Text(stringResource(R.string.profiles_ask_at_start)) },
                     trailingContent = { Switch(checked = askAtStart, onCheckedChange = null) },
                     modifier = Modifier.width(560.dp),
                 )
@@ -132,7 +136,7 @@ fun ProfilesScreen(
     LaunchedEffect(list.size) { runCatching { first.requestFocus() } }
 
     unlocking?.let { account ->
-        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
+        PinPad(stringResource(R.string.profiles_enter_pin, account.userName), check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
     }
     managing?.let { account ->
         ManageProfile(container, account, hasPin = account.key in locked, onChanged = { managing = null; refresh++ }, onDismiss = { managing = null })
@@ -171,8 +175,8 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
     // Changing or removing a PIN needs the current one first.
     var step by remember { mutableStateOf(if (hasPin) "verify" else "menu") }
     when (step) {
-        "verify" -> PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = container.profiles.tryAgainAt)
-        "new" -> PinPad("New PIN for ${account.userName}", confirm = true, check = { true }, onDone = { pin ->
+        "verify" -> PinPad(stringResource(R.string.profiles_enter_pin, account.userName), check = { container.profiles.check(account.key, it) }, onDone = { step = "menu" }, onDismiss = onDismiss, tryAgainAt = container.profiles.tryAgainAt)
+        "new" -> PinPad(stringResource(R.string.profiles_new_pin, account.userName), confirm = true, check = { true }, onDone = { pin ->
             scope.launch { container.profiles.setPin(account.key, pin); onChanged() }
         }, onDismiss = onDismiss)
         else -> Dialog(onDismissRequest = onDismiss) {
@@ -184,20 +188,20 @@ private fun ManageProfile(container: AppContainer, account: SavedAccount, hasPin
                 Text(account.userName, style = MaterialTheme.typography.headlineSmall)
                 Text(account.serverName, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (step == "confirm") {
-                    Text("Remove ${account.userName} from this TV? You will need the password to add it again.")
+                    Text(stringResource(R.string.profiles_remove_confirm, account.userName))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = {
                             scope.launch {
                                 if (account.key == container.server.currentAccountKey) container.signOut() else container.forgetAccount(account.key)
                                 onChanged()
                             }
-                        }, modifier = Modifier.focusRequester(focus)) { Text("Remove") }
-                        OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                        }, modifier = Modifier.focusRequester(focus)) { Text(stringResource(R.string.profiles_remove)) }
+                        OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                     }
                 } else {
-                    ListItem(selected = false, onClick = { step = "new" }, headlineContent = { Text(if (hasPin) "Change PIN" else "Lock with a PIN") }, modifier = Modifier.focusRequester(focus))
-                    if (hasPin) ListItem(selected = false, onClick = { scope.launch { container.profiles.setPin(account.key, null); onChanged() } }, headlineContent = { Text("Remove PIN") })
-                    ListItem(selected = false, onClick = { step = "confirm" }, headlineContent = { Text("Remove from this TV") })
+                    ListItem(selected = false, onClick = { step = "new" }, headlineContent = { Text(if (hasPin) stringResource(R.string.profiles_change_pin) else stringResource(R.string.profiles_lock_with_pin)) }, modifier = Modifier.focusRequester(focus))
+                    if (hasPin) ListItem(selected = false, onClick = { scope.launch { container.profiles.setPin(account.key, null); onChanged() } }, headlineContent = { Text(stringResource(R.string.profiles_remove_pin)) })
+                    ListItem(selected = false, onClick = { step = "confirm" }, headlineContent = { Text(stringResource(R.string.profiles_remove_from_tv)) })
                 }
             }
             LaunchedEffect(step) { runCatching { focus.requestFocus() } }
@@ -220,9 +224,10 @@ fun PinPad(
     var again by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val five = remember { FocusRequester() }
+    val context = LocalContext.current
     fun submit() {
         if (!ProfileStore.isValid(pin)) {
-            error = "Use 4 to 8 digits"
+            error = context.getString(R.string.profiles_pin_length)
             return
         }
         if (confirm) {
@@ -230,13 +235,13 @@ fun PinPad(
             when {
                 earlier == null -> { again = pin; pin = ""; error = null }
                 earlier == pin -> onDone(pin)
-                else -> { again = null; pin = ""; error = "The PINs did not match. Try again." }
+                else -> { again = null; pin = ""; error = context.getString(R.string.profiles_pin_mismatch) }
             }
             return
         }
         scope.launch { if (check(pin)) onDone(pin) else {
                 val wait = (tryAgainAt?.first() ?: 0L) - dev.nitrate.android.nowMs()
-                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else "Wrong PIN"
+                error = if (wait > 0) dev.nitrate.core.family.PinTries.message(wait) else context.getString(R.string.profiles_pin_wrong)
                 pin = ""
             } }
     }
@@ -246,7 +251,7 @@ fun PinPad(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(if (confirm && again != null) "Enter it again" else title, style = MaterialTheme.typography.headlineSmall)
+            Text(if (confirm && again != null) stringResource(R.string.profiles_pin_again) else title, style = MaterialTheme.typography.headlineSmall)
             Text(if (pin.isEmpty()) " " else "●".repeat(pin.length), style = MaterialTheme.typography.headlineMedium)
             Text(error ?: " ", color = MaterialTheme.colorScheme.error)
             listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("7", "8", "9"), listOf("⌫", "0", "OK")).forEach { row ->
@@ -258,7 +263,7 @@ fun PinPad(
                             else -> { { if (pin.length < 8) pin += key; error = null } }
                         }
                         Button(onClick = onClick, modifier = Modifier.width(88.dp).then(if (key == "5") Modifier.focusRequester(five) else Modifier)) {
-                            Text(key, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(if (key == "OK") stringResource(R.string.profiles_pin_ok) else key, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }
@@ -280,27 +285,28 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
     var unlocking by remember { mutableStateOf<SavedAccount?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     fun open(account: SavedAccount) {
         scope.launch {
             when (container.switchAccount(account.key)) {
                 SessionState.VALID -> { onDismiss(); onOpened() }
                 SessionState.EXPIRED -> { onDismiss(); onSignInAgain(account) }
-                SessionState.UNREACHABLE -> message = "Cannot reach ${account.serverName} right now."
-                SessionState.NONE -> message = "That profile is no longer signed in."
+                SessionState.UNREACHABLE -> message = context.getString(R.string.profiles_unreachable, account.serverName)
+                SessionState.NONE -> message = context.getString(R.string.profiles_no_longer_signed_in)
             }
         }
     }
     val others = accounts?.filter { it.key != container.server.currentAccountKey }
     val manyServers = accounts.orEmpty().map { it.serverUrl }.distinct().size > 1
     unlocking?.let { account ->
-        PinPad("Enter ${account.userName}'s PIN", check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
+        PinPad(stringResource(R.string.profiles_enter_pin, account.userName), check = { container.profiles.check(account.key, it) }, onDone = { unlocking = null; open(account) }, onDismiss = { unlocking = null }, tryAgainAt = container.profiles.tryAgainAt)
         return
     }
     dev.nitrate.tv.ui.lists.TvDialog(onDismiss, width = 520) {
-        Text("Switch to…", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.profiles_switch_to), style = MaterialTheme.typography.headlineSmall)
         when {
-            others == null -> Text("Loading…")
-            others.isEmpty() -> Text("No other profiles on this TV", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            others == null -> Text(stringResource(R.string.profiles_loading))
+            others.isEmpty() -> Text(stringResource(R.string.profiles_no_others), color = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> others.forEachIndexed { i, account ->
                 ListItem(
                     selected = false,
@@ -312,7 +318,7 @@ fun QuickSwitchDialog(container: AppContainer, onOpened: () -> Unit, onSignInAga
                         )
                     },
                     headlineContent = { Text(account.userName) },
-                    supportingContent = listOfNotNull(account.serverName.takeIf { manyServers }, "PIN".takeIf { account.key in locked }).takeIf { it.isNotEmpty() }?.let { { Text(it.joinToString(" · ")) } },
+                    supportingContent = listOfNotNull(account.serverName.takeIf { manyServers }, stringResource(R.string.profiles_pin_badge).takeIf { account.key in locked }).takeIf { it.isNotEmpty() }?.let { { Text(it.joinToString(" · ")) } },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                 )
             }

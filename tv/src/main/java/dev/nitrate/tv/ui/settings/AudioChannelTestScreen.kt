@@ -64,6 +64,8 @@ import dev.nitrate.core.playback.ChannelTest
 import dev.nitrate.core.playback.Speaker
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 
@@ -71,7 +73,7 @@ private val PagePadding = 58.dp
 private data class AudioOutput(val passthrough: Boolean, val description: String, val channels: Int?)
 
 @OptIn(UnstableApi::class)
-private fun describe(config: AudioSink.AudioTrackConfig, decoder: String?): AudioOutput {
+private fun describe(context: android.content.Context, config: AudioSink.AudioTrackConfig, decoder: String?): AudioOutput {
     val bitstream = when (config.encoding) {
         C.ENCODING_AC3 -> "Dolby Digital"
         C.ENCODING_E_AC3, C.ENCODING_E_AC3_JOC -> "Dolby Digital Plus"
@@ -80,10 +82,10 @@ private fun describe(config: AudioSink.AudioTrackConfig, decoder: String?): Audi
         else -> null
     }
     return if (bitstream != null) {
-        AudioOutput(true, "$bitstream bitstream sent over HDMI; your receiver or soundbar decodes it", null)
+        AudioOutput(true, context.getString(R.string.audio_channel_test_bitstream, bitstream), null)
     } else {
         val channels = Integer.bitCount(config.channelConfig)
-        AudioOutput(false, "Decoded by the TV${decoder?.let { " ($it)" }.orEmpty()}, sent as $channels-channel PCM at ${config.sampleRate / 1000} kHz", channels)
+        AudioOutput(false, decoder?.let { context.getString(R.string.audio_channel_test_pcm_decoder, it, channels, config.sampleRate / 1000) } ?: context.getString(R.string.audio_channel_test_pcm, channels, config.sampleRate / 1000), channels)
     }
 }
 
@@ -126,12 +128,12 @@ fun AudioChannelTestScreen(repository: MediaServer) {
                     decoder = name
                 }
                 override fun onAudioTrackInitialized(e: AnalyticsListener.EventTime, config: AudioSink.AudioTrackConfig) {
-                    output = describe(config, decoder)
+                    output = describe(context, config, decoder)
                 }
             })
             addListener(object : Player.Listener {
                 override fun onPlayerError(e: PlaybackException) {
-                    error = "This TV cannot play it: ${e.errorCodeName}"
+                    error = context.getString(R.string.audio_channel_test_cannot_play, e.errorCodeName)
                 }
             })
         }
@@ -176,9 +178,9 @@ fun AudioChannelTestScreen(repository: MediaServer) {
         LazyColumn(Modifier.width(420.dp).fillMaxHeight(), contentPadding = PaddingValues(bottom = 40.dp)) {
             item {
                 Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Audio channel test", style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.audio_channel_test_title), style = MaterialTheme.typography.headlineMedium)
                     Text(
-                        "Turn the volume down first",
+                        stringResource(R.string.audio_channel_test_volume_down),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -195,9 +197,9 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             }
             item {
                 Column(Modifier.padding(top = 24.dp, bottom = 6.dp)) {
-                    Text("From your server", style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.audio_channel_test_from_server), style = MaterialTheme.typography.titleLarge)
                     Text(
-                        "Titles with \"${ChannelTest.SERVER_TAG}\"",
+                        stringResource(R.string.audio_channel_test_server_tag, ChannelTest.SERVER_TAG),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -205,14 +207,14 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             }
             val fromServer = serverClips
             when {
-                fromServer == null -> item { Text("Searching…", color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                fromServer.isEmpty() -> item { Text("None found", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                fromServer == null -> item { Text(stringResource(R.string.audio_channel_test_searching), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                fromServer.isEmpty() -> item { Text(stringResource(R.string.audio_channel_test_none_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 else -> items(fromServer, key = { it.serverItemId ?: it.uri }) { c ->
                     ListItem(
                         selected = c == current,
                         onClick = { play(c) },
                         headlineContent = { Text("${c.layout} · ${c.format}") },
-                        supportingContent = { Text(if (c.walk) c.speakers.joinToString(" ") { it.short } else "No speaker map") },
+                        supportingContent = { Text(if (c.walk) c.speakers.joinToString(" ") { it.short } else stringResource(R.string.audio_channel_test_no_speaker_map)) },
                     )
                 }
             }
@@ -228,9 +230,9 @@ fun AudioChannelTestScreen(repository: MediaServer) {
             )
             Text(
                 when {
-                    current == null -> "Choose a format to start"
-                    active != null -> active.label + if (looping != null) "  (looping)" else ""
-                    !current.walk -> "Playing ${current.layout}: listen for each channel"
+                    current == null -> stringResource(R.string.audio_channel_test_choose_format)
+                    active != null -> if (looping != null) stringResource(R.string.audio_channel_test_looping, active.label) else active.label
+                    !current.walk -> stringResource(R.string.audio_channel_test_playing, current.layout)
                     else -> "…"
                 },
                 style = MaterialTheme.typography.headlineSmall,
@@ -249,8 +251,7 @@ private fun OutputReadout(clip: ChannelClip?, output: AudioOutput?, error: Strin
         Text(output.description, style = MaterialTheme.typography.bodyMedium)
         val channels = output.channels
         if (!output.passthrough && channels != null && channels < clip.speakers.size) Text(
-            "The TV is downmixing ${clip.speakers.size} channels to $channels. Surround speakers will be silent or folded into the front. " +
-                "Check the TV's audio output setting (e.g. set it to Auto, Passthrough or Surround instead of Stereo/PCM).",
+            stringResource(R.string.audio_channel_test_downmixing, clip.speakers.size, channels),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
         )
@@ -281,13 +282,13 @@ private fun RoomMap(
             Modifier.align(Alignment.TopCenter).padding(top = 10.dp).width(w * 0.36f).height(8.dp)
                 .background(colors.onSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(4.dp)),
         )
-        Text("Screen", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
+        Text(stringResource(R.string.audio_channel_test_screen), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 20.dp))
 
         // Listener
         Box(Modifier.align(Alignment.Center).offset(y = h * 0.06f), contentAlignment = Alignment.Center) {
             Box(Modifier.size(34.dp).background(colors.surfaceVariant, CircleShape))
-            Text("You", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.audio_channel_test_you), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
         }
 
         for (speaker in Speaker.entries) {

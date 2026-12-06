@@ -20,6 +20,8 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import dev.nitrate.core.playback.TrackChoice
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 @Composable
 fun TrackDialog(
@@ -33,7 +35,7 @@ fun TrackDialog(
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 520) {
         Column(Modifier.fillMaxWidth()) {
             Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
-            if (choices.isEmpty()) Text("No tracks available", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (choices.isEmpty()) Text(stringResource(R.string.track_dialogs_no_tracks), color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyColumn {
                 items(choices, key = { it.index }) { choice ->
                     val isSelected = choice.index == selected
@@ -43,7 +45,7 @@ fun TrackDialog(
                         headlineContent = { Text(choice.title) },
                         // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
                         supportingContent = if (choice.detail == null && !choice.recommended) null else ({
-                            Text(listOfNotNull(choice.detail, "Recommended".takeIf { choice.recommended }).joinToString(" · "))
+                            Text(listOfNotNull(choice.detail, stringResource(R.string.track_dialogs_recommended).takeIf { choice.recommended }).joinToString(" · "))
                         }),
                         trailingContent = if (isSelected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (isSelected || (selected == null && choice == choices.first())) Modifier.focusRequester(focus) else Modifier,
@@ -71,19 +73,19 @@ fun WayOfWatchingPanel(
     val focus = remember { FocusRequester() }
     dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 520) {
         Column(Modifier.fillMaxWidth()) {
-            Text("How you watch $show", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.track_dialogs_way_title, show), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
             setup.ways.forEachIndexed { i, way ->
                 val chosen = way == setup.way
                 ListItem(
                     selected = chosen,
                     onClick = { onChoose(way) },
                     headlineContent = { Text(way.label) },
-                    supportingContent = { Text(setup.describe(way) + if (way == setup.recommended.way) " · Recommended" else "") },
+                    supportingContent = { Text(if (way == setup.recommended.way) stringResource(R.string.track_dialogs_way_recommended, setup.describe(way)) else setup.describe(way)) },
                     trailingContent = if (chosen) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                     modifier = if (chosen || (setup.way !in setup.ways && i == 0)) Modifier.focusRequester(focus) else Modifier,
                 )
             }
-            Text("Applies to every episode, on all your devices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.track_dialogs_way_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }

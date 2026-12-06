@@ -36,6 +36,8 @@ import dev.nitrate.core.partners.WatchCompany
 import dev.nitrate.core.partners.WithChip
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /**
  * The player's group button's words: the group's name ("Tommy & Suzy") or "Group Watch Session ·
@@ -119,16 +121,16 @@ fun GroupPanel(
             GroupPage.MAIN -> MainPage(chip, problem, roomLine, first, onRoom = { returnTo = roomLine; page = GroupPage.ROOM }, onStartSession, onLeaveSession, onEndSession, onClose)
             GroupPage.ROOM -> chip.group?.let { g ->
                 var here by remember { mutableStateOf(chip.room?.takeIf { it.groupId == g.id }?.present?.toSet() ?: g.others.map { it.id }.toSet()) }
-                Text("Watching in the same room", style = MaterialTheme.typography.headlineSmall)
-                Text("Who is here?", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.group_panel_same_room), style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.group_panel_who_is_here), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 g.others.forEachIndexed { i, p ->
                     Toggle(p.name, p.id in here, if (i == 0) Modifier.focusRequester(first) else Modifier) { here = if (p.id in here) here - p.id else here + p.id }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     androidx.tv.material3.Button(onClick = { onSameRoom(g.id, g.others.map { it.id }.filter { it in here }); page = GroupPage.MAIN }) {
-                        Text(if (here.isEmpty()) "Nobody else is here" else "Done")
+                        Text(if (here.isEmpty()) stringResource(R.string.group_panel_nobody_here) else stringResource(R.string.group_panel_done))
                     }
-                    OutlinedButton(onClick = { page = GroupPage.MAIN }) { Text("Back") }
+                    OutlinedButton(onClick = { page = GroupPage.MAIN }) { Text(stringResource(R.string.group_panel_back)) }
                 }
             }
         }
@@ -163,23 +165,23 @@ private fun androidx.compose.foundation.layout.ColumnScope.MainPage(
     // In a session the title already says who's in it ("In a Group Watch Session with Will").
     if (!chip.inSession || chip.session.isEmpty()) Text(chip.who, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
     if (chip.inSession) {
-        Action("Leave the session", null, firstOne(remember { FocusRequester() }), onLeaveSession)
-        if (chip.startedByMe) Action("End it for everyone", null, Modifier, onEndSession)
+        Action(stringResource(R.string.group_panel_leave_session), null, firstOne(remember { FocusRequester() }), onLeaveSession)
+        if (chip.startedByMe) Action(stringResource(R.string.group_panel_end_for_everyone), null, Modifier, onEndSession)
     } else if (onStartSession != null && chip.group != null) {
         Action(
-            "Start a Group Watch Session",
-            "With " + WithChip.nameOf(chip.group!!),
+            stringResource(R.string.group_panel_start_session),
+            stringResource(R.string.group_panel_start_session_with, WithChip.nameOf(chip.group!!)),
             firstOne(remember { FocusRequester() }), onStartSession,
         )
     }
     // Who's here with you (Group only): it counts in the group for them too.
     if (!chip.inSession && chip.group != null) Action(
-        "Watching in the same room",
-        if (chip.roomNames.isEmpty()) "Choose who is here" else "Here: " + WithChip.and(chip.roomNames) + " · change",
+        stringResource(R.string.group_panel_same_room),
+        if (chip.roomNames.isEmpty()) stringResource(R.string.group_panel_choose_who) else stringResource(R.string.group_panel_here_change, WithChip.and(chip.roomNames)),
         firstOne(roomLine), onRoom,
     )
     // Individual, or nothing to start here: focus still has somewhere to be.
-    if (!firstUsed) OutlinedButton(onClick = onClose, modifier = firstOne(remember { FocusRequester() })) { Text("Close") }
+    if (!firstUsed) OutlinedButton(onClick = onClose, modifier = firstOne(remember { FocusRequester() })) { Text(stringResource(R.string.close)) }
     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 

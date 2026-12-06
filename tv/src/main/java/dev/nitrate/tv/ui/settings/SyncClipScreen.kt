@@ -24,6 +24,7 @@ import dev.nitrate.android.AppContainer
 import dev.nitrate.android.playback.ClipPlayers
 import dev.nitrate.core.remote.RemoteSync
 import kotlinx.coroutines.launch
+import dev.nitrate.tv.R
 
 /**
  * The phone's audio sync check on the TV: a sync clip (flashes and beeps) full screen, played the way
@@ -82,7 +83,7 @@ private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.p
                     output = ClipPlayers.outputOf(config.encoding, Integer.bitCount(config.channelConfig)),
                     rate = ClipPlayers.displayRate(context),
                     device = dev.nitrate.core.playback.AvSync.deviceKey(output?.key, config.tunneling),
-                    deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: "This TV", config.tunneling),
+                    deviceLabel = dev.nitrate.core.playback.AvSync.deviceLabel(output?.label ?: context.getString(R.string.sync_clip_this_tv), config.tunneling),
                     untimed = dev.nitrate.core.playback.AvSync.untimedOf(container.capabilities.passthroughExtras),
                     // What the screen takes: HDR clips it can't show are skipped rather than timed as ordinary picture.
                     screenHdr = dev.nitrate.android.playback.DisplayInfo.read(context)?.hdr?.let { dev.nitrate.core.playback.AvSync.rangesOf(it).toList() },
@@ -115,7 +116,7 @@ private fun SyncClipPlayer(container: AppContainer, settings: dev.nitrate.core.p
         player.play()
         onDispose {
             view.keepScreenOn = false
-            if (player.playbackState != Player.STATE_ENDED) scope.launch { container.remote.answerSync(phone, RemoteSync(RemoteSync.Kind.ENDED, run, clipId = clip, itemId = item, error = "Stopped")) }
+            if (player.playbackState != Player.STATE_ENDED) scope.launch { container.remote.answerSync(phone, RemoteSync(RemoteSync.Kind.ENDED, run, clipId = clip, itemId = item, error = context.getString(R.string.sync_clip_stopped))) }
             player.release()
         }
     }

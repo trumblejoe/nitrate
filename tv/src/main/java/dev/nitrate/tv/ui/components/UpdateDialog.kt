@@ -49,6 +49,8 @@ import kotlinx.coroutines.launch
 import dev.nitrate.android.update.AppUpdater
 import dev.nitrate.android.update.UpdateState
 import dev.nitrate.core.update.AppRelease
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** Offers a newer Nitrate from the releases and shows the download until Android's installer takes over. */
 @Composable
@@ -67,33 +69,33 @@ internal fun UpdateDialog(state: UpdateState, onUpdate: (AppRelease) -> Unit, on
             val notesFocus = remember { FocusRequester() }
             val hasNotes = state.release.notes.isNotEmpty()
             Panel(
-                "Update available", { onLater(state.release) },
-                listOf(Choice("Update now") { onUpdate(state.release) }, Choice("Later") { onLater(state.release) }),
+                stringResource(R.string.update_dialog_available), { onLater(state.release) },
+                listOf(Choice(stringResource(R.string.update_dialog_update_now)) { onUpdate(state.release) }, Choice(stringResource(R.string.update_dialog_later)) { onLater(state.release) }),
                 upFromChoices = notesFocus.takeIf { hasNotes },
             ) {
                 Text(state.release.title, style = MaterialTheme.typography.titleMedium)
                 if (hasNotes) {
-                    Text("What's new", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                    Text(stringResource(R.string.update_dialog_whats_new), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
                     ReleaseNotes(state.release.notes, notesFocus)
                 }
             }
         }
-        is UpdateState.Downloading -> Panel("Downloading ${state.release.title}", {}, emptyList()) {
+        is UpdateState.Downloading -> Panel(stringResource(R.string.update_dialog_downloading, state.release.title), {}, emptyList()) {
             Column(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Column(Modifier.fillMaxWidth(state.progress.coerceIn(0.02f, 1f)).height(6.dp).background(MaterialTheme.colorScheme.primary)) {}
             }
         }
         is UpdateState.NeedsPermission -> Panel(
-            "Allow Nitrate to install updates",
+            stringResource(R.string.update_dialog_permission_title),
             onDismiss,
-            listOf(Choice("Open settings") { runCatching { context.startActivity(state.settings as android.content.Intent) }; onReoffer(state.release) }, Choice("Not now", onDismiss)),
+            listOf(Choice(stringResource(R.string.update_dialog_open_settings)) { runCatching { context.startActivity(state.settings as android.content.Intent) }; onReoffer(state.release) }, Choice(stringResource(R.string.update_dialog_not_now), onDismiss)),
         ) {
-            Text("Android asks once: turn on \"Allow from this source\" for Nitrate, then come back and choose Update now.", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.update_dialog_permission_body), style = MaterialTheme.typography.bodyMedium)
         }
-        UpdateState.UpToDate -> Panel("Nitrate is up to date", onDismiss, listOf(Choice("OK", onDismiss))) {
-            Text("This is the newest Nitrate for this TV.", style = MaterialTheme.typography.bodyMedium)
+        UpdateState.UpToDate -> Panel(stringResource(R.string.update_dialog_up_to_date), onDismiss, listOf(Choice(stringResource(R.string.update_dialog_ok), onDismiss))) {
+            Text(stringResource(R.string.update_dialog_up_to_date_body), style = MaterialTheme.typography.bodyMedium)
         }
-        is UpdateState.Failed -> Panel("Update", onDismiss, listOf(Choice("OK", onDismiss))) {
+        is UpdateState.Failed -> Panel(stringResource(R.string.update_dialog_failed_title), onDismiss, listOf(Choice(stringResource(R.string.update_dialog_ok), onDismiss))) {
             Text(state.message, style = MaterialTheme.typography.bodyMedium)
         }
         else -> Unit
@@ -111,6 +113,7 @@ internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember 
     val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
     var byHand by remember { mutableStateOf(false) }
+    val notesLabel = stringResource(R.string.update_dialog_notes_label, notes.joinToString(". "))
     LaunchedEffect(notes, byHand) {
         if (byHand) return@LaunchedEffect
         while (true) {
@@ -138,7 +141,7 @@ internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember 
                         else -> false
                     }
                 }
-                .semantics { contentDescription = "What's new: " + notes.joinToString(". ") }
+                .semantics { contentDescription = notesLabel }
                 .focusable()
                 .verticalScroll(scroll)
                 .padding(10.dp),
@@ -147,7 +150,7 @@ internal fun ReleaseNotes(notes: List<String>, focus: FocusRequester = remember 
             notes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
         }
         if (scroll.maxValue > 0) Text(
-            if (focused) "▲▼ to scroll · ▼ at the end for the choices" else "Press ▲ to scroll through the changes yourself",
+            if (focused) stringResource(R.string.update_dialog_scroll_focused) else stringResource(R.string.update_dialog_scroll_hint),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

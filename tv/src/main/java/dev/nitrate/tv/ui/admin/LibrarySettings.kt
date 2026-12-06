@@ -40,11 +40,16 @@ import dev.nitrate.core.admin.MetadataPlace
 import dev.nitrate.tv.ui.lists.TvDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
+@Composable
 private fun typeLabel(type: String) = when (type) {
-    "Movie" -> "Films"; "Series" -> "Shows"; "Season" -> "Seasons"; "Episode" -> "Episodes"
-    "MusicAlbum" -> "Albums"; "MusicArtist" -> "Artists"; "Audio" -> "Songs"; "MusicVideo" -> "Music videos"
-    "BoxSet" -> "Collections"; "Book" -> "Books"; "Video" -> "Videos"; "Person" -> "People"
+    "Movie" -> stringResource(R.string.library_settings_type_movie); "Series" -> stringResource(R.string.library_settings_type_series); "Season" -> stringResource(R.string.library_settings_type_season); "Episode" -> stringResource(R.string.library_settings_type_episode)
+    "MusicAlbum" -> stringResource(R.string.library_settings_type_album); "MusicArtist" -> stringResource(R.string.library_settings_type_artist); "Audio" -> stringResource(R.string.library_settings_type_audio); "MusicVideo" -> stringResource(R.string.library_settings_type_music_video)
+    "BoxSet" -> stringResource(R.string.library_settings_type_box_set); "Book" -> stringResource(R.string.library_settings_type_book); "Video" -> stringResource(R.string.library_settings_type_video); "Person" -> stringResource(R.string.library_settings_type_person)
     else -> type
 }
 
@@ -58,13 +63,14 @@ internal fun LibrariesTab(repository: MediaServer, notify: (String) -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     val libraries by produceState<Result<List<LibraryMetadataSettings>>?>(null, reload) { value = runCatching { repository.libraryMetadataSettings() } }
     var editing by remember { mutableStateOf<LibraryMetadataSettings?>(null) }
+    val savedNote = stringResource(R.string.library_settings_saved)
     editing?.let { e ->
-        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify("Saved · applies from the next refresh"); reload++ } }, notify = notify)
+        return LibraryEditor(repository, e, onDone = { saved -> editing = null; if (saved) { notify(savedNote); reload++ } }, notify = notify)
     }
     val list = libraries?.getOrNull()
     when {
-        libraries == null -> Text("Loading…")
-        list == null -> Text("Could not read the libraries: ${libraries?.exceptionOrNull()?.message}")
+        libraries == null -> Text(stringResource(R.string.library_settings_loading))
+        list == null -> Text(stringResource(R.string.library_settings_read_failed, libraries?.exceptionOrNull()?.message.toString()))
         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
             items(list, key = { it.libraryId }) { lib ->
                 ListItem(
@@ -73,9 +79,9 @@ internal fun LibrariesTab(repository: MediaServer, notify: (String) -> Unit) {
                     supportingContent = {
                         Text(
                             listOfNotNull(
-                                lib.language?.let { "Language $it" } ?: "Server's language", lib.country,
-                                if (lib.refreshDays > 0) "refreshes every ${lib.refreshDays} days" else "no automatic refresh",
-                                "NFO files".takeIf { lib.nfo == true }, "artwork in media folders".takeIf { lib.saveLocal },
+                                lib.language?.let { stringResource(R.string.library_settings_language, it) } ?: stringResource(R.string.library_settings_server_language), lib.country,
+                                if (lib.refreshDays > 0) pluralStringResource(R.plurals.library_settings_refreshes_every, lib.refreshDays, lib.refreshDays) else stringResource(R.string.library_settings_no_refresh),
+                                stringResource(R.string.library_settings_nfo_files).takeIf { lib.nfo == true }, stringResource(R.string.library_settings_artwork_local).takeIf { lib.saveLocal },
                             ).joinToString(" · "),
                         )
                     },
@@ -96,6 +102,7 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
     val countries by produceState(emptyList<MetadataPlace>()) { value = runCatching { repository.metadataCountries() }.getOrDefault(emptyList()) }
     val scope = rememberCoroutineScope()
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     androidx.activity.compose.BackHandler { onDone(false) }
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(bottom = 48.dp)) {
@@ -107,34 +114,34 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
                     scope.launch {
                         runCatching { repository.saveLibraryMetadataSettings(s) }
                             .onSuccess { onDone(true) }
-                            .onFailure { notify("Could not save: ${it.message}"); saving = false }
+                            .onFailure { notify(context.getString(R.string.save_failed, it.message.toString())); saving = false }
                     }
-                }) { Text(if (saving) "Saving…" else "Save") }
-                OutlinedButton(onClick = { onDone(false) }) { Text("Cancel") }
+                }) { Text(if (saving) stringResource(R.string.library_settings_saving) else stringResource(R.string.library_settings_save)) }
+                OutlinedButton(onClick = { onDone(false) }) { Text(stringResource(R.string.cancel)) }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Language and country:")
-                OutlinedButton(onClick = { picking = "language" }) { Text(languages.firstOrNull { it.code == s.language }?.name ?: s.language ?: "Server's language") }
-                OutlinedButton(onClick = { picking = "country" }) { Text(countries.firstOrNull { it.code == s.country }?.name ?: s.country ?: "Server's country") }
+                Text(stringResource(R.string.library_settings_language_country))
+                OutlinedButton(onClick = { picking = "language" }) { Text(languages.firstOrNull { it.code == s.language }?.name ?: s.language ?: stringResource(R.string.library_settings_server_language)) }
+                OutlinedButton(onClick = { picking = "country" }) { Text(countries.firstOrNull { it.code == s.country }?.name ?: s.country ?: stringResource(R.string.library_settings_server_country)) }
             }
         }
         item {
-            ListItem(selected = false, onClick = { s = s.copy(saveLocal = !s.saveLocal) }, headlineContent = { Text("Save artwork into media folders") },
+            ListItem(selected = false, onClick = { s = s.copy(saveLocal = !s.saveLocal) }, headlineContent = { Text(stringResource(R.string.library_settings_save_artwork)) },
                 trailingContent = { Switch(checked = s.saveLocal, onCheckedChange = null) })
         }
         s.nfo?.let { nfo ->
             item {
-                ListItem(selected = false, onClick = { s = s.copy(nfo = !nfo) }, headlineContent = { Text("Write NFO files") },
-                    supportingContent = { Text("For Kodi") },
+                ListItem(selected = false, onClick = { s = s.copy(nfo = !nfo) }, headlineContent = { Text(stringResource(R.string.library_settings_write_nfo)) },
+                    supportingContent = { Text(stringResource(R.string.library_settings_for_kodi)) },
                     trailingContent = { Switch(checked = nfo, onCheckedChange = null) })
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Refresh automatically:")
-                LibraryMetadataSettings.REFRESH_DAYS.forEach { d -> FilterChip(selected = s.refreshDays == d, onClick = { s = s.copy(refreshDays = d) }) { Text(if (d == 0) "Never" else "Every $d days") } }
+                Text(stringResource(R.string.library_settings_refresh_auto))
+                LibraryMetadataSettings.REFRESH_DAYS.forEach { d -> FilterChip(selected = s.refreshDays == d, onClick = { s = s.copy(refreshDays = d) }) { Text(if (d == 0) stringResource(R.string.library_settings_never) else pluralStringResource(R.plurals.library_settings_every_days, d, d)) } }
             }
         }
         s.types.forEachIndexed { ti, t ->
@@ -142,8 +149,8 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(typeLabel(t.type), style = MaterialTheme.typography.titleMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-                        if (t.metadata.isNotEmpty()) FetcherList("Details from (first answer wins)", t.metadata) { list -> s = s.copy(types = s.types.mapIndexed { i, x -> if (i == ti) x.copy(metadata = list) else x }) }
-                        if (t.images.isNotEmpty()) FetcherList("Images from", t.images) { list -> s = s.copy(types = s.types.mapIndexed { i, x -> if (i == ti) x.copy(images = list) else x }) }
+                        if (t.metadata.isNotEmpty()) FetcherList(stringResource(R.string.library_settings_details_from), t.metadata) { list -> s = s.copy(types = s.types.mapIndexed { i, x -> if (i == ti) x.copy(metadata = list) else x }) }
+                        if (t.images.isNotEmpty()) FetcherList(stringResource(R.string.library_settings_images_from), t.images) { list -> s = s.copy(types = s.types.mapIndexed { i, x -> if (i == ti) x.copy(images = list) else x }) }
                     }
                 }
             }
@@ -153,11 +160,11 @@ private fun LibraryEditor(repository: MediaServer, start: LibraryMetadataSetting
         val options = if (what == "language") languages else countries
         val top = remember { FocusRequester() }
         TvDialog({ picking = null }, width = 560) {
-            Text(if (what == "language") "Metadata language" else "Country", style = MaterialTheme.typography.headlineSmall)
+            Text(if (what == "language") stringResource(R.string.library_settings_metadata_language) else stringResource(R.string.library_settings_country), style = MaterialTheme.typography.headlineSmall)
             LazyColumn(Modifier.height(420.dp)) {
                 item {
                     ListItem(selected = false, onClick = { s = if (what == "language") s.copy(language = null) else s.copy(country = null); picking = null },
-                        headlineContent = { Text("The server's own") }, modifier = Modifier.focusRequester(top))
+                        headlineContent = { Text(stringResource(R.string.library_settings_server_own)) }, modifier = Modifier.focusRequester(top))
                 }
                 items(options, key = { it.code }) { o ->
                     ListItem(selected = o.code == (if (what == "language") s.language else s.country), onClick = {

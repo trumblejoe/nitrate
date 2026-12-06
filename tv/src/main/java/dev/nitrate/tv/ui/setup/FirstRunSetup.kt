@@ -56,6 +56,8 @@ import dev.nitrate.tv.ui.pages.rememberStoredPrefs
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 /** What the setup needs, read once as it starts. */
 internal data class SetupData(
@@ -95,7 +97,7 @@ fun FirstRunSetupHost(
     val d = data
     SetupFrame {
         if (d == null) {
-            Text("Getting ready…", style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.first_run_getting_ready), style = MaterialTheme.typography.headlineMedium)
             return@SetupFrame
         }
         SetupSteps(container, d, catalog, onSignInAgain, onSoundTiming = onSoundTiming, onRunChecks = onRunChecks)
@@ -180,14 +182,14 @@ internal fun SetupSteps(
     }
     // The way out of every step: on to the next (or, at the start, out of the setup altogether).
     if (step != SetupStep.DONE) Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 8.dp)) {
-        if (index > 0) OutlinedButton(onClick = { index-- }) { Text("Back") }
+        if (index > 0) OutlinedButton(onClick = { index-- }) { Text(stringResource(R.string.first_run_back)) }
         OutlinedButton(onClick = {
             // Skipping the backup offer answers it as "Start fresh": nothing is pushed until it's answered.
             if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }
             if (step == SetupStep.SOUND) data.output?.let { o -> scope.launch { container.playbackSettings.update { it.copy(speakerAskLater = Speakers.askLater(it.speakerAskLater, o, System.currentTimeMillis())) } } }
             next()
-        }) { Text("Skip") }
-        OutlinedButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text("Skip the rest") }
+        }) { Text(stringResource(R.string.first_run_skip)) }
+        OutlinedButton(onClick = { if (step == SetupStep.COPY_SETTINGS) scope.launch { container.backups.notNow() }; finish() }) { Text(stringResource(R.string.first_run_skip_rest)) }
     }
     LaunchedEffect(step) { kotlinx.coroutines.delay(80); runCatching { primary.requestFocus() } }
 }
@@ -200,10 +202,10 @@ private fun ProfileStep(container: AppContainer, data: SetupData, primary: Focus
     val current = container.server.currentAccountKey
     val me = data.accounts.firstOrNull { it.key == current }
     var switching by remember { mutableStateOf(false) }
-    Intro("Signed in as ${me?.userName ?: "you"}")
+    Intro(stringResource(R.string.first_run_signed_in_as, me?.userName ?: stringResource(R.string.first_run_you)))
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Continue as ${me?.userName ?: "me"}") }
-        if (data.accounts.size > 1) OutlinedButton(onClick = { switching = true }) { Text("Someone else is watching") }
+        Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_continue_as, me?.userName ?: stringResource(R.string.first_run_me))) }
+        if (data.accounts.size > 1) OutlinedButton(onClick = { switching = true }) { Text(stringResource(R.string.first_run_someone_else)) }
     }
     if (switching) dev.nitrate.tv.ui.profiles.QuickSwitchDialog(container, onOpened = onNext, onSignInAgain = onSignInAgain, onDismiss = { switching = false })
 }
@@ -213,17 +215,18 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf<RestorePreview?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val unreadable = stringResource(R.string.first_run_backup_unreadable)
     message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     data.backups.forEachIndexed { i, b ->
         ListItem(
             selected = false,
-            onClick = { message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = "Could not read that backup"; null } } },
+            onClick = { message = null; scope.launch { preview = runCatching { container.backups.preview(b) }.getOrNull() ?: run { message = unreadable; null } } },
             headlineContent = { Text(dev.nitrate.tv.ui.settings.title(b, container.backups.deviceId), style = MaterialTheme.typography.titleLarge) },
-            supportingContent = { Text("${b.appLabel} · ${b.model} · saved ${dev.nitrate.tv.ui.settings.age(b.savedAtMs)}") },
+            supportingContent = { Text(stringResource(R.string.first_run_backup_line, b.appLabel, b.model, dev.nitrate.tv.ui.settings.age(b.savedAtMs))) },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
         )
     }
-    Button(onClick = { scope.launch { container.backups.notNow(); onNext() } }) { Text("Start fresh") }
+    Button(onClick = { scope.launch { container.backups.notNow(); onNext() } }) { Text(stringResource(R.string.first_run_start_fresh)) }
     preview?.let { p ->
         dev.nitrate.tv.ui.settings.DifferencesDialog(p, onApply = { scope.launch { container.backups.apply(p); preview = null; onNext() } }, onBack = { preview = null })
     }
@@ -232,8 +235,8 @@ private fun CopyStep(container: AppContainer, data: SetupData, primary: FocusReq
 @Composable
 internal fun SoundStep(container: AppContainer, output: SoundOutput?, primary: FocusRequester, onNext: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val o = output ?: return run { Intro("No audio output to set up."); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text("Next") } }
-    Intro("What is connected to ${o.label}?")
+    val o = output ?: return run { Intro(stringResource(R.string.first_run_no_output)); Button(onClick = onNext, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_next)) } }
+    Intro(stringResource(R.string.first_run_what_connected, o.label))
     SpeakerLayout.entries.chunked(3).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             pair.forEach { l ->
@@ -258,9 +261,9 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
     // on its choice below); else what was found, or the question.
     val hdr = dev.nitrate.tv.ui.settings.rememberDisplayHdr()
     when {
-        hdr == null -> Intro(settings.wiringFound?.let { "Found ${it.source.label}: ${it.label}" } ?: "Choose how this box is plugged in")
-        hdr.isEmpty() -> Text("Warning: no HDR reaches the TV right now · fix it in Settings → Picture & Sound → How to set it up", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
-        else -> Text("${hdr.sorted().joinToString(", ")} reaches the TV · choose how this box is plugged in", style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
+        hdr == null -> Intro(settings.wiringFound?.let { stringResource(R.string.first_run_wiring_found, it.source.label, it.label) } ?: stringResource(R.string.first_run_wiring_choose))
+        hdr.isEmpty() -> Text(stringResource(R.string.first_run_no_hdr_warning), style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFFFFB74D))
+        else -> Text(stringResource(R.string.first_run_hdr_reaches, hdr.sorted().joinToString(", ")), style = MaterialTheme.typography.titleMedium, color = androidx.compose.ui.graphics.Color(0xFF81C784))
     }
     dev.nitrate.tv.ui.settings.WiringChoices(settings.wiringFound, settings.wiring, primary) { w ->
         scope.launch {
@@ -274,12 +277,12 @@ private fun WiringStep(container: AppContainer, primary: FocusRequester, onNext:
 @Composable
 private fun SoundTimingStep(data: SetupData, primary: FocusRequester, onCheck: () -> Unit) {
     val names = data.timing.map { dev.nitrate.core.playback.codecLabel(it) }
-    Intro("Audio sent untouched to a receiver drifts out of sync on some devices.")
+    Intro(stringResource(R.string.first_run_timing_intro))
     Text(
-        names.joinToString(" · ") + " · about ${dev.nitrate.core.playback.SoundTiming.minutes(names.size)} min · plays audio from your library",
+        stringResource(R.string.first_run_timing_detail, names.joinToString(" · "), dev.nitrate.core.playback.SoundTiming.minutes(names.size)),
         style = MaterialTheme.typography.titleMedium,
     )
-    Button(onClick = onCheck, modifier = Modifier.focusRequester(primary)) { Text("Check now") }
+    Button(onClick = onCheck, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_check_now)) }
 }
 
 @Composable
@@ -292,7 +295,7 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
         ListItem(
             selected = false,
             onClick = { chosen = if (on) chosen - s.key else chosen + s.key },
-            headlineContent = { Text("Create “${s.name}”", style = MaterialTheme.typography.titleLarge) },
+            headlineContent = { Text(stringResource(R.string.first_run_create_group, s.name), style = MaterialTheme.typography.titleLarge) },
             supportingContent = { Text(s.stops.mapNotNull { c?.entries?.get(it)?.label }.joinToString(", ")) },
             trailingContent = { Switch(checked = on, onCheckedChange = null) },
             modifier = Modifier.widthIn(max = 900.dp).then(if (i == 0) Modifier.focusRequester(primary) else Modifier),
@@ -304,15 +307,15 @@ private fun MenuStep(container: AppContainer, data: SetupData, catalog: MenuCata
         val arranged = MenuStops.linear(MenuStops.arrange(after.tvMenuStops, available, c.defaults))
         val more = MenuLayout.more(after.tvMoreStops, c.moreDefaults, available, after.tvMenuGroups)
         val main = MenuLayout.main(arranged, after.tvMenuGroups, more)
-        Text("Your menu: " + main.mapNotNull { c.entry(it, after)?.label }.joinToString("  ·  "), style = MaterialTheme.typography.titleMedium)
-        if (more.isNotEmpty()) Text("In More: " + more.mapNotNull { c.entry(it, after)?.label }.joinToString(", "), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.first_run_your_menu, main.mapNotNull { c.entry(it, after)?.label }.joinToString("  ·  ")), style = MaterialTheme.typography.titleMedium)
+        if (more.isNotEmpty()) Text(stringResource(R.string.first_run_in_more, more.mapNotNull { c.entry(it, after)?.label }.joinToString(", ")), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Button(onClick = {
             if (c != null) container.changePrefs { p -> tidied(p, c, data.suggestions.filter { it.key in chosen }) }
             onNext()
-        }, enabled = chosen.isNotEmpty()) { Text("Tidy up") }
-        OutlinedButton(onClick = onNext) { Text("Keep it as it is") }
+        }, enabled = chosen.isNotEmpty()) { Text(stringResource(R.string.first_run_tidy_up)) }
+        OutlinedButton(onClick = onNext) { Text(stringResource(R.string.first_run_keep_as_is)) }
     }
 }
 
@@ -329,7 +332,7 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
         value = runCatching { dev.nitrate.core.setup.Checkup.runOrder(dev.nitrate.core.setup.Checkup.items(container.checkupFacts(tv = true, askClips = false))) }.getOrDefault(emptyList())
     }
     // What you get, as Your setup sees it now; the checks below confirm it.
-    Intro("Your setup")
+    Intro(stringResource(R.string.first_run_your_setup))
     val settings by container.playbackSettings.settings.collectAsState(null)
     val output by dev.nitrate.android.playback.SoundOutputs.current(androidx.compose.ui.platform.LocalContext.current).collectAsState()
     val display = dev.nitrate.tv.ui.settings.rememberDisplaySeen()
@@ -352,23 +355,23 @@ private fun DoneStep(container: AppContainer, primary: FocusRequester, onRunChec
         }
     }
     Text(
-        "Change any of it later: Settings → Picture & Sound → Your setup · this setup: Settings → Set up this device again",
+        stringResource(R.string.first_run_change_later),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
     )
     val checks = due.orEmpty()
     // The parts a phone can do: said beside the offer (the Checkup's Check with your phone asks it).
     if (checks.any { it.part in dev.nitrate.core.setup.PhoneCheck.PARTS }) Text(
-        "With your phone: fewer questions, and audio sync is timed · Settings → Tools → Checkup → ${dev.nitrate.core.setup.PhoneCheck.TITLE}",
+        stringResource(R.string.first_run_with_phone, dev.nitrate.core.setup.PhoneCheck.TITLE),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
     )
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.padding(top = 12.dp)) {
         if (checks.isNotEmpty()) {
             Button(onClick = onRunChecks, modifier = Modifier.focusRequester(primary)) {
-                Text("Run the checks now (${checks.size}, about ${dev.nitrate.core.setup.Checkup.minutes(checks)} min)")
+                Text(stringResource(R.string.first_run_run_checks, checks.size, dev.nitrate.core.setup.Checkup.minutes(checks)))
             }
-            OutlinedButton(onClick = onFinish) { Text("Later") }
+            OutlinedButton(onClick = onFinish) { Text(stringResource(R.string.first_run_later)) }
         } else {
-            Button(onClick = onFinish, modifier = Modifier.focusRequester(primary)) { Text("Start watching") }
+            Button(onClick = onFinish, modifier = Modifier.focusRequester(primary)) { Text(stringResource(R.string.first_run_start_watching)) }
         }
     }
     // Focus once the button it lands on is known.

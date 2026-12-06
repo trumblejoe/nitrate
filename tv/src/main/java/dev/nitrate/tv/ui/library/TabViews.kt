@@ -31,6 +31,8 @@ import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import dev.nitrate.tv.ui.components.MediaCard
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 private val PagePadding = 58.dp
 
@@ -101,7 +103,7 @@ internal fun TitlesInView(
     onOpen: (MediaItem) -> Unit,
     onPlay: (MediaItem) -> Unit,
     music: Boolean = false,
-    empty: String = "No titles yet.",
+    empty: String = stringResource(R.string.tab_views_empty),
     /** Where ▲ from the grid's first row goes; null: off the page, to the menu. */
     upTo: FocusRequester? = null,
     label: String = "",

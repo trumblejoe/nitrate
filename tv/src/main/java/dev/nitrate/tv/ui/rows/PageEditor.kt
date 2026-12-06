@@ -68,6 +68,8 @@ import dev.nitrate.core.rows.MediaRow
 import dev.nitrate.tv.ui.components.TvTextField
 import kotlinx.coroutines.delay
 import kotlin.random.Random
+import androidx.compose.ui.res.stringResource
+import dev.nitrate.tv.R
 
 internal fun newId() = Random.nextBytes(8).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 
@@ -99,15 +101,15 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
         EditorPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("Edit $pageTitle", style = MaterialTheme.typography.headlineSmall)
-                    Text(if (vm.pageKey.startsWith("custom/")) "Every device" else "This display profile", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.page_editor_title, pageTitle), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (vm.pageKey.startsWith("custom/")) stringResource(R.string.page_editor_every_device) else stringResource(R.string.page_editor_this_profile), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Button(onClick = { adding = true }, modifier = Modifier.focusRequester(first)) { Text("Add row") }
-                OutlinedButton(onClick = { vm.reset() }) { Text("Reset") }
-                OutlinedButton(onClick = onDone) { Text("Done") }
+                Button(onClick = { adding = true }, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.page_editor_add_row)) }
+                OutlinedButton(onClick = { vm.reset() }) { Text(stringResource(R.string.page_editor_reset)) }
+                OutlinedButton(onClick = onDone) { Text(stringResource(R.string.page_editor_done)) }
             }
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                if (entries.isEmpty()) item { Text("No rows yet", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (entries.isEmpty()) item { Text(stringResource(R.string.page_editor_no_rows), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 itemsIndexed(entries, key = { _, e -> e.id }) { i, e ->
                     // Fast-forward / Rewind here too: the row's next / previous artwork style.
                     val shownRow = loaded.firstOrNull { it.key == e.rowKey }
@@ -130,21 +132,21 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, repository: MediaServer, li
                             supportingContent = {
                                 Text(
                                     when (val s = e.source) {
-                                        is RowSource.BuiltIn -> if (e.hidden) "Built in · hidden" else "Built in"
-                                        is RowSource.Query -> s.query.describe() + if (e.hidden) " · hidden" else ""
-                                        is RowSource.Collection -> "Collection" + if (e.hidden) " · hidden" else ""
-                                        is RowSource.Playlist -> "Playlist" + if (e.hidden) " · hidden" else ""
-                                        is RowSource.AppRow -> "App row" + if (e.hidden) " · hidden" else ""
-                                    },
+                                        is RowSource.BuiltIn -> stringResource(R.string.page_editor_built_in)
+                                        is RowSource.Query -> s.query.describe()
+                                        is RowSource.Collection -> stringResource(R.string.page_editor_source_collection)
+                                        is RowSource.Playlist -> stringResource(R.string.page_editor_source_playlist)
+                                        is RowSource.AppRow -> stringResource(R.string.page_editor_source_app)
+                                    }.let { if (e.hidden) stringResource(R.string.page_editor_hidden, it) else it },
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
                             modifier = Modifier.weight(1f),
                         )
-                        OutlinedButton(onClick = { vm.move(e.id, -1) }, enabled = i > 0) { Text("Up") }
-                        OutlinedButton(onClick = { vm.move(e.id, 1) }, enabled = i < entries.lastIndex) { Text("Down") }
-                        OutlinedButton(onClick = { vm.setHidden(e.id, !e.hidden) }) { Text(if (e.hidden) "Show" else "Hide") }
+                        OutlinedButton(onClick = { vm.move(e.id, -1) }, enabled = i > 0) { Text(stringResource(R.string.page_editor_up)) }
+                        OutlinedButton(onClick = { vm.move(e.id, 1) }, enabled = i < entries.lastIndex) { Text(stringResource(R.string.page_editor_down)) }
+                        OutlinedButton(onClick = { vm.setHidden(e.id, !e.hidden) }) { Text(if (e.hidden) stringResource(R.string.page_editor_show) else stringResource(R.string.page_editor_hide)) }
                     }
                 }
             }
@@ -199,15 +201,15 @@ private fun EntryDialog(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Edit row", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.page_editor_edit_row), style = MaterialTheme.typography.headlineSmall)
             TvTextField(name, { name = it }, placeholder = title, modifier = Modifier.focusRequester(first))
             if (row != null && display != null) {
                 // The artwork style straight from here (OK for the next; Fast-forward/Rewind either way).
                 ListItem(
                     selected = false,
                     onClick = { onDisplay(row, display.stepped(1)) },
-                    headlineContent = { Text("Artwork style") },
-                    supportingContent = { Text("OK for the next · ◀◀ ▶▶ either way") },
+                    headlineContent = { Text(stringResource(R.string.page_editor_artwork_style)) },
+                    supportingContent = { Text(stringResource(R.string.page_editor_artwork_hint)) },
                     trailingContent = { Text("${display.styleLabel}  ›", color = dev.nitrate.tv.ui.theme.accentText()) },
                     modifier = Modifier.onPreviewKeyEvent { k ->
                         val by = when (k.key) { Key.MediaFastForward -> 1; Key.MediaRewind -> -1; else -> 0 }
@@ -216,13 +218,13 @@ private fun EntryDialog(
                         true
                     },
                 )
-                ListItem(selected = false, onClick = { look = true }, headlineContent = { Text("Look") }, supportingContent = { Text("${display.styleLabel} · ${display.size.label}" + if (display.clickEffect != dev.nitrate.core.effects.ClickEffect.NONE || display.cardSpark != dev.nitrate.core.effects.CardSpark.NONE) " · effects" else "") })
+                ListItem(selected = false, onClick = { look = true }, headlineContent = { Text(stringResource(R.string.page_editor_look)) }, supportingContent = { Text("${display.styleLabel} · ${display.size.label}".let { if (display.clickEffect != dev.nitrate.core.effects.ClickEffect.NONE || display.cardSpark != dev.nitrate.core.effects.CardSpark.NONE) stringResource(R.string.page_editor_with_effects, it) else it }) })
             }
             if (entry.isCustom) {
-                ListItem(selected = false, onClick = { contents = true }, headlineContent = { Text("Change contents") })
-                ListItem(selected = false, onClick = onDelete, headlineContent = { Text("Delete row", color = MaterialTheme.colorScheme.error) })
+                ListItem(selected = false, onClick = { contents = true }, headlineContent = { Text(stringResource(R.string.page_editor_change_contents)) })
+                ListItem(selected = false, onClick = onDelete, headlineContent = { Text(stringResource(R.string.page_editor_delete_row), color = MaterialTheme.colorScheme.error) })
             }
-            Button(onClick = { onRename(name); onDismiss() }) { Text("Save") }
+            Button(onClick = { onRename(name); onDismiss() }) { Text(stringResource(R.string.page_editor_save)) }
         }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -238,7 +240,7 @@ private fun EntryDialog(
     }
 }
 
-private enum class Source(val label: String) { FILTER("Filter"), COLLECTION("Collection"), PLAYLIST("Playlist"), APP("App row") }
+private enum class Source(val label: Int) { FILTER(R.string.page_editor_source_filter), COLLECTION(R.string.page_editor_source_collection), PLAYLIST(R.string.page_editor_source_playlist), APP(R.string.page_editor_source_app) }
 
 private val DECADES = listOf(2020, 2010, 2000, 1990, 1980, 1970, 1960)
 
@@ -279,8 +281,8 @@ fun RowBuilder(
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         EditorPanel {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (initial == null) "New row" else "Row contents", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                Source.entries.forEach { s -> FilterChip(selected = source == s, onClick = { source = s; picked = null }) { Text(s.label) } }
+                Text(if (initial == null) stringResource(R.string.page_editor_new_row) else stringResource(R.string.page_editor_row_contents), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Source.entries.forEach { s -> FilterChip(selected = source == s, onClick = { source = s; picked = null }) { Text(stringResource(s.label)) } }
                 Button(
                     enabled = source == Source.FILTER || (source == Source.APP && appKind != null && (appKind.library != dev.nitrate.core.rows.LibraryUse.REQUIRED || appLibrary != null)) ||
                         (source != Source.APP && picked != null),
@@ -297,47 +299,47 @@ fun RowBuilder(
                         )
                     },
                     modifier = Modifier.focusRequester(first),
-                ) { Text("Save") }
-                OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                ) { Text(stringResource(R.string.page_editor_save)) }
+                OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
             }
             when (source) {
                 Source.FILTER -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    TvTextField(name, { name = it }, placeholder = "Row name (optional)")
+                    TvTextField(name, { name = it }, placeholder = stringResource(R.string.page_editor_row_name))
                     val p = preview
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.height(96.dp)) {
-                        if (p.isNullOrEmpty()) item { Text(if (p == null) "Finding matches…" else "Nothing matches yet.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        if (p.isNullOrEmpty()) item { Text(if (p == null) stringResource(R.string.page_editor_finding) else stringResource(R.string.page_editor_nothing_matches), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         else items(p, key = { it.id }) { item ->
                             AsyncImage(repository.imageUrl(item, ImageKind.PRIMARY, 200), item.name, modifier = Modifier.width(64.dp).height(96.dp))
                         }
                     }
-                    Section("Show") {
-                        listOf(ItemKind.MOVIE to "Movies", ItemKind.SERIES to "Shows", ItemKind.EPISODE to "Episodes", ItemKind.BOX_SET to "Collections").forEach { (k, l) ->
+                    Section(stringResource(R.string.page_editor_section_show)) {
+                        listOf(ItemKind.MOVIE to stringResource(R.string.page_editor_kind_movies), ItemKind.SERIES to stringResource(R.string.page_editor_kind_shows), ItemKind.EPISODE to stringResource(R.string.page_editor_kind_episodes), ItemKind.BOX_SET to stringResource(R.string.page_editor_kind_collections)).forEach { (k, l) ->
                             FilterChip(selected = k in query.types, onClick = { query = query.copy(types = if (k in query.types) query.types - k else query.types + k) }) { Text(l) }
                         }
                     }
-                    Section("From") {
-                        FilterChip(selected = query.libraryId == null, onClick = { query = query.copy(libraryId = null, genres = emptyList()) }) { Text("All libraries") }
+                    Section(stringResource(R.string.page_editor_section_from)) {
+                        FilterChip(selected = query.libraryId == null, onClick = { query = query.copy(libraryId = null, genres = emptyList()) }) { Text(stringResource(R.string.page_editor_all_libraries)) }
                         libraries.forEach { lib -> FilterChip(selected = query.libraryId == lib.id, onClick = { query = query.copy(libraryId = lib.id, genres = emptyList()) }) { Text(lib.name) } }
                     }
-                    if (genres.isNotEmpty()) Section("Genres") {
+                    if (genres.isNotEmpty()) Section(stringResource(R.string.page_editor_section_genres)) {
                         genres.forEach { g -> FilterChip(selected = g in query.genres, onClick = { query = query.copy(genres = if (g in query.genres) query.genres - g else query.genres + g) }) { Text(g) } }
                     }
-                    Section("Watched") { WatchFilter.entries.forEach { w -> FilterChip(selected = query.watched == w, onClick = { query = query.copy(watched = w) }) { Text(w.label) } } }
-                    Section("Released") {
-                        FilterChip(selected = query.yearFrom == null, onClick = { query = query.copy(yearFrom = null, yearTo = null) }) { Text("Any time") }
-                        DECADES.forEach { d -> FilterChip(selected = query.yearFrom == d && query.yearTo == d + 9, onClick = { query = query.copy(yearFrom = d, yearTo = d + 9) }) { Text("${d}s") } }
+                    Section(stringResource(R.string.page_editor_section_watched)) { WatchFilter.entries.forEach { w -> FilterChip(selected = query.watched == w, onClick = { query = query.copy(watched = w) }) { Text(w.label) } } }
+                    Section(stringResource(R.string.page_editor_section_released)) {
+                        FilterChip(selected = query.yearFrom == null, onClick = { query = query.copy(yearFrom = null, yearTo = null) }) { Text(stringResource(R.string.page_editor_any_time)) }
+                        DECADES.forEach { d -> FilterChip(selected = query.yearFrom == d && query.yearTo == d + 9, onClick = { query = query.copy(yearFrom = d, yearTo = d + 9) }) { Text(stringResource(R.string.page_editor_decade, d)) } }
                     }
-                    Section("Rating") {
-                        listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(selected = query.minRating == r, onClick = { query = query.copy(minRating = r) }) { Text(r?.let { "★ ${it.toInt()}+" } ?: "Any") } }
+                    Section(stringResource(R.string.page_editor_section_rating)) {
+                        listOf<Float?>(null, 6f, 7f, 8f).forEach { r -> FilterChip(selected = query.minRating == r, onClick = { query = query.copy(minRating = r) }) { Text(r?.let { "★ ${it.toInt()}+" } ?: stringResource(R.string.page_editor_any)) } }
                     }
-                    Section("Picture") { ResolutionFilter.entries.forEach { r -> FilterChip(selected = query.resolution == r, onClick = { query = query.copy(resolution = r) }) { Text(r.label) } } }
-                    Section("Sort by") {
+                    Section(stringResource(R.string.page_editor_section_picture)) { ResolutionFilter.entries.forEach { r -> FilterChip(selected = query.resolution == r, onClick = { query = query.copy(resolution = r) }) { Text(r.label) } } }
+                    Section(stringResource(R.string.page_editor_section_sort)) {
                         QuerySort.entries.forEach { s -> FilterChip(selected = query.sort == s, onClick = { query = query.copy(sort = s) }) { Text(s.label) } }
-                        if (query.sort != QuerySort.RANDOM) FilterChip(selected = !query.descending, onClick = { query = query.copy(descending = !query.descending) }) { Text("Ascending") }
+                        if (query.sort != QuerySort.RANDOM) FilterChip(selected = !query.descending, onClick = { query = query.copy(descending = !query.descending) }) { Text(stringResource(R.string.page_editor_ascending)) }
                     }
-                    Section("Items") { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }
+                    Section(stringResource(R.string.page_editor_section_items)) { listOf(12, 24, 48).forEach { n -> FilterChip(selected = query.limit == n, onClick = { query = query.copy(limit = n) }) { Text("$n") } } }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text("Favourites only") },
+                        ListItem(selected = false, onClick = { query = query.copy(favoritesOnly = !query.favoritesOnly) }, headlineContent = { Text(stringResource(R.string.page_editor_favourites_only)) },
                             trailingContent = { Switch(checked = query.favoritesOnly, onCheckedChange = null) })
                     }
                     Spacer(Modifier.height(8.dp))
@@ -352,8 +354,8 @@ fun RowBuilder(
                             trailingContent = { if (appKey == k.key) Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) },
                         )
                     }
-                    if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Section("From") {
-                        if (appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL) FilterChip(selected = appLibrary == null, onClick = { appLibrary = null }) { Text("All libraries") }
+                    if (appKind != null && appKind.library != dev.nitrate.core.rows.LibraryUse.NONE) Section(stringResource(R.string.page_editor_section_from)) {
+                        if (appKind.library == dev.nitrate.core.rows.LibraryUse.OPTIONAL) FilterChip(selected = appLibrary == null, onClick = { appLibrary = null }) { Text(stringResource(R.string.page_editor_all_libraries)) }
                         libraries.forEach { lib -> FilterChip(selected = appLibrary == lib.id, onClick = { appLibrary = lib.id }) { Text(lib.name) } }
                     }
                 }
@@ -361,8 +363,8 @@ fun RowBuilder(
                     val items = lists
                     LazyColumn(Modifier.weight(1f)) {
                         when {
-                            items == null -> item { Text("Loading…") }
-                            items.isEmpty() -> item { Text(if (source == Source.COLLECTION) "You have no collections yet." else "You have no playlists yet.") }
+                            items == null -> item { Text(stringResource(R.string.page_editor_loading)) }
+                            items.isEmpty() -> item { Text(if (source == Source.COLLECTION) stringResource(R.string.page_editor_no_collections) else stringResource(R.string.page_editor_no_playlists)) }
                             else -> items(items, key = { it.id }) { item ->
                                 ListItem(
                                     selected = picked?.id == item.id,

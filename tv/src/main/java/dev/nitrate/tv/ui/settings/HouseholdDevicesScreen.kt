@@ -30,6 +30,10 @@ import dev.nitrate.core.playback.HouseholdDevice
 import dev.nitrate.core.playback.Household
 import dev.nitrate.core.playback.agoLabel
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
+import dev.nitrate.tv.R
 
 private val Amber = Color(0xFFFFB74D)
 
@@ -46,11 +50,12 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     var open by remember { mutableStateOf<HouseholdDevice?>(null) }
     val first = remember { FocusRequester() }
+    val context = LocalContext.current
     fun load() {
         scope.launch {
             runCatching { container.server.householdDevices() }
                 .onSuccess { devices = it; error = null }
-                .onFailure { error = "Could not read them: ${it.message ?: it::class.simpleName}. They require the Nitrate Companion plugin on the server." }
+                .onFailure { error = context.getString(R.string.household_devices_read_failed, (it.message ?: it::class.simpleName).toString()) }
         }
     }
     LaunchedEffect(Unit) { load() }
@@ -61,27 +66,27 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 58.dp, vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Household devices", style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(R.string.household_devices_title), style = MaterialTheme.typography.headlineMedium)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (devices?.isEmpty() == true) Text("No summaries yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedButton(onClick = ::load, modifier = Modifier.focusRequester(first)) { Text("Read again") }
+                if (devices?.isEmpty() == true) Text(stringResource(R.string.household_devices_no_summaries), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = ::load, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.household_devices_read_again)) }
             }
         }
         val list = devices.orEmpty()
         val common = Household.mostConverted(list)
         if (common.isNotEmpty()) {
-            item { Text("Converted on several devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+            item { Text(stringResource(R.string.household_devices_converted_several), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
             items(common.take(20), key = { "c" + it.first.itemId }) { (title, count) ->
                 ListItem(
                     selected = false,
                     onClick = { onOpen(title.itemId) },
                     headlineContent = { Text(title.name) },
-                    supportingContent = { Text(listOfNotNull("On $count devices", title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall) },
+                    supportingContent = { Text(listOfNotNull(pluralStringResource(R.plurals.household_devices_on_devices, count, count), title.delivery, title.reason).joinToString(" · "), style = MaterialTheme.typography.bodySmall) },
                 )
             }
         }
         if (trouble.isNotEmpty()) {
-            item { Text("Titles with problems (90 days)", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+            item { Text(stringResource(R.string.household_devices_problem_titles), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
             items(trouble.take(20), key = { "p" + it.itemId }) { t ->
                 ListItem(
                     selected = false,
@@ -96,7 +101,7 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                 )
             }
         }
-        if (list.isNotEmpty()) item { Text("Devices", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
+        if (list.isNotEmpty()) item { Text(stringResource(R.string.household_devices_devices), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 14.dp)) }
         items(list, key = { it.userId + it.deviceId }) { d ->
             val s = d.summary
             ListItem(
@@ -108,13 +113,13 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
                         Text(listOfNotNull(s?.model, s?.app, agoLabel(d.atMs, now)).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                         Text(
                             listOfNotNull(
-                                d.convertedCount?.let { "$it converted" + (s?.library?.let { l -> " in $l" } ?: "") },
-                                s?.let { "HDR Android reports: ${it.displayHdr.joinToString().ifEmpty { "none" }}" },
-                                s?.tests?.size?.takeIf { it > 0 }?.let { "$it test play${if (it == 1) "" else "s"}" },
+                                d.convertedCount?.let { n -> s?.library?.let { l -> stringResource(R.string.household_devices_converted_in, n, l) } ?: stringResource(R.string.household_devices_converted, n) },
+                                s?.let { stringResource(R.string.household_devices_hdr_reports, it.displayHdr.joinToString().ifEmpty { stringResource(R.string.household_devices_none) }) },
+                                s?.tests?.size?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.household_devices_test_plays, it, it) },
                             ).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
                         )
-                        if (d.problems.isNotEmpty()) Text("${d.problems.size} to look at", style = MaterialTheme.typography.bodySmall, color = Amber)
+                        if (d.problems.isNotEmpty()) Text(stringResource(R.string.household_devices_to_look_at_count, d.problems.size), style = MaterialTheme.typography.bodySmall, color = Amber)
                     }
                 },
             )
@@ -128,43 +133,43 @@ fun HouseholdDevicesScreen(container: AppContainer, onOpen: (String) -> Unit) {
             Text("${d.userName} · ${d.deviceName}", style = MaterialTheme.typography.headlineSmall)
             // Everything scrolls in its own box, so it stays readable above the buttons.
             dev.nitrate.tv.ui.lists.ScrollBox(maxHeight = 440, takeFocus = true) {
-            if (s == null) Text("This device sent a summary that this TV cannot read: update Nitrate on it.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (s == null) Text(stringResource(R.string.household_devices_unreadable), color = MaterialTheme.colorScheme.onSurfaceVariant)
             s?.let {
-                Rows("Device", listOfNotNull("Model" to it.model, "App" to it.app, "Sent" to agoLabel(d.atMs, now), "HDR Android reports" to it.displayHdr.joinToString().ifEmpty { "none" },
-                    d.checkupAskedMs?.let { at -> "Checkup requested" to agoLabel(at, now) }))
-                Rows("Settings that decide it", it.settings.map { l -> l.label to l.value })
-                if (it.counts.isNotEmpty()) Rows("Its library overview" + (it.library?.let { l -> " ($l)" } ?: ""), it.counts.map { l -> l.label to l.value })
-                if (it.quality.isNotEmpty()) Rows("Plays, last 30 days", it.quality.map { l -> l.label to l.value })
-                if (it.seen.isNotEmpty()) Rows("TV & receiver check", it.seen.map { l -> l.label to l.value })
+                Rows(stringResource(R.string.household_devices_row_device), listOfNotNull(stringResource(R.string.household_devices_row_model) to it.model, stringResource(R.string.household_devices_row_app) to it.app, stringResource(R.string.household_devices_row_sent) to agoLabel(d.atMs, now), stringResource(R.string.household_devices_row_hdr) to it.displayHdr.joinToString().ifEmpty { stringResource(R.string.household_devices_none) },
+                    d.checkupAskedMs?.let { at -> stringResource(R.string.household_devices_row_checkup) to agoLabel(at, now) }))
+                Rows(stringResource(R.string.household_devices_settings), it.settings.map { l -> l.label to l.value })
+                if (it.counts.isNotEmpty()) Rows(it.library?.let { l -> stringResource(R.string.household_devices_library_overview_named, l) } ?: stringResource(R.string.household_devices_library_overview), it.counts.map { l -> l.label to l.value })
+                if (it.quality.isNotEmpty()) Rows(stringResource(R.string.household_devices_plays_30_days), it.quality.map { l -> l.label to l.value })
+                if (it.seen.isNotEmpty()) Rows(stringResource(R.string.household_devices_tv_check), it.seen.map { l -> l.label to l.value })
                 if (d.problems.isNotEmpty()) {
-                    Text("To look at", style = MaterialTheme.typography.titleMedium, color = Amber, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.household_devices_to_look_at), style = MaterialTheme.typography.titleMedium, color = Amber, modifier = Modifier.padding(top = 8.dp))
                     d.problems.forEach { p -> Text(p, style = MaterialTheme.typography.bodyMedium) }
                 }
                 if (it.tests.isNotEmpty()) {
-                    Text("Test plays", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.household_devices_test_plays_heading), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                     it.tests.forEach { t ->
                         Text("${t.name}: ${t.summary}", style = MaterialTheme.typography.bodyMedium, color = if (t.ok) MaterialTheme.colorScheme.onSurface else Amber)
                         (t.answers.map { a -> "${a.label} ${a.value}" } + t.differences).forEach { line -> Text("   $line", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 if (it.converted.isNotEmpty()) {
-                    Text("Converted here (${it.converted.size})", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.household_devices_converted_here, it.converted.size), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
                     it.converted.take(60).forEach { c -> Text(listOfNotNull(c.name, c.reason).joinToString(": "), style = MaterialTheme.typography.bodySmall) }
                 }
             }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
-                OutlinedButton(onClick = { open = null }) { Text("Close") }
+                OutlinedButton(onClick = { open = null }) { Text(stringResource(R.string.close)) }
                 // Its Checkup comes due and its Settings stop is marked; the device sees it at its next start.
                 var asked by remember(d.deviceId) { mutableStateOf(false) }
                 OutlinedButton(onClick = {
                     asked = true
                     scope.launch { runCatching { container.server.askCheckup(d.userId, d.deviceId) }; load() }
-                }, enabled = !asked) { Text(if (asked) "Asked for a checkup" else "Ask for a checkup") }
+                }, enabled = !asked) { Text(if (asked) stringResource(R.string.household_devices_checkup_asked) else stringResource(R.string.household_devices_ask_checkup)) }
                 OutlinedButton(onClick = {
                     open = null
                     scope.launch { runCatching { container.server.forgetHouseholdDevice(d.userId, d.deviceId) }; load() }
-                }) { Text("Forget this device") }
+                }) { Text(stringResource(R.string.household_devices_forget)) }
             }
         }
     }
