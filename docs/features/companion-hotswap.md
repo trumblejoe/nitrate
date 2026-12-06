@@ -11,8 +11,9 @@ the plugin is two assemblies:
 - **Shell**: `companion/Nitrate.Companion` → `Nitrate.Companion.dll`, the only assembly Jellyfin
   loads (meta.json `assemblies`). Same plugin id (a storage key: never change it), name, `Plugin`
   class, `PluginConfiguration` (with `SmartRule`/`CatalogSettings`, data only), dashboard page and
-  embedded test clips. Small and rarely changed; a shell change is an ordinary plugin update that
-  needs a restart.
+  embedded test clips, and listening (`Hosting/Listening`: the speech engine's native libraries load
+  from files beside the plugin and stay loaded, which a swapped logic can't do). Small and rarely
+  changed; a shell change is an ordinary plugin update that needs a restart.
 - **Logic**: `companion/Nitrate.Companion.Logic` → `Nitrate.Companion.Logic.dll` plus its private
   libraries (SharpCompress), shipped as a *logic package* and loaded by the shell into a collectible
   `AssemblyLoadContext`. Everything else: the API (the controllers, unchanged, run by the logic's
@@ -20,7 +21,7 @@ the plugin is two assemblies:
 
 ## The contract (`Nitrate.Companion.Hosting`, in the shell)
 
-- `ShellContract.Version` (now 1) and `Oldest`: the contract numbers this shell accepts. A logic
+- `ShellContract.Version` (now 2: the shell's `IListening`, which the logic borrows from the server's container like a Jellyfin service) and `Oldest`: the contract numbers this shell accepts. A logic
   package says which it was built for (`logic.json` `contract`, and `[assembly: CompanionLogic(typeof(Factory), contract)]`).
   Bump `Version` whenever anything the logic uses from the shell changes (the interfaces below, the
   configuration class, `Plugin`), and raise `Oldest` when an old logic would break on the new shell.

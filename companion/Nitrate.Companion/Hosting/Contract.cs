@@ -17,7 +17,7 @@ public static class ShellContract
     /// (these interfaces, <see cref="LogicContext"/>, the configuration, <see cref="Plugin"/>): a
     /// logic built for a newer number waits for a plugin update instead.
     /// </summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     /// <summary>The oldest contract a logic may be built for and still run on this shell.</summary>
     public const int Oldest = 1;

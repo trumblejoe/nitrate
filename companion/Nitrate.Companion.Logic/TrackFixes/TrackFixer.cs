@@ -80,6 +80,9 @@ public class TrackFixer
     /// <summary>At most this many lines are checked against the picture per track made.</summary>
     public const int MaxPictureChecks = 200;
 
+    /// <summary>The longest a track may take to make (listening to a long film's audio included).</summary>
+    public static readonly TimeSpan MakeTrackLimit = TimeSpan.FromMinutes(30);
+
     private const string Kind = "trackfixes";
     private const string Owner = "server";
     private static readonly JsonSerializerOptions Json = new();
@@ -91,6 +94,7 @@ public class TrackFixer
     private readonly IProviderManager? _providers;
     private readonly IFileSystem? _fileSystem;
     private readonly IMediaEncoder? _encoder;
+    private readonly Nitrate.Companion.Hosting.IListening? _listening;
     private readonly TimeProvider _time;
     private readonly ILogger<TrackFixer> _log;
 
@@ -104,7 +108,8 @@ public class TrackFixer
         ILogger<TrackFixer> log,
         IProviderManager? providers = null,
         IFileSystem? fileSystem = null,
-        IMediaEncoder? encoder = null)
+        IMediaEncoder? encoder = null,
+        Nitrate.Companion.Hosting.IListening? listening = null)
     {
         _db = db;
         _library = library;
@@ -115,6 +120,7 @@ public class TrackFixer
         _providers = providers;
         _fileSystem = fileSystem;
         _encoder = encoder;
+        _listening = listening;
     }
 
     /// <summary>Every change kept, newest first.</summary>
@@ -203,11 +209,13 @@ public class TrackFixer
         var (text, extension) = await _subtitles.ReadSubtitleTextAsync(item, source, cancellationToken, priority: true).ConfigureAwait(false);
         var full = TrackPicking.Read(text, extension);
         IReadOnlyList<PickedCue> picked;
+        string? listeningNote = null;
         if (kind == "signs")
         {
             var candidates = TrackPicking.Signs(full.Cues);
             var checks = 0;
             var kept = new List<PickedCue>();
+            var unsure = new List<PickedCue>();
             foreach (var p in candidates)
             {
                 if (!p.NeedsPicture)
@@ -218,9 +226,24 @@ public class TrackFixer
                 {
                     kept.Add(p with { Why = p.Why + ", with writing on screen" });
                 }
+                else
+                {
+                    unsure.Add(p);
+                }
             }
 
-            picked = kept;
+            // Those the picture didn't settle: a line with nobody speaking under it is not dialogue.
+            if (unsure.Count > 0)
+            {
+                var audio = streams.Where(s => s.Type == MediaStreamType.Audio).OrderByDescending(s => s.IsDefault).FirstOrDefault();
+                var heard = audio == null ? null : await ListenAsync(path, audio, unsure.Select(p => p.Cue).ToList(), Language1(audio.Language) ?? "en", cancellationToken).ConfigureAwait(false);
+                if (heard?.Heard is { } lines)
+                {
+                    kept.AddRange(lines.Where(l => !l.Heard.Voice).Select(l => new PickedCue(l.Cue, unsure.First(p => p.Cue == l.Cue).Why + ", " + TrackPicking.NoVoice)));
+                }
+            }
+
+            picked = kept.OrderBy(p => p.Cue.StartMs).ToList();
         }
         else
         {
@@ -242,13 +265,33 @@ public class TrackFixer
             }
 
             picked = TrackPicking.Foreign(full.Cues, hearingImpaired, forced, EnglishName(source.Language));
+
+            // Filling the gaps the subtitles leave by listening: lines spoken in a language other
+            // than the audio track's own, in the audio track these subtitles follow (same language).
+            var own = Language1(language);
+            var audio = streams.Where(s => s.Type == MediaStreamType.Audio && Language3(s.Language) != null && Language3(s.Language) == Language3(language))
+                .OrderByDescending(s => s.IsDefault).FirstOrDefault();
+            if (own == null || audio == null)
+            {
+                listeningNote = $"The audio was not listened to: this title has no {EnglishName(language)} audio track.";
+            }
+            else
+            {
+                var toListen = TrackPicking.ToListen(full.Cues, picked);
+                var heard = await ListenAsync(path, audio, toListen, own, cancellationToken).ConfigureAwait(false);
+                listeningNote = heard.Note;
+                if (heard.Heard is { } lines)
+                {
+                    picked = picked.Concat(TrackPicking.ForeignByListening(lines)).OrderBy(p => p.Cue.StartMs).ToList();
+                }
+            }
         }
 
         if (picked.Count == 0)
         {
             throw new TrackFixException(kind == "signs"
                 ? "No signs or songs could be identified in this subtitle track."
-                : "No foreign-language lines could be identified from this title's subtitles. Identifying them by listening to the audio will come in a later update.");
+                : "No foreign-language lines could be identified from this title's subtitles or by listening to its audio." + (listeningNote == null ? string.Empty : " " + listeningNote));
         }
 
         var label = kind == "signs" ? "Signs and songs" : "Foreign lines";
@@ -285,7 +328,7 @@ public class TrackFixer
             Evidence: evidence);
         Keep(fix);
         Rescan(item);
-        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines)", user, made, picked.Count);
+        _log.LogInformation("Track fixes: {User} made {Made} ({Lines} lines){Listening}", user, made, picked.Count, listeningNote == null ? string.Empty : "; " + listeningNote);
         return fix;
     }
 
@@ -378,6 +421,113 @@ public class TrackFixer
     {
         ["fre"] = "fra", ["ger"] = "deu", ["chi"] = "zho", ["dut"] = "nld", ["cze"] = "ces", ["gre"] = "ell", ["rum"] = "ron", ["may"] = "msa", ["per"] = "fas", ["ice"] = "isl", ["slo"] = "slk", ["wel"] = "cym",
     };
+
+    /// <summary>A language code as ISO 639-1 ("eng" → "en"), as the speech model names languages; null when unknown.</summary>
+    public static string? Language1(string? code)
+    {
+        var c = Language3(code);
+        var culture = c == null ? null : CultureInfo.GetCultures(CultureTypes.NeutralCultures).FirstOrDefault(x => x.ThreeLetterISOLanguageName == c);
+        return culture?.TwoLetterISOLanguageName is { Length: 2 } two ? two : null;
+    }
+
+    /// <summary>What listening gave: each line with what was heard under it, or why nothing was heard.</summary>
+    private sealed record Listened(IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)>? Heard, string? Note);
+
+    /// <summary>Listens to <paramref name="lines"/> in <paramref name="audio"/> (the shell's speech models; one ffmpeg read of the track).</summary>
+    private async Task<Listened> ListenAsync(string path, MediaStream audio, IReadOnlyList<RawCue> lines, string ownLanguage, CancellationToken cancellationToken)
+    {
+        if (lines.Count == 0)
+        {
+            return new Listened([], null);
+        }
+
+        if (_listening == null || _encoder == null)
+        {
+            return new Listened(null, "The audio was not listened to: this server's Companion needs a plugin update and a restart first.");
+        }
+
+        var why = await _listening.PrepareAsync(cancellationToken).ConfigureAwait(false);
+        if (why != null)
+        {
+            return new Listened(null, "The audio was not listened to. " + why);
+        }
+
+        // Only the stretches under the lines are kept (a whole film's audio would be hundreds of MB).
+        var wanted = lines.Select(c => (Start: Nitrate.Companion.Hosting.Listening.Sample(c.StartMs), End: Nitrate.Companion.Hosting.Listening.Sample(c.EndMs))).ToList();
+        var pieces = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => AudioPiecesAsync(path, audio.Index, wanted, cancellationToken), cancellationToken, priority: true).ConfigureAwait(false);
+        if (pieces == null)
+        {
+            return new Listened(null, "The audio could not be read.");
+        }
+
+        var heard = await _listening.HearAsync(pieces.Samples, pieces.Stretches, ownLanguage, cancellationToken).ConfigureAwait(false);
+        return new Listened(lines.Zip(heard, (c, h) => (c, h)).ToList(), null);
+    }
+
+    /// <summary>The audio under each stretch, side by side in one array (16 kHz mono floats), with where each now starts and ends.</summary>
+    private sealed record AudioPieces(float[] Samples, IReadOnlyList<(int Start, int End)> Stretches);
+
+    private async Task<AudioPieces?> AudioPiecesAsync(string path, int streamIndex, IReadOnlyList<(int Start, int End)> wanted, CancellationToken cancellationToken)
+    {
+        var info = new System.Diagnostics.ProcessStartInfo(_encoder!.EncoderPath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        foreach (var arg in new[] { "-v", "error", "-i", path, "-map", "0:" + streamIndex.ToString(CultureInfo.InvariantCulture), "-ac", "1", "-ar", "16000", "-f", "f32le", "-" })
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        using var process = System.Diagnostics.Process.Start(info) ?? throw new InvalidOperationException("ffmpeg did not start");
+        await using var registration = cancellationToken.Register(() =>
+        {
+            try
+            {
+                process.Kill(true);
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        });
+        _ = process.StandardError.ReadToEndAsync(cancellationToken);
+        var collected = AudioCollector.For(wanted);
+        var buffer = new byte[1 << 16];
+        var carry = 0;
+        long position = 0;
+        var stream = process.StandardOutput.BaseStream;
+        int read;
+        while ((read = await stream.ReadAsync(buffer.AsMemory(carry, buffer.Length - carry), cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            var total = carry + read;
+            var whole = total / 4;
+            var floats = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(buffer.AsSpan(0, whole * 4));
+            collected.Add(position, floats);
+            position += whole;
+            carry = total - (whole * 4);
+            if (carry > 0)
+            {
+                Array.Copy(buffer, whole * 4, buffer, 0, carry);
+            }
+
+            if (collected.Done(position))
+            {
+                break;
+            }
+        }
+
+        try
+        {
+            process.Kill(true);
+        }
+        catch (InvalidOperationException)
+        {
+        }
+
+        return position == 0 ? null : new AudioPieces(collected.Samples, collected.Stretches);
+    }
 
     /// <summary>A language code as ISO 639-2/T ("ja", "ja-JP", "jpn" → "jpn"); null for none or undetermined.</summary>
     public static string? Language3(string? code)

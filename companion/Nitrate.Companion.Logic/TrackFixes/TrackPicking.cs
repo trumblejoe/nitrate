@@ -285,6 +285,62 @@ public static partial class TrackPicking
         return picked;
     }
 
+    /// <summary>A line is listened to only when it is shown at least this long (shorter ones are too little to tell a language by).</summary>
+    public const long ListenMinMs = 700;
+
+    /// <summary>A line counts as another language when the audio track's own language is at most this likely.</summary>
+    public const float OwnAtMost = 0.15f;
+
+    /// <summary>
+    /// More than this share of the lines heard as another language means the wrong audio was heard
+    /// (another dub, music over everything): listening is then not used for the track at all.
+    /// </summary>
+    public const double ListenedTooMany = 0.6;
+
+    /// <summary>Why a line was picked by listening, as the apps show it beside the other reasons.</summary>
+    public const string HeardForeign = "heard as another language";
+
+    /// <summary>Why a sign was kept by listening.</summary>
+    public const string NoVoice = "no voice under it";
+
+    /// <summary>The lines worth listening to for foreign-language lines: shown long enough, with words, and not already picked.</summary>
+    public static IReadOnlyList<RawCue> ToListen(IReadOnlyList<RawCue> full, IReadOnlyList<PickedCue> already)
+    {
+        var taken = already.Select(p => p.Cue).ToHashSet();
+        return full.Where(c => !taken.Contains(c) && c.EndMs - c.StartMs >= ListenMinMs && Plain(c.Text).Length > 0 && !IsSoundOnly(c.Text)).ToList();
+    }
+
+    /// <summary>
+    /// Filling the gaps the subtitles leave: of <paramref name="listened"/> (the lines, with what was
+    /// heard under each), those spoken with a voice in a language other than the audio track's own
+    /// (the one it was heard against). Nothing when most lines came out as another language, which
+    /// means the audio heard was not the one these subtitles follow.
+    /// </summary>
+    public static IReadOnlyList<PickedCue> ForeignByListening(IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)> listened)
+    {
+        var foreign = listened.Where(l => l.Heard.Voice && l.Heard.Own <= OwnAtMost).ToList();
+        var voiced = listened.Count(l => l.Heard.Voice);
+        if (voiced == 0 || foreign.Count > ListenedTooMany * voiced)
+        {
+            return [];
+        }
+
+        return foreign.Select(l => new PickedCue(l.Cue, HeardForeign)).ToList();
+    }
+
+    /// <summary>Whether a line has nothing spoken to listen for: only a sound description ("[door slams]"), or a song (♪).</summary>
+    public static bool IsSoundOnly(string text)
+    {
+        var plain = Plain(text);
+        if (plain.Contains('♪') || plain.Contains('♫'))
+        {
+            return true;
+        }
+
+        var withoutMarks = Regex.Replace(plain, @"\[[^\]]*\]|\([^)]*\)|[♪♫#]", string.Empty).Trim();
+        return withoutMarks.Length == 0;
+    }
+
     /// <summary>The language a hearing-impaired line marks ("[speaking Dothraki]" → Dothraki), or null.</summary>
     public static string? LanguageMark(string text)
     {

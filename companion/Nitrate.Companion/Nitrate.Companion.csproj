@@ -35,7 +35,20 @@
     <PackageReference Include="Jellyfin.Controller" Version="12.4.0" ExcludeAssets="runtime" />
     <PackageReference Include="Jellyfin.Model" Version="12.4.0" ExcludeAssets="runtime" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- Listening (Hosting/Listening.cs): whisper.cpp through Whisper.net (MIT), with its native
+         libraries in runtimes/<platform>/ beside the plugin; shipped (tools/companion-manifest.py). -->
+    <PackageReference Include="Whisper.net" Version="1.9.1" />
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1" />
   </ItemGroup>
+
+  <!-- Only the platforms Jellyfin servers run on (64-bit Linux, Windows and macOS): the package
+       carries every platform, which would make the plugin several times larger. -->
+  <Target Name="KeepServerWhisperRuntimes" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_WhisperOtherPlatform Include="@(None)" Condition="$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/linux-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/linux-arm64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/win-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/macos-x64/')) and !$([System.String]::Copy('%(None.TargetPath)').StartsWith('runtimes/macos-arm64/'))" />
+      <None Remove="@(_WhisperOtherPlatform)" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <None Remove="Configuration/configPage.html" />

@@ -85,7 +85,11 @@ public class TrackFixesController : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden);
         }
 
-        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, cancellationToken)).ConfigureAwait(false);
+        // Not tied to the request: listening to the audio can take minutes, and a track the admin
+        // walked away from is still made (it shows under Changes made to files). Bounded on its own.
+        _ = cancellationToken;
+        using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
+        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token)).ConfigureAwait(false);
     }
 
     /// <summary>Undoes a change: the tags put back, or the made track removed.</summary>

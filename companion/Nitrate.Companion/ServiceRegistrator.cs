@@ -33,6 +33,11 @@ public class ServiceRegistrator : IPluginServiceRegistrator
             new Updates.HttpLogicSource(LogicSignature.ManifestUrl, () => Plugin.Instance?.Configuration.BetaUpdates == true),
             sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Updates")));
         serviceCollection.AddSingleton<Updates.SelfUpdater>();
+        // Listening (the tracks tools): the speech engine's native libraries load once and stay, so it
+        // lives here and the logic borrows it (TrackFixer). The models are downloaded on first use.
+        serviceCollection.AddSingleton<IListening>(sp => new Listening(
+            Path.Combine(sp.GetRequiredService<IApplicationPaths>().DataPath, "nitrate-companion", "models"),
+            sp.GetRequiredService<ILoggerFactory>().CreateLogger("Nitrate.Companion.Listening")));
         serviceCollection.AddHostedService(sp => sp.GetRequiredService<Updates.SelfUpdater>());
     }
 }

@@ -40,7 +40,13 @@ CATEGORY = "General"
 
 # The shell: the only assembly Jellyfin loads. Jellyfin's own packages are provided by the server
 # and never shipped.
-ASSEMBLIES = ["Nitrate.Companion.dll"]
+# Loaded by Jellyfin in this order: the speech engine's libraries (Whisper.net, MIT, and the
+# Microsoft.Extensions.AI abstractions it builds on) before the shell that uses them.
+ASSEMBLIES = ["Microsoft.Extensions.AI.Abstractions.dll", "Whisper.net.dll", "Nitrate.Companion.dll"]
+
+# Shipped beside them: the speech engine's native libraries per platform, found by Whisper.net next
+# to its own DLL (Hosting/Listening.cs).
+NATIVE = ["runtimes", "ggml-metal.metal"]
 
 # The logic and the libraries it ships (SharpCompress, MIT: CBR/CB7/CBT comics), loaded by the shell.
 LOGIC_ASSEMBLIES = ["Nitrate.Companion.Logic.dll", "SharpCompress.dll"]
@@ -83,6 +89,15 @@ def package(dll_dir, version, abi, out, logic_zip=None):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for dll in ASSEMBLIES:
             z.write(os.path.join(dll_dir, dll), dll)
+        for name in NATIVE:
+            path = os.path.join(dll_dir, name)
+            if os.path.isdir(path):
+                for root, _, files in os.walk(path):
+                    for f in sorted(files):
+                        full = os.path.join(root, f)
+                        z.write(full, os.path.relpath(full, dll_dir))
+            elif os.path.exists(path):
+                z.write(path, name)
         if logic_zip is not None:
             z.write(logic_zip, BUILT_IN_LOGIC)
         z.writestr("meta.json", json.dumps(meta, indent=2))

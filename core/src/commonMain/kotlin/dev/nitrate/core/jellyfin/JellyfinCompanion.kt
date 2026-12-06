@@ -175,6 +175,9 @@ internal data class SsoPollDto(val state: String = "Failed", val message: String
     val hardware: String? = null,
 )
 
+/** How long the apps wait for a track to be made (the Companion's own limit is 30 minutes). */
+internal const val MAKE_TRACK_WAIT_MS = 20 * 60_000L
+
 internal class JellyfinCompanion(private val client: JellyfinClient) {
 
     suspend fun updates(): dev.nitrate.core.companion.CompanionUpdates =
@@ -240,7 +243,12 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
 
     /** Makes a signs and songs ([kind] "signs") or foreign-language lines ("foreign") track from [itemId]'s full subtitle track [sourceIndex], beside the video. */
     suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackFix = trackFix {
-        client.http.post(client.url("Nitrate", "TrackFixes", "Track")) { json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex)) }
+        client.http.post(client.url("Nitrate", "TrackFixes", "Track")) {
+            json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex))
+            // Listening to the audio for the lines the subtitles leave unsettled takes minutes; the
+            // Companion finishes the track even if this stops waiting (it shows under the changes made).
+            timeout { requestTimeoutMillis = MAKE_TRACK_WAIT_MS }
+        }
     }
 
     /** Every change made to files, newest first. */

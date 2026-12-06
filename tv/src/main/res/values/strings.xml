@@ -61,7 +61,7 @@
     <string name="make_track_no_source">This title has no full text subtitle track to make one from.</string>
     <string name="make_track_note">A new subtitle file is written beside the video and tagged as forced. The video file is not changed, and you can undo this from Library health.</string>
     <string name="make_track_go">Make track</string>
-    <string name="make_track_working">Making the track…</string>
+    <string name="make_track_working">Making the track. Listening to the audio can take a few minutes; the track is still made if you leave, and appears under Changes made to files.</string>
     <plurals name="make_track_done">
         <item quantity="one">Track made with %1$d line.</item>
         <item quantity="other">Track made with %1$d lines.</item>

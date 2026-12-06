@@ -317,6 +317,20 @@ jobs:
           if [ "$CHANNEL" = "stable" ]; then flags+=(--latest --generate-notes); else flags+=(--prerelease --latest=false); fi
           gh release create "$TAG" dist/* "${flags[@]}"
 
+          # The speech models the Companion downloads once, on first use, to listen when making
+          # subtitle tracks (companion/Nitrate.Companion/Hosting/Listening.cs, which pins the same
+          # SHA-256): kept on a fixed release, made the first time from their published sources.
+          models_tag=companion-models
+          if ! gh release view "$models_tag" >/dev/null 2>&1; then
+            mkdir -p models
+            curl -sSfLo models/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+            curl -sSfLo models/ggml-silero-v5.1.2.bin https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin
+            printf '%s\n' "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  models/ggml-tiny.bin" \
+              "29940d98d42b91fbd05ce489f3ecf7c72f0a42f027e4875919a28fb4c04ea2cf  models/ggml-silero-v5.1.2.bin" | sha256sum -c -
+            gh release create "$models_tag" models/ggml-tiny.bin models/ggml-silero-v5.1.2.bin --title "Nitrate Companion speech models" --latest=false \
+              --notes "Models the Nitrate Companion downloads once, on first use, to listen to a title's audio when making subtitle tracks (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence)."
+          fi
+
           # The plugin repository Jellyfin reads (Dashboard -> Plugins -> Repositories): a manifest
           # kept on the fixed "companion-repo" release, listing each changed plugin build. Stable
           # releases only: the plugin itself never follows betas.
