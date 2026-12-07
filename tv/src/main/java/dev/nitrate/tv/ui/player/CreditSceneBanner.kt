@@ -60,6 +60,12 @@ fun CreditSceneBanner(action: CreditSkipper.Action, onAct: (CreditSkipper.Action
 fun SecondSubtitleLine(session: dev.nitrate.android.playback.PlaybackSession, scale: Float, modifier: Modifier = Modifier) {
     val second by session.secondSubtitle.collectAsState()
     val s = second ?: return
+    // Drawn by libass with the main subtitles, which keeps the two apart.
+    val ass by session.assTrack.collectAsState()
+    if (ass?.second == s.index) return
+    // Below the main subtitles while one of them sits at the top.
+    val topShare by session.mainTopShare.collectAsState()
+    val below = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * topShare).dp
     val line by androidx.compose.runtime.produceState<String?>(null, s) {
         while (true) {
             value = dev.nitrate.core.playback.SecondSubtitles.at(s.cues, session.player.currentPosition)
@@ -70,7 +76,7 @@ fun SecondSubtitleLine(session: dev.nitrate.android.playback.PlaybackSession, sc
         Text(
             it, color = Color.White, style = MaterialTheme.typography.headlineSmall.copy(fontSize = MaterialTheme.typography.headlineSmall.fontSize * scale),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = modifier.clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp),
+            modifier = modifier.padding(top = below).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 6.dp),
         )
     }
 }

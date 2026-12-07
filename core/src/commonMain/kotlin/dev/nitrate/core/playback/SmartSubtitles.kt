@@ -460,6 +460,47 @@ object SmartSubtitles {
         }
     }
 
+    /** The second subtitles' text, as a share of the script's height ([SMART_TEXT_SHARE] scaled down, as their line is beside the main one). */
+    const val SECOND_TEXT_SHARE = 0.05f
+
+    /** How far from the top the second subtitles sit, as a share of the script's height. */
+    const val SECOND_TOP_SHARE = 0.035f
+
+    /**
+     * [script] (an ASS script: a smart look's, or a styled file's) with the second subtitles' [cues]
+     * added as their own top-centred lines in a shaded box, so the one renderer draws both and keeps
+     * them apart: libass stacks lines that share the top (a sign or a line the file puts there) instead
+     * of laying one over the other. Signs typeset on their sign keep their place. Null when [script]
+     * has no ASS styles section to add to (an old SSA script): the apps then draw the second line
+     * themselves, as before.
+     */
+    fun withSecond(script: String, cues: List<Cue>, scale: Float, font: SubtitleFont = SubtitleFont.SANS): String? {
+        val lines = script.replace("\r\n", "\n").lines().toMutableList()
+        val stylesAt = lines.indexOfFirst { it.trim().equals("[V4+ Styles]", ignoreCase = true) }
+        val eventsAt = lines.indexOfFirst { it.trim().equals("[Events]", ignoreCase = true) }
+        if (stylesAt < 0 || eventsAt < 0) return null
+        val styleFormat = (stylesAt + 1 until lines.size).firstOrNull { lines[it].trimStart().startsWith("Format:", ignoreCase = true) } ?: return null
+        val eventFormat = (eventsAt + 1 until lines.size).firstOrNull { lines[it].trimStart().startsWith("Format:", ignoreCase = true) } ?: return null
+        val playResY = Regex("""(?im)^\s*PlayResY\s*:\s*(\d+)""").find(script)?.groupValues?.get(1)?.toIntOrNull() ?: 288
+        val playResX = Regex("""(?im)^\s*PlayResX\s*:\s*(\d+)""").find(script)?.groupValues?.get(1)?.toIntOrNull() ?: (playResY * 4 / 3)
+        val side = SIDE_MARGIN * playResX / PLAY_RES_X
+        val size = (playResY * SECOND_TEXT_SHARE * scale).roundToInt().coerceAtLeast(8)
+        val top = (playResY * SECOND_TOP_SHARE).roundToInt()
+        val pad = (size * 0.18).roundToInt().coerceAtLeast(1)
+        // White in a shaded box, as the apps drew the second line on their own.
+        val style = "Style: NitrateSecond,${font.family},$size,${assColour(0xFFFFFFFFL)},&H000000FF,${assColour(0x99000000L)},${assColour(0x99000000L)}," +
+            "0,0,0,0,100,100,0,0,3,$pad,0,8,$side,$side,$top,1"
+        // Layer 0, where the main lines are: libass keeps lines on the same layer from overlapping.
+        val events = cues.map { c ->
+            val text = c.text.replace("{", "(").replace("}", ")").replace("\\", "/").replace("\n", "\\N")
+            "Dialogue: 0,${assTime(c.startMs)},${assTime(c.endMs)},NitrateSecond,,0,0,0,,$text"
+        }
+        // Events first (further down), so the styles' place doesn't move.
+        lines.addAll(eventFormat + 1, events)
+        lines.add(styleFormat + 1, style)
+        return lines.joinToString("\n")
+    }
+
     /** A typeset sign fades in or out over this long, unless it appears or goes with a cut. */
     const val SIGN_FADE_MS = 150
 

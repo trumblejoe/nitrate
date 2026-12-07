@@ -23,6 +23,8 @@ class AssTrack(
     val key: String,
     val script: ByteArray,
     val fonts: List<Pair<String, ByteArray>>,
+    /** The second subtitles' stream when they're drawn in this script too (the apps then don't draw them themselves). */
+    val second: Int? = null,
 )
 
 /**

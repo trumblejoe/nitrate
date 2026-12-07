@@ -429,4 +429,26 @@ class LineBreaksAndSoundsTest {
         assertFalse("door slams" in SmartSubtitles.toAss(plain, SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN))
         assertTrue(",Sound,,0,0,0,,{\\blur0.6}[door slams]" in SmartSubtitles.toAss(hearingImpaired, SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN))
     }
+
+    @Test fun `the second subtitles are drawn in the same script, at the top on the main lines' layer`() {
+        val main = SmartSubtitles.toAss(listOf(SmartCue(0, 2_000, "{\\an8}PERMANENT RESIDENCE")), SmartLines.NONE, SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        val merged = SmartSubtitles.withSecond(main, listOf(Cue(0, 2_000, "STAATSBÜRGERSCHAFT\nANNEHMEN {x}")), 1f)!!
+        val lines = merged.lines()
+        // Its own style, top centred (alignment 8) in a box (border style 3), among the styles.
+        val style = lines.single { it.startsWith("Style: NitrateSecond,") }
+        assertTrue(lines.indexOf(style) < lines.indexOfFirst { it.trim() == "[Events]" })
+        assertTrue(",3," in style && style.split(",")[18] == "8")
+        // Layer 0, like the main lines (libass keeps lines on one layer apart), line breaks as \N, braces made harmless.
+        assertTrue("Dialogue: 0,0:00:00.00,0:00:02.00,NitrateSecond,,0,0,0,,STAATSBÜRGERSCHAFT\\NANNEHMEN (x)" in lines)
+        assertTrue(lines.any { "PERMANENT RESIDENCE" in it && it.startsWith("Dialogue: 0,") })
+        // A script with no ASS styles to add to: the app draws the second line itself.
+        assertEquals(null, SmartSubtitles.withSecond("[Script Info]\n[Events]\nFormat: Layer, Start\n", emptyList(), 1f))
+    }
+
+    @Test fun `the second subtitles are sized to a file's own script resolution`() {
+        val file = "[Script Info]\nPlayResX: 640\nPlayResY: 360\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        val style = SmartSubtitles.withSecond(file, listOf(Cue(0, 1_000, "Hallo")), 1f)!!.lines().single { it.startsWith("Style: NitrateSecond,") }.split(",")
+        assertEquals("18", style[2])
+        assertEquals("53", style[19])
+    }
 }

@@ -463,7 +463,8 @@ fun DesktopPlayer(
                     .let { at -> creditScenes?.upNextAt(at, durationMs) ?: at }
                 val showUpNext = next != null && onPlayNext != null && !upNextHidden && !sleepAtEnd && upNextAt != null && positionMs >= upNextAt
 
-                session.secondSubtitle.collectAsState().value?.let { second ->
+                val secondInScript by session.secondInScript.collectAsState()
+                session.secondSubtitle.collectAsState().value?.takeIf { it.index != secondInScript }?.let { second ->
                     dev.nitrate.core.playback.SecondSubtitles.at(second.cues, positionMs)?.let { line ->
                         Text(
                             line, color = Color.White,

@@ -143,6 +143,11 @@ class DesktopPlayerSession(
 
     private val _second = MutableStateFlow<Second?>(null)
     val secondSubtitle: StateFlow<Second?> = _second
+
+    private val _secondInScript = MutableStateFlow<Int?>(null)
+
+    /** The second subtitles' stream while they're drawn in the smart script with the main ones (the player then doesn't draw them itself). */
+    val secondInScript: StateFlow<Int?> = _secondInScript
     private var secondJob: Job? = null
 
     /** Away or on a slow line: the quality limit, stalls watched (mpv's paused-for-cache) and "Lower the quality". */
@@ -247,8 +252,13 @@ class DesktopPlayerSession(
             val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == p.subtitleIndex }
             val trackId = MpvTracks.subtitleId(p, p.subtitleIndex)
             val smart = look == dev.nitrate.core.playback.SubtitleLook.SMART || look == dev.nitrate.core.playback.SubtitleLook.SMART_MINE
-            val script = if (stream == null || !smart || stream.delivery == dev.nitrate.core.model.SubtitleDelivery.ENCODE) null
+            val own = if (stream == null || !smart || stream.delivery == dev.nitrate.core.model.SubtitleDelivery.ENCODE) null
             else withContext(Dispatchers.IO) { runCatching { smartScript(p, item, stream, look, style) }.getOrNull() }
+            // The second subtitles drawn in the same script, so they're kept apart from the main ones.
+            val second = _second.value?.takeIf { it.index != p.subtitleIndex }
+            val merged = if (own != null && second != null) dev.nitrate.core.playback.SmartSubtitles.withSecond(own, second.cues, style.scale) else null
+            val script = merged ?: own
+            _secondInScript.value = if (merged != null) second?.index else null
             // mpv adds a subtitle file only to a loaded file.
             kotlinx.coroutines.withTimeoutOrNull(15_000) { while (!player.state.value.loaded) delay(100) }
             if (script == null) { player.setStyledSubtitle(null, trackId); return@launch }
@@ -661,6 +671,7 @@ class DesktopPlayerSession(
         val p = _plan.value
         if (index == null || p == null) {
             _second.value = null
+            if (_secondInScript.value != null) applySubtitles()
             return
         }
         val label = p.source.trackName(index)
@@ -678,6 +689,8 @@ class DesktopPlayerSession(
                     }
                 }
                 _second.value = Second(index, label, dev.nitrate.core.playback.SecondSubtitles.parse(text))
+                // In a smart look, drawn in the script with the main subtitles.
+                applySubtitles()
             }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
         }
     }

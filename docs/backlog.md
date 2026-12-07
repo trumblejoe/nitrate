@@ -35,6 +35,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.
+- Second subtitles over the main ones' top lines on iPhone (Apple's player draws the main subtitles) and on the PC in the plain looks (mpv draws the track as it is): move the second line below a main line placed at the top there too.
 - Forced tracks: where an episode has translations burned into the picture for some foreign lines, leave out the foreign lines without one as untranslated on purpose (offered, not chosen: it would drop lines on releases that burn in some translations and put others in a subtitle track).
 
 ## Windows, not done yet

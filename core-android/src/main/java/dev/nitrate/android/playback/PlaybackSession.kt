@@ -501,6 +501,33 @@ class PlaybackSession(
 
     private val _secondSubtitle = MutableStateFlow<SecondSubtitle?>(null)
     val secondSubtitle: StateFlow<SecondSubtitle?> = _secondSubtitle
+
+    private val _mainTopShare = MutableStateFlow(0f)
+
+    /**
+     * How far down the picture the main subtitles reach from the top right now (a share of its
+     * height; 0 when none of them is at the top), when the player draws them itself rather than
+     * libass: a line the file puts at the top, or a picture subtitle placed there. The apps' second
+     * subtitles line sits below it.
+     */
+    val mainTopShare: StateFlow<Float> = _mainTopShare
+
+    /** How far the main subtitles at the top reach, from what's on screen ([cues]) and the subtitle size ([scale]). */
+    private fun topShare(cues: List<androidx.media3.common.text.Cue>, scale: Float): Float {
+        val line = MAIN_LINE_SHARE * scale
+        return cues.maxOfOrNull { c ->
+            when {
+                c.line == androidx.media3.common.text.Cue.DIMEN_UNSET -> 0f
+                c.bitmap != null && c.lineType == androidx.media3.common.text.Cue.LINE_TYPE_FRACTION && c.line < 0.5f ->
+                    c.line + (c.bitmapHeight.takeIf { it != androidx.media3.common.text.Cue.DIMEN_UNSET } ?: line)
+                c.lineType == androidx.media3.common.text.Cue.LINE_TYPE_FRACTION && c.line < 0.5f ->
+                    c.line + line * (c.text?.lines()?.size ?: 1)
+                c.lineType == androidx.media3.common.text.Cue.LINE_TYPE_NUMBER && c.line >= 0f ->
+                    line * (c.line + (c.text?.lines()?.size ?: 1))
+                else -> 0f
+            }
+        } ?: 0f
+    }
     private var secondJob: Job? = null
 
     private val _creditScenes = MutableStateFlow<dev.nitrate.core.playback.CreditScenesInfo?>(null)
@@ -855,6 +882,10 @@ class PlaybackSession(
     private var pendingItem: Pair<String, Long>? = null
 
     private val listener = object : Player.Listener {
+        override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+            _mainTopShare.value = if (_assTrack.value != null) 0f else topShare(cueGroup.cues, subtitleStyleNow.scale)
+        }
+
         override fun onTracksChanged(tracks: Tracks) {
             val p = _plan.value ?: return
             if (!selectionApplied && !tracks.isEmpty) {
@@ -1412,6 +1443,7 @@ class PlaybackSession(
         if (index == null) {
             _secondSubtitle.value = null
             key?.let { secondMemory.remove(it) }
+            updateAss(p)
             return
         }
         val stream = p.source.streams.firstOrNull { it.index == index } ?: return
@@ -1432,6 +1464,8 @@ class PlaybackSession(
                 val cues = dev.nitrate.core.playback.SecondSubtitles.parse(text)
                 log("Second subtitle $label: ${cues.size} lines")
                 _secondSubtitle.value = SecondSubtitle(p.itemId, index, label, cues)
+                // Drawn in the libass script with the main subtitles where they are drawn that way.
+                _plan.value?.let(::updateAss)
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 showNotice("Couldn't load the second subtitle: ${it.message}")
@@ -2339,7 +2373,22 @@ class PlaybackSession(
     private fun assKey(p: PlaybackPlan) = "${p.itemId}/${p.mediaSourceId}/${p.subtitleIndex}"
 
     /** The key of what libass draws: the track, and the look and style it was drawn in. */
-    private fun drawKey(p: PlaybackPlan) = "${assKey(p)}/${_subtitleLook.value}/${subtitleStyleNow.hashCode()}/${showLookNow.hashCode()}/$pictureRound"
+    private fun drawKey(p: PlaybackPlan) = "${assKey(p)}/${_subtitleLook.value}/${subtitleStyleNow.hashCode()}/${showLookNow.hashCode()}/$pictureRound/${secondFor(p)?.index}"
+
+    /** The second subtitles to draw in the libass script with [p]'s own: those of the same title, once loaded. */
+    private fun secondFor(p: PlaybackPlan): SecondSubtitle? = _secondSubtitle.value?.takeIf { it.itemId == p.itemId && it.index != p.subtitleIndex }
+
+    /**
+     * [track] with the second subtitles [second] drawn in its script, so libass keeps the two apart
+     * (stacked where both want the top); the bundled fonts come along for the second line. [track]
+     * as it is when there are none, or its script can't take them (the apps then draw them).
+     */
+    private fun withSecond(track: AssTrack, second: SecondSubtitle?, scale: Float): AssTrack {
+        second ?: return track
+        val merged = dev.nitrate.core.playback.SmartSubtitles.withSecond(track.script.decodeToString(), second.cues, scale) ?: return track
+        val fonts = if (track.fonts.any { it.first in bundledFonts.map { f -> f.first } }) track.fonts else track.fonts + bundledFonts
+        return AssTrack(track.key, merged.encodeToByteArray(), fonts, second = second.index)
+    }
 
     /** Bumped when the Companion has read the picture of what's playing (signs, low writing): the smart script is made again. */
     private var pictureRound = 0
@@ -2406,6 +2455,7 @@ class PlaybackSession(
         val show = showLookNow
         val stream = p.source.streams.firstOrNull { it.kind == StreamKind.SUBTITLE && it.index == index }
         val styledFile = dev.nitrate.core.playback.isStyledSubtitle(stream?.codec)
+        val second = secondFor(p)
         assJob = scope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
@@ -2439,8 +2489,8 @@ class PlaybackSession(
                     } else emptyList()
                     AssTrack(key, script, if (restyled) fonts + bundledFonts else fonts)
                 }
-            }.onSuccess { track ->
-                log("Subtitles drawn by libass (${track.script.size / 1024} KB, ${track.fonts.size} fonts${if (assRestyled) ", dialogue restyled" else ""})")
+            }.mapCatching { withSecond(it, second, style.scale) }.onSuccess { track ->
+                log("Subtitles drawn by libass (${track.script.size / 1024} KB, ${track.fonts.size} fonts${if (assRestyled) ", dialogue restyled" else ""}${if (track.second != null) ", with the second subtitles" else ""})")
                 _assTrack.value = track
             }.onFailure { e ->
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -2575,6 +2625,9 @@ class PlaybackSession(
     }
 
     private companion object {
+        /** One main subtitle line's height as a share of the picture at subtitle size 1 (Media3's text size with its line spacing). */
+        const val MAIN_LINE_SHARE = 0.0533f * 1.3f
+
         /** How often this playback's log is kept on the device while it plays. */
         const val LOG_KEEP_MS = 10_000L
 
