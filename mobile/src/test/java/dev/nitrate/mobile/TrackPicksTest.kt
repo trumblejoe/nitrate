@@ -33,7 +33,8 @@ class TrackPicksTest {
                 val again = c.trackSetup(film)
                 assertEquals(2 to 4, again.audioIndex to again.subtitleIndex)
                 assertEquals("Japanese · stereo", again.audioName)
-                assertEquals("English · Signs and songs", again.subtitleName)
+                // A short track whose kind isn't known from its contents says Forced, not a guessed kind.
+                assertEquals("English · Forced", again.subtitleName)
                 // An episode's pick carries to the next episode of the show.
                 val ep1 = MediaItem("e1", "One", ItemKind.EPISODE, seriesId = "s1")
                 c.pickTrack(ep1, c.trackSetup(ep1), StreamKind.AUDIO, 2)
