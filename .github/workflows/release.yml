@@ -331,22 +331,31 @@ jobs:
               --notes "Models the Nitrate Companion downloads once, on first use, to listen to a title's audio when making subtitle tracks (checked against their SHA-256): whisper.cpp's multilingual tiny model (OpenAI Whisper, MIT licence) and the Silero speech detector (MIT licence)."
           fi
 
-          # The plugin repository Jellyfin reads (Dashboard -> Plugins -> Repositories): a manifest
-          # kept on the fixed "companion-repo" release, listing each changed plugin build. Stable
-          # releases only: the plugin itself never follows betas.
+          # The plugin repositories Jellyfin reads (Dashboard -> Plugins -> Repositories), kept on the
+          # fixed "companion-repo" release, each listing every changed plugin build: manifest.json
+          # (stable releases) and manifest-beta.json (stable and beta), for a server that follows
+          # betas (the plugin's logic then needs "Get beta updates" on as well, below).
           repo_tag=companion-repo
           gh release view "$repo_tag" >/dev/null 2>&1 || gh release create "$repo_tag" --title "Nitrate Companion plugin repository" \
-            --notes "Add https://github.com/$GITHUB_REPOSITORY/releases/download/$repo_tag/manifest.json in Jellyfin: Dashboard -> Plugins -> Repositories." --latest=false
+            --notes "Add https://github.com/$GITHUB_REPOSITORY/releases/download/$repo_tag/manifest.json in Jellyfin: Dashboard -> Plugins -> Repositories (or manifest-beta.json for beta builds)." --latest=false
           mkdir -p repo
-          if [ "$CHANNEL" = "stable" ]; then
-            gh release download "$repo_tag" --pattern manifest.json --dir repo 2>/dev/null || true
-            # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
-            # its packaging changed; logic-only changes go to the logic lists below and need no restart.
-            source_hash="$(git rev-parse HEAD:companion/Nitrate.Companion)-$(git rev-parse HEAD:tools/companion-manifest.py)"
-            url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-$COMPANION_VERSION.zip"
-            added=$(python3 tools/companion-manifest.py add repo/manifest.json "$COMPANION_VERSION" "12.4.0.0" companion.zip "$url" "$source_hash" "Built with $title")
-            if [ "$added" = "added" ]; then gh release upload "$repo_tag" repo/manifest.json --clobber; fi
-          fi
+          # A new plugin version (installed by Jellyfin, runs after a restart) only when the shell or
+          # its packaging changed; logic-only changes go to the logic lists below and need no restart.
+          source_hash="$(git rev-parse HEAD:companion/Nitrate.Companion)-$(git rev-parse HEAD:tools/companion-manifest.py)"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/nitrate-companion-$COMPANION_VERSION.zip"
+          manifests="manifest-beta.json"
+          if [ "$CHANNEL" = "stable" ]; then manifests="manifest.json manifest-beta.json"; fi
+          for manifest in $manifests; do
+            first=false
+            gh release download "$repo_tag" --pattern "$manifest" --dir repo 2>/dev/null || true
+            # A first beta repository starts from the stable one, so beta servers have every stable build.
+            if [ "$manifest" = "manifest-beta.json" ] && [ ! -f repo/manifest-beta.json ]; then
+              gh release download "$repo_tag" --pattern manifest.json --output repo/manifest-beta.json 2>/dev/null || true
+              first=true
+            fi
+            added=$(python3 tools/companion-manifest.py add "repo/$manifest" "$COMPANION_VERSION" "12.4.0.0" companion.zip "$url" "$source_hash" "Built with $title")
+            if [ "$added" = "added" ] || [ "$first" = "true" ]; then gh release upload "$repo_tag" "repo/$manifest" --clobber; fi
+          done
           # The logic lists the plugin checks, beside manifest.json: logic.json (stable releases) for
           # every server, logic-beta.json (stable and beta) for servers with "Get beta updates" on;
           # each signed logic build whose sources changed.
