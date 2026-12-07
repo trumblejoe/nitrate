@@ -28,10 +28,12 @@ public record SaveStyledIn(Guid ItemId, int SourceIndex, string? Script);
 
 /// <summary>A track to make from a full one.</summary>
 /// <param name="ItemId">The title.</param>
-/// <param name="Kind">"signs" or "foreign".</param>
+/// <param name="Kind">"forced": signs, songs and lines in another language for the audio (a Blu-ray picture track: its own forced subtitles).</param>
 /// <param name="SourceIndex">The full subtitle track's stream index.</param>
 /// <param name="PreviewId">A preview's id: the track is made from its lines.</param>
-public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? PreviewId = null);
+/// <param name="AudioIndex">The audio track the forced track goes with (null: the audio in the subtitles' language).</param>
+/// <param name="LeaveOut">With a preview: the lines left out, by their places in the preview's list.</param>
+public record MakeTrackIn(Guid ItemId, string? Kind, int SourceIndex, string? PreviewId = null, int? AudioIndex = null, IReadOnlyList<int>? LeaveOut = null);
 
 /// <summary>Tracks to make for many titles at once: their ids, the kind, and the subtitles' language (null: any).</summary>
 public record TrackBatchIn(IReadOnlyList<Guid>? ItemIds, string? Kind, string? Language);
@@ -99,7 +101,7 @@ public class TrackFixesController : ControllerBase
         // walked away from is still made (it shows under Changes made to files). Bounded on its own.
         _ = cancellationToken;
         using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
-        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.PreviewId)).ConfigureAwait(false);
+        return await Run(() => _fixer.MakeTrackAsync(user.Username, body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.PreviewId, body.AudioIndex, body.LeaveOut?.ToHashSet())).ConfigureAwait(false);
     }
 
     /// <summary>Starts making a kind of track for many titles (a season), one at a time on the server; 409 while another batch runs.</summary>
@@ -163,7 +165,7 @@ public class TrackFixesController : ControllerBase
         // As making one: listening takes minutes and isn't stopped when the app stops waiting.
         _ = cancellationToken;
         using var limit = new CancellationTokenSource(TrackFixer.MakeTrackLimit);
-        return await Run(() => _fixer.PreviewTrackAsync(body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token)).ConfigureAwait(false);
+        return await Run(() => _fixer.PreviewTrackAsync(body.ItemId, body.Kind ?? string.Empty, body.SourceIndex, limit.Token, body.AudioIndex)).ConfigureAwait(false);
     }
 
     /// <summary>Undoes a change: the tags put back, or the made track removed.</summary>

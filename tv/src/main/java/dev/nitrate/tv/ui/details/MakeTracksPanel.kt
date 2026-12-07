@@ -44,7 +44,6 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
     var episodes by remember { mutableStateOf<List<MediaItem>?>(null) }
     var languages by remember { mutableStateOf<List<String>>(emptyList()) }
     var language by remember { mutableStateOf<String?>(null) }
-    var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
     var batch by remember { mutableStateOf<TrackBatch?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -83,21 +82,12 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
                 else -> {
-                    listOf(
-                        Triple(TrackFixes.SIGNS, R.string.make_track_signs, R.string.make_track_signs_detail),
-                        Triple(TrackFixes.FOREIGN, R.string.make_track_foreign, R.string.make_track_foreign_detail),
-                    ).forEach { (k, title, detail) ->
+                    // Each episode's forced track goes with its audio in the subtitles' language.
+                    Text(stringResource(R.string.make_track_forced_text), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.make_track_forced_text_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    languages.forEachIndexed { i, l ->
                         ListItem(
-                            selected = kind == k,
-                            onClick = { kind = k },
-                            headlineContent = { Text(stringResource(title)) },
-                            supportingContent = { Text(stringResource(detail)) },
-                            trailingContent = if (kind == k) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
-                            modifier = if (k == TrackFixes.SIGNS) Modifier.focusRequester(first) else Modifier,
-                        )
-                    }
-                    languages.forEach { l ->
-                        ListItem(
+                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                             selected = language == l,
                             onClick = { language = l },
                             headlineContent = { Text(stringResource(R.string.make_tracks_language, languageName(l))) },
@@ -109,7 +99,7 @@ internal fun MakeTracksPanel(container: AppContainer, item: MediaItem, onDismiss
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = {
                             scope.launch {
-                                runCatching { container.startTrackBatch(list, kind, language) }
+                                runCatching { container.startTrackBatch(list, TrackFixes.FORCED, language) }
                                     .onSuccess { batch = it }
                                     .onFailure { error = it.message }
                             }

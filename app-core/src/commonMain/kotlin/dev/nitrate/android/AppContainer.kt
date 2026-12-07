@@ -1878,23 +1878,23 @@ class AppContainer(
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
 
-    /** Makes a signs and songs track beside every file in [finding], from the full track it names. */
+    /** Makes a forced track (signs, songs and lines in another language) beside every file in [finding], from the full track it names. */
     suspend fun makeSigns(finding: dev.nitrate.core.diagnostics.HealthFinding): dev.nitrate.core.diagnostics.TrackFixOutcome {
         val files = filesOf(finding)
         val done = mutableListOf<dev.nitrate.core.diagnostics.TrackFix>()
         val refused = mutableListOf<Pair<String, String>>()
         for ((itemId, source) in finding.signsFrom) {
             val label = files[itemId]?.let { dev.nitrate.core.diagnostics.HealthLabels.of(it) } ?: finding.label
-            runCatching { server.makeTrack(itemId, dev.nitrate.core.diagnostics.TrackFixes.SIGNS, source) }
+            runCatching { server.makeTrack(itemId, dev.nitrate.core.diagnostics.TrackFixes.FORCED, source) }
                 .onSuccess { done += it }
                 .onFailure { refused += label to (it.message ?: "The server could not make this track.") }
         }
         return dev.nitrate.core.diagnostics.TrackFixOutcome(done, refused)
     }
 
-    /** Makes a [kind] track (signs and songs, or foreign-language lines) beside [item]'s video from its full subtitle track [sourceIndex]. */
-    suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix =
-        server.makeTrack(item.id, kind, sourceIndex, previewId)
+    /** Makes a forced track beside [item]'s video from its subtitle track [sourceIndex], for audio [audioIndex], less the preview's lines [leaveOut]. */
+    suspend fun makeTrack(item: MediaItem, kind: String, sourceIndex: Int, previewId: String? = null, audioIndex: Int? = null, leaveOut: List<Int> = emptyList()): dev.nitrate.core.diagnostics.TrackFix =
+        server.makeTrack(item.id, kind, sourceIndex, previewId, audioIndex, leaveOut)
 
     /**
      * Save as a track (admins): [item]'s plain text subtitle track [index] in the smart look as this
@@ -1935,8 +1935,8 @@ class AppContainer(
     suspend fun trackBatch(): dev.nitrate.core.diagnostics.TrackBatch? = server.trackBatch()
 
     /** The lines a track would have, for the admin to look over before it is written. */
-    suspend fun previewTrack(item: MediaItem, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =
-        server.previewTrack(item.id, kind, sourceIndex)
+    suspend fun previewTrack(item: MediaItem, kind: String, sourceIndex: Int, audioIndex: Int? = null): dev.nitrate.core.diagnostics.TrackPreview =
+        server.previewTrack(item.id, kind, sourceIndex, audioIndex)
 
     /** The changes made to files, newest first, each with its title's name (episodes by number, never their names). */
     suspend fun trackFixes(): List<Pair<dev.nitrate.core.diagnostics.TrackFix, String>> {

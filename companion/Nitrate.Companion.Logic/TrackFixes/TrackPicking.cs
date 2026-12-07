@@ -25,7 +25,8 @@ public record RawSubtitles(IReadOnlyList<RawCue> Cues, string? AssHeader)
 /// <param name="Cue">The line.</param>
 /// <param name="Why">The evidence, in words.</param>
 /// <param name="NeedsPicture">Chosen only if the picture at that moment shows writing.</param>
-public record PickedCue(RawCue Cue, string Why, bool NeedsPicture = false);
+/// <param name="Group">What the line is (<see cref="TrackPicking.GroupSign"/>, <see cref="TrackPicking.GroupSong"/>, <see cref="TrackPicking.GroupForeign"/>, <see cref="TrackPicking.GroupForced"/>): the apps let the admin leave out a whole group.</param>
+public record PickedCue(RawCue Cue, string Why, bool NeedsPicture = false, string Group = TrackPicking.GroupSign);
 
 /// <summary>
 /// Reads subtitle files with their styling, writes new ones, and picks the lines of a new track
@@ -35,6 +36,24 @@ public record PickedCue(RawCue Cue, string Why, bool NeedsPicture = false);
 /// </summary>
 public static partial class TrackPicking
 {
+    /// <summary>A sign or other writing on screen.</summary>
+    public const string GroupSign = "sign";
+
+    /// <summary>A song's lyrics.</summary>
+    public const string GroupSong = "song";
+
+    /// <summary>A line spoken in another language than the audio's.</summary>
+    public const string GroupForeign = "foreign";
+
+    /// <summary>A Blu-ray picture track's own forced subtitle.</summary>
+    public const string GroupForced = "forced";
+
+    /// <summary>A song is left out when the audio's own language is at least this likely under it (sung in the audio's language, as a dub often sings its songs).</summary>
+    public const float SungOwnAtLeast = 0.5f;
+
+    /// <summary>Why a song is kept although it could not be listened to.</summary>
+    public const string SongNotHeard = "song";
+
     /// <summary>A line overlapping another by at least this long sits beside the dialogue (a sign shown while someone speaks).</summary>
     public const long OverlapMs = 300;
 
@@ -280,7 +299,7 @@ public static partial class TrackPicking
 
             if (certain[i] is { } why)
             {
-                picked.Add(new PickedCue(c, why));
+                picked.Add(new PickedCue(c, why, Group: why == "song" ? GroupSong : GroupSign));
             }
             else if (c.AssLine == null && Top().IsMatch(c.Text))
             {
@@ -347,7 +366,7 @@ public static partial class TrackPicking
             var hit = windows.FirstOrDefault(w => Math.Min(w.End, c.EndMs) - Math.Max(w.Start, c.StartMs) >= SameLineShare * length);
             if (hit.Why != null && Plain(c.Text).Length > 0)
             {
-                picked.Add(new PickedCue(c, hit.Why));
+                picked.Add(new PickedCue(c, hit.Why, Group: GroupForeign));
             }
         }
 
@@ -397,7 +416,70 @@ public static partial class TrackPicking
             return [];
         }
 
-        return foreign.Select(l => new PickedCue(l.Cue, HeardForeign)).ToList();
+        return foreign.Select(l => new PickedCue(l.Cue, HeardForeign, Group: GroupForeign)).ToList();
+    }
+
+    /// <summary>
+    /// Of <paramref name="songs"/>, those a viewer of the audio heard against needs: songs not sung
+    /// in its language (a Japanese opening the English dub leaves in Japanese), and songs that could
+    /// not be heard (<paramref name="listened"/> null, or nothing heard under one: music over
+    /// everything). A song sung in the audio's own language is left out, with how many.
+    /// </summary>
+    public static (IReadOnlyList<PickedCue> Kept, int LeftOut) SongsToKeep(IReadOnlyList<PickedCue> songs, IReadOnlyList<(RawCue Cue, Nitrate.Companion.Hosting.Heard Heard)>? listened)
+    {
+        if (listened == null)
+        {
+            return (songs, 0);
+        }
+
+        var heard = listened.GroupBy(l => l.Cue).ToDictionary(g => g.Key, g => g.First().Heard);
+        var kept = songs.Where(p => !(heard.TryGetValue(p.Cue, out var h) && h.Voice && h.Own >= SungOwnAtLeast)).ToList();
+        return (kept, songs.Count - kept.Count);
+    }
+
+    /// <summary>Why a foreign line was left out by the hearing-impaired track.</summary>
+    public const string SdhUntranslated = "untranslated in the hearing-impaired track";
+
+    /// <summary>
+    /// The hearing-impaired track decides whether the audience is meant to understand a foreign line:
+    /// a studio's SDH track translates a foreign line only when the viewer is meant to follow it, and
+    /// otherwise writes the speech as spoken or only describes it ("[speaking Spanish]"). Of
+    /// <paramref name="foreign"/>, a line the SDH track shows untranslated at the same moment is left
+    /// out, even where the full track translates it; a line the SDH track has nothing for, or
+    /// translates, is kept, as is a line from an existing forced track (someone chose it).
+    /// </summary>
+    public static (IReadOnlyList<PickedCue> Kept, int LeftOut) SdhDecides(IReadOnlyList<PickedCue> foreign, IReadOnlyList<RawCue>? sdh, string? language3)
+    {
+        if (sdh == null || sdh.Count == 0)
+        {
+            return (foreign, 0);
+        }
+
+        var kept = new List<PickedCue>();
+        foreach (var p in foreign)
+        {
+            if (p.Why == FromForcedTrack)
+            {
+                kept.Add(p);
+                continue;
+            }
+
+            var length = Math.Max(1, p.Cue.EndMs - p.Cue.StartMs);
+            var under = sdh.Where(s => Math.Min(s.EndMs, p.Cue.EndMs) - Math.Max(s.StartMs, p.Cue.StartMs) >= SameLineShare * Math.Min(length, Math.Max(1, s.EndMs - s.StartMs))).ToList();
+            if (under.Count == 0)
+            {
+                kept.Add(p);
+                continue;
+            }
+
+            var words = Spaces().Replace(Speaker().Replace(Marks().Replace(string.Join(" ", under.Select(s => Plain(s.Text))), " "), " "), " ").Trim();
+            if (words.Length > 0 && SubtitleLanguage.ReadsAs(words, language3) != false)
+            {
+                kept.Add(p);
+            }
+        }
+
+        return (kept, foreign.Count - kept.Count);
     }
 
     /// <summary>Whether a line has nothing spoken to listen for: only a sound description ("[door slams]"), or a song (♪).</summary>
@@ -471,6 +553,12 @@ public static partial class TrackPicking
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
+
+    [GeneratedRegex(@"\[[^\]]*\]|\([^)]*\)|[♪♫#]")]
+    private static partial Regex Marks();
+
+    [GeneratedRegex(@"(?:^|\s|-)[A-Z][A-Z .'’-]{1,30}:")]
+    private static partial Regex Speaker();
 
     [GeneratedRegex(@"(?i)\b(song|lyrics?|karaoke|op|ed|opening|ending|insert ?song)\b")]
     private static partial Regex SongStyle();

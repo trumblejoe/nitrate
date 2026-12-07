@@ -448,10 +448,11 @@ interface MediaServer {
     suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
     /**
-     * Makes a signs and songs or foreign-language lines track beside [itemId]'s video from its full
-     * subtitle track [sourceIndex]: from [previewId]'s lines when given (see [previewTrack]).
+     * Makes a forced track beside [itemId]'s video from its subtitle track [sourceIndex], for the
+     * audio [audioIndex] (null: the audio in the subtitles' language): from [previewId]'s lines when
+     * given (see [previewTrack]), less those at the places [leaveOut] names in the preview's list.
      */
-    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null, audioIndex: Int? = null, leaveOut: List<Int> = emptyList()): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
     /**
      * What the Companion knows about [itemId]'s text subtitle track [index] for smart subtitle styling
@@ -471,7 +472,7 @@ interface MediaServer {
     suspend fun saveStyledTrack(itemId: String, sourceIndex: Int, script: String): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
     /** The lines such a track would have, nothing written yet; throws [dev.nitrate.core.diagnostics.TrackFixRefused] when there are none. */
-    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview = throw UnsupportedOperationException()
+    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int, audioIndex: Int? = null): dev.nitrate.core.diagnostics.TrackPreview = throw UnsupportedOperationException()
 
     /** Every change made to files through the track fixes, newest first. */
     suspend fun trackFixes(): List<dev.nitrate.core.diagnostics.TrackFix> = emptyList()

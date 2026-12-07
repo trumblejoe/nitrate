@@ -2376,27 +2376,33 @@ class TvScreenshotTest {
     )
     }
 
-    /** Make a subtitle track: focus on Signs and songs, the full track it is made from. */
+    /** Make a subtitle track: forced subtitles, focus on the full track it is made from, then the audio it goes with. */
     @Test fun makeTrack() = shoot("tv-make-track", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Signs and songs") } }
-        check(focusedHasText("Signs and songs")) { "Signs and songs is focused; focused: ${focusedNodes()}" }
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Made from:") } }
+        check(focusedHasText("Made from:")) { "the first subtitle track is focused; focused: ${focusedNodes()}" }
+        check(shows("Forced subtitles")) { "the one kind of track" }
+        check(shows("For the audio:")) { "the audio it goes with" }
     }) { c -> dev.nitrate.tv.ui.details.MakeTrackPanel(c, anime) {} }
 
-    /** Make a subtitle track, Find lines: the lines found and why, Make track focused, nothing written yet. */
+    /** Make a subtitle track, Find lines: the groups, the words hidden, one line left out, nothing written yet. */
     @Test fun makeTrackPreview() = shoot("tv-make-track-preview", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Signs and songs") } }
-        press("down")
-        check(focusedHasText("Foreign-language lines")) { "Foreign-language lines below; focused: ${focusedNodes()}" }
-        press("ok")
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Made from:") } }
         // Down reaches the buttons' row (whichever button is nearest); Find lines is its first.
-        repeat(6) { if (!focusedHasText("Find lines")) press(if (focusedHasText("Cancel")) "left" else "down") }
+        repeat(8) { if (!focusedHasText("Find lines")) press(if (focusedHasText("Cancel")) "left" else "down") }
         check(focusedHasText("Find lines")) { "Find lines is reachable; focused: ${focusedNodes()}" }
         press("ok")
         runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Make track") } }
-        check(shows("3 lines found")) { "how many lines were found" }
-        check(shows("heard as another language: 2")) { "why, per reason" }
-        check(shows("5:12 · We ride at dawn. Tell no one.")) { "the lines with their times" }
+        check(shows("5 lines found")) { "how many lines were found" }
+        check(shows("1 of 1 kept")) { "each group with how many are kept" }
+        check(shows("3 of 3 kept")) { "the foreign lines' group" }
+        check(!shows("We ride at dawn. Tell no one.")) { "the words stay hidden until asked for" }
         check(focusedHasText("Make track")) { "Make track takes focus; focused: ${focusedNodes()}" }
+        // A single line left out.
+        repeat(6) { if (!focusedHasText("5:12 · Lines in another language")) press("down") }
+        check(focusedHasText("5:12 · Lines in another language")) { "the lines can be reached; focused: ${focusedNodes()}" }
+        press("ok")
+        check(shows("4 lines will be written.")) { "the line is left out" }
+        check(focusedHasText("Left out")) { "the line says it is left out; focused: ${focusedNodes()}" }
     }) { c -> dev.nitrate.tv.ui.details.MakeTrackPanel(c, anime) {} }
 
     /** One show's skip marks: Check now, each season's counts, episodes by number with why one has no intro. */

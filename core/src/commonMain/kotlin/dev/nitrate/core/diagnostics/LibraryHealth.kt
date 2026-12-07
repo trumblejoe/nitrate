@@ -49,7 +49,7 @@ enum class HealthFix(val label: String, val needsAdmin: Boolean) {
     /** Set the tracks' default and forced tags to match their contents, in the file (MKV, Companion `trackfixes`). */
     FIX_TAGS("Fix tags", true),
     /** Make a signs and songs track from the full one, beside the video (Companion `trackfixes`). */
-    MAKE_SIGNS("Make a signs and songs track", true),
+    MAKE_SIGNS("Make a forced subtitles track", true),
 }
 
 data class HealthFinding(
@@ -63,7 +63,7 @@ data class HealthFinding(
     val instead: String? = null,
     /** The tag changes [HealthFix.FIX_TAGS] makes, per file (item id). */
     val tagFixes: Map<String, List<TagChange>> = emptyMap(),
-    /** The full subtitle track [HealthFix.MAKE_SIGNS] makes a signs and songs track from, per file (item id → stream index). */
+    /** The full subtitle track [HealthFix.MAKE_SIGNS] makes a forced subtitles track from, per file (item id → stream index). */
     val signsFrom: Map<String, Int> = emptyMap(),
 ) {
     /**

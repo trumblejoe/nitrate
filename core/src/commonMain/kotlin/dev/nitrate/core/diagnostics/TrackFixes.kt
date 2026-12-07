@@ -4,24 +4,43 @@ import kotlinx.serialization.Serializable
 
 /**
  * The admin tools that change files (Companion feature `trackfixes`): an MKV file's default and
- * forced tags fixed in place, and signs and songs or foreign-language lines tracks made beside a
- * video. Every change is kept on the Companion and can be undone.
+ * forced tags fixed in place, and forced tracks made beside a video. Every change is kept on the
+ * Companion and can be undone.
  */
 object TrackFixes {
     const val FEATURE = "trackfixes"
 
-    /** Kinds of track made from a full one. */
+    /** Kinds of track made by earlier releases (still listed under the changes made). */
     const val SIGNS = "signs"
     const val FOREIGN = "foreign"
     /** A smart-styled track saved beside a title (Save as a track). */
     const val STYLED = "styled"
-    /** The forced subtitles a Blu-ray picture track (PGS) marks inside itself, as a track of their own. */
+    /**
+     * The one kind of track made now: forced subtitles for an audio track, made from a full text
+     * track (its signs, songs not sung in the audio's language, and lines spoken in another
+     * language) or from a Blu-ray picture track (PGS: the subtitles it marks forced inside itself).
+     */
     const val FORCED = "forced"
     /** The Companion makes tracks for many titles at once (`TrackFixes/Batch`). */
     const val BATCH_FEATURE = "trackbatch"
 
     /** Picture subtitle codecs the forced subtitles can be taken from. */
     fun isPgs(codec: String?): Boolean = codec?.lowercase() in setOf("pgssub", "pgs", "hdmv_pgs_subtitle", "sup")
+
+    /**
+     * The audio a forced track made from subtitle track [subtitleIndex] goes with unless the admin
+     * picks another, as the Companion chooses it: audio in the subtitles' own language (the default
+     * one first), else the default audio, else the first.
+     */
+    fun audioFor(source: dev.nitrate.core.model.MediaSource, subtitleIndex: Int?): Int? {
+        val language = source.streams.firstOrNull { it.index == subtitleIndex }?.language
+        val audio = source.streams.filter { it.kind == dev.nitrate.core.model.StreamKind.AUDIO }
+        return (audio.filter { dev.nitrate.core.playback.Languages.same(it.language, language) }.sortedByDescending { it.isDefault }.firstOrNull()
+            ?: audio.firstOrNull { it.isDefault } ?: audio.firstOrNull())?.index
+    }
+
+    /** The places in [preview]'s list of the lines not in [kept], for Make track to leave out. */
+    fun leftOut(preview: TrackPreview, kept: Set<Int>): List<Int> = preview.lines.indices.filter { it !in kept }
 }
 
 /**
@@ -61,9 +80,27 @@ data class TagChange(val index: Int, val default: Boolean? = null, val forced: B
 data class TagChangeMade(val index: Int, val defaultBefore: Boolean, val forcedBefore: Boolean, val defaultAfter: Boolean, val forcedAfter: Boolean)
 
 
-/** One line a track would have: when it shows, its words, and why it was picked (the Companion's words). */
+/** One line a track would have: when it shows, its words, why it was picked (the Companion's words), and what it is ([PreviewGroup]'s codes). */
 @Serializable
-data class TrackPreviewLine(val startMs: Long, val endMs: Long, val text: String, val why: String)
+data class TrackPreviewLine(val startMs: Long, val endMs: Long, val text: String, val why: String, val group: String = "") {
+    /** What the line is, when the apps know the code. */
+    val kind: PreviewGroup? get() = PreviewGroup.entries.firstOrNull { it.code == group }
+}
+
+/** What a line of a forced track is; the admin can leave a whole group out before it is made. */
+enum class PreviewGroup(val code: String) {
+    /** A sign or other writing on screen. */
+    SIGN("sign"),
+
+    /** A song's lyrics, not sung in the audio's language. */
+    SONG("song"),
+
+    /** A line spoken in another language than the audio's. */
+    FOREIGN("foreign"),
+
+    /** A Blu-ray picture track's own forced subtitle. */
+    FORCED("forced"),
+}
 
 /**
  * The lines a track would have before it is written: [id] makes the track from these same lines

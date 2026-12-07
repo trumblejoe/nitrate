@@ -205,20 +205,27 @@ class FakeServer : MediaServer {
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) =
         dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_200_000L, "joe", itemId, "tags",
             changes.map { dev.nitrate.core.diagnostics.TagChangeMade(it.index, true, true, it.default ?: true, it.forced ?: true) }).also { trackFixesMade.add(0, it) }
-    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) =
-        dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_300_000L, "joe", itemId, kind, lines = 37).also { trackFixesMade.add(0, it) }
-    /** A foreign-lines preview: two lines heard, one from the hearing-impaired track, one untranslated line left out. */
+    /** The audio and the lines left out that the last track was made with. */
+    var madeWith: Pair<Int?, List<Int>>? = null
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?, audioIndex: Int?, leaveOut: List<Int>) =
+        dev.nitrate.core.diagnostics.TrackFix("fx${trackFixesMade.size + 1}", 1_765_000_300_000L, "joe", itemId, kind, lines = 37 - leaveOut.size)
+            .also { trackFixesMade.add(0, it); madeWith = audioIndex to leaveOut }
+    /** A forced-track preview: a sign, a song and three lines in another language; one line the hearing-impaired track leaves untranslated was left out. */
     var trackPreview = dev.nitrate.core.diagnostics.TrackPreview(
         "pv1",
         listOf(
-            dev.nitrate.core.diagnostics.TrackPreviewLine(312_000, 315_500, "We ride at dawn. Tell no one.", "heard as another language"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(1_204_000, 1_207_000, "The horses are ready.", "marked as Dothraki in the hearing-impaired track"),
-            dev.nitrate.core.diagnostics.TrackPreviewLine(2_610_000, 2_612_500, "Leave him. He is not one of us.", "heard as another language"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(41_000, 43_000, "Harbour Master", "sign style", "sign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(95_000, 99_500, "The tide will carry us home", "song", "song"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(312_000, 315_500, "We ride at dawn. Tell no one.", "heard as another language", "foreign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(1_204_000, 1_207_000, "The horses are ready.", "marked as Dothraki in the hearing-impaired track", "foreign"),
+            dev.nitrate.core.diagnostics.TrackPreviewLine(2_610_000, 2_612_500, "Leave him. He is not one of us.", "heard as another language", "foreign"),
         ),
-        mapOf("heard as another language" to 2, "marked as Dothraki in the hearing-impaired track" to 1),
-        "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
+        mapOf("sign style" to 1, "song" to 1, "heard as another language" to 2, "marked as Dothraki in the hearing-impaired track" to 1),
+        "1 line in another language was left out: the hearing-impaired track leaves it untranslated, so the audience is not meant to follow it.",
     )
-    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = trackPreview
+    /** The audio the last preview was asked for. */
+    var previewAudio: Int? = null
+    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int, audioIndex: Int?) = trackPreview.also { previewAudio = audioIndex }
     /** Foreign-language stretches per title, for smart subtitle styling. */
     var smartLineSets = mapOf<String, dev.nitrate.core.playback.SmartLines>()
     override suspend fun smartLines(itemId: String, index: Int) = smartLineSets[itemId] ?: dev.nitrate.core.playback.SmartLines.NONE

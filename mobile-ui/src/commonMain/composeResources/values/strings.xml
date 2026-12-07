@@ -20,7 +20,7 @@
         <item quantity="one">Fix %1$d file</item>
         <item quantity="other">Fix %1$d files</item>
     </plurals>
-    <string name="track_make_signs_title">Make a signs and songs track for %1$s?</string>
+    <string name="track_make_signs_title">Make a forced subtitles track for %1$s?</string>
     <string name="track_make_signs_note">A new subtitle file is written beside each video and tagged as forced. The video files are not changed, and you can undo this from Changes made to files.</string>
     <plurals name="track_make_files">
         <item quantity="one">Make %1$d track</item>
@@ -119,10 +119,21 @@
     <!-- Details page, More: making a subtitle track from a full one (admins) -->
     <string name="make_track_entry">Make a subtitle track…</string>
     <string name="make_track_title">Make a subtitle track</string>
-    <string name="make_track_signs">Signs and songs</string>
-    <string name="make_track_signs_detail">For watching the dub: on-screen text and songs only</string>
-    <string name="make_track_foreign">Foreign-language lines</string>
-    <string name="make_track_foreign_detail">Only the lines spoken in another language</string>
+    <string name="make_track_forced_text">Forced subtitles</string>
+    <string name="make_track_forced_text_detail">Everything a viewer of the chosen audio cannot follow: signs and other writing on screen, songs not sung in the audio's language, and lines spoken in another language that the audience is meant to understand.</string>
+    <string name="make_track_audio">For the audio: %1$s</string>
+    <string name="make_track_group_sign">Signs</string>
+    <string name="make_track_group_song">Songs</string>
+    <string name="make_track_group_foreign">Lines in another language</string>
+    <string name="make_track_group_forced">Forced subtitles</string>
+    <string name="make_track_group_count">%1$d of %2$d kept</string>
+    <string name="make_track_show_words">Show the lines' words</string>
+    <string name="make_track_show_words_note">The words are hidden because they can give away the episode. Select a line to leave it out.</string>
+    <string name="make_track_line_heading">%1$s · %2$s</string>
+    <plurals name="make_track_kept">
+        <item quantity="one">%1$d line will be written.</item>
+        <item quantity="other">%1$d lines will be written.</item>
+    </plurals>
     <string name="make_track_source">Made from: %1$s</string>
     <string name="make_track_no_source">This title has no full text subtitle track to make one from.</string>
     <string name="make_track_note">A new subtitle file is written beside the video and tagged as forced. The video file is not changed, and you can undo this from Library health.</string>
@@ -133,12 +144,6 @@
     <plurals name="make_track_found">
         <item quantity="one">%1$d line found. Nothing is written until you choose Make track.</item>
         <item quantity="other">%1$d lines found. Nothing is written until you choose Make track.</item>
-    </plurals>
-    <string name="make_track_reason">%1$s: %2$d</string>
-    <string name="make_track_line">%1$s · %2$s</string>
-    <plurals name="make_track_more">
-        <item quantity="one">and %1$d more line</item>
-        <item quantity="other">and %1$d more lines</item>
     </plurals>
     <plurals name="make_track_done">
         <item quantity="one">Track made with %1$d line.</item>

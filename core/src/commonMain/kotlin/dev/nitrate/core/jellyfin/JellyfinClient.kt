@@ -2202,8 +2202,8 @@ class JellyfinClient(
     override suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> =
         if (companionHas("tracks") && itemIds.isNotEmpty()) companionApi.trackFacts(itemIds) else emptyList()
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
-    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) = companionApi.makeTrack(itemId, kind, sourceIndex, previewId)
-    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.previewTrack(itemId, kind, sourceIndex)
+    override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?, audioIndex: Int?, leaveOut: List<Int>) = companionApi.makeTrack(itemId, kind, sourceIndex, previewId, audioIndex, leaveOut)
+    override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int, audioIndex: Int?) = companionApi.previewTrack(itemId, kind, sourceIndex, audioIndex)
     override suspend fun smartLines(itemId: String, index: Int) =
         if (companionHas("smartlines")) companionApi.smartLines(itemId, index) else dev.nitrate.core.playback.SmartLines.NONE
     override suspend fun householdLook(showId: String): dev.nitrate.core.playback.HouseholdLook? =

@@ -513,21 +513,23 @@ class ScreenshotTest {
         compose.onNodeWithText("Changes made to files").performClick()
     }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
-    /** Make a subtitle track: the two kinds, the full track it is made from, what it writes. */
+    /** Make a subtitle track: forced subtitles, the full track it is made from, the audio it goes with, what it writes. */
     @Test fun makeTrack() = shoot("phone-make-track", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }) { actions ->
         dev.nitrate.mobile.ui.MakeTrackDialog(actions, anime) {}
     }
 
-    /** Make a subtitle track, Find lines: what would be written and why, the untranslated line left out, nothing written yet. */
+    /** Make a subtitle track, Find lines: the groups, why each line was picked with its words hidden, one line left out, nothing written yet. */
     @Test fun makeTrackPreview() = shoot("phone-make-track-preview", wholeScreen = true, setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {
-        compose.onNodeWithText("Foreign-language lines").performClick()
         compose.onNodeWithText("Find lines").performClick()
         compose.waitForIdle()
         settle(400)
-        compose.onNodeWithText("3 lines found", substring = true).assertExists()
-        compose.onNodeWithText("heard as another language: 2").assertExists()
-        compose.onNodeWithText("left out", substring = true).assertExists()
-        compose.onNodeWithText("5:12 · We ride at dawn. Tell no one.").assertExists()
+        compose.onNodeWithText("5 lines found", substring = true).assertExists()
+        check(compose.onAllNodesWithText("1 of 1 kept", useUnmergedTree = true).fetchSemanticsNodes().size == 2) { "signs and songs each with how many are kept" }
+        compose.onNodeWithText("hearing-impaired track leaves it untranslated", substring = true).assertExists()
+        compose.onNodeWithText("We ride at dawn. Tell no one.").assertDoesNotExist()
+        compose.onNodeWithText("5:12 · Lines in another language").performScrollTo().performClick()
+        compose.onNodeWithText("4 lines will be written.").assertExists()
+        compose.onNodeWithText("2 of 3 kept").assertExists()
         compose.onNodeWithText("Make track").assertExists()
     }) { actions ->
         dev.nitrate.mobile.ui.MakeTrackDialog(actions, anime) {}

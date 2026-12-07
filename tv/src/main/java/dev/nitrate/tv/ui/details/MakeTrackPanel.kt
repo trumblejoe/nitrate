@@ -2,6 +2,8 @@ package dev.nitrate.tv.ui.details
 
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,16 +26,13 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import dev.nitrate.android.AppContainer
+import dev.nitrate.core.diagnostics.PreviewGroup
 import dev.nitrate.core.diagnostics.TrackFixes
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.SubtitleContent
 import dev.nitrate.core.playback.TrackChoice
 import dev.nitrate.tv.R
 import kotlinx.coroutines.launch
-
-/** Picture-based subtitle codecs: tracks are made from text subtitles only. */
-/** At most this many of the found lines are listed; the rest are counted. */
-private const val PREVIEW_LINES_SHOWN = 12
 
 /** A line's time as the player shows it ("5:12", "1:02:07"). */
 private fun previewTime(ms: Long): String {
@@ -44,41 +43,60 @@ private fun previewTime(ms: Long): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
 }
 
+/** Picture-based subtitle codecs: only Blu-ray ones (PGS) give a track, from the subtitles they mark forced. */
 private val PICTURE_SUBTITLES = setOf("pgssub", "hdmv_pgs_subtitle", "pgs", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub", "dvb_subtitle")
 
+/** What a found line is, in words. */
+@Composable
+private fun groupWords(group: PreviewGroup?): String = stringResource(
+    when (group) {
+        PreviewGroup.SONG -> R.string.make_track_group_song
+        PreviewGroup.FOREIGN -> R.string.make_track_group_foreign
+        PreviewGroup.FORCED -> R.string.make_track_group_forced
+        PreviewGroup.SIGN, null -> R.string.make_track_group_sign
+    },
+)
+
 /**
- * Details page → More → Make a subtitle track… (admins, Companion `trackfixes`): a signs and
- * songs track or a foreign-language lines track made from one of the title's full text subtitle
- * tracks, written beside the video as a forced track. Focus starts on the kind chosen.
+ * Details page → More → Make a subtitle track… (admins, Companion `trackfixes`): a forced track
+ * made from one of the title's full text subtitle tracks for the audio chosen (signs, songs not
+ * sung in the audio's language, and lines spoken in another language), or from a Blu-ray picture
+ * track's own forced subtitles, written beside the video. The lines found are listed first, by
+ * group, with their words hidden until asked for; a group or a single line can be left out before
+ * Make track writes the rest. Focus starts on the first subtitle track.
  */
 @Composable
 internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var setup by remember { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     var sources by remember { mutableStateOf<List<TrackChoice>?>(null) }
     var source by remember { mutableStateOf<Int?>(null) }
-    var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var audio by remember { mutableStateOf<Int?>(null) }
     var pictures by remember { mutableStateOf(emptySet<Int>()) }
-    // A picture track gives only its forced subtitles; a text track signs and songs or foreign lines.
-    LaunchedEffect(source, pictures) {
-        kind = if (source in pictures) TrackFixes.FORCED else if (kind == TrackFixes.FORCED) TrackFixes.SIGNS else kind
-    }
+    // The audio the track goes with, as the Companion would choose it, until the admin picks another.
+    LaunchedEffect(source, setup) { setup?.let { audio = TrackFixes.audioFor(it.source, source) } }
     var finding by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<dev.nitrate.core.diagnostics.TrackPreview?>(null) }
+    var kept by remember { mutableStateOf(emptySet<Int>()) }
+    var showWords by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
     LaunchedEffect(item.id) {
-        val setup = runCatching { container.trackSetup(item) }.getOrNull()
-        val kinds = setup?.labels?.kinds?.values.orEmpty().filter { !it.made }
+        val s = runCatching { container.trackSetup(item) }.getOrNull()
+        val kinds = s?.labels?.kinds?.values.orEmpty().filter { !it.made }
         val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()
         // Blu-ray picture tracks (PGS): their own forced subtitles can be taken out as a track.
         pictures = kinds.filter { it.kind.dialogue && TrackFixes.isPgs(it.stream.codec) }.map { it.stream.index }.toSet()
-        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
+        sources = s?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
         source = sources?.firstOrNull()?.index
+        setup = s
     }
-    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 560) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val picture = source in pictures
+    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 600) {
+        // The found lines can run long: the panel scrolls to follow focus.
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.make_track_title), style = MaterialTheme.typography.headlineSmall)
             val list = sources
             when {
@@ -92,23 +110,51 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     // What would be written, and why; nothing is written until Make track.
                     val found = preview!!
                     Text(pluralStringResource(R.plurals.make_track_found, found.lines.size, found.lines.size), style = MaterialTheme.typography.titleMedium)
-                    found.evidence.forEach { (why, n) -> Text(stringResource(R.string.make_track_reason, why, n), style = MaterialTheme.typography.bodySmall) }
                     found.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    found.lines.take(PREVIEW_LINES_SHOWN).forEach { line ->
-                        Text(stringResource(R.string.make_track_line, previewTime(line.startMs), line.text), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                    // Each group in or out at once.
+                    found.lines.withIndex().groupBy { it.value.kind }.forEach { (group, lines) ->
+                        val places = lines.map { it.index }.toSet()
+                        val all = places.all { it in kept }
+                        ListItem(
+                            selected = all,
+                            onClick = { kept = if (all) kept - places else kept + places },
+                            headlineContent = { Text(groupWords(group)) },
+                            supportingContent = { Text(stringResource(R.string.make_track_group_count, places.count { it in kept }, places.size)) },
+                            trailingContent = if (all) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+                        )
                     }
-                    val more = found.lines.size - PREVIEW_LINES_SHOWN
-                    if (more > 0) Text(pluralStringResource(R.plurals.make_track_more, more, more), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(pluralStringResource(R.plurals.make_track_kept, kept.size, kept.size), style = MaterialTheme.typography.bodyMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(modifier = Modifier.focusRequester(first), onClick = {
+                        Button(enabled = kept.isNotEmpty(), modifier = Modifier.focusRequester(first), onClick = {
                             working = true
                             scope.launch {
-                                result = runCatching { container.makeTrack(item, kind, source!!, found.id) }
-                                    .fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
+                                result = runCatching {
+                                    container.makeTrack(item, TrackFixes.FORCED, source!!, found.id, audio.takeIf { !picture }, TrackFixes.leftOut(found, kept))
+                                }.fold({ context.resources.getQuantityString(R.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
                                 working = false
                             }
                         }) { Text(stringResource(R.string.make_track_go)) }
                         OutlinedButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                    }
+                    if (!picture) {
+                        // The words can give the episode away: hidden until asked for.
+                        ListItem(
+                            selected = showWords,
+                            onClick = { showWords = !showWords },
+                            headlineContent = { Text(stringResource(R.string.make_track_show_words)) },
+                            supportingContent = { Text(stringResource(R.string.make_track_show_words_note)) },
+                            trailingContent = if (showWords) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+                        )
+                        found.lines.forEachIndexed { i, line ->
+                            val keep = i in kept
+                            ListItem(
+                                selected = keep,
+                                onClick = { kept = if (keep) kept - i else kept + i },
+                                headlineContent = { Text(stringResource(R.string.make_track_line_heading, previewTime(line.startMs), groupWords(line.kind))) },
+                                supportingContent = { Text(if (showWords) line.text else line.why, maxLines = 2) },
+                                trailingContent = { Text(stringResource(if (keep) R.string.make_track_line_kept else R.string.make_track_line_left_out), color = if (keep) dev.nitrate.tv.ui.theme.accentText() else MaterialTheme.colorScheme.onSurfaceVariant) },
+                            )
+                        }
                     }
                 }
                 list == null -> Text(stringResource(R.string.working), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -117,26 +163,24 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.close)) }
                 }
                 else -> {
-                    (if (source in pictures) listOf(Triple(TrackFixes.FORCED, R.string.make_track_forced, R.string.make_track_forced_detail))
-                    else listOf(
-                        Triple(TrackFixes.SIGNS, R.string.make_track_signs, R.string.make_track_signs_detail),
-                        Triple(TrackFixes.FOREIGN, R.string.make_track_foreign, R.string.make_track_foreign_detail),
-                    )).forEach { (k, title, detail) ->
-                        ListItem(
-                            selected = kind == k,
-                            onClick = { kind = k },
-                            headlineContent = { Text(stringResource(title)) },
-                            supportingContent = { Text(stringResource(detail)) },
-                            trailingContent = if (kind == k) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
-                            modifier = if (k == TrackFixes.SIGNS || k == TrackFixes.FORCED) Modifier.focusRequester(first) else Modifier,
-                        )
-                    }
-                    list.forEach { choice ->
+                    Text(stringResource(if (picture) R.string.make_track_forced else R.string.make_track_forced_text), style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(if (picture) R.string.make_track_forced_detail else R.string.make_track_forced_text_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    list.forEachIndexed { i, choice ->
                         ListItem(
                             selected = source == choice.index,
                             onClick = { source = choice.index },
                             headlineContent = { Text(stringResource(R.string.make_track_source, choice.title)) },
                             trailingContent = if (source == choice.index) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
+                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                        )
+                    }
+                    // A picture track's forced marks were set for every audio; a text track's lines depend on it.
+                    if (!picture) setup?.audioChoices().orEmpty().forEach { choice ->
+                        ListItem(
+                            selected = audio == choice.index,
+                            onClick = { audio = choice.index },
+                            headlineContent = { Text(stringResource(R.string.make_track_audio, choice.title)) },
+                            trailingContent = if (audio == choice.index) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         )
                     }
                     Text(stringResource(R.string.make_track_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -144,8 +188,8 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                         Button(enabled = source != null, onClick = {
                             finding = true
                             scope.launch {
-                                runCatching { container.previewTrack(item, kind, source!!) }
-                                    .onSuccess { preview = it }
+                                runCatching { container.previewTrack(item, TrackFixes.FORCED, source!!, audio.takeIf { !picture }) }
+                                    .onSuccess { preview = it; kept = it.lines.indices.toSet(); showWords = false }
                                     .onFailure { result = it.message ?: "" }
                                 finding = false
                             }

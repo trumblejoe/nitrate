@@ -110,6 +110,64 @@ public class TrackPickingTests
     }
 
     [Fact]
+    public void TheHearingImpairedTrackDecidesWhetherAForeignLineIsMeantToBeFollowed()
+    {
+        var foreign = new List<PickedCue>
+        {
+            // The SDH track translates it: meant to be followed.
+            new(new RawCue(1000, 3000, "We ride at dawn."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            // The SDH track only describes it, although the full track translates it: not meant to be followed.
+            new(new RawCue(5000, 7000, "Leave him, he is nothing."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            // The SDH track writes it as spoken.
+            new(new RawCue(9000, 11_000, "Where is the money?"), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            // Nothing in the SDH track then: kept.
+            new(new RawCue(13_000, 15_000, "The horses are ready."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            // From an existing forced track: someone chose it.
+            new(new RawCue(17_000, 19_000, "Run."), TrackPicking.FromForcedTrack, Group: TrackPicking.GroupForeign),
+        };
+        var sdh = new List<RawCue>
+        {
+            new(1000, 3000, "[speaking Dothraki] We ride at dawn."),
+            new(5000, 7000, "[speaking Spanish]"),
+            new(9000, 11_000, "MAN: ¿Dónde está el dinero?"),
+            new(17_000, 19_000, "[in Spanish]"),
+        };
+        var (kept, leftOut) = TrackPicking.SdhDecides(foreign, sdh, "eng");
+        Assert.Equal(new[] { "We ride at dawn.", "The horses are ready.", "Run." }, kept.Select(p => p.Cue.Text).ToArray());
+        Assert.Equal(2, leftOut);
+        Assert.Equal(foreign, TrackPicking.SdhDecides(foreign, null, "eng").Kept);
+    }
+
+    [Fact]
+    public void SongsSungInTheAudiosLanguageAreLeftOut()
+    {
+        var japanese = new PickedCue(new RawCue(1000, 5000, "♪ Fly over the sea ♪"), "song", Group: TrackPicking.GroupSong);
+        var english = new PickedCue(new RawCue(6000, 9000, "♪ Hold on to me ♪"), "song", Group: TrackPicking.GroupSong);
+        var music = new PickedCue(new RawCue(10_000, 12_000, "♪ La la la ♪"), "song", Group: TrackPicking.GroupSong);
+        var songs = new[] { japanese, english, music };
+        var heard = new List<(RawCue, Nitrate.Companion.Hosting.Heard)>
+        {
+            (japanese.Cue, new Nitrate.Companion.Hosting.Heard(true, 0.05f)),
+            (english.Cue, new Nitrate.Companion.Hosting.Heard(true, 0.9f)),
+            // No voice heard over the music: kept.
+            (music.Cue, new Nitrate.Companion.Hosting.Heard(false, 0.9f)),
+        };
+        var (kept, leftOut) = TrackPicking.SongsToKeep(songs, heard);
+        Assert.Equal(new[] { japanese, music }, kept);
+        Assert.Equal(1, leftOut);
+        // Not listened to: every song kept.
+        Assert.Equal(songs, TrackPicking.SongsToKeep(songs, null).Kept);
+    }
+
+    [Fact]
+    public void SignsAndSongsAreGroupedApart()
+    {
+        var picked = TrackPicking.Signs(TrackPicking.Read(Srt, "srt").Cues);
+        Assert.Equal(TrackPicking.GroupSong, picked.Single(p => p.Cue.Text.Contains('♪')).Group);
+        Assert.All(picked.Where(p => !p.Cue.Text.Contains('♪')), p => Assert.Equal(TrackPicking.GroupSign, p.Group));
+    }
+
+    [Fact]
     public void ForeignLinesMatchAnExistingForcedTrackByTime()
     {
         var full = new List<RawCue> { new(1000, 2000, "Hello."), new(5000, 6000, "Valar morghulis."), new(9000, 10_000, "Bye.") };

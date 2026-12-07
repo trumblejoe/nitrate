@@ -1,12 +1,25 @@
 package dev.nitrate.mobile.ui
 
-import dev.nitrate.mobile.ui.res.make_track_more
-import dev.nitrate.mobile.ui.res.make_track_line
-import dev.nitrate.mobile.ui.res.make_track_reason
 import dev.nitrate.mobile.ui.res.make_track_found
 import dev.nitrate.mobile.ui.res.make_track_finding
 import dev.nitrate.mobile.ui.res.make_track_find
 import dev.nitrate.core.diagnostics.TrackPreview
+import dev.nitrate.core.diagnostics.PreviewGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import dev.nitrate.mobile.ui.res.make_track_forced_text
+import dev.nitrate.mobile.ui.res.make_track_forced_text_detail
+import dev.nitrate.mobile.ui.res.make_track_audio
+import dev.nitrate.mobile.ui.res.make_track_group_sign
+import dev.nitrate.mobile.ui.res.make_track_group_song
+import dev.nitrate.mobile.ui.res.make_track_group_foreign
+import dev.nitrate.mobile.ui.res.make_track_group_forced
+import dev.nitrate.mobile.ui.res.make_track_group_count
+import dev.nitrate.mobile.ui.res.make_track_show_words
+import dev.nitrate.mobile.ui.res.make_track_show_words_note
+import dev.nitrate.mobile.ui.res.make_track_line_heading
+import dev.nitrate.mobile.ui.res.make_track_kept
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -48,13 +61,9 @@ import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.make_track_done
-import dev.nitrate.mobile.ui.res.make_track_foreign
-import dev.nitrate.mobile.ui.res.make_track_foreign_detail
 import dev.nitrate.mobile.ui.res.make_track_go
 import dev.nitrate.mobile.ui.res.make_track_no_source
 import dev.nitrate.mobile.ui.res.make_track_note
-import dev.nitrate.mobile.ui.res.make_track_signs
-import dev.nitrate.mobile.ui.res.make_track_signs_detail
 import dev.nitrate.mobile.ui.res.make_track_source
 import dev.nitrate.mobile.ui.res.make_track_title
 import dev.nitrate.mobile.ui.res.make_track_working
@@ -63,11 +72,8 @@ import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Picture-based subtitle codecs: tracks are made from text subtitles only. */
+/** Picture-based subtitle codecs: only Blu-ray ones (PGS) give a track, from the subtitles they mark forced. */
 private val PICTURE_SUBTITLES = setOf("pgssub", "hdmv_pgs_subtitle", "pgs", "dvdsub", "dvd_subtitle", "vobsub", "dvbsub", "dvb_subtitle")
-
-/** At most this many of the found lines are listed; the rest are counted. */
-internal const val PREVIEW_LINES_SHOWN = 12
 
 /** A line's time as the player shows it ("5:12", "1:02:07"). */
 internal fun previewTime(ms: Long): String {
@@ -78,38 +84,54 @@ internal fun previewTime(ms: Long): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
 }
 
+/** What a found line is, in words. */
+@Composable
+private fun groupWords(group: PreviewGroup?): String = stringResource(
+    when (group) {
+        PreviewGroup.SONG -> Res.string.make_track_group_song
+        PreviewGroup.FOREIGN -> Res.string.make_track_group_foreign
+        PreviewGroup.FORCED -> Res.string.make_track_group_forced
+        PreviewGroup.SIGN, null -> Res.string.make_track_group_sign
+    },
+)
+
 /**
- * Details page → More → Make a subtitle track… (admins, Companion `trackfixes`): a signs and
- * songs track or a foreign-language lines track made from one of the title's full text subtitle
- * tracks, written beside the video as a forced track. First the lines are found and listed, with
- * why each was picked (Find lines; nothing written), then Make track writes those same lines. The
+ * Details page → More → Make a subtitle track… (admins, Companion `trackfixes`): a forced track
+ * made from one of the title's full text subtitle tracks for the audio chosen (signs, songs not
+ * sung in the audio's language, and lines spoken in another language), or from a Blu-ray picture
+ * track's own forced subtitles, written beside the video. First the lines are found and listed by
+ * group, with why each was picked and the words hidden until asked for (Find lines; nothing
+ * written); a group or a single line can be left out, then Make track writes the rest. The
  * Companion says why when it can't.
  */
 @Composable
 fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    var setup by remember { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
     var sources by remember { mutableStateOf<List<TrackChoice>?>(null) }
     var source by remember { mutableStateOf<Int?>(null) }
-    var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
+    var audio by remember { mutableStateOf<Int?>(null) }
     var pictures by remember { mutableStateOf(emptySet<Int>()) }
-    // A picture track gives only its forced subtitles; a text track signs and songs or foreign lines.
-    LaunchedEffect(source, pictures) {
-        kind = if (source in pictures) TrackFixes.FORCED else if (kind == TrackFixes.FORCED) TrackFixes.SIGNS else kind
-    }
+    // The audio the track goes with, as the Companion would choose it, until the admin picks another.
+    LaunchedEffect(source, setup) { setup?.let { audio = TrackFixes.audioFor(it.source, source) } }
     var finding by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<TrackPreview?>(null) }
+    var kept by remember { mutableStateOf(emptySet<Int>()) }
+    var showWords by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(item.id) {
-        val setup = runCatching { actions.container.trackSetup(item) }.getOrNull()
+        val s = runCatching { actions.container.trackSetup(item) }.getOrNull()
         // The full text subtitle tracks, named by language and kind.
-        val kinds = setup?.labels?.kinds?.values.orEmpty().filter { !it.made }
+        val kinds = s?.labels?.kinds?.values.orEmpty().filter { !it.made }
         val full = kinds.filter { it.kind == SubtitleContent.FULL && it.stream.codec?.lowercase() !in PICTURE_SUBTITLES }.map { it.stream.index }.toSet()
         // Blu-ray picture tracks (PGS): their own forced subtitles can be taken out as a track.
         pictures = kinds.filter { it.kind.dialogue && TrackFixes.isPgs(it.stream.codec) }.map { it.stream.index }.toSet()
-        sources = setup?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
+        sources = s?.subtitleChoices().orEmpty().filter { it.index in full || it.index in pictures }
         source = sources?.firstOrNull()?.index
+        setup = s
     }
+    val picture = source in pictures
     NitrateDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.make_track_title)) },
@@ -123,34 +145,56 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                     finding -> { CircularProgressIndicator(); Text(stringResource(Res.string.make_track_finding)) }
                     found != null -> {
                         Text(pluralStringResource(Res.plurals.make_track_found, found.lines.size, found.lines.size), style = MaterialTheme.typography.titleSmall)
-                        found.evidence.forEach { (why, n) -> Text(stringResource(Res.string.make_track_reason, why, n), style = MaterialTheme.typography.bodySmall) }
                         found.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        found.lines.take(PREVIEW_LINES_SHOWN).forEach { line ->
-                            Text(stringResource(Res.string.make_track_line, previewTime(line.startMs), line.text), style = MaterialTheme.typography.bodyMedium)
+                        // Each group in or out at once.
+                        found.lines.withIndex().groupBy { it.value.kind }.forEach { (group, lines) ->
+                            val places = lines.map { it.index }.toSet()
+                            val all = places.all { it in kept }
+                            ListItem(
+                                modifier = Modifier.toggleable(value = all, role = Role.Checkbox) { kept = if (all) kept - places else kept + places },
+                                leadingContent = { Checkbox(checked = all, onCheckedChange = null) },
+                                headlineContent = { Text(groupWords(group)) },
+                                supportingContent = { Text(stringResource(Res.string.make_track_group_count, places.count { it in kept }, places.size)) },
+                            )
                         }
-                        val more = found.lines.size - PREVIEW_LINES_SHOWN
-                        if (more > 0) Text(pluralStringResource(Res.plurals.make_track_more, more, more), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (!picture) {
+                            // The words can give the episode away: hidden until asked for.
+                            ListItem(
+                                modifier = Modifier.toggleable(value = showWords, role = Role.Switch) { showWords = it },
+                                headlineContent = { Text(stringResource(Res.string.make_track_show_words)) },
+                                supportingContent = { Text(stringResource(Res.string.make_track_show_words_note)) },
+                                trailingContent = { Switch(checked = showWords, onCheckedChange = null) },
+                            )
+                            found.lines.forEachIndexed { i, line ->
+                                val keep = i in kept
+                                ListItem(
+                                    modifier = Modifier.toggleable(value = keep, role = Role.Checkbox) { kept = if (keep) kept - i else kept + i },
+                                    leadingContent = { Checkbox(checked = keep, onCheckedChange = null) },
+                                    headlineContent = { Text(stringResource(Res.string.make_track_line_heading, previewTime(line.startMs), groupWords(line.kind))) },
+                                    supportingContent = { Text(if (showWords) line.text else line.why, maxLines = 2) },
+                                )
+                            }
+                        }
+                        Text(pluralStringResource(Res.plurals.make_track_kept, kept.size, kept.size), style = MaterialTheme.typography.bodyMedium)
                     }
                     list == null -> CircularProgressIndicator()
                     list.isEmpty() -> Text(stringResource(Res.string.make_track_no_source))
                     else -> {
-                        (if (source in pictures) listOf(Triple(TrackFixes.FORCED, Res.string.make_track_forced, Res.string.make_track_forced_detail))
-                        else listOf(
-                            Triple(TrackFixes.SIGNS, Res.string.make_track_signs, Res.string.make_track_signs_detail),
-                            Triple(TrackFixes.FOREIGN, Res.string.make_track_foreign, Res.string.make_track_foreign_detail),
-                        )).forEach { (k, title, detail) ->
-                            ListItem(
-                                modifier = Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
-                                leadingContent = { RadioButton(selected = kind == k, onClick = null) },
-                                headlineContent = { Text(stringResource(title)) },
-                                supportingContent = { Text(stringResource(detail)) },
-                            )
-                        }
+                        Text(stringResource(if (picture) Res.string.make_track_forced else Res.string.make_track_forced_text), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(if (picture) Res.string.make_track_forced_detail else Res.string.make_track_forced_text_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         list.forEach { choice ->
                             ListItem(
                                 modifier = Modifier.selectable(selected = source == choice.index, role = Role.RadioButton) { source = choice.index },
                                 leadingContent = { RadioButton(selected = source == choice.index, onClick = null) },
                                 headlineContent = { Text(stringResource(Res.string.make_track_source, choice.title)) },
+                            )
+                        }
+                        // A picture track's forced marks were set for every audio; a text track's lines depend on it.
+                        if (!picture) setup?.audioChoices().orEmpty().forEach { choice ->
+                            ListItem(
+                                modifier = Modifier.selectable(selected = audio == choice.index, role = Role.RadioButton) { audio = choice.index },
+                                leadingContent = { RadioButton(selected = audio == choice.index, onClick = null) },
+                                headlineContent = { Text(stringResource(Res.string.make_track_audio, choice.title)) },
                             )
                         }
                         Text(stringResource(Res.string.make_track_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -162,19 +206,20 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
             val found = preview
             when {
                 result != null || sources.isNullOrEmpty() -> TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
-                found != null -> TextButton(enabled = !working, onClick = {
+                found != null -> TextButton(enabled = !working && kept.isNotEmpty(), onClick = {
                     working = true
                     scope.launch {
-                        result = runCatching { actions.container.makeTrack(item, kind, source!!, found.id) }
-                            .fold({ getPluralString(Res.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
+                        result = runCatching {
+                            actions.container.makeTrack(item, TrackFixes.FORCED, source!!, found.id, audio.takeIf { !picture }, TrackFixes.leftOut(found, kept))
+                        }.fold({ getPluralString(Res.plurals.make_track_done, it.lines, it.lines) }, { it.message ?: "" })
                         working = false
                     }
                 }) { Text(stringResource(Res.string.make_track_go)) }
                 else -> TextButton(enabled = !finding && source != null, onClick = {
                     finding = true
                     scope.launch {
-                        runCatching { actions.container.previewTrack(item, kind, source!!) }
-                            .onSuccess { preview = it }
+                        runCatching { actions.container.previewTrack(item, TrackFixes.FORCED, source!!, audio.takeIf { !picture }) }
+                            .onSuccess { preview = it; kept = it.lines.indices.toSet(); showWords = false }
                             .onFailure { result = it.message ?: "" }
                         finding = false
                     }
@@ -198,7 +243,6 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
     var episodes by remember { mutableStateOf<List<MediaItem>?>(null) }
     var languages by remember { mutableStateOf<List<String>>(emptyList()) }
     var language by remember { mutableStateOf<String?>(null) }
-    var kind by remember { mutableStateOf(TrackFixes.SIGNS) }
     var batch by remember { mutableStateOf<dev.nitrate.core.diagnostics.TrackBatch?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(item.id) {
@@ -232,17 +276,9 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
                     list == null -> CircularProgressIndicator()
                     list.isEmpty() || languages.isEmpty() -> Text(stringResource(if (list.isEmpty()) Res.string.make_tracks_no_episodes else Res.string.make_tracks_no_language))
                     else -> {
-                        listOf(
-                            Triple(TrackFixes.SIGNS, Res.string.make_track_signs, Res.string.make_track_signs_detail),
-                            Triple(TrackFixes.FOREIGN, Res.string.make_track_foreign, Res.string.make_track_foreign_detail),
-                        ).forEach { (k, title, detail) ->
-                            ListItem(
-                                modifier = Modifier.selectable(selected = kind == k, role = Role.RadioButton) { kind = k },
-                                leadingContent = { RadioButton(selected = kind == k, onClick = null) },
-                                headlineContent = { Text(stringResource(title)) },
-                                supportingContent = { Text(stringResource(detail)) },
-                            )
-                        }
+                        // Each episode's forced track goes with its audio in the subtitles' language.
+                        Text(stringResource(Res.string.make_track_forced_text), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(Res.string.make_track_forced_text_detail), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         languages.forEach { l ->
                             ListItem(
                                 modifier = Modifier.selectable(selected = language == l, role = Role.RadioButton) { language = l },
@@ -260,7 +296,7 @@ fun MakeTracksDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit
             val list = episodes
             if (batch == null && !list.isNullOrEmpty() && languages.isNotEmpty()) TextButton(onClick = {
                 scope.launch {
-                    runCatching { container.startTrackBatch(list, kind, language) }
+                    runCatching { container.startTrackBatch(list, TrackFixes.FORCED, language) }
                         .onSuccess { batch = it }
                         .onFailure { error = it.message }
                 }

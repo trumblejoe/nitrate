@@ -244,10 +244,10 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
         }
     }
 
-    /** Makes a signs and songs ([kind] "signs") or foreign-language lines ("foreign") track from [itemId]'s full subtitle track [sourceIndex], beside the video. */
-    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null): dev.nitrate.core.diagnostics.TrackFix = trackFix {
+    /** Makes a forced track ([kind] "forced") from [itemId]'s subtitle track [sourceIndex] for audio [audioIndex], beside the video, less the preview's lines [leaveOut]. */
+    suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String? = null, audioIndex: Int? = null, leaveOut: List<Int> = emptyList()): dev.nitrate.core.diagnostics.TrackFix = trackFix {
         client.http.post(client.url("Nitrate", "TrackFixes", "Track")) {
-            json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex, previewId))
+            json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex, previewId, audioIndex, leaveOut.takeIf { it.isNotEmpty() }))
             // Listening to the audio for the lines the subtitles leave unsettled takes minutes; the
             // Companion finishes the track even if this stops waiting (it shows under the changes made).
             timeout { requestTimeoutMillis = MAKE_TRACK_WAIT_MS }
@@ -255,10 +255,10 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
     }
 
     /** The lines a track would have (nothing written); its id then makes the track from them. */
-    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int): dev.nitrate.core.diagnostics.TrackPreview =
+    suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int, audioIndex: Int? = null): dev.nitrate.core.diagnostics.TrackPreview =
         JellyfinJson.decodeFromString<dev.nitrate.core.diagnostics.TrackPreview>(refusable {
             client.http.post(client.url("Nitrate", "TrackFixes", "Track", "Preview")) {
-                json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex))
+                json(MakeTrackDto(itemId.replace("-", ""), kind, sourceIndex, audioIndex = audioIndex))
                 timeout { requestTimeoutMillis = MAKE_TRACK_WAIT_MS }
             }
         }.bodyAsText())
@@ -915,7 +915,7 @@ internal data class FixTagsDto(val itemId: String, val changes: List<TagChangeDt
 internal data class SaveStyledDto(val itemId: String, val sourceIndex: Int, val script: String)
 
 @kotlinx.serialization.Serializable
-internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int, val previewId: String? = null)
+internal data class MakeTrackDto(val itemId: String, val kind: String, val sourceIndex: Int, val previewId: String? = null, val audioIndex: Int? = null, val leaveOut: List<Int>? = null)
 
 @kotlinx.serialization.Serializable
 internal data class TrackBatchDto(val itemIds: List<String>, val kind: String, val language: String? = null)
