@@ -139,8 +139,12 @@ public class IntroScanJob : IScheduledTask
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
 
+    /// <summary>An episode reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(2);
+
     private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
+        var run = new Nitrate.Companion.Scanning.TaskRun("Intros", _log, SlowAfter);
         var episodes = Episodes(null);
         _store.KeepOnly(new HashSet<Guid>(episodes.Select(e => e.Id)));
         // Files the library lists but that aren't on disk (moved or renamed, not rescanned yet; a
@@ -178,6 +182,8 @@ public class IntroScanJob : IScheduledTask
                 .Select(season => (Show: show.Order, Season: season))
                 .Where(x => x.Season.Count >= 2 && x.Season.Any(e => wanted.Contains(e.Id))))
             .ToList();
+        run.Looked = episodes.Count;
+        run.AlreadyDone = episodes.Count - wanted.Count - missing.Count;
         var done = 0;
         foreach (var group in work.GroupBy(w => w.Show))
         {
@@ -214,6 +220,7 @@ public class IntroScanJob : IScheduledTask
                 MissingSummary(missing));
         }
 
+        run.Finish();
         progress.Report(100);
     }
 
@@ -262,17 +269,38 @@ public class IntroScanJob : IScheduledTask
                     continue;
                 }
 
+                // In a night's run, the read is timed and limited (Scanning/TaskRun).
+                var run = Nitrate.Companion.Scanning.TaskRun.Current;
+                using var title = run?.Title(Label(e), e.Path, cancellationToken);
+                var token = title?.Token ?? cancellationToken;
                 try
                 {
-                    print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: true, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
+                    print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: true, token), token, priority).ConfigureAwait(false);
                     _store.SavePrint(e.Id, version, print);
                     _failures.Succeeded(e.Id);
+                    if (run != null)
+                    {
+                        run.Read++;
+                    }
+                }
+                catch (OperationCanceledException) when (title?.TimedOut == true)
+                {
+                    // A file that hangs never holds up the night: it waits like one that couldn't be read.
+                    _failures.Failed(e.Id, version, why: title.TimedOutWhy);
+                    _log.LogWarning("Intros: {Episode} ({Path}) was {Why}", Label(e), e.Path, title.TimedOutWhy);
+                    run!.Failed++;
+                    continue;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     // One unreadable file never stops the rest of the season.
                     _failures.Failed(e.Id, version, why: ex.Message);
                     _log.LogWarning("Intros: couldn't read {Episode} ({Path}): {Why}", Label(e), e.Path, ex.Message);
+                    if (run != null)
+                    {
+                        run.Failed++;
+                    }
+
                     continue;
                 }
             }
@@ -282,6 +310,13 @@ public class IntroScanJob : IScheduledTask
         }
 
         var found = IntroFinder.Find(prints);
+        if (Nitrate.Companion.Scanning.TaskRun.Current is { } compared)
+        {
+            compared.Count("seasons compared");
+            compared.Count("episodes with an intro", found.Count(f => f != null));
+            compared.Count("episodes without one", found.Count(f => f == null));
+        }
+
         for (var i = 0; i < kept.Count; i++)
         {
             var e = kept[i];
@@ -322,7 +357,17 @@ public class IntroScanJob : IScheduledTask
                     print = _store.Print(e.Id, VersionOf(e), whole: true);
                     if (print == null && _failures.MayRead(e.Id, VersionOf(e), "whole") && File.Exists(e.Path))
                     {
-                        print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: false, cancellationToken), cancellationToken).ConfigureAwait(false);
+                        using var title = Nitrate.Companion.Scanning.TaskRun.Current?.Title(Label(e) + " (whole, for recaps)", e.Path, cancellationToken);
+                        var token = title?.Token ?? cancellationToken;
+                        try
+                        {
+                            print = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ReadAsync(e, opening: false, token), token).ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException) when (title?.TimedOut == true)
+                        {
+                            throw new TimeoutException(title.TimedOutWhy);
+                        }
+
                         // Kept only for the show's last few episodes, the ones a new episode is compared with.
                         if (show.IndexOf(e) >= show.Count - RecapFrom)
                         {

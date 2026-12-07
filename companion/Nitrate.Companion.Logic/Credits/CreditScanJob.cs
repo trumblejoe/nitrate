@@ -163,19 +163,41 @@ public class CreditScanJob : IScheduledTask
         return true;
     }
 
-    /// <summary>Reads one title the way a night's run does: a missing file noted (not a failure), a failed read remembered with why.</summary>
-    private async Task<bool> ReadNightlyAsync(BaseItem item, string version, CancellationToken cancellationToken, bool priority = false)
+    /// <summary>A title reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(5);
+
+    /// <summary>What reading one title came to.</summary>
+    private enum ReadOutcome
+    {
+        Read,
+        Missing,
+        Failed,
+    }
+
+    /// <summary>
+    /// Reads one title the way a night's run does: a missing file noted (not a failure), a failed
+    /// read remembered with why, as is one [title] stopped for reading too long.
+    /// </summary>
+    private async Task<ReadOutcome> ReadNightlyAsync(BaseItem item, string version, CancellationToken cancellationToken, Nitrate.Companion.Scanning.TitleRead? title = null, bool priority = false)
     {
         if (!File.Exists(item.Path))
         {
             _failures.Missing(item.Id, version);
-            return false;
+            return ReadOutcome.Missing;
         }
 
         try
         {
             await ReadOneAsync(item, version, cancellationToken, priority).ConfigureAwait(false);
             _failures.Succeeded(item.Id);
+            return ReadOutcome.Read;
+        }
+        catch (OperationCanceledException) when (title?.TimedOut == true)
+        {
+            // A file that hangs never holds up the night: it waits like one that couldn't be read.
+            _failures.Failed(item.Id, version, why: title.TimedOutWhy);
+            _log.LogWarning("Credit scenes: {Title} ({Path}) was {Why}", Label(item), item.Path, title.TimedOutWhy);
+            return ReadOutcome.Failed;
         }
         catch (OperationCanceledException)
         {
@@ -186,9 +208,8 @@ public class CreditScanJob : IScheduledTask
             // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
             _failures.Failed(item.Id, version, why: e.Message);
             _log.LogWarning("Credit scenes: couldn't read {Title} ({Path}): {Why}", Label(item), item.Path, e.Message);
+            return ReadOutcome.Failed;
         }
-
-        return true;
     }
 
     /// <summary>The file version a result is kept against.</summary>
@@ -262,35 +283,44 @@ public class CreditScanJob : IScheduledTask
         _store.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
         _failures.KeepOnly(new HashSet<Guid>(all.Select(i => i.Id)));
         var items = InReadingOrder(all.Where(i => !string.IsNullOrEmpty(i.Path) && (i.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond >= MinRuntimeMs)).ToList();
+        var run = new Nitrate.Companion.Scanning.TaskRun("Credit scenes", _log, SlowAfter);
+        // Only the titles not read for their current file count towards the progress shown.
+        var work = items.Where(i => _store.Needs(i.Id, VersionOf(i)) && _failures.MayRead(i.Id, VersionOf(i))).ToList();
+        run.Looked = items.Count;
+        run.AlreadyDone = items.Count - work.Count;
         var missing = new List<BaseItem>();
+        // Only time spent reading counts towards the episodes' allowance, not time waiting for other tasks.
         var onEpisodes = TimeSpan.Zero;
-        var left = 0;
         var done = 0;
-        foreach (var item in items)
+        foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress.Report(100.0 * done++ / Math.Max(1, items.Count));
+            progress.Report(100.0 * done++ / Math.Max(1, work.Count));
             var version = VersionOf(item);
-            if (!_store.Needs(item.Id, version) || !_failures.MayRead(item.Id, version))
-            {
-                continue;
-            }
-
             var episode = !Wanted(item);
             if (episode && onEpisodes >= EpisodeBudget)
             {
                 // The rest wait for the next nights (newest first each night).
-                left++;
+                run.Later++;
                 continue;
             }
 
-            var clock = Stopwatch.StartNew();
-            if (!await ReadNightlyAsync(item, version, cancellationToken).ConfigureAwait(false))
+            using var title = run.Title(Label(item), item.Path, cancellationToken);
+            var outcome = await ReadNightlyAsync(item, version, title.Token, title).ConfigureAwait(false);
+            if (outcome == ReadOutcome.Missing)
             {
                 missing.Add(item);
             }
+            else if (outcome == ReadOutcome.Read)
+            {
+                run.Read++;
+            }
+            else
+            {
+                run.Failed++;
+            }
 
-            onEpisodes += episode ? clock.Elapsed : TimeSpan.Zero;
+            onEpisodes += episode ? title.Held : TimeSpan.Zero;
         }
 
         if (missing.Count > 0)
@@ -301,11 +331,12 @@ public class CreditScanJob : IScheduledTask
                 string.Join(", ", missing.GroupBy(i => i is MediaBrowser.Controller.Entities.TV.Episode e ? e.SeriesName ?? "?" : i.Name).OrderByDescending(g => g.Count()).Take(8).Select(g => g.Key + (g.Count() > 1 ? " " + g.Count().ToString(CultureInfo.InvariantCulture) : string.Empty))));
         }
 
-        if (left > 0)
+        if (run.Later > 0)
         {
-            _log.LogInformation("Credit scenes: {Left} episodes wait for the next nights ({Hours} h a night on episodes)", left, EpisodeBudget.TotalHours);
+            _log.LogInformation("Credit scenes: {Left} episodes wait for the next nights ({Hours} h a night reading episodes)", run.Later, EpisodeBudget.TotalHours);
         }
 
+        run.Finish();
         progress.Report(100);
     }
 

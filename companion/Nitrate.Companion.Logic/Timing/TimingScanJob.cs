@@ -57,6 +57,9 @@ public class TimingScanJob : IScheduledTask
         // One file read at a time across the file-reading tasks: the gate is taken per file (FileReading.Gate).
         RunAsync(progress, cancellationToken);
 
+    /// <summary>A title reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(2);
+
     private async Task RunAsync(IProgress<double> progress, CancellationToken cancellationToken)
     {
         var items = _library.GetItemList(new InternalItemsQuery
@@ -67,25 +70,23 @@ public class TimingScanJob : IScheduledTask
         });
         _store.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
         _failures.KeepOnly(new HashSet<Guid>(items.Select(i => i.Id)));
+        var run = new Nitrate.Companion.Scanning.TaskRun("Timing check", _log, SlowAfter);
+        static string VersionOf(BaseItem item) => item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
+        // Only the titles not checked for their current file count towards the progress shown.
+        var work = items.Where(i => !string.IsNullOrEmpty(i.Path) && File.Exists(i.Path) && _store.Needs(i.Id, VersionOf(i)) && _failures.MayRead(i.Id, VersionOf(i))).ToList();
+        run.Looked = items.Count;
+        run.AlreadyDone = items.Count - work.Count;
         var done = 0;
-        foreach (var item in items)
+        foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress.Report(100.0 * done++ / Math.Max(1, items.Count));
-            if (string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
-            {
-                continue;
-            }
-
-            var version = item.Path + "|" + item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture);
-            if (!_store.Needs(item.Id, version) || !_failures.MayRead(item.Id, version))
-            {
-                continue;
-            }
-
+            progress.Report(100.0 * done++ / Math.Max(1, work.Count));
+            var version = VersionOf(item);
+            using var title = run.Title(item.Name, item.Path, cancellationToken);
+            var token = title.Token;
             try
             {
-                var probe = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ProbeAsync(item.Path, cancellationToken), cancellationToken).ConfigureAwait(false);
+                var probe = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => ProbeAsync(item.Path, token), token).ConfigureAwait(false);
                 var (streams, packets) = TimingFinder.Parse(probe);
                 var issues = TimingFinder.Find(streams, packets).ToList();
                 if (MatroskaIndex.Seekable(item.Path) == false)
@@ -98,7 +99,7 @@ public class TimingScanJob : IScheduledTask
                 BitratePeaks? peaks = null;
                 try
                 {
-                    peaks = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PeaksAsync(item, cancellationToken), cancellationToken).ConfigureAwait(false);
+                    peaks = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => PeaksAsync(item, token), token).ConfigureAwait(false);
                 }
                 catch (Exception e) when (e is not OperationCanceledException)
                 {
@@ -106,6 +107,14 @@ public class TimingScanJob : IScheduledTask
                 }
 
                 _store.Put(item.Id, new TimingResult(version, issues, DateTimeOffset.UtcNow, TimingResult.CurrentFormat, peaks));
+                run.Read++;
+            }
+            catch (OperationCanceledException) when (title.TimedOut)
+            {
+                // A file that hangs never holds up the night: it waits like one that couldn't be read.
+                _failures.Failed(item.Id, version);
+                _log.LogWarning("Timing check: {Name} ({Path}) was {Why}", item.Name, item.Path, title.TimedOutWhy);
+                run.Failed++;
             }
             catch (OperationCanceledException)
             {
@@ -116,9 +125,11 @@ public class TimingScanJob : IScheduledTask
                 // One unreadable file never stops the rest; it waits a day, a week, then a month before another try.
                 _failures.Failed(item.Id, version);
                 _log.LogWarning("Timing check: couldn't read {Name}: {Message}", item.Name, e.Message);
+                run.Failed++;
             }
         }
 
+        run.Finish();
         progress.Report(100);
     }
 

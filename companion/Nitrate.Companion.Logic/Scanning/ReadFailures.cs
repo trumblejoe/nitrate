@@ -239,19 +239,40 @@ public sealed class ReadGate
         return waiter.Task;
     }
 
-    /// <summary>Runs [read] holding the gate.</summary>
+    /// <summary>
+    /// Runs [read] holding the gate. The task run and title in progress (<see cref="TaskRun"/>) are
+    /// told how long it waited and read, and the title's limit only runs while it reads.
+    /// </summary>
     public async Task<T> RunAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken = default, bool priority = false)
     {
+        var run = TaskRun.Current;
+        var title = TaskRun.CurrentTitleRead;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
         using var lease = await EnterAsync(cancellationToken, priority).ConfigureAwait(false);
-        return await read().ConfigureAwait(false);
+        var waited = clock.Elapsed;
+        clock.Restart();
+        title?.Entered();
+        try
+        {
+            return await read().ConfigureAwait(false);
+        }
+        finally
+        {
+            title?.Left(clock.Elapsed);
+            run?.Timed(waited, clock.Elapsed);
+        }
     }
 
-    /// <summary>Runs [read] holding the gate.</summary>
-    public async Task RunAsync(Func<Task> read, CancellationToken cancellationToken = default, bool priority = false)
-    {
-        using var lease = await EnterAsync(cancellationToken, priority).ConfigureAwait(false);
-        await read().ConfigureAwait(false);
-    }
+    /// <summary>Runs [read] holding the gate (see the other <c>RunAsync</c>).</summary>
+    public Task RunAsync(Func<Task> read, CancellationToken cancellationToken = default, bool priority = false) =>
+        RunAsync(
+            async () =>
+            {
+                await read().ConfigureAwait(false);
+                return true;
+            },
+            cancellationToken,
+            priority);
 
     private void Release()
     {

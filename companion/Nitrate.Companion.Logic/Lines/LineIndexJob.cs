@@ -100,33 +100,48 @@ public class LineIndexJob : IScheduledTask
         _trackFailures.KeepOnly(present);
         _facts?.KeepOnly(present);
 
+        var run = new Nitrate.Companion.Scanning.TaskRun("Spoken lines", _log, SlowAfter);
+        // Only the titles with something to do count towards the progress shown.
+        var work = items.Where(i => NeedsWork(i, lines)).ToList();
+        run.Looked = items.Count;
+        run.AlreadyDone = items.Count - work.Count;
         var done = 0;
         var copiesRedone = 0;
-        foreach (var item in items)
+        foreach (var item in work)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            progress.Report(100.0 * done++ / Math.Max(1, items.Count));
-            try
-            {
-                if (copiesRedone < MaxCopiesRedonePerNight && await TidyCopiesAsync(item, cancellationToken).ConfigureAwait(false))
-                {
-                    copiesRedone++;
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                _log.LogWarning("Subtitle copies: couldn't tidy {Name}'s: {Message}", item.Name, e.Message);
-            }
+            progress.Report(100.0 * done++ / Math.Max(1, work.Count));
+            using var title = run.Title(item.Name, item.Path, cancellationToken);
+            var token = title.Token;
+            var failed = false;
 
-            if (lines)
+            // Each step: one that fails, or a title stopped for reading too long, never stops the rest.
+            async Task Step(Func<Task> step, string what)
             {
+                if (title.TimedOut)
+                {
+                    return;
+                }
+
                 try
                 {
-                    await IndexAsync(item, cancellationToken).ConfigureAwait(false);
+                    await step().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (title.TimedOut)
+                {
+                    // It waits a day, a week, then a month, like a file that couldn't be read.
+                    failed = true;
+                    if (ToIndex(item) is { } index)
+                    {
+                        _failures.Failed(item.Id, index.Version, why: title.TimedOutWhy);
+                    }
+
+                    if (ToMeasure(item) && FactsVersion(item) is { } facts)
+                    {
+                        _trackFailures.Failed(item.Id, facts.Version, why: title.TimedOutWhy);
+                    }
+
+                    _log.LogWarning("Spoken lines: {Name} ({Path}) was {Why}", item.Name, item.Path, title.TimedOutWhy);
                 }
                 catch (OperationCanceledException)
                 {
@@ -134,27 +149,47 @@ public class LineIndexJob : IScheduledTask
                 }
                 catch (Exception e)
                 {
-                    // One unreadable file never stops the rest.
-                    _log.LogWarning("Spoken lines: couldn't read {Name}'s subtitles: {Message}", item.Name, e.Message);
+                    failed = true;
+                    _log.LogWarning("{What} {Name}'s subtitles: {Message}", what, item.Name, e.Message);
                 }
             }
 
-            try
+            await Step(
+                async () =>
+                {
+                    if (copiesRedone < MaxCopiesRedonePerNight && await TidyCopiesAsync(item, token).ConfigureAwait(false))
+                    {
+                        copiesRedone++;
+                    }
+                },
+                "Subtitle copies: couldn't tidy").ConfigureAwait(false);
+            if (lines)
             {
-                await MeasureTracksAsync(item, cancellationToken).ConfigureAwait(false);
+                await Step(() => IndexAsync(item, token), "Spoken lines: couldn't read").ConfigureAwait(false);
             }
-            catch (OperationCanceledException)
+
+            await Step(() => MeasureTracksAsync(item, token), "Track kinds: couldn't measure").ConfigureAwait(false);
+            if (failed)
             {
-                throw;
+                run.Failed++;
             }
-            catch (Exception e)
+            else if (title.Reads > 0)
             {
-                _log.LogWarning("Track kinds: couldn't measure {Name}'s subtitles: {Message}", item.Name, e.Message);
+                run.Read++;
+            }
+            else
+            {
+                // Nothing needed reading after all (copies only recorded, say).
+                run.AlreadyDone++;
             }
         }
 
+        run.Finish();
         progress.Report(100);
     }
+
+    /// <summary>A title reading for longer than this (or longer still for a large file) is named as slow in the log.</summary>
+    public static readonly TimeSpan SlowAfter = TimeSpan.FromMinutes(2);
 
     /// <summary>At most this many titles a night have an ASS track read again to replace an SRT copy (the first nights after the change).</summary>
     public const int MaxCopiesRedonePerNight = 100;
@@ -181,18 +216,12 @@ public class LineIndexJob : IScheduledTask
     /// </summary>
     public async Task<bool> TidyCopiesAsync(BaseItem item, CancellationToken cancellationToken)
     {
-        if (_paths == null || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        if (CopiesToTidy(item) is not { } tidy || _paths == null)
         {
             return false;
         }
 
-        var key = item.Id.ToString("N", CultureInfo.InvariantCulture);
-        var embedded = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsExternal).ToList();
-        var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(embedded.Select(s => $"{s.Index}:{s.Codec}")));
-        if (_db.Record(CopiesKind, "server", key) is { } kept && System.Text.Json.JsonSerializer.Deserialize<CopiesRecord>(kept)?.Version == version)
-        {
-            return false;
-        }
+        var (key, embedded, version) = tidy;
 
         string? Copy(int index, string ext) => CachedCandidates(_paths, key, index, new[] { ext }).FirstOrDefault(File.Exists);
         var redo = SrtOnlyAss(embedded.Select(s => (s.Index, (string?)s.Codec)), (i, ext) => Copy(i, ext) != null);
@@ -220,23 +249,57 @@ public class LineIndexJob : IScheduledTask
         return redo.Count > 0;
     }
 
-    /// <summary>Reads one title's subtitles, unless they're unchanged since last time.</summary>
-    public async Task IndexAsync(BaseItem item, CancellationToken cancellationToken)
+    /// <summary>
+    /// [item]'s copies to tidy (its id as the copies are kept, its embedded text tracks, their
+    /// version), or null when there's nothing to do: done for this version already, or no file.
+    /// </summary>
+    private (string Key, List<MediaStream> Embedded, string Version)? CopiesToTidy(BaseItem item)
+    {
+        if (_paths == null || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        {
+            return null;
+        }
+
+        var key = item.Id.ToString("N", CultureInfo.InvariantCulture);
+        var embedded = _sources.GetMediaStreams(item.Id).Where(s => s.Type == MediaStreamType.Subtitle && s.IsTextSubtitleStream && !s.IsExternal).ToList();
+        var version = string.Join(';', new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(embedded.Select(s => $"{s.Index}:{s.Codec}")));
+        return _db.Record(CopiesKind, "server", key) is { } kept && System.Text.Json.JsonSerializer.Deserialize<CopiesRecord>(kept)?.Version == version
+            ? null
+            : (key, embedded, version);
+    }
+
+    /// <summary>[item]'s subtitle tracks to index and their version, or null when they're indexed for this version already (or can't be read).</summary>
+    private (IReadOnlyList<MediaStream> Streams, string Version)? ToIndex(BaseItem item)
     {
         // A file the library still lists but that's gone from disk (renamed or replaced, not yet
         // rescanned) isn't asked about: the server's extraction would only fail on it.
         if (Readable(item.Path, Pick(_sources.GetMediaStreams(item.Id)), File.Exists) is not { } streams)
         {
-            return;
+            return null;
         }
 
         var version = string.Join(
             ';',
             new[] { item.DateModified.Ticks.ToString(CultureInfo.InvariantCulture) }.Concat(streams.Select(s => $"{s.Index}:{s.Language}:{s.Path}")));
-        if (!_index.NeedsIndex(item.Id, version) || !_failures.MayRead(item.Id, version))
+        return !_index.NeedsIndex(item.Id, version) || !_failures.MayRead(item.Id, version) ? null : (streams, version);
+    }
+
+    /// <summary>Whether [item]'s tracks need measuring for their current version.</summary>
+    private bool ToMeasure(BaseItem item) =>
+        _facts != null && FactsVersion(item) is { } read && _facts.Needs(item.Id, read.Version) && _trackFailures.MayRead(item.Id, read.Version);
+
+    /// <summary>Whether a night's run has anything to do for [item] (its copies, its spoken lines when [lines], its track kinds).</summary>
+    private bool NeedsWork(BaseItem item, bool lines) => CopiesToTidy(item) != null || (lines && ToIndex(item) != null) || ToMeasure(item);
+
+    /// <summary>Reads one title's subtitles, unless they're unchanged since last time.</summary>
+    public async Task IndexAsync(BaseItem item, CancellationToken cancellationToken)
+    {
+        if (ToIndex(item) is not { } wanted)
         {
             return;
         }
+
+        var (streams, version) = wanted;
 
         try
         {
