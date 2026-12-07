@@ -35,7 +35,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Movie night: a background notification for "asked" on phones with the app closed (like watch group requests), the queue playing on by itself after the winner (Up Next from tonight's queue), guests seeing the night's posters blurred like spoilers when an account here hides spoilers, and a Companion "room fit" score from everyone here's diary ratings (anonymous).
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.
-- Foreign-language lines the audience is not meant to follow, beyond what the hearing-impaired track and leaving out single lines settle: the studio's own forced track from other episodes or versions leaving out a speaker's lines, matched by voice; forced subtitles marked "foreign parts only" from OpenSubtitles (needs an API key and sends the titles owned to an outside service: only if the owner wants that).
+- Foreign-language lines the audience is not meant to follow, beyond what the hearing-impaired track and leaving out single lines settle: the studio's own forced track from other episodes or versions leaving out a speaker's lines, matched by voice.
 
 ## Windows, not done yet
 
