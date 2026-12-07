@@ -1124,8 +1124,11 @@ class FakeServer : MediaServer {
         size = 3_200_000_000, defaultAudioIndex = 1, defaultSubtitleIndex = -1, defaultsKnown = true,
     )
 
+    /** The plan a play gets (playback tests), from the item, whether the server was asked to convert, and the subtitle asked for; each ask is kept in [playbackAsks]. */
+    var playbackPlanFor: ((itemId: String, forceTranscode: Boolean, subtitleIndex: Int?) -> PlaybackPlan)? = null
+    val playbackAsks = mutableListOf<Pair<Boolean, Int?>>()
     override suspend fun resolvePlayback(itemId: String, isAudio: Boolean, startMs: Long, forceTranscode: Boolean, audioIndex: Int?, subtitleIndex: Int?, mediaSourceId: String?, deviceCaps: dev.nitrate.core.playback.DeviceCapabilities?, convert: Set<String>, maxBitrate: Int?, repackage: Boolean): PlaybackPlan =
-        error("not used in screenshots")
+        playbackPlanFor?.let { plan -> playbackAsks += forceTranscode to subtitleIndex; plan(itemId, forceTranscode, subtitleIndex) } ?: error("not used in screenshots")
     override suspend fun reportStart(plan: PlaybackPlan, positionMs: Long) = Unit
     override suspend fun reportProgress(plan: PlaybackPlan, positionMs: Long, isPaused: Boolean) = Unit
     override fun reportStopped(plan: PlaybackPlan, positionMs: Long) = Unit

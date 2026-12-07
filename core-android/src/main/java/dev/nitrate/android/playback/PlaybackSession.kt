@@ -906,6 +906,25 @@ class PlaybackSession(
                 return
             }
             val at = exo.currentPosition
+            // A file the server can't find (404): converting can't help, as the server can't read it either.
+            val missing = (e.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException)?.takeIf { it.responseCode == 404 || it.responseCode == 410 }
+            if (missing != null) {
+                val uri = missing.dataSpec.uri.toString()
+                val subtitle = failed.externalSubtitles.firstOrNull { it.url.substringBefore('?') == uri.substringBefore('?') }
+                if (subtitle != null) {
+                    // A subtitle file gone (removed or renamed since the last library scan): the play goes on without it.
+                    log("The subtitle file for track ${subtitle.streamIndex} is missing on the server (404): playing on without subtitles")
+                    showNotice("The subtitle file for this track is missing on the server, so this plays without subtitles. Scanning the library in Jellyfin brings the list of subtitles up to date.")
+                    server.reportStopped(failed, at)
+                    _plan.value = null
+                    restart(at, forceTranscode = false, audioIndex = failed.audioIndex, subtitleIndex = -1)
+                    return
+                }
+                log("The file is missing on the server (404 for ${uri.substringBefore('?').substringAfterLast("/Videos/").take(80)}): not converted, as the server can't read it either")
+                scope.launch { runCatching { server.reportProblem(failed.itemId, failed = true, reason = "File missing on the server") } }
+                _error.value = "This file is missing on the server. It may have been moved, renamed or replaced since the library was last scanned; scanning the library in Jellyfin finds it again."
+                return
+            }
             if (e.errorCode in DECODER_ERRORS && failed.method == PlayMethod.DIRECT_PLAY) {
                 val renderer = (e as? ExoPlaybackException)?.takeIf { it.type == ExoPlaybackException.TYPE_RENDERER }
                 val videoFailed = !MimeTypes.isAudio(renderer?.rendererFormat?.sampleMimeType)
