@@ -175,6 +175,8 @@ internal fun MediaStreamDto.toMediaStream() = MediaStream(
     language = language,
     title = displayTitle,
     fileTitle = title?.takeIf { it.isNotBlank() },
+    // Only the file's own name, and only for a file beside the video: it can tell apart two tracks that look the same.
+    fileName = path?.takeIf { isExternal }?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() },
     isDefault = isDefault,
     isForced = isForced,
     isExternal = isExternal,

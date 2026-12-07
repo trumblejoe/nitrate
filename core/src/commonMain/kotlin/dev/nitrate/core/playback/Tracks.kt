@@ -110,7 +110,7 @@ fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
 fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
     labels ?: return subtitleChoices()
     val off = TrackChoice(-1, "Off")
-    return listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
+    return told(listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
         val known = labels.kinds[s.index]
         val kind = known?.kind
         val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
@@ -137,7 +137,7 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
             name = s.fileTitle?.trim()?.takeIf { it.isNotEmpty() },
             madeFix = known?.madeFix,
         )
-    }
+    })
 }
 
 private fun languagePill(s: MediaStream): List<TrackPill> = listOfNotNull(Languages.normal(s.language)?.let { TrackPill.Language(it) })
@@ -149,7 +149,31 @@ fun PlaybackPlan.subtitleChoices(): List<TrackChoice> = source.subtitleChoices()
 fun MediaSource.audioChoices(): List<TrackChoice> = streams.filter { it.kind == StreamKind.AUDIO }.map { it.toChoice() }
 
 fun MediaSource.subtitleChoices(): List<TrackChoice> =
-    listOf(TrackChoice(-1, "Off")) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() }
+    told(listOf(TrackChoice(-1, "Off")) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() })
+
+/**
+ * [choices] with any that would look the same as another (the same labels and title: two fansub
+ * groups' files both titled "English", or untitled) told apart by their external file's own words,
+ * what's left of its name after the part the files share and the extension ("Episode 01.en.Commie.ass"
+ * beside "Episode 01.en.Erai.ass": "Commie" and "Erai"). Choices that already differ are left as they are.
+ */
+fun MediaSource.told(choices: List<TrackChoice>): List<TrackChoice> {
+    val fileNames = streams.filter { it.kind == StreamKind.SUBTITLE }.associate { it.index to it.fileName }
+    val alike = choices.filter { it.index >= 0 }.groupBy { it.pills to it.name }.values.filter { it.size > 1 }
+    if (alike.isEmpty()) return choices
+    val words = mutableMapOf<Int, String>()
+    for (group in alike) {
+        val parts = group.mapNotNull { c -> fileNames[c.index]?.let { c.index to it.substringBeforeLast('.').split('.') } }.toMap()
+        if (parts.size < 2) continue
+        val shared = parts.values.reduce { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }.size
+        for ((index, segments) in parts) {
+            // Nothing left after the shared part: the last shared word ("en"), so it still says something.
+            val own = segments.drop(shared).joinToString(".").ifEmpty { segments.lastOrNull().orEmpty() }
+            if (own.isNotBlank()) words[index] = own
+        }
+    }
+    return choices.map { c -> words[c.index]?.let { own -> c.copy(name = listOfNotNull(c.name, own).joinToString(" · ")) } ?: c }
+}
 
 /** A short name for stream [index] ("Japanese · 5.1", "English (Signs)"), or "Off" for -1. */
 fun MediaSource.trackName(index: Int?): String {

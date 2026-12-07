@@ -25,6 +25,8 @@ data class MediaStream(
     val title: String? = null,
     /** The track's own title in the file ("Latin America", "English (SDH)"), when it has one; [title] is the server's name built from it and the flags. */
     val fileTitle: String? = null,
+    /** An external track's file name on the server ("Episode 01.en.Commie.ass"), for telling apart tracks that otherwise look the same. */
+    val fileName: String? = null,
     val isDefault: Boolean = false,
     val isForced: Boolean = false,
     val isExternal: Boolean = false,

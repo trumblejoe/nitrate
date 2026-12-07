@@ -129,6 +129,8 @@ internal data class MediaStreamDto(
     val displayTitle: String? = null,
     /** The track's own title in the file (the server's DisplayTitle is built from it and the flags). */
     val title: String? = null,
+    /** An external track's file on the server. */
+    val path: String? = null,
     val isDefault: Boolean = false,
     val isForced: Boolean = false,
     val isExternal: Boolean = false,
