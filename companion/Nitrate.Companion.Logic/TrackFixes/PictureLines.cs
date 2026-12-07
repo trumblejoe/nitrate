@@ -77,7 +77,7 @@ public class PictureLines
     public record CutsRecord(string Version, IReadOnlyList<long> Cuts);
 
     /// <summary>The reading's own version: a reading made before it changed (signs without their finish) is made again.</summary>
-    public const string Reading = "r3";
+    public const string Reading = "r4";
 
     /// <summary>A title's version as read: when it changed and its streams (another file, or tracks added, reads it again), and how it was read.</summary>
     public static string VersionOf(BaseItem item, IEnumerable<MediaStream> streams) =>
@@ -142,6 +142,12 @@ public class PictureLines
     /// </summary>
     public void Ask(Guid itemId, int index)
     {
+        // The show is watched in a smart look: its next episodes are read overnight before others.
+        if (_library.GetItemById(itemId) is MediaBrowser.Controller.Entities.TV.Episode { SeriesId: var series } && series != Guid.Empty)
+        {
+            _db.PutRecord(ShowsKind, Owner, series.ToString("N", CultureInfo.InvariantCulture), "{}", _time.GetUtcNow().ToUnixTimeMilliseconds());
+        }
+
         if (_encoder == null || !_asked.TryAdd(SignsKey(itemId, index), 0))
         {
             return;
@@ -227,12 +233,27 @@ public class PictureLines
                 var output = new List<SignPlaceOut>();
                 foreach (var line in lines)
                 {
-                    var found = new List<TextBox?>();
+                    var frames = new List<byte[]?>();
+                    var all = new List<IReadOnlyList<TextBox>>();
                     foreach (var share in SignPlacing.Moments)
                     {
                         var at = line.StartMs + (long)((line.EndMs - line.StartMs) * share);
                         var rgb = await FrameAsync(item.Path, at, cancellationToken).ConfigureAwait(false);
-                        found.Add(rgb == null ? null : PictureText.Find(rgb, null, PictureText.Width, PictureText.Height, aspect));
+                        frames.Add(rgb);
+                        all.Add(rgb == null ? Array.Empty<TextBox>() : PictureText.FindAll(rgb, null, PictureText.Width, PictureText.Height, aspect));
+                    }
+
+                    // The strongest writing at each moment; with several pieces on screen, the one that
+                    // appeared with the line (not there just before it began).
+                    IReadOnlyList<TextBox?> found = all.Select(a => a.FirstOrDefault()).ToList();
+                    if (all.Any(a => a.Count > 1))
+                    {
+                        var before = await FrameAsync(item.Path, Math.Max(0, line.StartMs - SignPlacing.BeforeMs), cancellationToken).ConfigureAwait(false);
+                        var there = before == null ? Array.Empty<TextBox>() : PictureText.FindAll(before, null, PictureText.Width, PictureText.Height, aspect);
+                        if (SignPlacing.Appeared(there, all) is { } picks && picks.Count(p => p != null) >= 2)
+                        {
+                            found = picks;
+                        }
                     }
 
                     var seen = found.Where(f => f != null).Select(f => f!).ToList();
@@ -260,11 +281,24 @@ public class PictureLines
 
                     if (placed == null)
                     {
+                        // Not placed for sure: only which side the clearest writing was on, for the line's plain place.
+                        if (seen.OrderByDescending(b => b.Score).FirstOrDefault() is { } near)
+                        {
+                            output.Add(new SignPlaceOut(line.StartMs, line.EndMs, Math.Round(near.X, 4), Math.Round(near.Y, 4), Math.Round(near.Length, 4), Math.Round(near.Thick, 4), 0, SignPlacing.Hex(near.Ink), SignPlacing.Hex(near.Back), Near: true));
+                        }
+
                         continue;
                     }
 
                     // The lettering's style and curve, from a close, level crop at its clearest moment.
-                    var clearest = found.Select((f, i) => (Box: f, At: SignPlacing.Moments[i])).Where(f => f.Box != null).OrderByDescending(f => f.Box!.Score).First();
+                    var clearest = found.Select((f, i) => (Box: f, At: SignPlacing.Moments[i], Frame: frames[i])).Where(f => f.Box != null).OrderByDescending(f => f.Box!.Score).First();
+
+                    // Writing in a box or bubble (a message, a caption card): the translation goes beside it, in a like box.
+                    if (placed.Path == null && placed.X2 == null && clearest.Frame != null && PictureText.Bubble(clearest.Frame, PictureText.Width, PictureText.Height, clearest.Box!) is { } bubble)
+                    {
+                        placed = placed with { BubbleTop = bubble.Top, BubbleBottom = bubble.Bottom };
+                    }
+
                     var clearestAt = line.StartMs + (long)((line.EndMs - line.StartMs) * clearest.At);
                     var crop = await RunAsync(PictureFace.CropArguments(item.Path, clearestAt, clearest.Box!, sourceWidth, sourceHeight, out var cropWidth), null, cancellationToken).ConfigureAwait(false);
                     if (crop.Length == cropWidth * PictureFace.Height && PictureFace.Read(crop, cropWidth, PictureFace.Height) is { } face)
@@ -280,7 +314,9 @@ public class PictureLines
             cancellationToken,
             priority).ConfigureAwait(false);
         Put(SignsKey(itemId, index), new SignsRecord(version, placed));
-        _log.LogInformation("Smart subtitles: placed {Placed} of {Signs} sign lines on {Name}'s pictures", placed.Count, lines.Count, item.Name);
+        _log.LogInformation(
+            "Smart subtitles: placed {Placed} of {Signs} sign lines on {Name}'s pictures ({Bubbles} beside a box or bubble, {Near} only by side)",
+            placed.Count(p => !p.Near), lines.Count, item.Name, placed.Count(p => p.BubbleTop != null), placed.Count(p => p.Near));
     }
 
     /// <summary>
@@ -295,10 +331,14 @@ public class PictureLines
             .Take(MaxSigns)
             .ToList();
 
+    /// <summary>The record kind naming the shows someone watches in a smart look (their next episodes are read first).</summary>
+    public const string ShowsKind = "smartshows";
+
     /// <summary>
-    /// Reads ahead overnight (after "Index spoken lines"): the newest films and episodes with a plain
-    /// text track not read yet, each household language's track, within <see cref="NightTitles"/> and
-    /// <see cref="NightBudget"/>.
+    /// Reads ahead overnight (after "Index spoken lines"): first the episodes, in order, of shows
+    /// someone watches in a smart look (so a new episode is typeset the first time it's watched),
+    /// then the newest films and episodes with a plain text track not read yet; each household
+    /// language's track, within <see cref="NightTitles"/> and <see cref="NightBudget"/>.
     /// </summary>
     public async Task NightAsync(CancellationToken cancellationToken)
     {
@@ -308,7 +348,15 @@ public class PictureLines
         }
 
         var until = _time.GetUtcNow() + NightBudget;
-        var items = _library.GetItemList(new InternalItemsQuery
+        var shows = _db.Records(ShowsKind, Owner).Select(r => Guid.TryParse(r.Key, out var id) ? id : Guid.Empty).Where(id => id != Guid.Empty).ToList();
+        var watched = shows.SelectMany(show => _library.GetItemList(new InternalItemsQuery
+        {
+            AncestorIds = new[] { show },
+            IncludeItemTypes = new[] { BaseItemKind.Episode },
+            Recursive = true,
+            IsVirtualItem = false,
+        }).OrderBy(e => e.ParentIndexNumber ?? 0).ThenBy(e => e.IndexNumber ?? 0));
+        var newest = _library.GetItemList(new InternalItemsQuery
         {
             IncludeItemTypes = new[] { BaseItemKind.Movie, BaseItemKind.Episode },
             Recursive = true,
@@ -316,6 +364,7 @@ public class PictureLines
             OrderBy = new[] { (ItemSortBy.DateCreated, Jellyfin.Database.Implementations.Enums.SortOrder.Descending) },
             Limit = 400,
         });
+        var items = watched.Concat(newest).DistinctBy(i => i.Id).ToList();
         var read = 0;
         foreach (var item in items)
         {

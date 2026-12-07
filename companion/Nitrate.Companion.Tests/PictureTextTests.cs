@@ -233,6 +233,57 @@ public class PictureTextTests
         };
         Assert.Equal(new long[] { 3_000, 6_000 }, PictureLines.SignLines(cues).Select(c => c.StartMs));
     }
+    /// <summary>[rgb] with a rectangle's outline, two pixels wide, in [colour] (a message bubble's edge).</summary>
+    private static byte[] Outline(byte[] rgb, int x0, int y0, int x1, int y1, (int R, int G, int B) colour)
+    {
+        for (var y = y0; y <= y1; y++)
+        {
+            for (var x = x0; x <= x1; x++)
+            {
+                if (y - y0 < 2 || y1 - y < 2 || x - x0 < 2 || x1 - x < 2)
+                {
+                    var i = ((y * W) + x) * 3;
+                    (rgb[i], rgb[i + 1], rgb[i + 2]) = ((byte)colour.R, (byte)colour.G, (byte)colour.B);
+                }
+            }
+        }
+
+        return rgb;
+    }
+
+    [Fact]
+    public void WritingInABubbleIsToldFromWritingStandingFree()
+    {
+        var free = Frame((30, 30, 30), (240, 240, 240), 240, 150, 8);
+        var box = PictureText.Find(free, null, W, H)!;
+        Assert.Null(PictureText.Bubble(free, W, H, box));
+
+        // The same message inside a bubble's outline, a little above and below it.
+        var bubble = Outline(Frame((30, 30, 30), (240, 240, 240), 240, 150, 8), 180, 134, 300, 166, (240, 240, 240));
+        var inBubble = PictureText.Find(bubble, null, W, H)!;
+        var edges = PictureText.Bubble(bubble, W, H, inBubble);
+        Assert.NotNull(edges);
+        Assert.InRange(edges!.Value.Top, 0.48, 0.51);
+        Assert.InRange(edges.Value.Bottom, 0.60, 0.63);
+    }
+
+    [Fact]
+    public void TheWritingThatAppearedWithTheLineIsTheOneItTranslates()
+    {
+        // Three chat messages already on screen at the left; Karube's new one appears at the right with the line.
+        var old1 = new TextBox(0.25, 0.30, 0.15, 0.05, 0, 0xFFFFFF, 0x202020, 9);
+        var old2 = new TextBox(0.25, 0.45, 0.20, 0.05, 0, 0xFFFFFF, 0x202020, 8);
+        var old3 = new TextBox(0.25, 0.60, 0.22, 0.05, 0, 0xFFFFFF, 0x202020, 7);
+        var fresh = new TextBox(0.78, 0.62, 0.20, 0.05, 0, 0xFFFFFF, 0x202020, 5);
+        IReadOnlyList<TextBox> moment = new[] { old1, old2, old3, fresh };
+        var picks = SignPlacing.Appeared(new[] { old1, old2, old3 }, new[] { moment, moment, moment });
+        Assert.NotNull(picks);
+        Assert.All(picks!, p => Assert.Equal(fresh, p));
+        Assert.NotNull(SignPlacing.Place(0, 3000, picks!));
+
+        // Nothing new: no pick, so the strongest writing is used as before.
+        Assert.Null(SignPlacing.Appeared(new[] { old1, old2, old3, fresh }, new[] { moment, moment, moment }));
+    }
 }
 
 /// <summary>
@@ -302,4 +353,5 @@ public class PictureLinesFfmpegTests
         var cuts = SceneCuts.Tidy(log.Select(Nitrate.Companion.Credits.CreditScanJob.ShowInfoTime).Where(t => t != null).Select(t => (long)Math.Round(t!.Value * 1000)));
         Assert.Equal(new long[] { 4_000, 8_000 }, cuts);
     }
+
 }

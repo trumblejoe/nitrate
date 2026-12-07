@@ -452,3 +452,39 @@ class LineBreaksAndSoundsTest {
         assertEquals("53", style[19])
     }
 }
+
+class SignFallbackAndBubblesTest {
+    private val sign = SmartCue(10_000, 13_000, "KARUBE:\nYOU SHOULD WORK, CHOTA. YOU ARE POOR")
+
+    @Test fun `a speaker's name is set smaller above the words`() {
+        assertEquals("{\\fs35}KARUBE:{\\fs50}\\NYOU SHOULD WORK", SmartSubtitles.smallLabel("KARUBE:\\NYOU SHOULD WORK", 50))
+        // No name on its own line: unchanged.
+        assertEquals("CLOSED", SmartSubtitles.smallLabel("CLOSED", 50))
+    }
+
+    @Test fun `a sign not placed for sure takes the side its writing was on`() {
+        assertEquals("\\an9", SmartSubtitles.nearPlace(SignPlace(0, 1, x = 0.8, y = 0.7, length = 0.2, thick = 0.05, near = true)))
+        assertEquals("\\an7", SmartSubtitles.nearPlace(SignPlace(0, 1, x = 0.2, y = 0.5, length = 0.2, thick = 0.05, near = true)))
+        // Writing near the top: just under it.
+        assertTrue(SmartSubtitles.nearPlace(SignPlace(0, 1, x = 0.5, y = 0.1, length = 0.2, thick = 0.05, near = true)).startsWith("\\an8\\pos(960,"))
+    }
+
+    @Test fun `the fallback is caption lettering, not a plain box, and a near sign isn't typeset`() {
+        val near = SignPlace(10_000, 13_000, x = 0.8, y = 0.75, length = 0.2, thick = 0.05, near = true)
+        val ass = SmartSubtitles.toAss(listOf(sign), SmartLines(signs = listOf(near)), SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN)
+        val style = ass.lines().single { it.startsWith("Style: Sign,") }.split(",")
+        assertEquals("1", style[15])
+        val line = ass.lines().single { "YOU SHOULD WORK" in it }
+        assertTrue(",Sign,," in line && "{\\an9}" in line && "{\\fs" in line, line)
+    }
+
+    @Test fun `writing in a bubble gets its translation beside it, in a box of its colours`() {
+        val bubble = SignPlace(10_000, 13_000, x = 0.75, y = 0.72, length = 0.2, thick = 0.05, ink = "#FFFFFF", back = "#202020", bubbleTop = 0.68, bubbleBottom = 0.76)
+        val line = SmartSubtitles.toAss(listOf(sign), SmartLines(signs = listOf(bubble)), SubtitleStyle(), SubtitleLook.SMART, ShowLook.PLAIN).lines().single { "YOU SHOULD WORK" in it }
+        assertTrue(",Bubble,," in line, line)
+        // Under the bubble (0.76 of 1080 is 821, plus the gap), centred on the writing.
+        assertTrue("\\an8\\pos(1440,839)" in line, line)
+        assertTrue("\\3c&H00202020" in line || "\\3c&H202020" in line, line)
+    }
+}
+

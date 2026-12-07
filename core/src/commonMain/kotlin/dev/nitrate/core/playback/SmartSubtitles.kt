@@ -164,6 +164,12 @@ data class SignPlace(
     val face: String? = null,
     /** How deep the lettering curves (a share of the frame's height; above 0 the middle sits lower). */
     val sag: Double = 0.0,
+    /** The top of the box or speech bubble the writing sits in (a message, a caption card; a share of the frame's height), if it does. */
+    val bubbleTop: Double? = null,
+    /** The bottom of that box or bubble. */
+    val bubbleBottom: Double? = null,
+    /** Not placed for sure: only where the clearest writing was ([x], [y], [thick]), for the side the line's plain place takes. */
+    val near: Boolean = false,
 ) {
     /** The typeface matching the sign's lettering, or null to keep the show's. */
     val font: SubtitleFont? get() = when (face) {
@@ -197,7 +203,10 @@ data class SmartLines(
     val lowText: List<LineSpan> get() = spans.filter { it.kind == LineSpan.LOW_TEXT }
 
     /** The sign placement read for [cue] (the same line: start and end within a few frames). */
-    fun signFor(cue: SmartCue): SignPlace? = signs.firstOrNull { abs(it.startMs - cue.startMs) <= 120 && abs(it.endMs - cue.endMs) <= 120 }
+    fun signFor(cue: SmartCue): SignPlace? = signs.firstOrNull { !it.near && abs(it.startMs - cue.startMs) <= 120 && abs(it.endMs - cue.endMs) <= 120 }
+
+    /** Where the writing was for a sign line that couldn't be placed for sure, if any was seen. */
+    fun nearFor(cue: SmartCue): SignPlace? = signs.firstOrNull { it.near && abs(it.startMs - cue.startMs) <= 120 && abs(it.endMs - cue.endMs) <= 120 }
 
     /** Whether writing sits low in the picture for a good part (a third) of [cue]. */
     fun overLowText(cue: SmartCue): Boolean {
@@ -359,7 +368,8 @@ object SmartSubtitles {
         val plain = plain(cue.text)
         val length = max(1L, cue.endMs - cue.startMs)
         if (lines.foreign.any { it.overlap(cue.startMs, cue.endMs) >= length / 2 }) return LineKind.FOREIGN
-        if (lines.signFor(cue) != null && '♪' !in plain && '♫' !in plain) return LineKind.SIGN
+        // Placed on a sign, or a sign line with writing seen at the time (only its side known).
+        if ((lines.signFor(cue) != null || lines.nearFor(cue) != null) && '♪' !in plain && '♫' !in plain) return LineKind.SIGN
         if ('♪' in plain || '♫' in plain) return LineKind.SONG
         if (plain.replace(bracketed, "").replace(Regex("[\\s-]"), "").isEmpty()) return LineKind.SOUND
         if (cue.top) return LineKind.SIGN
@@ -412,7 +422,10 @@ object SmartSubtitles {
             line("Foreign", accent, true),
             line("Song", accent2, true),
             line("Sound", 0xFFB8B8B8L, true, 0.9f),
-            line("Sign", 0xFFFFFFFFL, false, 0.8f, align = 8, b = 3, o = 8.0, s = 0.0, box = 0xB3000000L),
+            // A sign not placed on its sign: caption lettering in the show's font and accent, not a plain box.
+            line("Sign", accent, false, 0.8f, align = 8, b = 1, o = 3.5, s = 1.5),
+            // A translation beside a message bubble or caption card, in a box of its colours (set per line).
+            line("Bubble", 0xFFFFFFFFL, false, 0.72f, align = 8, b = 3, o = 12.0, s = 0.0, box = 0xD9000000L),
             line("Typeset", 0xFFFFFFFFL, false, 0.8f, align = 5, b = 1, o = 3.0, s = 0.0),
         )
         val kinds = original.map { kindOf(it, lines) }
@@ -438,9 +451,16 @@ object SmartSubtitles {
                 LineKind.SOUND -> if (style.sounds == SoundDescriptions.DIM) "Sound" else "Dialogue"
                 LineKind.SIGN -> "Sign"
             }
-            // A sign the Companion found in the picture is typeset on it.
+            // A sign the Companion found in the picture is typeset on it, or beside its bubble.
             if (kind == LineKind.SIGN) lines.signFor(cue)?.let { place ->
+                if (place.bubbleTop != null && place.bubbleBottom != null) return@mapNotNull bubbleEvent(place, cue, body, (size * 0.72f).roundToInt(), look == SubtitleLook.SMART_MINE)
                 return@mapNotNull typesetEvents(place, cue, body, look == SubtitleLook.SMART_MINE, lines.cuts).joinToString("\n")
+            }
+            // Not placed for sure: a speaker's name ("KARUBE:") smaller above the words, on the side the writing was.
+            if (kind == LineKind.SIGN) {
+                val signed = smallLabel(body, (size * 0.8f).roundToInt())
+                val place = lines.nearFor(cue)?.let { nearPlace(it) } ?: ""
+                return@mapNotNull "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},Sign,,0,0,0,,${if (place.isEmpty()) "" else "{$place}"}$signed"
             }
             // A song while someone speaks goes to the top, out of the dialogue's way; so does a line the
             // file put there, and any line while writing sits low in the picture.
@@ -499,6 +519,56 @@ object SmartSubtitles {
         lines.addAll(eventFormat + 1, events)
         lines.add(styleFormat + 1, style)
         return lines.joinToString("\n")
+    }
+
+    /** A speaker's name on its own line before a sign's words ("KARUBE:"), as captions of messages and calls give it. */
+    private val labelLine = Regex("""^([A-Z0-9][A-Z0-9 .'’-]{0,24}:)\s*\\N""")
+
+    /**
+     * [body] (a sign line's ASS text) with a speaker's name on its first line set smaller ([size]
+     * the line's own size), so the words read first; unchanged without one.
+     */
+    fun smallLabel(body: String, size: Int): String {
+        val m = labelLine.find(body) ?: return body
+        return "{\\fs${(size * 0.7).roundToInt()}}${m.groupValues[1]}{\\fs$size}\\N" + body.substring(m.range.last + 1)
+    }
+
+    /**
+     * Where a sign line that couldn't be placed for sure goes ([near]: where the clearest writing
+     * was), as an override: at the top on the writing's side (left, centre or right), or, with the
+     * writing itself near the top, just under it.
+     */
+    fun nearPlace(near: SignPlace): String {
+        val margin = SIDE_MARGIN.toDouble()
+        if (near.y < 0.3) {
+            val x = (near.x * PLAY_RES_X).coerceIn(margin + 200, PLAY_RES_X - margin - 200).roundToInt()
+            val y = ((near.y + near.thick / 2) * PLAY_RES_Y + 24).roundToInt()
+            return "\\an8\\pos($x,$y)"
+        }
+        return when {
+            near.x < 0.34 -> "\\an7"
+            near.x > 0.66 -> "\\an9"
+            else -> ""
+        }
+    }
+
+    /**
+     * A sign line whose writing sits in a box or speech bubble ([place]: a message on a phone, a
+     * caption card): the translation in a box of the bubble's own colours, just under it (or over
+     * it when there's no room below), centred on the writing, so the original stays readable.
+     */
+    fun bubbleEvent(place: SignPlace, cue: SmartCue, body: String, size: Int, mine: Boolean): String {
+        val top = place.bubbleTop ?: place.y
+        val bottom = place.bubbleBottom ?: place.y
+        val gap = 18
+        val below = bottom * PLAY_RES_Y + gap + size * 2 <= PLAY_RES_Y * 0.95
+        val x = (place.x * PLAY_RES_X).coerceIn(SIDE_MARGIN + 160.0, PLAY_RES_X - SIDE_MARGIN - 160.0).roundToInt()
+        val y = if (below) (bottom * PLAY_RES_Y + gap).roundToInt() else (top * PLAY_RES_Y - gap).roundToInt()
+        val ink = if (mine) 0xFFFFFFFFL else hexColour(place.ink, 0xFFFFFFFFL)
+        val box = if (mine) 0xFF000000L else hexColour(place.back, 0xFF000000L)
+        val colours = "\\c${assColour(ink)}\\3c${assColour(box)}\\3a&H26&"
+        val text = smallLabel(body, size)
+        return "Dialogue: 0,${assTime(cue.startMs)},${assTime(cue.endMs)},Bubble,,0,0,0,,{\\an${if (below) 8 else 2}\\pos($x,$y)$colours\\fad($SIGN_FADE_MS,$SIGN_FADE_MS)}$text"
     }
 
     /** A typeset sign fades in or out over this long, unless it appears or goes with a cut. */

@@ -43,6 +43,67 @@ public static class PictureText
     /// <summary>Slants steeper than this are not trusted (vertical text, a wrong reading): drawn level.</summary>
     public const double MaxAngle = 35;
 
+    /// <summary>A box or bubble's edge runs along at least this share of the writing's length, above and below it.</summary>
+    public const double BubbleEdge = 0.75;
+
+    /// <summary>
+    /// The box or speech bubble [box]'s writing sits in, if it does (pure): a crisp edge running
+    /// across nearly the writing's whole length both a little above and a little below it, as a
+    /// message bubble or a caption card has. Its top and bottom (shares of the frame's height), or
+    /// null for writing standing free on a sign or a wall.
+    /// </summary>
+    public static (double Top, double Bottom)? Bubble(byte[] rgb, int width, int height, TextBox box)
+    {
+        if (rgb.Length < width * height * 3 || Math.Abs(box.Angle) > 3)
+        {
+            return null;
+        }
+
+        int Luma(int x, int y) => ((77 * rgb[((y * width) + x) * 3]) + (150 * rgb[(((y * width) + x) * 3) + 1]) + (29 * rgb[(((y * width) + x) * 3) + 2])) >> 8;
+        var left = (int)Math.Clamp((box.X - (box.Length / 2)) * width, 0, width - 1);
+        var right = (int)Math.Clamp((box.X + (box.Length / 2)) * width, 0, width - 1);
+        var centre = box.Y * height;
+        var half = box.Thick * height / 2;
+        if (right - left < 8 || half < 1)
+        {
+            return null;
+        }
+
+        // The first row (looking outwards from the writing, up to its own height away) where an edge
+        // runs along nearly all of the writing's length.
+        int? EdgeRow(int direction)
+        {
+            for (var step = (int)Math.Ceiling(half * 1.1); step <= (int)Math.Ceiling(half * 3.2); step++)
+            {
+                var y = (int)Math.Round(centre + (direction * step));
+                if (y < 1 || y >= height - 1)
+                {
+                    return null;
+                }
+
+                var across = 0;
+                for (var x = left; x <= right; x++)
+                {
+                    if (Math.Abs(Luma(x, y) - Luma(x, y + direction)) >= EdgeJump || Math.Abs(Luma(x, y) - Luma(x, y - direction)) >= EdgeJump)
+                    {
+                        across++;
+                    }
+                }
+
+                if (across >= BubbleEdge * (right - left + 1))
+                {
+                    return y;
+                }
+            }
+
+            return null;
+        }
+
+        return EdgeRow(-1) is { } top && EdgeRow(1) is { } bottom
+            ? (Math.Round((double)top / height, 4), Math.Round((double)bottom / height, 4))
+            : null;
+    }
+
     /// <summary>
     /// The strongest writing in [rgb] (width×height, three bytes a pixel) or, without colour, in
     /// [luma] (one byte a pixel); null when none is there. [aspect] is the picture's shape as shown
@@ -432,7 +493,11 @@ public static class PictureText
 /// from the line's start (ms), the sign's centre then and, when something passes in front of it, the
 /// part still seen (from, to: shares of its length, left to right); [Face] the lettering's style for
 /// the translation's typeface ("mono", "serif", "condensed", "sans"; null: the show's); [Sag] how
-/// deep the lettering curves (a share of the frame's height; above 0 the middle sits lower).
+/// deep the lettering curves (a share of the frame's height; above 0 the middle sits lower);
+/// [BubbleTop] and [BubbleBottom] when the writing sits in a box or speech bubble (a message on a
+/// phone, a caption card; shares of the frame's height): the translation is drawn beside it in a
+/// like box rather than over it; [Near] when the line's writing couldn't be placed for sure, only
+/// where the clearest writing was ([X], [Y], [Thick]), so the line is drawn on that side.
 /// </summary>
 public record SignPlaceOut(
     long StartMs,
@@ -451,7 +516,10 @@ public record SignPlaceOut(
     double Yaw = 0,
     IReadOnlyList<double[]>? Path = null,
     string? Face = null,
-    double Sag = 0);
+    double Sag = 0,
+    double? BubbleTop = null,
+    double? BubbleBottom = null,
+    bool Near = false);
 
 /// <summary>Turns the writing found at moments of a sign line into its placement, only when the moments agree.</summary>
 public static class SignPlacing
@@ -565,6 +633,41 @@ public static class SignPlacing
             Math.Round(length, 4), Math.Round(thickness, 4), angle, ink, back,
             Math.Round(Math.Clamp(At(1, first.X, last.X), 0, 1), 4), Math.Round(Math.Clamp(At(1, first.Y, last.Y), 0, 1), 4),
             Blur: blur, Bold: bold, Yaw: yaw);
+    }
+
+    /// <summary>How long before a line starts the picture is looked at, to tell writing that came with the line from writing already there.</summary>
+    public const long BeforeMs = 400;
+
+    /// <summary>
+    /// With several pieces of writing on screen (chat messages, a wall of signs), the one the line
+    /// translates is the one that appeared with it: at each moment of the line ([found], all writing
+    /// then), the piece not already there just before the line began ([before]); then, moment to
+    /// moment, the piece nearest the last of a like size. Null for a moment where it isn't seen; null
+    /// altogether when nothing appeared with the line (writing already there throughout, or none),
+    /// so the caller falls back to the strongest writing.
+    /// </summary>
+    public static IReadOnlyList<TextBox?>? Appeared(IReadOnlyList<TextBox> before, IReadOnlyList<IReadOnlyList<TextBox>> found)
+    {
+        static double Distance(TextBox a, TextBox b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
+        static bool Like(TextBox a, TextBox b) => a.Thick <= b.Thick * 1.4 && a.Thick >= b.Thick / 1.4;
+        bool WasThere(TextBox b) => before.Any(o => Distance(o, b) <= Still * 2 && Like(o, b) && o.Length <= b.Length * 1.3 && b.Length <= o.Length * 1.3);
+        var picks = new TextBox?[found.Count];
+        TextBox? last = null;
+        for (var i = 0; i < found.Count; i++)
+        {
+            if (last == null)
+            {
+                last = found[i].Where(b => !WasThere(b)).OrderByDescending(b => b.Score).FirstOrDefault();
+                picks[i] = last;
+                continue;
+            }
+
+            var keep = last;
+            picks[i] = found[i].Where(b => Like(b, keep) && Distance(b, keep) <= MaxStep).OrderBy(b => Distance(b, keep)).FirstOrDefault();
+            last = picks[i] ?? last;
+        }
+
+        return picks.Any(p => p != null) ? picks : null;
     }
 
     /// <summary>When to look at a moving sign's line, as shares of its time: about every <see cref="TrackEveryMs"/>, at most <see cref="MaxSamples"/>, clear of its first and last 5%.</summary>
