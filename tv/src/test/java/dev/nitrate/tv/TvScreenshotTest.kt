@@ -2308,13 +2308,13 @@ class TvScreenshotTest {
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
-    /** The side panel: focus on the chosen way (dubbed with signs). */
+    /** The side panel: focus on the chosen way (dubbed). */
     @Test fun waysOfWatchingPanel() = shoot("tv-ways-of-watching-panel", setup = { c ->
         ways(c); c.refreshCompanionForTests()
-        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
+        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB)
     }, act = {
-        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Dubbed, with signs and songs") } }
-        check(focusedHasText("Dubbed, with signs and songs")) { "the chosen way is focused; focused: ${focusedNodes()}" }
+        runCatching { compose.waitUntil(timeoutMillis = 3_000) { settle(100); focusedHasText("Dubbed") } }
+        check(focusedHasText("Dubbed")) { "the chosen way is focused; focused: ${focusedNodes()}" }
     }) { _ -> waySetup?.let { dev.nitrate.tv.ui.player.WayOfWatchingPanel("Harbour Lights", it, onChoose = {}) {} } }
 
     /** The player's subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */

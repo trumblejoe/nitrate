@@ -73,7 +73,7 @@ object TrackTagHealth {
                 k.fromContents && k.kind.dialogue && hasDub && (SIGNS_TITLE.containsMatchIn(s.title.orEmpty()) || s.isForced) &&
                     kinds.values.none { it.kind == SubtitleContent.SIGNS && Languages.same(it.stream.language, s.language) } ->
                     add(HealthCheck.SIGNS_TRACK, "The only ${lang(s)} ${if (s.isForced && !SIGNS_TITLE.containsMatchIn(s.title.orEmpty())) "forced" else "signs"} track contains the full dialogue",
-                        "Nitrate treats it as full subtitles, so viewers watching the dub with signs and songs see no subtitles",
+                        "Nitrate treats it as full subtitles, so viewers watching the dub see no subtitles",
                         tags = if (s.isForced) listOf(TagChange(s.index, forced = false, label = name(k))) else emptyList(), signsFrom = s.index)
                 // Full subtitles tagged forced are right when no audio is in their language (a film with
                 // only foreign audio): every line needs translating, so they show even with subtitles off.
@@ -120,7 +120,7 @@ object TrackTagHealth {
                 HealthCheck.SIGNS_TRACK, file, "No ${lacking.joinToString("/") { languageName(it) }} signs and songs track, although other episodes have one",
                 fixes = listOfNotNull(HealthFix.MAKE_SIGNS.takeIf { from != null }, HealthFix.HOW_IT_PLAYS, HealthFix.OPEN),
                 signsFrom = from?.let { mapOf(file.id to it) }.orEmpty(),
-                instead = "Viewers watching the dub with signs and songs see no subtitles in these episodes",
+                instead = "Viewers watching the dub see no subtitles in these episodes",
             )
         }
     }

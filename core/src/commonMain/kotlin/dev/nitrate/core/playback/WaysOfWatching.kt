@@ -297,13 +297,16 @@ object TrackKinds {
 }
 
 /**
- * How a person watches a show: original sound with full subtitles, a dub with its signs and songs
- * translated, a dub alone, or the original with no subtitles (offered only to those who speak it).
- * Stored by name in track memory (display settings, synced, per display profile): never rename.
+ * How a person watches a show: original audio with full subtitles, the dub (with any forced, that is
+ * short, track in its language: signs, songs or lines in another language, which Nitrate can't tell
+ * apart), or the original with no subtitles (offered only to those who speak it). Stored by name in
+ * track memory (display settings, synced, per display profile): never rename.
  */
 enum class WayOfWatching(val label: String) {
     ORIGINAL_SUBTITLES("Original with subtitles"),
-    DUB_SIGNS("Dubbed, with signs and songs"),
+
+    /** No longer offered: read as [DUB], which now shows the dub's forced track (choices made before still work). */
+    DUB_SIGNS("Dubbed"),
     DUB("Dubbed"),
     ORIGINAL_ONLY("Original, no subtitles"),
     ;
@@ -316,8 +319,7 @@ enum class WayOfWatching(val label: String) {
         val own = ownLanguage?.let(::languageName)
         return when (this) {
             ORIGINAL_SUBTITLES -> "$orig audio, ${own?.let { "$it subtitles" } ?: "subtitles"}"
-            DUB_SIGNS -> "${own ?: "Dubbed"} audio, on-screen text translated"
-            DUB -> "${own ?: "Dubbed"} audio, no subtitles"
+            DUB_SIGNS, DUB -> "${own ?: "Dubbed"} audio, with forced subtitles where the file has them"
             ORIGINAL_ONLY -> "$orig audio, no subtitles"
         }
     }
@@ -331,7 +333,7 @@ enum class WayOfWatching(val label: String) {
             if (Languages.normal(originalLanguage) == null || !TrackKinds.hasSoundChoice(source)) return emptyList()
             val main = TrackKinds.mainAudio(source)
             if (main.none { TrackKinds.isOriginal(it, originalLanguage) } || main.all { TrackKinds.isOriginal(it, originalLanguage) }) return emptyList()
-            return listOfNotNull(ORIGINAL_SUBTITLES, DUB_SIGNS, DUB, ORIGINAL_ONLY.takeIf { languages.speaks(originalLanguage) })
+            return listOfNotNull(ORIGINAL_SUBTITLES, DUB, ORIGINAL_ONLY.takeIf { languages.speaks(originalLanguage) })
         }
 
         /**
@@ -350,7 +352,7 @@ enum class WayOfWatching(val label: String) {
                 original && subtitle!!.kind == SubtitleContent.FOREIGN_LINES && sameLanguage -> ORIGINAL_ONLY
                 original -> null
                 subtitle == null -> DUB
-                subtitle.kind.partial && sameLanguage -> DUB_SIGNS
+                subtitle.kind.partial && sameLanguage -> DUB
                 else -> null
             }
         }
@@ -431,7 +433,8 @@ object TrackChooser {
         var way: WayOfWatching? = null
 
         // 1. The show's own way of watching, or the person's picks by language, or the starting way.
-        val showWay = choice?.way?.takeIf { it in offered }
+        // A dub with signs and songs, chosen before the two dubbed ways became one, is the dub.
+        val showWay = choice?.way?.let { if (it == WayOfWatching.DUB_SIGNS) WayOfWatching.DUB else it }?.takeIf { it in offered }
         if (showWay != null) {
             way = showWay
             val (a, s) = applyWay(showWay, input, kinds)
@@ -537,13 +540,11 @@ object TrackChooser {
                 val ordered = pool.sortedBy { if ((it.kind == SubtitleContent.HEARING_IMPAIRED) == wantHi) 0 else 1 }
                 bestSubtitle(ordered, choice?.subtitleTitle)?.index
             }
-            WayOfWatching.DUB_SIGNS -> audio?.let { a ->
-                // A "signs" track that holds every line counts as no signs track at all.
-                bestSubtitle(subtitleKinds.filter { it.kind.partial && sameOrUnknown(it.stream.language, a.language) }, choice?.subtitleTitle)?.index
-            }
-            WayOfWatching.DUB, WayOfWatching.ORIGINAL_ONLY -> audio?.let { a ->
-                // Lines in another language within the film (forced foreign lines) are still shown.
-                subtitleKinds.firstOrNull { it.kind == SubtitleContent.FOREIGN_LINES && it.stream.language != null && Languages.same(it.stream.language, a.language) }?.stream?.index ?: -1
+            // The dub, or the original for those who speak it: a forced (short) track in the audio's
+            // language, whatever it holds (signs, songs or foreign lines), unless subtitles were turned off.
+            WayOfWatching.DUB_SIGNS, WayOfWatching.DUB, WayOfWatching.ORIGINAL_ONLY -> audio?.let { a ->
+                if (choice?.subtitlesOff == true) -1
+                else bestSubtitle(subtitleKinds.filter { it.kind.partial && sameOrUnknown(it.stream.language, a.language) }.sortedBy { if (it.stream.isForced) 0 else 1 }, choice?.subtitleTitle)?.index ?: -1
             }
         }
         return audio?.index to subtitle
@@ -590,8 +591,8 @@ object TrackChooser {
                 sameOrUnknown(s.language, audioLanguage) -> return s.index
             }
         }
-        kinds.values.firstOrNull { it.fromContents && it.kind == SubtitleContent.FOREIGN_LINES && !it.stream.isForced && it.stream.language != null && Languages.same(it.stream.language, audioLanguage) }?.let {
-            notes += "#${it.stream.index} holds foreign lines but isn't tagged forced: shown as forced"
+        kinds.values.firstOrNull { it.fromContents && it.kind.partial && !it.stream.isForced && it.stream.language != null && Languages.same(it.stream.language, audioLanguage) }?.let {
+            notes += "#${it.stream.index} is a short track in the audio's language but isn't tagged forced: shown as forced"
             return it.stream.index
         }
         for (s in subs.filter { it.isDefault && !it.isForced }) {

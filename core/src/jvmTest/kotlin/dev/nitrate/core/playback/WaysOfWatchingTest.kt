@@ -136,24 +136,21 @@ class WaysOfWatchingTest {
         fun pick(src: Triple<MediaSource, TrackFacts, String>, w: WayOfWatching) = choose(src.first, src.second, src.third, way(w)).let { it.audioIndex to it.subtitleIndex }
         assertEquals(1 to 4, pick(a, WayOfWatching.ORIGINAL_SUBTITLES))
         assertEquals(2 to 3, pick(b, WayOfWatching.ORIGINAL_SUBTITLES))
-        assertEquals(2 to 3, pick(a, WayOfWatching.DUB_SIGNS))
-        assertEquals(1 to 4, pick(b, WayOfWatching.DUB_SIGNS))
-        assertEquals(2 to -1, pick(a, WayOfWatching.DUB))
-        assertEquals(1 to -1, pick(b, WayOfWatching.DUB))
-        assertEquals(TrackStep.WAY, choose(b.first, b.second, b.third, way(WayOfWatching.DUB_SIGNS)).subtitleStep)
+        assertEquals(2 to 3, pick(a, WayOfWatching.DUB))
+        assertEquals(1 to 4, pick(b, WayOfWatching.DUB))
+        assertEquals(TrackStep.WAY, choose(b.first, b.second, b.third, way(WayOfWatching.DUB)).subtitleStep)
     }
 
-    @Test fun `a dub with no real signs track falls back to trusted tags, then none`() {
+    @Test fun `a dub whose only short-named track holds every line shows none`() {
         // The only "Signs" track holds every line: it counts as no signs track.
         val (source, facts, original) = anime(
             listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", "Signs", forced = true)), listOf(fullFacts(3)),
         )
-        val d = choose(source.copy(defaultSubtitleIndex = -1, defaultsKnown = true), facts, original, way(WayOfWatching.DUB_SIGNS))
+        val d = choose(source.copy(defaultSubtitleIndex = -1, defaultsKnown = true), facts, original, way(WayOfWatching.DUB))
         assertEquals(2, d.audioIndex)
         assertEquals(-1, d.subtitleIndex)
-        assertEquals(TrackStep.FLAGS, d.subtitleStep)
         // A picked "signs" track from an earlier episode isn't used when this one's "signs" holds every line.
-        val picked = way(WayOfWatching.DUB_SIGNS).copy(subtitleLanguage = "eng", subtitleForced = true, subtitleTitle = "Signs")
+        val picked = way(WayOfWatching.DUB).copy(subtitleLanguage = "eng", subtitleForced = true, subtitleTitle = "Signs")
         assertEquals(-1, choose(source, facts, original, picked).subtitleIndex)
     }
 
@@ -186,7 +183,7 @@ class WaysOfWatchingTest {
         val eng = audio(2, "eng")
         fun known(kind: SubtitleContent) = KnownSubtitle(sub(3, "eng"), kind, true)
         assertEquals(WayOfWatching.ORIGINAL_SUBTITLES, WayOfWatching.fromPicks(jpn, known(SubtitleContent.FULL), "ja"))
-        assertEquals(WayOfWatching.DUB_SIGNS, WayOfWatching.fromPicks(eng, known(SubtitleContent.SIGNS), "ja"))
+        assertEquals(WayOfWatching.DUB, WayOfWatching.fromPicks(eng, known(SubtitleContent.SIGNS), "ja"))
         assertEquals(WayOfWatching.DUB, WayOfWatching.fromPicks(eng, null, "ja"))
         assertEquals(WayOfWatching.ORIGINAL_ONLY, WayOfWatching.fromPicks(jpn, null, "ja"))
         // A dub with full subtitles doesn't say: the way stays.
@@ -198,11 +195,26 @@ class WaysOfWatchingTest {
 
     @Test fun `the log says which step chose each track`() {
         val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "Full")), listOf(signsFacts(3), fullFacts(4)))
-        val d = choose(source, facts, original, way(WayOfWatching.DUB_SIGNS))
+        val d = choose(source, facts, original, way(WayOfWatching.DUB))
         val line = d.describe(source, TrackKinds.subtitles(source, facts, original))
         assertTrue("by the way of watching chosen for this show" in line, line)
         assertTrue("Signs and songs, read from its contents" in line, line)
-        assertTrue("way of watching: Dubbed, with signs and songs" in line, line)
+        assertTrue("way of watching: Dubbed" in line, line)
+    }
+
+    @Test fun `the dub shows any short track in its language, signs or foreign lines alike, unless subtitles were turned off`() {
+        // "English (forced)" isn't tagged forced, and its contents can't say signs from foreign lines.
+        val (source, facts, original) = anime(listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", forced = true), sub(4, "eng", "English (forced)")), listOf(fullFacts(3), signsFacts(4)))
+        val d = choose(source, facts, original, way(WayOfWatching.DUB))
+        assertEquals(2 to 4, d.audioIndex to d.subtitleIndex)
+        // A dub with signs and songs chosen before the two dubbed ways became one is the dub.
+        assertEquals(4, choose(source, facts, original, way(WayOfWatching.DUB_SIGNS)).subtitleIndex)
+        assertEquals(listOf(WayOfWatching.ORIGINAL_SUBTITLES, WayOfWatching.DUB), WayOfWatching.offered(source, original, english))
+        // Turned off in the player: off from then on.
+        assertEquals(-1, choose(source, facts, original, way(WayOfWatching.DUB).copy(subtitlesOff = true)).subtitleIndex)
+        // With no choice made, English audio from the settings: the Default mode shows it too (short, in the audio's language).
+        val settings = choose(source, facts, original, languages = english.copy(playDefaultAudio = false))
+        assertEquals(2 to 4, settings.audioIndex to settings.subtitleIndex)
     }
 
     // ---- This person's Jellyfin playback settings ----

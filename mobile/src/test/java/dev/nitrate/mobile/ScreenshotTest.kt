@@ -446,10 +446,10 @@ class ScreenshotTest {
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
-    /** The sheet: three ways in plain words, the chosen one (dubbed with signs) marked. */
+    /** The sheet: three ways in plain words, the chosen one (dubbed) marked. */
     @Test fun waysOfWatchingSheet() = shoot("phone-ways-of-watching-sheet", wholeScreen = true, setup = { c ->
         ways(c); c.refreshCompanionForTests()
-        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
+        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB)
     }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.WayOfWatchingSheet(anime, it, onChoose = {}) {} } }
 
     /** The subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
