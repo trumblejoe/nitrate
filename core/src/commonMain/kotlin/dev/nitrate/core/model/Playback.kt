@@ -23,6 +23,8 @@ data class MediaStream(
     val language: String? = null,
     /** Human-readable title from the server, e.g. "English - Dolby TrueHD 7.1 - Default". */
     val title: String? = null,
+    /** The track's own title in the file ("Latin America", "English (SDH)"), when it has one; [title] is the server's name built from it and the flags. */
+    val fileTitle: String? = null,
     val isDefault: Boolean = false,
     val isForced: Boolean = false,
     val isExternal: Boolean = false,

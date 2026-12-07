@@ -88,7 +88,8 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
         val known = labels.kinds[s.index]
         val kind = known?.kind
         val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
-        val ownName = s.title?.trim()?.takeIf { t ->
+        // The file's own title for the track, not the server's name built from it and the flags.
+        val ownName = s.fileTitle?.trim()?.takeIf { t ->
             t.isNotEmpty() && known?.made != true && !t.equals(language, ignoreCase = true) && !t.equals(kind?.words, ignoreCase = true)
         }
         TrackChoice(

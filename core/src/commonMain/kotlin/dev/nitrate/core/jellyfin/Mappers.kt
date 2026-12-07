@@ -174,6 +174,7 @@ internal fun MediaStreamDto.toMediaStream() = MediaStream(
     profile = profile,
     language = language,
     title = displayTitle,
+    fileTitle = title?.takeIf { it.isNotBlank() },
     isDefault = isDefault,
     isForced = isForced,
     isExternal = isExternal,

@@ -15,7 +15,7 @@ class WaysOfWatchingTest {
         MediaStream(i, StreamKind.AUDIO, language = lang, title = title, isDefault = default, channels = channels)
 
     private fun sub(i: Int, lang: String, title: String? = null, default: Boolean = false, forced: Boolean = false) =
-        MediaStream(i, StreamKind.SUBTITLE, language = lang, title = title, isDefault = default, isForced = forced)
+        MediaStream(i, StreamKind.SUBTITLE, language = lang, title = title, fileTitle = title, isDefault = default, isForced = forced)
 
     private val fullFacts = { i: Int -> SubtitleFacts(i, lines = 320, spokenMs = 9 * 60_000L, spread = 1f, sounds = 0.01f) }
     private val signsFacts = { i: Int -> SubtitleFacts(i, lines = 40, spokenMs = 90_000L, spread = 0.3f) }
@@ -277,6 +277,9 @@ class WaysOfWatchingTest {
         // Two Spanish tracks are told apart by the file's names; a name that is only the language adds nothing.
         assertEquals("Latin America", of(4).name)
         assertNull(of(5).name)
+        // The server's own name for a track with no title of its own ("English - Default - Forced - SUBRIP") is never shown as one.
+        val untitled = source.copy(streams = source.streams + MediaStream(10, StreamKind.SUBTITLE, language = "eng", title = "English - Default - Forced - SUBRIP", isForced = true, codec = "subrip"))
+        assertNull(untitled.subtitleChoices(TrackLabels(TrackKinds.subtitles(untitled, facts.copy(subtitles = facts.subtitles + fullFacts(10)), original), original)).single { it.index == 10 }.name)
         assertEquals(emptyList(), of(5).marks)
         assertEquals("English · Foreign lines only", of(8).title)
         assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), of(8).marks)
