@@ -623,7 +623,6 @@
 
     <!-- Player.kt: the track picker -->
     <string name="player_no_tracks">No tracks available</string>
-    <string name="player_recommended">Recommended</string>
 
     <!-- ChapterSheet.kt: chapters -->
     <string name="chapter_sheet_title">Chapters</string>

@@ -29,14 +29,6 @@ public record SmartLinesOut(IReadOnlyList<Nitrate.Companion.TrackFixes.TrackFixe
 /// <param name="Looks">Show (or film) id → its look and colour.</param>
 public record MyLooksIn(Dictionary<string, MyLookIn>? Looks);
 
-/// <summary>What the admin sets for one language's household way.</summary>
-/// <param name="Way">The way's name, or null to follow the household.</param>
-public record HouseholdWayIn(string? Way);
-
-/// <summary>A person's own most chosen way per original language, sent by their apps.</summary>
-/// <param name="Ways">Language → way name.</param>
-public record MyWaysIn(Dictionary<string, string>? Ways);
-
 /// <summary>
 /// Subtitle readings (from the nightly "Index spoken lines") and household ways of watching
 /// (feature <c>tracks</c>): what each subtitle track holds, the admin's starting way per original
@@ -53,7 +45,6 @@ public class TracksController : ControllerBase
 
     private const string UserIdClaim = "Jellyfin-UserId";
     private readonly TrackFactsStore _facts;
-    private readonly HouseholdWays _ways;
     private readonly IUserManager _users;
     private readonly ILibraryManager _library;
     private readonly Nitrate.Companion.TrackFixes.TrackFixer? _fixer;
@@ -61,13 +52,12 @@ public class TracksController : ControllerBase
     private readonly HouseholdLooks? _looks;
 
     /// <summary>Initializes a new instance of the <see cref="TracksController"/> class.</summary>
-    public TracksController(TrackFactsStore facts, HouseholdWays ways, IUserManager users, ILibraryManager library, Nitrate.Companion.TrackFixes.TrackFixer? fixer = null, Nitrate.Companion.TrackFixes.PictureLines? pictures = null, HouseholdLooks? looks = null)
+    public TracksController(TrackFactsStore facts, IUserManager users, ILibraryManager library, Nitrate.Companion.TrackFixes.TrackFixer? fixer = null, Nitrate.Companion.TrackFixes.PictureLines? pictures = null, HouseholdLooks? looks = null)
     {
         _looks = looks;
         _fixer = fixer;
         _pictures = pictures;
         _facts = facts;
-        _ways = ways;
         _users = users;
         _library = library;
     }
@@ -184,53 +174,6 @@ public class TracksController : ControllerBase
         }
 
         return Ok(output);
-    }
-
-    /// <summary>The household's ways of watching: each language's admin way and counts of people (no names).</summary>
-    [HttpGet("Ways")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public ActionResult<HouseholdWaysOut> Ways()
-    {
-        if (Caller() is null)
-        {
-            return Unauthorized();
-        }
-
-        return Ok(_ways.All(id => _users.GetUserById(id) != null));
-    }
-
-    /// <summary>Sets (Way null: clears) the household's starting way for [language] ("*": every other language); admins only.</summary>
-    [HttpPut("Ways/Household/{language}")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public ActionResult SetHousehold([FromRoute] string language, [FromBody] HouseholdWayIn body)
-    {
-        if (Caller() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        if (!user.HasPermission(PermissionKind.IsAdministrator))
-        {
-            return StatusCode(StatusCodes.Status403Forbidden);
-        }
-
-        return _ways.SetHousehold(language, body?.Way) ? NoContent() : BadRequest("Unknown language or way of watching.");
-    }
-
-    /// <summary>Keeps the caller's own most chosen way per original language, for the household's counts.</summary>
-    [HttpPut("Ways/Mine")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public ActionResult SetMine([FromBody] MyWaysIn body)
-    {
-        if (Caller() is not { } user)
-        {
-            return Unauthorized();
-        }
-
-        _ways.SetMine(user.Id, body?.Ways);
-        return NoContent();
     }
 
     /// <summary>

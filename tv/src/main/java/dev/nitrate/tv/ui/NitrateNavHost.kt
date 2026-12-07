@@ -536,7 +536,6 @@ fun NitrateNavHost(container: AppContainer, requests: kotlinx.coroutines.flow.Mu
         composable<ImagesOverviewRoute> {
             dev.nitrate.tv.ui.settings.ImagesOverviewScreen(container, onManage = { nav.navigate(ManageItemRoute(it, images = true)) }, onFixRun = { nav.navigate(ManageItemRoute(it, images = true, run = true)) })
         }
-        composable<WaysOfWatchingRoute> { dev.nitrate.tv.ui.settings.WaysOfWatchingScreen(container) }
         composable<SkipMarksRoute> { dev.nitrate.tv.ui.settings.SkipMarksScreen(container, onOpen = { nav.navigate(SkipDetailRoute(it)) }) }
         composable<SkipDetailRoute> { e -> dev.nitrate.tv.ui.settings.SkipDetailScreen(container, e.toRoute<SkipDetailRoute>().itemId) }
         composable<PlaybackOverviewRoute> {

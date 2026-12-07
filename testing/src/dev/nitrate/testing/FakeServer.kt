@@ -191,20 +191,9 @@ class FakeServer : MediaServer {
     /** Original languages given to titles (ways of watching): none unless a test sets one. */
     var originalLanguages: Map<String, String> = emptyMap()
 
-    /** The household's ways of watching (Companion `tracks`): Japanese set to the original with subtitles, Korean followed, French dubbed. */
-    var householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(listOf(
-        dev.nitrate.core.playback.HouseholdWay("jpn", dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES,
-            mapOf(dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 4, dev.nitrate.core.playback.WayOfWatching.DUB to 1)),
-        dev.nitrate.core.playback.HouseholdWay("kor", null, mapOf(dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 2)),
-        dev.nitrate.core.playback.HouseholdWay("fra", dev.nitrate.core.playback.WayOfWatching.DUB, mapOf(dev.nitrate.core.playback.WayOfWatching.DUB to 1, dev.nitrate.core.playback.WayOfWatching.ORIGINAL_SUBTITLES to 1)),
-    ))
-    override suspend fun householdWays() = householdWaysAnswer.takeIf { dev.nitrate.core.playback.HouseholdLines.FEATURE in companionFeatures }
-    override suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {
-        val others = householdWaysAnswer.languages.filterNot { it.language == language }
-        val line = householdWaysAnswer.languages.firstOrNull { it.language == language } ?: dev.nitrate.core.playback.HouseholdWay(language)
-        householdWaysAnswer = dev.nitrate.core.playback.HouseholdWays(others + line.copy(way = way))
-    }
-    override suspend fun accountLanguages() = dev.nitrate.core.playback.AccountLanguages("eng", "eng")
+    /** This person's Jellyfin playback settings: English audio and subtitles, Jellyfin's defaults otherwise (tests set others). */
+    var accountLanguagesAnswer = dev.nitrate.core.playback.AccountLanguages("eng", "eng")
+    override suspend fun accountLanguages() = accountLanguagesAnswer
     /** Changes made to files through the track fixes (Companion `trackfixes`): a made track that is a copy of its full track (flagged), one tags fix, and one made track undone. */
     val trackFixesMade = mutableListOf(
         dev.nitrate.core.diagnostics.TrackFix("fx0", 1_765_000_050_000L, "joe", "h-e6", dev.nitrate.core.diagnostics.TrackFixes.FOREIGN,
@@ -251,8 +240,8 @@ class FakeServer : MediaServer {
     override suspend fun trackFacts(itemId: String) = dev.nitrate.core.playback.TrackFacts(itemId, 24 * 60_000L, listOf(
         dev.nitrate.core.playback.SubtitleFacts(3, 320, 9 * 60_000L, 1f),
         dev.nitrate.core.playback.SubtitleFacts(4, 40, 90_000L, 0.3f),
-    )).takeIf { dev.nitrate.core.playback.HouseholdLines.FEATURE in companionFeatures }
-    override suspend fun trackFacts(itemIds: List<String>) = if (dev.nitrate.core.playback.HouseholdLines.FEATURE !in companionFeatures) emptyList() else itemIds.map { id ->
+    )).takeIf { dev.nitrate.core.playback.TrackKinds.FEATURE in companionFeatures }
+    override suspend fun trackFacts(itemIds: List<String>) = if (dev.nitrate.core.playback.TrackKinds.FEATURE !in companionFeatures) emptyList() else itemIds.map { id ->
         // The health scan's anime episodes: track 3 tagged forced yet holding every line.
         dev.nitrate.core.playback.TrackFacts(id, 24 * 60_000L, listOf(
             dev.nitrate.core.playback.SubtitleFacts(3, 320, 9 * 60_000L, 1f),

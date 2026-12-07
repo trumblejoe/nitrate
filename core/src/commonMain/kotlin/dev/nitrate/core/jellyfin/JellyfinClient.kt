@@ -2201,12 +2201,6 @@ class JellyfinClient(
         if (companionHas("tracks")) runCatching { companionApi.trackFacts(itemId) }.getOrNull() else null
     override suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> =
         if (companionHas("tracks") && itemIds.isNotEmpty()) companionApi.trackFacts(itemIds) else emptyList()
-    override suspend fun householdWays(): dev.nitrate.core.playback.HouseholdWays? =
-        if (companionHas("tracks")) runCatching { companionApi.householdWays() }.getOrNull() else null
-    override suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) = companionApi.setHouseholdWay(language, way)
-    override suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {
-        if (companionHas("tracks")) companionApi.setMyWays(ways)
-    }
     override suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>) = companionApi.fixTags(itemId, changes)
     override suspend fun makeTrack(itemId: String, kind: String, sourceIndex: Int, previewId: String?) = companionApi.makeTrack(itemId, kind, sourceIndex, previewId)
     override suspend fun previewTrack(itemId: String, kind: String, sourceIndex: Int) = companionApi.previewTrack(itemId, kind, sourceIndex)
@@ -2226,7 +2220,11 @@ class JellyfinClient(
     override suspend fun accountLanguages(): dev.nitrate.core.playback.AccountLanguages {
         val config = get("Users", "Me").decode<JsonObject>()["Configuration"] as? JsonObject ?: return dev.nitrate.core.playback.AccountLanguages()
         fun text(key: String) = (config[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }
-        return dev.nitrate.core.playback.AccountLanguages(text("AudioLanguagePreference"), text("SubtitleLanguagePreference"))
+        return dev.nitrate.core.playback.AccountLanguages(
+            text("AudioLanguagePreference"), text("SubtitleLanguagePreference"),
+            subtitleMode = dev.nitrate.core.playback.SubtitleMode.of(text("SubtitleMode")),
+            playDefaultAudio = text("PlayDefaultAudioTrack")?.toBooleanStrictOrNull() ?: true,
+        )
     }
     override suspend fun checkSkipsNow(itemId: String) = companionApi.checkSkipsNow(itemId)
     override suspend fun fileTimingIssues() = companionApi.fileTiming()

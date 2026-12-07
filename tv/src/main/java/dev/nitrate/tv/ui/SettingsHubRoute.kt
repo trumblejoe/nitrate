@@ -166,8 +166,6 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_images_overview)) { nav.navigate(ImagesOverviewRoute) },
                 ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_skip_marks), stringResource(R.string.settings_hub_skip_marks_detail)) { nav.navigate(SkipMarksRoute) },
-                ) else emptyList()) + (if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) listOf(
-                    dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_ways), stringResource(R.string.settings_hub_ways_detail)) { nav.navigate(WaysOfWatchingRoute) },
                 ) else emptyList()) + listOf(
                     dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_manage_server), stringResource(R.string.settings_hub_manage_server_detail)) { nav.navigate(ServerAdminRoute) },
                 ) else emptyList())),
@@ -219,7 +217,6 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
                     dev.nitrate.core.settings.SettingsPlace.HEALTH -> nav.navigate(LibraryHealthRoute)
                     dev.nitrate.core.settings.SettingsPlace.IMAGES -> nav.navigate(ImagesOverviewRoute)
                     dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> nav.navigate(SkipMarksRoute)
-                    dev.nitrate.core.settings.SettingsPlace.WAYS -> nav.navigate(WaysOfWatchingRoute)
                     dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> nav.navigate(ServerAdminRoute)
                     dev.nitrate.core.settings.SettingsPlace.UPDATES -> nav.navigate(UpdatesRoute)
                     dev.nitrate.core.settings.SettingsPlace.PLUGINS -> nav.navigate(PluginsRoute)

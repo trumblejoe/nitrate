@@ -14,10 +14,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.playback.TrackChoice
+import dev.nitrate.mobile.ui.res.track_mark_nitrate
+import dev.nitrate.mobile.ui.res.track_mark_dub
+import dev.nitrate.mobile.ui.res.track_mark_not_scanned
+import dev.nitrate.mobile.ui.res.subtitle_kind_full
+import dev.nitrate.mobile.ui.res.subtitle_kind_signs
+import dev.nitrate.mobile.ui.res.subtitle_kind_foreign
+import dev.nitrate.mobile.ui.res.subtitle_kind_hearing_impaired
+import dev.nitrate.mobile.ui.res.subtitle_kind_commentary
+import dev.nitrate.mobile.ui.res.subtitle_kind_empty
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.close
 import dev.nitrate.mobile.ui.res.player_no_tracks
@@ -25,16 +37,12 @@ import dev.nitrate.mobile.ui.res.track_off
 import dev.nitrate.mobile.ui.res.track_remove
 import dev.nitrate.mobile.ui.res.track_remove_confirm
 import dev.nitrate.mobile.ui.res.track_remove_note
-import dev.nitrate.mobile.ui.res.track_mark_name
-import dev.nitrate.mobile.ui.res.track_mark_made
 import dev.nitrate.mobile.ui.res.track_mark_original
 import dev.nitrate.mobile.ui.res.track_mark_default
 import dev.nitrate.mobile.ui.res.track_mark_forced
 import dev.nitrate.mobile.ui.res.track_mark_external
 import dev.nitrate.mobile.ui.res.track_mark_commentary
 import dev.nitrate.mobile.ui.res.track_mark_audio_description
-import dev.nitrate.mobile.ui.res.track_mark_not_read
-import dev.nitrate.mobile.ui.res.player_recommended
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -81,9 +89,9 @@ fun TrackPicker(
                         // One target per row: the radio button is part of it, so a screen reader reads the track with it.
                         modifier = Modifier.selectable(choice.index == selected, role = Role.RadioButton) { onSelect(choice.index) },
                         leadingContent = { RadioButton(selected = choice.index == selected, onClick = null) },
-                        headlineContent = { Text(trackTitle(choice)) },
-                        // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
-                        supportingContent = trackDetail(choice)?.let { d -> { Text(d) } },
+                        // The labels first, from what Nitrate knows; the track's own title in the file underneath.
+                        headlineContent = { if (choice.off) Text(stringResource(Res.string.track_off)) else TrackPills(choice) },
+                        supportingContent = choice.name?.let { n -> { Text(n) } },
                     )
                     if (onRemove != null && choice.madeFix != null) {
                         val sure = confirming == choice.index
@@ -105,25 +113,54 @@ fun TrackPicker(
 fun trackTitle(choice: TrackChoice): String =
     if (choice.off) stringResource(Res.string.track_off) else choice.title
 
-/** What tells a track choice from its neighbours, in the app's words: its marks, the file's own name for it, its format, and "Recommended". */
+/** A track's labels as pills, each in the app's words, wrapping onto a second row when they don't fit. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun trackDetail(choice: TrackChoice): String? {
-    val parts = choice.marks.map { stringResource(trackMarkWords(it)) } +
-        listOfNotNull(
-            choice.name?.let { stringResource(Res.string.track_mark_name, it) },
-            choice.format,
-            stringResource(Res.string.player_recommended).takeIf { choice.recommended },
-        )
-    return parts.joinToString(" · ").ifEmpty { null }
+fun TrackPills(choice: TrackChoice) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        choice.pills.forEach { pill ->
+            val tone = androidx.compose.material3.LocalContentColor.current
+            Text(
+                pillWords(pill),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .background(tone.copy(alpha = 0.12f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+/** One pill's words: a language by name, a kind or mark from the strings file, a format as it is. */
+@Composable
+fun pillWords(pill: dev.nitrate.core.playback.TrackPill): String = when (pill) {
+    is dev.nitrate.core.playback.TrackPill.Language -> dev.nitrate.core.playback.languageName(pill.code)
+    is dev.nitrate.core.playback.TrackPill.Kind -> stringResource(kindWords(pill.kind))
+    is dev.nitrate.core.playback.TrackPill.Mark -> stringResource(trackMarkWords(pill.mark))
+    is dev.nitrate.core.playback.TrackPill.Format -> pill.text
+}
+
+/** A track's labels in one line, for places with room for only a line (chips). */
+@Composable
+fun trackDetail(choice: TrackChoice): String? = choice.pills.map { pillWords(it) }.joinToString(" · ").ifEmpty { null }
+
+fun kindWords(kind: dev.nitrate.core.playback.SubtitleContent): org.jetbrains.compose.resources.StringResource = when (kind) {
+    dev.nitrate.core.playback.SubtitleContent.FULL -> Res.string.subtitle_kind_full
+    dev.nitrate.core.playback.SubtitleContent.SIGNS -> Res.string.subtitle_kind_signs
+    dev.nitrate.core.playback.SubtitleContent.FOREIGN_LINES -> Res.string.subtitle_kind_foreign
+    dev.nitrate.core.playback.SubtitleContent.HEARING_IMPAIRED -> Res.string.subtitle_kind_hearing_impaired
+    dev.nitrate.core.playback.SubtitleContent.COMMENTARY -> Res.string.subtitle_kind_commentary
+    dev.nitrate.core.playback.SubtitleContent.EMPTY -> Res.string.subtitle_kind_empty
 }
 
 fun trackMarkWords(mark: dev.nitrate.core.playback.TrackMark): org.jetbrains.compose.resources.StringResource = when (mark) {
-    dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE -> Res.string.track_mark_made
+    dev.nitrate.core.playback.TrackMark.NITRATE -> Res.string.track_mark_nitrate
     dev.nitrate.core.playback.TrackMark.ORIGINAL -> Res.string.track_mark_original
+    dev.nitrate.core.playback.TrackMark.DUB -> Res.string.track_mark_dub
     dev.nitrate.core.playback.TrackMark.DEFAULT -> Res.string.track_mark_default
     dev.nitrate.core.playback.TrackMark.FORCED -> Res.string.track_mark_forced
     dev.nitrate.core.playback.TrackMark.EXTERNAL -> Res.string.track_mark_external
     dev.nitrate.core.playback.TrackMark.COMMENTARY -> Res.string.track_mark_commentary
     dev.nitrate.core.playback.TrackMark.AUDIO_DESCRIPTION -> Res.string.track_mark_audio_description
-    dev.nitrate.core.playback.TrackMark.NOT_READ -> Res.string.track_mark_not_read
+    dev.nitrate.core.playback.TrackMark.NOT_SCANNED -> Res.string.track_mark_not_scanned
 }

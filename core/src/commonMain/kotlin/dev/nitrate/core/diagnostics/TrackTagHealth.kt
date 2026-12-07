@@ -43,7 +43,7 @@ object TrackTagHealth {
                 out += HealthFinding(
                     HealthCheck.ORIGINAL_UNKNOWN, t.item, "Audio in ${sounds.joinToString(", ") { languageName(it) }}",
                     fixes = listOf(HealthFix.FIND_METADATA, HealthFix.OPEN),
-                    instead = "Nitrate keeps each person's track choices by language; refreshing the metadata may add the original language",
+                    instead = "Nitrate takes the original from the audio the file marks default; refreshing the metadata may add the original language",
                 )
             }
         }

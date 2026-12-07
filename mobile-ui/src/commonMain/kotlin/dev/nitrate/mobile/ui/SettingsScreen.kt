@@ -133,8 +133,6 @@ import dev.nitrate.mobile.ui.res.settings_screen_title
 import dev.nitrate.mobile.ui.res.settings_screen_trip
 import dev.nitrate.mobile.ui.res.settings_screen_updates
 import dev.nitrate.mobile.ui.res.settings_screen_watch_groups
-import dev.nitrate.mobile.ui.res.settings_screen_ways
-import dev.nitrate.mobile.ui.res.settings_screen_ways_detail
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching
 import dev.nitrate.mobile.ui.res.settings_screen_while_watching_detail
 import dev.nitrate.mobile.ui.res.settings_screen_your_year
@@ -271,9 +269,6 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             if (companion?.features?.contains(dev.nitrate.core.companion.SkipMarks.FEATURE) == true) item {
                 Link(stringResource(Res.string.settings_screen_skip_marks), stringResource(Res.string.settings_screen_skip_marks_detail)) { actions.nav.navigate(SkipMarksRoute) }
             }
-            if (companion?.features?.contains(dev.nitrate.core.playback.HouseholdLines.FEATURE) == true) item {
-                Link(stringResource(Res.string.settings_screen_ways), stringResource(Res.string.settings_screen_ways_detail)) { actions.nav.navigate(WaysOfWatchingRoute) }
-            }
             item { Link(stringResource(Res.string.settings_screen_manage_server), stringResource(Res.string.settings_screen_manage_server_detail)) { actions.nav.navigate(ServerAdminRoute) } }
         }
 
@@ -340,7 +335,6 @@ internal fun openPlace(actions: AppActions, place: dev.nitrate.core.settings.Set
         dev.nitrate.core.settings.SettingsPlace.HEALTH -> actions.nav.navigate(LibraryHealthRoute)
         dev.nitrate.core.settings.SettingsPlace.IMAGES -> actions.nav.navigate(ImagesOverviewRoute)
         dev.nitrate.core.settings.SettingsPlace.SKIP_MARKS -> actions.nav.navigate(SkipMarksRoute)
-        dev.nitrate.core.settings.SettingsPlace.WAYS -> actions.nav.navigate(WaysOfWatchingRoute)
         dev.nitrate.core.settings.SettingsPlace.MANAGE_SERVER -> actions.nav.navigate(ServerAdminRoute)
         dev.nitrate.core.settings.SettingsPlace.LICENCES -> actions.nav.navigate(LicensesRoute)
         // The phone's Display page holds what the TV splits into several.

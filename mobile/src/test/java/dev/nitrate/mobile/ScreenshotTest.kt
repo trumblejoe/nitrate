@@ -1,5 +1,7 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.core.playback.TrackPill as P
+import dev.nitrate.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performScrollTo
 import dev.nitrate.mobile.ui.LowerQualityPrompt
@@ -425,11 +427,11 @@ class ScreenshotTest {
 
     private fun ways(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
-        fake.companionFeatures += dev.nitrate.core.playback.HouseholdLines.FEATURE
+        fake.companionFeatures += dev.nitrate.core.playback.TrackKinds.FEATURE
         fake.originalLanguages = mapOf("m1" to "ja")
     }
 
-    /** A Japanese original's page: "How you watch" first (the household's starting way), then Audio and Subtitles named by kind. */
+    /** A Japanese original's page: "How you watch" first, then Audio and Subtitles named by kind. */
     @Test fun waysOfWatchingLine() = shoot("phone-ways-of-watching-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { actions ->
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.TrackLine(actions, anime) }
     }
@@ -444,20 +446,17 @@ class ScreenshotTest {
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
-    /** The sheet: three ways in plain words, the chosen one (dubbed with signs) marked, the household's labelled Recommended. */
+    /** The sheet: three ways in plain words, the chosen one (dubbed with signs) marked. */
     @Test fun waysOfWatchingSheet() = shoot("phone-ways-of-watching-sheet", wholeScreen = true, setup = { c ->
         ways(c); c.refreshCompanionForTests()
         waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
     }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.WayOfWatchingSheet(anime, it, onChoose = {}) {} } }
 
-    /** The subtitle list named by kind, the household's pick labelled Recommended. */
-    @Test fun recommendedTracks() = shoot("phone-recommended-tracks", wholeScreen = true, setup = { c ->
+    /** The subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
+    @Test fun subtitleList() = shoot("phone-subtitle-list", wholeScreen = true, setup = { c ->
         ways(c); c.refreshCompanionForTests()
         waySetup = c.trackSetup(anime)
     }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.TrackPicker("Subtitles", it.subtitleChoices(), it.subtitleIndex, onSelect = {}) {} } }
-
-    /** Starting ways of watching (admins): one line per original language, people counted, never named. */
-    @Test fun waysOfWatchingAdmin() = shoot("phone-ways-of-watching-admin", setup = { c -> ways(c); c.refreshCompanionForTests() }) { dev.nitrate.mobile.ui.WaysOfWatchingScreen(it) }
 
     /** Library health with the tracks checks: tags that contradict contents, by show and episode number only. */
     @Test fun libraryHealthTracks() = shoot("phone-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) },
@@ -492,18 +491,20 @@ class ScreenshotTest {
         compose.onNodeWithText("1 track removed.").assertExists()
     }) { dev.nitrate.mobile.ui.LibraryHealthScreen(it) }
 
-    /** A subtitle list's marks in the strings file's words, and an admin's Remove under a made track, asking again before it removes. */
+    /** A subtitle list's labels as pills in the strings file's words, each track's own title underneath, and an admin's Remove under a made track, asking again before it removes. */
     @Test fun subtitleMarks() = shoot("phone-subtitle-marks", wholeScreen = true, act = {
-        compose.onNodeWithText("Made by Nitrate · Forced · External · SRT").assertExists()
+        compose.onAllNodesWithText("Nitrate").onFirst().assertExists()
+        compose.onNodeWithText("Not scanned").assertExists()
+        compose.onNodeWithText("Latin America").assertExists()
         compose.onNodeWithText("Remove this track").performClick()
         compose.onNodeWithText("Press again to remove it").assertExists()
     }) { _ ->
         dev.nitrate.mobile.ui.TrackPicker("Subtitles", listOf(
             dev.nitrate.core.playback.TrackChoice(-1, "Off"),
-            dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(dev.nitrate.core.playback.TrackMark.FORCED), name = "English [Forced]", format = "SRT"),
-            dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", name = "Latin America", format = "SRT", recommended = true),
-            dev.nitrate.core.playback.TrackChoice(8, "English · Foreign lines only",
-                listOf(dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE, dev.nitrate.core.playback.TrackMark.FORCED, dev.nitrate.core.playback.TrackMark.EXTERNAL), format = "SRT", madeFix = "fx0"),
+            dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
+            dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
+            dev.nitrate.core.playback.TrackChoice(8, "English · Forced", listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
+                name = "Nitrate foreign lines", madeFix = "fx0"),
         ), 3, onSelect = {}, onRemove = {}, onDismiss = {})
     }
 

@@ -81,7 +81,15 @@ enum class SubtitleContent(val words: String) {
  * tags, and whether Nitrate [made] it (its kind is then what it was made to hold until it's read:
  * once read, what it holds wins, so a made track that is really a copy shows as one).
  */
-data class KnownSubtitle(val stream: MediaStream, val kind: SubtitleContent, val fromContents: Boolean, val made: Boolean = false, val madeFix: String? = null)
+data class KnownSubtitle(
+    val stream: MediaStream,
+    val kind: SubtitleContent,
+    val fromContents: Boolean,
+    val made: Boolean = false,
+    val madeFix: String? = null,
+    /** A partial track's kind (signs and songs, or foreign lines) is known, not guessed: Nitrate made it as that kind. */
+    val partialKnown: Boolean = false,
+)
 
 /** Language codes compared whatever their form: "ja" (TMDB's) and "jpn" (the file's) are one language. */
 object Languages {
@@ -114,9 +122,50 @@ object Languages {
     }
 }
 
-/** The account's language settings on the server (Jellyfin's profile → Playback and Subtitles). */
+/** Jellyfin's subtitle mode (profile → Subtitles); stored by Jellyfin's own names. */
 @Serializable
-data class AccountLanguages(val audio: String? = null, val subtitle: String? = null) {
+enum class SubtitleMode {
+    /** Follow the file's default and forced tags. */
+    DEFAULT,
+
+    /** Subtitles when the audio isn't in the person's language. */
+    SMART,
+
+    /** Only forced subtitles. */
+    ONLY_FORCED,
+
+    /** Always subtitles in the person's language. */
+    ALWAYS,
+
+    /** No subtitles. */
+    NONE,
+    ;
+
+    companion object {
+        /** Jellyfin's name ("OnlyForced") as a mode; DEFAULT for anything else. */
+        fun of(name: String?): SubtitleMode = when (name?.lowercase()) {
+            "smart" -> SMART
+            "onlyforced" -> ONLY_FORCED
+            "always" -> ALWAYS
+            "none" -> NONE
+            else -> DEFAULT
+        }
+    }
+}
+
+/**
+ * The account's playback settings on the server (Jellyfin's profile → Playback and Subtitles):
+ * preferred [audio] and [subtitle] languages, the [subtitleMode], and whether the file's default
+ * audio plays whatever its language ([playDefaultAudio], Jellyfin's default) or the preferred
+ * language comes first.
+ */
+@Serializable
+data class AccountLanguages(
+    val audio: String? = null,
+    val subtitle: String? = null,
+    val subtitleMode: SubtitleMode = SubtitleMode.DEFAULT,
+    val playDefaultAudio: Boolean = true,
+) {
     /** The language this person reads and listens in: their audio language, else their subtitle language. */
     val own: String? get() = Languages.normal(audio) ?: Languages.normal(subtitle)
 
@@ -125,6 +174,9 @@ data class AccountLanguages(val audio: String? = null, val subtitle: String? = n
 }
 
 object TrackKinds {
+    /** The Companion feature that serves track readings (`GET /Nitrate/Tracks/{id}`). */
+    const val FEATURE = "tracks"
+
     /** Fewer lines than this is an empty track (a default flag on one is ignored). */
     const val EMPTY_LINES = 3
 
@@ -154,8 +206,12 @@ object TrackKinds {
             val made = facts?.madeOf(s.index)
             s.index to when {
                 made == null -> known
-                known.fromContents -> known.copy(made = true, madeFix = made.fixId)
-                else -> KnownSubtitle(s, made.content ?: known.kind, fromContents = false, made = true, madeFix = made.fixId)
+                // Read: what it holds wins (a made copy of a full track shows as full); a partial one keeps the kind it was made as.
+                known.fromContents -> known.copy(
+                    kind = made.content?.takeIf { known.kind.partial && it.partial } ?: known.kind,
+                    made = true, madeFix = made.fixId, partialKnown = known.kind.partial && made.content?.partial == true,
+                )
+                else -> KnownSubtitle(s, made.content ?: known.kind, fromContents = false, made = true, madeFix = made.fixId, partialKnown = made.content?.partial == true)
             }
         }
     }
@@ -213,6 +269,17 @@ object TrackKinds {
         val audio = source.streams.filter { it.kind == StreamKind.AUDIO }
         return audio.isNotEmpty() && Languages.normal(subtitle.language) != null &&
             audio.all { Languages.normal(it.language) != null } && audio.none { Languages.same(it.language, subtitle.language) }
+    }
+
+    /**
+     * The original language when Jellyfin doesn't know it: the language of the main audio the file
+     * marks default, when there is audio in more than one language (encoders mark the original so);
+     * null otherwise.
+     */
+    fun originalFromDefault(source: MediaSource): String? {
+        val main = mainAudio(source)
+        if (main.mapNotNull { Languages.normal(it.language) }.distinct().size < 2) return null
+        return main.singleOrNull { it.isDefault }?.language?.let { Languages.normal(it) }
     }
 
     fun isCommentary(audio: MediaStream): Boolean = COMMENTARY_WORDS.containsMatchIn(audio.title.orEmpty())
@@ -290,94 +357,13 @@ enum class WayOfWatching(val label: String) {
     }
 }
 
-/**
- * The household's starting way for one original language ("*": every other language), as the
- * Companion keeps it (`GET /Nitrate/Ways`): the admin's choice, if any, and how many people here
- * watch that language each way (counts only, never who or which titles).
- */
-@Serializable
-data class HouseholdWay(
-    val language: String,
-    /** Set by an admin: the "Recommended" way. Null: follow what the household chooses. */
-    val way: WayOfWatching? = null,
-    val people: Map<WayOfWatching, Int> = emptyMap(),
-) {
-    /** The way most people here chose for this language (null on a tie or with nobody). */
-    val mostChosen: WayOfWatching?
-        get() {
-            val top = people.entries.filter { it.value > 0 }.sortedByDescending { it.value }
-            if (top.isEmpty() || (top.size > 1 && top[0].value == top[1].value)) return null
-            return top[0].key
-        }
-
-    /**
-     * Where someone who hasn't chosen starts: the admin's way, unless at least
-     * [StartingWays.HOUSEHOLD_OVERRIDE_PEOPLE] people chose for this language and most of them
-     * chose another way; with no admin choice, the way most people chose.
-     */
-    val starting: WayOfWatching?
-        get() {
-            val set = way ?: return mostChosen
-            val total = people.values.sum()
-            val most = mostChosen ?: return set
-            val count = people[most] ?: 0
-            return if (most != set && total >= StartingWays.HOUSEHOLD_OVERRIDE_PEOPLE && count * 2 > total) most else set
-        }
-}
-
-@Serializable
-data class HouseholdWays(val languages: List<HouseholdWay> = emptyList()) {
-    /** The line for [language], else the "every other language" line. */
-    fun forLanguage(language: String?): HouseholdWay? {
-        val code = Languages.normal(language) ?: return null
-        return languages.firstOrNull { Languages.normal(it.language) == code } ?: languages.firstOrNull { it.language == OTHER }
-    }
-
-    companion object {
-        const val OTHER = "*"
-    }
-}
-
-/** Where someone starts with a show they haven't chosen a way for. */
-object StartingWays {
-    /** Own past choices count only once this many shows of one original language were watched the same way. */
-    const val OWN_SHOWS = 5
-
-    /** The household's choices outweigh the admin's only once this many people chose for the language. */
-    const val HOUSEHOLD_OVERRIDE_PEOPLE = 3
-
-    /** The way this person watched at least [OWN_SHOWS] shows of [language] (null: not enough to go on, or a tie). */
-    fun own(choices: Collection<LanguageChoice>, language: String?): WayOfWatching? {
-        val code = Languages.normal(language) ?: return null
-        val counts = choices.filter { it.way != null && Languages.normal(it.originalLanguage) == code }.groupingBy { it.way!! }.eachCount()
-        val top = counts.entries.sortedByDescending { it.value }
-        if (top.isEmpty() || top[0].value < OWN_SHOWS || (top.size > 1 && top[0].value == top[1].value)) return null
-        return top[0].key
-    }
-
-    /** Each original language's most chosen way in [choices], for the household's counts (what's sent to the Companion). */
-    fun summary(choices: Collection<LanguageChoice>): Map<String, WayOfWatching> =
-        choices.filter { it.way != null && Languages.normal(it.originalLanguage) != null }
-            .groupBy { Languages.normal(it.originalLanguage)!! }
-            .mapNotNull { (language, list) ->
-                val top = list.groupingBy { it.way!! }.eachCount().entries.sortedByDescending { it.value }
-                if (top.size > 1 && top[0].value == top[1].value) null else language to top[0].key
-            }.toMap()
-
-    /** The starting way and where it came from: own history first, then the household. */
-    fun starting(choices: Collection<LanguageChoice>, household: HouseholdWays?, language: String?): Pair<WayOfWatching, TrackStep>? =
-        own(choices, language)?.let { it to TrackStep.OWN_HISTORY }
-            ?: household?.forLanguage(language)?.starting?.let { it to TrackStep.HOUSEHOLD }
-}
-
 /** Which step of the order of choice decided a track, as the log says it. */
 enum class TrackStep(val words: String) {
     PICKED("the track picked for this show"),
     WAY("the way of watching chosen for this show"),
-    OWN_HISTORY("the way this person watches their other shows in this language"),
-    HOUSEHOLD("the household starting point for this language"),
+    SETTINGS("this person's Jellyfin playback settings"),
     FLAGS("the file's own tags"),
-    SERVER("the server's language settings"),
+    SERVER("the server's choice"),
 }
 
 /** What a title starts with and why, step by step, for the log. -1 subtitles: off. */
@@ -418,8 +404,6 @@ data class TrackInputs(
     val facts: TrackFacts? = null,
     /** The show's (or film's) original language, from Jellyfin's details. */
     val originalLanguage: String? = null,
-    /** Where to start when nothing was chosen for the show ([StartingWays.starting]). */
-    val starting: Pair<WayOfWatching, TrackStep>? = null,
     val describedAudio: Boolean = false,
     val languages: AccountLanguages = AccountLanguages(),
 )
@@ -464,27 +448,25 @@ object TrackChooser {
                 subtitle = s; subtitleStep = TrackStep.PICKED
             }
         }
-        if (showWay == null && input.starting != null && input.starting.first in offered) {
-            val (startWay, step) = input.starting
-            val (a, s) = applyWay(startWay, input, kinds)
-            if (audio == null && a != null) { audio = a; audioStep = step; way = startWay }
-            if (subtitle == null && s != null) { subtitle = s; subtitleStep = step; way = startWay }
+        // 2. This person's Jellyfin playback settings, read with what each track holds.
+        val settings = input.languages
+        if (audio == null && !settings.playDefaultAudio) {
+            Languages.normal(settings.audio)?.let { preferred ->
+                best(TrackKinds.mainAudio(source).filter { Languages.same(it.language, preferred) }, null)?.let { audio = it.index; audioStep = TrackStep.SETTINGS }
+            }
         }
-
-        // 2. The file's own tags, where its tracks' contents agree.
+        // 3. The file's own default audio (when exactly one main track is), else the server's.
         if (audio == null) {
             trustedDefaultAudio(source, notes)?.let { audio = it; audioStep = TrackStep.FLAGS }
         }
-        val audioLanguage = source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == (audio ?: serverAudio(source)) }?.language
+        if (audio == null) { audio = serverAudio(source); audioStep = TrackStep.SERVER }
+        val audioLanguage = source.streams.firstOrNull { it.kind == StreamKind.AUDIO && it.index == audio }?.language
+        if (subtitle == null) {
+            byMode(source, kinds, settings, audioLanguage)?.let { subtitle = it; subtitleStep = TrackStep.SETTINGS }
+        }
+        // The file's own subtitle tags (the Default mode), where its tracks' contents agree; else none.
         if (subtitle == null) {
             trustedSubtitle(source, kinds, audioLanguage, input.originalLanguage, notes)?.let { subtitle = it; subtitleStep = TrackStep.FLAGS }
-        }
-
-        // 3. The server's choice from the account's language settings.
-        if (audio == null) { audio = serverAudio(source); audioStep = TrackStep.SERVER }
-        if (subtitle == null) {
-            subtitle = serverSubtitle(source, kinds, audioLanguage, notes)
-            subtitleStep = TrackStep.SERVER
         }
 
         // Audio description: the same language, a described track or not, unless a track was picked for the show.
@@ -494,7 +476,33 @@ object TrackChooser {
             val describedTo = AudioDescription.apply(source, audio, input.describedAudio)
             if (describedTo != audio) { audio = describedTo; moved = true }
         }
-        return TrackDecision(audio, subtitle ?: -1, audioStep ?: TrackStep.SERVER, subtitleStep ?: TrackStep.SERVER, way, notes, moved)
+        return TrackDecision(audio, subtitle ?: -1, audioStep ?: TrackStep.SERVER, subtitleStep ?: TrackStep.FLAGS, way, notes, moved)
+    }
+
+    /**
+     * The subtitles this person's subtitle mode starts, by what each track holds (Jellyfin itself
+     * goes by tags and names): -1 for none, null to leave it to the file's tags (the Default mode,
+     * or nothing that fits). Smart: full subtitles in their language when the audio isn't in it,
+     * else a forced (partial) track matching the audio; Only forced: a partial track matching the
+     * audio, or a full one tagged forced when no audio is in its language; Always: full subtitles
+     * in their language; None: off.
+     */
+    private fun byMode(source: MediaSource, kinds: Map<Int, KnownSubtitle>, settings: AccountLanguages, audioLanguage: String?): Int? {
+        val language = Languages.normal(settings.subtitle) ?: settings.own
+        fun full(): Int? = kinds.values.filter { it.kind.dialogue && (language == null || Languages.same(it.stream.language, language)) }
+            .sortedBy { if (it.kind == SubtitleContent.HEARING_IMPAIRED) 1 else 0 }.firstOrNull()?.stream?.index
+        fun partial(): Int? = kinds.values.filter { it.kind.partial && sameOrUnknown(it.stream.language, audioLanguage) }
+            .sortedBy { if (it.stream.isForced) 0 else 1 }.firstOrNull()?.stream?.index
+        fun forcedFull(): Int? = kinds.values.firstOrNull { it.kind.dialogue && it.stream.isForced && TrackKinds.onlyOtherAudio(source, it.stream) }?.stream?.index
+        return when (settings.subtitleMode) {
+            SubtitleMode.DEFAULT -> null
+            SubtitleMode.NONE -> -1
+            SubtitleMode.ALWAYS -> full()
+            SubtitleMode.ONLY_FORCED -> partial() ?: forcedFull() ?: -1
+            SubtitleMode.SMART ->
+                if (language != null && audioLanguage != null && !Languages.same(audioLanguage, language)) full() ?: partial() ?: -1
+                else partial() ?: -1
+        }
     }
 
     /**
@@ -604,36 +612,7 @@ object TrackChooser {
             ?: (audio.firstOrNull { it.isDefault } ?: audio.firstOrNull())?.index
     }
 
-    /** The subtitles the server picked from the account's settings, unless it picked a "forced" track that holds every line. */
-    private fun serverSubtitle(source: MediaSource, kinds: Map<Int, KnownSubtitle>, audioLanguage: String?, notes: MutableList<String>): Int {
-        if (!source.defaultsKnown) return -1
-        val pick = source.defaultSubtitleIndex ?: return -1
-        if (pick < 0 || source.streams.none { it.kind == StreamKind.SUBTITLE && it.index == pick }) return -1
-        val k = kinds[pick]
-        if (k != null && k.fromContents && k.stream.isForced && k.kind.dialogue && !TrackKinds.onlyOtherAudio(source, k.stream)) {
-            notes += "the server's pick #$pick is tagged forced but holds every line: not shown"
-            return -1
-        }
-        return pick
-    }
-
-    /**
-     * The tracks the household's recommended way picks in this file (the admin's choice for the
-     * title's original language), for the "Recommended" label in track lists; nothing when no
-     * admin choice applies or the show offers no choice.
-     */
-    fun recommended(input: TrackInputs, household: HouseholdWays?): Recommended {
-        val way = household?.forLanguage(input.originalLanguage)?.way ?: return Recommended()
-        if (way !in WayOfWatching.offered(input.source, input.originalLanguage, input.languages)) return Recommended()
-        // The admin's way for anyone: earlier picks of this person don't steer it.
-        val (a, s) = applyWay(way, input.copy(choice = null))
-        return Recommended(way, a, s)
-    }
 }
-
-/** What the household's recommended way picks: the way, and its audio and subtitle (-1: off) in this file. */
-data class Recommended(val way: WayOfWatching? = null, val audioIndex: Int? = null, val subtitleIndex: Int? = null)
-
 
 /**
  * Where players get a title's tracks and hand back a pick (the app's `AppContainer.decideTracks`
@@ -664,37 +643,4 @@ interface TrackDecider {
 
     /** Whether [item]'s show's look comes from the household (nothing picked by this person). */
     suspend fun lookFromHousehold(item: dev.nitrate.core.model.MediaItem): Boolean = false
-}
-
-
-/** The admin's "Starting ways of watching" page (Settings → Tools), the same words on TV and phone. */
-object HouseholdLines {
-    /** The Companion feature that serves track readings and household ways. */
-    const val FEATURE = "tracks"
-
-    /** Languages always listed, so an admin can set one before anyone has watched it. */
-    private val ALWAYS = listOf("jpn", "kor")
-
-    /** One original language's line: its name, what's set or followed, and how many people watch which way. */
-    data class Line(val language: String, val name: String, val summary: String, val way: WayOfWatching?)
-
-    fun lines(ways: HouseholdWays?): List<Line> {
-        val known = ways?.languages.orEmpty()
-        val codes = (ALWAYS + known.map { it.language }.filter { it != HouseholdWays.OTHER }.mapNotNull { Languages.normal(it) }).distinct() + HouseholdWays.OTHER
-        return codes.map { code ->
-            val line = known.firstOrNull { (if (it.language == HouseholdWays.OTHER) it.language else Languages.normal(it.language)) == code } ?: HouseholdWay(code)
-            Line(code, if (code == HouseholdWays.OTHER) "Other languages" else languageName(code), summary(line), line.way)
-        }
-    }
-
-    fun summary(line: HouseholdWay): String {
-        val total = line.people.values.sum()
-        val set = line.way
-        return if (set != null) {
-            set.label + if (total > 0) " · chosen by ${line.people[set] ?: 0} of $total ${if (total == 1) "person" else "people"} in the household" else ""
-        } else {
-            "Follows the household" + (line.starting?.let { " (currently ${it.label})" } ?: "") + if (total > 0) " · ${if (total == 1) "1 person" else "$total people"}" else ""
-        }
-    }
-
 }

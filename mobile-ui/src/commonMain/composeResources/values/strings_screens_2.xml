@@ -196,8 +196,6 @@
     <string name="settings_screen_images_overview">Library images overview</string>
     <string name="settings_screen_skip_marks">Skip marks</string>
     <string name="settings_screen_skip_marks_detail">Intros, recaps and credits found</string>
-    <string name="settings_screen_ways">Starting ways of watching</string>
-    <string name="settings_screen_ways_detail">Subtitled or dubbed, by original language</string>
     <string name="settings_screen_manage_server">Manage server</string>
     <string name="settings_screen_manage_server_detail">Libraries, tasks, users</string>
     <string name="settings_screen_updates">Updates</string>

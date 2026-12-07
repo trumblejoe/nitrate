@@ -322,20 +322,6 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
             .decode<List<dev.nitrate.core.playback.TrackFacts>>().map { it.copy(itemId = normalizeId(it.itemId)) }
     }
 
-    /** The household's ways of watching per original language (`GET /Nitrate/Ways`). */
-    suspend fun householdWays(): dev.nitrate.core.playback.HouseholdWays =
-        call { client.get("Nitrate", "Ways") }.decode<dev.nitrate.core.playback.HouseholdWays>()
-
-    /** Sets (null: follow the household) the starting way for [language] (admins). */
-    suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {
-        call { client.http.put(client.url("Nitrate", "Ways", "Household", language)) { json(HouseholdWayDto(way?.name)) } }
-    }
-
-    /** This person's own most chosen way per original language, for the household's counts. */
-    suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {
-        call { client.http.put(client.url("Nitrate", "Ways", "Mine")) { json(MyWaysDto(ways.mapValues { it.value.name })) } }
-    }
-
     /** What the server's conversion of this play does with each part; null when there's none. */
     /** How the server converts (graphics chip or processor, tone-mapping); null when it can't be read. */
     suspend fun encoders(): dev.nitrate.core.playback.ServerEncoders? {
@@ -912,12 +898,6 @@ internal data class ImageOverviewDto(
         )
     }
 }
-
-@kotlinx.serialization.Serializable
-internal data class HouseholdWayDto(val way: String?)
-
-@kotlinx.serialization.Serializable
-internal data class MyWaysDto(val ways: Map<String, String>)
 
 @Serializable
 internal data class MyLooksDto(val looks: Map<String, MyLookDto>)

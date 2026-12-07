@@ -65,9 +65,7 @@
 
     <!-- TrackDialogs -->
     <string name="track_dialogs_no_tracks">No tracks available</string>
-    <string name="track_dialogs_recommended">Recommended</string>
     <string name="track_dialogs_way_title">How you watch %1$s</string>
-    <string name="track_dialogs_way_recommended">%1$s · Recommended</string>
     <string name="track_dialogs_way_note">Applies to every episode, on all your devices.</string>
 
     <!-- HomeScreen -->
@@ -866,8 +864,6 @@
     <string name="settings_hub_images_overview">Library images overview</string>
     <string name="settings_hub_skip_marks">Skip marks</string>
     <string name="settings_hub_skip_marks_detail">Intros · recaps · credits found</string>
-    <string name="settings_hub_ways">Starting ways of watching</string>
-    <string name="settings_hub_ways_detail">Subtitled or dubbed · by original language</string>
     <string name="settings_hub_manage_server">Manage server</string>
     <string name="settings_hub_manage_server_detail">Libraries · tasks · devices · users</string>
     <string name="settings_hub_about">About</string>

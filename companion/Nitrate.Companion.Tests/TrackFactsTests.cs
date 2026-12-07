@@ -124,30 +124,4 @@ public class TrackFactsTests
         store.KeepOnly(new HashSet<Guid>());
         Assert.Null(store.Get(item));
     }
-
-    [Fact]
-    public void HouseholdWaysCountPeopleNeverNames()
-    {
-        var ways = new HouseholdWays(new Nitrate.Companion.Storage.CompanionDb(":memory:"), TimeProvider.System);
-        Assert.True(ways.SetHousehold("jpn", "ORIGINAL_SUBTITLES"));
-        Assert.False(ways.SetHousehold("jpn", "SOMETHING"));
-        Assert.False(ways.SetHousehold("../x", "DUB"));
-        Assert.True(ways.SetHousehold("*", "DUB"));
-        var (a, b, c, gone) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        ways.SetMine(a, new Dictionary<string, string> { ["jpn"] = "DUB", ["kor"] = "ORIGINAL_SUBTITLES" });
-        ways.SetMine(b, new Dictionary<string, string> { ["jpn"] = "DUB", ["bad"] = "NOPE" });
-        ways.SetMine(c, new Dictionary<string, string> { ["JPN"] = "ORIGINAL_SUBTITLES" });
-        ways.SetMine(gone, new Dictionary<string, string> { ["jpn"] = "DUB" });
-        var all = ways.All(id => id != gone);
-        var jpn = all.Languages.Single(l => l.Language == "jpn");
-        Assert.Equal("ORIGINAL_SUBTITLES", jpn.Way);
-        Assert.Equal(2, jpn.People["DUB"]);
-        Assert.Equal(1, jpn.People["ORIGINAL_SUBTITLES"]);
-        Assert.Null(all.Languages.Single(l => l.Language == "kor").Way);
-        // "Every other language" comes last.
-        Assert.Equal("*", all.Languages[^1].Language);
-        // Clearing the admin's way: the line stays while people watch the language.
-        ways.SetHousehold("jpn", null);
-        Assert.Null(ways.All().Languages.Single(l => l.Language == "jpn").Way);
-    }
 }

@@ -57,7 +57,6 @@ import dev.nitrate.mobile.ui.res.track_line_loading
 import dev.nitrate.mobile.ui.res.track_line_new_thread
 import dev.nitrate.mobile.ui.res.track_line_not_set
 import dev.nitrate.mobile.ui.res.track_line_people
-import dev.nitrate.mobile.ui.res.track_line_recommended
 import dev.nitrate.mobile.ui.res.track_line_share
 import dev.nitrate.mobile.ui.res.track_line_share_more
 import dev.nitrate.mobile.ui.res.track_line_start
@@ -321,14 +320,13 @@ fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrat
             Text(stringResource(Res.string.track_line_how_you_watch_title, item.seriesName ?: item.name), style = MaterialTheme.typography.titleLarge)
             setup.ways.forEach { way ->
                 val chosen = way == setup.way
-                val recommended = way == setup.recommended.way
                 androidx.compose.material3.ListItem(
                     modifier = Modifier.clip(RoundedCornerShape(12.dp))
                         .selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.RadioButton) { onChoose(way) },
                     colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = if (chosen) accentColor().copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
                     leadingContent = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
                     headlineContent = { Text(way.label) },
-                    supportingContent = { Text(setup.describe(way) + if (recommended) " · " + stringResource(Res.string.track_line_recommended) else "") },
+                    supportingContent = { Text(setup.describe(way)) },
                 )
             }
             Text(stringResource(Res.string.track_line_applies_everywhere), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

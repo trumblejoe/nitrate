@@ -314,7 +314,6 @@
     <string name="track_line_stop_all">Stop all</string>
     <string name="track_line_delete_thread">Delete this thread?</string>
     <string name="track_line_how_you_watch_title">How you watch %1$s</string>
-    <string name="track_line_recommended">Recommended</string>
     <string name="track_line_applies_everywhere">Applies to every episode, on all your devices.</string>
     <string name="track_line_group">Group</string>
     <string name="track_line_individual">Individual</string>

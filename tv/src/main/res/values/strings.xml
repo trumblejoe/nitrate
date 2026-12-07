@@ -7,16 +7,10 @@
     <string name="app_name">Nitrate</string>
     <string name="search_hint">Search movies, shows and people</string>
 
-    <!-- Settings → Tools → Starting ways of watching -->
-    <string name="ways_admin_title">Starting ways of watching</string>
-    <string name="ways_admin_subtitle">Used for shows a person has not chosen a way of watching for</string>
     <string name="companion_required">Requires the Nitrate Companion on your server</string>
     <string name="contacting_server">Contacting the server…</string>
     <string name="server_unreachable">Could not reach the server: %1$s</string>
     <string name="save_failed">Could not save: %1$s</string>
-    <string name="ways_admin_change">Change</string>
-    <string name="ways_follow_household">Follow the household</string>
-    <string name="ways_follow_household_detail">Uses the way most of the household chooses</string>
 
     <!-- Library health: fixing tags in files and making tracks beside them (admins) -->
     <string name="cancel">Cancel</string>
@@ -77,15 +71,21 @@
     <string name="track_remove">Remove this track</string>
     <string name="track_remove_note">Deletes the subtitle file Nitrate made.</string>
     <string name="track_remove_confirm">Press again to remove it</string>
-    <string name="track_mark_made">Made by Nitrate</string>
+    <string name="track_mark_nitrate">Nitrate</string>
+    <string name="track_mark_dub">Dub</string>
+    <string name="track_mark_not_scanned">Not scanned</string>
+    <string name="subtitle_kind_full">Full</string>
+    <string name="subtitle_kind_signs">Signs and songs</string>
+    <string name="subtitle_kind_foreign">Foreign lines</string>
+    <string name="subtitle_kind_hearing_impaired">Hearing-impaired</string>
+    <string name="subtitle_kind_commentary">Commentary</string>
+    <string name="subtitle_kind_empty">Empty</string>
     <string name="track_mark_original">Original</string>
     <string name="track_mark_default">Default</string>
     <string name="track_mark_forced">Forced</string>
     <string name="track_mark_external">External</string>
     <string name="track_mark_commentary">Commentary</string>
     <string name="track_mark_audio_description">Audio description</string>
-    <string name="track_mark_not_read">Not read yet</string>
-    <string name="track_mark_name">“%1$s”</string>
     <plurals name="track_change_tags">
         <item quantity="one">Tags changed on %1$d track</item>
         <item quantity="other">Tags changed on %1$d tracks</item>

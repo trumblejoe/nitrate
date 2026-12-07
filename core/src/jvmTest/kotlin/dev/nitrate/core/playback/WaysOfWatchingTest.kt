@@ -30,8 +30,8 @@ class WaysOfWatchingTest {
 
     private val english = AccountLanguages(audio = "eng", subtitle = "eng")
 
-    private fun choose(source: MediaSource, facts: TrackFacts?, original: String?, choice: LanguageChoice? = null, starting: Pair<WayOfWatching, TrackStep>? = null, languages: AccountLanguages = english) =
-        TrackChooser.choose(TrackInputs(source, choice, facts, original, starting, languages = languages))
+    private fun choose(source: MediaSource, facts: TrackFacts?, original: String?, choice: LanguageChoice? = null, languages: AccountLanguages = english) =
+        TrackChooser.choose(TrackInputs(source, choice, facts, original, languages = languages))
 
     private fun way(w: WayOfWatching) = LanguageChoice(way = w, originalLanguage = "jpn", version = TrackMemory.VERSION)
 
@@ -78,7 +78,7 @@ class WaysOfWatchingTest {
 
     // ---- The order of choice ----
 
-    @Test fun `the person's pick wins, then trusted tags, then the server`() {
+    @Test fun `the person's pick wins, then trusted tags, then the server's audio`() {
         val streams = listOf(audio(1, "eng", default = true), audio(2, "fre"), sub(3, "eng", default = true), sub(4, "fre"))
         val source = MediaSource("s", "mkv", null, streams, defaultAudioIndex = 2, defaultSubtitleIndex = 4, defaultsKnown = true)
         val facts = TrackFacts("m", runtime, listOf(fullFacts(3), fullFacts(4)))
@@ -90,11 +90,11 @@ class WaysOfWatchingTest {
         val picked = choose(source, facts, null, LanguageChoice(audioLanguage = "fre", subtitlesOff = true, version = TrackMemory.VERSION))
         assertEquals(2 to -1, picked.audioIndex to picked.subtitleIndex)
         assertEquals(TrackStep.PICKED, picked.audioStep)
-        // No tags at all: the server's choice.
+        // No tags at all: the server's audio, and no subtitles (Jellyfin's Default mode goes by tags too).
         val untagged = MediaSource("s", "mkv", null, listOf(audio(1, "eng"), audio(2, "fre"), sub(3, "eng"), sub(4, "fre")), defaultAudioIndex = 2, defaultSubtitleIndex = 4, defaultsKnown = true)
         val byServer = choose(untagged, facts, null)
-        assertEquals(2 to 4, byServer.audioIndex to byServer.subtitleIndex)
-        assertEquals(TrackStep.SERVER, byServer.subtitleStep)
+        assertEquals(2 to -1, byServer.audioIndex to byServer.subtitleIndex)
+        assertEquals(TrackStep.SERVER, byServer.audioStep)
     }
 
     @Test fun `a forced tag on a full track and a default tag on an empty one are ignored`() {
@@ -143,7 +143,7 @@ class WaysOfWatchingTest {
         assertEquals(TrackStep.WAY, choose(b.first, b.second, b.third, way(WayOfWatching.DUB_SIGNS)).subtitleStep)
     }
 
-    @Test fun `a dub with no real signs track falls back to trusted tags, then the server`() {
+    @Test fun `a dub with no real signs track falls back to trusted tags, then none`() {
         // The only "Signs" track holds every line: it counts as no signs track.
         val (source, facts, original) = anime(
             listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", "Signs", forced = true)), listOf(fullFacts(3)),
@@ -151,7 +151,7 @@ class WaysOfWatchingTest {
         val d = choose(source.copy(defaultSubtitleIndex = -1, defaultsKnown = true), facts, original, way(WayOfWatching.DUB_SIGNS))
         assertEquals(2, d.audioIndex)
         assertEquals(-1, d.subtitleIndex)
-        assertEquals(TrackStep.SERVER, d.subtitleStep)
+        assertEquals(TrackStep.FLAGS, d.subtitleStep)
         // A picked "signs" track from an earlier episode isn't used when this one's "signs" holds every line.
         val picked = way(WayOfWatching.DUB_SIGNS).copy(subtitleLanguage = "eng", subtitleForced = true, subtitleTitle = "Signs")
         assertEquals(-1, choose(source, facts, original, picked).subtitleIndex)
@@ -179,40 +179,6 @@ class WaysOfWatchingTest {
 
     // ---- Starting points ----
 
-    @Test fun `own history counts only from five shows watched the same way`() {
-        fun shows(n: Int, w: WayOfWatching) = List(n) { LanguageChoice(way = w, originalLanguage = "jpn", version = TrackMemory.VERSION) }
-        assertNull(StartingWays.own(shows(4, WayOfWatching.DUB), "ja"))
-        assertEquals(WayOfWatching.DUB, StartingWays.own(shows(5, WayOfWatching.DUB), "ja"))
-        assertNull(StartingWays.own(shows(5, WayOfWatching.DUB) + shows(5, WayOfWatching.ORIGINAL_SUBTITLES), "ja"))
-        assertNull(StartingWays.own(shows(5, WayOfWatching.DUB), "ko"))
-        // Below five: the household's starting point.
-        val household = HouseholdWays(listOf(HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES)))
-        assertEquals(WayOfWatching.ORIGINAL_SUBTITLES to TrackStep.HOUSEHOLD, StartingWays.starting(shows(4, WayOfWatching.DUB), household, "ja"))
-        assertEquals(WayOfWatching.DUB to TrackStep.OWN_HISTORY, StartingWays.starting(shows(5, WayOfWatching.DUB), household, "ja"))
-        assertNull(StartingWays.starting(emptyList(), null, "ja"))
-    }
-
-    @Test fun `the household starting point follows what people here choose`() {
-        val set = HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES, mapOf(WayOfWatching.DUB to 2))
-        assertEquals(WayOfWatching.ORIGINAL_SUBTITLES, set.starting)
-        assertEquals(WayOfWatching.DUB, set.copy(people = mapOf(WayOfWatching.DUB to 3, WayOfWatching.ORIGINAL_SUBTITLES to 1)).starting)
-        assertEquals(WayOfWatching.DUB_SIGNS, HouseholdWay("kor", people = mapOf(WayOfWatching.DUB_SIGNS to 1)).starting)
-        assertNull(HouseholdWay("kor").starting)
-        val ways = HouseholdWays(listOf(HouseholdWay("jpn"), HouseholdWay(HouseholdWays.OTHER, WayOfWatching.DUB)))
-        assertEquals("jpn", ways.forLanguage("ja")!!.language)
-        assertEquals(HouseholdWays.OTHER, ways.forLanguage("fr")!!.language)
-    }
-
-    @Test fun `a starting way applies before the file's tags, and a show's own way before it`() {
-        val (source, facts, original) = anime(listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "Full", default = true)), listOf(signsFacts(3), fullFacts(4)))
-        val start = WayOfWatching.DUB_SIGNS to TrackStep.HOUSEHOLD
-        val d = choose(source, facts, original, starting = start)
-        assertEquals(2 to 3, d.audioIndex to d.subtitleIndex)
-        assertEquals(TrackStep.HOUSEHOLD, d.audioStep)
-        val own = choose(source, facts, original, way(WayOfWatching.ORIGINAL_SUBTITLES), starting = start)
-        assertEquals(1 to 4, own.audioIndex to own.subtitleIndex)
-    }
-
     // ---- Changing tracks, labels and the log ----
 
     @Test fun `picks in the player say the way, or keep it when they don't`() {
@@ -230,15 +196,6 @@ class WaysOfWatchingTest {
         assertEquals(WayOfWatching.DUB, TrackMemory.withWay(before, WayOfWatching.DUB, "ja").way)
     }
 
-    @Test fun `the household's recommended way marks its tracks for everyone`() {
-        val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "Full")), listOf(signsFacts(3), fullFacts(4)))
-        val household = HouseholdWays(listOf(HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES)))
-        val inputs = TrackInputs(source, way(WayOfWatching.DUB), facts, original, languages = english)
-        assertEquals(Recommended(WayOfWatching.ORIGINAL_SUBTITLES, 1, 4), TrackChooser.recommended(inputs, household))
-        // Following the household (no admin choice) adds no label.
-        assertEquals(Recommended(), TrackChooser.recommended(inputs, HouseholdWays(listOf(HouseholdWay("jpn")))))
-    }
-
     @Test fun `the log says which step chose each track`() {
         val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "Full")), listOf(signsFacts(3), fullFacts(4)))
         val d = choose(source, facts, original, way(WayOfWatching.DUB_SIGNS))
@@ -248,68 +205,106 @@ class WaysOfWatchingTest {
         assertTrue("way of watching: Dubbed, with signs and songs" in line, line)
     }
 
-    @Test fun `track lists name subtitles by kind and mark the recommended choice for screen readers too`() {
-        val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "English")), listOf(fullFacts(3), signsFacts(4)))
-        val labels = TrackLabels(TrackKinds.subtitles(source, facts, original), original, recommendedAudio = 1, recommendedSubtitle = 3)
-        val subs = source.subtitleChoices(labels)
-        assertEquals(listOf("Off", "English · Full", "English · Signs and songs"), subs.map { it.title })
-        assertTrue(subs.single { it.index == 3 }.recommended)
-        val audio = source.audioChoices(labels)
-        assertEquals(listOf(TrackMark.ORIGINAL), audio.single { it.index == 1 }.marks)
-        assertTrue(audio.single { it.index == 1 }.recommended)
+    // ---- This person's Jellyfin playback settings ----
+
+    @Test fun `the preferred audio language comes before the file's default unless Jellyfin plays the default regardless`() {
+        // Japanese marked default by the encoder, English preferred.
+        val (source, facts, original) = anime(listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", "Signs"), sub(4, "eng", "Full")), listOf(signsFacts(3), fullFacts(4)))
+        val preferEnglish = english.copy(playDefaultAudio = false)
+        val d = choose(source, facts, original, languages = preferEnglish)
+        assertEquals(2, d.audioIndex)
+        assertEquals(TrackStep.SETTINGS, d.audioStep)
+        // Jellyfin's default: the file's default audio whatever its language.
+        assertEquals(1, choose(source, facts, original).audioIndex)
+        // The person's own choice for the show wins over both.
+        assertEquals(1, choose(source, facts, original, way(WayOfWatching.ORIGINAL_SUBTITLES), preferEnglish).audioIndex)
     }
 
-    @Test fun `subtitles say what tells them apart - made by Nitrate, the file's own name, forced, external`() {
-        val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Nitrate foreign lines", isForced = true, isExternal = true, codec = "srt")
+    @Test fun `subtitle modes go by what each track holds`() {
+        // An untitled English track tagged forced that holds every line, a real signs track, and full subtitles.
+        val (source, facts, original) = anime(listOf(audio(1, "jpn", default = true), audio(2, "eng"), sub(3, "eng", forced = true), sub(4, "eng", "Signs"), sub(5, "eng", "Full")), listOf(fullFacts(3), signsFacts(4), fullFacts(5)))
+        fun mode(m: SubtitleMode, audioDefault: Boolean = true) = choose(source, facts, original, languages = english.copy(subtitleMode = m, playDefaultAudio = audioDefault))
+        // Smart, with Japanese audio: full English subtitles; with English audio: only the signs.
+        assertTrue(mode(SubtitleMode.SMART).subtitleIndex in setOf(3, 5))
+        assertEquals(4, mode(SubtitleMode.SMART, audioDefault = false).subtitleIndex)
+        assertEquals(TrackStep.SETTINGS, mode(SubtitleMode.SMART, audioDefault = false).subtitleStep)
+        // Only forced, with English audio: the signs, never the forced-tagged full track.
+        assertEquals(4, mode(SubtitleMode.ONLY_FORCED, audioDefault = false).subtitleIndex)
+        assertEquals(-1, mode(SubtitleMode.NONE).subtitleIndex)
+        assertTrue(mode(SubtitleMode.ALWAYS, audioDefault = false).subtitleIndex in setOf(3, 5))
+    }
+
+    @Test fun `the original language is taken from the default audio when Jellyfin doesn't know it`() {
+        val source = MediaSource("s", "mkv", null, listOf(audio(1, "jpn", default = true), audio(2, "eng"), audio(3, "eng", "Director's Commentary")))
+        assertEquals("jpn", TrackKinds.originalFromDefault(source))
+        // One language only, or no single default: unknown.
+        assertNull(TrackKinds.originalFromDefault(MediaSource("s", "mkv", null, listOf(audio(1, "eng", default = true)))))
+        assertNull(TrackKinds.originalFromDefault(MediaSource("s", "mkv", null, listOf(audio(1, "jpn"), audio(2, "eng")))))
+    }
+
+    // ---- Labels ----
+
+    private fun pills(c: TrackChoice) = c.pills
+
+    @Test fun `subtitle labels are pills - language, kind, forced, Nitrate, external, format - the track's own title underneath`() {
+        val made = MediaStream(8, StreamKind.SUBTITLE, language = "eng", title = "Nitrate foreign lines - English - Forced - SUBRIP - External", fileTitle = "Nitrate foreign lines", isForced = true, isExternal = true, codec = "subrip")
         val streams = listOf(
             audio(1, "jpn"), audio(2, "eng"),
-            sub(3, "eng", "English [Forced]", forced = true), sub(4, "spa", "Latin America"), sub(5, "spa", "Spanish"), sub(6, "eng", "English"), made,
-        )
-        val (source, read, original) = anime(streams, listOf(fullFacts(3), fullFacts(4), fullFacts(5), fullFacts(6)))
-        // Nitrate's track is named before the Companion reads it (made today, read tonight).
-        val facts = read.copy(made = listOf(MadeTrack(8, "foreign")))
-        val subs = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
+            sub(3, "eng", "English [Forced]", forced = true), sub(4, "spa", "Latin America"), sub(5, "spa", "Spanish"), sub(6, "eng", "English (forced)"), made,
+        ).map { if (it.kind == StreamKind.SUBTITLE && it.codec == null) it.copy(codec = "subrip") else it }
+        val (source, read, original) = anime(streams, listOf(fullFacts(3), fullFacts(4), fullFacts(5), signsFacts(6)))
+        val facts = read.copy(made = listOf(MadeTrack(8, "foreign", "fx8")))
+        val subs = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original, markUnread = true))
         fun of(i: Int) = subs.single { it.index == i }
-        // A full track tagged forced is full, marked Forced as Jellyfin says, with the file's own name.
-        assertEquals("English · Full", of(3).title)
-        assertEquals(listOf(TrackMark.FORCED), of(3).marks)
+        // A full track tagged forced: Full and Forced, its own title underneath.
+        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FULL), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format("SRT")), pills(of(3)))
         assertEquals("English [Forced]", of(3).name)
-        // Two Spanish tracks are told apart by the file's names; a name that is only the language adds nothing.
+        // Every title is shown as it is, the language-only one too.
         assertEquals("Latin America", of(4).name)
-        assertNull(of(5).name)
-        // The server's own name for a track with no title of its own ("English - Default - Forced - SUBRIP") is never shown as one.
-        val untitled = source.copy(streams = source.streams + MediaStream(10, StreamKind.SUBTITLE, language = "eng", title = "English - Default - Forced - SUBRIP", isForced = true, codec = "subrip"))
-        assertNull(untitled.subtitleChoices(TrackLabels(TrackKinds.subtitles(untitled, facts.copy(subtitles = facts.subtitles + fullFacts(10)), original), original)).single { it.index == 10 }.name)
-        assertEquals(emptyList(), of(5).marks)
-        assertEquals("English · Foreign lines only", of(8).title)
-        assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), of(8).marks)
-        assertNull(of(8).name)
-        assertEquals("SRT", of(8).format)
-        // Once read, what a made track holds wins: a copy of the full track shows as one.
+        assertEquals("Spanish", of(5).name)
+        // A short track whose kind isn't known says Forced, once, and not "signs" or "foreign lines".
+        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Mark(TrackMark.FORCED), TrackPill.Format("SRT")), pills(of(6)))
+        // A track Nitrate made as foreign lines, not read yet: its kind is known.
+        assertEquals(
+            listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FOREIGN_LINES), TrackPill.Mark(TrackMark.FORCED), TrackPill.Mark(TrackMark.NITRATE), TrackPill.Mark(TrackMark.EXTERNAL), TrackPill.Format("SRT")),
+            pills(of(8)),
+        )
+        assertEquals("fx8", of(8).madeFix)
+        // Once read, what a made track holds wins: a copy of the full track shows as Full.
         val copy = facts.copy(subtitles = facts.subtitles + fullFacts(8))
         val read8 = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, copy, original), original)).single { it.index == 8 }
-        assertEquals("English · Full", read8.title)
-        assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), read8.marks)
+        assertEquals(TrackPill.Kind(SubtitleContent.FULL), read8.pills[1])
+        // The server's own name for a track with no title of its own is never shown as one.
+        val untitled = source.copy(streams = source.streams + MediaStream(10, StreamKind.SUBTITLE, language = "eng", title = "English - Default - Forced - SUBRIP", isForced = true, codec = "subrip"))
+        assertNull(untitled.subtitleChoices(TrackLabels(TrackKinds.subtitles(untitled, facts, original), original)).single { it.index == 10 }.name)
     }
 
-    @Test fun `a kind guessed from a track's name says it hasn't been read`() {
-        // Untitled, tagged forced, not read yet: a guess (it may hold every line), marked as one.
+    @Test fun `a kind guessed from a track's name says it hasn't been scanned`() {
         val (source, _, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", forced = true), sub(4, "eng", "English (dub)")), emptyList())
         val unread = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, null, original), original, markUnread = true))
-        assertEquals(listOf(TrackMark.NOT_READ, TrackMark.FORCED), unread.single { it.index == 3 }.marks)
-        // Once read, what it holds decides, and the mark goes.
+        assertTrue(TrackPill.Mark(TrackMark.NOT_SCANNED) in unread.single { it.index == 3 }.pills)
         val facts = TrackFacts("e", runtime, listOf(fullFacts(3), fullFacts(4)))
         val read = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original, markUnread = true)).single { it.index == 3 }
-        assertEquals("English · Full", read.title)
-        assertEquals(listOf(TrackMark.FORCED), read.marks)
+        assertEquals(listOf(TrackPill.Language("eng"), TrackPill.Kind(SubtitleContent.FULL), TrackPill.Mark(TrackMark.FORCED)), read.pills)
     }
 
-    @Test fun `audio lists mark commentary and audio description`() {
-        val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), audio(3, "eng", "Director's Commentary"), audio(4, "eng", "Audio Description")), emptyList())
+    @Test fun `audio labels say original or dub, commentary, description, the file's tags and the format`() {
+        val streams = listOf(
+            MediaStream(1, StreamKind.AUDIO, language = "jpn", isDefault = true, codec = "eac3", channelLayout = "5.1", fileTitle = "Japanese - Dolby Digital Plus + Dolby Atmos"),
+            MediaStream(2, StreamKind.AUDIO, language = "eng", codec = "eac3", channelLayout = "5.1"),
+            audio(3, "eng", "Director's Commentary"), audio(4, "eng", "Audio Description"),
+        )
+        val (source, facts, original) = anime(streams, emptyList())
         val audio = source.audioChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))
-        assertEquals(listOf(TrackMark.ORIGINAL), audio.single { it.index == 1 }.marks)
-        assertEquals(listOf(TrackMark.COMMENTARY), audio.single { it.index == 3 }.marks)
-        assertEquals(listOf(TrackMark.AUDIO_DESCRIPTION), audio.single { it.index == 4 }.marks)
+        fun of(i: Int) = audio.single { it.index == i }
+        assertEquals(listOf(TrackPill.Language("jpn"), TrackPill.Mark(TrackMark.ORIGINAL), TrackPill.Mark(TrackMark.DEFAULT), TrackPill.Format("EAC3"), TrackPill.Format("5.1")), pills(of(1)))
+        assertEquals("Japanese - Dolby Digital Plus + Dolby Atmos", of(1).name)
+        assertEquals(TrackPill.Mark(TrackMark.DUB), pills(of(2))[1])
+        assertTrue(TrackPill.Mark(TrackMark.COMMENTARY) in pills(of(3)))
+        assertTrue(TrackPill.Mark(TrackMark.AUDIO_DESCRIPTION) in pills(of(4)))
+        // Without an original language, neither Original nor Dub.
+        val unknown = source.audioChoices(TrackLabels(originalLanguage = null))
+        assertTrue(unknown.none { c -> TrackPill.Mark(TrackMark.ORIGINAL) in c.pills || TrackPill.Mark(TrackMark.DUB) in c.pills })
     }
 
     @Test fun `forced subtitles taken from a picture track are named by their language until read`() {
@@ -319,16 +314,5 @@ class WaysOfWatchingTest {
         val kinds = TrackKinds.subtitles(source, read.copy(made = listOf(MadeTrack(9, "forced", "fx9"))), original)
         assertEquals(SubtitleContent.SIGNS, kinds.getValue(9).kind)
         assertEquals("fx9", kinds.getValue(9).madeFix)
-    }
-
-    @Test fun `the admin page lists each language with counts of people, never names`() {
-        val lines = HouseholdLines.lines(HouseholdWays(listOf(
-            HouseholdWay("jpn", WayOfWatching.ORIGINAL_SUBTITLES, mapOf(WayOfWatching.ORIGINAL_SUBTITLES to 4, WayOfWatching.DUB to 1)),
-            HouseholdWay("fra", people = mapOf(WayOfWatching.DUB to 1)),
-        )))
-        assertEquals(listOf("Japanese", "Korean", "French", "Other languages"), lines.map { it.name })
-        assertEquals("Original with subtitles · chosen by 4 of 5 people in the household", lines[0].summary)
-        assertEquals("Follows the household", lines[1].summary)
-        assertEquals("Follows the household (currently Dubbed) · 1 person", lines[2].summary)
     }
 }

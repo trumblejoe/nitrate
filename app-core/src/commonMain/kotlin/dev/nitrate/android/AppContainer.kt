@@ -1292,7 +1292,6 @@ class AppContainer(
     // ---- Ways of watching: which audio and subtitles each title starts with ----
 
     private var languagesKept: Pair<Long, dev.nitrate.core.playback.AccountLanguages>? = null
-    private var householdKept: Pair<Long, dev.nitrate.core.playback.HouseholdWays?>? = null
     private val originalsKept = mutableMapOf<String, String?>()
     private val trackNotes = LinkedHashMap<String, String>()
     private val TRACK_ASK_MS = 3_000L
@@ -1303,20 +1302,6 @@ class AppContainer(
         val answer = runCatching { server.accountLanguages() }.getOrNull() ?: return languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
         languagesKept = nowMs() to answer
         return answer
-    }
-
-    /** The household's ways of watching (Companion), asked at most every ten minutes ([fresh]: now). */
-    suspend fun householdWays(fresh: Boolean = false): dev.nitrate.core.playback.HouseholdWays? {
-        if (!fresh) householdKept?.takeIf { nowMs() - it.first < 10 * 60_000L }?.let { return it.second }
-        val answer = runCatching { server.householdWays() }.getOrNull()
-        householdKept = nowMs() to answer
-        return answer
-    }
-
-    /** Sets the household's starting way for an original language ("*": every other); admins. */
-    suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {
-        server.setHouseholdWay(language, way)
-        householdKept = null
     }
 
     /** The original language of [item]'s show (an episode asks its show once per app run) or of the film itself. */
@@ -1341,28 +1326,25 @@ class AppContainer(
         facts: dev.nitrate.core.playback.TrackFacts? = null, original: String? = null, offline: Boolean = false,
     ): dev.nitrate.core.playback.TrackSetup {
         val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
-        val all = runCatching { trackMemory.all() }.getOrDefault(emptyMap())
-        val choice = all[key] ?: runCatching { trackMemory.get(key) }.getOrNull()
+        val choice = runCatching { trackMemory.get(key) }.getOrNull()
         // Each server ask waits a few seconds at most (a download may be playing with no network).
         suspend fun <T> soon(block: suspend () -> T): T? = if (offline) null else kotlinx.coroutines.withTimeoutOrNull(TRACK_ASK_MS) { block() }
-        val originalLanguage = original ?: soon { originalLanguage(item) }
+        // Unknown to Jellyfin: the language of the audio the file marks default, where it has several (encoders mark the original so).
+        val originalLanguage = original ?: soon { originalLanguage(item) } ?: dev.nitrate.core.playback.TrackKinds.originalFromDefault(source)
         // Another version of the title (another file) has its own tracks, so its own readings.
         val readingsId = source.id?.takeIf { it.replace("-", "").lowercase() != item.id.replace("-", "").lowercase() } ?: item.id
         val readings = facts ?: soon { runCatching { server.trackFacts(readingsId) }.getOrNull() }
-        val household = soon { householdWays() } ?: householdKept?.second
         val languages = soon { accountLanguages() } ?: languagesKept?.second ?: dev.nitrate.core.playback.AccountLanguages()
         val inputs = dev.nitrate.core.playback.TrackInputs(
             source = source,
             choice = choice,
             facts = readings,
             originalLanguage = originalLanguage,
-            starting = dev.nitrate.core.playback.StartingWays.starting(all.filterKeys { it != key }.values, household, originalLanguage),
             describedAudio = prefersDescribedAudio(),
             languages = languages,
         )
         val decision = dev.nitrate.core.playback.TrackSelection.decide(inputs)
         val kinds = dev.nitrate.core.playback.TrackKinds.subtitles(source, readings, originalLanguage)
-        val recommended = dev.nitrate.core.playback.TrackChooser.recommended(inputs, household)
         noteTracks(item.id, decision.describe(source, kinds) + (if (readings == null) " (no subtitle readings from the Companion)" else "") +
             (originalLanguage?.let { "; original language $it" } ?: "; original language unknown"))
         return dev.nitrate.core.playback.TrackSetup(
@@ -1370,7 +1352,7 @@ class AppContainer(
             audioIndex = decision.audioIndex,
             subtitleIndex = decision.subtitleIndex,
             labels = dev.nitrate.core.playback.TrackLabels(
-                kinds, originalLanguage, recommended.audioIndex, recommended.subtitleIndex,
+                kinds, originalLanguage,
                 // With the Companion, a kind it hasn't read yet is a guess from the name, and says so (it reads the title now).
                 markUnread = !offline && companionOffers("tracks"),
             ),
@@ -1379,7 +1361,6 @@ class AppContainer(
             wayIsOwn = choice?.way != null,
             originalLanguage = originalLanguage,
             ownLanguage = languages.own,
-            recommended = recommended,
             decision = decision,
         )
     }
@@ -1524,7 +1505,6 @@ class AppContainer(
             choice = dev.nitrate.core.playback.TrackMemory.withWay(choice, way, original)
         }
         trackMemory.set(key, choice)
-        sendMyWays()
     }
 
     /** Chooses [way] for [item]'s show (or film) from its page: every episode follows it. */
@@ -1537,15 +1517,7 @@ class AppContainer(
             way = way, originalLanguage = dev.nitrate.core.playback.Languages.normal(setup.originalLanguage) ?: before.originalLanguage,
             audioLanguage = null, audioTitle = null, subtitleLanguage = null, subtitleTitle = null, subtitleForced = false, subtitlesOff = false,
         ))
-        sendMyWays()
         return decideTracks(item, setup.source)
-    }
-
-    /** Sends this person's most chosen way per original language to the Companion, for the household's counts (counts only). */
-    private fun sendMyWays() {
-        networkScope.launch {
-            runCatching { server.setMyWays(dev.nitrate.core.playback.StartingWays.summary(trackMemory.all().values)) }
-        }
     }
 
     private var encodersKept: Pair<Long, dev.nitrate.core.playback.ServerEncoders?>? = null

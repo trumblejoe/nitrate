@@ -112,7 +112,6 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Settings → Tools → Skip marks ([dev.nitrate.core.companion.SkipMarks]), and one show or film's. */
 @Serializable object SkipMarksRoute
-@Serializable object WaysOfWatchingRoute
 @Serializable data class SkipDetailRoute(val itemId: String)
 @Serializable object QueryAnalyzerRoute
 @Serializable object ChannelsRoute
@@ -548,7 +547,6 @@ fun MobileApp(container: AppContainer, openItem: kotlinx.coroutines.flow.Mutable
             }
             screen<ImagesOverviewRoute> { ImagesOverviewScreen(actions) }
             screen<SkipMarksRoute> { SkipMarksScreen(actions) }
-            screen<WaysOfWatchingRoute> { WaysOfWatchingScreen(actions) }
             screen<SkipDetailRoute> { entry -> SkipDetailScreen(actions, entry.toRoute<SkipDetailRoute>().itemId) }
             screen<QueryAnalyzerRoute> { QueryAnalyzerScreen(actions) }
             screen<ChannelsRoute> { ChannelsScreen(actions) }

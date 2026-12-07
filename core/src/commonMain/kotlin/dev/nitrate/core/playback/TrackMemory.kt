@@ -38,7 +38,7 @@ interface TrackMemoryStore {
     suspend fun get(seriesId: String): LanguageChoice?
     suspend fun set(seriesId: String, choice: LanguageChoice)
 
-    /** Every show's and title's choice, for the starting point of shows not chosen yet ([StartingWays]). */
+    /** Every show's and title's choice. */
     suspend fun all(): Map<String, LanguageChoice> = emptyMap()
 }
 
@@ -141,11 +141,10 @@ data class TrackSetup(
     val labels: TrackLabels? = null,
     val ways: List<WayOfWatching> = emptyList(),
     val way: WayOfWatching? = null,
-    /** The person chose [way] for this show (else it's the starting way, or none). */
+    /** The person chose [way] for this show (else it's none). */
     val wayIsOwn: Boolean = false,
     val originalLanguage: String? = null,
     val ownLanguage: String? = null,
-    val recommended: Recommended = Recommended(),
     val decision: TrackDecision? = null,
 ) {
     val audioName: String get() = source.trackName(audioIndex)

@@ -1,5 +1,7 @@
 package dev.nitrate.tv
 
+import dev.nitrate.core.playback.TrackPill as P
+import dev.nitrate.core.playback.TrackMark as M
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.onFirst
@@ -2291,7 +2293,7 @@ class TvScreenshotTest {
 
     private fun ways(c: AppContainer) {
         val fake = c.server as dev.nitrate.testing.FakeServer
-        fake.companionFeatures += dev.nitrate.core.playback.HouseholdLines.FEATURE
+        fake.companionFeatures += dev.nitrate.core.playback.TrackKinds.FEATURE
         fake.originalLanguages = mapOf("m1" to "ja")
     }
 
@@ -2306,7 +2308,7 @@ class TvScreenshotTest {
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
 
-    /** The side panel: focus on the chosen way (dubbed with signs), the household's way labelled Recommended. */
+    /** The side panel: focus on the chosen way (dubbed with signs). */
     @Test fun waysOfWatchingPanel() = shoot("tv-ways-of-watching-panel", setup = { c ->
         ways(c); c.refreshCompanionForTests()
         waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB_SIGNS)
@@ -2315,16 +2317,11 @@ class TvScreenshotTest {
         check(focusedHasText("Dubbed, with signs and songs")) { "the chosen way is focused; focused: ${focusedNodes()}" }
     }) { _ -> waySetup?.let { dev.nitrate.tv.ui.player.WayOfWatchingPanel("Harbour Lights", it, onChoose = {}) {} } }
 
-    /** The player's subtitle list named by kind, the household's pick labelled Recommended. */
-    @Test fun recommendedTracks() = shoot("tv-recommended-tracks", setup = { c ->
+    /** The player's subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
+    @Test fun subtitleList() = shoot("tv-subtitle-list", setup = { c ->
         ways(c); c.refreshCompanionForTests()
         waySetup = c.trackSetup(anime)
     }) { _ -> waySetup?.let { dev.nitrate.tv.ui.player.TrackDialog("Subtitles", it.subtitleChoices(), it.subtitleIndex, onSelect = {}, onDismiss = {}) } }
-
-    /** Starting ways of watching (admins): focus on the first language, people counted, never named. */
-    @Test fun waysOfWatchingAdmin() = shoot("tv-ways-of-watching-admin", setup = { c -> ways(c); c.refreshCompanionForTests() }) { c ->
-        dev.nitrate.tv.ui.settings.WaysOfWatchingScreen(c)
-    }
 
     /** Library health with the tracks checks. */
     @Test fun libraryHealthTracks() = shoot("tv-library-health-tracks", setup = { c -> ways(c); c.refreshCompanionForTests(); c.checkLibraryHealth(null) }) { c ->
@@ -2356,10 +2353,10 @@ class TvScreenshotTest {
         check(shows("Foreign-language lines track made · 410 lines")) { "what the change did, from the strings file" }
     }) { c -> dev.nitrate.tv.ui.settings.LibraryHealthScreen(c, onOpen = {}, onManage = {}) }
 
-    /** A subtitle list's marks in the strings file's words (Forced, External, Made by Nitrate, the file's own name), and an admin's Remove under a made track, asking again before it removes. */
+    /** A subtitle list's labels as pills in the strings file's words (a kind, Forced, Not scanned, Nitrate, External, the format), each track's own title underneath, and an admin's Remove under a made track, asking again before it removes. */
     @Test fun subtitleMarks() = shoot("tv-subtitle-marks", act = {
-        check(shows("Made by Nitrate · Forced · External · SRT")) { "a made track's marks" }
-        check(shows("Forced · \u201CEnglish [Forced]\u201D · SRT")) { "a forced full track with the file's own name" }
+        check(shows("Nitrate") && shows("External") && shows("Not scanned") && shows("Forced")) { "the pills" }
+        check(shows("English [Forced]") && shows("Latin America")) { "each track's own title underneath" }
         repeat(8) { if (!focusedHasText("Remove this track")) press("down") }
         check(focusedHasText("Remove this track")) { "Remove is reachable; focused: ${focusedNodes()}" }
         press("ok")
@@ -2369,13 +2366,15 @@ class TvScreenshotTest {
         dev.nitrate.tv.ui.player.TrackDialog("Subtitles", markedChoices, 3, onSelect = {}, onDismiss = {}, onRemove = {})
     }
 
-    private val markedChoices = listOf(
+    private val markedChoices = run {
+        listOf(
         dev.nitrate.core.playback.TrackChoice(-1, "Off"),
-        dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(dev.nitrate.core.playback.TrackMark.FORCED), name = "English [Forced]", format = "SRT"),
-        dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", name = "Latin America", format = "SRT", recommended = true),
-        dev.nitrate.core.playback.TrackChoice(8, "English · Foreign lines only",
-            listOf(dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE, dev.nitrate.core.playback.TrackMark.FORCED, dev.nitrate.core.playback.TrackMark.EXTERNAL), format = "SRT", madeFix = "fx0"),
+        dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
+        dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
+        dev.nitrate.core.playback.TrackChoice(8, "English · Forced", listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
+            name = "Nitrate foreign lines", madeFix = "fx0"),
     )
+    }
 
     /** Make a subtitle track: focus on Signs and songs, the full track it is made from. */
     @Test fun makeTrack() = shoot("tv-make-track", setup = { c -> trackFixes(c); c.refreshCompanionForTests() }, act = {

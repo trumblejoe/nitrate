@@ -48,9 +48,9 @@ fun TrackDialog(
                     ListItem(
                         selected = isSelected,
                         onClick = { onSelect(choice.index) },
-                        headlineContent = { Text(trackTitle(choice)) },
-                        // "Recommended": what the household's starting way picks here (an admin's choice), for everyone.
-                        supportingContent = trackDetail(choice)?.let { d -> { Text(d) } },
+                        // The labels first, from what Nitrate knows; the track's own title in the file underneath.
+                        headlineContent = { if (choice.off) Text(stringResource(R.string.track_off)) else TrackPills(choice) },
+                        supportingContent = choice.name?.let { n -> { Text(n) } },
                         trailingContent = if (isSelected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (isSelected || (selected == null && choice == choices.first())) Modifier.focusRequester(focus) else Modifier,
                     )
@@ -73,8 +73,7 @@ fun TrackDialog(
 
 /**
  * "How you watch <show>": each way the show offers in plain words, focus on the current one (else
- * the first), the household's recommended way labelled "Recommended" for everyone. One choice for
- * every episode, on every device.
+ * the first). One choice for every episode, on every device.
  */
 @Composable
 fun WayOfWatchingPanel(
@@ -93,7 +92,7 @@ fun WayOfWatchingPanel(
                     selected = chosen,
                     onClick = { onChoose(way) },
                     headlineContent = { Text(way.label) },
-                    supportingContent = { Text(if (way == setup.recommended.way) stringResource(R.string.track_dialogs_way_recommended, setup.describe(way)) else setup.describe(way)) },
+                    supportingContent = { Text(setup.describe(way)) },
                     trailingContent = if (chosen) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                     modifier = if (chosen || (setup.way !in setup.ways && i == 0)) Modifier.focusRequester(focus) else Modifier,
                 )
@@ -109,25 +108,56 @@ fun WayOfWatchingPanel(
 internal fun trackTitle(choice: dev.nitrate.core.playback.TrackChoice): String =
     if (choice.off) stringResource(R.string.track_off) else choice.title
 
-/** What tells a track choice from its neighbours, in this app's words: its marks, the file's own name for it, its format, and "Recommended". */
+/** A track's labels as pills, each in this app's words, wrapping onto a second row when they don't fit. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun trackDetail(choice: dev.nitrate.core.playback.TrackChoice): String? {
-    val parts = choice.marks.map { stringResource(trackMarkWords(it)) } +
-        listOfNotNull(
-            choice.name?.let { stringResource(R.string.track_mark_name, it) },
-            choice.format,
-            stringResource(R.string.track_dialogs_recommended).takeIf { choice.recommended },
-        )
-    return parts.joinToString(" · ").ifEmpty { null }
+internal fun TrackPills(choice: dev.nitrate.core.playback.TrackChoice) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        choice.pills.forEach { pill ->
+            // Drawn in the row's own colour, so a pill reads on the focused row as on the others.
+            val tone = androidx.tv.material3.LocalContentColor.current
+            Text(
+                pillWords(pill),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .background(tone.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
+            )
+        }
+    }
+}
+
+/** One pill's words: a language by name, a kind or mark from the strings file, a format as it is. */
+@Composable
+internal fun pillWords(pill: dev.nitrate.core.playback.TrackPill): String = when (pill) {
+    is dev.nitrate.core.playback.TrackPill.Language -> dev.nitrate.core.playback.languageName(pill.code)
+    is dev.nitrate.core.playback.TrackPill.Kind -> stringResource(kindWords(pill.kind))
+    is dev.nitrate.core.playback.TrackPill.Mark -> stringResource(trackMarkWords(pill.mark))
+    is dev.nitrate.core.playback.TrackPill.Format -> pill.text
+}
+
+/** A track's labels in one line, for places with room for only a line (chips). */
+@Composable
+internal fun trackDetail(choice: dev.nitrate.core.playback.TrackChoice): String? =
+    choice.pills.map { pillWords(it) }.joinToString(" · ").ifEmpty { null }
+
+internal fun kindWords(kind: dev.nitrate.core.playback.SubtitleContent): Int = when (kind) {
+    dev.nitrate.core.playback.SubtitleContent.FULL -> R.string.subtitle_kind_full
+    dev.nitrate.core.playback.SubtitleContent.SIGNS -> R.string.subtitle_kind_signs
+    dev.nitrate.core.playback.SubtitleContent.FOREIGN_LINES -> R.string.subtitle_kind_foreign
+    dev.nitrate.core.playback.SubtitleContent.HEARING_IMPAIRED -> R.string.subtitle_kind_hearing_impaired
+    dev.nitrate.core.playback.SubtitleContent.COMMENTARY -> R.string.subtitle_kind_commentary
+    dev.nitrate.core.playback.SubtitleContent.EMPTY -> R.string.subtitle_kind_empty
 }
 
 internal fun trackMarkWords(mark: dev.nitrate.core.playback.TrackMark): Int = when (mark) {
-    dev.nitrate.core.playback.TrackMark.MADE_BY_NITRATE -> R.string.track_mark_made
+    dev.nitrate.core.playback.TrackMark.NITRATE -> R.string.track_mark_nitrate
     dev.nitrate.core.playback.TrackMark.ORIGINAL -> R.string.track_mark_original
+    dev.nitrate.core.playback.TrackMark.DUB -> R.string.track_mark_dub
     dev.nitrate.core.playback.TrackMark.DEFAULT -> R.string.track_mark_default
     dev.nitrate.core.playback.TrackMark.FORCED -> R.string.track_mark_forced
     dev.nitrate.core.playback.TrackMark.EXTERNAL -> R.string.track_mark_external
     dev.nitrate.core.playback.TrackMark.COMMENTARY -> R.string.track_mark_commentary
     dev.nitrate.core.playback.TrackMark.AUDIO_DESCRIPTION -> R.string.track_mark_audio_description
-    dev.nitrate.core.playback.TrackMark.NOT_READ -> R.string.track_mark_not_read
+    dev.nitrate.core.playback.TrackMark.NOT_SCANNED -> R.string.track_mark_not_scanned
 }

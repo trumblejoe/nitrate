@@ -444,15 +444,6 @@ interface MediaServer {
     /** Several titles' subtitle readings (only those read), for the library check. */
     suspend fun trackFacts(itemIds: List<String>): List<dev.nitrate.core.playback.TrackFacts> = emptyList()
 
-    /** The household's ways of watching per original language (Companion `tracks`); null without the Companion. */
-    suspend fun householdWays(): dev.nitrate.core.playback.HouseholdWays? = null
-
-    /** Sets the household's starting way for an original language ("*": every other one); null follows the household. Admins. */
-    suspend fun setHouseholdWay(language: String, way: dev.nitrate.core.playback.WayOfWatching?) {}
-
-    /** Sends this person's own most chosen way per original language, for the household's counts (counts only). */
-    suspend fun setMyWays(ways: Map<String, dev.nitrate.core.playback.WayOfWatching>) {}
-
     /** Sets [itemId]'s tracks' default and forced tags in its MKV file (Companion `trackfixes`, admins); throws [dev.nitrate.core.diagnostics.TrackFixRefused] with the reason. */
     suspend fun fixTags(itemId: String, changes: List<dev.nitrate.core.diagnostics.TagChange>): dev.nitrate.core.diagnostics.TrackFix = throw UnsupportedOperationException()
 
