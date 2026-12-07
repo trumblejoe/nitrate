@@ -20,6 +20,8 @@ data class TrackChoice(
     val name: String? = null,
     /** For a track Nitrate made: the change that made it (undoing it removes the track), where the Companion knows it. */
     val madeFix: String? = null,
+    /** Its place (from 1, in file order) among tracks that would otherwise look exactly the same (inside the file, no title or the same one); null when it looks like no other. */
+    val alike: Int? = null,
 ) {
     val off: Boolean get() = index < 0
 }
@@ -155,7 +157,9 @@ fun MediaSource.subtitleChoices(): List<TrackChoice> =
  * [choices] with any that would look the same as another (the same labels and title: two fansub
  * groups' files both titled "English", or untitled) told apart by their external file's own words,
  * what's left of its name after the part the files share and the extension ("Episode 01.en.Commie.ass"
- * beside "Episode 01.en.Erai.ass": "Commie" and "Erai"). Choices that already differ are left as they are.
+ * beside "Episode 01.en.Erai.ass": "Commie" and "Erai"); those still alike (tracks inside the file,
+ * which have no file name) get their place among them in file order ([TrackChoice.alike]: the apps
+ * say "English 1", "English 2"). Choices that already differ are left as they are.
  */
 fun MediaSource.told(choices: List<TrackChoice>): List<TrackChoice> {
     val fileNames = streams.filter { it.kind == StreamKind.SUBTITLE }.associate { it.index to it.fileName }
@@ -172,7 +176,11 @@ fun MediaSource.told(choices: List<TrackChoice>): List<TrackChoice> {
             if (own.isNotBlank()) words[index] = own
         }
     }
-    return choices.map { c -> words[c.index]?.let { own -> c.copy(name = listOfNotNull(c.name, own).joinToString(" · ")) } ?: c }
+    val named = choices.map { c -> words[c.index]?.let { own -> c.copy(name = listOfNotNull(c.name, own).joinToString(" · ")) } ?: c }
+    // Still alike (tracks inside the file have no file name): numbered in file order, "English 1", "English 2".
+    val places = named.filter { it.index >= 0 }.groupBy { it.pills to it.name }.values.filter { it.size > 1 }
+        .flatMap { group -> group.mapIndexed { i, c -> c.index to i + 1 } }.toMap()
+    return named.map { c -> places[c.index]?.let { c.copy(alike = it) } ?: c }
 }
 
 /** A short name for stream [index] ("Japanese · 5.1", "English (Signs)"), or "Off" for -1. */

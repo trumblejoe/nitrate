@@ -71,6 +71,8 @@
     <string name="track_mark_nitrate">Nitrate</string>
     <string name="track_mark_dub">Dub</string>
     <string name="track_mark_not_scanned">Not scanned</string>
+    <string name="track_alike">%1$s %2$d</string>
+    <string name="track_alike_plain">Track %1$d</string>
     <string name="subtitle_kind_full">Full</string>
     <string name="subtitle_kind_signs">Signs and songs</string>
     <string name="subtitle_kind_foreign">Foreign lines</string>

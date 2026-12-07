@@ -35,3 +35,21 @@ class SameLookingTracksTest {
         assertEquals(listOf("English · Commie", "English · Erai"), source.subtitleChoices(labels).drop(1).map { it.name })
     }
 }
+
+class AlikeInsideTheFileTest {
+    private fun inside(index: Int, title: String?) = MediaStream(index, StreamKind.SUBTITLE, codec = "ass", language = "eng", fileTitle = title)
+
+    @Test fun `tracks inside the file that look alike are numbered in file order`() {
+        val source = MediaSource("s", "mkv", null, listOf(inside(3, "English"), inside(4, "English"), inside(5, "Signs"), inside(6, null), inside(7, null)))
+        val choices = source.subtitleChoices().drop(1)
+        assertEquals(listOf(1, 2, null, 1, 2), choices.map { it.alike })
+        // Their titles stay as they are; the apps put the number after the title, or the language.
+        assertEquals(listOf("English", "English", "Signs", null, null), choices.map { it.name })
+    }
+
+    @Test fun `files told apart by name aren't numbered`() {
+        val a = MediaStream(3, StreamKind.SUBTITLE, codec = "ass", language = "eng", fileTitle = "English", isExternal = true, fileName = "Episode 01.en.Commie.ass")
+        val b = MediaStream(4, StreamKind.SUBTITLE, codec = "ass", language = "eng", fileTitle = "English", isExternal = true, fileName = "Episode 01.en.Erai.ass")
+        assertEquals(listOf(null, null), MediaSource("s", "mkv", null, listOf(a, b)).subtitleChoices().drop(1).map { it.alike })
+    }
+}

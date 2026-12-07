@@ -50,7 +50,7 @@ fun TrackDialog(
                         onClick = { onSelect(choice.index) },
                         // The labels first, from what Nitrate knows; the track's own title in the file underneath.
                         headlineContent = { if (choice.off) Text(stringResource(R.string.track_off)) else TrackPills(choice) },
-                        supportingContent = choice.name?.let { n -> { Text(n) } },
+                        supportingContent = trackSecondLine(choice)?.let { n -> { Text(n) } },
                         trailingContent = if (isSelected) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         modifier = if (isSelected || (selected == null && choice == choices.first())) Modifier.focusRequester(focus) else Modifier,
                     )
@@ -93,6 +93,15 @@ internal fun TrackPills(choice: dev.nitrate.core.playback.TrackChoice) {
             )
         }
     }
+}
+
+/** A track's second line: its own title, and its place where tracks would otherwise look exactly alike ("English 2"). */
+@Composable
+internal fun trackSecondLine(choice: dev.nitrate.core.playback.TrackChoice): String? {
+    val place = choice.alike ?: return choice.name
+    // Tracks otherwise alike: numbered in file order, after their title or else their language.
+    val base = choice.name ?: choice.pills.filterIsInstance<dev.nitrate.core.playback.TrackPill.Language>().firstOrNull()?.let { pillWords(it) }
+    return if (base != null) stringResource(R.string.track_alike, base, place) else stringResource(R.string.track_alike_plain, place)
 }
 
 /** One pill's words: a language by name, a kind or mark from the strings file, a format as it is. */
