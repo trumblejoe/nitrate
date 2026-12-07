@@ -1507,19 +1507,6 @@ class AppContainer(
         trackMemory.set(key, choice)
     }
 
-    /** Chooses [way] for [item]'s show (or film) from its page: every episode follows it. */
-    suspend fun chooseWay(item: MediaItem, setup: dev.nitrate.core.playback.TrackSetup, way: dev.nitrate.core.playback.WayOfWatching): dev.nitrate.core.playback.TrackSetup {
-        val key = dev.nitrate.core.playback.TrackSelection.memoryKey(item)
-        val before = runCatching { trackMemory.get(key) }.getOrNull()?.takeIf { it.version >= dev.nitrate.core.playback.TrackMemory.VERSION }
-            ?: dev.nitrate.core.playback.LanguageChoice(version = dev.nitrate.core.playback.TrackMemory.VERSION)
-        // A new way starts clean: earlier track preferences belonged to the old one.
-        trackMemory.set(key, before.copy(
-            way = way, originalLanguage = dev.nitrate.core.playback.Languages.normal(setup.originalLanguage) ?: before.originalLanguage,
-            audioLanguage = null, audioTitle = null, subtitleLanguage = null, subtitleTitle = null, subtitleForced = false, subtitlesOff = false,
-        ))
-        return decideTracks(item, setup.source)
-    }
-
     private var encodersKept: Pair<Long, dev.nitrate.core.playback.ServerEncoders?>? = null
 
     /**

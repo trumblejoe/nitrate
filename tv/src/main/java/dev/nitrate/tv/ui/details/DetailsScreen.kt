@@ -105,8 +105,6 @@ fun DetailsScreen(
     /** The tracks a title will start with, and picking others (remembered like a pick in the player). */
     trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)? = null,
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup = { _, s, _, _ -> s },
-    /** Chooses the show's way of watching (`AppContainer.chooseWay`). */
-    chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** Admins (not in easy mode): removes a subtitle track Nitrate made (`AppContainer.removeMadeTrack`). */
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
     /** Notes the title's artwork colour (ARGB) for its show's smart subtitle look (`AppContainer.noteShowAccent`). */
@@ -185,7 +183,7 @@ fun DetailsScreen(
         ) {
             item(key = "header") {
                 Box(Modifier.onFocusChanged { headerFocused = it.hasFocus }) {
-                Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, chooseWay = chooseWay, removeMadeTrack = removeMadeTrack,
+                Header(item, repository, state, vm, playFocus, onPlay, onManage, canCollect, onPlayQueue, onOpen, onBrowse, checkPlayback, applyPlaybackFix, trackSetup, pickTrack, onPlayFrom, chat = chat, removeMadeTrack = removeMadeTrack,
                     season = if (seasonId != null && item.kind == ItemKind.SERIES) state.seasons.getOrNull(state.selectedSeason) else null)
                 }
             }

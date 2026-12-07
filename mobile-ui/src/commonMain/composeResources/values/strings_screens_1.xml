@@ -294,8 +294,6 @@
     <string name="browse_try_again">Try again</string>
 
     <!-- Track line and chat picker on details pages (TrackLine.kt) -->
-    <string name="track_line_how_you_watch">How you watch</string>
-    <string name="track_line_not_set">Not set</string>
     <string name="track_line_audio">Audio</string>
     <string name="track_line_subtitles">Subtitles</string>
     <string name="track_line_chat">Chat</string>
@@ -313,8 +311,6 @@
     <string name="track_line_stop">Stop</string>
     <string name="track_line_stop_all">Stop all</string>
     <string name="track_line_delete_thread">Delete this thread?</string>
-    <string name="track_line_how_you_watch_title">How you watch %1$s</string>
-    <string name="track_line_applies_everywhere">Applies to every episode, on all your devices.</string>
     <string name="track_line_group">Group</string>
     <string name="track_line_individual">Individual</string>
     <string name="track_line_share">Share</string>

@@ -810,14 +810,11 @@
     <string name="details_header_go_to_season">Go to season</string>
     <string name="details_header_the_show">The show</string>
     <string name="details_header_auto">Auto</string>
-    <string name="details_header_not_set">Not set</string>
-    <string name="details_header_how_you_watch_line">How you watch: %1$s</string>
     <string name="details_header_audio_line">Audio: %1$s</string>
     <string name="details_header_subtitles_line">Subtitles: %1$s</string>
     <string name="details_header_version_line">Version: %1$s</string>
     <string name="details_header_chat_line">Chat: %1$s</string>
     <string name="details_header_starts_with">What it starts with</string>
-    <string name="details_header_how_you_watch">How you watch</string>
     <string name="details_header_audio">Audio</string>
     <string name="details_header_subtitles">Subtitles</string>
     <string name="details_header_version">Version</string>

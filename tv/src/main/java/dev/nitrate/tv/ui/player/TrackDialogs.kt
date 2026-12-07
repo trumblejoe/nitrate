@@ -71,38 +71,6 @@ fun TrackDialog(
     }
 }
 
-/**
- * "How you watch <show>": each way the show offers in plain words, focus on the current one (else
- * the first). One choice for every episode, on every device.
- */
-@Composable
-fun WayOfWatchingPanel(
-    show: String,
-    setup: dev.nitrate.core.playback.TrackSetup,
-    onChoose: (dev.nitrate.core.playback.WayOfWatching) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    dev.nitrate.tv.ui.lists.TvPanel(onDismiss, width = 520) {
-        Column(Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.track_dialogs_way_title, show), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 8.dp))
-            setup.ways.forEachIndexed { i, way ->
-                val chosen = way == setup.way
-                ListItem(
-                    selected = chosen,
-                    onClick = { onChoose(way) },
-                    headlineContent = { Text(way.label) },
-                    supportingContent = { Text(setup.describe(way)) },
-                    trailingContent = if (chosen) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
-                    modifier = if (chosen || (setup.way !in setup.ways && i == 0)) Modifier.focusRequester(focus) else Modifier,
-                )
-            }
-            Text(stringResource(R.string.track_dialogs_way_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        }
-        LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    }
-}
-
 /** A track choice's title, "Off" in this app's words. */
 @Composable
 internal fun trackTitle(choice: dev.nitrate.core.playback.TrackChoice): String =

@@ -104,7 +104,6 @@ internal fun Header(
     /** The season this show's page was opened at (a season's page): the heading names it. */
     season: MediaItem? = null,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
-    chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
 ) {
     // Music pages have more buttons in a row.
@@ -250,7 +249,7 @@ internal fun Header(
             val actionError = vm.state.collectAsState().value.actionError
             actionError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             // What Play starts with: sound, subtitles and which version, in one quiet line.
-            StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, chooseWay, removeMadeTrack)
+            StartsWithLine(item, playTarget, trackSetup, pickTrack, chat, removeMadeTrack)
             if (item.isPlayable) TechnicalLines(item)
             if (moreOpen) MorePanel(item, repository, playTarget, canCollect, onManage, onBrowse, checkPlayback, applyPlaybackFix, onPlayFrom, onPlay = { onPlay(it, false) }, onOpenShow = { id -> onOpen(MediaItem(id, "", ItemKind.SERIES)) },
                 places = placesOf(item, season, state, onOpen)) { moreOpen = false }
@@ -309,7 +308,6 @@ internal fun StartsWithLine(
     trackSetup: (suspend (MediaItem) -> dev.nitrate.core.playback.TrackSetup)?,
     pickTrack: suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.model.StreamKind, Int) -> dev.nitrate.core.playback.TrackSetup,
     chat: dev.nitrate.android.playback.DetailsChat? = null,
-    chooseWay: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.WayOfWatching) -> dev.nitrate.core.playback.TrackSetup)? = null,
     removeMadeTrack: (suspend (MediaItem, dev.nitrate.core.playback.TrackSetup, dev.nitrate.core.playback.TrackChoice) -> dev.nitrate.core.playback.TrackSetup)? = null,
 ) {
     var setup by remember(playTarget?.id) { mutableStateOf<dev.nitrate.core.playback.TrackSetup?>(null) }
@@ -330,13 +328,8 @@ internal fun StartsWithLine(
     val s = setup?.takeIf { it.hasChoices }
     if (s == null && !versions && chatFor == null) return
     val versionName = item.versions.firstOrNull { it.id == version }?.name ?: stringResource(R.string.details_header_auto)
-    // The show's way of watching first, where its sound offers a choice; easy mode keeps it and drops the per-episode tracks.
-    val easy = dev.nitrate.tv.ui.components.LocalDisplayPrefs.current.easyMode
-    val ways = s?.takeIf { it.ways.isNotEmpty() && chooseWay != null }
-    val tracksShown = s != null && !(easy && ways != null)
-    val wayName = ways?.let { w -> w.way?.label ?: stringResource(R.string.details_header_not_set) }
+    val tracksShown = s != null
     val parts = listOfNotNull(
-        wayName?.let { stringResource(R.string.details_header_how_you_watch_line, it) },
         s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_audio_line, it.audioName) }, s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_subtitles_line, it.subtitleName) }, if (versions) stringResource(R.string.details_header_version_line, versionName) else null,
         chatFor?.let { stringResource(R.string.details_header_chat_line, chatName) },
     )
@@ -348,17 +341,12 @@ internal fun StartsWithLine(
         val first = remember { FocusRequester() }
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }) {
             Text(stringResource(R.string.details_header_starts_with), style = MaterialTheme.typography.headlineSmall)
-            if (ways != null) ListItem(
-                selected = false, onClick = { open = false; picking = "way" },
-                headlineContent = { Text(stringResource(R.string.details_header_how_you_watch)) }, supportingContent = { Text(ways.way?.let { "${it.label}: ${ways.describe(it)}" } ?: stringResource(R.string.details_header_not_set)) },
-                modifier = Modifier.focusRequester(first),
-            )
             if (s != null && tracksShown) {
                 ListItem(selected = false, onClick = { open = false; picking = "audio" }, headlineContent = { Text(stringResource(R.string.details_header_audio)) }, supportingContent = { Text(s.audioName) },
-                    modifier = if (ways == null) Modifier.focusRequester(first) else Modifier)
+                    modifier = Modifier.focusRequester(first))
                 ListItem(selected = false, onClick = { open = false; picking = "subtitles" }, headlineContent = { Text(stringResource(R.string.details_header_subtitles)) }, supportingContent = { Text(s.subtitleName) })
             }
-            val above = ways != null || (s != null && tracksShown)
+            val above = s != null && tracksShown
             if (versions) ListItem(selected = false, onClick = { open = false; picking = "version" }, headlineContent = { Text(stringResource(R.string.details_header_version)) }, supportingContent = { Text(versionName) },
                 modifier = if (!above) Modifier.focusRequester(first) else Modifier)
             if (chatFor != null) ListItem(selected = false, onClick = { open = false; picking = "chat" }, headlineContent = { Text(stringResource(R.string.details_header_chat)) }, supportingContent = { Text(chatName) },
@@ -367,14 +355,6 @@ internal fun StartsWithLine(
         LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     }
     when (picking) {
-        "way" -> if (ways != null && playTarget != null && chooseWay != null) {
-            dev.nitrate.tv.ui.player.WayOfWatchingPanel(
-                // The show's (or film's) own name, never an episode's.
-                playTarget.seriesName ?: playTarget.name, ways,
-                onChoose = { way -> picking = null; scope.launch { setup = runCatching { chooseWay(playTarget, ways, way) }.getOrNull() ?: ways } },
-                onDismiss = { picking = null },
-            )
-        }
         "audio", "subtitles" -> if (s != null && playTarget != null) {
             val audio = picking == "audio"
             val kind = if (audio) dev.nitrate.core.model.StreamKind.AUDIO else dev.nitrate.core.model.StreamKind.SUBTITLE

@@ -40,7 +40,6 @@ import kotlinx.coroutines.launch
 import dev.nitrate.mobile.ui.res.Res
 import dev.nitrate.mobile.ui.res.cancel
 import dev.nitrate.mobile.ui.res.close
-import dev.nitrate.mobile.ui.res.track_line_applies_everywhere
 import dev.nitrate.mobile.ui.res.track_line_audio
 import dev.nitrate.mobile.ui.res.track_line_chat
 import dev.nitrate.mobile.ui.res.track_line_chat_choices
@@ -50,12 +49,9 @@ import dev.nitrate.mobile.ui.res.track_line_delete
 import dev.nitrate.mobile.ui.res.track_line_delete_thread
 import dev.nitrate.mobile.ui.res.track_line_group
 import dev.nitrate.mobile.ui.res.track_line_groups
-import dev.nitrate.mobile.ui.res.track_line_how_you_watch
-import dev.nitrate.mobile.ui.res.track_line_how_you_watch_title
 import dev.nitrate.mobile.ui.res.track_line_individual
 import dev.nitrate.mobile.ui.res.track_line_loading
 import dev.nitrate.mobile.ui.res.track_line_new_thread
-import dev.nitrate.mobile.ui.res.track_line_not_set
 import dev.nitrate.mobile.ui.res.track_line_people
 import dev.nitrate.mobile.ui.res.track_line_share
 import dev.nitrate.mobile.ui.res.track_line_share_more
@@ -91,15 +87,9 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     if (s == null && chatFor == null) return
     var picking by remember { mutableStateOf<StreamKind?>(null) }
     var choosingChat by remember { mutableStateOf(false) }
-    var choosingWay by remember { mutableStateOf(false) }
     val easy = LocalDisplayPrefs.current.easyMode
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // How you watch this show, where it offers a real choice of sound (one way for every episode).
-        if (s != null && s.ways.isNotEmpty()) {
-            TrackPill(stringResource(Res.string.track_line_how_you_watch), s.way?.let { s.describe(it) } ?: stringResource(Res.string.track_line_not_set)) { choosingWay = true }
-        }
-        // Easy mode keeps the way of watching and drops the per-episode track pills.
-        if (s != null && !(easy && s.ways.isNotEmpty())) {
+        if (s != null) {
             TrackPill(stringResource(Res.string.track_line_audio), s.audioName) { picking = StreamKind.AUDIO }
             TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName) { picking = StreamKind.SUBTITLE }
         }
@@ -123,12 +113,6 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
                 scope.launch { setup = runCatching { actions.container.removeMadeTrack(item, s, choice) }.getOrNull() ?: s }
             }),
         ) { picking = null }
-    }
-    if (choosingWay && s != null) {
-        WayOfWatchingSheet(item, s, onChoose = { way ->
-            choosingWay = false
-            scope.launch { setup = runCatching { actions.container.chooseWay(item, s, way) }.getOrNull() ?: s }
-        }) { choosingWay = false }
     }
     if (choosingChat && chatFor != null && chat != null) {
         LaunchedEffect(chatFor.id) { if (threads == null) threads = chat.threads(chatFor) }
@@ -304,33 +288,6 @@ private fun ChatPicker(
             },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { deleting = null }) { Text(stringResource(Res.string.cancel)) } },
         )
-    }
-}
-
-/**
- * "How you watch <show>": each way it offers in plain words ("Japanese sound, English subtitles"),
- * the current one marked, the household's recommended one labelled "Recommended" for everyone.
- * Never shows an episode's name: the show's (or film's) own name only.
- */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-fun WayOfWatchingSheet(item: MediaItem, setup: TrackSetup, onChoose: (dev.nitrate.core.playback.WayOfWatching) -> Unit, onDismiss: () -> Unit) {
-    NitrateSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(Res.string.track_line_how_you_watch_title, item.seriesName ?: item.name), style = MaterialTheme.typography.titleLarge)
-            setup.ways.forEach { way ->
-                val chosen = way == setup.way
-                androidx.compose.material3.ListItem(
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
-                        .selectable(selected = chosen, role = androidx.compose.ui.semantics.Role.RadioButton) { onChoose(way) },
-                    colors = androidx.compose.material3.ListItemDefaults.colors(containerColor = if (chosen) accentColor().copy(alpha = 0.16f) else Color.White.copy(alpha = 0.05f)),
-                    leadingContent = { androidx.compose.material3.RadioButton(selected = chosen, onClick = null) },
-                    headlineContent = { Text(way.label) },
-                    supportingContent = { Text(setup.describe(way)) },
-                )
-            }
-            Text(stringResource(Res.string.track_line_applies_everywhere), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 

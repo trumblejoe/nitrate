@@ -65,8 +65,6 @@
 
     <!-- TrackDialogs -->
     <string name="track_dialogs_no_tracks">No tracks available</string>
-    <string name="track_dialogs_way_title">How you watch %1$s</string>
-    <string name="track_dialogs_way_note">Applies to every episode, on all your devices.</string>
 
     <!-- HomeScreen -->
     <string name="home_screen_title">Home</string>

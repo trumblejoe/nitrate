@@ -431,13 +431,13 @@ class ScreenshotTest {
         fake.originalLanguages = mapOf("m1" to "ja")
     }
 
-    /** A Japanese original's page: "How you watch" first, then Audio and Subtitles named by kind. */
-    @Test fun waysOfWatchingLine() = shoot("phone-ways-of-watching-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { actions ->
+    /** A Japanese original's page: Audio and Subtitles named by kind. */
+    @Test fun detailsTrackLine() = shoot("phone-details-track-line", setup = { c -> ways(c); c.refreshCompanionForTests() }) { actions ->
         androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.padding(20.dp)) { dev.nitrate.mobile.ui.TrackLine(actions, anime) }
     }
 
     /** Easy mode keeps the way of watching and drops the per-episode track pills. */
-    @Test fun waysOfWatchingLineEasy() = shoot("phone-ways-of-watching-line-easy", setup = { c ->
+    @Test fun detailsTrackLineEasy() = shoot("phone-details-track-line-easy", setup = { c ->
         ways(c); c.refreshCompanionForTests()
         c.displaySettings.savePrefs("user-1", dev.nitrate.core.pages.DisplayPrefs(easyMode = true))
     }) { actions ->
@@ -445,12 +445,6 @@ class ScreenshotTest {
     }
 
     private var waySetup: dev.nitrate.core.playback.TrackSetup? = null
-
-    /** The sheet: three ways in plain words, the chosen one (dubbed) marked. */
-    @Test fun waysOfWatchingSheet() = shoot("phone-ways-of-watching-sheet", wholeScreen = true, setup = { c ->
-        ways(c); c.refreshCompanionForTests()
-        waySetup = c.chooseWay(anime, c.trackSetup(anime), dev.nitrate.core.playback.WayOfWatching.DUB)
-    }) { _ -> waySetup?.let { dev.nitrate.mobile.ui.WayOfWatchingSheet(anime, it, onChoose = {}) {} } }
 
     /** The subtitle list: each track's labels as pills (kind from what it holds), its own title underneath. */
     @Test fun subtitleList() = shoot("phone-subtitle-list", wholeScreen = true, setup = { c ->
