@@ -106,6 +106,36 @@ public class PictureLines
     }
 
     /// <summary>
+    /// When writing sits low in [itemId]'s picture where subtitles go (subtitles burned into the video,
+    /// among other things), as kept for this file version, else read now (the keyframes only; a minute
+    /// or so) and kept; null when the picture can't be read.
+    /// </summary>
+    public async Task<IReadOnlyList<(long StartMs, long EndMs)>?> LowWritingAsync(Guid itemId, bool priority, CancellationToken cancellationToken)
+    {
+        if (_library.GetItemById(itemId) is not Video item || string.IsNullOrEmpty(item.Path) || !File.Exists(item.Path))
+        {
+            return null;
+        }
+
+        var version = VersionOf(item, _sources.GetMediaStreams(itemId));
+        if (Read<LowRecord>(LowKey(itemId)) is { } kept && kept.Version == version)
+        {
+            return kept.Spans.Select(s => (s[0], s[1])).ToList();
+        }
+
+        if (_encoder == null)
+        {
+            return null;
+        }
+
+        var runtimeMs = (item.RunTimeTicks ?? 0) / TimeSpan.TicksPerMillisecond;
+        var keyframes = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => LowBandAsync(item.Path, cancellationToken), cancellationToken, priority).ConfigureAwait(false);
+        var spans = LowText.Spans(keyframes, runtimeMs);
+        Put(LowKey(itemId), new LowRecord(version, spans.Select(s => new[] { s.StartMs, s.EndMs }).ToList()));
+        return spans;
+    }
+
+    /// <summary>
     /// Asks for [itemId]'s track [index] to be read (someone is watching it in the smart look): once,
     /// in the background, one title at a time, before the nightly tasks. Nothing when it's kept or
     /// already asked for.

@@ -132,10 +132,57 @@ public class TrackPickingTests
             new(9000, 11_000, "MAN: ¿Dónde está el dinero?"),
             new(17_000, 19_000, "[in Spanish]"),
         };
-        var (kept, leftOut) = TrackPicking.SdhDecides(foreign, sdh, "eng");
+        var (kept, leftOut, judged) = TrackPicking.SdhDecides(foreign, sdh, "eng");
+        Assert.True(judged);
         Assert.Equal(new[] { "We ride at dawn.", "The horses are ready.", "Run." }, kept.Select(p => p.Cue.Text).ToArray());
         Assert.Equal(2, leftOut);
         Assert.Equal(foreign, TrackPicking.SdhDecides(foreign, null, "eng").Kept);
+    }
+
+    [Fact]
+    public void AHearingImpairedTrackThatNeverTranslatesDoesNotJudge()
+    {
+        // Defiance: Nolan speaks Irathient, subtitled on screen; the SDH track only ever describes it.
+        var foreign = new List<PickedCue>
+        {
+            new(new RawCue(1000, 3000, "Put the gun down."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            new(new RawCue(5000, 7000, "I know who you are."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+        };
+        var sdh = new List<RawCue> { new(1000, 3000, "[speaking Irathient]"), new(5000, 7000, "[Irathient]"), new(9000, 10_000, "[in English] Let's go.") };
+        var (kept, leftOut, judged) = TrackPicking.SdhDecides(foreign, sdh, "eng");
+        Assert.False(judged);
+        Assert.Equal(foreign, kept);
+        Assert.Equal(0, leftOut);
+    }
+
+    [Fact]
+    public void LinesWithTheirTranslationBurnedIntoThePictureAreLeftOut()
+    {
+        var foreign = new List<PickedCue>
+        {
+            new(new RawCue(1000, 3000, "Put the gun down."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            new(new RawCue(5000, 7000, "I know who you are."), TrackPicking.HeardForeign, Group: TrackPicking.GroupForeign),
+            new(new RawCue(9000, 11_000, "Run."), TrackPicking.FromForcedTrack, Group: TrackPicking.GroupForeign),
+        };
+        // Writing low in the picture under the first and the third; the second only briefly.
+        var low = new List<(long, long)> { (900, 3100), (6500, 7000), (8000, 12_000) };
+        var (kept, leftOut) = TrackPicking.BurnedIn(foreign, low);
+        Assert.Equal(new[] { "I know who you are.", "Run." }, kept.Select(p => p.Cue.Text).ToArray());
+        Assert.Equal(1, leftOut);
+        Assert.Equal(foreign, TrackPicking.BurnedIn(foreign, null).Kept);
+    }
+
+    [Fact]
+    public void ABareMarkCountsOnceTheTrackNamesTheLanguageInFull()
+    {
+        var sdh = new List<RawCue> { new(1000, 2000, "[speaking Irathient] Put it down."), new(5000, 6000, "[Castithan]"), new(8000, 9000, "[Irathient]") };
+        var named = TrackPicking.NamedLanguages(sdh);
+        Assert.Equal("Irathient", TrackPicking.LanguageMark("[Irathient]", named));
+        Assert.Null(TrackPicking.LanguageMark("[Irathient]"));
+        // Never named in full in this track: still unknown.
+        Assert.Null(TrackPicking.LanguageMark("[Castithan]", named));
+        var full = new List<RawCue> { new(1000, 2000, "Put it down."), new(8000, 9000, "Not here.") };
+        Assert.Equal(new[] { "Put it down.", "Not here." }, TrackPicking.Foreign(full, sdh, Array.Empty<IReadOnlyList<RawCue>>()).Select(p => p.Cue.Text).ToArray());
     }
 
     [Fact]

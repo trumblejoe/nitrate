@@ -335,9 +335,10 @@ public static partial class TrackPicking
         if (hearingImpaired != null)
         {
             var sorted = hearingImpaired.OrderBy(c => c.StartMs).ToList();
+            var named = NamedLanguages(sorted);
             for (var i = 0; i < sorted.Count; i++)
             {
-                if (LanguageMark(sorted[i].Text) is not { } language || language.Equals(ownLanguage, StringComparison.OrdinalIgnoreCase))
+                if (LanguageMark(sorted[i].Text, named) is not { } language || language.Equals(ownLanguage, StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -345,9 +346,9 @@ public static partial class TrackPicking
                 var start = sorted[i].StartMs;
                 var end = sorted[i].EndMs;
                 // The conversation goes on in that language until a pause or a line marking otherwise.
-                for (var j = i + 1; j < sorted.Count && sorted[j].StartMs - end <= ConversationGapMs && !string.Equals(LanguageMark(sorted[j].Text), ownLanguage, StringComparison.OrdinalIgnoreCase); j++)
+                for (var j = i + 1; j < sorted.Count && sorted[j].StartMs - end <= ConversationGapMs && !string.Equals(LanguageMark(sorted[j].Text, named), ownLanguage, StringComparison.OrdinalIgnoreCase); j++)
                 {
-                    if (LanguageMark(sorted[j].Text) is { } other && !other.Equals(language, StringComparison.OrdinalIgnoreCase))
+                    if (LanguageMark(sorted[j].Text, named) is { } other && !other.Equals(language, StringComparison.OrdinalIgnoreCase))
                     {
                         break;
                     }
@@ -437,6 +438,34 @@ public static partial class TrackPicking
         return (kept, songs.Count - kept.Count);
     }
 
+    /// <summary>
+    /// Of <paramref name="foreign"/>, the lines with writing low in the picture for at least half their
+    /// time (<paramref name="low"/>: subtitles burned into the video, shown with subtitles off) are left
+    /// out: the translation is already on screen, and a forced track would lay a second copy over it.
+    /// That says nothing about whether the line is meant to be understood. Lines from an existing
+    /// forced track are kept (someone chose them).
+    /// </summary>
+    public static (IReadOnlyList<PickedCue> Kept, int LeftOut) BurnedIn(IReadOnlyList<PickedCue> foreign, IReadOnlyList<(long StartMs, long EndMs)>? low)
+    {
+        if (low == null || low.Count == 0)
+        {
+            return (foreign, 0);
+        }
+
+        var kept = foreign.Where(p =>
+        {
+            if (p.Why == FromForcedTrack)
+            {
+                return true;
+            }
+
+            var length = Math.Max(1, p.Cue.EndMs - p.Cue.StartMs);
+            var covered = low.Sum(w => Math.Max(0, Math.Min(w.EndMs, p.Cue.EndMs) - Math.Max(w.StartMs, p.Cue.StartMs)));
+            return covered < SameLineShare * length;
+        }).ToList();
+        return (kept, foreign.Count - kept.Count);
+    }
+
     /// <summary>Why a foreign line was left out by the hearing-impaired track.</summary>
     public const string SdhUntranslated = "untranslated in the hearing-impaired track";
 
@@ -446,13 +475,34 @@ public static partial class TrackPicking
     /// otherwise writes the speech as spoken or only describes it ("[speaking Spanish]"). Of
     /// <paramref name="foreign"/>, a line the SDH track shows untranslated at the same moment is left
     /// out, even where the full track translates it; a line the SDH track has nothing for, or
-    /// translates, is kept, as is a line from an existing forced track (someone chose it).
+    /// translates, is kept, as is a line from an existing forced track (someone chose it). Only an SDH
+    /// track that translates some foreign line in the episode is listened to (<c>Judged</c>): one that
+    /// only ever describes foreign speech, or describes it because the translation is burned into the
+    /// picture, says nothing about intent, and every line is kept.
     /// </summary>
-    public static (IReadOnlyList<PickedCue> Kept, int LeftOut) SdhDecides(IReadOnlyList<PickedCue> foreign, IReadOnlyList<RawCue>? sdh, string? language3)
+    public static (IReadOnlyList<PickedCue> Kept, int LeftOut, bool Judged) SdhDecides(IReadOnlyList<PickedCue> foreign, IReadOnlyList<RawCue>? sdh, string? language3, string ownLanguage = "English")
     {
         if (sdh == null || sdh.Count == 0)
         {
-            return (foreign, 0);
+            return (foreign, 0, false);
+        }
+
+        string Words(IEnumerable<RawCue> under) => Spaces().Replace(Speaker().Replace(Marks().Replace(string.Join(" ", under.Select(s => Plain(s.Text))), " "), " "), " ").Trim();
+        bool Translated(string words) => words.Length > 0 && SubtitleLanguage.ReadsAs(words, language3) != false;
+        List<RawCue> Under(PickedCue p)
+        {
+            var length = Math.Max(1, p.Cue.EndMs - p.Cue.StartMs);
+            return sdh.Where(s => Math.Min(s.EndMs, p.Cue.EndMs) - Math.Max(s.StartMs, p.Cue.StartMs) >= SameLineShare * Math.Min(length, Math.Max(1, s.EndMs - s.StartMs))).ToList();
+        }
+
+        // Does this SDH track ever translate foreign speech? A marked line with words in the track's
+        // language ("[in Irathient] Put it down."), or a foreign line the SDH track gives in that language.
+        var named = NamedLanguages(sdh);
+        var translates = sdh.Any(s => LanguageMark(s.Text, named) is { } m && !m.Equals(ownLanguage, StringComparison.OrdinalIgnoreCase) && Translated(Words(new[] { s })))
+            || foreign.Any(p => p.Why != FromForcedTrack && Under(p) is { Count: > 0 } u && Translated(Words(u)));
+        if (!translates)
+        {
+            return (foreign, 0, false);
         }
 
         var kept = new List<PickedCue>();
@@ -464,22 +514,14 @@ public static partial class TrackPicking
                 continue;
             }
 
-            var length = Math.Max(1, p.Cue.EndMs - p.Cue.StartMs);
-            var under = sdh.Where(s => Math.Min(s.EndMs, p.Cue.EndMs) - Math.Max(s.StartMs, p.Cue.StartMs) >= SameLineShare * Math.Min(length, Math.Max(1, s.EndMs - s.StartMs))).ToList();
-            if (under.Count == 0)
-            {
-                kept.Add(p);
-                continue;
-            }
-
-            var words = Spaces().Replace(Speaker().Replace(Marks().Replace(string.Join(" ", under.Select(s => Plain(s.Text))), " "), " "), " ").Trim();
-            if (words.Length > 0 && SubtitleLanguage.ReadsAs(words, language3) != false)
+            var under = Under(p);
+            if (under.Count == 0 || Translated(Words(under)))
             {
                 kept.Add(p);
             }
         }
 
-        return (kept, foreign.Count - kept.Count);
+        return (kept, foreign.Count - kept.Count, true);
     }
 
     /// <summary>Whether a line has nothing spoken to listen for: only a sound description ("[door slams]"), or a song (♪).</summary>
@@ -495,8 +537,18 @@ public static partial class TrackPicking
         return withoutMarks.Length == 0;
     }
 
-    /// <summary>The language a hearing-impaired line marks ("[speaking Dothraki]" → Dothraki), or null.</summary>
-    public static string? LanguageMark(string text)
+    /// <summary>
+    /// The languages a hearing-impaired track names in full marks anywhere ("[speaking Irathient]",
+    /// "[in Castithan]"), so a bare "[Irathient]" elsewhere in it is read as that language too: an
+    /// invented language needs no list of its own.
+    /// </summary>
+    public static IReadOnlySet<string> NamedLanguages(IEnumerable<RawCue> hearingImpaired) =>
+        hearingImpaired.Select(c => SpeakingMark().Match(Tags().Replace(c.Text, string.Empty)))
+            .Where(m => m.Success).Select(m => m.Groups[1].Value.Trim())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The language a hearing-impaired line marks ("[speaking Dothraki]" → Dothraki), or null; a bare "[Dothraki]" counts when it is a known name or one of [alsoNamed].</summary>
+    public static string? LanguageMark(string text, IReadOnlySet<string>? alsoNamed = null)
     {
         var plain = Tags().Replace(text, string.Empty);
         var m = SpeakingMark().Match(plain);
@@ -508,7 +560,7 @@ public static partial class TrackPicking
         foreach (Match bare in BareMark().Matches(plain))
         {
             var word = bare.Groups[1].Value.Trim();
-            if (LanguageNames.Contains(word))
+            if (LanguageNames.Contains(word) || alsoNamed?.Contains(word) == true)
             {
                 return word;
             }

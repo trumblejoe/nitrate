@@ -125,6 +125,7 @@ public class TrackFixer
     private readonly IMediaEncoder? _encoder;
     private readonly Nitrate.Companion.Hosting.IListening? _listening;
     private readonly Nitrate.Companion.Tracks.TrackFactsStore? _facts;
+    private readonly PictureLines? _picture;
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, Picking> _previews = new();
     private readonly TimeProvider _time;
     private readonly ILogger<TrackFixer> _log;
@@ -141,9 +142,11 @@ public class TrackFixer
         IFileSystem? fileSystem = null,
         IMediaEncoder? encoder = null,
         Nitrate.Companion.Hosting.IListening? listening = null,
-        Nitrate.Companion.Tracks.TrackFactsStore? facts = null)
+        Nitrate.Companion.Tracks.TrackFactsStore? facts = null,
+        PictureLines? picture = null)
     {
         _facts = facts;
+        _picture = picture;
         _db = db;
         _library = library;
         _sources = sources;
@@ -799,8 +802,30 @@ public class TrackFixer
         foreign = foreign.Where(p => p.Why == TrackPicking.FromForcedTrack || SubtitleLanguage.ReadsAs(p.Cue.Text, Language3(language)) != false).ToList();
         var untranslated = before - foreign.Count;
 
-        // The hearing-impaired track decides whether the audience is meant to follow a foreign line.
-        var (keptForeign, sdhLeftOut) = TrackPicking.SdhDecides(foreign, hearingImpaired, Language3(language));
+        // Subtitles burned into the picture already show the translation (seen with subtitles off):
+        // those lines are left out, so a forced track doesn't lay a second copy over them.
+        // The keyframes' reading finds most; a line between keyframes is looked at in its own frame.
+        var low = (_picture == null ? null : await _picture.LowWritingAsync(itemId, priority: true, cancellationToken).ConfigureAwait(false))?.ToList()
+            ?? new List<(long StartMs, long EndMs)>();
+        var lowChecks = 0;
+        foreach (var p in foreign.Where(p => p.Why != TrackPicking.FromForcedTrack && TrackPicking.BurnedIn([p], low).LeftOut == 0))
+        {
+            if (lowChecks++ >= MaxPictureChecks)
+            {
+                break;
+            }
+
+            if (await WritingLowAsync(path, (p.Cue.StartMs + p.Cue.EndMs) / 2, cancellationToken).ConfigureAwait(false))
+            {
+                low.Add((p.Cue.StartMs, p.Cue.EndMs));
+            }
+        }
+
+        var (shown, burnedIn) = TrackPicking.BurnedIn(foreign, low);
+
+        // The hearing-impaired track decides whether the audience is meant to follow a foreign line,
+        // when it is one that translates foreign speech at all.
+        var (keptForeign, sdhLeftOut, sdhJudged) = TrackPicking.SdhDecides(shown, hearingImpaired, Language3(language), EnglishName(language));
         var picked = signs.Concat(keptForeign).GroupBy(p => p.Cue).Select(g => g.First()).OrderBy(p => p.Cue.StartMs).ToList();
 
         var note = string.Join(" ", new[]
@@ -811,6 +836,15 @@ public class TrackFixer
                 1 => "1 line in another language was left out: the subtitles show it untranslated, so it is not meant to be understood.",
                 _ => $"{untranslated} lines in another language were left out: the subtitles show them untranslated, so they are not meant to be understood.",
             },
+            burnedIn switch
+            {
+                0 => null,
+                1 => "1 line in another language was left out: its translation is already shown in the picture.",
+                _ => $"{burnedIn} lines in another language were left out: their translation is already shown in the picture.",
+            },
+            hearingImpaired != null && !sdhJudged && shown.Any(p => p.Why != TrackPicking.FromForcedTrack)
+                ? "The hearing-impaired track never translates lines in another language, so it was not used to judge them."
+                : null,
             sdhLeftOut switch
             {
                 0 => null,
@@ -1356,6 +1390,18 @@ public class TrackFixer
         }
     }
 
+    /// <summary>Whether the picture at [atMs] shows writing low down, where subtitles go (one burned into the video).</summary>
+    private async Task<bool> WritingLowAsync(string path, long atMs, CancellationToken cancellationToken)
+    {
+        if (_encoder == null)
+        {
+            return false;
+        }
+
+        var luma = await Nitrate.Companion.Scanning.FileReading.Gate.RunAsync(() => FrameAsync(path, atMs, cancellationToken, lowBand: true), cancellationToken, priority: true).ConfigureAwait(false);
+        return luma != null && LowText.HasWriting(luma);
+    }
+
     private async Task<bool> WritingOnScreenAsync(string path, long atMs, CancellationToken cancellationToken)
     {
         if (_encoder == null)
@@ -1367,8 +1413,12 @@ public class TrackFixer
         return luma != null && FrameText.HasWriting(luma, FrameText.Width, FrameText.Height);
     }
 
-    private async Task<byte[]?> FrameAsync(string path, long atMs, CancellationToken cancellationToken)
+    private async Task<byte[]?> FrameAsync(string path, long atMs, CancellationToken cancellationToken, bool lowBand = false)
     {
+        var (width, height) = lowBand ? (LowText.Width, LowText.Height) : (FrameText.Width, FrameText.Height);
+        var filter = lowBand
+            ? FormattableString.Invariant($"crop=iw:trunc(ih*{LowText.BandBottom - LowText.BandTop:0.###}/2)*2:0:trunc(ih*{LowText.BandTop:0.###}/2)*2,scale={LowText.Width}:{LowText.Height}:flags=area,format=gray")
+            : $"scale={FrameText.Width}:{FrameText.Height},format=gray";
         var info = new System.Diagnostics.ProcessStartInfo(_encoder!.EncoderPath)
         {
             RedirectStandardOutput = true,
@@ -1379,7 +1429,7 @@ public class TrackFixer
         foreach (var arg in new[]
         {
             "-v", "error", "-ss", (atMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture), "-i", path,
-            "-frames:v", "1", "-vf", $"scale={FrameText.Width}:{FrameText.Height},format=gray", "-f", "rawvideo", "-",
+            "-frames:v", "1", "-vf", filter, "-f", "rawvideo", "-",
         })
         {
             info.ArgumentList.Add(arg);
@@ -1401,7 +1451,7 @@ public class TrackFixer
         await process.StandardOutput.BaseStream.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         await errors.ConfigureAwait(false);
-        return memory.Length == FrameText.Width * FrameText.Height ? memory.ToArray() : null;
+        return memory.Length == width * height ? memory.ToArray() : null;
     }
 }
 
