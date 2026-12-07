@@ -36,6 +36,7 @@ Open work only, one line each, newest at the bottom of its section. When somethi
 - Family: live TV programmes and recordings locked by their rating (channels are never locked today).
 - Family: the TV's Family page listing children on other accounts with Give more time, as the phone's does for admins; Settings' tools (test plays, sound checks) behind the parent PIN on a locked device.
 - Foreign-language lines the audience is not meant to follow, beyond what the hearing-impaired track and leaving out single lines settle: the studio's own forced track from other episodes or versions leaving out a speaker's lines, matched by voice.
+- Forced tracks: where an episode has translations burned into the picture for some foreign lines, leave out the foreign lines without one as untranslated on purpose (offered, not chosen: it would drop lines on releases that burn in some translations and put others in a subtitle track).
 
 ## Windows, not done yet
 
