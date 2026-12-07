@@ -1145,6 +1145,64 @@ public class TrackFixer
         }
     }
 
+    /// <summary>At most this many titles wait to be read on request; more wait for the nightly read.</summary>
+    public const int MaxReadsWaiting = 200;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, byte> _toRead = new();
+    private int _reading;
+
+    /// <summary>
+    /// Reads [itemId]'s subtitles soon, in the background, one title at a time: asked when an app
+    /// wants a title not read yet, or read before its tracks changed, so its labels come from what
+    /// the tracks hold within a minute or two rather than after the next nightly read.
+    /// </summary>
+    public void ReadSoon(Guid itemId)
+    {
+        if (_toRead.Count >= MaxReadsWaiting || !_toRead.TryAdd(itemId, 0))
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _reading, 1) == 0)
+        {
+            _ = Task.Run(ReadWaitingAsync);
+        }
+    }
+
+    private async Task ReadWaitingAsync()
+    {
+        try
+        {
+            while (_toRead.Keys.FirstOrDefault() is var next && next != Guid.Empty)
+            {
+                try
+                {
+                    if (_library.GetItemById(next) is { } item)
+                    {
+                        await _subtitles.MeasureTracksAsync(item, CancellationToken.None).ConfigureAwait(false);
+                    }
+                }
+                catch (Exception e) when (e is not OutOfMemoryException)
+                {
+                    _log.LogInformation("Track kinds: could not read {Id}'s subtitles on request: {Message}", next, e.Message);
+                }
+                finally
+                {
+                    _toRead.TryRemove(next, out _);
+                }
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _reading, 0);
+            // One asked for while the last was finishing.
+            if (!_toRead.IsEmpty && Interlocked.Exchange(ref _reading, 1) == 0)
+            {
+                _ = Task.Run(ReadWaitingAsync);
+            }
+        }
+    }
+
     /// <summary>The longest two versions' running times may differ for a made track to be copied between them.</summary>
     public static readonly TimeSpan SameCut = TimeSpan.FromSeconds(2);
 

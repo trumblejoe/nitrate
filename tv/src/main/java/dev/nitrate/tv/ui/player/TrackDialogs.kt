@@ -129,4 +129,5 @@ internal fun trackMarkWords(mark: dev.nitrate.core.playback.TrackMark): Int = wh
     dev.nitrate.core.playback.TrackMark.EXTERNAL -> R.string.track_mark_external
     dev.nitrate.core.playback.TrackMark.COMMENTARY -> R.string.track_mark_commentary
     dev.nitrate.core.playback.TrackMark.AUDIO_DESCRIPTION -> R.string.track_mark_audio_description
+    dev.nitrate.core.playback.TrackMark.NOT_READ -> R.string.track_mark_not_read
 }

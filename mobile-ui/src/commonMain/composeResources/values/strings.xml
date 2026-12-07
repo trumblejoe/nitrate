@@ -82,6 +82,7 @@
     <string name="track_mark_external">External</string>
     <string name="track_mark_commentary">Commentary</string>
     <string name="track_mark_audio_description">Audio description</string>
+    <string name="track_mark_not_read">Not read yet</string>
     <string name="track_mark_name">“%1$s”</string>
     <plurals name="track_change_tags">
         <item quantity="one">Tags changed on %1$d track</item>

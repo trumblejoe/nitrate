@@ -292,6 +292,18 @@ class WaysOfWatchingTest {
         assertEquals(listOf(TrackMark.MADE_BY_NITRATE, TrackMark.FORCED, TrackMark.EXTERNAL), read8.marks)
     }
 
+    @Test fun `a kind guessed from a track's name says it hasn't been read`() {
+        // Untitled, tagged forced, not read yet: a guess (it may hold every line), marked as one.
+        val (source, _, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), sub(3, "eng", forced = true), sub(4, "eng", "English (dub)")), emptyList())
+        val unread = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, null, original), original, markUnread = true))
+        assertEquals(listOf(TrackMark.NOT_READ, TrackMark.FORCED), unread.single { it.index == 3 }.marks)
+        // Once read, what it holds decides, and the mark goes.
+        val facts = TrackFacts("e", runtime, listOf(fullFacts(3), fullFacts(4)))
+        val read = source.subtitleChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original, markUnread = true)).single { it.index == 3 }
+        assertEquals("English · Full", read.title)
+        assertEquals(listOf(TrackMark.FORCED), read.marks)
+    }
+
     @Test fun `audio lists mark commentary and audio description`() {
         val (source, facts, original) = anime(listOf(audio(1, "jpn"), audio(2, "eng"), audio(3, "eng", "Director's Commentary"), audio(4, "eng", "Audio Description")), emptyList())
         val audio = source.audioChoices(TrackLabels(TrackKinds.subtitles(source, facts, original), original))

@@ -49,6 +49,9 @@ enum class TrackMark {
 
     /** An audio track describing the picture, for people who are blind or have low vision. */
     AUDIO_DESCRIPTION,
+
+    /** A subtitle kind guessed from the track's name and tags: the Companion hasn't read what it holds yet. */
+    NOT_READ,
 }
 
 /**
@@ -60,6 +63,8 @@ data class TrackLabels(
     val originalLanguage: String? = null,
     val recommendedAudio: Int? = null,
     val recommendedSubtitle: Int? = null,
+    /** Mark subtitle kinds guessed from a track's name and tags ([TrackMark.NOT_READ]): where the Companion reads tracks, so a guess is the exception. */
+    val markUnread: Boolean = false,
 )
 
 /** Audio choices with "Original" marked and the household's recommended track. */
@@ -96,6 +101,7 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
             s.index,
             if (kind != null) "$language · ${kind.words}" else s.toChoice().title,
             marks = listOfNotNull(
+                TrackMark.NOT_READ.takeIf { labels.markUnread && known != null && !known.fromContents && known.made != true },
                 TrackMark.MADE_BY_NITRATE.takeIf { known?.made == true },
                 TrackMark.FORCED.takeIf { s.isForced },
                 TrackMark.EXTERNAL.takeIf { s.isExternal },

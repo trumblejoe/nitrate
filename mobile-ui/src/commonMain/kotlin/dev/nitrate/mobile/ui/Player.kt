@@ -33,6 +33,7 @@ import dev.nitrate.mobile.ui.res.track_mark_forced
 import dev.nitrate.mobile.ui.res.track_mark_external
 import dev.nitrate.mobile.ui.res.track_mark_commentary
 import dev.nitrate.mobile.ui.res.track_mark_audio_description
+import dev.nitrate.mobile.ui.res.track_mark_not_read
 import dev.nitrate.mobile.ui.res.player_recommended
 import org.jetbrains.compose.resources.stringResource
 
@@ -124,4 +125,5 @@ fun trackMarkWords(mark: dev.nitrate.core.playback.TrackMark): org.jetbrains.com
     dev.nitrate.core.playback.TrackMark.EXTERNAL -> Res.string.track_mark_external
     dev.nitrate.core.playback.TrackMark.COMMENTARY -> Res.string.track_mark_commentary
     dev.nitrate.core.playback.TrackMark.AUDIO_DESCRIPTION -> Res.string.track_mark_audio_description
+    dev.nitrate.core.playback.TrackMark.NOT_READ -> Res.string.track_mark_not_read
 }

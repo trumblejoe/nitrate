@@ -93,11 +93,14 @@ public class TracksController : ControllerBase
         // Tracks Nitrate made are named even before the file is read (a track just made is read that night).
         var made = _fixer?.MadeIn(itemId) ?? Array.Empty<Nitrate.Companion.TrackFixes.MadeTrackOut>();
         // Readings of an earlier set of streams (a track made or removed since) would name the wrong tracks.
-        if (_facts.Get(itemId) is { } r && (_fixer == null || _fixer.FactsCurrent(itemId, r)))
+        var kept = _facts.Get(itemId);
+        if (kept is { } r && (_fixer == null || _fixer.FactsCurrent(itemId, r)))
         {
             return Ok(Out(itemId, r) with { Made = made });
         }
 
+        // Not read yet (or read before its tracks changed): read now, so the next ask has it.
+        _fixer?.ReadSoon(itemId);
         return made.Count > 0 ? Ok(new TrackFactsOut(itemId.ToString("N", CultureInfo.InvariantCulture), 0, Array.Empty<SubtitleFacts>(), made)) : NoContent();
     }
 

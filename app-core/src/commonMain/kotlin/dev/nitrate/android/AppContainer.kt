@@ -1369,7 +1369,11 @@ class AppContainer(
             source = source,
             audioIndex = decision.audioIndex,
             subtitleIndex = decision.subtitleIndex,
-            labels = dev.nitrate.core.playback.TrackLabels(kinds, originalLanguage, recommended.audioIndex, recommended.subtitleIndex),
+            labels = dev.nitrate.core.playback.TrackLabels(
+                kinds, originalLanguage, recommended.audioIndex, recommended.subtitleIndex,
+                // With the Companion, a kind it hasn't read yet is a guess from the name, and says so (it reads the title now).
+                markUnread = !offline && companionOffers("tracks"),
+            ),
             ways = dev.nitrate.core.playback.WayOfWatching.offered(source, originalLanguage, languages),
             way = decision.way ?: choice?.way,
             wayIsOwn = choice?.way != null,
