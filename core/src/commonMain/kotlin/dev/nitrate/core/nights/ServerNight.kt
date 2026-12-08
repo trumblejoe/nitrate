@@ -1,5 +1,9 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 /**
  * A movie night as the Companion holds it (feature [FEATURE]), as the caller sees it: who's in it,
  * the guests, the three with their votes, tonight's queue and, for the host, the guests' code and rules.
@@ -50,13 +54,13 @@ data class NightQueued(
     fun asQueued(order: Int) = QueuedTitle(itemId, name, addedBy ?: "a guest", ups, order.toLong())
 
     /** "Film · 1h 43m · added by Priya · 4 up". */
-    val line: String get() = listOfNotNull(
-        if (kind == "Series") "Show" else "Film",
-        year?.toString(),
-        runtimeMs?.takeIf { it > 0 }?.let { dev.nitrate.core.model.formatRuntime(it) },
-        addedBy?.let { "added by $it" },
-        if (ups == 1) "1 vote" else "$ups votes",
-    ).joinToString(" · ")
+    val line: Words get() = listOfNotNull(
+        if (kind == "Series") words("night_queued_show") else words("night_queued_film"),
+        year?.let { Words.plain(it.toString()) },
+        runtimeMs?.takeIf { it > 0 }?.let { Words.plain(dev.nitrate.core.model.formatRuntime(it)) },
+        addedBy?.let { words("night_added_by", it) },
+        plural("night_votes", ups, ups),
+    ).joined()
 }
 
 /**
@@ -81,15 +85,17 @@ data class NightNews(val nightId: String, val event: String) {
 /** The words of a night's prompts and lines. */
 object NightWords {
     /** "Joe started a movie night. Join and vote?" */
-    fun asked(night: ServerNight) = "${night.hostName} started a movie night. Join to vote on what to watch?"
+    fun asked(night: ServerNight): Words = words("night_asked", night.hostName)
 
     /** "Guests: scan to add titles and vote" and the rules under it. */
-    fun rules(rules: GuestRules?, libraryNames: Map<String, String>, guests: Int): String {
-        val r = rules ?: return "Guests cannot join"
-        if (!r.open) return "Guests cannot join right now"
-        val from = r.libraryIds.mapNotNull { libraryNames[it] }.ifEmpty { listOf("nothing yet") }.joinToString(", ")
-        val rating = r.maxAge?.let { age -> " · " + (AgeLimit.entries.firstOrNull { it.maxAge == age }?.label ?: "$age+") }.orEmpty()
-        return "Adding from $from$rating · ${if (guests == 1) "1 guest" else "$guests guests"} of ${MAX_GUESTS}"
+    fun rules(rules: GuestRules?, libraryNames: Map<String, String>, guests: Int): Words {
+        val r = rules ?: return words("night_guests_cannot_join")
+        if (!r.open) return words("night_guests_closed")
+        val names = r.libraryIds.mapNotNull { libraryNames[it] }
+        val from = if (names.isEmpty()) words("night_nothing_yet") else Words.plain(names.joinToString(", "))
+        val count = plural("night_guests_of", guests, guests, MAX_GUESTS)
+        val age = r.maxAge?.let { a -> AgeLimit.entries.firstOrNull { it.maxAge == a }?.label ?: words("age_limit_up_to", a) }
+        return if (age == null) words("night_adding_from", from, count) else words("night_adding_from_age", from, age, count)
     }
 
     const val MAX_GUESTS = 12

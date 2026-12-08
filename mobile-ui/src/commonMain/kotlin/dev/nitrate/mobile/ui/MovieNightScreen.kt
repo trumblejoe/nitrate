@@ -165,20 +165,20 @@ fun MovieNightScreen(actions: AppActions) {
                     }
                     Text(stringResource(Res.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
-                        NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { nights.setTime(t) }, label = { Text(t.label) }) }
+                        NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { nights.setTime(t) }, label = { Text(t.label.text()) }) }
                     }
                     if (!easy) {
                         Text(stringResource(Res.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = gap) {
-                            Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label) }) }
+                            Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { nights.setMood(m) }, label = { Text(m.label.text()) }) }
                         }
                     }
                     // Guests or not: the oldest age a pick may be rated for.
                     Text(stringResource(Res.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
                     FlowRow(horizontalArrangement = gap) {
                         dev.nitrate.core.nights.AgeLimit.entries.forEach { a ->
-                            val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(Res.string.movie_night_any_age) else stringResource(Res.string.movie_night_age_limit, a.label)
-                            FilterChip(state.age == a, onClick = { nights.setAge(a) }, label = { Text(a.label) },
+                            val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(Res.string.movie_night_any_age) else stringResource(Res.string.movie_night_age_limit, a.label.text())
+                            FilterChip(state.age == a, onClick = { nights.setAge(a) }, label = { Text(a.label.text()) },
                                 modifier = Modifier.semantics { contentDescription = ageDescription })
                         }
                     }
@@ -195,7 +195,7 @@ fun MovieNightScreen(actions: AppActions) {
                     Text(stringResource(Res.string.movie_night_guests), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(stringResource(Res.string.movie_night_guests_note), style = MaterialTheme.typography.bodySmall)
                     Text(url, style = MaterialTheme.typography.bodySmall, color = accentColor())
-                    Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
+                    Text(NightWords.rules(night.rules, state.libraries, night.guests.size).text(), style = MaterialTheme.typography.bodySmall)
                     // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                     val open = night.rules?.open != false
                     FlowRow(horizontalArrangement = gap) {
@@ -205,12 +205,12 @@ fun MovieNightScreen(actions: AppActions) {
                 }
             }
         } else {
-            state.note?.let { note -> item { Text(note, style = MaterialTheme.typography.bodyLarge) } }
-            if (night != null && state.picks.isNotEmpty()) item { Text(state.voted, style = MaterialTheme.typography.bodyMedium) }
+            state.note?.let { note -> item { Text(note.text(), style = MaterialTheme.typography.bodyLarge) } }
+            if (night != null && state.picks.isNotEmpty()) item { Text(state.voted.text(), style = MaterialTheme.typography.bodyMedium) }
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
                 item(key = pick.id) {
-                    PickRow(actions, shown, pick, partners?.groups.orEmpty().let(pick::viewing).text(), if (state.anyVotes) Votes.words(tally[pick.id] ?: 0) else null) {
+                    PickRow(actions, shown, pick, partners?.groups.orEmpty().let(pick::viewing).text(), if (state.anyVotes) Votes.words(tally[pick.id] ?: 0).text() else null) {
                         Button(onClick = { play(pick) }) { Text(stringResource(Res.string.movie_night_play)) }
                     }
                 }
@@ -235,7 +235,7 @@ fun MovieNightScreen(actions: AppActions) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = gap) {
                         Column(Modifier.weight(1f)) {
                             Text(q.name, style = MaterialTheme.typography.titleSmall)
-                            Text(q.line, style = MaterialTheme.typography.bodySmall)
+                            Text(q.line.text(), style = MaterialTheme.typography.bodySmall)
                         }
                         TextButton(onClick = { scope.launch { nights.playable(q.itemId)?.let { actions.play(it, false) } } }, modifier = Modifier.semantics { contentDescription = playDescription }) { Text(stringResource(Res.string.movie_night_play)) }
                         TextButton(onClick = { nights.removeQueued(q.itemId) }, modifier = Modifier.semantics { contentDescription = removeDescription }) { Text(stringResource(Res.string.movie_night_remove)) }
@@ -291,7 +291,7 @@ fun MovieNightAskPrompt(actions: AppActions, inPlayer: Boolean) {
     NitrateDialog(
         onDismissRequest = { scope.launch { nights.answer(n, join = false) } },
         title = { Text(stringResource(Res.string.movie_night_title)) },
-        text = { Text(problem ?: NightWords.asked(n)) },
+        text = { Text(problem ?: NightWords.asked(n).text()) },
         confirmButton = {
             TextButton(onClick = {
                 scope.launch {
@@ -332,7 +332,7 @@ fun JoinedNightScreen(actions: AppActions) {
             val votes = j.night.tally[item.id] ?: 0
             val mine = j.night.myVote == item.id
             item(key = item.id) {
-                PickRow(actions, shown, Pick(listOf(item), dev.nitrate.core.words.Words.plain(stringResource(Res.string.movie_night_one_of_three))), "", Votes.words(votes)) {
+                PickRow(actions, shown, Pick(listOf(item), dev.nitrate.core.words.Words.plain(stringResource(Res.string.movie_night_one_of_three))), "", Votes.words(votes).text()) {
                     if (mine) Text(stringResource(Res.string.movie_night_your_vote), style = MaterialTheme.typography.labelLarge, color = accentColor()) else OutlinedButton(onClick = { nights.voteJoined(item.id) }) { Text(stringResource(Res.string.movie_night_vote)) }
                 }
             }

@@ -1,5 +1,10 @@
 package dev.nitrate.android.nights
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.string
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.CollectionKind
 import dev.nitrate.core.model.ItemKind
@@ -45,7 +50,7 @@ data class NightState(
     /** This device's votes, without the Companion (voter id → pick); with it the votes are [night]'s. */
     val votes: Map<String, String> = emptyMap(),
     /** "Nothing fits": said where the picks would be. */
-    val note: String? = null,
+    val note: Words? = null,
     /** The night on the Companion (feature `nights`): votes from phones, guests and tonight's queue. */
     val night: ServerNight? = null,
     /** The guests' page (the QR code), host only. */
@@ -66,9 +71,9 @@ data class NightState(
     val anyVotes: Boolean get() = tally().values.any { it > 0 }
 
     /** "3 of 5 have voted" (accounts here and guests). */
-    val voted: String get() {
-        val n = night ?: return "${votes.size} of ${here.size} have voted"
-        return "${n.votes} of ${n.here.size + n.guests.size} have voted"
+    val voted: Words get() {
+        val n = night ?: return words("night_voted", votes.size, here.size)
+        return words("night_voted", n.votes, n.here.size + n.guests.size)
     }
 
     /** The winner by the votes; a tie goes to [focusedId] when it's among the leaders. */
@@ -269,16 +274,21 @@ class MovieNights(
     }
 
     /** "Nothing in the library fits about 2 hours, light and 10+. Try more time, another mood or another age." */
-    private fun noneFits(s: NightState): String {
+    private fun noneFits(s: NightState): Words {
         val what = listOfNotNull(
-            s.time.label.lowercase(),
-            s.mood.takeIf { it != Mood.ANYTHING }?.label?.lowercase(),
-            s.age.takeIf { it != dev.nitrate.core.nights.AgeLimit.ANY }?.label?.lowercase(),
-        )
-        val tries = listOfNotNull("more time", "another mood".takeIf { s.mood != Mood.ANYTHING }, "another age".takeIf { s.age != dev.nitrate.core.nights.AgeLimit.ANY })
-        fun join(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " and " + l.last()
-        fun or(l: List<String>) = if (l.size <= 1) l.joinToString() else l.dropLast(1).joinToString(", ") + " or " + l.last()
-        return "Nothing in the library fits ${join(what)}. Try ${or(tries)}."
+            s.time.label,
+            s.mood.takeIf { it != Mood.ANYTHING }?.label,
+            s.age.takeIf { it != dev.nitrate.core.nights.AgeLimit.ANY }?.label,
+        ).joined()
+        val mood = s.mood != Mood.ANYTHING
+        val age = s.age != dev.nitrate.core.nights.AgeLimit.ANY
+        val tries = when {
+            mood && age -> words("night_try_time_mood_age")
+            mood -> words("night_try_time_mood")
+            age -> words("night_try_time_age")
+            else -> words("night_try_time")
+        }
+        return words("night_none_fits", what, tries)
     }
 
     /** Back to who, time and mood (the picks put away). */
@@ -360,7 +370,7 @@ class MovieNights(
         askingFlow.value = null
         return runCatching { server.answerNight(night.id, join) }
             .onSuccess { n -> if (n != null) loadJoined(n.id) }
-            .exceptionOrNull()?.let { it.message ?: "Could not send your answer" }
+            .exceptionOrNull()?.let { it.said() ?: words("night_answer_failed").string() }
     }
 
     /** A vote from a phone in someone else's night. */

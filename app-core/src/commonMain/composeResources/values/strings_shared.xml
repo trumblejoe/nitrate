@@ -3579,4 +3579,46 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="meta_edit_match">Identify</string>
     <string name="meta_edit_refresh">Refresh</string>
     <string name="meta_edit_image">Image</string>
+    <!-- Movie night -->
+    <string name="night_time_half_hour">About 30 min</string>
+    <string name="night_time_hour">About 1 hour</string>
+    <string name="night_time_two_hours">About 2 hours</string>
+    <string name="night_time_all_night">All night</string>
+    <string name="mood_anything">Anything</string>
+    <string name="mood_light">Light</string>
+    <string name="mood_gripping">Gripping</string>
+    <string name="mood_scary">Scary</string>
+    <string name="mood_big">Big and loud</string>
+    <string name="mood_thoughtful">Thoughtful</string>
+    <string name="mood_feel_good">Feel-good</string>
+    <string name="age_limit_any">Any</string>
+    <string name="age_limit_all_ages">All ages</string>
+    <string name="age_limit_up_to">%1$d+</string>
+    <string name="night_no_votes">No votes</string>
+    <plurals name="night_votes">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
+    <!-- Movie night -->
+    <string name="night_queued_show">Show</string>
+    <string name="night_queued_film">Film</string>
+    <string name="night_added_by">added by %1$s</string>
+    <string name="night_asked">%1$s started a movie night. Join to vote on what to watch?</string>
+    <string name="night_guests_cannot_join">Guests cannot join</string>
+    <string name="night_guests_closed">Guests cannot join right now</string>
+    <string name="night_nothing_yet">nothing yet</string>
+    <string name="night_adding_from">Adding from %1$s · %2$s</string>
+    <string name="night_adding_from_age">Adding from %1$s · %2$s · %3$s</string>
+    <plurals name="night_guests_of">
+        <item quantity="one">%1$d guest of %2$d</item>
+        <item quantity="other">%1$d guests of %2$d</item>
+    </plurals>
+    <!-- Movie night -->
+    <string name="night_voted">%1$d of %2$d have voted</string>
+    <string name="night_none_fits">Nothing in the library fits your choices (%1$s). Try %2$s.</string>
+    <string name="night_try_time_mood_age">more time, another mood or another age</string>
+    <string name="night_try_time_mood">more time or another mood</string>
+    <string name="night_try_time_age">more time or another age</string>
+    <string name="night_try_time">more time</string>
+    <string name="night_answer_failed">Could not send your answer.</string>
 </resources>

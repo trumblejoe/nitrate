@@ -111,18 +111,18 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
             }
             Text(stringResource(R.string.movie_night_how_long), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { onTime(t) }) { Text(t.label) } }
+                NightTime.entries.forEach { t -> FilterChip(state.time == t, onClick = { onTime(t) }) { Text(t.label.text()) } }
             }
             if (!easy) {
                 Text(stringResource(R.string.movie_night_mood), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                    Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label) } }
+                    Mood.entries.forEach { m -> FilterChip(state.mood == m, onClick = { onMood(m) }) { Text(m.label.text()) } }
                 }
             }
             // Guests or not: the oldest age a pick may be rated for.
             Text(stringResource(R.string.movie_night_age), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
-                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(R.string.movie_night_any_age) else stringResource(R.string.movie_night_age_limit, a.label); FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = ageDescription }) { Text(a.label) } }
+                dev.nitrate.core.nights.AgeLimit.entries.forEach { a -> val ageDescription = if (a == dev.nitrate.core.nights.AgeLimit.ANY) stringResource(R.string.movie_night_any_age) else stringResource(R.string.movie_night_age_limit, a.label.text()); FilterChip(state.age == a, onClick = { onAge(a) }, modifier = Modifier.semantics { contentDescription = ageDescription }) { Text(a.label.text()) } }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             Button(onClick = onDeal, enabled = !state.dealing) { Text(if (state.dealing) stringResource(R.string.movie_night_dealing) else stringResource(R.string.movie_night_deal_three)) }
@@ -134,7 +134,7 @@ private fun Choices(state: NightState, easy: Boolean, onDeal: () -> Unit, onTogg
                 Text(stringResource(R.string.movie_night_guests_scan), style = MaterialTheme.typography.titleMedium)
                 val codeDescription = stringResource(R.string.movie_night_code_description)
                 if (night.rules?.open != false) QrCode(url, size = 220.dp, modifier = Modifier.semantics { contentDescription = codeDescription })
-                Text(NightWords.rules(night.rules, state.libraries, night.guests.size), style = MaterialTheme.typography.bodySmall)
+                Text(NightWords.rules(night.rules, state.libraries, night.guests.size).text(), style = MaterialTheme.typography.bodySmall)
                 // Guests add from the same libraries and age as the deal: their only setting is whether they may join.
                 val open = night.rules?.open != false
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -173,9 +173,9 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
     Column(Modifier.fillMaxSize().padding(horizontal = 58.dp, vertical = 36.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(stringResource(R.string.movie_night_tonights_three), style = MaterialTheme.typography.headlineMedium)
-            if (state.night != null && state.picks.isNotEmpty()) Text(state.voted, style = MaterialTheme.typography.bodyMedium)
+            if (state.night != null && state.picks.isNotEmpty()) Text(state.voted.text(), style = MaterialTheme.typography.bodyMedium)
         }
-        state.note?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
+        state.note?.let { Text(it.text(), style = MaterialTheme.typography.bodyLarge) }
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             state.picks.forEachIndexed { i, pick ->
                 val shown = safe.getOrElse(i) { pick.item }.showPictured()
@@ -195,7 +195,7 @@ private fun Picks(container: AppContainer, state: NightState, easy: Boolean, onP
                     Text(pick.facts, style = MaterialTheme.typography.bodySmall)
                     Text(pick.why.text(), style = MaterialTheme.typography.bodySmall)
                     Text(pick.viewing(groups).text(), style = MaterialTheme.typography.labelMedium)
-                    if (state.anyVotes) Text(Votes.words(tally[pick.id] ?: 0), style = MaterialTheme.typography.labelMedium)
+                    if (state.anyVotes) Text(Votes.words(tally[pick.id] ?: 0).text(), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
@@ -236,7 +236,7 @@ private fun Queue(state: NightState, onBack: () -> Unit, onPlay: (String) -> Uni
                 Text("${i + 1}", style = MaterialTheme.typography.titleLarge)
                 Column(Modifier.weight(1f)) {
                     Text(q.name, style = MaterialTheme.typography.titleMedium)
-                    Text(q.line, style = MaterialTheme.typography.bodySmall)
+                    Text(q.line.text(), style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = { onPlay(q.itemId) }, modifier = if (i == 0) firstHolds else Modifier) { Text(stringResource(R.string.movie_night_play)) }
                 OutlinedButton(onClick = { onRemove(q.itemId) }, modifier = Modifier.semantics { contentDescription = removeDescription }) { Text(stringResource(R.string.movie_night_remove)) }

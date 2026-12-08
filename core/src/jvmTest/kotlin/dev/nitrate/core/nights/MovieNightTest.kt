@@ -121,7 +121,7 @@ class MovieNightTest {
         assertEquals("c", Votes.winner(picks, tied, focusedId = "c")!!.id)
         assertEquals("b", Votes.winner(picks, tied, focusedId = "a")!!.id)
         assertEquals("a", Votes.winner(picks, emptyMap())!!.id)
-        assertEquals("1 vote", Votes.words(1))
+        assertEquals("1 vote", Votes.words(1).english())
     }
 
     @Test fun aGroupsTitleIsDealtAtTheGroupsNextPartNeverPastItsLock() {

@@ -1,5 +1,6 @@
 package dev.nitrate.core.nights
 
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.diary.DiaryEntry
@@ -19,11 +20,11 @@ import kotlinx.serialization.Serializable
 
 /** How long there is. "About": a pick may run [SLACK] over. */
 @Serializable
-enum class NightTime(val minutes: Int?, val label: String) {
-    HALF_HOUR(30, "About 30 min"),
-    HOUR(60, "About 1 hour"),
-    TWO_HOURS(120, "About 2 hours"),
-    ALL_NIGHT(null, "All night");
+enum class NightTime(val minutes: Int?, val label: Words) {
+    HALF_HOUR(30, words("night_time_half_hour")),
+    HOUR(60, words("night_time_hour")),
+    TWO_HOURS(120, words("night_time_two_hours")),
+    ALL_NIGHT(null, words("night_time_all_night"));
 
     /** The most a pick may run, null for no limit. */
     val limitMs: Long? get() = minutes?.let { (it * 60_000L * (1 + SLACK)).toLong() }
@@ -42,14 +43,14 @@ enum class NightTime(val minutes: Int?, val label: String) {
  * the TV's mood scenes, which are page backdrops. [ANYTHING] takes everything.
  */
 @Serializable
-enum class Mood(val label: String, private val genres: Set<String>, private val tags: Set<String>, private val never: Set<String> = emptySet()) {
-    ANYTHING("Anything", emptySet(), emptySet()),
-    LIGHT("Light", setOf("comedy", "animation", "family"), setOf("funny", "light", "lighthearted", "sitcom"), setOf("horror", "war")),
-    GRIPPING("Gripping", setOf("thriller", "crime", "mystery", "suspense"), setOf("suspense", "heist", "twist", "detective")),
-    SCARY("Scary", setOf("horror"), setOf("horror", "ghost", "haunted", "slasher", "supernatural")),
-    BIG("Big and loud", setOf("action", "adventure", "science fiction", "sci-fi & fantasy", "action & adventure", "war"), setOf("blockbuster", "superhero", "explosion", "space")),
-    THOUGHTFUL("Thoughtful", setOf("drama", "documentary", "history"), setOf("philosophical", "biography", "based on true story", "character study")),
-    FEEL_GOOD("Feel-good", setOf("family", "romance", "music", "musical"), setOf("feel-good", "heartwarming", "friendship", "uplifting"), setOf("horror", "war"));
+enum class Mood(val label: Words, private val genres: Set<String>, private val tags: Set<String>, private val never: Set<String> = emptySet()) {
+    ANYTHING(words("mood_anything"), emptySet(), emptySet()),
+    LIGHT(words("mood_light"), setOf("comedy", "animation", "family"), setOf("funny", "light", "lighthearted", "sitcom"), setOf("horror", "war")),
+    GRIPPING(words("mood_gripping"), setOf("thriller", "crime", "mystery", "suspense"), setOf("suspense", "heist", "twist", "detective")),
+    SCARY(words("mood_scary"), setOf("horror"), setOf("horror", "ghost", "haunted", "slasher", "supernatural")),
+    BIG(words("mood_big"), setOf("action", "adventure", "science fiction", "sci-fi & fantasy", "action & adventure", "war"), setOf("blockbuster", "superhero", "explosion", "space")),
+    THOUGHTFUL(words("mood_thoughtful"), setOf("drama", "documentary", "history"), setOf("philosophical", "biography", "based on true story", "character study")),
+    FEEL_GOOD(words("mood_feel_good"), setOf("family", "romance", "music", "musical"), setOf("feel-good", "heartwarming", "friendship", "uplifting"), setOf("horror", "war"));
 
     /** Whether [item] (or, for an episode, its show's [showGenres]) fits this mood. */
     fun fits(item: MediaItem, showGenres: List<String> = emptyList()): Boolean {
@@ -68,13 +69,13 @@ enum class Mood(val label: String, private val genres: Set<String>, private val 
  * Family lock and the guest rules do.
  */
 @Serializable
-enum class AgeLimit(val maxAge: Int?, val label: String) {
-    ANY(null, "Any"),
-    ALL_AGES(0, "All ages"),
-    SEVEN(7, "7+"),
-    TEN(10, "10+"),
-    THIRTEEN(13, "13+"),
-    SIXTEEN(16, "16+");
+enum class AgeLimit(val maxAge: Int?, val label: Words) {
+    ANY(null, words("age_limit_any")),
+    ALL_AGES(0, words("age_limit_all_ages")),
+    SEVEN(7, words("age_limit_up_to", 7)),
+    TEN(10, words("age_limit_up_to", 10)),
+    THIRTEEN(13, words("age_limit_up_to", 13)),
+    SIXTEEN(16, words("age_limit_up_to", 16));
 
     /** Whether a title rated [rating] (its own, else its show's) fits, by [scale]. */
     fun fits(rating: String?, scale: dev.nitrate.core.family.RatingScale): Boolean {
@@ -288,7 +289,7 @@ object Votes {
     }
 
     /** "3 votes", "1 vote", "No votes". */
-    fun words(n: Int): String = when (n) { 0 -> "No votes"; 1 -> "1 vote"; else -> "$n votes" }
+    fun words(n: Int): Words = if (n == 0) words("night_no_votes") else plural("night_votes", n, n)
 }
 
 /**
