@@ -211,7 +211,7 @@ fun PageEditor(pageTitle: String, vm: RowsViewModel, actions: AppActions, librar
             libraryId = libraryId,
             onSave = { updated, display ->
                 vm.replace(updated)
-                if (!updated.isCustom) vm.save(row ?: MediaRow(updated.rowKey, "", emptyList(), RowDisplay()), display)
+                if (!updated.isCustom) vm.save(row ?: MediaRow(updated.rowKey, dev.nitrate.core.words.Words.NONE, emptyList(), RowDisplay()), display)
                 editing = null
             },
             onDelete = { vm.remove(e.id); editing = null },

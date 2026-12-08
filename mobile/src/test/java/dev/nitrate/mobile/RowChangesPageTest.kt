@@ -30,7 +30,7 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class RowChangesPageTest {
-    private fun row(key: String, title: String = key) = MediaRow(key, title, listOf(MediaItem("$key-1", "$title film", ItemKind.MOVIE)), RowDisplay())
+    private fun row(key: String, title: String = key) = MediaRow(key, dev.nitrate.core.words.Words.plain(title), listOf(MediaItem("$key-1", "$title film", ItemKind.MOVIE)), RowDisplay())
 
     private val asked = mutableListOf<Set<String>>()
     private val fake = FakeServer()
@@ -40,7 +40,7 @@ class RowChangesPageTest {
     private val playlistReads = mutableListOf<Int>()
     private val server = object : MediaServer by fake {
         override suspend fun changeCheck(since: String?) = ChangeCheck(t2, dev.nitrate.core.rows.RowChanges.compare(since, t2))
-        override suspend fun withFreshMarks(rows: List<MediaRow>) = rows.map { it.copy(title = it.title + " (marks)") }
+        override suspend fun withFreshMarks(rows: List<MediaRow>) = rows.map { it.copy(title = dev.nitrate.core.words.Words.plain(dev.nitrate.testing.sayEnglish(it.title) + " (marks)")) }
         override suspend fun playlistRow(playlistId: String, limit: Int): List<MediaItem> { playlistReads += limit; return listOf(MediaItem("p-1", "From the playlist", ItemKind.MOVIE)) }
     }
     private val loader: (Set<String>) -> kotlinx.coroutines.flow.Flow<RowsProgress> = { hidden ->
@@ -54,7 +54,7 @@ class RowChangesPageTest {
         var titles = emptyList<String>()
         while (System.currentTimeMillis() < end) {
             ShadowLooper.idleMainLooper(); Thread.sleep(10)
-            titles = (vm.state.value as? RowsState.Loaded)?.rows?.map { it.title }.orEmpty()
+            titles = (vm.state.value as? RowsState.Loaded)?.rows?.map { dev.nitrate.testing.sayEnglish(it.title) }.orEmpty()
             if (until(titles)) break
         }
         return titles

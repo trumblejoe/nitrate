@@ -12,9 +12,9 @@ class HomeChannelContentTest {
     @Test
     fun `play next carries on, the channel starts something new`() {
         val rows = listOf(
-            MediaRow("home/continue_watching", "", listOf(movie("m1"), ep("e5", "s1")), RowDisplay()),
-            MediaRow("home/next_up", "", listOf(ep("e6", "s1"), ep("x2", "s2")), RowDisplay()),
-            MediaRow("home/latest/lib", "", listOf(movie("m1"), movie("m9"), MediaItem("show", "show", ItemKind.SERIES)), RowDisplay()),
+            MediaRow("home/continue_watching", dev.nitrate.core.words.Words.plain(""), listOf(movie("m1"), ep("e5", "s1")), RowDisplay()),
+            MediaRow("home/next_up", dev.nitrate.core.words.Words.plain(""), listOf(ep("e6", "s1"), ep("x2", "s2")), RowDisplay()),
+            MediaRow("home/latest/lib", dev.nitrate.core.words.Words.plain(""), listOf(movie("m1"), movie("m9"), MediaItem("show", "show", ItemKind.SERIES)), RowDisplay()),
         )
         val content = HomeChannelContent.from(rows)
         assertEquals(listOf("m1", "e5", "x2"), content.watchNext.map { it.item.id })

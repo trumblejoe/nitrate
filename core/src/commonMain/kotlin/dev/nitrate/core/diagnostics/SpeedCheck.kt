@@ -21,7 +21,7 @@ data class SpeedStep(
     val mbps: Double? = null,
     val error: String? = null,
     /** Parts timed separately (Home's rows), slowest first: name to milliseconds. */
-    val parts: List<Pair<String, Long>> = emptyList(),
+    val parts: List<Pair<Words, Long>> = emptyList(),
 ) {
     val medianMs: Long? get() = samplesMs.sorted().takeIf { it.isNotEmpty() }?.let { it[it.size / 2] }
 
@@ -65,7 +65,7 @@ data class SpeedReport(
             append('\n')
             append("  ").append(say(s.detail)).append('\n')
             if (s.samplesMs.size > 1) append("  samples: ${s.samplesMs.joinToString(", ")} ms\n")
-            s.parts.forEach { (name, ms) -> append("    $name: $ms ms\n") }
+            s.parts.forEach { (name, ms) -> append("    ${say(name)}: $ms ms\n") }
         }
     }
 }

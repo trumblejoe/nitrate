@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.tv.R
 import dev.nitrate.tv.ui.partners.spoilerBlur
@@ -87,7 +88,7 @@ internal fun MediaServer.artwork(item: MediaItem) = backdropUrl(item, 960) ?: im
 
 @Composable
 private fun RowTitle(row: MediaRow) {
-    if (LocalRowTitle.current) Text(row.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
+    if (LocalRowTitle.current) Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
 }
 
 /** A focus ring in the accent colour that follows [shape]. */

@@ -205,7 +205,7 @@ private fun RowCustomizeSheet(row: MediaRow, panel: PagePanel, actions: AppActio
     NitrateSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Text(stringResource(Res.string.customize_sheet_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
-            Text(when (tab) { 0 -> row.title; 1 -> panel.title; else -> stringResource(Res.string.customize_sheet_on_every_page) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text(when (tab) { 0 -> row.title.text(); 1 -> panel.title; else -> stringResource(Res.string.customize_sheet_on_every_page) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             PrimaryTabRow(selectedTabIndex = tab) {
                 NitrateTab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(Res.string.customize_sheet_this_row)) })
                 // A library's rows are one of its sections: their page is This section there.

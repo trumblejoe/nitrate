@@ -186,7 +186,7 @@ object PageComposer {
         val byKey = builtIn.associateBy { it.key }
         return entries.filterNot { it.hidden }.mapNotNull { e ->
             val row = if (e.isCustom) custom[e.id] else byKey[e.rowKey]
-            row?.takeIf { it.items.isNotEmpty() }?.let { r -> if (e.title.isNullOrBlank()) r else r.copy(title = e.title) }
+            row?.takeIf { it.items.isNotEmpty() }?.let { r -> if (e.title.isNullOrBlank()) r else r.copy(title = dev.nitrate.core.words.Words.plain(e.title)) }
         }
     }
 

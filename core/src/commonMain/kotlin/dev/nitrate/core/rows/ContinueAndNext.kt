@@ -1,5 +1,6 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.MediaItem
 
 /**
@@ -9,7 +10,7 @@ import dev.nitrate.core.model.MediaItem
  */
 object ContinueAndNext {
     const val KEY = "home/continue_and_next"
-    const val TITLE = "Continue and Next Up"
+    val TITLE = words("row_continue_and_next")
 
     fun merge(resume: List<MediaItem>, nextUp: List<MediaItem>): List<MediaItem> {
         val shows = resume.mapNotNull { it.seriesId }.toSet()

@@ -1,5 +1,6 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.words.words
 import dev.nitrate.core.words.plural
 import dev.nitrate.core.LibrarySort
@@ -1311,12 +1312,12 @@ class JellyfinClient(
      */
     override suspend fun appRow(key: String, libraryId: String?): MediaRow? {
         val rows = dev.nitrate.core.rows.AppRows
-        fun row(items: List<MediaItem>, title: String, display: RowDisplay = WIDE_DEFAULT, more: dev.nitrate.core.rows.RowMore? = null) =
+        fun row(items: List<MediaItem>, title: Words, display: RowDisplay = WIDE_DEFAULT, more: dev.nitrate.core.rows.RowMore? = null) =
             if (items.isEmpty()) null else MediaRow("app/$key", title, items, display, more)
         val nextUpQuery = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "parentId" to libraryId)
         return when (key) {
-            rows.CONTINUE_WATCHING -> row(resumeItems(libraryId, null), "Continue Watching", more = resumeMore(libraryId, null))
-            rows.NEXT_UP -> row(items("Shows", "NextUp", query = nextUpQuery), "Next Up", more = rowMore("Shows", "NextUp", query = nextUpQuery))
+            rows.CONTINUE_WATCHING -> row(resumeItems(libraryId, null), words("row_continue_watching"), more = resumeMore(libraryId, null))
+            rows.NEXT_UP -> row(items("Shows", "NextUp", query = nextUpQuery), words("row_next_up"), more = rowMore("Shows", "NextUp", query = nextUpQuery))
             rows.CONTINUE_AND_NEXT -> coroutineScope {
                 val resume = async { resumeItems(libraryId, null) }
                 val next = async { items("Shows", "NextUp", query = nextUpQuery) }
@@ -1330,13 +1331,13 @@ class JellyfinClient(
             rows.LATEST -> {
                 val id = libraryId ?: return null
                 val view = (lastViews() ?: views()).firstOrNull { it.id == id } ?: views().firstOrNull { it.id == id } ?: return null
-                row(latestIn(view), "Latest in ${view.name}", RowDisplay(), latestMore(view))
+                row(latestIn(view), words("row_latest_in", view.name), RowDisplay(), latestMore(view))
             }
             rows.CONTINUE_LISTENING -> row(
                 items("UserItems", "Resume", query = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook")),
-                "Continue Listening", RowDisplay(),
+                words("row_continue_listening"), RowDisplay(),
             )
-            rows.CONTINUE_READING -> row(continueReading(libraryId), "Continue Reading", RowDisplay())
+            rows.CONTINUE_READING -> row(continueReading(libraryId), words("row_continue_reading"), RowDisplay())
             rows.WATCHING_TOGETHER -> row(watchingTogether(), dev.nitrate.core.partners.TogetherRow.TITLE)
             else -> null
         }
@@ -3231,7 +3232,7 @@ class JellyfinClient(
         const val VIEWS_KEEP_MS = 30 * 60_000L
 
         /** The job that makes every library's "Latest in…" row on Home. */
-        internal const val LATEST_JOB = "Latest in each library"
+        internal val LATEST_JOB = words("row_latest_job")
         /** A home server answers in well under a second; away from home this is what startup waits for it. */
         const val LOCAL_PROBE_TIMEOUT_MS = 1_200L
 

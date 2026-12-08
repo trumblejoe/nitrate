@@ -259,7 +259,7 @@ fun CustomizePanel(
                 Text(stringResource(R.string.customize_panel_title), style = MaterialTheme.typography.headlineSmall)
                 Text(
                     when (section) {
-                        CustomizeSection.ROW -> request.row?.title.orEmpty()
+                        CustomizeSection.ROW -> request.row?.title?.text().orEmpty()
                         CustomizeSection.SECTION -> listOfNotNull(name, sectionName).joinToString(" · ")
                         CustomizeSection.PAGE -> name
                         CustomizeSection.MENU -> stringResource(R.string.customize_panel_every_page)

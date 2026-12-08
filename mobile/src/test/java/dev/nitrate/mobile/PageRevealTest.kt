@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 @Config(sdk = [35], application = android.app.Application::class)
 class PageRevealTest {
-    private fun row(key: String, title: String = key) = MediaRow(key, title, listOf(MediaItem("$key-1", "$title film", ItemKind.MOVIE)), RowDisplay())
+    private fun row(key: String, title: String = key) = MediaRow(key, dev.nitrate.core.words.Words.plain(title), listOf(MediaItem("$key-1", "$title film", ItemKind.MOVIE)), RowDisplay())
 
     /** Rows answering at 0.1 s, 0.5 s and 2.5 s (then complete), with fresh titles. */
     private val slowHome = {
@@ -43,7 +43,7 @@ class PageRevealTest {
     private fun titlesAt(vm: RowsViewModel, ms: Long): List<String> {
         // In small steps, letting the cache's disk read (off the main thread) land.
         repeat((ms / 50).toInt()) { ShadowLooper.idleMainLooper(50, TimeUnit.MILLISECONDS); Thread.sleep(5) }
-        return (vm.state.value as? RowsState.Loaded)?.rows?.map { it.title } ?: listOf("loading")
+        return (vm.state.value as? RowsState.Loaded)?.rows?.map { dev.nitrate.testing.sayEnglish(it.title) } ?: listOf("loading")
     }
 
     private fun withContainer(block: (AppContainer) -> Unit) {

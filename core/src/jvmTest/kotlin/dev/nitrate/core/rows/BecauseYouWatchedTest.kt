@@ -1,5 +1,6 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -21,9 +22,9 @@ class BecauseYouWatchedTest {
         )
         val rows = BecauseYouWatched.rows(recent, { similar[it].orEmpty() })
         assertEquals(listOf("home/because_you_watched_1", "home/because_you_watched_2"), rows.map { it.key })
-        assertEquals("Because you watched Show s1", rows[0].title)
+        assertEquals("Because you watched Show s1", rows[0].title.english())
         assertEquals(listOf("a", "b", "c"), rows[0].items.map { it.id })
-        assertEquals("Because you watched M2", rows[1].title)
+        assertEquals("Because you watched M2", rows[1].title.english())
         assertEquals(listOf("e", "f", "g"), rows[1].items.map { it.id })
     }
 

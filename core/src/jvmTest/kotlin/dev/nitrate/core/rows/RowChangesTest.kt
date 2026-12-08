@@ -1,12 +1,13 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RowChangesTest {
-    private fun row(key: String, title: String = key) = MediaRow(key, title, listOf(MediaItem("$key-1", title, ItemKind.MOVIE)), RowDisplay())
+    private fun row(key: String, title: String = key) = MediaRow(key, dev.nitrate.core.words.Words.plain(title), listOf(MediaItem("$key-1", title, ItemKind.MOVIE)), RowDisplay())
 
     @Test fun tokensSayWhatChanged() {
         val a = RowChanges.token("e1", 1, 1, 1, 1, 0)
@@ -33,6 +34,6 @@ class RowChangesTest {
         val before = listOf(row("a"), row("b"), row("c"))
         val merged = RowChanges.merge(before, kept = listOf(row("b")), fresh = listOf(row("c", "C new"), row("d")))
         // a came back empty (gone), b kept, c fresh, d new at the end.
-        assertEquals(listOf("b", "C new", "d"), merged.map { it.title })
+        assertEquals(listOf("b", "C new", "d"), merged.map { it.title.english() })
     }
 }

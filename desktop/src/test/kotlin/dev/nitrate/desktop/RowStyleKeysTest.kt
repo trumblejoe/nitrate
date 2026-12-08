@@ -42,7 +42,7 @@ class RowStyleKeysTest {
         val home = kotlin.io.path.createTempDirectory("nitrate-rowkeys").toFile()
         val platform = DesktopPlatform(DesktopVersion("0.1.0", 1, UpdateChannel.NONE), DesktopFolders(File(home, "data"), File(home, "cache"), File(home, "downloads")))
         val c = AppContainer(platform, "test", "0", serverOverride = PlayingServer())
-        val row = MediaRow("home/test", "Films", (1..6).map { MediaItem("m$it", "Film $it", ItemKind.MOVIE) }, RowDisplay(style = RowStyle.POSTER))
+        val row = MediaRow("home/test", dev.nitrate.core.words.Words.plain("Films"), (1..6).map { MediaItem("m$it", "Film $it", ItemKind.MOVIE) }, RowDisplay(style = RowStyle.POSTER))
         var shown by mutableStateOf(RowDisplay(style = RowStyle.POSTER))
         setContent {
             NitrateTheme {

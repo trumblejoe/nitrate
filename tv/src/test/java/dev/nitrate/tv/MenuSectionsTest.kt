@@ -14,7 +14,7 @@ import org.junit.Test
 
 /** The pop-up's preview row comes from a section's rows as its page shows them. */
 class MenuSectionsTest {
-    private fun row(key: String) = MediaRow(key, key, (1..4).map { MediaItem("$key-$it", "$key $it", ItemKind.MOVIE) }, RowDisplay())
+    private fun row(key: String) = MediaRow(key, dev.nitrate.core.words.Words.plain(key), (1..4).map { MediaItem("$key-$it", "$key $it", ItemKind.MOVIE) }, RowDisplay())
 
     @Test fun rowsFollowTheUsersOrderAndLeaveOutHiddenOnes() {
         val page = CachedPage(

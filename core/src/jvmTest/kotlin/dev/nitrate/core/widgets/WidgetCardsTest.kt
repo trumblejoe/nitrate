@@ -27,8 +27,8 @@ class WidgetCardsTest {
 
     @Test fun oneCardPerShowFromTheWidgetsOwnRow() {
         val rows = listOf(
-            MediaRow("home/next_up", "Next Up", listOf(ep("1", "a", 1, 2), ep("2", "a", 1, 3), ep("3", "b", 4, 1)), RowDisplay()),
-            MediaRow("home/continue_watching", "Continue", listOf(ep("9", "c", 1, 1, 10)), RowDisplay()),
+            MediaRow("home/next_up", dev.nitrate.core.words.Words.plain("Next Up"), listOf(ep("1", "a", 1, 2), ep("2", "a", 1, 3), ep("3", "b", 4, 1)), RowDisplay()),
+            MediaRow("home/continue_watching", dev.nitrate.core.words.Words.plain("Continue"), listOf(ep("9", "c", 1, 1, 10)), RowDisplay()),
         )
         assertEquals(listOf("1", "3"), WidgetCards.of(WidgetKind.NEXT_UP, rows).map { it.itemId })
         assertEquals(listOf("9"), WidgetCards.of(WidgetKind.CONTINUE, rows).map { it.itemId })

@@ -186,7 +186,7 @@ object ArtworkFirst {
 @Serializable
 data class MediaRow(
     val key: String,
-    val title: String,
+    val title: Words,
     val items: List<MediaItem>,
     val defaultDisplay: RowDisplay,
     /** How to fetch more of this row (`MediaServer.moreOfRow`); null when it can't. */

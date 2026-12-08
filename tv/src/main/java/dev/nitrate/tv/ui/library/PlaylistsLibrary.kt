@@ -139,7 +139,7 @@ fun PlaylistsLibrary(
         val cache = container?.dataCache ?: return@LaunchedEffect
         if (state.items.isEmpty()) return@LaunchedEffect
         val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
-        val row = dev.nitrate.core.rows.MediaRow(playlistsPreviewKey(library.id), library.name.orEmpty(), state.items.take(PLAYLIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
+        val row = dev.nitrate.core.rows.MediaRow(playlistsPreviewKey(library.id), dev.nitrate.core.words.Words.plain(library.name.orEmpty()), state.items.take(PLAYLIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
         runCatching { cache.write(account, playlistsPreviewKey(library.id), dev.nitrate.android.storage.CachedPage(listOf(row))) }
     }
     // Focus starts on the page (the first playlist, else View options), as on every TV page: with

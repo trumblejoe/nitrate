@@ -1676,7 +1676,7 @@ class TvScreenshotTest {
         c.displaySettings.savePrefs("user-1", rowsHome.copy(tvArrangement = dev.nitrate.core.pages.PageArrangement.STACKED, combineContinueNextUp = true))
     }, act = {
         settle(800)
-        check(hasWords(dev.nitrate.core.rows.ContinueAndNext.TITLE)) { "the combined row should show" }
+        check(hasWords(dev.nitrate.testing.sayEnglish(dev.nitrate.core.rows.ContinueAndNext.TITLE))) { "the combined row should show" }
         check(!hasWords("Next Up", exact = true)) { "Next Up shouldn't show on its own" }
     }) { c -> WithMenu(c) { HomeScreen(c.server, c.displaySettings, onOpen = {}, onPlay = {}, onSettings = {}, onSignOut = {}) } }
 
@@ -2059,7 +2059,7 @@ class TvScreenshotTest {
      */
     @Test fun focusKeptWhenCardGoes() {
         fun ep(n: Int) = MediaItem("e$n", "Ep $n", ItemKind.EPISODE, seriesId = "s", seriesName = "Show", seasonNumber = 1, indexNumber = n)
-        fun row(key: String, title: String, vararg n: Int) = dev.nitrate.core.rows.MediaRow(key, title, n.map(::ep), dev.nitrate.core.rows.RowDisplay())
+        fun row(key: String, title: String, vararg n: Int) = dev.nitrate.core.rows.MediaRow(key, dev.nitrate.core.words.Words.plain(title), n.map(::ep), dev.nitrate.core.rows.RowDisplay())
         var rows by androidx.compose.runtime.mutableStateOf(listOf(
             row("library/x/continue_watching", "Continue Watching", 1, 3),
             row("library/x/next_up", "Next Up", 5),
@@ -3508,7 +3508,7 @@ class TvScreenshotTest {
         shoot("tv-cards-hidden-no-banner", { c ->
             c.displaySettings.savePrefs("user-1", rowsHome)
             val rows = c.server.homeRows().filter { it.items.isNotEmpty() }
-            titles = rows.take(2).map { it.title }
+            titles = rows.take(2).map { dev.nitrate.testing.sayEnglish(it.title) }
             rows.take(2).forEach { c.displaySettings.save("user-1", it, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.WIDE, cards = false)) }
         }, act = {
             settle(800)

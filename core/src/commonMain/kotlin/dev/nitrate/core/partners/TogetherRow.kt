@@ -130,7 +130,7 @@ sealed interface TogetherChoice {
 object TogetherRow {
     /** The row's key, kept from when it was "Up next together": display settings are saved against it. */
     const val KEY = "home/up_next_together"
-    const val TITLE = "Watching together"
+    val TITLE = words("row_watching_together")
     const val START_ID = "nitrate-together-start"
 
     /** The last card: picks a title and people. Not a server item (no art; the card shows its name). */

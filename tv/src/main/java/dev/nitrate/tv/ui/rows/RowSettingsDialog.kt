@@ -87,7 +87,7 @@ fun RowListDialog(
                     ListItem(
                         selected = false,
                         onClick = { onPick(row) },
-                        headlineContent = { Text(row.title) },
+                        headlineContent = { Text(row.title.text()) },
                         supportingContent = { Text(display.styleLabel.text()) },
                         modifier = if (row == rows.first()) Modifier.focusRequester(first) else Modifier,
                     )
@@ -112,7 +112,7 @@ fun RowSettingsDialog(
 ) {
     val first = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
-        DialogPanel(row.title) {
+        DialogPanel(row.title.text()) {
             LazyColumn {
                 rowLookItems(row, display, onChange, first, fullArt)
                 onEditPage?.let { edit ->

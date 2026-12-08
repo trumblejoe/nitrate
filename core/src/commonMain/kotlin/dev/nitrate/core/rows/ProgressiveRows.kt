@@ -1,5 +1,8 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.code
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
@@ -13,12 +16,12 @@ data class RowsProgress(
     val rows: List<MediaRow>,
     val complete: Boolean,
     /** Rows left out because the page hides them (key → title), never queried: the editor still names them. */
-    val skipped: Map<String, String> = emptyMap(),
+    val skipped: Map<String, Words> = emptyMap(),
 )
 
 /** One independent part of a page (a row, or a few rows from one source), named for timing. */
 class RowJob(
-    val name: String,
+    val name: Words,
     /** The one row this job makes, when that's known before it runs: a page that hides it never runs the job. */
     val key: String? = null,
     val load: suspend () -> List<MediaRow>,
@@ -27,7 +30,7 @@ class RowJob(
     internal var showingLoad: (suspend (show: suspend (List<MediaRow>) -> Unit) -> List<MediaRow>)? = null
 
     /** Every row this job can make, when known before it runs: hidden only when all of them are. */
-    var keys: Map<String, String> = key?.let { mapOf(it to name) } ?: emptyMap()
+    var keys: Map<String, Words> = key?.let { mapOf(it to name) } ?: emptyMap()
         private set
 
     /** The same job, starting only once [first] has run (e.g. a shared answer it can then use). */
@@ -41,17 +44,17 @@ class RowJob(
 
     companion object {
         /** A job making several rows with fixed keys ([keys]: key → title): it runs unless every one is hidden. */
-        fun making(name: String, keys: Map<String, String>, load: suspend () -> List<MediaRow>): RowJob =
+        fun making(name: Words, keys: Map<String, Words>, load: suspend () -> List<MediaRow>): RowJob =
             RowJob(name, null, load).also { it.keys = keys }
 
         /** A job that can [show] rows early (e.g. from what it knew last time), then return the final ones. */
-        fun showing(name: String, load: suspend (show: suspend (List<MediaRow>) -> Unit) -> List<MediaRow>): RowJob =
+        fun showing(name: Words, load: suspend (show: suspend (List<MediaRow>) -> Unit) -> List<MediaRow>): RowJob =
             RowJob(name, null) { load {} }.also { it.showingLoad = load }
     }
 }
 
 /** How long one [RowJob] took. */
-data class RowTiming(val name: String, val ms: Long, val failed: Boolean)
+data class RowTiming(val name: Words, val ms: Long, val failed: Boolean)
 
 /**
  * Loads a page's rows without waiting for the slowest: every job starts at once and the rows so
@@ -78,10 +81,10 @@ object ProgressiveRows {
                 val mark = TimeSource.Monotonic.markNow()
                 var shown = false
                 val rows = try {
-                    dev.nitrate.core.diagnostics.withQueryOrigin(job.name) { job.showingLoad?.invoke { early ->
+                    dev.nitrate.core.diagnostics.withQueryOrigin(job.name.code()) { job.showingLoad?.invoke { early ->
                         lock.withLock {
                             if (results[i] == null || !shown) {
-                                if (!shown) onTimed(RowTiming("${job.name} (first shown)", mark.elapsedNow().inWholeMilliseconds, false))
+                                if (!shown) onTimed(RowTiming(words("rows_first_shown", job.name), mark.elapsedNow().inWholeMilliseconds, false))
                                 shown = true
                                 results[i] = early
                                 send(RowsProgress(results.filterNotNull().flatten(), complete = false, skipped))

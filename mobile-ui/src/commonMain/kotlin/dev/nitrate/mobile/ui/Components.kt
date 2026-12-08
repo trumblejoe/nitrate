@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.cardPicture
 import dev.nitrate.core.pages.yearOf
 import dev.nitrate.core.pages.facts
@@ -219,7 +220,7 @@ fun CardRow(row: MediaRow, style: RowStyle, server: MediaServer, onOpen: (MediaI
     val shape = if (style == RowStyle.POSTER) CardShape.POSTER else CardShape.WIDE
     val width = if (shape == CardShape.WIDE) 240.dp else 120.dp
     Column {
-        SectionTitle(row.title)
+        SectionTitle(row.title.text())
         LazyRow(contentPadding = PaddingValues(horizontal = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             items(row.items, key = { it.id }) { item ->
                 MediaCard(

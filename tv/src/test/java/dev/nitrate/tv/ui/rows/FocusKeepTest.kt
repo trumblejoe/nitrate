@@ -10,7 +10,7 @@ import org.junit.Test
 
 class FocusKeepTest {
     private fun ep(n: Int) = MediaItem("e$n", "Ep $n", ItemKind.EPISODE)
-    private fun row(key: String, vararg n: Int) = MediaRow(key, key, n.map(::ep), RowDisplay())
+    private fun row(key: String, vararg n: Int) = MediaRow(key, dev.nitrate.core.words.Words.plain(key), n.map(::ep), RowDisplay())
 
     @Test fun stillThereNeedsNothing() =
         assertNull(FocusKeep.replacement(listOf(row("a", 1, 2)), listOf(row("a", 2, 1)), 0, "e1"))

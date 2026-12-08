@@ -107,16 +107,16 @@ object LibraryTabs {
         /** How each row could be continued (`MediaServer.moreOfQuery`). */
         more: (ItemQuery) -> dev.nitrate.core.rows.RowMore? = { null },
     ): List<MediaRow> = kotlinx.coroutines.coroutineScope {
-        val specs: List<Pair<String, ItemQuery>> = when (kind) {
-            LibraryTabKind.GENRES -> genres().take(MAX_ROWS).map { it to genreQuery(libraryId, types, it) }
-            LibraryTabKind.STUDIOS -> studios().take(MAX_ROWS).map { it to studioQuery(libraryId, types, it) }
-            LibraryTabKind.DECADES -> Browse.decadesFor(years()).take(MAX_ROWS).map { "${it}s" to decadeQuery(libraryId, types, it) }
+        val specs: List<Triple<String, Words, ItemQuery>> = when (kind) {
+            LibraryTabKind.GENRES -> genres().take(MAX_ROWS).map { Triple(it, Words.plain(it), genreQuery(libraryId, types, it)) }
+            LibraryTabKind.STUDIOS -> studios().take(MAX_ROWS).map { Triple(it, Words.plain(it), studioQuery(libraryId, types, it)) }
+            LibraryTabKind.DECADES -> Browse.decadesFor(years()).take(MAX_ROWS).map { Triple("${it}s", words("row_decade", it), decadeQuery(libraryId, types, it)) }
             else -> emptyList()
         }
-        specs.filterNot { (title, _) -> rowKey(libraryId, kind, title) in skip }.map { (title, query) ->
+        specs.filterNot { (value, _, _) -> rowKey(libraryId, kind, value) in skip }.map { (value, title, query) ->
             async {
                 val items = runCatching { load(query) }.getOrDefault(emptyList())
-                MediaRow(rowKey(libraryId, kind, title), title, items, RowDisplay(), more(query))
+                MediaRow(rowKey(libraryId, kind, value), title, items, RowDisplay(), more(query))
             }
         }.awaitAll().filter { it.items.isNotEmpty() }
     }

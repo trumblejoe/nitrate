@@ -388,6 +388,7 @@ fun RowsPage(
                         else placeAtTop(listState) { rows.indexOfFirst { it.key == row.key } }
                     }
                     val rowScope = androidx.compose.runtime.rememberCoroutineScope()
+                    val rowTitle = row.title.text()
                     // Changing a row's style swaps its cards for others: focus waits on a holder in the
                     // row meanwhile (else it falls to the menu), then goes into the new style.
                     val holder = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -429,7 +430,7 @@ fun RowsPage(
                                     holding = true
                                     runCatching { holder.requestFocus() }
                                     onSaveDisplay(row, next)
-                                    styleNote = context.getString(R.string.rows_page_style_note, row.title, say(next.styleLabel)) to System.nanoTime()
+                                    styleNote = context.getString(R.string.rows_page_style_note, rowTitle, say(next.styleLabel)) to System.nanoTime()
                                 }
                                 true
                             },
@@ -437,7 +438,7 @@ fun RowsPage(
                         androidx.compose.foundation.layout.Box(
                             Modifier.size(1.dp).focusRequester(holder).onFocusChanged { holderFocused = it.isFocused }
                                 // Holds focus a moment while the row's look changes: said as that.
-                                .semantics { contentDescription = context.getString(R.string.rows_page_changing_look, row.title) }
+                                .semantics { contentDescription = context.getString(R.string.rows_page_changing_look, rowTitle) }
                                 .focusProperties { canFocus = holding }.focusable(),
                         )
                         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides rowsScroll) {
@@ -564,7 +565,7 @@ fun RowsPage(
                                 val captionPad = Modifier.padding(start = if (capEnd) 0.dp else RowPadding, end = if (capEnd) RowPadding else 0.dp, top = if (capTop) 12.dp + (if (capEnd && clockRoom > 0.dp) 56.dp else 0.dp) else 0.dp, bottom = if (capTop) 0.dp else 10.dp)
                                 val caption: @Composable (Modifier) -> Unit = { m ->
                                     if (shownItem != null) dev.nitrate.tv.ui.components.ArtCaption(
-                                        shownItem, label = "${row.title}  ·  $number / ${row.items.size}", end = capEnd,
+                                        shownItem, label = "${row.title.text()}  ·  $number / ${row.items.size}", end = capEnd,
                                         logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, shownItem, size = capSize),
                                         size = capSize, compact = compact, modifier = m.then(captionPad).width(dev.nitrate.tv.ui.components.captionWidth(compact)),
                                         inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,

@@ -33,7 +33,7 @@ class RowDisplayNormalizeTest {
     }
 
     @Test fun latestRowsNoLongerShowcases() {
-        val row = MediaRow("home/latest/abc", "Latest", emptyList(), RowDisplay())
+        val row = MediaRow("home/latest/abc", dev.nitrate.core.words.Words.plain("Latest"), emptyList(), RowDisplay())
         assertEquals(RowStyle.WIDE, ArtworkFirst.display(row).style)
     }
 }

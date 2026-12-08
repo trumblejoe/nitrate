@@ -125,10 +125,10 @@ class FakeServer : MediaServer {
     }
 
     override suspend fun homeRows() = listOf(
-        MediaRow("home/continue_watching", "Continue Watching", listOf(films[0], episode(2, 4, false).copy(user = UserState(playedPercentage = 60.0))), RowDisplay(RowStyle.WIDE, showTitles = true)),
-        MediaRow("home/next_up", "Next Up", listOf(episode(2, 5, false)), RowDisplay(RowStyle.WIDE, showTitles = true)),
-        MediaRow("home/latest/lib-movies", "Latest in Movies", films, RowDisplay(), dev.nitrate.core.rows.RowMore(listOf("latest"), mapOf("parentId" to "lib-movies"))),
-        MediaRow("home/latest/lib-shows", "Latest in Shows", listOf(series), RowDisplay()),
+        MediaRow("home/continue_watching", dev.nitrate.core.words.Words.plain("Continue Watching"), listOf(films[0], episode(2, 4, false).copy(user = UserState(playedPercentage = 60.0))), RowDisplay(RowStyle.WIDE, showTitles = true)),
+        MediaRow("home/next_up", dev.nitrate.core.words.Words.plain("Next Up"), listOf(episode(2, 5, false)), RowDisplay(RowStyle.WIDE, showTitles = true)),
+        MediaRow("home/latest/lib-movies", dev.nitrate.core.words.Words.plain("Latest in Movies"), films, RowDisplay(), dev.nitrate.core.rows.RowMore(listOf("latest"), mapOf("parentId" to "lib-movies"))),
+        MediaRow("home/latest/lib-shows", dev.nitrate.core.words.Words.plain("Latest in Shows"), listOf(series), RowDisplay()),
     )
     override suspend fun libraryRows(library: MediaItem) = homeRows().drop(2)
     /** More of "Latest in Movies": the films again under new ids, 20 titles in all. */
@@ -335,7 +335,7 @@ class FakeServer : MediaServer {
             dev.nitrate.core.diagnostics.SpeedStep(S.SIGNED_IN, dev.nitrate.core.words.Words.plain("Signed-in call"), dev.nitrate.core.words.Words.plain("A small request that checks your sign-in (your account)"), listOf(260, 240, 250)),
             dev.nitrate.core.diagnostics.SpeedStep(S.LIBRARIES, dev.nitrate.core.words.Words.plain("Library list"), dev.nitrate.core.words.Words.plain("Your libraries, as the menu shows them"), listOf(320, 300, 310)),
             dev.nitrate.core.diagnostics.SpeedStep(S.SEARCH, dev.nitrate.core.words.Words.plain("Library search"), dev.nitrate.core.words.Words.plain("Searching the whole library for 100 titles with details: the server's database at work"), listOf(1800, 1650, 1700), extra = dev.nitrate.core.words.Words.plain("18,402 items in the library")),
-            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, dev.nitrate.core.words.Words.plain("Home page"), dev.nitrate.core.words.Words.plain("Loading every row of Home, all at once as Nitrate does; each part is timed on its own"), listOf(4100, 3900), extra = dev.nitrate.core.words.Words.plain("9 rows"), parts = listOf("Because you watched" to 3800L, "Next Up" to 900L, "Latest in each library" to 650L, "Continue Watching" to 420L)),
+            dev.nitrate.core.diagnostics.SpeedStep(S.HOME, dev.nitrate.core.words.Words.plain("Home page"), dev.nitrate.core.words.Words.plain("Loading every row of Home, all at once as Nitrate does; each part is timed on its own"), listOf(4100, 3900), extra = dev.nitrate.core.words.Words.plain("9 rows"), parts = listOf(dev.nitrate.core.words.Words.plain("Because you watched") to 3800L, dev.nitrate.core.words.Words.plain("Next Up") to 900L, dev.nitrate.core.words.Words.plain("Latest in each library") to 650L, dev.nitrate.core.words.Words.plain("Continue Watching") to 420L)),
             dev.nitrate.core.diagnostics.SpeedStep(S.DOWNLOAD, dev.nitrate.core.words.Words.plain("Download speed"), dev.nitrate.core.words.Words.plain("Downloading 2 MB from the server"), listOf(700, 650), mbps = 24.6),
             dev.nitrate.core.diagnostics.SpeedStep(S.PARSE, dev.nitrate.core.words.Words.plain("Reading on this device"), dev.nitrate.core.words.Words.plain("Turning the library search's answer (184 KB) into titles, here on this device"), listOf(120, 110, 115)),
         ).onEach(onStep)

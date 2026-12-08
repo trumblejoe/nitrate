@@ -1,5 +1,7 @@
 package dev.nitrate.core.jellyfin
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.jellyfin.JellyfinClient.Companion.BECAUSE_TTL_MS
 
 import dev.nitrate.core.jellyfin.JellyfinClient.SavedRows
@@ -265,21 +267,21 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
             }
         },
     ) else listOf(
-        dev.nitrate.core.rows.RowJob("Continue Watching", "home/continue_watching") {
-            ownResume().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_watching", "Continue Watching", it, WIDE_DEFAULT, resumeMore(null, null))) }
+        dev.nitrate.core.rows.RowJob(words("row_continue_watching"), "home/continue_watching") {
+            ownResume().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_watching", words("row_continue_watching"), it, WIDE_DEFAULT, resumeMore(null, null))) }
         },
-        dev.nitrate.core.rows.RowJob("Next Up", "home/next_up") {
-            nextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", "Next Up", it, WIDE_DEFAULT, rowMore("Shows", "NextUp", query = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS)))) }
+        dev.nitrate.core.rows.RowJob(words("row_next_up"), "home/next_up") {
+            nextUp().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/next_up", words("row_next_up"), it, WIDE_DEFAULT, rowMore("Shows", "NextUp", query = mapOf("limit" to ROW_LIMIT, "fields" to ROW_FIELDS)))) }
         },
     )
     return watching + listOf(
-        dev.nitrate.core.rows.RowJob("Continue Listening", "home/continue_listening") {
+        dev.nitrate.core.rows.RowJob(words("row_continue_listening"), "home/continue_listening") {
             if (!mayHoldBooks() || stillQuiet("home/continue_listening")) return@RowJob emptyList()
-            items("UserItems", "Resume", query = LISTENING_QUERY).also { if (it.isEmpty()) keepQuiet("home/continue_listening") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_listening", "Continue Listening", it, RowDisplay())) }
+            items("UserItems", "Resume", query = LISTENING_QUERY).also { if (it.isEmpty()) keepQuiet("home/continue_listening") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_listening", words("row_continue_listening"), it, RowDisplay())) }
         },
-        dev.nitrate.core.rows.RowJob("Continue Reading", "home/continue_reading") {
+        dev.nitrate.core.rows.RowJob(words("row_continue_reading"), "home/continue_reading") {
             if (!mayHoldBooks() || stillQuiet("home/continue_reading")) return@RowJob emptyList()
-            continueReading(null).also { if (it.isEmpty()) keepQuiet("home/continue_reading") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_reading", "Continue Reading", it, RowDisplay())) }
+            continueReading(null).also { if (it.isEmpty()) keepQuiet("home/continue_reading") }.let { if (it.isEmpty()) emptyList() else listOf(MediaRow("home/continue_reading", words("row_continue_reading"), it, RowDisplay())) }
         },
         dev.nitrate.core.rows.RowJob(dev.nitrate.core.partners.TogetherRow.TITLE, dev.nitrate.core.partners.TogetherRow.KEY) {
             watchingTogether().let { if (it.isEmpty()) emptyList() else listOf(MediaRow(dev.nitrate.core.partners.TogetherRow.KEY, dev.nitrate.core.partners.TogetherRow.TITLE, it, WIDE_DEFAULT)) }
@@ -294,7 +296,7 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
                 val started = mutableMapOf<String, kotlinx.coroutines.Deferred<List<MediaItem>>>()
                 fun start(view: MediaItem) = started.getOrPut(view.id) { async { latestIn(view) } }
                 suspend fun rowsFor(list: List<MediaItem>) = list.mapNotNull { view ->
-                    start(view).await().takeIf { it.isNotEmpty() }?.let { MediaRow("home/latest/${view.id}", "Latest in ${view.name}", it, RowDisplay(), latestMore(view)) }
+                    start(view).await().takeIf { it.isNotEmpty() }?.let { MediaRow("home/latest/${view.id}", words("row_latest_in", view.name), it, RowDisplay(), latestMore(view)) }
                 }
                 val known = lastViews()?.filter(::wanted)
                 known?.forEach { start(it) }
@@ -308,7 +310,7 @@ internal fun JellyfinClient.homeJobList(fresh: Boolean, skip: Set<String>, combi
                 rowsFor(list)
             }
         },
-        dev.nitrate.core.rows.RowJob.making("Because you watched", dev.nitrate.core.rows.BecauseYouWatched.slots()) { becauseYouWatched(fresh) },
+        dev.nitrate.core.rows.RowJob.making(words("row_because_you_watched"), dev.nitrate.core.rows.BecauseYouWatched.slots()) { becauseYouWatched(fresh) },
     )
 }
 
@@ -414,36 +416,36 @@ internal fun JellyfinClient.libraryJobs(library: MediaItem): List<dev.nitrate.co
     val prefix = "library/$id"
     val now = Clock.System.now().toString()
     val jobs = mutableListOf<dev.nitrate.core.rows.RowJob>()
-    fun add(key: String, title: String, display: RowDisplay = RowDisplay(), more: dev.nitrate.core.rows.RowMore? = null, load: suspend () -> List<MediaItem>) {
+    fun add(key: String, title: Words, display: RowDisplay = RowDisplay(), more: dev.nitrate.core.rows.RowMore? = null, load: suspend () -> List<MediaItem>) {
         jobs += dev.nitrate.core.rows.RowJob(title, "$prefix/$key") { load().let { if (it.isEmpty()) emptyList() else listOf(MediaRow("$prefix/$key", title, it, display, more)) } }
     }
 
     when (library.collection) {
         CollectionKind.BOOKS -> {
-            add("continue_reading", "Continue Reading") { continueReading(id) }
+            add("continue_reading", words("row_continue_reading")) { continueReading(id) }
             // Audiobooks live in Books libraries too: carried on in the listening player.
-            add("continue_listening", "Continue Listening") {
+            add("continue_listening", words("row_continue_listening")) {
                 items("UserItems", "Resume", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS, "mediaTypes" to "Audio", "includeItemTypes" to "AudioBook"))
             }
-            add("recently_added", "Recently Added", more = queryMore(id, "Book,AudioBook", "DateCreated")) { query(id, "Book,AudioBook", "DateCreated") }
-            add("unread", "Not Read Yet") { query(id, "Book,AudioBook", "Random", filters = "IsUnplayed") }
-            add("favorites", "Favorites", more = queryMore(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite")) { query(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite") }
+            add("recently_added", words("row_recently_added"), more = queryMore(id, "Book,AudioBook", "DateCreated")) { query(id, "Book,AudioBook", "DateCreated") }
+            add("unread", words("row_not_read_yet")) { query(id, "Book,AudioBook", "Random", filters = "IsUnplayed") }
+            add("favorites", words("row_favorites"), more = queryMore(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite")) { query(id, "Book,AudioBook", "SortName", "Ascending", filters = "IsFavorite") }
         }
         CollectionKind.TV_SHOWS -> {
-            add("continue_watching", "Continue Watching", WIDE_DEFAULT, more = resumeMore(id, "Episode")) { resumeItems(id, "Episode") }
-            add("next_up", "Next Up", WIDE_DEFAULT, more = rowMore("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS))) { items("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS)) }
-            add("recently_added", "Recently Added", more = queryMore(id, "Series", "DateLastContentAdded")) { query(id, "Series", "DateLastContentAdded") }
-            add("recently_released", "Recently Aired", WIDE_DEFAULT, more = queryMore(id, "Episode", "PremiereDate", maxPremiere = now)) { query(id, "Episode", "PremiereDate", maxPremiere = now) }
-            add("top_unwatched", "Top Unwatched", more = queryMore(id, "Series", "CommunityRating", filters = "IsUnplayed")) { query(id, "Series", "CommunityRating", filters = "IsUnplayed") }
-            add("favorites", "Favorites", more = queryMore(id, "Series", "SortName", "Ascending", filters = "IsFavorite")) { query(id, "Series", "SortName", "Ascending", filters = "IsFavorite") }
+            add("continue_watching", words("row_continue_watching"), WIDE_DEFAULT, more = resumeMore(id, "Episode")) { resumeItems(id, "Episode") }
+            add("next_up", words("row_next_up"), WIDE_DEFAULT, more = rowMore("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS))) { items("Shows", "NextUp", query = mapOf("parentId" to id, "limit" to ROW_LIMIT, "fields" to ROW_FIELDS)) }
+            add("recently_added", words("row_recently_added"), more = queryMore(id, "Series", "DateLastContentAdded")) { query(id, "Series", "DateLastContentAdded") }
+            add("recently_released", words("row_recently_aired"), WIDE_DEFAULT, more = queryMore(id, "Episode", "PremiereDate", maxPremiere = now)) { query(id, "Episode", "PremiereDate", maxPremiere = now) }
+            add("top_unwatched", words("row_top_unwatched"), more = queryMore(id, "Series", "CommunityRating", filters = "IsUnplayed")) { query(id, "Series", "CommunityRating", filters = "IsUnplayed") }
+            add("favorites", words("row_favorites"), more = queryMore(id, "Series", "SortName", "Ascending", filters = "IsFavorite")) { query(id, "Series", "SortName", "Ascending", filters = "IsFavorite") }
         }
         else -> {
             val types = if (library.collection == CollectionKind.MOVIES) "Movie" else null
-            add("continue_watching", "Continue Watching", WIDE_DEFAULT, more = resumeMore(id, types)) { resumeItems(id, types) }
-            add("recently_released", "Recently Released", more = queryMore(id, types, "PremiereDate", maxPremiere = now)) { query(id, types, "PremiereDate", maxPremiere = now) }
-            add("recently_added", "Recently Added", more = queryMore(id, types, "DateCreated")) { query(id, types, "DateCreated") }
-            add("top_unwatched", "Top Unwatched", more = queryMore(id, types, "CommunityRating", filters = "IsUnplayed")) { query(id, types, "CommunityRating", filters = "IsUnplayed") }
-            add("favorites", "Favorites", more = queryMore(id, types, "SortName", "Ascending", filters = "IsFavorite")) { query(id, types, "SortName", "Ascending", filters = "IsFavorite") }
+            add("continue_watching", words("row_continue_watching"), WIDE_DEFAULT, more = resumeMore(id, types)) { resumeItems(id, types) }
+            add("recently_released", words("row_recently_released"), more = queryMore(id, types, "PremiereDate", maxPremiere = now)) { query(id, types, "PremiereDate", maxPremiere = now) }
+            add("recently_added", words("row_recently_added"), more = queryMore(id, types, "DateCreated")) { query(id, types, "DateCreated") }
+            add("top_unwatched", words("row_top_unwatched"), more = queryMore(id, types, "CommunityRating", filters = "IsUnplayed")) { query(id, types, "CommunityRating", filters = "IsUnplayed") }
+            add("favorites", words("row_favorites"), more = queryMore(id, types, "SortName", "Ascending", filters = "IsFavorite")) { query(id, types, "SortName", "Ascending", filters = "IsFavorite") }
         }
     }
     return jobs

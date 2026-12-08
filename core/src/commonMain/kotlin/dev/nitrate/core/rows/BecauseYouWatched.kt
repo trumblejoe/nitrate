@@ -1,5 +1,7 @@
 package dev.nitrate.core.rows
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 
@@ -32,7 +34,7 @@ object BecauseYouWatched {
         similar.filter { it.id != seed.id && it.id !in shown && !it.user.played }.take(limit)
 
     /** Every row's key and a title for the editor (the seed changes, the slots don't). */
-    fun slots(count: Int = 2): Map<String, String> = (1..count).associate { key(it) to "Because you watched…" }
+    fun slots(count: Int = 2): Map<String, Words> = (1..count).associate { key(it) to words("row_because_you_watched_slot") }
 
     /**
      * Builds the rows; rows with too little to show are dropped. The server's "similar" search is
@@ -57,7 +59,7 @@ object BecauseYouWatched {
                 val items = pick(suggestions, seed, shown)
                 if (items.size < minItems) continue
                 shown += items.map { it.id }
-                rows += MediaRow(key(rows.size + 1), "Because you watched ${seed.name}", items, RowDisplay())
+                rows += MediaRow(key(rows.size + 1), words("row_because_you_watched_name", seed.name), items, RowDisplay())
             }
         }
         seedsAsked(asked)

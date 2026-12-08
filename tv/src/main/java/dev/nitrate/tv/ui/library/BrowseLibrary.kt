@@ -132,7 +132,7 @@ fun BrowseLibrary(
         val cache = keeper?.dataCache ?: return@LaunchedEffect
         if (viewKey != null || state.options.filterCount > 0 || state.items.isEmpty()) return@LaunchedEffect
         val account = repository.currentAccountKey ?: "${repository.serverUrl}|${repository.userId}"
-        val row = dev.nitrate.core.rows.MediaRow(libraryListPreviewKey(library.id), library.name.orEmpty(), state.items.shuffled().take(LIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
+        val row = dev.nitrate.core.rows.MediaRow(libraryListPreviewKey(library.id), dev.nitrate.core.words.Words.plain(library.name.orEmpty()), state.items.shuffled().take(LIST_PREVIEW_KEPT), dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))
         runCatching { cache.write(account, libraryListPreviewKey(library.id), dev.nitrate.android.storage.CachedPage(listOf(row))) }
     }
     val genres by vm.genres.collectAsStateWithLifecycle()

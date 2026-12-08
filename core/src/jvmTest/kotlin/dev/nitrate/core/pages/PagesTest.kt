@@ -10,7 +10,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PagesTest {
-    private fun row(key: String, n: Int = 1) = MediaRow(key, key.substringAfterLast('/'), List(n) { MediaItem("$key-$it", "x", ItemKind.MOVIE) }, RowDisplay())
+    private fun row(key: String, n: Int = 1) = MediaRow(key, dev.nitrate.core.words.Words.plain(key.substringAfterLast('/')), List(n) { MediaItem("$key-$it", "x", ItemKind.MOVIE) }, RowDisplay())
 
     private val builtIn = listOf("home/continue_watching", "home/next_up", "home/latest/a")
 
@@ -39,7 +39,7 @@ class PagesTest {
         )
         val rows = PageComposer.rows(entries, listOf(row("home/next_up"), row("home/latest/a"), row("home/continue_watching", 0)), mapOf("c1" to row("custom/c1")))
         assertEquals(listOf("custom/c1", "home/latest/a"), rows.map { it.key })
-        assertEquals("Fresh", rows[1].title)
+        assertEquals("Fresh", rows[1].title.english())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import dev.nitrate.tv.ui.partners.spoilerBlur
 import dev.nitrate.tv.ui.components.LocalDisplayPrefs
 import androidx.compose.animation.core.animateFloatAsState
@@ -162,7 +163,7 @@ fun CardlessRow(
 @Composable
 private fun Collapsed(row: MediaRow, item: MediaItem, artwork: String?, display: RowDisplay) {
     Column {
-        Text(row.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
+        Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
         Box(
             Modifier
                 .padding(horizontal = RowPadding)
@@ -206,7 +207,7 @@ private fun Expanded(row: MediaRow, item: MediaItem, index: Int, repository: Med
         dev.nitrate.tv.ui.components.ArtCaptionShade()
         if (capTop) dev.nitrate.tv.ui.components.ArtCaptionShade(top = true)
         dev.nitrate.tv.ui.components.ArtCaption(
-            item, label = "${row.title}  ·  ${index + 1} / ${row.items.size}", end = end,
+            item, label = "${row.title.text()}  ·  ${index + 1} / ${row.items.size}", end = end,
             logoUrl = dev.nitrate.tv.ui.components.captionLogo(repository, item, size = captionSize).takeIf { options.showLogo }, size = captionSize,
             showDetails = options.showDetails, showRatings = options.showRatings, showOverview = options.showOverview,
             inTogetherRow = row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS,

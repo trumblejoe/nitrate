@@ -304,7 +304,7 @@ fun CinematicRow(row: MediaRow, shownAs: RowDisplay, rowActions: AppActions, onD
             // Above the row it heads: the film strip is tilted and runs past its own bounds, over the
             // header's right end, where it hid (and took the clicks of) the row's style and Customize.
             Box(Modifier.zIndex(1f)) {
-                SectionHeader(row.title) { if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions) }
+                SectionHeader(row.title.text()) { if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions) }
             }
             when (display.style) {
                 RowStyle.FILM_STRIP -> FilmStripRow(row, actions)
@@ -445,7 +445,7 @@ private fun FullShowcaseRow(row: MediaRow, display: RowDisplay, actions: AppActi
             Modifier.align(Alignment.TopStart).fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(horizontal = ScreenPadding, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(row.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+            Text(row.title.text(), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
             if (onDisplay != null) RowStylePicker(row, display, onDisplay, actions)
         }
         Text(

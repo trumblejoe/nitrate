@@ -78,7 +78,7 @@ class RowsViewModel(
     private val custom = MutableStateFlow<Map<String, MediaRow>>(emptyMap())
 
     /** Titles of built-in rows seen so far, for the editor (empty rows aren't in [builtIn]). */
-    private val knownTitles = mutableMapOf<String, String>()
+    private val knownTitles = mutableMapOf<String, Words>()
 
     val layout: StateFlow<PageLayout> = (userId?.let { store.layout(it, pageKey) } ?: flowOf(PageLayout()))
         .stateIn(viewModelScope, SharingStarted.Eagerly, PageLayout())
@@ -305,13 +305,13 @@ class RowsViewModel(
                     is RowSource.Playlist -> server.moreOfPlaylist(src.id)
                     else -> null
                 } ?: app?.more
-                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() } ?: app?.title ?: defaultTitle(e).string(), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more) }
+                items?.let { e.id to MediaRow(e.rowKey, e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: app?.title ?: defaultTitle(e), it, (e.display ?: app?.defaultDisplay ?: PageComposer.defaultDisplay(e.source)).normalized(), more) }
             }
         }.awaitAll().filterNotNull().toMap()
         if (token != null) (kept.keys + loaded.keys).forEach { id -> entries.firstOrNull { it.id == id }?.let { customStamps[id] = dev.nitrate.core.rows.RowChanges.stampOf(it.source, token) } }
         // A kept row takes its entry's current title and look (only its cards were kept).
         val keptNow = kept.mapNotNull { (id, row) ->
-            entries.firstOrNull { it.id == id }?.let { e -> id to row.copy(title = e.title?.takeIf { it.isNotBlank() } ?: row.title, defaultDisplay = (e.display ?: row.defaultDisplay).normalized()) }
+            entries.firstOrNull { it.id == id }?.let { e -> id to row.copy(title = e.title?.takeIf { it.isNotBlank() }?.let(Words::plain) ?: row.title, defaultDisplay = (e.display ?: row.defaultDisplay).normalized()) }
         }.toMap()
         // Keep earlier results for rows that failed this time.
         custom.value = before.filterKeys { id -> entries.any { it.id == id } } + keptNow + loaded
@@ -321,7 +321,7 @@ class RowsViewModel(
     fun titleOf(entry: RowEntry): Words = entry.title?.takeIf { it.isNotBlank() }?.let { Words.plain(it) } ?: defaultTitle(entry)
 
     private fun defaultTitle(e: RowEntry): Words = when (val s = e.source) {
-        is RowSource.BuiltIn -> Words.plain(knownTitles[s.key] ?: s.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase))
+        is RowSource.BuiltIn -> knownTitles[s.key] ?: Words.plain(s.key.substringAfterLast('/').replace('_', ' ').replaceFirstChar(Char::uppercase))
         is RowSource.Query -> s.query.genres.firstOrNull()?.let { Words.plain(it) } ?: s.query.describe()
         is RowSource.Collection -> Words.plain(s.name)
         is RowSource.Playlist -> Words.plain(s.name)
@@ -387,7 +387,7 @@ fun homeRowsLoader(
     playlists: dev.nitrate.android.playlists.PlaylistPlaying? = null,
 ): (Set<String>) -> kotlinx.coroutines.flow.Flow<dev.nitrate.core.rows.RowsProgress> = { hidden ->
     val key = dev.nitrate.android.playlists.PlaylistPlaying.ROW_KEY
-    val title = "Continue your playlists"
+    val title = dev.nitrate.core.words.words("row_continue_playlists")
     kotlinx.coroutines.flow.channelFlow {
         val combine = server.userId?.let { runCatching { store.prefs(it).first().combineContinueNextUp }.getOrNull() } ?: false
         val lock = kotlinx.coroutines.sync.Mutex()

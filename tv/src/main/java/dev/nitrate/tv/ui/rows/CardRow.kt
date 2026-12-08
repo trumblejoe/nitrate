@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.rows
 
+import dev.nitrate.android.words.text
 import dev.nitrate.core.pages.cardPicture
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +69,7 @@ fun CardRow(
     PrefetchAlongRow(state, row.items, ahead = 2) { listOf(repository.backdropUrl(it)) }
     androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.components.LocalInTogetherRow provides (row.key in dev.nitrate.core.partners.TogetherRow.ROW_KEYS)) {
     Column {
-        if (LocalRowTitle.current) Text(row.title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
+        if (LocalRowTitle.current) Text(row.title.text(), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = RowPadding, bottom = 12.dp))
         // Wrap round: past the last card ▶ goes back to the first, and ◀ from the first to the last.
         val count = row.items.size
         val requesters = remember(count) { List(count) { androidx.compose.ui.focus.FocusRequester() } }

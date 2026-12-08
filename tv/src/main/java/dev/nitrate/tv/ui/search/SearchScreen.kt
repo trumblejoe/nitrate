@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.search
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.stringResource
 import dev.nitrate.core.pages.yearOf
 import android.app.Activity
@@ -275,7 +276,7 @@ fun PersonScreen(
             list.isEmpty() -> Column { header(); Text(stringResource(R.string.search_screen_no_titles), Modifier.padding(start = PagePadding)) }
             else -> androidx.compose.runtime.CompositionLocalProvider(dev.nitrate.tv.ui.pages.LocalPageRows provides moreFromRows) {
                 dev.nitrate.tv.ui.rows.RowsPage(
-                    rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, person.name, list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),
+                    rows = listOf(dev.nitrate.core.rows.MediaRow(MORE_FROM_ROW, dev.nitrate.core.words.Words.plain(person.name), list, dev.nitrate.core.rows.RowDisplay(dev.nitrate.core.rows.RowStyle.POSTER))),
                     overrides = overrides, repository = repository, onOpen = onOpen, onPlay = onPlay,
                     onSaveDisplay = { row, display -> if (user != null && displaySettings != null) scope.launch { displaySettings.save(user, row, display) } },
                     header = header, editButton = false,

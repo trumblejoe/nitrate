@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class AmbientTest {
-    private fun row(key: String, vararg items: MediaItem) = MediaRow(key, key, items.toList(), RowDisplay())
+    private fun row(key: String, vararg items: MediaItem) = MediaRow(key, dev.nitrate.core.words.Words.plain(key), items.toList(), RowDisplay())
     private val e5 = MediaItem("e5", "The Twist Revealed", ItemKind.EPISODE, seriesId = "s1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 5)
     private val e6 = MediaItem("e6", "Aftermath", ItemKind.EPISODE, seriesId = "s1", seriesName = "The Night Reel", seasonNumber = 2, indexNumber = 6)
     private val film = MediaItem("m1", "Silver Screen", ItemKind.MOVIE, productionYear = 2021)

@@ -266,7 +266,7 @@ class PlaylistPlaying(
             // Opening the card opens the playlist at this entry; playing it is a sitting of it.
             PlaylistPlaces.continueFrom(entries, place)?.copy(playlistId = r.playlistId, playlistCard = true)
         }.distinctBy { it.id }.take(max)
-        return if (items.isEmpty()) null else MediaRow(ROW_KEY, "Continue your playlists", items, RowDisplay())
+        return if (items.isEmpty()) null else MediaRow(ROW_KEY, dev.nitrate.core.words.words("row_continue_playlists"), items, RowDisplay())
     }
 
     /**
