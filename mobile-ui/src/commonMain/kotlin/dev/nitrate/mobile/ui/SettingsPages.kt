@@ -1082,7 +1082,7 @@ internal fun CompanionUpdatesSection(c: dev.nitrate.android.AppContainer) {
         Text(stringResource(Res.string.settings_pages_companion_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
         ListItem(
             headlineContent = { Text(stringResource(Res.string.settings_pages_companion_version, status.running)) },
-            supportingContent = { Text(if (checking) stringResource(Res.string.settings_pages_checking) else note ?: status.summary) },
+            supportingContent = { Text(if (checking) stringResource(Res.string.settings_pages_checking) else note ?: status.summary.text()) },
             trailingContent = {
                 OutlinedButton(onClick = { checking = true; scope.launch { note = c.checkCompanionUpdates(); checking = false } }, enabled = !checking) { Text(stringResource(Res.string.settings_pages_check_now)) }
             },

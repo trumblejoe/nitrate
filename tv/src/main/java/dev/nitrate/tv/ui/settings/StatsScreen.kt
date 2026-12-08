@@ -108,7 +108,7 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                         Stop {
                             Column {
                                 Text(stringResource(R.string.stats_screen_screen_time), style = MaterialTheme.typography.titleLarge)
-                                Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyLarge)
+                                Text(dev.nitrate.core.companion.WatchTime.line(w).text(), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }
@@ -122,10 +122,10 @@ fun StatsScreen(server: MediaServer, groups: dev.nitrate.core.partners.PartnersI
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(stringResource(R.string.stats_screen_with_groups), style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    stringResource(R.string.stats_screen_with_groups_line, WatchStatsBuilder.duration(s.withGroups.watchMinutes), s.withGroups.films + s.withGroups.episodes),
+                                    stringResource(R.string.stats_screen_with_groups_line, WatchStatsBuilder.duration(s.withGroups.watchMinutes).text(), s.withGroups.films + s.withGroups.episodes),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
-                                s.groups.forEach { g -> Text(stringResource(R.string.stats_screen_group_line, g.name, g.count, WatchStatsBuilder.duration(g.minutes)), style = MaterialTheme.typography.bodyMedium) }
+                                s.groups.forEach { g -> Text(stringResource(R.string.stats_screen_group_line, g.name, g.count, WatchStatsBuilder.duration(g.minutes).text()), style = MaterialTheme.typography.bodyMedium) }
                             }
                         }
                     }
@@ -159,7 +159,7 @@ private fun Stop(content: @Composable () -> Unit) {
 @Composable
 private fun Totals(s: WatchStats) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Big(WatchStatsBuilder.duration(s.watchMinutes), stringResource(R.string.stats_screen_watching), Modifier.weight(1f))
+        Big(WatchStatsBuilder.duration(s.watchMinutes).text(), stringResource(R.string.stats_screen_watching), Modifier.weight(1f))
         Big("${s.films}", pluralStringResource(R.plurals.stats_screen_films, s.films), Modifier.weight(1f))
         Big("${s.episodes}", pluralStringResource(R.plurals.stats_screen_episodes_of_shows, s.shows, s.shows), Modifier.weight(1f))
         Big("${s.songs}", pluralStringResource(R.plurals.stats_screen_songs, s.songs), Modifier.weight(1f))
@@ -170,8 +170,8 @@ private fun Totals(s: WatchStats) {
 private fun Tops(s: WatchStats) {
     val res = LocalContext.current.resources
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Tallies(stringResource(R.string.stats_screen_top_shows), s.topShows, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_top_show_detail, it.count, it.count, WatchStatsBuilder.duration(it.minutes)) }
-        Tallies(stringResource(R.string.stats_screen_top_genres), s.topGenres, Modifier.weight(1f)) { WatchStatsBuilder.duration(it.minutes) }
+        Tallies(stringResource(R.string.stats_screen_top_shows), s.topShows, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_top_show_detail, it.count, it.count, WatchStatsBuilder.duration(it.minutes).text()) }
+        Tallies(stringResource(R.string.stats_screen_top_genres), s.topGenres, Modifier.weight(1f)) { WatchStatsBuilder.duration(it.minutes).text() }
         Tallies(stringResource(R.string.stats_screen_watched_again), s.rewatched, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_watched_again_detail, it.count, it.count) }
         Tallies(stringResource(R.string.stats_screen_top_artists), s.topArtists, Modifier.weight(1f)) { res.getQuantityString(R.plurals.stats_screen_top_artist_detail, it.count, it.count) }
     }
@@ -204,7 +204,7 @@ private fun Months(months: List<Int>) {
 }
 
 @Composable
-private fun Tallies(title: String, items: List<Tally>, modifier: Modifier, detail: (Tally) -> String) {
+private fun Tallies(title: String, items: List<Tally>, modifier: Modifier, detail: @Composable (Tally) -> String) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (items.isEmpty()) return@Column
         Text(title, style = MaterialTheme.typography.titleLarge)

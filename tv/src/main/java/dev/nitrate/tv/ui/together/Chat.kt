@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.together
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
@@ -87,7 +88,7 @@ fun NoteToasts(popups: Flow<TimelineNote>, modifier: Modifier = Modifier) {
                 ) {
                     Text(n.userName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 26.sp)
-                    else Text(Notes.text(n), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -102,7 +103,7 @@ internal fun NoteLine(n: TimelineNote) {
             Text(formatClock(n.positionMs), style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.6f))
         }
         if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 30.sp)
-        else Text(Notes.text(n), style = MaterialTheme.typography.bodyLarge, color = Color.White)
+        else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyLarge, color = Color.White)
     }
 }
 
@@ -145,7 +146,8 @@ internal fun ChatComposer(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            picks.lines.forEachIndexed { i, line ->
+            picks.lines.forEachIndexed { i, words ->
+                val line = words.text()
                 OutlinedButton(
                     onClick = { send(line, ChatKind.TEXT) },
                     modifier = (if (i == 0) Modifier.focusRequester(lines) else Modifier).focusProperties { up = firstReaction; down = field },

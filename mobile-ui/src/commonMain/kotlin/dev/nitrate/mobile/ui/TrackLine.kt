@@ -95,7 +95,7 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
             TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text()) { picking = StreamKind.AUDIO }
             TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text()) { picking = StreamKind.SUBTITLE }
         }
-        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)) { choosingChat = true }
+        if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text()) { choosingChat = true }
     }
     val canRemove = actions.container.account.collectAsState().value?.isAdmin == true &&
         actions.container.companionOffers(dev.nitrate.core.diagnostics.TrackFixes.FEATURE) && !LocalDisplayPrefs.current.easyMode
@@ -174,7 +174,7 @@ private fun ChatPicker(
                         val t = g.older[i]
                         val p = ChatPick.Replay(t.id)
                         ThreadLine(t, onFavourite) {
-                            ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
+                            ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text(), dev.nitrate.core.companion.Threads.detail(t).text(), chosen == p) { onPick(p) }
                         }
                     }
                     if (g.canStart && g.current != null) item(key = "new-${g.groupId}") {
@@ -186,7 +186,7 @@ private fun ChatPicker(
                 items(mine.size, key = { "m-" + mine[it].id }) { i ->
                     val t = mine[i]
                     val p = ChatPick.Replay(t.id)
-                    val detail = dev.nitrate.core.companion.Threads.detail(t) + (if (t.sharedWith.isEmpty()) "" else " · " + dev.nitrate.core.companion.Threads.sharing(t))
+                    val detail = dev.nitrate.core.companion.Threads.mineDetail(t).text()
                     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
                             if (t.current) {
@@ -194,11 +194,11 @@ private fun ChatPicker(
                                 androidx.compose.material3.ListItem(
                                     // An empty slot the radio's size keeps its words in line with the others.
                                     leadingContent = { androidx.compose.foundation.layout.Spacer(Modifier.size(24.dp)) },
-                                    headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
+                                    headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text()) },
                                     supportingContent = { Text(detail) },
                                 )
                             } else {
-                                ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), detail, chosen == p) { onPick(p) }
+                                ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text(), detail, chosen == p) { onPick(p) }
                             }
                         }
                         androidx.compose.material3.IconButton(onClick = { choicesFor = t }) {
@@ -210,12 +210,12 @@ private fun ChatPicker(
                     androidx.compose.material3.TextButton(onClick = { askingSolo = true }) { Text(stringResource(Res.string.track_line_new_thread)) }
                 }
                 val shared = lists?.sharedWithMe.orEmpty()
-                if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED) }
+                if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED.text()) }
                 items(shared.size, key = { "s-" + shared[it].id }) { i ->
                     val t = shared[i]
                     val p = ChatPick.Replay(t.id)
                     ThreadLine(t, onFavourite) {
-                        ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt), dev.nitrate.core.companion.Threads.detail(t), chosen == p) { onPick(p) }
+                        ChatChoice(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text(), dev.nitrate.core.companion.Threads.detail(t).text(), chosen == p) { onPick(p) }
                     }
                 }
             }
@@ -240,7 +240,7 @@ private fun ChatPicker(
     choicesFor?.let { t ->
         NitrateDialog(
             onDismissRequest = { choicesFor = null },
-            title = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
+            title = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text()) },
             text = {
                 Column {
                     if (!easy) androidx.compose.material3.TextButton(onClick = { choicesFor = null; sharing = t }) { Text(stringResource(Res.string.track_line_share_more)) }
@@ -313,7 +313,7 @@ private fun ThreadLine(t: dev.nitrate.core.companion.ChatThread, onFavourite: (d
         androidx.compose.material3.IconButton(onClick = { onFavourite(t) }) {
             androidx.compose.material3.Icon(
                 if (t.favourite) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Filled.FavoriteBorder,
-                dev.nitrate.core.companion.Threads.heart(t),
+                dev.nitrate.core.companion.Threads.heart(t).text(),
                 tint = if (t.favourite) accentColor() else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

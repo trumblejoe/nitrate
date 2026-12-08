@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -185,7 +186,7 @@ fun ChatStrip(
                 // Which conversation this is (chosen before playing), and Turn off for this playback.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
-                        if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt)
+                        if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text()
                         else stringResource(R.string.chat_strip_off),
                         style = MaterialTheme.typography.titleSmall,
                         color = if (on) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -206,7 +207,7 @@ fun ChatStrip(
                     ) { Text("🙂", fontSize = 22.sp) }
                     // Its characters' names and short lines, one press sending each as a message.
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()).focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        picks.lines.forEach { line -> OutlinedButton(onClick = { send(line, ChatKind.TEXT) }) { Text(line, maxLines = 1) } }
+                        picks.lines.forEach { words -> val line = words.text(); OutlinedButton(onClick = { send(line, ChatKind.TEXT) }) { Text(line, maxLines = 1) } }
                     }
                     IconButton(onClick = { onLog(!log) }) {
                         Icon(ChatSoFarIcon, contentDescription = if (log) stringResource(R.string.chat_strip_hide_so_far) else stringResource(R.string.chat_strip_show_so_far), tint = LocalContentColor.current)
@@ -247,8 +248,8 @@ private fun EmojiList(groups: List<EmojiGroup>, first: FocusRequester, onPick: (
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         groups.forEachIndexed { g, group ->
-            item(key = "h-${group.name}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Text(group.name, style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 4.dp, start = 4.dp))
+            item(key = "h-${group.name.code()}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Text(group.name.text(), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 4.dp, start = 4.dp))
             }
             group.emojis.forEachIndexed { i, emoji ->
                 item(key = "e-$emoji") {

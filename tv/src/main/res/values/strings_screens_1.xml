@@ -806,6 +806,7 @@
 
     <!-- SettingsHubRoute -->
     <string name="settings_hub_server_update_waiting">Server update waiting</string>
+    <string name="settings_hub_companion_waiting">Nitrate Companion %1$s</string>
     <string name="settings_hub_picture_sound">Picture &amp; Sound</string>
     <string name="settings_hub_picture_sound_detail">Sound · speakers · frame rate · formats</string>
     <string name="settings_hub_subtitles">Subtitles</string>

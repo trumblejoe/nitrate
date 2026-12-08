@@ -1,5 +1,7 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /**
  * Where the Nitrate Companion plugin's own updates stand (admins only; Companion feature `updates`).
  * A new version is installed beside the running one and only starts when the server restarts.
@@ -21,11 +23,10 @@ data class CompanionUpdates(
     val autoUpdate: Boolean,
 ) {
     /** The line for Settings: what's waiting, or that it's up to date. */
-    val summary: String get() = when {
-        restartNeeded && waiting != null -> "$waiting waiting for a restart" +
-            if (playing > 0) " · something is playing" else ""
-        lastCheck != null -> "Version $running. $lastCheck"
-        else -> "Version $running."
+    val summary: Words get() = when {
+        restartNeeded && waiting != null -> if (playing > 0) words("cu_waiting_playing", waiting) else words("cu_waiting", waiting)
+        lastCheck != null -> words("cu_version_check", running, lastCheck)
+        else -> words("cu_version", running)
     }
 
     /** Whether "Restart now" may be offered: an update is waiting and nothing is playing. */

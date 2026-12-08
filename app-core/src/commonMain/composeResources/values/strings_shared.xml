@@ -3330,4 +3330,120 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="row_decade">%1$ds</string>
     <!-- Row titles: where each playlist was left -->
     <string name="row_continue_playlists">Continue your playlists</string>
+    <!-- Chat threads -->
+    <string name="chat_pick_off">Off</string>
+    <string name="chat_pick_on">On</string>
+    <string name="chat_pick_replay">Replay %1$s</string>
+    <string name="chat_pick_replay_earlier">Replay an earlier thread</string>
+    <string name="chat_thread_started">Started %1$s</string>
+    <string name="chat_no_messages">No messages</string>
+    <string name="chat_line_replaying">Replaying %1$s</string>
+    <string name="chat_line_replaying_earlier">Replaying an earlier thread</string>
+    <string name="chat_line_chat">Chat</string>
+    <string name="chat_line_who">%1$s · %2$s</string>
+    <string name="chat_shared_name">%1$s's chat · %2$s</string>
+    <string name="chat_shared_name_someone">Someone's chat · %1$s</string>
+    <string name="chat_not_shared">Not shared</string>
+    <string name="chat_shared_with">Shared with %1$s</string>
+    <string name="chat_listed_by">%1$s · %2$s</string>
+    <string name="chat_listed_now">Now · %1$s</string>
+    <string name="chat_heading_shared">Shared</string>
+    <string name="chat_favourite">Favourite</string>
+    <string name="chat_not_favourite">Not a favourite</string>
+    <plurals name="chat_messages">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+    <!-- Chat threads -->
+    <string name="chat_detail_sharing">%1$s · %2$s</string>
+    <!-- Chat failures -->
+    <string name="chat_forbidden">You are not watching together in this session.</string>
+    <string name="chat_not_accepted">The server did not accept that message.</string>
+    <string name="chat_not_in_session">Not in a Group Watch Session.</string>
+    <string name="chat_empty">The message is empty.</string>
+    <string name="chat_nothing_playing">Nothing is playing.</string>
+    <string name="chat_no_conversations">This server keeps no conversations.</string>
+    <string name="chat_individual_unsent">Individual: nothing is sent. Switch the player to a group to chat with them.</string>
+    <string name="chat_no_group">No watch group for this title.</string>
+    <!-- Chat quick replies -->
+    <string name="quick_no_way">No way!</string>
+    <string name="quick_called_it">Called it</string>
+    <string name="quick_whos_that">Who's that?</string>
+    <string name="quick_wait_what">Wait, what?</string>
+    <string name="quick_love_this">Love this part</string>
+    <string name="quick_pause">Pause?</string>
+    <string name="quick_ha">Ha!</string>
+    <string name="quick_so_good">So good</string>
+    <string name="quick_name">%1$s!</string>
+    <string name="chat_marked_moment">Marked this moment</string>
+    <!-- Emoji groups -->
+    <string name="emoji_faces">Faces</string>
+    <string name="emoji_hands_hearts">Hands and hearts</string>
+    <string name="emoji_things">Things</string>
+    <string name="emoji_for_this">For this</string>
+    <!-- Companion insights -->
+    <string name="insight_trend">%1$s in %2$d days · typically about %3$d ms</string>
+    <string name="insight_trend_changed">%1$s in %2$d days · typically about %3$d ms, %4$s</string>
+    <string name="insight_faster">%1$d% faster than the week before</string>
+    <string name="insight_slower">%1$d% slower than the week before</string>
+    <string name="insight_same">about the same as the week before</string>
+    <string name="insight_real_watching">%1$s of real watching</string>
+    <string name="insight_streak">at most %1$d days in a row</string>
+    <string name="insight_mostly_mondays">mostly Mondays</string>
+    <string name="insight_mostly_tuesdays">mostly Tuesdays</string>
+    <string name="insight_mostly_wednesdays">mostly Wednesdays</string>
+    <string name="insight_mostly_thursdays">mostly Thursdays</string>
+    <string name="insight_mostly_fridays">mostly Fridays</string>
+    <string name="insight_mostly_saturdays">mostly Saturdays</string>
+    <string name="insight_mostly_sundays">mostly Sundays</string>
+    <plurals name="insight_requests">
+        <item quantity="one">%1$d request</item>
+        <item quantity="other">%1$d requests</item>
+    </plurals>
+    <plurals name="insight_sittings">
+        <item quantity="one">%1$d sitting</item>
+        <item quantity="other">%1$d sittings</item>
+    </plurals>
+    <!-- Watch statistics -->
+    <string name="stats_days_hours">%1$s, %2$s</string>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="stats_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="stats_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- Companion updates -->
+    <string name="cu_waiting">%1$s waiting for a restart</string>
+    <string name="cu_waiting_playing">%1$s waiting for a restart · something is playing</string>
+    <string name="cu_version_check">Version %1$s. %2$s</string>
+    <string name="cu_version">Version %1$s.</string>
+    <!-- Skip marks -->
+    <string name="skip_episode_label">S%1$d E%2$d · %3$s</string>
+    <string name="skip_found">Found</string>
+    <string name="skip_range">%1$s–%2$s</string>
+    <string name="skip_none">None</string>
+    <string name="skip_rejected">Rejected</string>
+    <string name="skip_not_yet">Not read yet</string>
+    <string name="skip_missing">File not on disk</string>
+    <string name="skip_unreadable">Could not be read</string>
+    <string name="skip_alone">Only episode</string>
+    <string name="skip_short">Too short</string>
+    <string name="skip_count_of">%1$d of %2$d</string>
+    <string name="skip_count_none">%1$d none</string>
+    <string name="skip_count_not_yet">%1$d not read yet</string>
+    <string name="skip_count_missing">Warning: %1$d not on disk</string>
+    <string name="skip_count_unreadable">Warning: %1$d could not be read</string>
+    <string name="skip_count_rejected">%1$d rejected</string>
+    <string name="skip_count_alone">%1$d alone in a season</string>
+    <string name="skip_segment">%1$s %2$s–%3$s</string>
+    <string name="skip_scene_after">Scene after the credits at %1$s</string>
+    <string name="skip_scene_after_spoken">Scene after the credits at %1$s · spoken</string>
+    <string name="skip_scene_during">Scene during the credits at %1$s</string>
+    <string name="skip_scene_during_spoken">Scene during the credits at %1$s · spoken</string>
 </resources>

@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -55,7 +56,7 @@ internal fun GroupNotesDialog(repository: MediaServer, item: MediaItem, onPlayFr
                         ListItem(
                             selected = false,
                             onClick = { onDismiss(); onPlayFrom(n.positionMs) },
-                            headlineContent = { Text(Notes.line(n, me)) },
+                            headlineContent = { Text(Notes.line(n, me).text()) },
                             supportingContent = { Text(stringResource(R.string.moments_play_from_here)) },
                             modifier = androidx.compose.ui.Modifier.weight(1f),
                         )

@@ -1,5 +1,7 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -12,11 +14,11 @@ sealed interface ChatPick {
 
     companion object {
         /** "Off", "On", "Replay 2026/10/02", "Replay Will's chat · 2026/11/28" (an older thread no longer listed: "Replay an earlier thread"). */
-        fun label(pick: ChatPick, groups: List<ThreadGroup>, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): String = when (pick) {
-            Off -> "Off"
-            On -> "On"
+        fun label(pick: ChatPick, groups: List<ThreadGroup>, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): Words = when (pick) {
+            Off -> words("chat_pick_off")
+            On -> words("chat_pick_on")
             is Replay -> (groups.flatMap { it.threads } + solo).firstOrNull { it.id == pick.threadId }
-                ?.let { "Replay " + if (it.sharedBy != null) Threads.sharedName(it, offsetAt) else Threads.date(it.startedMs, offsetAt(it.startedMs)) } ?: "Replay an earlier thread"
+                ?.let { words("chat_pick_replay", if (it.sharedBy != null) Threads.sharedName(it, offsetAt) else Words.plain(Threads.date(it.startedMs, offsetAt(it.startedMs)))) } ?: words("chat_pick_replay_earlier")
         }
 
         /** What a details page starts on: the user's own setting (Settings, Group chat). */

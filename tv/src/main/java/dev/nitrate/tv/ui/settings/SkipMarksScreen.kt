@@ -1,5 +1,7 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.core.words.joined
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -99,9 +101,9 @@ fun SkipMarksScreen(container: AppContainer, onOpen: (String) -> Unit) {
                     headlineContent = { Text((if (libraryId == l.id) "✓ " else "") + l.name) },
                     supportingContent = {
                         Column {
-                            l.intros?.let { Text(stringResource(R.string.skip_marks_intros, it.summary()), style = MaterialTheme.typography.bodySmall) }
+                            l.intros?.let { Text(stringResource(R.string.skip_marks_intros, it.summary().text()), style = MaterialTheme.typography.bodySmall) }
                             if (l.episodes > 0) Text(stringResource(R.string.skip_marks_recaps, l.recaps), style = MaterialTheme.typography.bodySmall)
-                            Text(stringResource(R.string.skip_marks_credits, l.credits.summary()), style = MaterialTheme.typography.bodySmall)
+                            Text(stringResource(R.string.skip_marks_credits, l.credits.summary().text()), style = MaterialTheme.typography.bodySmall)
                             if (l.withScenes > 0) Text(pluralStringResource(if (l.episodes > 0) R.plurals.skip_marks_scenes_titles else R.plurals.skip_marks_scenes_films, l.withScenes, l.withScenes), style = MaterialTheme.typography.bodySmall)
                             if (l.off) Text(stringResource(R.string.skip_marks_switched_off), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                         }
@@ -210,8 +212,8 @@ fun SkipDetailScreen(container: AppContainer, itemId: String) {
             item(key = "s-${season.number}-${season.name}") {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(season.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(R.string.skip_marks_intros, season.intros.summary()), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(R.string.skip_marks_season_recaps_credits, season.recaps, season.credits.summary()), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.skip_marks_intros, season.intros.summary().text()), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.skip_marks_season_recaps_credits, season.recaps, season.credits.summary().text()), style = MaterialTheme.typography.bodySmall)
                     if (season.withScenes > 0) Text(pluralStringResource(R.plurals.skip_marks_scenes_episodes, season.withScenes, season.withScenes), style = MaterialTheme.typography.bodySmall)
                     if (season.intros.found < season.intros.possible) {
                         OutlinedButton(enabled = hinting == null, onClick = {
@@ -236,20 +238,20 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
     ListItem(
         selected = open,
         onClick = onToggle,
-        headlineContent = { Text(if (open) SkipMarks.label(e) else label) },
+        headlineContent = { Text(if (open) SkipMarks.label(e).text() else label) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 val small = MaterialTheme.typography.bodySmall
-                e.intro?.let { Text(it.why?.takeIf { _ -> !it.found }?.let { w -> stringResource(R.string.skip_marks_intro_why, it.mark, it.words, w) } ?: stringResource(R.string.skip_marks_intro, it.mark, it.words), style = small) }
+                e.intro?.let { Text(it.why?.takeIf { _ -> !it.found }?.let { w -> stringResource(R.string.skip_marks_intro_why, it.mark, it.words.text(), w) } ?: stringResource(R.string.skip_marks_intro, it.mark, it.words.text()), style = small) }
                 hint?.let { Text("  " + it.why, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                e.recap?.let { if (it.state != SkipMark.NONE) Text(stringResource(R.string.skip_marks_recap, it.mark, it.words), style = small) }
+                e.recap?.let { if (it.state != SkipMark.NONE) Text(stringResource(R.string.skip_marks_recap, it.mark, it.words.text()), style = small) }
                 Text(
-                    e.credits.why?.takeIf { !e.credits.found }?.let { stringResource(R.string.skip_marks_episode_credits_why, e.credits.mark, e.credits.words, it) } ?: stringResource(R.string.skip_marks_episode_credits, e.credits.mark, e.credits.words),
+                    e.credits.why?.takeIf { !e.credits.found }?.let { stringResource(R.string.skip_marks_episode_credits_why, e.credits.mark, e.credits.words.text(), it) } ?: stringResource(R.string.skip_marks_episode_credits, e.credits.mark, e.credits.words.text()),
                     style = small,
                 )
-                e.scenes.forEach { Text(it.words, style = small) }
+                e.scenes.forEach { Text(it.words.text(), style = small) }
                 if (open) {
-                    Text(stringResource(R.string.skip_marks_held, e.held.joinToString(" · ") { it.words }.ifEmpty { stringResource(R.string.skip_marks_held_nothing) }), style = small)
+                    Text(stringResource(R.string.skip_marks_held, e.held.map { it.words }.joined().text().ifEmpty { stringResource(R.string.skip_marks_held_nothing) }), style = small)
                     e.path?.let { Text(it, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

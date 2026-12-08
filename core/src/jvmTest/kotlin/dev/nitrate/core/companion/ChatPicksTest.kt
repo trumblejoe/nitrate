@@ -1,5 +1,6 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.english
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -23,9 +24,9 @@ class ChatPicksTest {
 
     @Test fun labels() {
         val groups = listOf(ThreadGroup("g1", "The Bear", "show", false, listOf(ChatThread("t1", 0))))
-        assertEquals("Off", ChatPick.label(ChatPick.Off, groups) { 0 })
-        assertEquals("On", ChatPick.label(ChatPick.On, groups) { 0 })
-        assertEquals("Replay 1970/01/01", ChatPick.label(ChatPick.Replay("t1"), groups) { 0 })
-        assertEquals("Replay an earlier thread", ChatPick.label(ChatPick.Replay("gone"), groups) { 0 })
+        assertEquals("Off", ChatPick.label(ChatPick.Off, groups) { 0 }.english())
+        assertEquals("On", ChatPick.label(ChatPick.On, groups) { 0 }.english())
+        assertEquals("Replay 1970/01/01", ChatPick.label(ChatPick.Replay("t1"), groups) { 0 }.english())
+        assertEquals("Replay an earlier thread", ChatPick.label(ChatPick.Replay("gone"), groups) { 0 }.english())
     }
 }

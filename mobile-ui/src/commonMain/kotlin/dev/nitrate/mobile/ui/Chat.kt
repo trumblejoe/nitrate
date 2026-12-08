@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -128,7 +129,7 @@ fun NoteToasts(popups: Flow<TimelineNote>, modifier: Modifier = Modifier) {
                 ) {
                     Text(n.userName, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)
                     if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 22.sp)
-                    else Text(Notes.text(n), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 3)
+                    else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyMedium, color = Color.White, maxLines = 3)
                 }
             }
         }

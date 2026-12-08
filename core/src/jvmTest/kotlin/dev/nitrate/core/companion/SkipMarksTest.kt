@@ -1,5 +1,6 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.jellyfin.JellyfinJson
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -19,20 +20,20 @@ class SkipMarksTest {
         """.trimIndent()
         val d = JellyfinJson.decodeFromString<SkipDetail>(json)
         val e = d.seasons.single().episodes.single()
-        assertEquals("S1 E2 · Chestnut", SkipMarks.label(e))
-        assertEquals("None", e.intro!!.words)
-        assertEquals("Intro 10:12–12:02", e.held.single().words)
-        assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary())
-        assertEquals(listOf("Scene during the credits at 58:55 · spoken", "Scene after the credits at 59:50"), e.scenes.map { it.words })
+        assertEquals("S1 E2 · Chestnut", SkipMarks.label(e).english())
+        assertEquals("None", e.intro!!.words.english())
+        assertEquals("Intro 10:12–12:02", e.held.single().words.english())
+        assertEquals("1 of 2 · 1 none", d.seasons.single().intros.summary().english())
+        assertEquals(listOf("Scene during the credits at 58:55 · spoken", "Scene after the credits at 59:50"), e.scenes.map { it.words.english() })
         assertNull(d.film)
     }
 
     @Test fun countsLeaveOutWhatCouldNeverHaveOne() {
         val c = SkipCounts(found = 41, none = 6, notYet = 3, missing = 1, short = 2, alone = 1)
         assertEquals(51, c.possible)
-        assertEquals("41 of 51 · 6 none · 3 not read yet · Warning: 1 not on disk · 1 alone in a season", c.summary())
+        assertEquals("41 of 51 · 6 none · 3 not read yet · Warning: 1 not on disk · 1 alone in a season", c.summary().english())
         assertEquals("✓ ", SkipMark(SkipMark.FOUND, 1_000, 61_000).mark)
-        assertEquals("0:01–1:01", SkipMark(SkipMark.FOUND, 1_000, 61_000).words)
+        assertEquals("0:01–1:01", SkipMark(SkipMark.FOUND, 1_000, 61_000).words.english())
         assertEquals("⚠ ", SkipMark(SkipMark.MISSING).mark)
     }
 }

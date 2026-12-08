@@ -1,5 +1,6 @@
 package dev.nitrate.core.remote
 
+import dev.nitrate.core.words.Words
 import dev.nitrate.core.companion.ChatKind
 import dev.nitrate.core.companion.Moments
 import dev.nitrate.core.companion.Notes
@@ -45,7 +46,7 @@ data class RemoteChatState(
         fun decode(text: String): RemoteChatState? = runCatching { json.decodeFromString(serializer(), text) }.getOrNull()
 
         /** The state of a TV's chat, from what its player shows ([offsetAt]: the TV's offset from UTC in minutes, for a replay's date). */
-        fun of(
+        suspend fun of(
             deviceId: String,
             itemId: String,
             on: Boolean,
@@ -54,16 +55,17 @@ data class RemoteChatState(
             threads: List<ThreadGroup>,
             history: List<TimelineNote>,
             emojis: List<String>,
-            lines: List<String>,
+            lines: List<Words>,
+            say: suspend (Words) -> String,
             offsetAt: (Long) -> Int,
         ) = RemoteChatState(
             deviceId = deviceId,
             itemId = itemId,
             on = on,
-            line = Threads.line(replaying.takeIf { on }, threads, who, offsetAt = offsetAt),
-            recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), Notes.text(it), it.kind == ChatKind.REACTION) } else emptyList(),
+            line = say(Threads.line(replaying.takeIf { on }, threads, who, offsetAt = offsetAt)),
+            recent = if (on) history.takeLast(RECENT).map { Line(it.userName, Moments.clock(it.positionMs), say(Notes.text(it)), it.kind == ChatKind.REACTION) } else emptyList(),
             emojis = emojis,
-            lines = lines,
+            lines = lines.map { say(it) },
         )
     }
 }

@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.code
 import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import dev.nitrate.core.companion.Emojis
@@ -279,7 +280,7 @@ private fun Conversation(
     // Which conversation this is (chosen before playing), and Turn off for this playback.
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(
-            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt) else stringResource(Res.string.group_sheet_chat_off),
+            if (on) dev.nitrate.core.companion.Threads.line(replaying, threads, who, solo, offsetAt).text() else stringResource(Res.string.group_sheet_chat_off),
             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
         )
         if (on) TextButton(onClick = { onTurn(false) }) { Text(stringResource(Res.string.group_sheet_turn_off)) }
@@ -299,13 +300,13 @@ private fun Conversation(
                     Text(n.userName, style = MaterialTheme.typography.labelMedium, color = accentColor(), fontWeight = FontWeight.Bold)
                     Text(formatClock(n.positionMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 28.sp) else Text(Notes.text(n), style = MaterialTheme.typography.bodyMedium)
+                if (n.kind == ChatKind.REACTION) Text(n.text, fontSize = 28.sp) else Text(Notes.text(n).text(), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
     // Its characters' names and short lines: one tap sends.
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(picks.lines) { line -> SuggestionChip(onClick = { send(line, ChatKind.TEXT) }, label = { Text(line) }) }
+        items(picks.lines) { words -> val line = words.text(); SuggestionChip(onClick = { send(line, ChatKind.TEXT) }, label = { Text(line) }) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         // One emoji button opens the whole list (the title's own and the usual ones first), as chat apps do.
@@ -334,8 +335,8 @@ internal fun EmojiList(groups: List<dev.nitrate.core.companion.EmojiGroup>, onPi
         Modifier.fillMaxWidth().heightIn(max = 280.dp),
     ) {
         groups.forEach { group ->
-            item(key = "h-${group.name}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                Text(group.name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+            item(key = "h-${group.name.code()}", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Text(group.name.text(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
             }
             items(group.emojis.size, key = { "e-${group.emojis[it]}" }) { i ->
                 val emoji = group.emojis[i]

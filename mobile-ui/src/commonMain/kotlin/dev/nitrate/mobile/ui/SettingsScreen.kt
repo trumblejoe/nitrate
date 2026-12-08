@@ -217,7 +217,7 @@ fun SettingsScreen(actions: AppActions, onSignedOut: () -> Unit, modifier: Modif
             return@LazyColumn
         }
         companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
-            item { Link(stringResource(Res.string.settings_screen_companion_update_waiting, u.waiting.toString()), u.summary) { open(SettingsPage.UPDATES) } }
+            item { Link(stringResource(Res.string.settings_screen_companion_update_waiting, u.waiting.toString()), u.summary.text()) { open(SettingsPage.UPDATES) } }
         }
         item { Link(stringResource(Res.string.settings_screen_picture_sound), stringResource(Res.string.settings_screen_picture_sound_detail)) { open(SettingsPage.SOUND) } }
         item { Link(stringResource(Res.string.settings_screen_subtitles), null) { open(SettingsPage.SUBTITLES) } }

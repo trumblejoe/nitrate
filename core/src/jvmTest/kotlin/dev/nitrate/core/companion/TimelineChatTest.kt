@@ -1,5 +1,6 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
@@ -102,8 +103,8 @@ class TimelineChatTest {
 
     @Test fun oldMomentsReadAsNotes() {
         val m = TimelineNote("m", "sam", "Sam", "ep1", 3_723_000, ChatKind.TEXT, "", moment = true)
-        assertEquals("1:02:03 · Marked this moment · Sam", Notes.line(m, "me"))
-        assertEquals("1:02:03 · Marked this moment", Notes.line(m, "sam"))
+        assertEquals("1:02:03 · Marked this moment · Sam", Notes.line(m, "me").english())
+        assertEquals("1:02:03 · Marked this moment", Notes.line(m, "sam").english())
     }
 
     private val unused: MediaServer = java.lang.reflect.Proxy.newProxyInstance(MediaServer::class.java.classLoader, arrayOf(MediaServer::class.java)) { _, method, _ ->

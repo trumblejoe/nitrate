@@ -178,7 +178,7 @@ fun QueryAnalyzerScreen(actions: AppActions) {
                 items(trends.take(40), key = { "t" + it.shape }) { t ->
                     Column(Modifier.fillMaxWidth().padding(horizontal = ScreenPadding, vertical = 8.dp)) {
                         Text(t.shape, style = MaterialTheme.typography.titleSmall, maxLines = 3)
-                        Text(t.line(), style = MaterialTheme.typography.bodySmall, color = if ((t.change() ?: 0) >= 25) HintColor else Color.Unspecified)
+                        Text(t.line().text(), style = MaterialTheme.typography.bodySmall, color = if ((t.change() ?: 0) >= 25) HintColor else Color.Unspecified)
                     }
                 }
             }

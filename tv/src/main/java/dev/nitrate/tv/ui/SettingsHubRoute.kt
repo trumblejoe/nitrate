@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.fillMaxWidth
 import dev.nitrate.android.sendPlaybackReport
 import dev.nitrate.android.playbackReport
@@ -107,7 +108,7 @@ internal fun TvSettingsHub(container: AppContainer, nav: androidx.navigation.Nav
             listOfNotNull(
                 companionUpdates?.takeIf { it.restartNeeded }?.let { u ->
                     dev.nitrate.tv.ui.settings.SettingsSection(stringResource(R.string.settings_hub_server_update_waiting), listOf(
-                        dev.nitrate.tv.ui.settings.SettingsLink("Nitrate Companion ${u.waiting}", u.summary) { nav.navigate(UpdatesRoute) },
+                        dev.nitrate.tv.ui.settings.SettingsLink(stringResource(R.string.settings_hub_companion_waiting, u.waiting.toString()), u.summary.text()) { nav.navigate(UpdatesRoute) },
                     ))
                 },
                 dev.nitrate.tv.ui.settings.SettingsSection(null, listOf(

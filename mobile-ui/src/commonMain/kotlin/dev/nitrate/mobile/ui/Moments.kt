@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -67,7 +68,7 @@ internal fun GroupNotesDialog(actions: AppActions, item: MediaItem, onPlayFrom: 
                 else -> FadingLazyColumn(Modifier.heightIn(max = 420.dp)) {
                     items(shown, key = { it.id }) { n ->
                         Row(Modifier.fillMaxWidth().clickable { onDismiss(); onPlayFrom(n.positionMs) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(Notes.line(n, me), modifier = Modifier.weight(1f))
+                            Text(Notes.line(n, me).text(), modifier = Modifier.weight(1f))
                             if (n.userId == me) TextButton(onClick = {
                                 scope.launch { runCatching { actions.server.deleteNote(item.id, n.id) }; all = all?.filterNot { it.id == n.id } }
                             }) { Text(stringResource(Res.string.moments_remove)) }

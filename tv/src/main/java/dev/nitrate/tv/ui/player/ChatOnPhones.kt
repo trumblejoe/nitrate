@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.string
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +55,7 @@ internal fun ChatOnPhones(
             val now = System.currentTimeMillis()
             val state = RemoteChatState.of(
                 deviceId, itemId, chat.on.value, currentWho, chat.replaying.value, chat.threads.value,
-                chat.history.value, currentPicks.emojis, currentPicks.lines, offsetAt,
+                chat.history.value, currentPicks.emojis, currentPicks.lines, { it.string() }, offsetAt,
             )
             // Told at once when something changed (a phone's own message comes back this way), else now and then.
             if (state != last || now - lastAt >= RemotePrompt.REPEAT_MS) {

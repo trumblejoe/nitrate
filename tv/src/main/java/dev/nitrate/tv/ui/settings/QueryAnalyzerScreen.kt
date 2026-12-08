@@ -145,7 +145,7 @@ fun QueryAnalyzerScreen(container: AppContainer) {
             ListItem(
                 selected = false, onClick = {},
                 headlineContent = { Text(t.shape, maxLines = 2) },
-                supportingContent = { Text(t.line(), color = if ((t.change() ?: 0) >= 25) HintColor else Color.Unspecified) },
+                supportingContent = { Text(t.line().text(), color = if ((t.change() ?: 0) >= 25) HintColor else Color.Unspecified) },
                 modifier = Modifier.widthIn(max = 1000.dp),
             )
         }

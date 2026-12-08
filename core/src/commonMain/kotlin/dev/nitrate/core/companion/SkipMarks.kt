@@ -1,5 +1,8 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.formatClock
 import kotlinx.serialization.Serializable
 
@@ -12,8 +15,8 @@ object SkipMarks {
     const val FEATURE = "skips"
 
     /** An episode as the page names it: "S1 E2 · Chestnut"; a film by its name. */
-    fun label(e: SkipEpisode): String =
-        if (e.number == null && e.season == null) e.name else "S${e.season ?: 0} E${e.number ?: 0} · ${e.name}"
+    fun label(e: SkipEpisode): Words =
+        if (e.number == null && e.season == null) Words.plain(e.name) else words("skip_episode_label", e.season ?: 0, e.number ?: 0, e.name)
 }
 
 /** One mark's state for one title (an intro, a recap, the final credits). */
@@ -29,17 +32,21 @@ data class SkipMark(
     val found get() = state == FOUND
 
     /** What the page shows: "1:32–3:20", "None", "Not read yet", "File not on disk"… */
-    val words: String
+    val words: Words
         get() = when (state) {
-            FOUND -> if (startMs != null) formatClock(startMs) + (endMs?.let { "–" + formatClock(it) } ?: "") else "Found"
-            NONE -> "None"
-            REJECTED -> "Rejected"
-            NOT_YET -> "Not read yet"
-            MISSING -> "File not on disk"
-            UNREADABLE -> "Could not be read"
-            ALONE -> "Only episode"
-            SHORT -> "Too short"
-            else -> state
+            FOUND -> when {
+                startMs == null -> words("skip_found")
+                endMs == null -> Words.plain(formatClock(startMs))
+                else -> words("skip_range", formatClock(startMs), formatClock(endMs))
+            }
+            NONE -> words("skip_none")
+            REJECTED -> words("skip_rejected")
+            NOT_YET -> words("skip_not_yet")
+            MISSING -> words("skip_missing")
+            UNREADABLE -> words("skip_unreadable")
+            ALONE -> words("skip_alone")
+            SHORT -> words("skip_short")
+            else -> Words.plain(state)
         }
 
     /** A ✓ for found, ⚠ for a problem with the file, else nothing. */
@@ -80,15 +87,15 @@ data class SkipCounts(
     val possible get() = total - short - alone
 
     /** "41 of 50" and the others that apply: "41 of 50 · 6 none · 3 not read yet · 1 not on disk". */
-    fun summary(): String = listOfNotNull(
-        "$found of $possible",
-        none.takeIf { it > 0 }?.let { "$it none" },
-        notYet.takeIf { it > 0 }?.let { "$it not read yet" },
-        missing.takeIf { it > 0 }?.let { "Warning: $it not on disk" },
-        unreadable.takeIf { it > 0 }?.let { "Warning: $it could not be read" },
-        rejected.takeIf { it > 0 }?.let { "$it rejected" },
-        alone.takeIf { it > 0 }?.let { "$it alone in a season" },
-    ).joinToString(" · ")
+    fun summary(): Words = listOfNotNull(
+        words("skip_count_of", found, possible),
+        none.takeIf { it > 0 }?.let { words("skip_count_none", it) },
+        notYet.takeIf { it > 0 }?.let { words("skip_count_not_yet", it) },
+        missing.takeIf { it > 0 }?.let { words("skip_count_missing", it) },
+        unreadable.takeIf { it > 0 }?.let { words("skip_count_unreadable", it) },
+        rejected.takeIf { it > 0 }?.let { words("skip_count_rejected", it) },
+        alone.takeIf { it > 0 }?.let { words("skip_count_alone", it) },
+    ).joined()
 
     /** Found as a share of those that could have one (0 when none could). */
     val share: Float get() = if (possible <= 0) 0f else found.toFloat() / possible
@@ -139,7 +146,7 @@ data class SkipTitle(
 /** A segment Jellyfin holds now (any provider): what the apps are given. */
 @Serializable
 data class SkipSegment(val kind: String, val startMs: Long, val endMs: Long) {
-    val words get() = "$kind ${formatClock(startMs)}–${formatClock(endMs)}"
+    val words: Words get() = words("skip_segment", kind, formatClock(startMs), formatClock(endMs))
 }
 
 /** One episode's (or a film's) marks. */
@@ -203,7 +210,11 @@ data class SkipScene(
     val spoken: Boolean = false,
 ) {
     /** "Scene during the credits at 42:15 · spoken", "Scene after the credits at 44:02". */
-    val words: String
-        get() = (if (afterCredits) "Scene after the credits at " else "Scene during the credits at ") + formatClock(sceneStartMs) +
-            (if (spoken) " · spoken" else "")
+    val words: Words
+        get() = when {
+            afterCredits && spoken -> words("skip_scene_after_spoken", formatClock(sceneStartMs))
+            afterCredits -> words("skip_scene_after", formatClock(sceneStartMs))
+            spoken -> words("skip_scene_during_spoken", formatClock(sceneStartMs))
+            else -> words("skip_scene_during", formatClock(sceneStartMs))
+        }
 }

@@ -322,7 +322,7 @@ internal fun StartsWithLine(
     // The groups' threads, asked for when the Chat choice first opens (and for an older thread's name).
     var threads by remember(chatFor?.id) { mutableStateOf<dev.nitrate.core.companion.ChatLists?>(null) }
     val offsetAt = { ms: Long -> java.util.TimeZone.getDefault().getOffset(ms) / 60_000 }
-    val chatName = dev.nitrate.core.companion.ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)
+    val chatName = dev.nitrate.core.companion.ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt).text()
     LaunchedEffect(playTarget?.id) {
         setup = playTarget?.takeIf { it.isPlayable && trackSetup != null }?.let { runCatching { trackSetup!!(it) }.getOrNull() }
     }
@@ -413,8 +413,8 @@ internal fun StartsWithLine(
                             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                                 ListItem(
                                     selected = chatPick == p, onClick = { pick(p) },
-                                    headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
-                                    supportingContent = { Text(dev.nitrate.core.companion.Threads.detail(t)) },
+                                    headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text()) },
+                                    supportingContent = { Text(dev.nitrate.core.companion.Threads.detail(t).text()) },
                                     modifier = Modifier.weight(1f).then(if (chatPick == p) Modifier.focusRequester(first) else Modifier),
                                 )
                                 ThreadHeart(t.favourite) { scope.launch { runCatching { chat.favourite(chatFor, t.id, !t.favourite) }.onSuccess { reload() } } }
@@ -431,14 +431,14 @@ internal fun StartsWithLine(
                     items(mine.size, key = { "m-" + mine[it].id }) { i ->
                         val t = mine[i]
                         val p = dev.nitrate.core.companion.ChatPick.Replay(t.id)
-                        val detail = dev.nitrate.core.companion.Threads.detail(t) + (if (t.sharedWith.isEmpty()) "" else " · " + dev.nitrate.core.companion.Threads.sharing(t))
+                        val detail = dev.nitrate.core.companion.Threads.mineDetail(t).text()
                         // ▶ from the line reaches its choices (Share…, Stop sharing, Delete).
                         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                             ListItem(
                                 selected = !t.current && chatPick == p,
                                 // The current one is where Individual writing goes: OK opens its choices instead of replaying it.
                                 onClick = { if (t.current) choicesFor = t else pick(p) },
-                                headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
+                                headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text()) },
                                 supportingContent = { Text(detail) },
                                 modifier = Modifier.weight(1f).then(if (!t.current && chatPick == p) Modifier.focusRequester(first) else Modifier),
                             )
@@ -451,15 +451,15 @@ internal fun StartsWithLine(
                         ListItem(selected = false, onClick = { askingSolo = true }, headlineContent = { Text(stringResource(R.string.details_header_new_thread)) })
                     }
                     val shared = lists?.sharedWithMe.orEmpty()
-                    if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED) }
+                    if (shared.isNotEmpty()) item(key = "h-shared") { ChatHeading(group = false, dev.nitrate.core.companion.Threads.SHARED.text()) }
                     items(shared.size, key = { "s-" + shared[it].id }) { i ->
                         val t = shared[i]
                         val p = dev.nitrate.core.companion.ChatPick.Replay(t.id)
                         androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                             ListItem(
                                 selected = chatPick == p, onClick = { pick(p) },
-                                headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt)) },
-                                supportingContent = { Text(dev.nitrate.core.companion.Threads.detail(t)) },
+                                headlineContent = { Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text()) },
+                                supportingContent = { Text(dev.nitrate.core.companion.Threads.detail(t).text()) },
                                 modifier = Modifier.weight(1f).then(if (chatPick == p) Modifier.focusRequester(first) else Modifier),
                             )
                             ThreadHeart(t.favourite) { scope.launch { runCatching { chat.favourite(chatFor, t.id, !t.favourite) }.onSuccess { reload() } } }
@@ -520,7 +520,7 @@ private fun ThreadHeart(favourite: Boolean, onClick: () -> Unit) {
     androidx.tv.material3.IconButton(onClick = onClick) {
         androidx.tv.material3.Icon(
             if (favourite) androidx.compose.material.icons.Icons.Filled.Favorite else androidx.compose.material.icons.Icons.Filled.FavoriteBorder,
-            contentDescription = if (favourite) dev.nitrate.core.companion.Threads.FAVOURITE else dev.nitrate.core.companion.Threads.NOT_FAVOURITE,
+            contentDescription = (if (favourite) dev.nitrate.core.companion.Threads.FAVOURITE else dev.nitrate.core.companion.Threads.NOT_FAVOURITE).text(),
         )
     }
 }
@@ -563,11 +563,11 @@ private fun IndividualChatChoices(
     dev.nitrate.tv.ui.lists.TvDialog({ if (page == null) onDone(false) else onPage(null) }) {
         when (page) {
             null -> {
-                Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt), style = MaterialTheme.typography.headlineSmall)
+                Text(dev.nitrate.core.companion.Threads.listed(t, offsetAt).text(), style = MaterialTheme.typography.headlineSmall)
                 var firstUsed = false
                 fun firstOne(): Modifier = if (firstUsed) Modifier else Modifier.focusRequester(first).also { firstUsed = true }
                 if (!easy) ListItem(selected = false, onClick = { onPage("share") }, headlineContent = { Text(stringResource(R.string.details_header_share_more)) }, modifier = firstOne())
-                if (t.sharedWith.isNotEmpty()) ListItem(selected = false, onClick = { onPage("unshare") }, headlineContent = { Text(stringResource(R.string.details_header_stop_sharing)) }, supportingContent = { Text(dev.nitrate.core.companion.Threads.sharing(t)) }, modifier = firstOne())
+                if (t.sharedWith.isNotEmpty()) ListItem(selected = false, onClick = { onPage("unshare") }, headlineContent = { Text(stringResource(R.string.details_header_stop_sharing)) }, supportingContent = { Text(dev.nitrate.core.companion.Threads.sharing(t).text()) }, modifier = firstOne())
                 ListItem(selected = false, onClick = { onPage("delete") }, headlineContent = { Text(stringResource(R.string.details_header_delete)) }, modifier = firstOne())
             }
             "share" -> {

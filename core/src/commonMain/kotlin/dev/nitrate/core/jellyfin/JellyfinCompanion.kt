@@ -533,7 +533,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
                     val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-                    throw ChatRejected(why ?: "The server did not accept that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
+                    throw ChatRejected(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("chat_not_accepted"), tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
             }
@@ -554,7 +554,7 @@ internal class JellyfinCompanion(private val client: JellyfinClient) {
                 HttpStatusCode.Forbidden, HttpStatusCode.NotFound -> throw ChatForbidden()
                 HttpStatusCode.BadRequest, HttpStatusCode.TooManyRequests -> {
                     val why = runCatching { JellyfinJson.decodeFromString<ProblemDto>(e.response.bodyAsText()).detail }.getOrNull()
-                    throw ChatRejected(why ?: "The server did not accept that message.", tooFast = e.response.status == HttpStatusCode.TooManyRequests)
+                    throw ChatRejected(why?.let { dev.nitrate.core.words.Words.plain(it) } ?: dev.nitrate.core.words.words("chat_not_accepted"), tooFast = e.response.status == HttpStatusCode.TooManyRequests)
                 }
                 else -> throw e
             }

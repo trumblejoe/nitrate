@@ -1,5 +1,6 @@
 package dev.nitrate.core.stats
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.UserState
@@ -41,8 +42,8 @@ class WatchStatsTest {
     @Test fun `all time, the years, and readable durations`() {
         assertEquals(3, WatchStatsBuilder.build(history, null).films)
         assertEquals(listOf(2026, 2024), WatchStatsBuilder.years(history))
-        assertEquals("3 days, 4 hours", WatchStatsBuilder.duration(3 * 1440 + 4 * 60 + 10))
-        assertEquals("18 hours", WatchStatsBuilder.duration(18 * 60))
+        assertEquals("3 days, 4 hours", WatchStatsBuilder.duration(3 * 1440 + 4 * 60 + 10).english())
+        assertEquals("18 hours", WatchStatsBuilder.duration(18 * 60).english())
         // New Year's Eve evening in New York is already the next year in UTC.
         val nye = listOf(film("n", "2027-01-01").copy(user = UserState(played = true, lastPlayedMs = java.time.Instant.parse("2027-01-01T03:00:00Z").toEpochMilli())))
         assertEquals(1, WatchStatsBuilder.build(nye, 2026, utcOffsetMs = -5 * 3_600_000L).films)

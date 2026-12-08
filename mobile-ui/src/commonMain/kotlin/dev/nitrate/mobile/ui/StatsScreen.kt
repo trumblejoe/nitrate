@@ -146,7 +146,7 @@ fun StatsScreen(actions: AppActions) {
                 watchTime?.let { w ->
                     Column {
                         Text(stringResource(Res.string.stats_screen_screen_time), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text(dev.nitrate.core.companion.WatchTime.line(w), style = MaterialTheme.typography.bodyMedium)
+                        Text(dev.nitrate.core.companion.WatchTime.line(w).text(), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Text(
@@ -161,7 +161,7 @@ fun StatsScreen(actions: AppActions) {
 @Composable
 private fun StatsBody(s: WatchStats) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        BigNumber(WatchStatsBuilder.duration(s.watchMinutes), stringResource(Res.string.stats_screen_watching), Modifier.weight(1f))
+        BigNumber(WatchStatsBuilder.duration(s.watchMinutes).text(), stringResource(Res.string.stats_screen_watching), Modifier.weight(1f))
         BigNumber("${s.films}", pluralStringResource(Res.plurals.stats_screen_films, s.films), Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -169,8 +169,8 @@ private fun StatsBody(s: WatchStats) {
         BigNumber("${s.songs}", pluralStringResource(Res.plurals.stats_screen_songs, s.songs), Modifier.weight(1f))
     }
     if (s.byMonth.any { it > 0 }) Months(s.byMonth)
-    Tallies(stringResource(Res.string.stats_screen_top_shows), s.topShows) { pluralStringResource(Res.plurals.stats_screen_episodes_time, it.count, it.count, WatchStatsBuilder.duration(it.minutes)) }
-    Tallies(stringResource(Res.string.stats_screen_top_genres), s.topGenres) { WatchStatsBuilder.duration(it.minutes) }
+    Tallies(stringResource(Res.string.stats_screen_top_shows), s.topShows) { pluralStringResource(Res.plurals.stats_screen_episodes_time, it.count, it.count, WatchStatsBuilder.duration(it.minutes).text()) }
+    Tallies(stringResource(Res.string.stats_screen_top_genres), s.topGenres) { WatchStatsBuilder.duration(it.minutes).text() }
     Tallies(stringResource(Res.string.stats_screen_watched_again), s.rewatched) { pluralStringResource(Res.plurals.stats_screen_times, it.count, it.count) }
     Tallies(stringResource(Res.string.stats_screen_top_artists), s.topArtists) { pluralStringResource(Res.plurals.stats_screen_plays, it.count, it.count) }
 }
@@ -181,10 +181,10 @@ private fun GroupsBody(s: dev.nitrate.core.stats.SplitStats) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(Res.string.stats_screen_with_watch_groups), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes), stringResource(Res.string.stats_screen_with_groups), Modifier.weight(1f))
+            BigNumber(WatchStatsBuilder.duration(s.withGroups.watchMinutes).text(), stringResource(Res.string.stats_screen_with_groups), Modifier.weight(1f))
             BigNumber("${s.withGroups.films + s.withGroups.episodes}", stringResource(Res.string.stats_screen_films_and_episodes), Modifier.weight(1f))
         }
-        Tallies(stringResource(Res.string.stats_screen_by_group), s.groups.map { Tally(it.name, it.count, it.minutes, it.groupId) }) { stringResource(Res.string.stats_screen_watched_time, it.count, WatchStatsBuilder.duration(it.minutes)) }
+        Tallies(stringResource(Res.string.stats_screen_by_group), s.groups.map { Tally(it.name, it.count, it.minutes, it.groupId) }) { stringResource(Res.string.stats_screen_watched_time, it.count, WatchStatsBuilder.duration(it.minutes).text()) }
     }
 }
 

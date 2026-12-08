@@ -593,7 +593,7 @@ private fun CompanionUpdateRows(container: dev.nitrate.android.AppContainer) {
     val restartingNote = stringResource(R.string.playback_settings_restarting)
     Column(Modifier.padding(top = 24.dp)) {
         Text(stringResource(R.string.playback_settings_companion), style = MaterialTheme.typography.titleLarge)
-        ChoiceRow(stringResource(R.string.playback_settings_check_now), busy ?: stringResource(R.string.playback_settings_version, status.running), note ?: status.summary) {
+        ChoiceRow(stringResource(R.string.playback_settings_check_now), busy ?: stringResource(R.string.playback_settings_version, status.running), note ?: status.summary.text()) {
             if (busy != null) return@ChoiceRow
             busy = checkingLabel
             scope.launch { note = container.checkCompanionUpdates(); busy = null }

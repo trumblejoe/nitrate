@@ -1,5 +1,8 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 import kotlinx.serialization.Serializable
 
 /** The Nitrate Companion server plugin, when the server has it: its version and features. */
@@ -38,10 +41,10 @@ data class ChatMessage(
 data class ChatPage(val messages: List<ChatMessage>, val latest: Long, val brought: Long = 0)
 
 /** The server turned a message down: [message] says why, for the sender. */
-class ChatRejected(message: String, val tooFast: Boolean) : Exception(message)
+class ChatRejected(why: Words, val tooFast: Boolean) : WordsException(why)
 
 /** Not allowed in that chat (not watching in the group, or the group is gone). */
-class ChatForbidden : Exception("You are not watching together in this session")
+class ChatForbidden : WordsException(words("chat_forbidden"))
 
 /** Quick reactions, sendable with a remote. */
 val QUICK_REACTIONS = listOf("😂", "😮", "😍", "👏", "🔥", "😢", "😱", "🍿")

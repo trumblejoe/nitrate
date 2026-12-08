@@ -1,5 +1,6 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.Person
@@ -26,7 +27,7 @@ class QuickRepliesTest {
     )
 
     @Test fun phrasesAreSentAsTheyAre() {
-        assertEquals(listOf("No way!", "Called it", "Who's that?", "Wait, what?", "Love this part", "Pause?", "Ha!", "So good"), QuickReplies.PHRASES)
+        assertEquals(listOf("No way!", "Called it", "Who's that?", "Wait, what?", "Love this part", "Pause?", "Ha!", "So good"), QuickReplies.PHRASES.map { it.english() })
         assertEquals(QuickPicks.PLAIN, QuickReplies.forTitle(null))
         val plain = QuickReplies.forTitle(MediaItem("x", "Nothing known", ItemKind.MOVIE))
         assertEquals(QUICK_REACTIONS, plain.emojis)
@@ -37,7 +38,7 @@ class QuickRepliesTest {
         // Voice notes and titles go, "Himself" and empty roles are skipped, a quoted nickname wins; three at most.
         assertEquals(listOf("Kestrel", "Pell", "Teddy"), QuickReplies.names(arena))
         val picks = QuickReplies.forTitle(arena)
-        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!") + QuickReplies.PHRASES, picks.lines)
+        assertEquals(listOf("Kestrel!", "Pell!", "Teddy!") + QuickReplies.PHRASES.map { it.english() }, picks.lines.map { it.english() })
     }
 
     @Test fun rolesReadAsPeopleWouldCallThem() {

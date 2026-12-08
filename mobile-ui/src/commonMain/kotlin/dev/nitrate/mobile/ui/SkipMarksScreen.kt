@@ -1,5 +1,7 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.core.words.joined
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -131,9 +133,9 @@ fun SkipMarksScreen(actions: AppActions) {
                     headlineContent = { Text((if (libraryId == l.id) "✓ " else "") + l.name) },
                     supportingContent = {
                         Column {
-                            l.intros?.let { Text(stringResource(Res.string.skip_marks_intros_line, it.summary())) }
+                            l.intros?.let { Text(stringResource(Res.string.skip_marks_intros_line, it.summary().text())) }
                             if (l.episodes > 0) Text(stringResource(Res.string.skip_marks_recaps_line, l.recaps))
-                            Text(stringResource(Res.string.skip_marks_credits_line, l.credits.summary()))
+                            Text(stringResource(Res.string.skip_marks_credits_line, l.credits.summary().text()))
                             if (l.withScenes > 0) Text(if (l.episodes > 0) pluralStringResource(Res.plurals.skip_marks_scenes_titles, l.withScenes, l.withScenes) else pluralStringResource(Res.plurals.skip_marks_scenes_films, l.withScenes, l.withScenes))
                             if (l.off) Text(stringResource(Res.string.skip_marks_switched_off), color = MaterialTheme.colorScheme.error)
                         }
@@ -233,8 +235,8 @@ fun SkipDetailScreen(actions: AppActions, itemId: String) {
             item(key = "s-${season.number}-${season.name}") {
                 Column(Modifier.padding(horizontal = ScreenPadding, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(season.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(Res.string.skip_marks_intros_line, season.intros.summary()), style = MaterialTheme.typography.bodySmall)
-                    Text(stringResource(Res.string.skip_marks_season_recaps_credits, season.recaps, season.credits.summary()), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.skip_marks_intros_line, season.intros.summary().text()), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.skip_marks_season_recaps_credits, season.recaps, season.credits.summary().text()), style = MaterialTheme.typography.bodySmall)
                     if (season.withScenes > 0) Text(pluralStringResource(Res.plurals.skip_marks_scenes_episodes, season.withScenes, season.withScenes), style = MaterialTheme.typography.bodySmall)
                     if (season.intros.found < season.intros.possible) {
                         TextButton(enabled = hinting == null, onClick = {
@@ -259,16 +261,16 @@ private fun EpisodeMarks(e: SkipEpisode, open: Boolean, hint: SkipHint?, onToggl
     val label = if (e.season == null && e.number == null) e.name else "S${e.season ?: 0} E${e.number ?: 0}"
     ListItem(
         modifier = Modifier.clickable(onClick = onToggle),
-        headlineContent = { Text(if (open) SkipMarks.label(e) else label) },
+        headlineContent = { Text(if (open) SkipMarks.label(e).text() else label) },
         supportingContent = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                e.intro?.let { Text(stringResource(Res.string.skip_marks_intro_mark, it.mark, it.words) + (it.why?.takeIf { _ -> !it.found }?.let { w -> " · $w" } ?: "")) }
+                e.intro?.let { Text(stringResource(Res.string.skip_marks_intro_mark, it.mark, it.words.text()) + (it.why?.takeIf { _ -> !it.found }?.let { w -> " · $w" } ?: "")) }
                 hint?.let { Text("  " + it.why, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall) }
-                e.recap?.let { if (it.state != dev.nitrate.core.companion.SkipMark.NONE) Text(stringResource(Res.string.skip_marks_recap_mark, it.mark, it.words)) }
-                Text(stringResource(Res.string.skip_marks_credits_mark, e.credits.mark, e.credits.words) + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: ""))
-                e.scenes.forEach { Text(it.words) }
+                e.recap?.let { if (it.state != dev.nitrate.core.companion.SkipMark.NONE) Text(stringResource(Res.string.skip_marks_recap_mark, it.mark, it.words.text())) }
+                Text(stringResource(Res.string.skip_marks_credits_mark, e.credits.mark, e.credits.words.text()) + (e.credits.why?.takeIf { !e.credits.found }?.let { " · $it" } ?: ""))
+                e.scenes.forEach { Text(it.words.text()) }
                 if (open) {
-                    Text(stringResource(Res.string.skip_marks_held, e.held.joinToString(" · ") { it.words }.ifEmpty { stringResource(Res.string.skip_marks_held_nothing) }), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.skip_marks_held, e.held.map { it.words }.joined().text().ifEmpty { stringResource(Res.string.skip_marks_held_nothing) }), style = MaterialTheme.typography.bodySmall)
                     e.path?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }

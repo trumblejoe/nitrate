@@ -1,5 +1,7 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
@@ -8,7 +10,7 @@ import dev.nitrate.core.model.MediaItem
  * the usual [QUICK_REACTIONS]) and [lines] sent as messages (its main characters' names, then
  * [QuickReplies.PHRASES]).
  */
-data class QuickPicks(val emojis: List<String>, val lines: List<String>) {
+data class QuickPicks(val emojis: List<String>, val lines: List<Words>) {
     companion object {
         /** Nothing known about the title: the usual reactions and phrases. */
         val PLAIN = QuickPicks(QUICK_REACTIONS, QuickReplies.PHRASES)
@@ -21,7 +23,10 @@ data class QuickPicks(val emojis: List<String>, val lines: List<String>) {
  */
 object QuickReplies {
     /** Short things people say while watching, one press each (original wording). */
-    val PHRASES = listOf("No way!", "Called it", "Who's that?", "Wait, what?", "Love this part", "Pause?", "Ha!", "So good")
+    val PHRASES = listOf(
+        words("quick_no_way"), words("quick_called_it"), words("quick_whos_that"), words("quick_wait_what"),
+        words("quick_love_this"), words("quick_pause"), words("quick_ha"), words("quick_so_good"),
+    )
 
     /** How many emojis the title adds at most, before the usual ones. */
     const val MAX_TITLE_EMOJIS = 4
@@ -44,7 +49,7 @@ object QuickReplies {
         val own = emojis(item, show)
         return QuickPicks(
             (own + QUICK_REACTIONS).distinct().take(MAX_EMOJIS),
-            (names(item, show).map { "$it!" } + PHRASES).distinct(),
+            (names(item, show).map { words("quick_name", it) } + PHRASES).distinct(),
         )
     }
 

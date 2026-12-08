@@ -1,5 +1,6 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.english
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.SegmentKind
 import org.junit.Assert.assertEquals
@@ -21,7 +22,7 @@ class InsightsTest {
         assertEquals(4, w.busiestWeekday) // Thursday
         assertEquals(setOf(1), w.byMonth.keys)
         assertEquals(13_200_000L, w.totalMs)
-        assertTrue(WatchTime.line(w).contains("mostly Thursdays"))
+        assertTrue(WatchTime.line(w).english().contains("mostly Thursdays"))
     }
 
     @Test fun watchTimeByYearAndTimeZone() {
@@ -58,7 +59,7 @@ class InsightsTest {
         val days = (1..14).map { QueryTrendDay("d$it", 10, if (it <= 7) 200 else 100, 400) }
         val t = QueryTrend("GET /Items", days)
         assertEquals(-50, t.change())
-        assertTrue(t.line(), t.line().contains("50% faster"))
+        assertTrue(t.line().english(), t.line().english().contains("50% faster"))
         assertNull(QueryTrend("x", days.take(1)).change())
     }
 

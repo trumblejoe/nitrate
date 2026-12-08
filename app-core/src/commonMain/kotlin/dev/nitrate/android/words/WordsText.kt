@@ -80,3 +80,6 @@ private fun Words.fill(templates: Map<String, String>): String {
     val template = templates[key] ?: return ""
     return PLACEHOLDER.replace(template) { m -> parts.getOrNull(m.groupValues[1].toInt() - 1) ?: m.value }
 }
+
+/** What a failure says to the user: its words when it carries them ([dev.nitrate.core.words.WordsException]), else its message. */
+suspend fun Throwable.said(): String? = (this as? dev.nitrate.core.words.WordsException)?.words?.string() ?: message

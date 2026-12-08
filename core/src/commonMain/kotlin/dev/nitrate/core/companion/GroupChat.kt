@@ -1,5 +1,7 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -97,9 +99,9 @@ class GroupChat(
 
     /** Sends a message to the followed group; the failure says why (too fast, too long...). */
     suspend fun send(text: String, kind: ChatKind = ChatKind.TEXT, positionMs: Long? = null): Result<ChatMessage> {
-        val groupId = _groupId.value ?: return Result.failure(IllegalStateException("Not in a Group Watch Session"))
+        val groupId = _groupId.value ?: return Result.failure(WordsException(words("chat_not_in_session")))
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return Result.failure(ChatRejected("The message is empty.", tooFast = false))
+        if (trimmed.isEmpty()) return Result.failure(ChatRejected(words("chat_empty"), tooFast = false))
         return runCatching { server.sendChat(groupId, kind, trimmed, positionMs) }
             // Shown straight away; the poll brings it again and it's skipped then.
             .onSuccess { sent -> if (_groupId.value == groupId) add(listOf(sent), announce = false) }

@@ -1,5 +1,10 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
+import dev.nitrate.core.words.isBlank
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.model.MediaItem
 import kotlinx.coroutines.CancellationException
@@ -49,11 +54,11 @@ data class TitleNotes(val groups: List<NoteGroup>, val notes: List<TimelineNote>
 
 object Notes {
     /** What a note says: an older moment without words is "Marked this moment". */
-    fun text(n: TimelineNote): String = n.text.ifBlank { if (n.moment) "Marked this moment" else "" }
+    fun text(n: TimelineNote): Words = if (n.text.isBlank() && n.moment) words("chat_marked_moment") else Words.plain(n.text)
 
     /** "1:02:03 · what a twist · Sam" (the name only for someone else's). */
-    fun line(n: TimelineNote, me: String?): String =
-        listOfNotNull(Moments.clock(n.positionMs), text(n).ifBlank { null }, n.userName.takeIf { n.userId != me }).joinToString(" · ")
+    fun line(n: TimelineNote, me: String?): Words =
+        listOfNotNull(Words.plain(Moments.clock(n.positionMs)), text(n).takeUnless { it.isBlank }, n.userName.takeIf { n.userId != me }?.let(Words::plain)).joined()
 
     /** The notes at or before [upToMs], in the title's order: never anything further on (spoilers). */
     fun reached(notes: List<TimelineNote>, upToMs: Long): List<TimelineNote> =
@@ -427,8 +432,8 @@ class TimelineChat(
      * there. Fails without threads, or outside the session.
      */
     suspend fun play(threadId: String?): Result<Unit> {
-        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
-        if (!chatsMode) return Result.failure(UnsupportedOperationException("This server keeps no conversations"))
+        val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
+        if (!chatsMode) return Result.failure(WordsException(words("chat_no_conversations")))
         val session = sessionId
         if (session != null) {
             return runCatching { server.playAlong(session, id, threadId) }.onSuccess { loadSessionChat() }
@@ -449,13 +454,13 @@ class TimelineChat(
 
     /** The viewer starts a new Individual thread on this title (a rewatch alone); the part's threads are read again. */
     suspend fun startSoloThread(): Result<Unit> {
-        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
+        val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         return runCatching { server.startSoloThread(id) }.onSuccess { load() }
     }
 
     /** The group's creator starts a new thread for [groupId] on this title (a rewatch); the part's threads are read again. */
     suspend fun startThread(groupId: String): Result<Unit> {
-        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
+        val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         return runCatching { server.startThread(id, groupId) }.onSuccess { load() }
     }
 
@@ -577,7 +582,7 @@ class TimelineChat(
      * favourite by its time rules): changed only once the server says so.
      */
     suspend fun favourite(threadId: String, favourite: Boolean): Result<Unit> {
-        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
+        val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         return runCatching { server.favouriteThread(id, threadId, favourite) }.onSuccess {
             if (itemId != id) return@onSuccess
             allThreads = allThreads.map { g -> g.copy(threads = g.threads.map { if (it.id == threadId) it.copy(favourite = favourite) else it }) }
@@ -616,9 +621,9 @@ class TimelineChat(
      * title. Older servers without `livenotes` get it twice, as before: to the live group and pinned.
      */
     suspend fun send(text: String, kind: ChatKind, positionMs: Long): Result<TimelineNote> {
-        val id = itemId ?: return Result.failure(IllegalStateException("Nothing is playing"))
+        val id = itemId ?: return Result.failure(WordsException(words("chat_nothing_playing")))
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return Result.failure(ChatRejected("The message is empty.", tooFast = false))
+        if (trimmed.isEmpty()) return Result.failure(ChatRejected(words("chat_empty"), tooFast = false))
         val session = sessionId
         if (chatsMode) return sendToChat(id, trimmed, kind, positionMs, session)
         if (session != null && liveNotes()) {
@@ -629,7 +634,7 @@ class TimelineChat(
         }
         val to = focus
         if (session == null && to != null && _groups.value.none { it.id in to }) {
-            return Result.failure(ChatRejected("Individual: nothing is sent. Switch the player to a group to chat with them.", tooFast = false))
+            return Result.failure(ChatRejected(words("chat_individual_unsent"), tooFast = false))
         }
         val liveSent = live?.takeIf { session != null }?.send(trimmed, kind, positionMs)
         val pinned = when {
@@ -639,7 +644,7 @@ class TimelineChat(
         }
         val note = pinned?.getOrNull()
             ?: liveSent?.getOrNull()?.let { Notes.fromLive(it, id, positionMs) }
-            ?: return Result.failure(pinned?.exceptionOrNull() ?: liveSent?.exceptionOrNull() ?: IllegalStateException("No watch group for this title"))
+            ?: return Result.failure(pinned?.exceptionOrNull() ?: liveSent?.exceptionOrNull() ?: WordsException(words("chat_no_group")))
         clock.own(note)
         publish()
         return Result.success(note)
@@ -663,7 +668,7 @@ class TimelineChat(
         if (session == null && (_groups.value.isEmpty() || to != null && _groups.value.none { it.id in to })) {
             return Result.failure(
                 ChatRejected(
-                    if (_groups.value.isEmpty()) "No watch group for this title." else "Individual: nothing is sent. Switch the player to a group to chat with them.",
+                    if (_groups.value.isEmpty()) words("chat_no_group") else words("chat_individual_unsent"),
                     tooFast = false,
                 ),
             )

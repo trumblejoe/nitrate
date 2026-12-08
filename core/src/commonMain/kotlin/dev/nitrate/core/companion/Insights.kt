@@ -1,5 +1,9 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.MediaSegment
 import dev.nitrate.core.model.SegmentKind
 
@@ -16,17 +20,18 @@ data class QueryTrend(val shape: String, val days: List<QueryTrendDay>) {
     }
 
     /** "312 asked · typically 120 ms (was 180 ms, 33% faster)". */
-    fun line(n: Int = 7): String {
+    fun line(n: Int = 7): Words {
         val count = days.takeLast(n).sumOf { it.count }
         val now = weightedMedian(days.takeLast(n)) ?: 0
         val change = change(n)
+        val requests = plural("insight_requests", count.toInt(), count)
         val trend = when {
-            change == null -> ""
-            change <= -5 -> ", ${-change}% faster than the week before"
-            change >= 5 -> ", $change% slower than the week before"
-            else -> ", about the same as the week before"
+            change == null -> null
+            change <= -5 -> words("insight_faster", -change)
+            change >= 5 -> words("insight_slower", change)
+            else -> words("insight_same")
         }
-        return "$count requests in $n days · typically about $now ms$trend"
+        return if (trend == null) words("insight_trend", requests, n, now) else words("insight_trend_changed", requests, n, now, trend)
     }
 
     private fun weightedMedian(list: List<QueryTrendDay>): Long? {
@@ -124,12 +129,23 @@ data class WatchTime(
                 .takeIf { it.isNotEmpty() }?.let { of(it, offsetMs) }
 
         /** "12 h 30 min of real watching · 48 sittings · 6 days in a row · mostly Fridays". */
-        fun line(w: WatchTime): String = listOfNotNull(
-            dev.nitrate.core.stats.WatchStatsBuilder.duration(w.totalMs / 60_000) + " of real watching",
-            "${w.sittings} sitting" + if (w.sittings == 1) "" else "s",
-            w.longestStreak.takeIf { it > 1 }?.let { "at most $it days in a row" },
-            w.busiestWeekday?.let { "mostly ${WEEKDAYS[it - 1]}s" },
-        ).joinToString(" · ")
+        fun line(w: WatchTime): Words = listOfNotNull(
+            words("insight_real_watching", dev.nitrate.core.stats.WatchStatsBuilder.duration(w.totalMs / 60_000)),
+            plural("insight_sittings", w.sittings, w.sittings),
+            w.longestStreak.takeIf { it > 1 }?.let { words("insight_streak", it) },
+            w.busiestWeekday?.let { mostly(it) },
+        ).joined()
+
+        /** "mostly Fridays" ([day]: 1 = Monday … 7 = Sunday). */
+        private fun mostly(day: Int): Words = when (day) {
+            1 -> words("insight_mostly_mondays")
+            2 -> words("insight_mostly_tuesdays")
+            3 -> words("insight_mostly_wednesdays")
+            4 -> words("insight_mostly_thursdays")
+            5 -> words("insight_mostly_fridays")
+            6 -> words("insight_mostly_saturdays")
+            else -> words("insight_mostly_sundays")
+        }
 
         /** The month (1–12) of a day number since 1970 (civil calendar). */
         fun monthOf(day: Long): Int {
@@ -142,7 +158,6 @@ data class WatchTime(
             return (if (mp < 10) mp + 3 else mp - 9).toInt()
         }
 
-        val WEEKDAYS = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     }
 }
 

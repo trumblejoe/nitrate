@@ -112,6 +112,6 @@ fun RemoteChatCard(chat: RemoteChatState, deviceName: String, send: (RemoteChatD
             )
             IconButton(onClick = { sendText() }, enabled = draft.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.remote_chat_send), tint = accentColor()) }
         }
-        if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines))) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
+        if (picking) EmojiList(Emojis.groupsFor(QuickPicks(chat.emojis, chat.lines.map(dev.nitrate.core.words.Words::plain)))) { emoji -> send(RemoteChatDo(RemoteChatDo.Kind.REACTION, text = emoji)); picking = false }
     }
 }

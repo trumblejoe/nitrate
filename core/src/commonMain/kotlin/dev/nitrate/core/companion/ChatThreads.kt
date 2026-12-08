@@ -1,5 +1,8 @@
 package dev.nitrate.core.companion
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.partners.PartyTime
 
 /**
@@ -119,57 +122,60 @@ object Threads {
     }
 
     /** "14 messages", "1 message". */
-    fun count(n: Int): String = if (n == 1) "1 message" else "$n messages"
+    fun count(n: Int): Words = plural("chat_messages", n, n)
 
     /** A thread's name: "Started 2026/10/02" ([offsetAt]: the device's offset from UTC in minutes at a moment). */
-    fun name(thread: ChatThread, offsetAt: (Long) -> Int): String = "Started " + date(thread.startedMs, offsetAt(thread.startedMs))
+    fun name(thread: ChatThread, offsetAt: (Long) -> Int): Words = words("chat_thread_started", date(thread.startedMs, offsetAt(thread.startedMs)))
 
     /** Its second line: "14 messages" (on this part), "No messages". */
-    fun detail(thread: ChatThread): String = if (thread.count == 0) "No messages" else count(thread.count)
+    fun detail(thread: ChatThread): Words = if (thread.count == 0) words("chat_no_messages") else count(thread.count)
 
     /**
      * What a playback is in: "Chat · Will", "Chat · Individual", or a replay: "Replaying 2026/10/02 ·
      * Will", "Replaying Will's chat · 2026/11/28" (someone's Individual thread shared with the viewer).
      */
-    fun line(replaying: String?, groups: List<ThreadGroup>, who: String?, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): String {
+    fun line(replaying: String?, groups: List<ThreadGroup>, who: String?, solo: List<ChatThread> = emptyList(), offsetAt: (Long) -> Int): Words {
         val older = replaying?.let { id -> (groups.flatMap { it.threads } + solo).firstOrNull { it.id == id } }
         val what = when {
-            older?.sharedBy != null -> "Replaying " + sharedName(older, offsetAt)
-            older != null -> "Replaying " + date(older.startedMs, offsetAt(older.startedMs))
-            replaying != null -> "Replaying an earlier thread"
-            else -> "Chat"
+            older?.sharedBy != null -> words("chat_line_replaying", sharedName(older, offsetAt))
+            older != null -> words("chat_line_replaying", date(older.startedMs, offsetAt(older.startedMs)))
+            replaying != null -> words("chat_line_replaying_earlier")
+            else -> words("chat_line_chat")
         }
-        return what + (who?.let { " · $it" } ?: "")
+        return if (who == null) what else words("chat_line_who", what, who)
     }
 
     /** Someone's Individual thread shared with the viewer: "Will's chat · 2026/11/28" (the day it was started). */
-    fun sharedName(thread: ChatThread, offsetAt: (Long) -> Int): String =
-        (thread.sharedBy ?: "Someone") + "'s chat · " + date(thread.startedMs, offsetAt(thread.startedMs))
+    fun sharedName(thread: ChatThread, offsetAt: (Long) -> Int): Words = date(thread.startedMs, offsetAt(thread.startedMs)).let { day ->
+        thread.sharedBy?.let { words("chat_shared_name", it, day) } ?: words("chat_shared_name_someone", day)
+    }
 
     /** Who the owner's Individual thread is shared with: "Not shared", "Shared with Will & Kim" (groups and people by name). */
-    fun sharing(thread: ChatThread): String =
-        if (thread.sharedWith.isEmpty()) "Not shared" else "Shared with " + thread.sharedWith.map { it.name }.let { n ->
-            if (n.size == 1) n[0] else n.dropLast(1).joinToString(", ") + " and " + n.last()
-        }
+    fun sharing(thread: ChatThread): Words =
+        if (thread.sharedWith.isEmpty()) words("chat_not_shared") else words("chat_shared_with", dev.nitrate.core.words.listed(thread.sharedWith.map { it.name }))
+
+    /** One of the user's own Individual threads: its count, and who it's shared with when it is ("14 messages · Shared with Will"). */
+    fun mineDetail(thread: ChatThread): Words =
+        if (thread.sharedWith.isEmpty()) detail(thread) else words("chat_detail_sharing", detail(thread), sharing(thread))
 
     /** A thread in a list, under its heading: its day ("2026/10/19"), the current one "Now · 2026/11/27", someone else's "Will · 2026/11/20". */
-    fun listed(thread: ChatThread, offsetAt: (Long) -> Int): String {
+    fun listed(thread: ChatThread, offsetAt: (Long) -> Int): Words {
         val day = date(thread.startedMs, offsetAt(thread.startedMs))
         return when {
-            thread.sharedBy != null -> thread.sharedBy + " · " + day
-            thread.current -> "Now · " + day
-            else -> day
+            thread.sharedBy != null -> words("chat_listed_by", thread.sharedBy, day)
+            thread.current -> words("chat_listed_now", day)
+            else -> Words.plain(day)
         }
     }
 
     /** A list's headings, with the people mark (Group) or the check (Individual, Shared). */
-    const val SHARED = "Shared"
+    val SHARED = words("chat_heading_shared")
 
     /** What the heart beside a thread says: "Favourite" or "Not a favourite". */
-    fun heart(thread: ChatThread): String = if (thread.favourite) FAVOURITE else NOT_FAVOURITE
+    fun heart(thread: ChatThread): Words = if (thread.favourite) FAVOURITE else NOT_FAVOURITE
 
-    const val FAVOURITE = "Favourite"
-    const val NOT_FAVOURITE = "Not a favourite"
+    val FAVOURITE = words("chat_favourite")
+    val NOT_FAVOURITE = words("chat_not_favourite")
 
     /** What a playback shows: the replayed thread's messages, then the current thread's (here), each once. */
     fun showing(along: List<TimelineNote>, here: List<TimelineNote>): List<TimelineNote> {

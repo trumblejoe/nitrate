@@ -72,3 +72,6 @@ fun listed(items: List<Any>): Words = when (items.size) {
 
 /** Whether these words say nothing (no key, and only blank text inside). */
 val Words.isBlank: Boolean get() = key.isEmpty() && args.all { if (it is Words) it.isBlank else it.toString().isBlank() }
+
+/** A failure whose [words] say why, for the user; its message is their [code] (for logs). Apps show it with `said()`. */
+open class WordsException(val words: Words) : Exception(words.code())

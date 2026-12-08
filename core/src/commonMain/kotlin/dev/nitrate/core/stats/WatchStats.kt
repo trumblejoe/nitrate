@@ -1,5 +1,8 @@
 package dev.nitrate.core.stats
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.plural
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 
@@ -95,13 +98,14 @@ object WatchStatsBuilder {
     }
 
     /** "3 days, 4 hours" / "18 hours" / "45 minutes". */
-    fun duration(minutes: Long): String {
+    fun duration(minutes: Long): Words {
         val days = minutes / (60 * 24)
         val hours = (minutes / 60) % 24
         return when {
-            days > 0 -> "$days day${if (days == 1L) "" else "s"}" + if (hours > 0) ", $hours hour${if (hours == 1L) "" else "s"}" else ""
-            minutes >= 60 -> "${minutes / 60} hour${if (minutes / 60 == 1L) "" else "s"}"
-            else -> "$minutes minute${if (minutes == 1L) "" else "s"}"
+            days > 0 && hours > 0 -> words("stats_days_hours", plural("stats_days", days.toInt(), days), plural("stats_hours", hours.toInt(), hours))
+            days > 0 -> plural("stats_days", days.toInt(), days)
+            minutes >= 60 -> plural("stats_hours", (minutes / 60).toInt(), minutes / 60)
+            else -> plural("stats_minutes", minutes.toInt(), minutes)
         }
     }
 }
