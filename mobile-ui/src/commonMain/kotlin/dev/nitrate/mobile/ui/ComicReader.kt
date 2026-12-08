@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -107,7 +110,7 @@ fun ComicReaderScreen(actions: AppActions, itemId: String, onExit: () -> Unit, o
 fun CatalogReaderScreen(actions: AppActions, catalogId: String, book: dev.nitrate.core.catalogs.CatalogBook, onExit: () -> Unit) {
     val container = actions.container
     ComicLoader(actions, catalogId + "|" + book.id, { progress ->
-        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(getString(Res.string.comic_reader_catalog_removed))
+        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(dev.nitrate.core.words.Words.plain(getString(Res.string.comic_reader_catalog_removed)))
         container.comics.prepareCatalog(container.catalogs.client(catalog), book, progress)
     }, onExit, {})
 }
@@ -125,7 +128,7 @@ private fun ComicLoader(actions: AppActions, key: String, load: suspend ((Float)
                 // An EPUB goes to the platform's book reader (Readium on Android), else Nitrate's own.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> actions.container.platform.epubReader()?.let { it.open(opened); onExit() } ?: run { epub = opened }
             }
-        }.onFailure { error = it.message ?: getString(Res.string.comic_reader_open_failed) }
+        }.onFailure { error = it.said() ?: getString(Res.string.comic_reader_open_failed) }
     }
     epub?.let { return dev.nitrate.mobile.platform.EpubScreen(it, onExit) }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -274,7 +277,7 @@ private fun ComicPages(actions: AppActions, book: ComicBook, onExit: () -> Unit,
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(Res.string.comic_reader_reading), style = glassTitleStyle())
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, label = { Text(d.label) }) }
+                ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { direction = d }, label = { Text(d.label.text()) }) }
             }
             Text(stringResource(Res.string.comic_reader_pages), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

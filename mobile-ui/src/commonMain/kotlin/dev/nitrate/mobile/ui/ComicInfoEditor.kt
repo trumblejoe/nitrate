@@ -1,5 +1,8 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -71,18 +74,18 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                 when {
                     l == null -> Text(stringResource(Res.string.comic_info_editor_reading))
                     !editable -> Text(
-                        l.exceptionOrNull()?.message ?: stringResource(Res.string.comic_info_editor_cbz_only),
+                        l.exceptionOrNull()?.saidText() ?: stringResource(Res.string.comic_info_editor_cbz_only),
                     )
                     else -> {
                         ComicInfoFields.EDITABLE.forEach { f ->
                             OutlinedTextField(
                                 values[f.name].orEmpty(), { values[f.name] = it }, Modifier.fillMaxWidth(),
-                                label = { Text(f.label) }, singleLine = !f.long, minLines = if (f.long) 3 else 1,
+                                label = { Text(f.label.text()) }, singleLine = !f.long, minLines = if (f.long) 3 else 1,
                             )
                         }
                         Text(stringResource(Res.string.comic_info_editor_reading_direction), style = MaterialTheme.typography.labelLarge)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }, label = { Text(label) }) }
+                            ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }, label = { Text(label.text()) }) }
                         }
                     }
                 }
@@ -97,7 +100,7 @@ private fun ComicInfoDialog(actions: AppActions, item: MediaItem, onDone: () -> 
                 scope.launch {
                     runCatching { actions.server.saveComicInfo(item.id, changes) }
                         .onSuccess { onDone() }
-                        .onFailure { message = it.message ?: getString(Res.string.comic_info_editor_save_failed); saving = false }
+                        .onFailure { message = it.said() ?: getString(Res.string.comic_info_editor_save_failed); saving = false }
                 }
             }) { Text(if (saving) stringResource(Res.string.comic_info_editor_saving) else stringResource(Res.string.comic_info_editor_save)) }
         },

@@ -52,9 +52,9 @@ class AndroidEpubReader(private val context: Context, private val tv: Boolean) :
     private suspend fun prepare(book: OpenedBook.Epub): EpubReaderActivity.Session {
         val http = DefaultHttpClient()
         val retriever = AssetRetriever(context.contentResolver, http)
-        val asset = retriever.retrieve(File(book.path)).getOrElse { throw ComicException("This EPUB can't be opened.") }
+        val asset = retriever.retrieve(File(book.path)).getOrElse { throw ComicException(dev.nitrate.core.words.words("epub_cannot_open")) }
         val opener = PublicationOpener(DefaultPublicationParser(context, http, retriever, pdfFactory = null))
-        val publication = opener.open(asset, allowUserInteraction = false).getOrElse { throw ComicException("This EPUB can't be opened (it may be protected).") }
+        val publication = opener.open(asset, allowUserInteraction = false).getOrElse { throw ComicException(dev.nitrate.core.words.words("epub_protected")) }
         val start = book.locator?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
             ?: book.progression.takeIf { it > 0.0 }?.let { publication.locateProgression(it) }
         return EpubReaderActivity.Session(publication, start, book.title, tv, book.save)

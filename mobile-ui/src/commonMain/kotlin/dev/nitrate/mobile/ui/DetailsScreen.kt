@@ -603,7 +603,7 @@ private fun PlaySection(actions: AppActions, item: MediaItem, seriesTarget: Medi
     // A comic: Read (or Continue at the page left off), in the reader.
     if (item.kind == ItemKind.BOOK) {
         PillButton(
-            dev.nitrate.core.comics.ComicProgress.readLabel(item), Icons.Default.PlayArrow, primary = true,
+            dev.nitrate.core.comics.ComicProgress.readLabel(item).text(), Icons.Default.PlayArrow, primary = true,
             onClick = { actions.nav.navigate(ComicRoute(item.id)) }, modifier = Modifier.fillMaxWidth(),
         )
         ComicInfoButton(actions, item)

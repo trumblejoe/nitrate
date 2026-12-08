@@ -1,5 +1,6 @@
 package dev.nitrate.core.comics
 
+import dev.nitrate.core.words.english
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -86,10 +87,10 @@ class ComicsTest {
 
     @Test fun theReadButtonSaysWhereTheReaderIs() {
         val book = dev.nitrate.core.model.MediaItem("b", "B", dev.nitrate.core.model.ItemKind.BOOK)
-        assertEquals("Read", ComicProgress.readLabel(book))
-        assertEquals("Continue from page 13", ComicProgress.readLabel(book.copy(user = dev.nitrate.core.model.UserState(positionMs = 12_000))))
-        assertEquals("Continue (34%)", ComicProgress.readLabel(book.copy(container = "epub", user = dev.nitrate.core.model.UserState(positionMs = 340_000))))
-        assertEquals("Read", ComicProgress.readLabel(book.copy(user = dev.nitrate.core.model.UserState(played = true, positionMs = 5_000))))
+        assertEquals("Read", ComicProgress.readLabel(book).english())
+        assertEquals("Continue from page 13", ComicProgress.readLabel(book.copy(user = dev.nitrate.core.model.UserState(positionMs = 12_000))).english())
+        assertEquals("Continue (34%)", ComicProgress.readLabel(book.copy(container = "epub", user = dev.nitrate.core.model.UserState(positionMs = 340_000))).english())
+        assertEquals("Read", ComicProgress.readLabel(book.copy(user = dev.nitrate.core.model.UserState(played = true, positionMs = 5_000))).english())
     }
 
     @Test fun comicInfoChangesAreOnlyWhatDiffers() {

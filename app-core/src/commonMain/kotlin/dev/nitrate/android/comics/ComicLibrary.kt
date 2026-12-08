@@ -1,5 +1,8 @@
 package dev.nitrate.android.comics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.WordsException
+import dev.nitrate.core.words.words
 import dev.nitrate.core.MediaServer
 import dev.nitrate.core.comics.ComicInfo
 import dev.nitrate.core.comics.ComicListing
@@ -34,7 +37,7 @@ import okio.openZip
 import okio.use
 
 /** A comic that can't be opened here, with why in words. */
-class ComicException(message: String) : Exception(message)
+class ComicException(why: Words) : WordsException(why)
 
 /** Where a book's pages come from: written into [out] the first time each is asked for. */
 fun interface PageSource {
@@ -182,7 +185,7 @@ class ComicLibrary(
      * the device already, or fetched first: [onProgress] 0–1 meanwhile).
      */
     suspend fun open(item: MediaItem, onProgress: (Float) -> Unit = {}): ComicBook =
-        (prepare(item, onProgress) as? OpenedBook.Comic)?.book ?: throw ComicException("This book is an EPUB; open it in the book reader.")
+        (prepare(item, onProgress) as? OpenedBook.Comic)?.book ?: throw ComicException(words("comic_is_epub"))
 
     /** Opens [item] as a comic, or fetches it for the EPUB reader when it's an EPUB. */
     suspend fun prepare(item: MediaItem, onProgress: (Float) -> Unit = {}): OpenedBook = withContext(Dispatchers.IO) {
@@ -241,7 +244,7 @@ class ComicLibrary(
         book: dev.nitrate.core.catalogs.CatalogBook,
         onProgress: (Float) -> Unit = {},
     ): ComicBook = (prepareCatalog(client, book, onProgress) as? OpenedBook.Comic)?.book
-        ?: throw ComicException("This book is an EPUB; open it in the book reader.")
+        ?: throw ComicException(words("comic_is_epub"))
 
     /** [openCatalog], or the file for the EPUB reader when the book is an EPUB. */
     suspend fun prepareCatalog(
@@ -280,7 +283,7 @@ class ComicLibrary(
             fileUrl != null -> {
                 val listing = if (fs.exists(file)) null else runCatching { link.book(fileUrl) }
                     .onSuccess { l -> if (l != null) runCatching { fs.write(kept) { writeUtf8(json.encodeToString(ComicListing.serializer(), l)) } } }
-                    .getOrElse { e -> runCatching { json.decodeFromString(ComicListing.serializer(), fs.read(kept) { readUtf8() }) }.getOrElse { throw ComicException(e.message ?: "The server could not fetch this book.") } }
+                    .getOrElse { e -> runCatching { json.decodeFromString(ComicListing.serializer(), fs.read(kept) { readUtf8() }) }.getOrElse { throw ComicException((e as? WordsException)?.words ?: words("comic_fetch_failed")) } }
                 if (listing != null && listing.paged) OpenedBook.Comic(streamed(meta, listing, dir, link.authorization) { i -> link.pageUrl(fileUrl, i) })
                 else {
                     if (!fs.exists(file)) fetch(link.fileUrl(fileUrl), link.authorization, dir, file, onProgress)
@@ -290,7 +293,7 @@ class ComicLibrary(
                     } else OpenedBook.Comic(fromFile(meta, file, dir))
                 }
             }
-            else -> throw ComicException("The catalog does not offer this book for reading.")
+            else -> throw ComicException(words("comic_not_offered"))
         }
         prune(keep = key)
         (result as? OpenedBook.Comic)?.book?.pictures = pictures
@@ -332,7 +335,7 @@ class ComicLibrary(
             val zip = fs.openZip(file)
             val entries = zip.listRecursively("/".toPath()).filter { zip.metadataOrNull(it)?.isRegularFile == true }.map { it.toString() }.toList()
             val pages = ComicPages.order(entries)
-            if (pages.isEmpty()) throw ComicException("There are no pages in this comic's file.")
+            if (pages.isEmpty()) throw ComicException(words("comic_no_pages"))
             val info = entries.firstOrNull { it.substringAfterLast('/').equals("ComicInfo.xml", ignoreCase = true) }
                 ?.let { e -> runCatching { ComicInfo.parse(zip.read(e.toPath()) { readUtf8() }) }.getOrNull() }
             val wide = wideIn(dir) {
@@ -345,18 +348,18 @@ class ComicLibrary(
             )
         }
         Kind.PDF -> {
-            val renderer = pdf ?: throw ComicException("PDF comics cannot be opened on this device.")
-            val sizes = renderer.open(file.toString()) ?: throw ComicException("This PDF cannot be opened (it may be locked with a password).")
-            if (sizes.isEmpty()) throw ComicException("There are no pages in this PDF.")
+            val renderer = pdf ?: throw ComicException(words("comic_pdf_unsupported"))
+            val sizes = renderer.open(file.toString()) ?: throw ComicException(words("comic_pdf_locked"))
+            if (sizes.isEmpty()) throw ComicException(words("comic_pdf_no_pages"))
             ComicBook(
                 meta.item, meta.title, sizes.indices.map { "page-$it.jpg" }, null,
                 sizes.indices.filter { sizes[it].first > sizes[it].second * 1.1f }.toSet(), meta.start(sizes.size),
                 { i, out -> renderer.render(file.toString(), i, PDF_WIDTH_PX, out.toString()) }, dir, meta.save,
             )
         }
-        Kind.EPUB -> throw ComicException("This book is an EPUB; open it in the book reader.")
-        Kind.RAR -> throw ComicException("This comic is a CBR (RAR) file. Install the Nitrate Companion plugin on the server to read CBR, CB7 and CBT, or convert it to CBZ (CLU can convert a whole library).")
-        Kind.OTHER -> throw ComicException("This file is not a comic that Nitrate can open.")
+        Kind.EPUB -> throw ComicException(words("comic_is_epub"))
+        Kind.RAR -> throw ComicException(words("comic_is_rar"))
+        Kind.OTHER -> throw ComicException(words("comic_not_comic"))
     }
 
     /** Which pages are wide, worked out once per book and kept beside it. */
@@ -371,7 +374,7 @@ class ComicLibrary(
     private suspend fun fetch(url: String, auth: String?, dir: Path, file: Path, onProgress: (Float) -> Unit) {
         val part = (dir / (file.name + ".dl"))
         http.prepareGet(url) { auth?.let { header(HttpHeaders.Authorization, it) } }.execute { response ->
-            if (!response.status.isSuccess()) throw ComicException("The server could not send this comic (${response.status.value}).")
+            if (!response.status.isSuccess()) throw ComicException(words("comic_send_failed", response.status.value))
             val total = response.contentLength()
             val channel = response.bodyAsChannel()
             val buffer = ByteArray(64 * 1024)

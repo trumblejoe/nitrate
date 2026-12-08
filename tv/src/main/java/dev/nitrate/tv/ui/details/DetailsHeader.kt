@@ -194,7 +194,7 @@ internal fun Header(
             val resumeMs = playTarget?.user?.positionMs ?: 0L
             val playLabel = when {
                 // A comic: Read (or where it was left), opened in the reader.
-                item.kind == ItemKind.BOOK -> dev.nitrate.core.comics.ComicProgress.readLabel(item)
+                item.kind == ItemKind.BOOK -> dev.nitrate.core.comics.ComicProgress.readLabel(item).text()
                 playTarget == null -> stringResource(R.string.details_header_play)
                 // A show or season: "Play S2:E4", or "Continue S2:E4" part-way through it.
                 item.kind == ItemKind.SERIES -> dev.nitrate.core.details.ShowPages.playLabel(playTarget)

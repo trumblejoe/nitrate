@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.comics
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.text
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateOffsetAsState
@@ -80,7 +83,7 @@ fun ComicReaderScreen(container: AppContainer, itemId: String, onExit: () -> Uni
 fun CatalogReaderScreen(container: AppContainer, catalogId: String, book: dev.nitrate.core.catalogs.CatalogBook, onExit: () -> Unit) {
     val catalogRemoved = stringResource(R.string.comic_reader_catalog_removed)
     ComicLoader(container, catalogId + "|" + book.id, { progress ->
-        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(catalogRemoved)
+        val catalog = container.catalogs.catalog(catalogId) ?: throw dev.nitrate.android.comics.ComicException(dev.nitrate.core.words.Words.plain(catalogRemoved))
         container.comics.prepareCatalog(container.catalogs.client(catalog), book, progress)
     }, onExit, {})
 }
@@ -98,12 +101,12 @@ private fun ComicLoader(container: AppContainer, key: String, load: suspend ((Fl
                 is dev.nitrate.android.comics.OpenedBook.Comic -> book = opened.book
                 // An EPUB opens in the book reader (Readium), and this screen steps aside.
                 is dev.nitrate.android.comics.OpenedBook.Epub -> {
-                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException(epubUnsupported)
+                    val reader = container.platform.epubReader() ?: throw dev.nitrate.android.comics.ComicException(dev.nitrate.core.words.Words.plain(epubUnsupported))
                     reader.open(opened)
                     onExit()
                 }
             }
-        }.onFailure { error = it.message ?: couldNotOpen }
+        }.onFailure { error = it.said() ?: couldNotOpen }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val b = book
@@ -292,7 +295,7 @@ private fun PageStrip(
     ) {
         Row(Modifier.padding(horizontal = 48.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(listOfNotNull(book.info?.series ?: book.title, book.info?.number?.let { "#$it" }).joinToString(" "), style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(360.dp))
-            ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { onDirection(d) }) { Text(d.label) } }
+            ReadingDirection.entries.forEach { d -> FilterChip(direction == d, { onDirection(d) }) { Text(d.label.text()) } }
             FilterChip(twoUp, { onTwoUp(!twoUp) }) { Text(stringResource(R.string.comic_reader_two_pages)) }
             if (guided != null) FilterChip(guided, { onGuided(!guided) }) { Text(stringResource(R.string.comic_reader_panel_by_panel)) }
         }

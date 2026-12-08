@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 /** Every code the code uses (`words("…")`) has its entry in the shared strings file, and every entry is used. */
 class SharedStringsTest {
     private val root = SharedStrings.file.parentFile.parentFile.parentFile.parentFile.parentFile.parentFile
-    private val sources = listOf("core/src/commonMain", "app-core/src", "tv/src/main", "mobile-ui/src", "show-views/src")
+    private val sources = listOf("core/src/commonMain", "app-core/src", "tv/src/main", "mobile-ui/src", "show-views/src", "core-android/src/main", "desktop/src/main", "ios-app/src")
         .map { File(root, it) }.filter { it.exists() }
         .flatMap { d -> d.walkTopDown().filter { it.extension == "kt" }.toList() }
 

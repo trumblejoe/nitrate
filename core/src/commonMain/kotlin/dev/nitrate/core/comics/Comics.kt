@@ -1,14 +1,16 @@
 package dev.nitrate.core.comics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
 /** How a comic is read: page by page left to right, right to left (manga), or one long strip (webtoon). */
-enum class ReadingDirection(val label: String) {
-    LEFT_TO_RIGHT("Left to right"),
-    RIGHT_TO_LEFT("Right to left (manga)"),
-    VERTICAL("Vertical strip (webtoon)"),
+enum class ReadingDirection(val label: Words) {
+    LEFT_TO_RIGHT(words("comic_direction_ltr")),
+    RIGHT_TO_LEFT(words("comic_direction_rtl")),
+    VERTICAL(words("comic_direction_vertical")),
 }
 
 /** How pages fit the screen. */
-enum class PageFit(val label: String) { SCREEN("Whole page"), WIDTH("Fit width") }
+enum class PageFit(val label: Words) { SCREEN(words("comic_fit_screen")), WIDTH(words("comic_fit_width")) }
 
 /** What a comic's ComicInfo.xml says that the reader uses; anything missing is null/empty. */
 data class ComicInfo(
@@ -138,10 +140,10 @@ object ComicProgress {
     fun finished(page: Int, pageCount: Int) = pageCount > 0 && page >= pageCount - 1
 
     /** The Read button for a book: "Continue from page 13", "Continue (34%)" for an EPUB, else "Read". */
-    fun readLabel(book: dev.nitrate.core.model.MediaItem): String {
-        if (book.user.played || book.user.positionMs <= 0) return "Read"
-        return if (book.container == "epub") "Continue (${(book.user.positionMs * 100 / 1_000_000L).coerceIn(1, 99)}%)"
-        else "Continue from page ${book.user.positionMs / MS_PER_PAGE + 1}"
+    fun readLabel(book: dev.nitrate.core.model.MediaItem): Words {
+        if (book.user.played || book.user.positionMs <= 0) return words("comic_read")
+        return if (book.container == "epub") words("comic_continue_percent", (book.user.positionMs * 100 / 1_000_000L).coerceIn(1, 99))
+        else words("comic_continue_page", book.user.positionMs / MS_PER_PAGE + 1)
     }
 
     /** "12 / 24". */
@@ -252,17 +254,28 @@ object ImageSize {
  * the order they're shown; the plugin's `ComicInfoEditor.Fields` must accept every name here.
  */
 object ComicInfoFields {
-    data class Field(val name: String, val label: String, val long: Boolean = false)
+    data class Field(val name: String, val label: Words, val long: Boolean = false)
 
     val EDITABLE = listOf(
-        Field("Series", "Series"), Field("Number", "Issue number"), Field("Title", "Title"), Field("Volume", "Volume"),
-        Field("Year", "Year"), Field("Month", "Month"), Field("Writer", "Writer"), Field("Penciller", "Artist"),
-        Field("Colorist", "Colourist"), Field("CoverArtist", "Cover artist"), Field("Publisher", "Publisher"),
-        Field("Genre", "Genre"), Field("StoryArc", "Story arc"), Field("AgeRating", "Age rating"), Field("Summary", "Summary", long = true),
+        Field("Series", words("comicinfo_field_series")),
+        Field("Number", words("comicinfo_field_number")),
+        Field("Title", words("comicinfo_field_title")),
+        Field("Volume", words("comicinfo_field_volume")),
+        Field("Year", words("comicinfo_field_year")),
+        Field("Month", words("comicinfo_field_month")),
+        Field("Writer", words("comicinfo_field_writer")),
+        Field("Penciller", words("comicinfo_field_penciller")),
+        Field("Colorist", words("comicinfo_field_colorist")),
+        Field("CoverArtist", words("comicinfo_field_cover_artist")),
+        Field("Publisher", words("comicinfo_field_publisher")),
+        Field("Genre", words("comicinfo_field_genre")),
+        Field("StoryArc", words("comicinfo_field_story_arc")),
+        Field("AgeRating", words("comicinfo_field_age_rating")),
+        Field("Summary", words("comicinfo_field_summary"), long = true),
     )
 
     /** ComicInfo's reading direction values, with what they mean. */
-    val MANGA = listOf("" to "Not set", "No" to "Left to right", "YesAndRightToLeft" to "Manga (right to left)", "Yes" to "Manga, left to right")
+    val MANGA: List<Pair<String, Words>> = listOf("" to words("comicinfo_manga_not_set"), "No" to words("comicinfo_manga_no"), "YesAndRightToLeft" to words("comicinfo_manga_rtl"), "Yes" to words("comicinfo_manga_yes"))
 
     /** Every simple field in a ComicInfo.xml, by name. */
     fun values(xml: String?): Map<String, String> = xml?.let { x ->

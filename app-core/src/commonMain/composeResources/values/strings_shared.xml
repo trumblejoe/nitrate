@@ -3800,4 +3800,56 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="car_albums">Albums</string>
     <string name="car_artists">Artists</string>
     <string name="car_playlists">Playlists</string>
+    <!-- Comics (core comics) -->
+    <string name="comic_direction_ltr">Left to right</string>
+    <string name="comic_direction_rtl">Right to left (manga)</string>
+    <string name="comic_direction_vertical">Vertical strip (webtoon)</string>
+    <string name="comic_fit_screen">Whole page</string>
+    <string name="comic_fit_width">Fit width</string>
+    <string name="comic_read">Read</string>
+    <string name="comic_continue_percent">Continue (%1$d%)</string>
+    <string name="comic_continue_page">Continue from page %1$d</string>
+    <string name="comicinfo_field_series">Series</string>
+    <string name="comicinfo_field_number">Issue number</string>
+    <string name="comicinfo_field_title">Title</string>
+    <string name="comicinfo_field_volume">Volume</string>
+    <string name="comicinfo_field_year">Year</string>
+    <string name="comicinfo_field_month">Month</string>
+    <string name="comicinfo_field_writer">Writer</string>
+    <string name="comicinfo_field_penciller">Artist</string>
+    <string name="comicinfo_field_colorist">Colourist</string>
+    <string name="comicinfo_field_cover_artist">Cover artist</string>
+    <string name="comicinfo_field_publisher">Publisher</string>
+    <string name="comicinfo_field_genre">Genre</string>
+    <string name="comicinfo_field_story_arc">Story arc</string>
+    <string name="comicinfo_field_age_rating">Age rating</string>
+    <string name="comicinfo_field_summary">Summary</string>
+    <string name="comicinfo_manga_not_set">Not set</string>
+    <string name="comicinfo_manga_no">Left to right</string>
+    <string name="comicinfo_manga_rtl">Manga (right to left)</string>
+    <string name="comicinfo_manga_yes">Manga, left to right</string>
+    <!-- Opening comics (app-core comics) -->
+    <string name="comic_is_epub">This book is an EPUB; open it in the book reader.</string>
+    <string name="comic_fetch_failed">The server could not fetch this book.</string>
+    <string name="comic_not_offered">The catalog does not offer this book for reading.</string>
+    <string name="comic_no_pages">There are no pages in this comic's file.</string>
+    <string name="comic_pdf_unsupported">PDF comics cannot be opened on this device.</string>
+    <string name="comic_pdf_locked">This PDF cannot be opened (it may be locked with a password).</string>
+    <string name="comic_pdf_no_pages">There are no pages in this PDF.</string>
+    <string name="comic_is_rar">This comic is a CBR (RAR) file. Install the Nitrate Companion plugin on the server to read CBR, CB7 and CBT, or convert it to CBZ (CLU can convert a whole library).</string>
+    <string name="comic_not_comic">This file is not a comic that Nitrate can open.</string>
+    <string name="comic_send_failed">The server could not send this comic (%1$d).</string>
+    <!-- Opening EPUBs (core-android books) -->
+    <string name="epub_cannot_open">This EPUB cannot be opened.</string>
+    <string name="epub_protected">This EPUB cannot be opened (it may be protected).</string>
+    <!-- Player sync fixes (core-android playback) -->
+    <string name="doctor_decode_device">Decode %1$s on this device</string>
+    <string name="doctor_sent_receiver_pcm_from">Sent to the receiver as PCM from now on; it keeps time, but the receiver no longer shows %1$s</string>
+    <string name="doctor_line_them_up_again">Line them up again</string>
+    <string name="doctor_reloads_from_moment">Reloads from this moment</string>
+    <string name="doctor_have_server_convert_just">Have the server convert just the sound</string>
+    <string name="doctor_from_moment_playback_becomes">From this moment, for this playback: %1$s becomes a format this device handles easily; the picture plays as it is</string>
+    <string name="doctor_have_server_convert">Have the server convert it</string>
+    <string name="doctor_from_moment_playback_smoother">From this moment, for this playback; smoother on this device, a little softer picture</string>
+    <string name="doctor_plays_from_device">Plays from this device</string>
 </resources>

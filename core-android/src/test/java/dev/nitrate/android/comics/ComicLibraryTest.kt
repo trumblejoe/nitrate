@@ -1,5 +1,6 @@
 package dev.nitrate.android.comics
 
+import dev.nitrate.core.words.code
 import dev.nitrate.core.MediaServer
 import io.ktor.client.engine.mock.respond
 import dev.nitrate.core.model.ItemKind
@@ -60,7 +61,7 @@ class ComicLibraryTest {
         val dir = File(cache, "comics/r1").apply { mkdirs() }
         File(dir, "book").writeBytes("Rar!\u001a\u0007\u0000".toByteArray())
         val e = runCatching { runBlocking { library().open(MediaItem("r1", "R", ItemKind.BOOK)) } }.exceptionOrNull()
-        assertTrue(e is ComicException && e.message!!.contains("CBR"))
+        assertTrue(e is ComicException && e.words.code().contains("comic_is_rar"))
     }
 
     @Test fun keepsTheMostRecentWithinTheLimit() = runBlocking {

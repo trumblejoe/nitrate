@@ -1,5 +1,8 @@
 package dev.nitrate.tv.ui.comics
 
+import dev.nitrate.android.words.said
+import dev.nitrate.android.words.saidText
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,17 +54,17 @@ fun ComicInfoDialog(server: MediaServer, item: MediaItem, onDone: () -> Unit) {
         when {
             l == null -> Text(stringResource(R.string.comic_info_editor_reading))
             !editable -> {
-                Text(l.exceptionOrNull()?.message ?: stringResource(R.string.comic_info_editor_cbz_only))
+                Text(l.exceptionOrNull()?.saidText() ?: stringResource(R.string.comic_info_editor_cbz_only))
                 Button(onClick = onDone, modifier = Modifier.focusRequester(first)) { Text(stringResource(R.string.comic_info_editor_back)) }
             }
             else -> {
                 Text(stringResource(R.string.comic_info_editor_saved_into), style = MaterialTheme.typography.bodySmall)
                 ComicInfoFields.EDITABLE.forEachIndexed { i, f ->
-                    TvTextField(values[f.name].orEmpty(), { values[f.name] = it }, f.label, Modifier.fillMaxWidth().let { if (i == 0) it.focusRequester(first) else it })
+                    TvTextField(values[f.name].orEmpty(), { values[f.name] = it }, f.label.text(), Modifier.fillMaxWidth().let { if (i == 0) it.focusRequester(first) else it })
                 }
                 Text(stringResource(R.string.comic_info_editor_direction), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }) { Text(label) } }
+                    ComicInfoFields.MANGA.forEach { (v, label) -> FilterChip((values["Manga"] ?: "") == v, { values["Manga"] = v }) { Text(label.text()) } }
                 }
                 message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
