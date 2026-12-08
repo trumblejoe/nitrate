@@ -1930,4 +1930,23 @@ The schedule (%3$s) does not allow playing ahead: it opens %4$s. Most of the gro
     <string name="output_headphones">headphones</string>
     <string name="output_other">audio output</string>
     <string name="avsync_tunnelled">%1$s · tunnelled</string>
+    <!-- Track names -->
+    <string name="track_default">Default</string>
+    <string name="track_off">Off</string>
+    <string name="track_number">Track %1$s</string>
+    <string name="track_forced">Forced</string>
+    <string name="track_with_extra">%1$s (%2$s)</string>
+    <!-- Subtitle contents -->
+    <string name="subcontent_full">Full</string>
+    <string name="subcontent_signs">Signs and songs</string>
+    <string name="subcontent_foreign">Foreign lines only</string>
+    <string name="subcontent_hi">Hearing-impaired</string>
+    <string name="subcontent_commentary">Commentary</string>
+    <string name="subcontent_empty">Empty</string>
+    <!-- Track tag changes -->
+    <string name="tagchange_to_forced">Not forced → forced</string>
+    <string name="tagchange_from_forced">Forced → not forced</string>
+    <string name="tagchange_to_default">Not default → default</string>
+    <string name="tagchange_from_default">Default → not default</string>
+    <string name="tagchange_line">%1$s: %2$s</string>
 </resources>

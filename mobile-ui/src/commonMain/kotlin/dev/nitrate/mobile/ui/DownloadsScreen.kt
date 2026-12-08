@@ -784,8 +784,8 @@ fun DownloadDialog(actions: AppActions, items: List<MediaItem>, title: String, o
                 tracks?.takeIf { it.hasChoices }?.let { t ->
                     Text(stringResource(Res.string.downloads_dialog_tracks), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TrackPill(stringResource(Res.string.downloads_dialog_audio), t.audioName) { picking = dev.nitrate.core.model.StreamKind.AUDIO }
-                        TrackPill(stringResource(Res.string.downloads_dialog_subtitles), t.subtitleName) { picking = dev.nitrate.core.model.StreamKind.SUBTITLE }
+                        TrackPill(stringResource(Res.string.downloads_dialog_audio), t.audioName.text()) { picking = dev.nitrate.core.model.StreamKind.AUDIO }
+                        TrackPill(stringResource(Res.string.downloads_dialog_subtitles), t.subtitleName.text()) { picking = dev.nitrate.core.model.StreamKind.SUBTITLE }
                     }
                     if (!selected.isOriginal) {
                         Text(

@@ -147,12 +147,10 @@ data class TrackSetup(
     val ownLanguage: String? = null,
     val decision: TrackDecision? = null,
 ) {
-    val audioName: String get() = source.trackName(audioIndex)
-    val subtitleName: String get() = labels?.let { l -> source.subtitleChoices(l).firstOrNull { it.index == subtitleIndex }?.title } ?: source.trackName(subtitleIndex)
+    val audioName: dev.nitrate.core.words.Words get() = source.trackName(audioIndex)
+    val subtitleName: dev.nitrate.core.words.Words get() = labels?.let { l -> source.subtitleChoices(l).firstOrNull { it.index == subtitleIndex }?.title } ?: source.trackName(subtitleIndex)
     val hasChoices: Boolean get() = source.streams.count { it.kind == StreamKind.AUDIO } > 1 || source.streams.any { it.kind == StreamKind.SUBTITLE }
 
-    /** What [w] means here in plain words ("Japanese sound, English subtitles"). */
-    fun describe(w: WayOfWatching): String = w.describe(originalLanguage, ownLanguage)
 
     fun audioChoices(): List<TrackChoice> = source.audioChoices(labels)
     fun subtitleChoices(): List<TrackChoice> = source.subtitleChoices(labels)

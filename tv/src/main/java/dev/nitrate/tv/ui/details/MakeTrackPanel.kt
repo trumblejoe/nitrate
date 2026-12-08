@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.details
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
@@ -169,7 +170,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                         ListItem(
                             selected = source == choice.index,
                             onClick = { source = choice.index },
-                            headlineContent = { Text(stringResource(R.string.make_track_source, choice.title)) },
+                            headlineContent = { Text(stringResource(R.string.make_track_source, choice.title.text())) },
                             trailingContent = if (source == choice.index) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                             modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                         )
@@ -179,7 +180,7 @@ internal fun MakeTrackPanel(container: AppContainer, item: MediaItem, onDismiss:
                         ListItem(
                             selected = audio == choice.index,
                             onClick = { audio = choice.index },
-                            headlineContent = { Text(stringResource(R.string.make_track_audio, choice.title)) },
+                            headlineContent = { Text(stringResource(R.string.make_track_audio, choice.title.text())) },
                             trailingContent = if (audio == choice.index) ({ Text("✓", color = dev.nitrate.tv.ui.theme.accentText()) }) else null,
                         )
                     }

@@ -19,7 +19,7 @@ import dev.nitrate.core.model.formatOneDecimal
  */
 data class TrackChoice(
     val index: Int,
-    val title: String,
+    val title: Words,
     val pills: List<TrackPill> = emptyList(),
     val name: String? = null,
     /** For a track Nitrate made: the change that made it (undoing it removes the track), where the Companion knows it. */
@@ -115,11 +115,11 @@ fun MediaSource.audioChoices(labels: TrackLabels?): List<TrackChoice> {
 /** Subtitle choices: language and kind (from what each holds), what Nitrate knows of it, and the format; the track's own title underneath. */
 fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
     labels ?: return subtitleChoices()
-    val off = TrackChoice(-1, "Off")
+    val off = TrackChoice(-1, words("track_off"))
     return told(listOf(off) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { s ->
         val known = labels.kinds[s.index]
         val kind = known?.kind
-        val language = s.language?.let { Languages.normal(it) }?.let(::languageName) ?: s.title ?: "Track ${s.index}"
+        val language = s.language?.let { Languages.normal(it) }?.let(::languageName)?.let { Words.plain(it) } ?: s.title?.let { Words.plain(it) } ?: words("track_number", s.index)
         // A partial track says "Forced" (Jellyfin's word) unless Nitrate knows what it holds (it made it as one kind).
         val shownKind = kind?.takeIf { !it.partial || known.partialKnown }
         val forced = s.isForced || (kind?.partial == true && shownKind == null)
@@ -135,8 +135,8 @@ fun MediaSource.subtitleChoices(labels: TrackLabels?): List<TrackChoice> {
         TrackChoice(
             s.index,
             when {
-                shownKind != null -> "$language · ${shownKind.words}"
-                kind != null -> "$language · Forced"
+                shownKind != null -> listOf(language, shownKind.words).joined()
+                kind != null -> listOf(language, words("track_forced")).joined()
                 else -> s.toChoice().title
             },
             pills,
@@ -155,7 +155,7 @@ fun PlaybackPlan.subtitleChoices(): List<TrackChoice> = source.subtitleChoices()
 fun MediaSource.audioChoices(): List<TrackChoice> = streams.filter { it.kind == StreamKind.AUDIO }.map { it.toChoice() }
 
 fun MediaSource.subtitleChoices(): List<TrackChoice> =
-    told(listOf(TrackChoice(-1, "Off")) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() })
+    told(listOf(TrackChoice(-1, words("track_off"))) + streams.filter { it.kind == StreamKind.SUBTITLE }.map { it.toChoice() })
 
 /**
  * [choices] with any that would look the same as another (the same labels and title: two fansub
@@ -188,14 +188,15 @@ fun MediaSource.told(choices: List<TrackChoice>): List<TrackChoice> {
 }
 
 /** A short name for stream [index] ("Japanese · 5.1", "English (Signs)"), or "Off" for -1. */
-fun MediaSource.trackName(index: Int?): String {
-    if (index == null) return "Default"
-    if (index < 0) return "Off"
-    val s = streams.firstOrNull { it.index == index } ?: return "Track $index"
+fun MediaSource.trackName(index: Int?): Words {
+    if (index == null) return words("track_default")
+    if (index < 0) return words("track_off")
+    val s = streams.firstOrNull { it.index == index } ?: return words("track_number", index)
     val language = s.language?.let(::languageName)
-    val base = language ?: s.title ?: "Track $index"
-    val extra = listOfNotNull(s.title?.takeIf { language != null && !it.equals(language, ignoreCase = true) && !it.contains(language, ignoreCase = true) }, "Forced".takeIf { s.isForced })
-    return base + (if (extra.isEmpty()) "" else " (${extra.joinToString(", ")})") + (s.channelLayout?.let { " · $it" } ?: "")
+    val base = (language ?: s.title)?.let { Words.plain(it) } ?: words("track_number", index)
+    val extra = listOfNotNull(s.title?.takeIf { language != null && !it.equals(language, ignoreCase = true) && !it.contains(language, ignoreCase = true) }?.let { Words.plain(it) }, words("track_forced").takeIf { s.isForced })
+    val named = if (extra.isEmpty()) base else words("track_with_extra", base, extra.joined(words("words_comma")))
+    return s.channelLayout?.let { listOf(named, Words.plain(it)).joined() } ?: named
 }
 
 /** "jpn"/"ja" → "Japanese" for the common ones; anything else as it is. */
@@ -214,7 +215,7 @@ private fun MediaStream.toChoice(): TrackChoice {
     val marks = listOfNotNull(TrackMark.DEFAULT.takeIf { isDefault }, TrackMark.FORCED.takeIf { isForced }, TrackMark.EXTERNAL.takeIf { isExternal })
     val formats = listOfNotNull(formatName(codec), channelLayout?.let { if (it.equals("stereo", true)) "Stereo" else if (it.equals("mono", true)) "Mono" else it })
     return TrackChoice(
-        index, title ?: language ?: "Track $index",
+        index, (title ?: language)?.let { Words.plain(it) } ?: words("track_number", index),
         languagePill(this) + marks.map { TrackPill.Mark(it) } + formats.map { TrackPill.Format(it) },
         name = fileTitle?.trim()?.takeIf { it.isNotEmpty() },
     )

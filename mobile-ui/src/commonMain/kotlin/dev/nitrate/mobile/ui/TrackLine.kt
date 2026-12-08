@@ -92,8 +92,8 @@ fun TrackLine(actions: AppActions, item: MediaItem, modifier: Modifier = Modifie
     val easy = LocalDisplayPrefs.current.easyMode
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s != null) {
-            TrackPill(stringResource(Res.string.track_line_audio), s.audioName) { picking = StreamKind.AUDIO }
-            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName) { picking = StreamKind.SUBTITLE }
+            TrackPill(stringResource(Res.string.track_line_audio), s.audioName.text()) { picking = StreamKind.AUDIO }
+            TrackPill(stringResource(Res.string.track_line_subtitles), s.subtitleName.text()) { picking = StreamKind.SUBTITLE }
         }
         if (chatFor != null) TrackPill(stringResource(Res.string.track_line_chat), ChatPick.label(chatPick, threads?.groups.orEmpty(), threads?.solo.orEmpty(), offsetAt)) { choosingChat = true }
     }

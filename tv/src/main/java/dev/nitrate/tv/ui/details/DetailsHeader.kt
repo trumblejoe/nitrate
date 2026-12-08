@@ -333,7 +333,7 @@ internal fun StartsWithLine(
     val versionName = item.versions.firstOrNull { it.id == version }?.name ?: stringResource(R.string.details_header_auto)
     val tracksShown = s != null
     val parts = listOfNotNull(
-        s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_audio_line, it.audioName) }, s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_subtitles_line, it.subtitleName) }, if (versions) stringResource(R.string.details_header_version_line, versionName) else null,
+        s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_audio_line, it.audioName.text()) }, s?.takeIf { tracksShown }?.let { stringResource(R.string.details_header_subtitles_line, it.subtitleName.text()) }, if (versions) stringResource(R.string.details_header_version_line, versionName) else null,
         chatFor?.let { stringResource(R.string.details_header_chat_line, chatName) },
     )
     var open by remember { mutableStateOf(false) }
@@ -345,9 +345,9 @@ internal fun StartsWithLine(
         dev.nitrate.tv.ui.lists.TvDialog({ open = false }) {
             Text(stringResource(R.string.details_header_starts_with), style = MaterialTheme.typography.headlineSmall)
             if (s != null && tracksShown) {
-                ListItem(selected = false, onClick = { open = false; picking = "audio" }, headlineContent = { Text(stringResource(R.string.details_header_audio)) }, supportingContent = { Text(s.audioName) },
+                ListItem(selected = false, onClick = { open = false; picking = "audio" }, headlineContent = { Text(stringResource(R.string.details_header_audio)) }, supportingContent = { Text(s.audioName.text()) },
                     modifier = Modifier.focusRequester(first))
-                ListItem(selected = false, onClick = { open = false; picking = "subtitles" }, headlineContent = { Text(stringResource(R.string.details_header_subtitles)) }, supportingContent = { Text(s.subtitleName) })
+                ListItem(selected = false, onClick = { open = false; picking = "subtitles" }, headlineContent = { Text(stringResource(R.string.details_header_subtitles)) }, supportingContent = { Text(s.subtitleName.text()) })
             }
             val above = s != null && tracksShown
             if (versions) ListItem(selected = false, onClick = { open = false; picking = "version" }, headlineContent = { Text(stringResource(R.string.details_header_version)) }, supportingContent = { Text(versionName) },

@@ -198,8 +198,8 @@ class WaysOfWatchingTest {
         val d = choose(source, facts, original, way(WayOfWatching.DUB))
         val line = d.describe(source, TrackKinds.subtitles(source, facts, original))
         assertTrue("by the way of watching chosen for this show" in line, line)
-        assertTrue("Signs and songs, read from its contents" in line, line)
-        assertTrue("way of watching: Dubbed" in line, line)
+        assertTrue("SIGNS, read from its contents" in line, line)
+        assertTrue("way of watching: DUB" in line, line)
     }
 
     @Test fun `the dub shows any short track in its language, signs or foreign lines alike, unless subtitles were turned off`() {

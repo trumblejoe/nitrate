@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -288,7 +289,7 @@ private fun Playing(actions: AppActions, np: MediaItem, view: RemoteView, send: 
         val subs = src.subtitleChoices()
         if (audio.size > 1 || subs.size > 1) {
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (audio.size > 1) TrackPill(stringResource(Res.string.remote_screen_audio), audio.firstOrNull { it.index == view.audioIndex }?.title ?: stringResource(Res.string.remote_screen_default_track)) { picking = StreamKind.AUDIO }
+                if (audio.size > 1) TrackPill(stringResource(Res.string.remote_screen_audio), audio.firstOrNull { it.index == view.audioIndex }?.title?.text() ?: stringResource(Res.string.remote_screen_default_track)) { picking = StreamKind.AUDIO }
                 if (subs.size > 1) TrackPill(stringResource(Res.string.remote_screen_subtitles), subs.firstOrNull { it.index == (view.subtitleIndex ?: -1) }?.let { trackTitle(it) } ?: stringResource(Res.string.remote_screen_subtitles_off)) { picking = StreamKind.SUBTITLE }
             }
         }

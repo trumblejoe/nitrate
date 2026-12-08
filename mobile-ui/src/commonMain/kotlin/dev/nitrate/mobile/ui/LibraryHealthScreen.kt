@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -227,7 +228,7 @@ fun LibraryHealthScreen(actions: AppActions) {
             text = {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     // Each change once, in words: "English · Full: Forced → not forced".
-                    items(list.flatMap { f -> f.tagFixes.values.flatten().map { "${it.label}: ${it.describe}" } }.distinct()) { Text(it) }
+                    items(list.flatMap { f -> f.tagFixes.values.flatten().map { it.line } }.distinct()) { Text(it.text()) }
                     item { Text(stringResource(Res.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             },

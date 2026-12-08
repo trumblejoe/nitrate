@@ -1,5 +1,8 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+import dev.nitrate.core.words.joined
 import kotlinx.serialization.Serializable
 
 /**
@@ -66,13 +69,16 @@ data class BatchRefusal(val itemId: String, val message: String)
 
 /** One track's new tags (null: unchanged), with its name for the confirmation ("English · Full"). */
 @Serializable
-data class TagChange(val index: Int, val default: Boolean? = null, val forced: Boolean? = null, val label: String = "") {
+data class TagChange(val index: Int, val default: Boolean? = null, val forced: Boolean? = null, val label: Words = Words.NONE) {
     /** "Forced → not forced", "Default → not default", in words for the confirmation. */
-    val describe: String
+    val describe: Words
         get() = listOfNotNull(
-            forced?.let { if (it) "Not forced → forced" else "Forced → not forced" },
-            default?.let { if (it) "Not default → default" else "Default → not default" },
-        ).joinToString(" · ")
+            forced?.let { if (it) words("tagchange_to_forced") else words("tagchange_from_forced") },
+            default?.let { if (it) words("tagchange_to_default") else words("tagchange_from_default") },
+        ).joined()
+
+    /** "English · Full: Forced → not forced". */
+    val line: Words get() = words("tagchange_line", label, describe)
 }
 
 /** One track's tags before and after a fix, as the Companion kept them. */

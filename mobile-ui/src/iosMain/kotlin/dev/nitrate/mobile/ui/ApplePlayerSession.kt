@@ -94,7 +94,7 @@ class ApplePlayerSession(private val container: AppContainer, private val report
     val engine: StateFlow<IosEngine> = _engine
 
     /** The second subtitle shown at the top (dual subtitles): its stream index, name and lines. */
-    data class Second(val index: Int, val label: String, val cues: List<dev.nitrate.core.playback.Cue>)
+    data class Second(val index: Int, val label: dev.nitrate.core.words.Words, val cues: List<dev.nitrate.core.playback.Cue>)
 
     private val _second = MutableStateFlow<Second?>(null)
     val secondSubtitle: StateFlow<Second?> = _second

@@ -50,7 +50,7 @@ class VideoPathTest {
             inCodec = "hevc", inWidth = 3840, inHeight = 2160, inFps = 23.976f, inRange = "HDR10",
             displayWidth = 3840, displayHeight = 2160, displayHz = 23.976f, displayHdr = setOf("HDR10", "HLG"),
             droppedFrames = 2, bufferedMs = 24_500, networkBps = 80_000_000, fileBps = 45_000_000,
-            subtitles = "Drawn by libass (as the file styles them)", secondSubtitle = "English",
+            subtitles = "Drawn by libass (as the file styles them)", secondSubtitle = Words.plain("English"),
         ).rows().english().toMap()
         assertEquals("HEVC · 3840×2160 · 23.976 fps · HDR10", r["Receives"])
         assertEquals("3840×2160 @ 23.976 Hz · HDR10, HLG", r["Display"])

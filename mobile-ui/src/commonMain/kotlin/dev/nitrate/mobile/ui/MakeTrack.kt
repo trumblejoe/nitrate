@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import dev.nitrate.mobile.ui.res.make_track_found
 import dev.nitrate.mobile.ui.res.make_track_finding
 import dev.nitrate.mobile.ui.res.make_track_find
@@ -186,7 +187,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                             ListItem(
                                 modifier = Modifier.selectable(selected = source == choice.index, role = Role.RadioButton) { source = choice.index },
                                 leadingContent = { RadioButton(selected = source == choice.index, onClick = null) },
-                                headlineContent = { Text(stringResource(Res.string.make_track_source, choice.title)) },
+                                headlineContent = { Text(stringResource(Res.string.make_track_source, choice.title.text())) },
                             )
                         }
                         // A picture track's forced marks were set for every audio; a text track's lines depend on it.
@@ -194,7 +195,7 @@ fun MakeTrackDialog(actions: AppActions, item: MediaItem, onDismiss: () -> Unit)
                             ListItem(
                                 modifier = Modifier.selectable(selected = audio == choice.index, role = Role.RadioButton) { audio = choice.index },
                                 leadingContent = { RadioButton(selected = audio == choice.index, onClick = null) },
-                                headlineContent = { Text(stringResource(Res.string.make_track_audio, choice.title)) },
+                                headlineContent = { Text(stringResource(Res.string.make_track_audio, choice.title.text())) },
                             )
                         }
                         Text(stringResource(Res.string.make_track_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

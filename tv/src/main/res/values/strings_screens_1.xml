@@ -140,7 +140,6 @@
         <item quantity="other">Select again to merge %1$d copies</item>
     </plurals>
     <string name="library_health_open">Open</string>
-    <string name="library_health_tag_change">%1$s: %2$s</string>
 
     <!-- ServerSettingsScreen -->
     <string name="server_settings_title">Server-side settings</string>

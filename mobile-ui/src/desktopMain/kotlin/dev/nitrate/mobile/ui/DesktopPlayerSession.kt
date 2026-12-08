@@ -141,7 +141,7 @@ class DesktopPlayerSession(
     val subtitleDelayMs: StateFlow<Int> = _subtitleDelayMs
 
     /** The second subtitle shown at the top (dual subtitles): its stream index, name and lines. */
-    data class Second(val index: Int, val label: String, val cues: List<dev.nitrate.core.playback.Cue>)
+    data class Second(val index: Int, val label: dev.nitrate.core.words.Words, val cues: List<dev.nitrate.core.playback.Cue>)
 
     private val _second = MutableStateFlow<Second?>(null)
     val secondSubtitle: StateFlow<Second?> = _second

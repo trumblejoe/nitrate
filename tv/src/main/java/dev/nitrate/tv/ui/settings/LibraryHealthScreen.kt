@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.settings
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -187,7 +188,7 @@ fun LibraryHealthScreen(container: AppContainer, onOpen: (String) -> Unit, onMan
         dev.nitrate.tv.ui.lists.TvDialog({ confirmTags = null }) {
             Text(if (list.size == 1) stringResource(R.string.track_fix_tags_title, list.single().label) else stringResource(R.string.track_fix_all_title), style = MaterialTheme.typography.headlineSmall)
             // Each change once, in words: "English · Full: Forced → not forced".
-            list.flatMap { f -> f.tagFixes.values.flatten().map { stringResource(R.string.library_health_tag_change, it.label, it.describe) } }.distinct().take(12).forEach { Text(it) }
+            list.flatMap { f -> f.tagFixes.values.flatten().map { it.line.text() } }.distinct().take(12).forEach { Text(it) }
             Text(stringResource(R.string.track_fix_tags_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = { confirmTags = null; runTags(list) }, modifier = Modifier.focusRequester(go)) { Text(pluralStringResource(R.plurals.track_fix_files, files, files)) }

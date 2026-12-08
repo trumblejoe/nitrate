@@ -2405,10 +2405,10 @@ class TvScreenshotTest {
 
     private val markedChoices = run {
         listOf(
-        dev.nitrate.core.playback.TrackChoice(-1, "Off"),
-        dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
-        dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
-        dev.nitrate.core.playback.TrackChoice(8, "English · Forced", listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
+        dev.nitrate.core.playback.TrackChoice(-1, Words.plain("Off")),
+        dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
+        dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
+        dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
             name = "Nitrate foreign lines", madeFix = "fx0"),
     )
     }
@@ -4142,7 +4142,7 @@ class TvScreenshotTest {
                     inCodec = if (converting) "h264" else "hevc", inWidth = 1920, inHeight = 1080, inFps = 23.976f, inRange = "SDR",
                     displayWidth = 3840, displayHeight = 2160, displayHz = 60f, displayHdr = setOf("HDR10", "HLG"),
                     droppedFrames = if (notes) 240 else 0, bufferedMs = if (notes) 1_200 else 31_000, networkBps = if (notes) 4_000_000 else 220_000_000, fileBps = 9_400_000,
-                    subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = "English",
+                    subtitles = "Styled (ASS), drawn by libass as the file styles them", secondSubtitle = Words.plain("English"),
                     convertingTo = dev.nitrate.core.words.Words.plain("H.264 · up to 1080p · 8.0 Mbps").takeIf { converting }, serverReport = report,
                 ),
             )

@@ -1,5 +1,7 @@
 package dev.nitrate.mobile
 
+import dev.nitrate.core.words.Words
+
 import dev.nitrate.android.words.text
 import dev.nitrate.core.playback.TrackPill as P
 import dev.nitrate.core.playback.TrackMark as M
@@ -499,10 +501,10 @@ class ScreenshotTest {
         compose.onNodeWithText("Press again to remove it").assertExists()
     }) { _ ->
         dev.nitrate.mobile.ui.TrackPicker("Subtitles", listOf(
-            dev.nitrate.core.playback.TrackChoice(-1, "Off"),
-            dev.nitrate.core.playback.TrackChoice(3, "English · Full", listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
-            dev.nitrate.core.playback.TrackChoice(4, "Spanish · Full", listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
-            dev.nitrate.core.playback.TrackChoice(8, "English · Forced", listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
+            dev.nitrate.core.playback.TrackChoice(-1, Words.plain("Off")),
+            dev.nitrate.core.playback.TrackChoice(3, Words.plain("English · Full"), listOf(P.Language("eng"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.FORCED), P.Format("SRT")), name = "English [Forced]"),
+            dev.nitrate.core.playback.TrackChoice(4, Words.plain("Spanish · Full"), listOf(P.Language("spa"), P.Kind(dev.nitrate.core.playback.SubtitleContent.FULL), P.Mark(M.NOT_SCANNED), P.Format("SRT")), name = "Latin America"),
+            dev.nitrate.core.playback.TrackChoice(8, Words.plain("English · Forced"), listOf(P.Language("eng"), P.Mark(M.FORCED), P.Mark(M.NITRATE), P.Mark(M.EXTERNAL), P.Format("SRT")),
                 name = "Nitrate foreign lines", madeFix = "fx0"),
         ), 3, onSelect = {}, onRemove = {}, onDismiss = {})
     }

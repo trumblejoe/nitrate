@@ -1,5 +1,6 @@
 package dev.nitrate.mobile.ui
 
+import dev.nitrate.android.words.text
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -113,7 +114,7 @@ fun TrackPicker(
 /** A track choice's title, "Off" in the app's words. */
 @Composable
 fun trackTitle(choice: TrackChoice): String =
-    if (choice.off) stringResource(Res.string.track_off) else choice.title
+    if (choice.off) stringResource(Res.string.track_off) else choice.title.text()
 
 /** A track's labels as pills, each in the app's words, wrapping onto a second row when they don't fit. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

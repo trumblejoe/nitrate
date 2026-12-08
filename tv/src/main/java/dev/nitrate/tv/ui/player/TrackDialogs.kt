@@ -1,5 +1,6 @@
 package dev.nitrate.tv.ui.player
 
+import dev.nitrate.android.words.text
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,7 +75,7 @@ fun TrackDialog(
 /** A track choice's title, "Off" in this app's words. */
 @Composable
 internal fun trackTitle(choice: dev.nitrate.core.playback.TrackChoice): String =
-    if (choice.off) stringResource(R.string.track_off) else choice.title
+    if (choice.off) stringResource(R.string.track_off) else choice.title.text()
 
 /** A track's labels as pills, each in this app's words, wrapping onto a second row when they don't fit. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

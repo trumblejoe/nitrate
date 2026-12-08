@@ -502,7 +502,7 @@ class PlaybackSession(
     /** Intro, credits... from the server, for skip buttons and Up Next timing. */
     val segments: StateFlow<List<MediaSegment>> = _segments
     /** A second subtitle shown at the top of the picture with the usual one (dual subtitles). */
-    data class SecondSubtitle(val itemId: String, val index: Int, val label: String, val cues: List<dev.nitrate.core.playback.Cue>)
+    data class SecondSubtitle(val itemId: String, val index: Int, val label: dev.nitrate.core.words.Words, val cues: List<dev.nitrate.core.playback.Cue>)
 
     private val _secondSubtitle = MutableStateFlow<SecondSubtitle?>(null)
     val secondSubtitle: StateFlow<SecondSubtitle?> = _secondSubtitle
@@ -1066,7 +1066,7 @@ class PlaybackSession(
         // A soundbar turning on or off, headphones plugged in: upmix for the new output, or stop.
         scope.launch {
             soundOutput.collect { o ->
-                log("Sound output: ${o?.label ?: "unknown"}${o?.maxChannels?.let { " (up to $it channels)" } ?: ""}")
+                log("Sound output: ${o?.key ?: "unknown"}${o?.maxChannels?.let { " (up to $it channels)" } ?: ""}")
                 logHdmiReport(o)
                 recheckUpmix("output changed")
             }
@@ -1485,7 +1485,7 @@ class PlaybackSession(
                     if (local != null) File(local.url).readText() else fetchText(server.subtitleFileUrl(p.itemId, p.source, index, "srt"))
                 }
                 val cues = dev.nitrate.core.playback.SecondSubtitles.parse(text)
-                log("Second subtitle $label: ${cues.size} lines")
+                log("Second subtitle #$index: ${cues.size} lines")
                 _secondSubtitle.value = SecondSubtitle(p.itemId, index, label, cues)
                 // Drawn in the libass script with the main subtitles where they are drawn that way.
                 _plan.value?.let(::updateAss)

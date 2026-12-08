@@ -1,5 +1,8 @@
 package dev.nitrate.core.playback
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.words
+
 import dev.nitrate.core.model.MediaSource
 import dev.nitrate.core.model.MediaStream
 import dev.nitrate.core.model.StreamKind
@@ -58,15 +61,15 @@ data class MadeTrack(val index: Int, val kind: String, val fixId: String? = null
 }
 
 /** What a subtitle track holds. Stored names are not; [words] are what the apps show. */
-enum class SubtitleContent(val words: String) {
-    FULL("Full"),
-    SIGNS("Signs and songs"),
+enum class SubtitleContent(val words: Words) {
+    FULL(words("subcontent_full")),
+    SIGNS(words("subcontent_signs")),
     /** A few lines in a film otherwise in the track's own language (the Elvish in an English film). */
-    FOREIGN_LINES("Foreign lines only"),
-    HEARING_IMPAIRED("Hearing-impaired"),
-    COMMENTARY("Commentary"),
+    FOREIGN_LINES(words("subcontent_foreign")),
+    HEARING_IMPAIRED(words("subcontent_hi")),
+    COMMENTARY(words("subcontent_commentary")),
     /** No lines, or nearly none: nothing to show. */
-    EMPTY("Empty"),
+    EMPTY(words("subcontent_empty")),
     ;
 
     /** A track meant to be shown with sound in its own language (it translates only what isn't). */
@@ -302,27 +305,17 @@ object TrackKinds {
  * apart), or the original with no subtitles (offered only to those who speak it). Stored by name in
  * track memory (display settings, synced, per display profile): never rename.
  */
-enum class WayOfWatching(val label: String) {
-    ORIGINAL_SUBTITLES("Original with subtitles"),
+enum class WayOfWatching {
+    ORIGINAL_SUBTITLES,
 
     /** No longer offered: read as [DUB], which now shows the dub's forced track (choices made before still work). */
-    DUB_SIGNS("Dubbed"),
-    DUB("Dubbed"),
-    ORIGINAL_ONLY("Original, no subtitles"),
+    DUB_SIGNS,
+    DUB,
+    ORIGINAL_ONLY,
     ;
 
     val original: Boolean get() = this == ORIGINAL_SUBTITLES || this == ORIGINAL_ONLY
 
-    /** What it means for this show in plain words ("Japanese audio, English subtitles"). */
-    fun describe(originalLanguage: String?, ownLanguage: String?): String {
-        val orig = originalLanguage?.let(::languageName) ?: "Original"
-        val own = ownLanguage?.let(::languageName)
-        return when (this) {
-            ORIGINAL_SUBTITLES -> "$orig audio, ${own?.let { "$it subtitles" } ?: "subtitles"}"
-            DUB_SIGNS, DUB -> "${own ?: "Dubbed"} audio, with forced subtitles where the file has them"
-            ORIGINAL_ONLY -> "$orig audio, no subtitles"
-        }
-    }
 
     companion object {
         /**
@@ -383,15 +376,18 @@ data class TrackDecision(
 ) {
     /** One line for the log: what started and which step chose it. */
     fun describe(source: MediaSource, kinds: Map<Int, KnownSubtitle> = emptyMap()): String {
-        fun sub(): String = if (subtitleIndex < 0) "off" else "#$subtitleIndex ${source.trackName(subtitleIndex)}" +
-            (kinds[subtitleIndex]?.let { " [${it.kind.words}${if (it.fromContents) ", read from its contents" else ", from its name"}]" } ?: "")
+        // The log names tracks as the file does (language code, title), not in the apps' words.
+        fun named(i: Int): String = source.streams.firstOrNull { it.index == i }
+            ?.let { s -> listOfNotNull(s.language, s.title?.let { "\"$it\"" }, "forced".takeIf { s.isForced }).joinToString(" ").ifEmpty { "untagged" } } ?: "missing"
+        fun sub(): String = if (subtitleIndex < 0) "off" else "#$subtitleIndex ${named(subtitleIndex)}" +
+            (kinds[subtitleIndex]?.let { " [${it.kind.name}${if (it.fromContents) ", read from its contents" else ", from its name"}]" } ?: "")
         return buildString {
             append("Tracks: audio ")
-            append(audioIndex?.let { "#$it ${source.trackName(it)}" } ?: "none")
+            append(audioIndex?.let { "#$it ${named(it)}" } ?: "none")
             append(" by ").append(audioStep.words)
             if (describedMove) append(" (moved by the audio-description setting)")
             append("; subtitles ").append(sub()).append(" by ").append(subtitleStep.words)
-            way?.let { append("; way of watching: ").append(it.label) }
+            way?.let { append("; way of watching: ").append(it.name) }
             if (notes.isNotEmpty()) append("; ").append(notes.joinToString("; "))
         }
     }
@@ -587,7 +583,7 @@ object TrackChooser {
                     notes += "forced tag on #${s.index} kept (full track, no audio in its language)"
                     return s.index
                 }
-                k.fromContents && (k.kind.dialogue || k.kind == SubtitleContent.EMPTY) -> notes += "forced tag on #${s.index} ignored (${k.kind.words.lowercase()} track)"
+                k.fromContents && (k.kind.dialogue || k.kind == SubtitleContent.EMPTY) -> notes += "forced tag on #${s.index} ignored (${k.kind.name.lowercase()} track)"
                 sameOrUnknown(s.language, audioLanguage) -> return s.index
             }
         }
@@ -599,7 +595,7 @@ object TrackChooser {
             val k = kinds[s.index] ?: continue
             when {
                 k.kind == SubtitleContent.EMPTY -> notes += "default tag on #${s.index} ignored (empty track)"
-                k.kind.partial && !sameOrUnknown(s.language, audioLanguage) -> notes += "default tag on #${s.index} ignored (${k.kind.words.lowercase()} with sound in another language)"
+                k.kind.partial && !sameOrUnknown(s.language, audioLanguage) -> notes += "default tag on #${s.index} ignored (${k.kind.name.lowercase()} with sound in another language)"
                 else -> return s.index
             }
         }

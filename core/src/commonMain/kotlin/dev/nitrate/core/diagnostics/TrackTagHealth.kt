@@ -1,5 +1,7 @@
 package dev.nitrate.core.diagnostics
 
+import dev.nitrate.core.words.Words
+import dev.nitrate.core.words.joined
 import dev.nitrate.core.model.ItemKind
 import dev.nitrate.core.model.MediaItem
 import dev.nitrate.core.model.MediaSource
@@ -62,7 +64,7 @@ object TrackTagHealth {
                 tagFixes = if (tags.isEmpty()) emptyMap() else mapOf(file.id to tags),
                 signsFrom = signsFrom?.let { mapOf(file.id to it) }.orEmpty(),
             ))
-        fun name(k: KnownSubtitle) = "${lang(k.stream)} · ${k.kind.words}"
+        fun name(k: KnownSubtitle) = listOf(Words.plain(lang(k.stream)), k.kind.words).joined()
         val audio = source.streams.filter { it.kind == StreamKind.AUDIO }
         val defaultAudio = audio.singleOrNull { it.isDefault } ?: audio.firstOrNull()
         val hasDub = Languages.normal(original) != null && TrackKinds.mainAudio(source).any { !TrackKinds.isOriginal(it, original) && Languages.normal(it.language) != null }

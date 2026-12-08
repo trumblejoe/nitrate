@@ -41,7 +41,7 @@ data class VideoPath(
     val fileBps: Long? = null,
     /** How subtitles are drawn, and the second one (dual subtitles). */
     val subtitles: String? = null,
-    val secondSubtitle: String? = null,
+    val secondSubtitle: Words? = null,
     /** What the server converts to, when it does ("H.264 · 1920 px wide · 8 Mbps"). */
     val convertingTo: Words? = null,
     /** What the server says it's doing while it converts or repackages (with the Companion, each part as it really is). */
