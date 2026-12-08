@@ -38,7 +38,7 @@ internal object BookReaders {
                         }
                     }
                 }
-                if (error != null) throw dev.nitrate.android.comics.ComicException(error)
+                if (error != null) throw dev.nitrate.android.comics.ComicException(dev.nitrate.core.words.Words.plain(error))
             }
         }
     }
